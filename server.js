@@ -21,14 +21,66 @@ function notFound(response) {
   sendJson(response, 404, { error: { code: 'NOT_FOUND', message: 'Not found' } });
 }
 
+function badRequest(response, code, message) {
+  sendJson(response, 400, { error: { code, message } });
+}
+
+function localDateString(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export async function readJsonBody(request, maxBytes = 2 * 1024 * 1024) {
+  const contentType = request.headers['content-type'] ?? '';
+  if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
+    const error = new Error('Requests must use application/json.');
+    error.code = 'invalid_content_type';
+    throw error;
+  }
+  const chunks = [];
+  let bytes = 0;
+  for await (const chunk of request) {
+    bytes += chunk.length;
+    if (bytes > maxBytes) {
+      const error = new Error('Request body is too large.');
+      error.code = 'request_too_large';
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (!body || Array.isArray(body) || typeof body !== 'object') throw new Error();
+    return body;
+  } catch {
+    const error = new Error('Request body must be valid JSON object.');
+    error.code = 'invalid_json';
+    throw error;
+  }
+}
+
 export function createServer({ journal, publicDir }) {
-  void journal;
   const root = path.resolve(publicDir);
   return createHttpServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
-    if (request.method !== 'GET') return notFound(response);
     if (url.pathname === '/api/health') return sendJson(response, 200, { ok: true });
+    const journalDate = /^\/api\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname)?.[1];
+    const journalMonth = /^\/api\/journal\/month\/(\d{4}-\d{2})$/.exec(url.pathname)?.[1];
+    try {
+      if (request.method === 'GET' && journalDate) return sendJson(response, 200, journal.getDailyEntry(journalDate));
+      if (request.method === 'PUT' && journalDate) {
+        const { content } = await readJsonBody(request);
+        if (typeof content !== 'string') return badRequest(response, 'invalid_entry', 'Content must be text.');
+        return sendJson(response, 200, journal.saveDailyEntry(journalDate, content, new Date()));
+      }
+      if (request.method === 'GET' && journalMonth) return sendJson(response, 200, journal.listJournalMonth(journalMonth));
+      if (request.method === 'GET' && url.pathname === '/api/journal/streak') return sendJson(response, 200, journal.getStreak(localDateString()));
+    } catch (error) {
+      if (error.code === 'request_too_large') return sendJson(response, 413, { error: { code: error.code, message: error.message } });
+      if (error.code === 'invalid_content_type' || error.code === 'invalid_json') return badRequest(response, error.code, error.message);
+      return badRequest(response, 'invalid_date', 'Date must be a real YYYY-MM-DD value.');
+    }
     if (url.pathname.startsWith('/api/')) return notFound(response);
+    if (request.method !== 'GET') return notFound(response);
 
     let filePath;
     try {
