@@ -138,7 +138,12 @@ export async function renderJournal(date) {
         retry.hidden = value !== 'Save failed';
       }
     });
-    textarea.value = autosaver.restore() ?? entry.content;
+    const draft = autosaver.restore();
+    textarea.value = draft ?? entry.content;
+    if (draft !== null) {
+      setStatus('Save failed');
+      retry.hidden = false;
+    }
     streak.textContent = currentStreak.count ? `${currentStreak.count}-day writing streak` : 'Start a writing streak today.';
     updateWords();
     await refreshMonth();
