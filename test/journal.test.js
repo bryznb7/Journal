@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { openJournalDb } from '../journal-db.js';
 import { createServer } from '../server.js';
+import { createThoughtSaver } from '../public/app.js';
 
 async function withTempDir(run) {
   const dir = await mkdtemp(path.join(tmpdir(), 'daybook-'));
@@ -208,4 +209,20 @@ test('thoughts HTTP routes create, filter, rename, uncategorize, and delete', as
       journal.close();
     }
   });
+});
+
+test('new thought follow-up save changes from POST to PUT after creation', async () => {
+  const calls = [];
+  const save = createThoughtSaver({
+    request: async (path, options) => {
+      calls.push({ path, method: options.method });
+      return { id: 42 };
+    }
+  });
+  await save('{"content":"first"}');
+  await save('{"content":"second"}');
+  assert.deepEqual(calls, [
+    { path: '/api/thoughts', method: 'POST' },
+    { path: '/api/thoughts/42', method: 'PUT' }
+  ]);
 });

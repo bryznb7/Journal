@@ -1,5 +1,5 @@
-const app = document.querySelector('#app');
-const status = document.querySelector('#status');
+const app = globalThis.document?.querySelector('#app');
+const status = globalThis.document?.querySelector('#status');
 let autosaver;
 
 export function localDateString(date = new Date()) {
@@ -75,6 +75,19 @@ function thoughtLabel(thought) {
 
 function thoughtDraft(value) {
   try { return JSON.parse(value); } catch { return null; }
+}
+
+export function createThoughtSaver({ id = null, request = api, onCreated = () => {} } = {}) {
+  let thoughtId = id;
+  return async (value) => {
+    const response = await request(thoughtId ? `/api/thoughts/${thoughtId}` : '/api/thoughts', {
+      method: thoughtId ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(thoughtDraft(value))
+    });
+    if (!thoughtId) {
+      thoughtId = response.id;
+      onCreated(thoughtId);
+    }
+  };
 }
 
 function confirmDelete({ message, confirmText, onConfirm }) {
@@ -189,13 +202,13 @@ export async function renderThoughtEditor(id = 'new') {
     if (!content.isConnected) return;
     type.append(element('option', { text: 'Uncategorized', attributes: { value: '' } }));
     for (const item of types) type.append(element('option', { text: item.name, attributes: { value: item.id } }));
+    const saveThought = createThoughtSaver({
+      id: isNew ? null : id,
+      onCreated: (thoughtId) => location.replace(`#/thoughts/${thoughtId}`)
+    });
     autosaver = createAutosaver({
       draftKey: `daybook:thought:${id}`,
-      save: async (value) => {
-        const draft = thoughtDraft(value);
-        const response = await api(isNew ? '/api/thoughts' : `/api/thoughts/${id}`, { method: isNew ? 'POST' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
-        if (isNew) location.replace(`#/thoughts/${response.id}`);
-      },
+      save: saveThought,
       onStatus: (value) => { setStatus(value); retry.hidden = value !== 'Save failed'; }
     });
     const draft = thoughtDraft(autosaver.restore());
@@ -262,10 +275,12 @@ function renderRoute() {
   return renderJournal(journal?.[1] ?? localDateString());
 }
 
-window.addEventListener('hashchange', renderRoute);
-window.addEventListener('beforeunload', (event) => {
-  if (!autosaver?.hasPending()) return;
-  event.preventDefault();
-  event.returnValue = '';
-});
-renderRoute();
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', renderRoute);
+  window.addEventListener('beforeunload', (event) => {
+    if (!autosaver?.hasPending()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+  renderRoute();
+}
