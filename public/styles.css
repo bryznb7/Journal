@@ -18,11 +18,19 @@ textarea { display: block; width: 100%; margin-top: .5rem; resize: vertical; fon
 button, input { min-height: 44px; font: inherit; }
 button { border: 1px solid var(--accent); color: var(--accent); background: var(--surface); cursor: pointer; padding: .5rem .75rem; }
 button:hover, button:focus-visible { background: var(--accent); color: white; }
+.danger { border-color: var(--danger); color: var(--danger); }
+.danger:hover, .danger:focus-visible { background: var(--danger); }
 label { font-weight: 600; }
 #status { min-height: 1.5rem; margin-top: 1rem; color: var(--muted); }
 #status[data-state="saved-locally"] { color: var(--save-ok); }
 #status[data-state="save-failed"] { color: var(--danger); }
 .streak, .word-count, .calendar-days { color: var(--muted); }
+.thought-list, .type-list { padding-left: 1.25rem; }
+.thought-list li, .type-list li { margin: .75rem 0; }
+.thought-list span { display: block; color: var(--muted); font-size: .9rem; }
+#app > input, #app > select, #app > textarea, #app > form { margin: .5rem 0 1rem; }
+dialog { border: 1px solid var(--border); max-width: 28rem; color: var(--ink); background: var(--surface); }
+dialog::backdrop { background: rgb(0 0 0 / .35); }
 .skip-link { position: absolute; left: -9999px; }
 .skip-link:focus { left: 1rem; top: 1rem; }
 @media (max-width: 760px) { body { margin: 1rem auto; } #app { padding: 1rem; } }

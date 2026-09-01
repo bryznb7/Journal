@@ -118,3 +118,94 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
     }
   });
 });
+
+test('thoughts persist, search literally, and survive type deletion', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    try {
+      const love = journal.createThoughtType('Love');
+      assert.throws(() => journal.createThoughtType('love'), /already exists/i);
+      assert.throws(() => journal.createThoughtType('   '), /type/i);
+      assert.throws(() => journal.createThoughtType('x'.repeat(51)), /type/i);
+      const thought = journal.createThought({
+        typeId: love.id,
+        title: 'Letting go',
+        content: 'I keep replaying this conversation.',
+        now: new Date('2026-09-02T12:00:00Z')
+      });
+      assert.equal(journal.searchThoughts({ query: 'REPLAYING', typeId: love.id })[0].id, thought.id);
+      assert.deepEqual(journal.searchThoughts({ query: '%', typeId: null }), []);
+      const literal = journal.createThought({
+        typeId: love.id,
+        title: null,
+        content: 'Literal %_\\ search.',
+        now: new Date('2026-09-02T13:00:00Z')
+      });
+      assert.deepEqual(journal.searchThoughts({ query: '%_\\', typeId: love.id }).map(({ id }) => id), [literal.id]);
+      assert.throws(() => journal.createThought({ typeId: 999, title: null, content: 'Missing type', now: new Date() }), /type/i);
+      assert.throws(() => journal.createThought({ typeId: love.id, title: 'x'.repeat(201), content: 'Long title', now: new Date() }), /title/i);
+      journal.deleteThoughtType(love.id);
+      assert.equal(journal.getThought(thought.id).typeId, null);
+      assert.equal(journal.getThought(thought.id).typeName, 'Uncategorized');
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('thoughts HTTP routes create, filter, rename, uncategorize, and delete', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    try {
+      await withServer(journal, async (origin) => {
+        const typeResponse = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
+        });
+        assert.equal(typeResponse.status, 201);
+        const type = await typeResponse.json();
+        const thoughtResponse = await fetch(`${origin}/api/thoughts`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ typeId: type.id, title: 'Planning', content: 'Case insensitive filter' })
+        });
+        assert.equal(thoughtResponse.status, 201);
+        const thought = await thoughtResponse.json();
+        const otherType = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Personal' })
+        }).then((response) => response.json());
+        await fetch(`${origin}/api/thoughts`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ typeId: otherType.id, title: 'Other planning', content: 'Case insensitive filter' })
+        });
+        const results = await fetch(`${origin}/api/thoughts?q=INSENSITIVE&typeId=${type.id}`).then((response) => response.json());
+        assert.deepEqual(results.map(({ id }) => id), [thought.id]);
+        const renamed = await fetch(`${origin}/api/thought-types/${type.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Career' })
+        });
+        assert.equal((await renamed.json()).name, 'Career');
+        assert.equal((await fetch(`${origin}/api/thought-types/${type.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`).then((response) => response.json())).typeName, 'Uncategorized');
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`)).status, 404);
+        const duplicate = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'work' })
+        });
+        assert.equal(duplicate.status, 201);
+        const duplicateAgain = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
+        });
+        assert.equal(duplicateAgain.status, 409);
+        assert.deepEqual(await duplicateAgain.json(), { error: { code: 'duplicate_type', message: 'A thought type with this name already exists.' } });
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});

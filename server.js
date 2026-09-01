@@ -25,6 +25,11 @@ function badRequest(response, code, message) {
   sendJson(response, 400, { error: { code, message } });
 }
 
+function noContent(response) {
+  response.writeHead(204);
+  response.end();
+}
+
 function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -65,7 +70,44 @@ export function createServer({ journal, publicDir }) {
     if (url.pathname === '/api/health') return sendJson(response, 200, { ok: true });
     const journalDate = /^\/api\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname)?.[1];
     const journalMonth = /^\/api\/journal\/month\/(\d{4}-\d{2})$/.exec(url.pathname)?.[1];
+    const thoughtTypeId = /^\/api\/thought-types\/(\d+)$/.exec(url.pathname)?.[1];
+    const thoughtId = /^\/api\/thoughts\/(\d+)$/.exec(url.pathname)?.[1];
+    const id = (value) => Number(value);
     try {
+      if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes());
+      if (request.method === 'POST' && url.pathname === '/api/thought-types') {
+        const { name } = await readJsonBody(request);
+        return sendJson(response, 201, journal.createThoughtType(name));
+      }
+      if (request.method === 'PUT' && thoughtTypeId) {
+        const { name } = await readJsonBody(request);
+        return sendJson(response, 200, journal.renameThoughtType(id(thoughtTypeId), name));
+      }
+      if (request.method === 'DELETE' && thoughtTypeId) {
+        journal.deleteThoughtType(id(thoughtTypeId));
+        return noContent(response);
+      }
+      if (request.method === 'GET' && url.pathname === '/api/thoughts') {
+        const typeParam = url.searchParams.get('typeId');
+        const typeId = typeParam === null || typeParam === '' ? null : Number(typeParam);
+        return sendJson(response, 200, journal.searchThoughts({ query: url.searchParams.get('q') ?? '', typeId }));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/thoughts') {
+        const body = await readJsonBody(request);
+        return sendJson(response, 201, journal.createThought({ typeId: body.typeId ?? null, title: body.title ?? null, content: body.content, now: new Date() }));
+      }
+      if (request.method === 'GET' && thoughtId) {
+        const found = journal.getThought(id(thoughtId));
+        return found ? sendJson(response, 200, found) : notFound(response);
+      }
+      if (request.method === 'PUT' && thoughtId) {
+        const body = await readJsonBody(request);
+        return sendJson(response, 200, journal.updateThought(id(thoughtId), { typeId: body.typeId ?? null, title: body.title ?? null, content: body.content, now: new Date() }));
+      }
+      if (request.method === 'DELETE' && thoughtId) {
+        journal.deleteThought(id(thoughtId));
+        return noContent(response);
+      }
       if (request.method === 'GET' && journalDate) return sendJson(response, 200, journal.getDailyEntry(journalDate));
       if (request.method === 'PUT' && journalDate) {
         const { content } = await readJsonBody(request);
@@ -77,6 +119,11 @@ export function createServer({ journal, publicDir }) {
     } catch (error) {
       if (error.code === 'request_too_large') return sendJson(response, 413, { error: { code: error.code, message: error.message } });
       if (error.code === 'invalid_content_type' || error.code === 'invalid_json') return badRequest(response, error.code, error.message);
+      if (error.code === 'duplicate_type') return sendJson(response, 409, { error: { code: error.code, message: error.message } });
+      if (url.pathname.startsWith('/api/thought')) {
+        if (/not found/i.test(error.message)) return notFound(response);
+        return badRequest(response, 'invalid_input', error.message);
+      }
       return badRequest(response, 'invalid_date', 'Date must be a real YYYY-MM-DD value.');
     }
     if (url.pathname.startsWith('/api/')) return notFound(response);
