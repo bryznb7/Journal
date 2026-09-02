@@ -1,0 +1,550 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { openJournalDb, presetEndDate, wishlistState } from '../journal-db.js';
+import { createServer } from '../server.js';
+import { backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, thoughtLabel } from '../public/app.js';
+
+async function withTempDir(run) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'daybook-'));
+  try {
+    return await run(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+async function withServer(journal, run) {
+  const publicDir = path.resolve('public');
+  const server = createServer({ journal, publicDir });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    return await run(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
+test('wishlist presets use UTC dates and state is derived in priority order', () => {
+  assert.equal(presetEndDate('day', '2026-09-02'), '2026-09-02');
+  assert.equal(presetEndDate('week', '2026-09-02'), '2026-09-08');
+  assert.equal(presetEndDate('year', '2024-02-29'), '2025-02-28');
+  assert.equal(wishlistState({ startsOn: '2026-09-03', endsOn: '2026-09-05', completedAt: null }, '2026-09-02'), 'upcoming');
+  assert.equal(wishlistState({ startsOn: '2026-09-02', endsOn: '2026-09-05', completedAt: null }, '2026-09-02'), 'active');
+  assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: null }, '2026-09-02'), 'overdue');
+  assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: '2026-09-01T10:00:00Z' }, '2026-09-02'), 'complete');
+});
+
+test('wishlist database derives presets, validates custom ranges, and filters by timeframe', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      const day = journal.createWishlistItem({ title: 'Call Mum', notes: '', timeframe: 'day', startsOn: '2026-09-02', endsOn: '2099-01-01', completedAt: null, now: new Date('2026-09-02T10:00:00Z') });
+      const custom = journal.createWishlistItem({ title: 'Trip', notes: 'Pack light', timeframe: 'custom', startsOn: '2026-09-03', endsOn: '2026-09-05', completedAt: null, now: new Date('2026-09-02T10:00:00Z') });
+      assert.equal(day.endsOn, '2026-09-02');
+      assert.equal(day.state, 'active');
+      assert.equal(custom.state, 'upcoming');
+      assert.deepEqual(journal.listWishlistItems({ timeframe: 'day', today: '2026-09-02' }).map(({ id }) => id), [day.id]);
+      const complete = journal.updateWishlistItem(day.id, { title: day.title, notes: '', timeframe: 'day', startsOn: day.startsOn, endsOn: null, completedAt: '2026-09-02T12:00:00.000Z', now: new Date('2026-09-02T12:00:00Z') });
+      assert.equal(complete.state, 'complete');
+      assert.throws(() => journal.createWishlistItem({ title: 'Bad', notes: '', timeframe: 'custom', startsOn: '2026-09-05', endsOn: '2026-09-03', completedAt: null, now: new Date() }), /range/i);
+      assert.throws(() => journal.createWishlistItem({ title: 'x'.repeat(201), notes: '', timeframe: 'day', startsOn: '2026-09-02', endsOn: null, completedAt: null, now: new Date() }), /title/i);
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('wishlist HTTP routes create, filter, complete, reject reversed custom ranges, and delete', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      await withServer(journal, async (origin) => {
+        const created = await fetch(`${origin}/api/wishlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Today task', notes: '', timeframe: 'day', startsOn: '2026-09-02' })
+        });
+        assert.equal(created.status, 201);
+        const item = await created.json();
+        assert.equal(item.endsOn, item.startsOn);
+        assert.deepEqual((await fetch(`${origin}/api/wishlist?timeframe=day`).then((response) => response.json())).map(({ id }) => id), [item.id]);
+        const completed = await fetch(`${origin}/api/wishlist/${item.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: item.title, notes: item.notes, timeframe: item.timeframe, startsOn: item.startsOn, completedAt: '2026-09-02T12:00:00.000Z' })
+        });
+        assert.equal(completed.status, 200);
+        assert.equal((await completed.json()).state, 'complete');
+        const badRange = await fetch(`${origin}/api/wishlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Impossible', notes: '', timeframe: 'custom', startsOn: '2026-09-05', endsOn: '2026-09-03' })
+        });
+        assert.equal(badRange.status, 400);
+        assert.equal((await badRange.json()).error.code, 'invalid_date_range');
+        assert.equal((await fetch(`${origin}/api/wishlist/${item.id}`, { method: 'DELETE' })).status, 204);
+        assert.deepEqual(await fetch(`${origin}/api/wishlist?timeframe=day`).then((response) => response.json()), []);
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('wishlist API rejects noncanonical completion timestamps and exports restorable writes', async () => {
+  await withTempDir(async (dir) => {
+    const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'target-before-restore.db') });
+    try {
+      await withServer(source, async (origin) => {
+        const item = await fetch(`${origin}/api/wishlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Finish safely', notes: '', timeframe: 'day', startsOn: '2026-09-02' })
+        }).then((response) => response.json());
+        const payload = { title: item.title, notes: item.notes, timeframe: item.timeframe, startsOn: item.startsOn };
+        const noncanonical = await fetch(`${origin}/api/wishlist/${item.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...payload, completedAt: '2026-09-02T12:00:00Z' })
+        });
+        assert.equal(noncanonical.status, 400);
+        const completedAt = '2026-09-02T12:00:00.000Z';
+        const completed = await fetch(`${origin}/api/wishlist/${item.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...payload, completedAt })
+        });
+        assert.equal(completed.status, 200);
+        const backup = await fetch(`${origin}/api/backup`).then((response) => response.json());
+        await target.restoreBackup(backup);
+        assert.equal(target.exportBackup(new Date('2026-09-03T00:00:00.000Z')).wishlistItems[0].completedAt, completedAt);
+      });
+    } finally {
+      source.close();
+      target.close();
+    }
+  });
+});
+
+test('foundation creates a database and serves health plus the app shell', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    await withServer(journal, async (origin) => {
+      const health = await fetch(`${origin}/api/health`);
+      assert.equal(health.status, 200);
+      assert.deepEqual(await health.json(), { ok: true });
+      const page = await fetch(origin);
+      assert.equal(page.status, 200);
+      assert.match(await page.text(), /Daybook/);
+      const blocked = await fetch(`${origin}/..%2Fpackage.json`);
+      assert.equal(blocked.status, 404);
+      assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+    });
+    journal.close();
+    assert.ok(await readFile(path.join(dir, 'journal.db')));
+  });
+});
+
+test('app shell exposes navigation, skip target, status, and self-hosted fonts', async () => {
+  const html = await readFile(path.resolve('public/index.html'), 'utf8');
+  const css = await readFile(path.resolve('public/styles.css'), 'utf8');
+  assert.match(html, /class="skip-link"/);
+  assert.match(html, /id="primary-nav"/);
+  assert.match(html, /id="app"[^>]*tabindex="-1"/);
+  assert.match(html, /id="status"[^>]*aria-live="polite"/);
+  assert.match(css, /@font-face[\s\S]*Newsreader/);
+  assert.match(css, /@font-face[\s\S]*Plus Jakarta Sans/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /:focus-visible/);
+  assert.doesNotMatch(css, /#status:empty\s*\{[^}]*display:\s*none/i);
+});
+
+test('calendar month model includes every dated day with its weekday', () => {
+  const days = calendarMonthDays('2024-02');
+  assert.deepEqual(days[0], { date: '2024-02-01', day: 1, weekday: 4 });
+  assert.deepEqual(days.at(-1), { date: '2024-02-29', day: 29, weekday: 4 });
+  assert.throws(() => calendarMonthDays('2026-13'), /month/i);
+});
+
+test('thought labels ignore whitespace-only titles', () => {
+  assert.equal(thoughtLabel({ title: '   ', content: '\n  First written line\nSecond' }), 'First written line');
+});
+
+test('daily journal stores valid entries and derives month activity and streaks', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    try {
+      const first = journal.saveDailyEntry('2026-09-01', 'First day', new Date('2026-09-01T10:00:00Z'));
+      assert.equal(first.content, 'First day');
+      assert.equal(journal.getDailyEntry('2026-09-01').content, 'First day');
+      journal.saveDailyEntry('2026-09-01', 'Edited day', new Date('2026-09-01T11:00:00Z'));
+      assert.equal(journal.getDailyEntry('2026-09-01').content, 'Edited day');
+      journal.saveDailyEntry('2026-09-02', 'Second day', new Date('2026-09-02T10:00:00Z'));
+      journal.saveDailyEntry('2026-09-03', '   ', new Date('2026-09-03T10:00:00Z'));
+      assert.deepEqual(journal.listJournalMonth('2026-09'), ['2026-09-01', '2026-09-02']);
+      assert.deepEqual(journal.getStreak('2026-09-02'), { count: 2, endsOn: '2026-09-02' });
+      assert.deepEqual(journal.getStreak('2026-09-03'), { count: 2, endsOn: '2026-09-02' });
+      assert.deepEqual(journal.getStreak('2026-09-04'), { count: 0, endsOn: null });
+      journal.saveDailyEntry('2026-09-10', 'A future note', new Date('2026-09-10T10:00:00Z'));
+      assert.deepEqual(journal.getStreak('2026-09-02'), { count: 2, endsOn: '2026-09-02' });
+      assert.throws(() => journal.getDailyEntry('2026-02-30'), /date/i);
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('daily journal HTTP routes save, load, list, and validate entries', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    try {
+      await withServer(journal, async (origin) => {
+        const today = localDateString();
+        const saved = await fetch(`${origin}/api/journal/${today}`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ content: 'A local day' })
+        });
+        assert.equal(saved.status, 200);
+        assert.equal((await saved.json()).content, 'A local day');
+        assert.equal((await fetch(`${origin}/api/journal/${today}`).then((response) => response.json())).content, 'A local day');
+        assert.deepEqual(await fetch(`${origin}/api/journal/month/${today.slice(0, 7)}`).then((response) => response.json()), [today]);
+        assert.deepEqual(await fetch(`${origin}/api/journal/streak`).then((response) => response.json()), { count: 1, endsOn: today });
+        assert.equal((await fetch(`${origin}/api/journal/2026-02-30`)).status, 400);
+        const wrongType = await fetch(`${origin}/api/journal/2026-09-02`, { method: 'PUT', body: 'text' });
+        assert.equal(wrongType.status, 400);
+        assert.equal((await wrongType.json()).error.code, 'invalid_content_type');
+        const invalidJson = await fetch(`${origin}/api/journal/2026-09-02`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: '{'
+        });
+        assert.equal(invalidJson.status, 400);
+        assert.equal((await invalidJson.json()).error.code, 'invalid_json');
+        const oversized = await fetch(`${origin}/api/journal/2026-09-02`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) })
+        });
+        assert.equal(oversized.status, 413);
+        assert.equal((await oversized.json()).error.code, 'request_too_large');
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('unexpected storage errors are logged locally and hidden from HTTP clients', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const logged = [];
+    const originalConsoleError = console.error;
+    console.error = (...values) => logged.push(values);
+    try {
+      await withServer(journal, async (origin) => {
+        journal.close();
+        const response = await fetch(`${origin}/api/journal/2026-09-02`);
+        assert.equal(response.status, 500);
+        assert.deepEqual(await response.json(), { error: { code: 'storage_error', message: 'Unable to access local journal storage.' } });
+      });
+    } finally {
+      console.error = originalConsoleError;
+    }
+    assert.equal(logged.length, 1);
+    assert.match(String(logged[0][0]), /GET \/api\/journal\/2026-09-02/);
+    assert.ok(logged[0][1] instanceof Error);
+  });
+});
+
+test('thoughts persist, search literally, and survive type deletion', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    try {
+      const love = journal.createThoughtType('Love');
+      assert.throws(() => journal.createThoughtType('love'), /already exists/i);
+      assert.throws(() => journal.createThoughtType('   '), /type/i);
+      assert.throws(() => journal.createThoughtType('x'.repeat(51)), /type/i);
+      const thought = journal.createThought({
+        typeId: love.id,
+        title: 'Letting go',
+        content: 'I keep replaying this conversation.',
+        now: new Date('2026-09-02T12:00:00Z')
+      });
+      assert.equal(journal.searchThoughts({ query: 'REPLAYING', typeId: love.id })[0].id, thought.id);
+      assert.deepEqual(journal.searchThoughts({ query: '%', typeId: null }), []);
+      const literal = journal.createThought({
+        typeId: love.id,
+        title: null,
+        content: 'Literal %_\\ search.',
+        now: new Date('2026-09-02T13:00:00Z')
+      });
+      assert.deepEqual(journal.searchThoughts({ query: '%_\\', typeId: love.id }).map(({ id }) => id), [literal.id]);
+      assert.throws(() => journal.createThought({ typeId: 999, title: null, content: 'Missing type', now: new Date() }), /type/i);
+      assert.throws(() => journal.createThought({ typeId: love.id, title: 'x'.repeat(201), content: 'Long title', now: new Date() }), /title/i);
+      journal.deleteThoughtType(love.id);
+      assert.equal(journal.getThought(thought.id).typeId, null);
+      assert.equal(journal.getThought(thought.id).typeName, 'Uncategorized');
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('thoughts HTTP routes create, filter, rename, uncategorize, and delete', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({
+      filePath: path.join(dir, 'journal.db'),
+      beforeRestorePath: path.join(dir, 'journal-before-restore.db')
+    });
+    try {
+      await withServer(journal, async (origin) => {
+        const typeResponse = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
+        });
+        assert.equal(typeResponse.status, 201);
+        const type = await typeResponse.json();
+        const thoughtResponse = await fetch(`${origin}/api/thoughts`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ typeId: type.id, title: 'Planning', content: 'Case insensitive filter' })
+        });
+        assert.equal(thoughtResponse.status, 201);
+        const thought = await thoughtResponse.json();
+        const otherType = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Personal' })
+        }).then((response) => response.json());
+        await fetch(`${origin}/api/thoughts`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ typeId: otherType.id, title: 'Other planning', content: 'Case insensitive filter' })
+        });
+        const results = await fetch(`${origin}/api/thoughts?q=INSENSITIVE&typeId=${type.id}`).then((response) => response.json());
+        assert.deepEqual(results.map(({ id }) => id), [thought.id]);
+        const renamed = await fetch(`${origin}/api/thought-types/${type.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Career' })
+        });
+        assert.equal((await renamed.json()).name, 'Career');
+        assert.equal((await fetch(`${origin}/api/thought-types/${type.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`).then((response) => response.json())).typeName, 'Uncategorized');
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`)).status, 404);
+        const duplicate = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'work' })
+        });
+        assert.equal(duplicate.status, 201);
+        const duplicateAgain = await fetch(`${origin}/api/thought-types`, {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
+        });
+        assert.equal(duplicateAgain.status, 409);
+        assert.deepEqual(await duplicateAgain.json(), { error: { code: 'duplicate_type', message: 'A thought type with this name already exists.' } });
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('new thought follow-up save changes from POST to PUT after creation', async () => {
+  const calls = [];
+  const save = createThoughtSaver({
+    request: async (path, options) => {
+      calls.push({ path, method: options.method });
+      return { id: 42 };
+    }
+  });
+  await save('{"content":"first"}');
+  await save('{"content":"second"}');
+  assert.deepEqual(calls, [
+    { path: '/api/thoughts', method: 'POST' },
+    { path: '/api/thoughts/42', method: 'PUT' }
+  ]);
+});
+
+test('autosaver serializes changes, retains failed drafts, and retries', async () => {
+  const values = new Map();
+  const previousStorage = globalThis.sessionStorage;
+  globalThis.sessionStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key)
+  };
+  const saves = [];
+  const statuses = [];
+  try {
+    const saver = createAutosaver({
+      draftKey: 'test-draft',
+      delay: 60_000,
+      save(value) {
+        return new Promise((resolve, reject) => saves.push({ value, resolve, reject }));
+      },
+      onStatus: (value) => statuses.push(value)
+    });
+    assert.equal(saver.hasPending(), false);
+    saver.input('first');
+    const firstFlush = saver.flush();
+    saver.input('second');
+    await saver.flush();
+    assert.deepEqual(saves.map(({ value }) => value), ['first']);
+    saves[0].resolve();
+    await firstFlush;
+    assert.deepEqual(saves.map(({ value }) => value), ['first', 'second']);
+    saves[1].reject(new Error('offline'));
+    await new Promise(setImmediate);
+    assert.equal(saver.hasPending(), true);
+    assert.equal(saver.restore(), 'second');
+    assert.equal(statuses.at(-1), 'Save failed');
+    const retry = saver.flush();
+    assert.deepEqual(saves.map(({ value }) => value), ['first', 'second', 'second']);
+    saves[2].resolve();
+    await retry;
+    assert.equal(saver.hasPending(), false);
+    assert.equal(saver.restore(), null);
+    assert.equal(statuses.at(-1), 'Saved locally');
+  } finally {
+    if (previousStorage === undefined) delete globalThis.sessionStorage;
+    else globalThis.sessionStorage = previousStorage;
+  }
+});
+
+test('backup preview reports only the four stored record counts', () => {
+  assert.deepEqual(backupPreview({ dailyEntries: [{}], thoughtTypes: [{}, {}], thoughts: [], wishlistItems: [{}, {}, {}] }), {
+    dailyEntries: 1, thoughtTypes: 2, thoughts: 0, wishlistItems: 3
+  });
+  assert.throws(() => backupPreview({ dailyEntries: [] }), /backup/i);
+});
+
+test('backup round-trips all stored data and leaves data intact when validation fails', async () => {
+  await withTempDir(async (dir) => {
+    const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      source.saveDailyEntry('2026-09-02', 'A day', new Date('2026-09-02T09:00:00Z'));
+      const type = source.createThoughtType('Work');
+      source.createThought({ typeId: type.id, title: 'Plan', content: 'Write the backup.', now: new Date('2026-09-02T10:00:00Z') });
+      source.createWishlistItem({ title: 'Ship', notes: 'Safely', timeframe: 'custom', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
+
+      const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
+      assert.equal(backup.schemaVersion, 1);
+      assert.equal(backup.exportedAt, '2026-09-02T12:00:00.000Z');
+      assert.equal(backup.dailyEntries.length, 1);
+      assert.equal(backup.thoughtTypes.length, 1);
+      assert.equal(backup.thoughts.length, 1);
+      assert.equal(backup.wishlistItems.length, 1);
+
+      await target.restoreBackup(backup);
+      const restored = target.exportBackup(new Date('2026-09-03T12:00:00Z'));
+      const { exportedAt: ignoredSourceExportedAt, ...sourceData } = backup;
+      const { exportedAt: ignoredTargetExportedAt, ...targetData } = restored;
+      assert.deepEqual(targetData, sourceData);
+      await assert.rejects(target.restoreBackup({ ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 999 }] }), /backup/i);
+      assert.deepEqual(target.exportBackup(new Date('2026-09-03T12:00:00Z')), restored);
+      assert.ok(await readFile(path.join(dir, 'journal-before-restore.db')));
+    } finally {
+      source.close();
+      target.close();
+    }
+  });
+});
+
+test('backup routes download, restore safely, enforce JSON, and limit request bodies', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      journal.saveDailyEntry('2026-09-02', 'Before export', new Date('2026-09-02T09:00:00Z'));
+      const backup = journal.exportBackup(new Date('2026-09-02T12:00:00Z'));
+      journal.saveDailyEntry('2026-09-03', 'Remove me', new Date('2026-09-03T09:00:00Z'));
+      await withServer(journal, async (origin) => {
+        const download = await fetch(`${origin}/api/backup`);
+        assert.equal(download.status, 200);
+        assert.equal(download.headers.get('content-disposition'), `attachment; filename="daybook-${localDateString()}.json"`);
+        const downloadText = await download.text();
+        assert.match(downloadText, /^\{\n  "schemaVersion"/);
+        assert.equal(JSON.parse(downloadText).schemaVersion, 1);
+
+        const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
+        assert.equal(restored.status, 200);
+        assert.deepEqual(await restored.json(), { dailyEntries: 1, thoughtTypes: 0, thoughts: 0, wishlistItems: 0 });
+        assert.equal(journal.getDailyEntry('2026-09-03').content, '');
+
+        const beforeInvalid = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
+        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 2 }) });
+        assert.equal(invalid.status, 400);
+        assert.equal((await invalid.json()).error.code, 'invalid_backup');
+        assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), beforeInvalid);
+
+        const wrongType = await fetch(`${origin}/api/restore`, { method: 'POST', body: JSON.stringify(backup) });
+        assert.equal(wrongType.status, 400);
+        assert.equal((await wrongType.json()).error.code, 'invalid_content_type');
+        const ordinaryOversized = await fetch(`${origin}/api/journal/2026-09-04`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) }) });
+        assert.equal(ordinaryOversized.status, 413);
+        const restoreOversized = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(50 * 1024 * 1024) }) });
+        assert.equal(restoreOversized.status, 413);
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('backup validation rejects malformed shapes, duplicates, invalid dates, and stored field limits', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      const backup = {
+        schemaVersion: 1, exportedAt: '2026-09-02T12:00:00.000Z',
+        dailyEntries: [{ date: '2026-09-02', content: 'Day', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
+        thoughtTypes: [{ id: 1, name: 'Work' }],
+        thoughts: [{ id: 1, typeId: 1, title: 'Plan', content: 'Write', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
+        wishlistItems: [{ id: 1, title: 'Ship', notes: '', timeframe: 'custom', startsOn: '2026-09-02', endsOn: '2026-09-03', completedAt: null, createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }]
+      };
+      const malformed = [
+        { ...backup, extra: true },
+        { ...backup, dailyEntries: [...backup.dailyEntries, { ...backup.dailyEntries[0] }] },
+        { ...backup, dailyEntries: [{ ...backup.dailyEntries[0], date: '2026-02-30' }] },
+        { ...backup, thoughtTypes: [{ ...backup.thoughtTypes[0], name: 'x'.repeat(51) }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 2 }] },
+        { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], timeframe: 'day', endsOn: '2026-09-03' }] },
+        { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], startsOn: '2026-09-04', endsOn: '2026-09-03' }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: 'not-a-date' }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], createdAt: '2026-02-30T09:00:00.000Z' }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: '2026-09-02' }] }
+      ];
+      const before = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
+      for (const invalidBackup of malformed) {
+        await assert.rejects(journal.restoreBackup(invalidBackup), /backup/i);
+        assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), before);
+      }
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('backup preserves thought types distinguished by SQLite non-ASCII case behavior', async () => {
+  await withTempDir(async (dir) => {
+    const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'target-before-restore.db') });
+    try {
+      source.createThoughtType('É');
+      source.createThoughtType('é');
+      const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
+      await target.restoreBackup(backup);
+      assert.deepEqual(target.exportBackup(new Date('2026-09-02T12:00:00Z')), backup);
+    } finally {
+      source.close();
+      target.close();
+    }
+  });
+});
