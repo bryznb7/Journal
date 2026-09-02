@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { openJournalDb, presetEndDate, wishlistState } from '../journal-db.js';
+import { importDiscordMessages } from '../import-discord.js';
 import { createServer } from '../server.js';
 import { backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, thoughtLabel } from '../public/app.js';
 
@@ -27,6 +28,27 @@ async function withServer(journal, run) {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 }
+
+test('Discord import converts UTC timestamps to Taipei dates and preserves existing entries', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      journal.saveDailyEntry('2025-11-03', 'Already here', new Date('2025-11-03T12:00:00Z'));
+      const result = importDiscordMessages(journal, [
+        { ID: 2, Timestamp: '2025-11-01 16:00:00', Contents: 'Second' },
+        { ID: 1, Timestamp: '2025-11-01 15:00:00', Contents: 'First' },
+        { ID: 3, Timestamp: '2025-11-02 16:01:00', Contents: 'Do not overwrite' },
+        { ID: 4, Timestamp: '2025-11-03 08:00:00', Contents: '' }
+      ], new Date('2026-09-02T12:00:00Z'));
+      assert.deepEqual(result, { imported: 2, skipped: 1 });
+      assert.equal(journal.getDailyEntry('2025-11-01').content, 'First');
+      assert.equal(journal.getDailyEntry('2025-11-02').content, 'Second');
+      assert.equal(journal.getDailyEntry('2025-11-03').content, 'Already here');
+    } finally {
+      journal.close();
+    }
+  });
+});
 
 test('wishlist presets use UTC dates and state is derived in priority order', () => {
   assert.equal(presetEndDate('day', '2026-09-02'), '2026-09-02');
