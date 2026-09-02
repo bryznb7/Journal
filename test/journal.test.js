@@ -114,6 +114,19 @@ test('foundation creates a database and serves health plus the app shell', async
   });
 });
 
+test('app shell exposes navigation, skip target, status, and self-hosted fonts', async () => {
+  const html = await readFile(path.resolve('public/index.html'), 'utf8');
+  const css = await readFile(path.resolve('public/styles.css'), 'utf8');
+  assert.match(html, /class="skip-link"/);
+  assert.match(html, /id="primary-nav"/);
+  assert.match(html, /id="app"[^>]*tabindex="-1"/);
+  assert.match(html, /id="status"[^>]*aria-live="polite"/);
+  assert.match(css, /@font-face[\s\S]*Newsreader/);
+  assert.match(css, /@font-face[\s\S]*Plus Jakarta Sans/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /:focus-visible/);
+});
+
 test('daily journal stores valid entries and derives month activity and streaks', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({

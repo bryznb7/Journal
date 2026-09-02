@@ -1,5 +1,7 @@
 const app = globalThis.document?.querySelector('#app');
 const status = globalThis.document?.querySelector('#status');
+const primaryNav = globalThis.document?.querySelector('#primary-nav');
+const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
 
 export function localDateString(date = new Date()) {
@@ -20,9 +22,9 @@ function element(name, options = {}) {
   return node;
 }
 
-function setStatus(value) {
+function setStatus(value, state) {
   status.textContent = value;
-  status.dataset.state = value.toLowerCase().replaceAll(' ', '-');
+  status.dataset.state = state ?? value.toLowerCase().replaceAll(' ', '-');
 }
 
 export async function api(path, options = {}) {
@@ -97,16 +99,25 @@ export function createThoughtSaver({ id = null, request = api, onCreated = () =>
 }
 
 function confirmDelete({ message, confirmText, onConfirm }) {
-  const dialog = element('dialog');
-  const form = element('form', { attributes: { method: 'dialog' } });
-  form.append(element('p', { text: message }), element('button', { text: 'Cancel', attributes: { value: 'cancel' } }), element('button', { text: confirmText, className: 'danger', attributes: { value: 'confirm' } }));
+  const returnFocus = document.activeElement;
+  const dialog = element('dialog', { attributes: { 'aria-labelledby': 'confirm-title', 'aria-describedby': 'confirm-description' } });
+  const form = element('form', { className: 'dialog-form', attributes: { method: 'dialog' } });
+  const actions = element('div', { className: 'dialog-actions' });
+  const cancel = element('button', { text: 'Cancel', attributes: { value: 'cancel' } });
+  actions.append(cancel, element('button', { text: confirmText, className: 'danger', attributes: { value: 'confirm' } }));
+  form.append(element('h2', { text: 'Please confirm', attributes: { id: 'confirm-title' } }), element('p', { text: message, attributes: { id: 'confirm-description' } }), actions);
   dialog.append(form);
   document.body.append(dialog);
   dialog.addEventListener('close', async () => {
     dialog.remove();
-    if (dialog.returnValue === 'confirm') await onConfirm();
+    if (returnFocus?.isConnected) returnFocus.focus();
+    if (dialog.returnValue === 'confirm') {
+      try { await onConfirm(); }
+      catch (error) { setStatus(error.message, 'error'); }
+    }
   });
   dialog.showModal();
+  cancel.focus();
 }
 
 function wishlistPresetEndDate(timeframe, startsOn) {
@@ -121,9 +132,11 @@ function wishlistPresetEndDate(timeframe, startsOn) {
 }
 
 export function openWishlistDialog(item = null, timeframe = 'day') {
-  const dialog = element('dialog');
-  const form = element('form');
-  const heading = element('h2', { text: item ? 'Edit wishlist item' : 'New wishlist item' });
+  const returnFocus = document.activeElement;
+  const dialog = element('dialog', { attributes: { 'aria-labelledby': 'wishlist-dialog-title', 'aria-describedby': 'wishlist-dialog-description' } });
+  const form = element('form', { className: 'dialog-form' });
+  const heading = element('h2', { text: item ? 'Edit wishlist item' : 'New wishlist item', attributes: { id: 'wishlist-dialog-title' } });
+  const description = element('p', { text: 'Choose when this wish belongs, and add any detail you want to remember.', attributes: { id: 'wishlist-dialog-description' } });
   const error = element('p', { className: 'dialog-error', attributes: { role: 'alert' } });
   const titleLabel = element('label', { text: 'Title', attributes: { for: 'wishlist-title' } });
   const title = element('input', { attributes: { id: 'wishlist-title', maxlength: '200', required: '' } });
@@ -138,11 +151,13 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
   const endsOn = element('input', { attributes: { id: 'wishlist-ends-on', type: 'date', required: '' } });
   const range = element('p', { className: 'wishlist-range', attributes: { 'aria-live': 'polite' } });
   const cancel = element('button', { text: 'Cancel', attributes: { type: 'button' } });
-  const save = element('button', { text: item ? 'Save changes' : 'Add item', attributes: { type: 'submit' } });
+  const save = element('button', { text: item ? 'Save changes' : 'Add item', className: 'primary', attributes: { type: 'submit' } });
   const remove = element('button', { text: 'Delete item', className: 'danger', attributes: { type: 'button', hidden: '' } });
+  const actions = element('div', { className: 'dialog-actions' });
   for (const value of ['day', 'week', 'year', 'custom']) timeframeInput.append(element('option', { text: value[0].toUpperCase() + value.slice(1), attributes: { value } }));
   endsRow.append(endsLabel, endsOn);
-  form.append(heading, error, titleLabel, title, notesLabel, notes, timeframeLabel, timeframeInput, startsLabel, startsOn, endsRow, range, cancel, save, remove);
+  actions.append(cancel, save, remove);
+  form.append(heading, description, error, titleLabel, title, notesLabel, notes, timeframeLabel, timeframeInput, startsLabel, startsOn, endsRow, range, actions);
   dialog.append(form);
   document.body.append(dialog);
   title.value = item?.title ?? '';
@@ -171,7 +186,7 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
       message: `Delete ${item.title}? This cannot be undone.`, confirmText: 'Delete item',
       onConfirm: async () => {
         try { await api(`/api/wishlist/${item.id}`, { method: 'DELETE' }); await renderWishlist(timeframe); }
-        catch (requestError) { setStatus(requestError.message); }
+        catch (requestError) { setStatus(requestError.message, 'error'); }
       }
     });
   });
@@ -187,15 +202,19 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
       error.textContent = requestError.message;
     }
   });
-  dialog.addEventListener('close', () => dialog.remove());
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (returnFocus?.isConnected) returnFocus.focus();
+  });
   dialog.showModal();
   title.focus();
 }
 
 export async function renderWishlist(timeframe = 'day') {
   const heading = element('h2', { text: 'Wishlist', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'Keep the things you hope to do close, without turning them into obligations.', className: 'page-intro' });
   const tabs = element('div', { className: 'wishlist-tabs', attributes: { role: 'group', 'aria-label': 'Wishlist timeframe' } });
-  const add = element('button', { text: 'Add item', attributes: { type: 'button' } });
+  const add = element('button', { text: 'Add item', className: 'primary', attributes: { type: 'button' } });
   const list = element('div', { className: 'wishlist-list' });
   for (const value of ['day', 'week', 'year', 'custom']) {
     const tab = element('button', { text: value[0].toUpperCase() + value.slice(1), attributes: { type: 'button', 'aria-pressed': String(value === timeframe) } });
@@ -203,7 +222,7 @@ export async function renderWishlist(timeframe = 'day') {
     tab.addEventListener('click', () => renderWishlist(value));
     tabs.append(tab);
   }
-  app.replaceChildren(heading, tabs, add, list);
+  app.replaceChildren(heading, intro, tabs, add, list);
   add.addEventListener('click', () => openWishlistDialog(null, timeframe));
   try {
     const items = await api(`/api/wishlist?${new URLSearchParams({ timeframe })}`);
@@ -215,10 +234,14 @@ export async function renderWishlist(timeframe = 'day') {
       const groupList = element('ul');
       for (const item of groupItems) {
         const checkbox = element('input', { attributes: { type: 'checkbox', 'aria-label': `Mark ${item.title} complete` } });
+        const checkControl = element('label', { className: 'check-control' });
+        checkControl.append(checkbox);
         checkbox.checked = Boolean(item.completedAt);
         const edit = element('button', { text: 'Edit', attributes: { type: 'button' } });
         const row = element('li');
-        row.append(checkbox, element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}`, className: 'wishlist-meta' }), edit);
+        const details = element('div');
+        details.append(element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}`, className: 'wishlist-meta' }));
+        row.append(checkControl, details, edit);
         checkbox.addEventListener('change', async () => {
           checkbox.disabled = true;
           try {
@@ -227,7 +250,7 @@ export async function renderWishlist(timeframe = 'day') {
           } catch (requestError) {
             checkbox.checked = !checkbox.checked;
             checkbox.disabled = false;
-            setStatus(requestError.message);
+            setStatus(requestError.message, 'error');
           }
         });
         edit.addEventListener('click', () => openWishlistDialog(item, timeframe));
@@ -245,21 +268,32 @@ export async function renderWishlist(timeframe = 'day') {
 
 export async function renderJournal(date) {
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
-  const heading = element('h2', { text: selectedDate });
+  const heading = element('h2', { text: 'Good morning, Bryan', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'A quiet place for whatever today holds.', className: 'page-intro' });
+  const layout = element('div', { className: 'journal-layout' });
+  const dateRail = element('aside', { className: 'date-rail', attributes: { 'aria-label': 'Journal date navigation' } });
+  const dateHeading = element('h3', { text: selectedDate });
   const controls = element('div', { className: 'journal-controls' });
   const previous = element('button', { text: 'Previous day', attributes: { type: 'button' } });
   const next = element('button', { text: 'Next day', attributes: { type: 'button' } });
-  const calendar = element('button', { text: 'Calendar', attributes: { type: 'button' } });
-  const monthLabel = element('label', { text: 'Calendar month' });
-  const month = element('input', { attributes: { type: 'month', value: selectedDate.slice(0, 7), 'aria-label': 'Calendar month' } });
+  const calendar = element('button', { text: 'Open calendar', className: 'calendar-button', attributes: { type: 'button' } });
+  const monthLabel = element('label', { text: 'Calendar month', attributes: { for: 'journal-month' } });
+  const month = element('input', { attributes: { id: 'journal-month', type: 'month', value: selectedDate.slice(0, 7) } });
   const markedDays = element('p', { className: 'calendar-days' });
   const streak = element('p', { className: 'streak' });
-  const label = element('label', { text: 'Journal entry', attributes: { for: 'journal-content' } });
+  const writingSurface = element('section', { className: 'writing-surface', attributes: { 'aria-labelledby': 'journal-prompt' } });
+  const label = element('label', { text: 'Begin with one honest sentence', attributes: { id: 'journal-prompt', for: 'journal-content' } });
+  const supportingCopy = element('p', { text: 'No need to make it perfect. Just make it yours.', className: 'supporting-copy' });
   const textarea = element('textarea', { attributes: { id: 'journal-content', rows: '16' } });
   const words = element('p', { className: 'word-count' });
   const retry = element('button', { text: 'Retry save', attributes: { type: 'button', hidden: '' } });
+  const editorFooter = element('div', { className: 'editor-footer' });
   controls.append(previous, next, calendar, monthLabel, month);
-  app.replaceChildren(heading, controls, streak, markedDays, label, textarea, words, retry);
+  dateRail.append(dateHeading, controls, streak, markedDays);
+  editorFooter.append(words, retry);
+  writingSurface.append(label, supportingCopy, textarea, editorFooter);
+  layout.append(dateRail, writingSurface);
+  app.replaceChildren(heading, intro, layout);
   const updateWords = () => { const count = textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0; words.textContent = `${count} words`; };
   const refreshMonth = async () => {
     try { const dates = await api(`/api/journal/month/${month.value}`); markedDays.textContent = dates.length ? `Entries: ${dates.join(', ')}` : 'No entries this month.'; }
@@ -290,17 +324,25 @@ export async function renderJournal(date) {
   next.addEventListener('click', () => { location.hash = `#/journal/${shiftDate(selectedDate, 1)}`; });
   calendar.addEventListener('click', () => (month.showPicker?.() ?? month.focus()));
   month.addEventListener('change', refreshMonth);
+  heading.focus();
 }
 
 export async function renderThoughtList({ query = '', typeId = '' } = {}) {
   const heading = element('h2', { text: 'Thoughts', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'A place for the ideas that deserve a little room.', className: 'page-intro' });
+  const toolbar = element('div', { className: 'thought-toolbar' });
+  const searchField = element('div');
   const searchLabel = element('label', { text: 'Search thoughts', attributes: { for: 'thought-search' } });
   const search = element('input', { attributes: { id: 'thought-search', type: 'search', value: query } });
+  const typeField = element('div');
   const typeLabel = element('label', { text: 'Thought type', attributes: { for: 'thought-type-filter' } });
   const filter = element('select', { attributes: { id: 'thought-type-filter' } });
-  const newThought = element('button', { text: 'New thought', attributes: { type: 'button' } });
+  const newThought = element('button', { text: 'New thought', className: 'primary', attributes: { type: 'button' } });
   const list = element('ul', { className: 'thought-list' });
-  app.replaceChildren(heading, searchLabel, search, typeLabel, filter, newThought, list);
+  searchField.append(searchLabel, search);
+  typeField.append(typeLabel, filter);
+  toolbar.append(searchField, typeField, newThought);
+  app.replaceChildren(heading, intro, toolbar, list);
   try {
     const types = await api('/api/thought-types');
     filter.append(element('option', { text: 'All types', attributes: { value: '' } }));
@@ -327,7 +369,9 @@ export async function renderThoughtList({ query = '', typeId = '' } = {}) {
 
 export async function renderThoughtEditor(id = 'new') {
   const isNew = id === 'new';
-  const heading = element('h2', { text: isNew ? 'New thought' : 'Edit thought' });
+  const heading = element('h2', { text: isNew ? 'New thought' : 'Edit thought', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'Write it down before it slips away.', className: 'page-intro' });
+  const editor = element('div', { className: 'thought-editor' });
   const typeLabel = element('label', { text: 'Thought type', attributes: { for: 'thought-type' } });
   const type = element('select', { attributes: { id: 'thought-type' } });
   const titleLabel = element('label', { text: 'Title (optional)', attributes: { for: 'thought-title' } });
@@ -336,7 +380,10 @@ export async function renderThoughtEditor(id = 'new') {
   const content = element('textarea', { attributes: { id: 'thought-content', rows: '16' } });
   const retry = element('button', { text: 'Retry save', attributes: { type: 'button', hidden: '' } });
   const remove = element('button', { text: 'Delete thought', className: 'danger', attributes: { type: 'button', hidden: '' } });
-  app.replaceChildren(heading, typeLabel, type, titleLabel, title, contentLabel, content, retry, remove);
+  const actions = element('div', { className: 'editor-footer' });
+  actions.append(retry, remove);
+  editor.append(typeLabel, type, titleLabel, title, contentLabel, content, actions);
+  app.replaceChildren(heading, intro, editor);
   try {
     const [types, saved] = await Promise.all([api('/api/thought-types'), isNew ? Promise.resolve(null) : api(`/api/thoughts/${id}`)]);
     if (!content.isConnected) return;
@@ -372,12 +419,15 @@ export async function renderThoughtEditor(id = 'new') {
     message: 'Delete this thought? This cannot be undone.', confirmText: 'Delete thought',
     onConfirm: async () => { await api(`/api/thoughts/${id}`, { method: 'DELETE' }); location.hash = '#/thoughts'; }
   }));
+  heading.focus();
 }
 
 export async function renderSettings() {
-  const heading = element('h2', { text: 'Settings' });
+  const heading = element('h2', { text: 'Settings', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'Keep your categories useful and your writing safely backed up.', className: 'page-intro' });
+  const backupSection = element('section', { className: 'settings-section' });
   const backupHeading = element('h3', { text: 'Backup and restore' });
-  const download = element('a', { text: 'Export backup', attributes: { href: '/api/backup' } });
+  const download = element('a', { text: 'Export backup', className: 'button-link', attributes: { href: '/api/backup' } });
   const restoreLabel = element('label', { text: 'Restore backup file', attributes: { for: 'restore-backup' } });
   const restoreFile = element('input', { attributes: { id: 'restore-backup', type: 'file', accept: '.json,application/json' } });
   const preview = element('p', { text: 'Choose a backup to preview its record counts.', attributes: { 'aria-live': 'polite' } });
@@ -386,10 +436,14 @@ export async function renderSettings() {
   restoreForm.append(restoreLabel, restoreFile, preview, restore);
   const label = element('label', { text: 'New thought type', attributes: { for: 'new-thought-type' } });
   const name = element('input', { attributes: { id: 'new-thought-type', maxlength: '50' } });
-  const form = element('form');
+  const form = element('form', { className: 'type-form' });
   const list = element('ul', { className: 'type-list' });
-  form.append(label, name, element('button', { text: 'Add type', attributes: { type: 'submit' } }));
-  app.replaceChildren(heading, backupHeading, download, restoreForm, element('h3', { text: 'Thought types' }), form, element('p', { text: 'Deleting a type does not delete writing; it becomes Uncategorized.' }), list);
+  const typesSection = element('section', { className: 'settings-section' });
+  label.append(name);
+  form.append(label, element('button', { text: 'Add type', className: 'primary', attributes: { type: 'submit' } }));
+  backupSection.append(backupHeading, download, restoreForm);
+  typesSection.append(element('h3', { text: 'Thought types' }), form, element('p', { text: 'Deleting a type does not delete writing; it becomes Uncategorized.' }), list);
+  app.replaceChildren(heading, intro, backupSection, typesSection);
   let selectedBackup;
   restoreFile.addEventListener('change', async () => {
     selectedBackup = undefined;
@@ -414,7 +468,7 @@ export async function renderSettings() {
           const counts = await api('/api/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(selectedBackup) });
           setStatus(`Restored ${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`);
           renderRoute();
-        } catch (error) { setStatus(error.message); }
+        } catch (error) { setStatus(error.message, 'error'); }
       }
     });
   });
@@ -433,15 +487,27 @@ export async function renderSettings() {
       }));
       list.append(row);
     }
-  } catch (error) { setStatus(error.message); }
+  } catch (error) { setStatus(error.message, 'error'); }
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     try { await api('/api/thought-types', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: name.value }) }); renderSettings(); }
-    catch (error) { setStatus(error.message); }
+    catch (error) { setStatus(error.message, 'error'); }
   });
+  heading.focus();
+}
+
+function syncNavigation() {
+  const route = location.hash.split('/')[1] || 'journal';
+  for (const link of primaryNav.querySelectorAll('[data-route]')) {
+    if (link.dataset.route === route) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  primaryNav.removeAttribute('data-open');
+  navToggle.setAttribute('aria-expanded', 'false');
 }
 
 function renderRoute() {
+  syncNavigation();
   const thought = /^#\/thoughts\/(\d+)$/.exec(location.hash);
   if (location.hash === '#/thoughts') return renderThoughtList();
   if (location.hash === '#/thoughts/new') return renderThoughtEditor();
@@ -453,6 +519,17 @@ function renderRoute() {
 }
 
 if (typeof window !== 'undefined') {
+  navToggle.addEventListener('click', () => {
+    const open = navToggle.getAttribute('aria-expanded') !== 'true';
+    navToggle.setAttribute('aria-expanded', String(open));
+    primaryNav.toggleAttribute('data-open', open);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !primaryNav.hasAttribute('data-open')) return;
+    primaryNav.removeAttribute('data-open');
+    navToggle.setAttribute('aria-expanded', 'false');
+    navToggle.focus();
+  });
   window.addEventListener('hashchange', renderRoute);
   window.addEventListener('beforeunload', (event) => {
     if (!autosaver?.hasPending()) return;
