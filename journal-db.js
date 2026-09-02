@@ -1,4 +1,93 @@
 import Database from 'better-sqlite3';
+import { rm } from 'node:fs/promises';
+
+const maxTextLength = 2 * 1024 * 1024;
+
+function backupInvalid(message) {
+  const error = new Error(message);
+  error.code = 'invalid_backup';
+  return error;
+}
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function exactKeys(value, keys) {
+  return isObject(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+function backupDate(value) {
+  try { return validDate(value); } catch { throw backupInvalid('Backup contains an invalid date.'); }
+}
+
+function backupTimestamp(value) {
+  if (typeof value !== 'string' || Number.isNaN(new Date(value).valueOf())) throw backupInvalid('Backup contains an invalid timestamp.');
+  return value;
+}
+
+function backupText(value, limit = maxTextLength) {
+  if (typeof value !== 'string' || value.length > limit) throw backupInvalid('Backup contains invalid text.');
+  return value;
+}
+
+function backupId(value) {
+  if (!Number.isSafeInteger(value) || value < 1) throw backupInvalid('Backup contains an invalid identifier.');
+  return value;
+}
+
+function validateBackup(backup) {
+  const arrays = ['dailyEntries', 'thoughtTypes', 'thoughts', 'wishlistItems'];
+  if (!exactKeys(backup, ['schemaVersion', 'exportedAt', ...arrays]) || backup.schemaVersion !== 1) throw backupInvalid('Unsupported backup schema.');
+  backupTimestamp(backup.exportedAt);
+  if (arrays.some((key) => !Array.isArray(backup[key]))) throw backupInvalid('Backup contains invalid data arrays.');
+
+  const dates = new Set();
+  const dailyEntries = backup.dailyEntries.map((item) => {
+    if (!exactKeys(item, ['date', 'content', 'createdAt', 'updatedAt'])) throw backupInvalid('Backup contains an invalid daily entry.');
+    const date = backupDate(item.date);
+    if (dates.has(date)) throw backupInvalid('Backup contains duplicate daily entries.');
+    dates.add(date);
+    return { date, content: backupText(item.content), createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
+  });
+
+  const typeIds = new Set();
+  const typeNames = new Set();
+  const thoughtTypes = backup.thoughtTypes.map((item) => {
+    if (!exactKeys(item, ['id', 'name'])) throw backupInvalid('Backup contains an invalid thought type.');
+    const id = backupId(item.id);
+    const name = backupText(item.name, 50);
+    if (!name.trim() || name !== name.trim() || typeIds.has(id) || typeNames.has(name.toLocaleLowerCase())) throw backupInvalid('Backup contains duplicate or invalid thought types.');
+    typeIds.add(id);
+    typeNames.add(name.toLocaleLowerCase());
+    return { id, name };
+  });
+
+  const thoughtIds = new Set();
+  const thoughts = backup.thoughts.map((item) => {
+    if (!exactKeys(item, ['id', 'typeId', 'title', 'content', 'createdAt', 'updatedAt'])) throw backupInvalid('Backup contains an invalid thought.');
+    const id = backupId(item.id);
+    if (thoughtIds.has(id) || (item.typeId !== null && (!Number.isSafeInteger(item.typeId) || !typeIds.has(item.typeId)))) throw backupInvalid('Backup contains duplicate thoughts or missing thought types.');
+    if (item.title !== null && (typeof item.title !== 'string' || item.title.length > 200)) throw backupInvalid('Backup contains an invalid thought title.');
+    thoughtIds.add(id);
+    return { id, typeId: item.typeId, title: item.title, content: backupText(item.content), createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
+  });
+
+  const wishlistIds = new Set();
+  const wishlistItems = backup.wishlistItems.map((item) => {
+    if (!exactKeys(item, ['id', 'title', 'notes', 'timeframe', 'startsOn', 'endsOn', 'completedAt', 'createdAt', 'updatedAt'])) throw backupInvalid('Backup contains an invalid wishlist item.');
+    const id = backupId(item.id);
+    const title = backupText(item.title, 200);
+    const notes = backupText(item.notes);
+    const startsOn = backupDate(item.startsOn);
+    const endsOn = backupDate(item.endsOn);
+    if (!title.trim() || wishlistIds.has(id) || !['day', 'week', 'year', 'custom'].includes(item.timeframe) || endsOn < startsOn || (item.timeframe !== 'custom' && endsOn !== presetEndDate(item.timeframe, startsOn))) throw backupInvalid('Backup contains an invalid wishlist item.');
+    if (item.completedAt !== null) backupTimestamp(item.completedAt);
+    wishlistIds.add(id);
+    return { id, title, notes, timeframe: item.timeframe, startsOn, endsOn, completedAt: item.completedAt, createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
+  });
+  return { dailyEntries, thoughtTypes, thoughts, wishlistItems };
+}
 
 function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Invalid date');
@@ -189,6 +278,28 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
   const updateWishlistItem = sqlite.prepare('UPDATE wishlist_items SET title = ?, notes = ?, timeframe = ?, starts_on = ?, ends_on = ?, completed_at = ?, updated_at = ? WHERE id = ?');
   const deleteWishlistItem = sqlite.prepare('DELETE FROM wishlist_items WHERE id = ?');
   const listWishlistItems = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE timeframe = ? ORDER BY starts_on, ends_on, id');
+  const backupDailyEntries = sqlite.prepare('SELECT date, content, created_at AS createdAt, updated_at AS updatedAt FROM daily_entries ORDER BY date');
+  const backupThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY id');
+  const backupThoughts = sqlite.prepare('SELECT id, type_id AS typeId, title, content, created_at AS createdAt, updated_at AS updatedAt FROM thoughts ORDER BY id');
+  const backupWishlistItems = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on AS startsOn, ends_on AS endsOn, completed_at AS completedAt, created_at AS createdAt, updated_at AS updatedAt FROM wishlist_items ORDER BY id');
+  const clearThoughts = sqlite.prepare('DELETE FROM thoughts');
+  const clearWishlistItems = sqlite.prepare('DELETE FROM wishlist_items');
+  const clearThoughtTypes = sqlite.prepare('DELETE FROM thought_types');
+  const clearDailyEntries = sqlite.prepare('DELETE FROM daily_entries');
+  const restoreDailyEntry = sqlite.prepare('INSERT INTO daily_entries (date, content, created_at, updated_at) VALUES (?, ?, ?, ?)');
+  const restoreThoughtType = sqlite.prepare('INSERT INTO thought_types (id, name) VALUES (?, ?)');
+  const restoreThought = sqlite.prepare('INSERT INTO thoughts (id, type_id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
+  const restoreWishlistItem = sqlite.prepare('INSERT INTO wishlist_items (id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const replaceAll = sqlite.transaction((backup) => {
+    clearThoughts.run();
+    clearWishlistItems.run();
+    clearThoughtTypes.run();
+    clearDailyEntries.run();
+    for (const item of backup.dailyEntries) restoreDailyEntry.run(item.date, item.content, item.createdAt, item.updatedAt);
+    for (const item of backup.thoughtTypes) restoreThoughtType.run(item.id, item.name);
+    for (const item of backup.thoughts) restoreThought.run(item.id, item.typeId, item.title, item.content, item.createdAt, item.updatedAt);
+    for (const item of backup.wishlistItems) restoreWishlistItem.run(item.id, item.title, item.notes, item.timeframe, item.startsOn, item.endsOn, item.completedAt, item.createdAt, item.updatedAt);
+  });
 
   return {
     beforeRestorePath,
@@ -301,6 +412,24 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       if (!['day', 'week', 'year', 'custom'].includes(timeframe)) throw invalid('Invalid wishlist timeframe.');
       validDate(today);
       return listWishlistItems.all(timeframe).map((row) => wishlist(row, today));
+    },
+    exportBackup(now) {
+      if (!(now instanceof Date) || Number.isNaN(now.valueOf())) throw invalid('Invalid export date.');
+      return {
+        schemaVersion: 1,
+        exportedAt: now.toISOString(),
+        dailyEntries: backupDailyEntries.all(),
+        thoughtTypes: backupThoughtTypes.all(),
+        thoughts: backupThoughts.all(),
+        wishlistItems: backupWishlistItems.all()
+      };
+    },
+    async restoreBackup(backup) {
+      const validated = validateBackup(backup);
+      await rm(beforeRestorePath, { force: true });
+      await sqlite.backup(beforeRestorePath);
+      replaceAll(validated);
+      return Object.fromEntries(['dailyEntries', 'thoughtTypes', 'thoughts', 'wishlistItems'].map((key) => [key, validated[key].length]));
     },
     close() {
       sqlite.close();

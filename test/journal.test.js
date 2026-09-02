@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { openJournalDb, presetEndDate, wishlistState } from '../journal-db.js';
 import { createServer } from '../server.js';
-import { createThoughtSaver } from '../public/app.js';
+import { backupPreview, createThoughtSaver } from '../public/app.js';
 
 async function withTempDir(run) {
   const dir = await mkdtemp(path.join(tmpdir(), 'daybook-'));
@@ -289,4 +289,110 @@ test('new thought follow-up save changes from POST to PUT after creation', async
     { path: '/api/thoughts', method: 'POST' },
     { path: '/api/thoughts/42', method: 'PUT' }
   ]);
+});
+
+test('backup preview reports only the four stored record counts', () => {
+  assert.deepEqual(backupPreview({ dailyEntries: [{}], thoughtTypes: [{}, {}], thoughts: [], wishlistItems: [{}, {}, {}] }), {
+    dailyEntries: 1, thoughtTypes: 2, thoughts: 0, wishlistItems: 3
+  });
+  assert.throws(() => backupPreview({ dailyEntries: [] }), /backup/i);
+});
+
+test('backup round-trips all stored data and leaves data intact when validation fails', async () => {
+  await withTempDir(async (dir) => {
+    const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      source.saveDailyEntry('2026-09-02', 'A day', new Date('2026-09-02T09:00:00Z'));
+      const type = source.createThoughtType('Work');
+      source.createThought({ typeId: type.id, title: 'Plan', content: 'Write the backup.', now: new Date('2026-09-02T10:00:00Z') });
+      source.createWishlistItem({ title: 'Ship', notes: 'Safely', timeframe: 'custom', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
+
+      const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
+      assert.equal(backup.schemaVersion, 1);
+      assert.equal(backup.exportedAt, '2026-09-02T12:00:00.000Z');
+      assert.equal(backup.dailyEntries.length, 1);
+      assert.equal(backup.thoughtTypes.length, 1);
+      assert.equal(backup.thoughts.length, 1);
+      assert.equal(backup.wishlistItems.length, 1);
+
+      await target.restoreBackup(backup);
+      const restored = target.exportBackup(new Date('2026-09-03T12:00:00Z'));
+      const { exportedAt: ignoredSourceExportedAt, ...sourceData } = backup;
+      const { exportedAt: ignoredTargetExportedAt, ...targetData } = restored;
+      assert.deepEqual(targetData, sourceData);
+      await assert.rejects(target.restoreBackup({ ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 999 }] }), /backup/i);
+      assert.deepEqual(target.exportBackup(new Date('2026-09-03T12:00:00Z')), restored);
+      assert.ok(await readFile(path.join(dir, 'journal-before-restore.db')));
+    } finally {
+      source.close();
+      target.close();
+    }
+  });
+});
+
+test('backup routes download, restore safely, enforce JSON, and limit request bodies', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      journal.saveDailyEntry('2026-09-02', 'Before export', new Date('2026-09-02T09:00:00Z'));
+      const backup = journal.exportBackup(new Date('2026-09-02T12:00:00Z'));
+      journal.saveDailyEntry('2026-09-03', 'Remove me', new Date('2026-09-03T09:00:00Z'));
+      await withServer(journal, async (origin) => {
+        const download = await fetch(`${origin}/api/backup`);
+        assert.equal(download.status, 200);
+        assert.match(download.headers.get('content-disposition'), /attachment; filename="daybook-2026-09-02\.json"/);
+        assert.equal((await download.json()).schemaVersion, 1);
+
+        const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
+        assert.equal(restored.status, 200);
+        assert.deepEqual(await restored.json(), { dailyEntries: 1, thoughtTypes: 0, thoughts: 0, wishlistItems: 0 });
+        assert.equal(journal.getDailyEntry('2026-09-03').content, '');
+
+        const beforeInvalid = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
+        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 2 }) });
+        assert.equal(invalid.status, 400);
+        assert.equal((await invalid.json()).error.code, 'invalid_backup');
+        assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), beforeInvalid);
+
+        const wrongType = await fetch(`${origin}/api/restore`, { method: 'POST', body: JSON.stringify(backup) });
+        assert.equal(wrongType.status, 400);
+        assert.equal((await wrongType.json()).error.code, 'invalid_content_type');
+        const ordinaryOversized = await fetch(`${origin}/api/journal/2026-09-04`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) }) });
+        assert.equal(ordinaryOversized.status, 413);
+        const restoreOversized = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(50 * 1024 * 1024) }) });
+        assert.equal(restoreOversized.status, 413);
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('backup validation rejects malformed shapes, duplicates, invalid dates, and stored field limits', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      const backup = {
+        schemaVersion: 1, exportedAt: '2026-09-02T12:00:00.000Z',
+        dailyEntries: [{ date: '2026-09-02', content: 'Day', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
+        thoughtTypes: [{ id: 1, name: 'Work' }],
+        thoughts: [{ id: 1, typeId: 1, title: 'Plan', content: 'Write', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
+        wishlistItems: [{ id: 1, title: 'Ship', notes: '', timeframe: 'custom', startsOn: '2026-09-02', endsOn: '2026-09-03', completedAt: null, createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }]
+      };
+      const malformed = [
+        { ...backup, extra: true },
+        { ...backup, dailyEntries: [...backup.dailyEntries, { ...backup.dailyEntries[0] }] },
+        { ...backup, dailyEntries: [{ ...backup.dailyEntries[0], date: '2026-02-30' }] },
+        { ...backup, thoughtTypes: [{ ...backup.thoughtTypes[0], name: 'x'.repeat(51) }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 2 }] },
+        { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], timeframe: 'day', endsOn: '2026-09-03' }] },
+        { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], startsOn: '2026-09-04', endsOn: '2026-09-03' }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: 'not-a-date' }] }
+      ];
+      for (const invalidBackup of malformed) await assert.rejects(journal.restoreBackup(invalidBackup), /backup/i);
+    } finally {
+      journal.close();
+    }
+  });
 });

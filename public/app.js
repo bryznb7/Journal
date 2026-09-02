@@ -32,6 +32,12 @@ export async function api(path, options = {}) {
   return body;
 }
 
+export function backupPreview(backup) {
+  const keys = ['dailyEntries', 'thoughtTypes', 'thoughts', 'wishlistItems'];
+  if (!backup || typeof backup !== 'object' || keys.some((key) => !Array.isArray(backup[key]))) throw new Error('Backup file must include all four data arrays.');
+  return Object.fromEntries(keys.map((key) => [key, backup[key].length]));
+}
+
 export function createAutosaver({ draftKey, save, onStatus, delay = 700 }) {
   let value = sessionStorage.getItem(draftKey) ?? '';
   let timer;
@@ -370,12 +376,48 @@ export async function renderThoughtEditor(id = 'new') {
 
 export async function renderSettings() {
   const heading = element('h2', { text: 'Settings' });
+  const backupHeading = element('h3', { text: 'Backup and restore' });
+  const download = element('a', { text: 'Export backup', attributes: { href: '/api/backup' } });
+  const restoreLabel = element('label', { text: 'Restore backup file', attributes: { for: 'restore-backup' } });
+  const restoreFile = element('input', { attributes: { id: 'restore-backup', type: 'file', accept: '.json,application/json' } });
+  const preview = element('p', { text: 'Choose a backup to preview its record counts.', attributes: { 'aria-live': 'polite' } });
+  const restore = element('button', { text: 'Restore backup', className: 'danger', attributes: { type: 'submit', disabled: '' } });
+  const restoreForm = element('form', { className: 'backup-controls' });
+  restoreForm.append(restoreLabel, restoreFile, preview, restore);
   const label = element('label', { text: 'New thought type', attributes: { for: 'new-thought-type' } });
   const name = element('input', { attributes: { id: 'new-thought-type', maxlength: '50' } });
   const form = element('form');
   const list = element('ul', { className: 'type-list' });
   form.append(label, name, element('button', { text: 'Add type', attributes: { type: 'submit' } }));
-  app.replaceChildren(heading, form, element('p', { text: 'Deleting a type does not delete writing; it becomes Uncategorized.' }), list);
+  app.replaceChildren(heading, backupHeading, download, restoreForm, element('h3', { text: 'Thought types' }), form, element('p', { text: 'Deleting a type does not delete writing; it becomes Uncategorized.' }), list);
+  let selectedBackup;
+  restoreFile.addEventListener('change', async () => {
+    selectedBackup = undefined;
+    restore.disabled = true;
+    const file = restoreFile.files?.[0];
+    if (!file) return preview.textContent = 'Choose a backup to preview its record counts.';
+    try {
+      const backup = JSON.parse(await file.text());
+      const counts = backupPreview(backup);
+      selectedBackup = backup;
+      restore.disabled = false;
+      preview.textContent = `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
+    } catch (error) { preview.textContent = error.message || 'Backup file is not valid JSON.'; }
+  });
+  restoreForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (!selectedBackup) return;
+    confirmDelete({
+      message: 'Restore this backup? Current data will be replaced.', confirmText: 'Restore backup',
+      onConfirm: async () => {
+        try {
+          const counts = await api('/api/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(selectedBackup) });
+          setStatus(`Restored ${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`);
+          renderRoute();
+        } catch (error) { setStatus(error.message); }
+      }
+    });
+  });
   try {
     const types = await api('/api/thought-types');
     for (const type of types) {

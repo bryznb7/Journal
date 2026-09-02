@@ -12,8 +12,8 @@ const contentTypes = {
   '.js': 'text/javascript; charset=utf-8'
 };
 
-function sendJson(response, status, body) {
-  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+function sendJson(response, status, body, headers = {}) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
   response.end(JSON.stringify(body));
 }
 
@@ -75,6 +75,12 @@ export function createServer({ journal, publicDir }) {
     const wishlistId = /^\/api\/wishlist\/(\d+)$/.exec(url.pathname)?.[1];
     const id = (value) => Number(value);
     try {
+      if (request.method === 'GET' && url.pathname === '/api/backup') {
+        return sendJson(response, 200, journal.exportBackup(new Date()), { 'Content-Disposition': `attachment; filename="daybook-${localDateString()}.json"` });
+      }
+      if (request.method === 'POST' && url.pathname === '/api/restore') {
+        return sendJson(response, 200, await journal.restoreBackup(await readJsonBody(request, 50 * 1024 * 1024)));
+      }
       if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes());
       if (request.method === 'POST' && url.pathname === '/api/thought-types') {
         const { name } = await readJsonBody(request);
@@ -135,6 +141,7 @@ export function createServer({ journal, publicDir }) {
     } catch (error) {
       if (error.code === 'request_too_large') return sendJson(response, 413, { error: { code: error.code, message: error.message } });
       if (error.code === 'invalid_content_type' || error.code === 'invalid_json') return badRequest(response, error.code, error.message);
+      if (error.code === 'invalid_backup') return badRequest(response, error.code, error.message);
       if (error.code === 'duplicate_type') return sendJson(response, 409, { error: { code: error.code, message: error.message } });
       if (url.pathname.startsWith('/api/wishlist')) {
         if (/not found/i.test(error.message)) return notFound(response);
