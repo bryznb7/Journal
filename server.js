@@ -143,15 +143,17 @@ export function createServer({ journal, publicDir }) {
       if (error.code === 'invalid_content_type' || error.code === 'invalid_json') return badRequest(response, error.code, error.message);
       if (error.code === 'invalid_backup') return badRequest(response, error.code, error.message);
       if (error.code === 'duplicate_type') return sendJson(response, 409, { error: { code: error.code, message: error.message } });
-      if (url.pathname.startsWith('/api/wishlist')) {
+      if (url.pathname.startsWith('/api/wishlist') && (error.code === 'invalid_input' || error.code === 'invalid_date_range')) {
         if (/not found/i.test(error.message)) return notFound(response);
         return badRequest(response, error.code === 'invalid_date_range' ? error.code : 'invalid_input', error.message);
       }
-      if (url.pathname.startsWith('/api/thought')) {
+      if (url.pathname.startsWith('/api/thought') && error.code === 'invalid_input') {
         if (/not found/i.test(error.message)) return notFound(response);
         return badRequest(response, 'invalid_input', error.message);
       }
-      return badRequest(response, 'invalid_date', 'Date must be a real YYYY-MM-DD value.');
+      if (error.code === 'invalid_input') return badRequest(response, 'invalid_date', 'Date must be a real YYYY-MM-DD value.');
+      console.error(`${request.method} ${url.pathname}`, error);
+      return sendJson(response, 500, { error: { code: 'storage_error', message: 'Unable to access local journal storage.' } });
     }
     if (url.pathname.startsWith('/api/')) return notFound(response);
     if (request.method !== 'GET') return notFound(response);

@@ -67,7 +67,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .danger { color: var(--danger); border-color: var(--danger); }
 .danger:hover { color: var(--surface); background: var(--danger); border-color: var(--danger); }
 
-.journal-layout { display: grid; grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); }
+.journal-layout { display: grid; grid-template-columns: minmax(21.5rem, 22rem) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3rem); }
 .date-rail { min-width: 0; padding-right: 1.5rem; border-right: 1px solid var(--border); }
 .date-rail h3 { font-size: 1.15rem; }
 .journal-controls { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: 1.5rem; }
@@ -75,7 +75,13 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .journal-controls label { margin: .5rem 0 0; }
 .icon-button { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
 .calendar-days, .streak, .word-count, .supporting-copy, .wishlist-meta, .thought-list span, .backup-controls p, .wishlist-range { color: var(--muted); }
-.calendar-days { font-size: .84rem; }
+.calendar-weekdays, .calendar-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; text-align: center; }
+.calendar-weekdays { margin-top: 1rem; color: var(--muted); font-size: .72rem; font-weight: 700; }
+.calendar-days { margin-top: .25rem; font-size: .78rem; }
+.calendar-day { position: relative; min-width: 44px; padding: .25rem; color: var(--muted); background: transparent; border-color: transparent; border-radius: 50%; }
+.calendar-day:hover, .calendar-day[aria-current="date"] { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+.calendar-day.has-entry::after { content: ""; position: absolute; right: calc(50% - 2px); bottom: 4px; width: 4px; height: 4px; background: currentColor; border-radius: 50%; }
+.calendar-spacer { min-height: 44px; }
 .streak { padding-top: 1rem; border-top: 1px solid var(--border); font-size: .88rem; font-weight: 700; }
 .writing-surface label { font-family: var(--reading); font-size: 1.4rem; font-weight: 500; }
 .writing-surface textarea { min-height: 24rem; padding: 1rem 0; border-width: 0 0 1px; border-radius: 0; font-family: var(--reading); font-size: 1.2rem; background: transparent; }

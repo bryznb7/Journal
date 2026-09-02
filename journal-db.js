@@ -22,10 +22,14 @@ function backupDate(value) {
 }
 
 function backupTimestamp(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) throw backupInvalid('Backup contains an invalid timestamp.');
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf()) || date.toISOString() !== value) throw backupInvalid('Backup contains an invalid timestamp.');
+  if (!isCanonicalTimestamp(value)) throw backupInvalid('Backup contains an invalid timestamp.');
   return value;
+}
+
+function isCanonicalTimestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const date = new Date(value);
+  return !Number.isNaN(date.valueOf()) && date.toISOString() === value;
 }
 
 function sqliteNoCase(value) {
@@ -96,9 +100,9 @@ function validateBackup(backup) {
 }
 
 function validDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error('Invalid date');
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw invalid('Invalid date');
   const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== value) throw new Error('Invalid date');
+  if (Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== value) throw invalid('Invalid date');
   return value;
 }
 
@@ -139,7 +143,9 @@ function entry(row, date) {
 }
 
 function invalid(message) {
-  return new Error(message);
+  const error = new Error(message);
+  error.code = 'invalid_input';
+  return error;
 }
 
 function thoughtTypeName(name) {
@@ -189,10 +195,9 @@ function wishlistInput(input) {
   } else {
     endsOn = presetEndDate(input.timeframe, startsOn);
   }
-  if (input.completedAt !== null && input.completedAt !== undefined && (typeof input.completedAt !== 'string' || Number.isNaN(new Date(input.completedAt).valueOf()))) {
-    throw invalid('Invalid completion date.');
-  }
-  return { title, notes: input.notes, timeframe: input.timeframe, startsOn, endsOn, completedAt: input.completedAt ?? null, timestamp: input.now.toISOString() };
+  const completedAt = input.completedAt ?? null;
+  if (completedAt !== null && !isCanonicalTimestamp(completedAt)) throw invalid('Invalid completion date.');
+  return { title, notes: input.notes, timeframe: input.timeframe, startsOn, endsOn, completedAt, timestamp: input.now.toISOString() };
 }
 
 function wishlist(row, today) {
@@ -314,13 +319,13 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     },
     saveDailyEntry(date, content, now) {
       validDate(date);
-      if (typeof content !== 'string' || !(now instanceof Date) || Number.isNaN(now.valueOf())) throw new Error('Invalid entry');
+      if (typeof content !== 'string' || !(now instanceof Date) || Number.isNaN(now.valueOf())) throw invalid('Invalid entry');
       const timestamp = now.toISOString();
       saveEntry.run(date, content, timestamp, timestamp);
       return entry(getEntry.get(date), date);
     },
     listJournalMonth(month) {
-      if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw new Error('Invalid month');
+      if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw invalid('Invalid month');
       validDate(`${month}-01`);
       const [year, numericMonth] = month.split('-').map(Number);
       const next = new Date(Date.UTC(year, numericMonth, 1)).toISOString().slice(0, 7);

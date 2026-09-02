@@ -77,8 +77,22 @@ export function createAutosaver({ draftKey, save, onStatus, delay = 700 }) {
   };
 }
 
-function thoughtLabel(thought) {
-  return thought.title || thought.content.split(/\r?\n/).find((line) => line.trim())?.trim() || 'Untitled thought';
+export function thoughtLabel(thought) {
+  return thought.title?.trim() || thought.content.split(/\r?\n/).find((line) => line.trim())?.trim() || 'Untitled thought';
+}
+
+export function calendarMonthDays(month) {
+  if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw new Error('Invalid calendar month.');
+  const first = new Date(`${month}-01T00:00:00Z`);
+  if (Number.isNaN(first.valueOf()) || first.toISOString().slice(0, 7) !== month) throw new Error('Invalid calendar month.');
+  const last = new Date(first);
+  last.setUTCMonth(last.getUTCMonth() + 1);
+  last.setUTCDate(0);
+  return Array.from({ length: last.getUTCDate() }, (_, index) => ({
+    date: `${month}-${String(index + 1).padStart(2, '0')}`,
+    day: index + 1,
+    weekday: (first.getUTCDay() + index) % 7
+  }));
 }
 
 function thoughtDraft(value) {
@@ -233,7 +247,7 @@ export async function renderWishlist(timeframe = 'day') {
       const groupHeading = element('h3', { text: state[0].toUpperCase() + state.slice(1) });
       const groupList = element('ul');
       for (const item of groupItems) {
-        const checkbox = element('input', { attributes: { type: 'checkbox', 'aria-label': `Mark ${item.title} complete` } });
+        const checkbox = element('input', { attributes: { type: 'checkbox', 'aria-label': `Mark ${item.title} ${item.completedAt ? 'incomplete' : 'complete'}` } });
         const checkControl = element('label', { className: 'check-control' });
         checkControl.append(checkbox);
         checkbox.checked = Boolean(item.completedAt);
@@ -279,7 +293,9 @@ export async function renderJournal(date) {
   const calendar = element('button', { text: 'Open calendar', className: 'calendar-button', attributes: { type: 'button' } });
   const monthLabel = element('label', { text: 'Calendar month', attributes: { for: 'journal-month' } });
   const month = element('input', { attributes: { id: 'journal-month', type: 'month', value: selectedDate.slice(0, 7) } });
-  const markedDays = element('p', { className: 'calendar-days' });
+  const weekdays = element('div', { className: 'calendar-weekdays', attributes: { 'aria-hidden': 'true' } });
+  for (const day of ['S', 'M', 'T', 'W', 'T', 'F', 'S']) weekdays.append(element('span', { text: day }));
+  const markedDays = element('div', { className: 'calendar-days', attributes: { role: 'group' } });
   const streak = element('p', { className: 'streak' });
   const writingSurface = element('section', { className: 'writing-surface', attributes: { 'aria-labelledby': 'journal-prompt' } });
   const label = element('label', { text: 'Begin with one honest sentence', attributes: { id: 'journal-prompt', for: 'journal-content' } });
@@ -289,28 +305,53 @@ export async function renderJournal(date) {
   const retry = element('button', { text: 'Retry save', attributes: { type: 'button', hidden: '' } });
   const editorFooter = element('div', { className: 'editor-footer' });
   controls.append(previous, next, calendar, monthLabel, month);
-  dateRail.append(dateHeading, controls, streak, markedDays);
+  dateRail.append(dateHeading, controls, streak, weekdays, markedDays);
   editorFooter.append(words, retry);
   writingSurface.append(label, supportingCopy, textarea, editorFooter);
   layout.append(dateRail, writingSurface);
   app.replaceChildren(heading, intro, layout);
   const updateWords = () => { const count = textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0; words.textContent = `${count} words`; };
   const refreshMonth = async () => {
-    try { const dates = await api(`/api/journal/month/${month.value}`); markedDays.textContent = dates.length ? `Entries: ${dates.join(', ')}` : 'No entries this month.'; }
+    try {
+      const dates = new Set(await api(`/api/journal/month/${month.value}`));
+      const days = calendarMonthDays(month.value);
+      const cells = [];
+      for (let index = 0; index < days[0].weekday; index += 1) cells.push(element('span', { className: 'calendar-spacer', attributes: { 'aria-hidden': 'true' } }));
+      for (const day of days) {
+        const hasEntry = dates.has(day.date);
+        const attributes = { type: 'button', 'aria-label': `${day.date}${hasEntry ? ', journal entry' : ''}` };
+        if (day.date === selectedDate) attributes['aria-current'] = 'date';
+        const button = element('button', { text: day.day, className: `calendar-day${hasEntry ? ' has-entry' : ''}`, attributes });
+        button.addEventListener('click', () => { location.hash = `#/journal/${day.date}`; });
+        cells.push(button);
+      }
+      markedDays.setAttribute('aria-label', `Journal dates for ${month.value}`);
+      markedDays.replaceChildren(...cells);
+    }
     catch { markedDays.textContent = 'Unable to load calendar.'; }
+  };
+  const showStreak = (currentStreak) => {
+    streak.textContent = currentStreak.count ? `${currentStreak.count}-day writing streak` : 'Start a writing streak today.';
+  };
+  const refreshStreak = async () => {
+    try { showStreak(await api('/api/journal/streak')); }
+    catch { streak.textContent = 'Unable to load writing streak.'; }
   };
   try {
     const [entry, currentStreak] = await Promise.all([api(`/api/journal/${selectedDate}`), api('/api/journal/streak')]);
     if (!textarea.isConnected) return;
     autosaver = createAutosaver({
       draftKey: `daybook:journal:${selectedDate}`,
-      save: (content) => api(`/api/journal/${selectedDate}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) }),
+      save: async (content) => {
+        await api(`/api/journal/${selectedDate}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) });
+        await Promise.all([refreshMonth(), refreshStreak()]);
+      },
       onStatus: (value) => { setStatus(value); retry.hidden = value !== 'Save failed'; }
     });
     const draft = autosaver.restore();
     textarea.value = draft ?? entry.content;
     if (draft !== null) { setStatus('Save failed'); retry.hidden = false; }
-    streak.textContent = currentStreak.count ? `${currentStreak.count}-day writing streak` : 'Start a writing streak today.';
+    showStreak(currentStreak);
     updateWords();
     await refreshMonth();
   } catch (error) {
@@ -480,7 +521,16 @@ export async function renderSettings() {
       const remove = element('button', { text: 'Delete', className: 'danger', attributes: { type: 'button' } });
       const row = element('li');
       row.append(input, rename, remove);
-      rename.addEventListener('click', async () => { await api(`/api/thought-types/${type.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: input.value }) }); renderSettings(); });
+      rename.addEventListener('click', async () => {
+        try {
+          await api(`/api/thought-types/${type.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: input.value }) });
+          setStatus('Thought type renamed.');
+          await renderSettings();
+        } catch (error) {
+          setStatus(error.message, 'error');
+          input.focus();
+        }
+      });
       remove.addEventListener('click', () => confirmDelete({
         message: `Delete ${type.name}? Its writing will become Uncategorized.`, confirmText: 'Delete type',
         onConfirm: async () => { await api(`/api/thought-types/${type.id}`, { method: 'DELETE' }); renderSettings(); }

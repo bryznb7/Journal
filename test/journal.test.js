@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { openJournalDb, presetEndDate, wishlistState } from '../journal-db.js';
 import { createServer } from '../server.js';
-import { backupPreview, createThoughtSaver } from '../public/app.js';
+import { backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, thoughtLabel } from '../public/app.js';
 
 async function withTempDir(run) {
   const dir = await mkdtemp(path.join(tmpdir(), 'daybook-'));
@@ -92,6 +92,39 @@ test('wishlist HTTP routes create, filter, complete, reject reversed custom rang
   });
 });
 
+test('wishlist API rejects noncanonical completion timestamps and exports restorable writes', async () => {
+  await withTempDir(async (dir) => {
+    const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'target-before-restore.db') });
+    try {
+      await withServer(source, async (origin) => {
+        const item = await fetch(`${origin}/api/wishlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Finish safely', notes: '', timeframe: 'day', startsOn: '2026-09-02' })
+        }).then((response) => response.json());
+        const payload = { title: item.title, notes: item.notes, timeframe: item.timeframe, startsOn: item.startsOn };
+        const noncanonical = await fetch(`${origin}/api/wishlist/${item.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...payload, completedAt: '2026-09-02T12:00:00Z' })
+        });
+        assert.equal(noncanonical.status, 400);
+        const completedAt = '2026-09-02T12:00:00.000Z';
+        const completed = await fetch(`${origin}/api/wishlist/${item.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...payload, completedAt })
+        });
+        assert.equal(completed.status, 200);
+        const backup = await fetch(`${origin}/api/backup`).then((response) => response.json());
+        await target.restoreBackup(backup);
+        assert.equal(target.exportBackup(new Date('2026-09-03T00:00:00.000Z')).wishlistItems[0].completedAt, completedAt);
+      });
+    } finally {
+      source.close();
+      target.close();
+    }
+  });
+});
+
 test('foundation creates a database and serves health plus the app shell', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({
@@ -126,6 +159,17 @@ test('app shell exposes navigation, skip target, status, and self-hosted fonts',
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /:focus-visible/);
   assert.doesNotMatch(css, /#status:empty\s*\{[^}]*display:\s*none/i);
+});
+
+test('calendar month model includes every dated day with its weekday', () => {
+  const days = calendarMonthDays('2024-02');
+  assert.deepEqual(days[0], { date: '2024-02-01', day: 1, weekday: 4 });
+  assert.deepEqual(days.at(-1), { date: '2024-02-29', day: 29, weekday: 4 });
+  assert.throws(() => calendarMonthDays('2026-13'), /month/i);
+});
+
+test('thought labels ignore whitespace-only titles', () => {
+  assert.equal(thoughtLabel({ title: '   ', content: '\n  First written line\nSecond' }), 'First written line');
 });
 
 test('daily journal stores valid entries and derives month activity and streaks', async () => {
@@ -163,16 +207,17 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
     });
     try {
       await withServer(journal, async (origin) => {
-        const saved = await fetch(`${origin}/api/journal/2026-09-02`, {
+        const today = localDateString();
+        const saved = await fetch(`${origin}/api/journal/${today}`, {
           method: 'PUT',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ content: 'A local day' })
         });
         assert.equal(saved.status, 200);
         assert.equal((await saved.json()).content, 'A local day');
-        assert.equal((await fetch(`${origin}/api/journal/2026-09-02`).then((response) => response.json())).content, 'A local day');
-        assert.deepEqual(await fetch(`${origin}/api/journal/month/2026-09`).then((response) => response.json()), ['2026-09-02']);
-        assert.deepEqual(await fetch(`${origin}/api/journal/streak`).then((response) => response.json()), { count: 1, endsOn: '2026-09-02' });
+        assert.equal((await fetch(`${origin}/api/journal/${today}`).then((response) => response.json())).content, 'A local day');
+        assert.deepEqual(await fetch(`${origin}/api/journal/month/${today.slice(0, 7)}`).then((response) => response.json()), [today]);
+        assert.deepEqual(await fetch(`${origin}/api/journal/streak`).then((response) => response.json()), { count: 1, endsOn: today });
         assert.equal((await fetch(`${origin}/api/journal/2026-02-30`)).status, 400);
         const wrongType = await fetch(`${origin}/api/journal/2026-09-02`, { method: 'PUT', body: 'text' });
         assert.equal(wrongType.status, 400);
@@ -195,6 +240,28 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
     } finally {
       journal.close();
     }
+  });
+});
+
+test('unexpected storage errors are logged locally and hidden from HTTP clients', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const logged = [];
+    const originalConsoleError = console.error;
+    console.error = (...values) => logged.push(values);
+    try {
+      await withServer(journal, async (origin) => {
+        journal.close();
+        const response = await fetch(`${origin}/api/journal/2026-09-02`);
+        assert.equal(response.status, 500);
+        assert.deepEqual(await response.json(), { error: { code: 'storage_error', message: 'Unable to access local journal storage.' } });
+      });
+    } finally {
+      console.error = originalConsoleError;
+    }
+    assert.equal(logged.length, 1);
+    assert.match(String(logged[0][0]), /GET \/api\/journal\/2026-09-02/);
+    assert.ok(logged[0][1] instanceof Error);
   });
 });
 
@@ -305,6 +372,52 @@ test('new thought follow-up save changes from POST to PUT after creation', async
   ]);
 });
 
+test('autosaver serializes changes, retains failed drafts, and retries', async () => {
+  const values = new Map();
+  const previousStorage = globalThis.sessionStorage;
+  globalThis.sessionStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key)
+  };
+  const saves = [];
+  const statuses = [];
+  try {
+    const saver = createAutosaver({
+      draftKey: 'test-draft',
+      delay: 60_000,
+      save(value) {
+        return new Promise((resolve, reject) => saves.push({ value, resolve, reject }));
+      },
+      onStatus: (value) => statuses.push(value)
+    });
+    assert.equal(saver.hasPending(), false);
+    saver.input('first');
+    const firstFlush = saver.flush();
+    saver.input('second');
+    await saver.flush();
+    assert.deepEqual(saves.map(({ value }) => value), ['first']);
+    saves[0].resolve();
+    await firstFlush;
+    assert.deepEqual(saves.map(({ value }) => value), ['first', 'second']);
+    saves[1].reject(new Error('offline'));
+    await new Promise(setImmediate);
+    assert.equal(saver.hasPending(), true);
+    assert.equal(saver.restore(), 'second');
+    assert.equal(statuses.at(-1), 'Save failed');
+    const retry = saver.flush();
+    assert.deepEqual(saves.map(({ value }) => value), ['first', 'second', 'second']);
+    saves[2].resolve();
+    await retry;
+    assert.equal(saver.hasPending(), false);
+    assert.equal(saver.restore(), null);
+    assert.equal(statuses.at(-1), 'Saved locally');
+  } finally {
+    if (previousStorage === undefined) delete globalThis.sessionStorage;
+    else globalThis.sessionStorage = previousStorage;
+  }
+});
+
 test('backup preview reports only the four stored record counts', () => {
   assert.deepEqual(backupPreview({ dailyEntries: [{}], thoughtTypes: [{}, {}], thoughts: [], wishlistItems: [{}, {}, {}] }), {
     dailyEntries: 1, thoughtTypes: 2, thoughts: 0, wishlistItems: 3
@@ -355,7 +468,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
       await withServer(journal, async (origin) => {
         const download = await fetch(`${origin}/api/backup`);
         assert.equal(download.status, 200);
-        assert.match(download.headers.get('content-disposition'), /attachment; filename="daybook-2026-09-02\.json"/);
+        assert.equal(download.headers.get('content-disposition'), `attachment; filename="daybook-${localDateString()}.json"`);
         const downloadText = await download.text();
         assert.match(downloadText, /^\{\n  "schemaVersion"/);
         assert.equal(JSON.parse(downloadText).schemaVersion, 1);
