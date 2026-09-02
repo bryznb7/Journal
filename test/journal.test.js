@@ -125,6 +125,7 @@ test('app shell exposes navigation, skip target, status, and self-hosted fonts',
   assert.match(css, /@font-face[\s\S]*Plus Jakarta Sans/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /:focus-visible/);
+  assert.doesNotMatch(css, /#status:empty\s*\{[^}]*display:\s*none/i);
 });
 
 test('daily journal stores valid entries and derives month activity and streaks', async () => {
