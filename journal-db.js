@@ -22,8 +22,14 @@ function backupDate(value) {
 }
 
 function backupTimestamp(value) {
-  if (typeof value !== 'string' || Number.isNaN(new Date(value).valueOf())) throw backupInvalid('Backup contains an invalid timestamp.');
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) throw backupInvalid('Backup contains an invalid timestamp.');
+  const date = new Date(value);
+  if (Number.isNaN(date.valueOf()) || date.toISOString() !== value) throw backupInvalid('Backup contains an invalid timestamp.');
   return value;
+}
+
+function sqliteNoCase(value) {
+  return value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 function backupText(value, limit = maxTextLength) {
@@ -57,9 +63,9 @@ function validateBackup(backup) {
     if (!exactKeys(item, ['id', 'name'])) throw backupInvalid('Backup contains an invalid thought type.');
     const id = backupId(item.id);
     const name = backupText(item.name, 50);
-    if (!name.trim() || name !== name.trim() || typeIds.has(id) || typeNames.has(name.toLocaleLowerCase())) throw backupInvalid('Backup contains duplicate or invalid thought types.');
+    if (!name.trim() || name !== name.trim() || typeIds.has(id) || typeNames.has(sqliteNoCase(name))) throw backupInvalid('Backup contains duplicate or invalid thought types.');
     typeIds.add(id);
-    typeNames.add(name.toLocaleLowerCase());
+    typeNames.add(sqliteNoCase(name));
     return { id, name };
   });
 

@@ -342,7 +342,9 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         const download = await fetch(`${origin}/api/backup`);
         assert.equal(download.status, 200);
         assert.match(download.headers.get('content-disposition'), /attachment; filename="daybook-2026-09-02\.json"/);
-        assert.equal((await download.json()).schemaVersion, 1);
+        const downloadText = await download.text();
+        assert.match(downloadText, /^\{\n  "schemaVersion"/);
+        assert.equal(JSON.parse(downloadText).schemaVersion, 1);
 
         const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
         assert.equal(restored.status, 200);
@@ -388,11 +390,34 @@ test('backup validation rejects malformed shapes, duplicates, invalid dates, and
         { ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 2 }] },
         { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], timeframe: 'day', endsOn: '2026-09-03' }] },
         { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], startsOn: '2026-09-04', endsOn: '2026-09-03' }] },
-        { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: 'not-a-date' }] }
+        { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: 'not-a-date' }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], createdAt: '2026-02-30T09:00:00.000Z' }] },
+        { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: '2026-09-02' }] }
       ];
-      for (const invalidBackup of malformed) await assert.rejects(journal.restoreBackup(invalidBackup), /backup/i);
+      const before = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
+      for (const invalidBackup of malformed) {
+        await assert.rejects(journal.restoreBackup(invalidBackup), /backup/i);
+        assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), before);
+      }
     } finally {
       journal.close();
+    }
+  });
+});
+
+test('backup preserves thought types distinguished by SQLite non-ASCII case behavior', async () => {
+  await withTempDir(async (dir) => {
+    const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'target-before-restore.db') });
+    try {
+      source.createThoughtType('É');
+      source.createThoughtType('é');
+      const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
+      await target.restoreBackup(backup);
+      assert.deepEqual(target.exportBackup(new Date('2026-09-02T12:00:00Z')), backup);
+    } finally {
+      source.close();
+      target.close();
     }
   });
 });

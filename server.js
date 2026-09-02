@@ -12,9 +12,9 @@ const contentTypes = {
   '.js': 'text/javascript; charset=utf-8'
 };
 
-function sendJson(response, status, body, headers = {}) {
+function sendJson(response, status, body, headers = {}, indent) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
-  response.end(JSON.stringify(body));
+  response.end(JSON.stringify(body, null, indent));
 }
 
 function notFound(response) {
@@ -76,7 +76,7 @@ export function createServer({ journal, publicDir }) {
     const id = (value) => Number(value);
     try {
       if (request.method === 'GET' && url.pathname === '/api/backup') {
-        return sendJson(response, 200, journal.exportBackup(new Date()), { 'Content-Disposition': `attachment; filename="daybook-${localDateString()}.json"` });
+        return sendJson(response, 200, journal.exportBackup(new Date()), { 'Content-Disposition': `attachment; filename="daybook-${localDateString()}.json"` }, 2);
       }
       if (request.method === 'POST' && url.pathname === '/api/restore') {
         return sendJson(response, 200, await journal.restoreBackup(await readJsonBody(request, 50 * 1024 * 1024)));
