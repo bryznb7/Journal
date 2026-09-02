@@ -72,6 +72,7 @@ export function createServer({ journal, publicDir }) {
     const journalMonth = /^\/api\/journal\/month\/(\d{4}-\d{2})$/.exec(url.pathname)?.[1];
     const thoughtTypeId = /^\/api\/thought-types\/(\d+)$/.exec(url.pathname)?.[1];
     const thoughtId = /^\/api\/thoughts\/(\d+)$/.exec(url.pathname)?.[1];
+    const wishlistId = /^\/api\/wishlist\/(\d+)$/.exec(url.pathname)?.[1];
     const id = (value) => Number(value);
     try {
       if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes());
@@ -108,6 +109,21 @@ export function createServer({ journal, publicDir }) {
         journal.deleteThought(id(thoughtId));
         return noContent(response);
       }
+      if (request.method === 'GET' && url.pathname === '/api/wishlist') {
+        return sendJson(response, 200, journal.listWishlistItems({ timeframe: url.searchParams.get('timeframe'), today: localDateString() }));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/wishlist') {
+        const body = await readJsonBody(request);
+        return sendJson(response, 201, journal.createWishlistItem({ title: body.title, notes: body.notes ?? '', timeframe: body.timeframe, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
+      }
+      if (request.method === 'PUT' && wishlistId) {
+        const body = await readJsonBody(request);
+        return sendJson(response, 200, journal.updateWishlistItem(id(wishlistId), { title: body.title, notes: body.notes ?? '', timeframe: body.timeframe, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
+      }
+      if (request.method === 'DELETE' && wishlistId) {
+        journal.deleteWishlistItem(id(wishlistId));
+        return noContent(response);
+      }
       if (request.method === 'GET' && journalDate) return sendJson(response, 200, journal.getDailyEntry(journalDate));
       if (request.method === 'PUT' && journalDate) {
         const { content } = await readJsonBody(request);
@@ -120,6 +136,10 @@ export function createServer({ journal, publicDir }) {
       if (error.code === 'request_too_large') return sendJson(response, 413, { error: { code: error.code, message: error.message } });
       if (error.code === 'invalid_content_type' || error.code === 'invalid_json') return badRequest(response, error.code, error.message);
       if (error.code === 'duplicate_type') return sendJson(response, 409, { error: { code: error.code, message: error.message } });
+      if (url.pathname.startsWith('/api/wishlist')) {
+        if (/not found/i.test(error.message)) return notFound(response);
+        return badRequest(response, error.code === 'invalid_date_range' ? error.code : 'invalid_input', error.message);
+      }
       if (url.pathname.startsWith('/api/thought')) {
         if (/not found/i.test(error.message)) return notFound(response);
         return badRequest(response, 'invalid_input', error.message);

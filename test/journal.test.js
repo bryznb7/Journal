@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { openJournalDb } from '../journal-db.js';
+import { openJournalDb, presetEndDate, wishlistState } from '../journal-db.js';
 import { createServer } from '../server.js';
 import { createThoughtSaver } from '../public/app.js';
 
@@ -27,6 +27,70 @@ async function withServer(journal, run) {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 }
+
+test('wishlist presets use UTC dates and state is derived in priority order', () => {
+  assert.equal(presetEndDate('day', '2026-09-02'), '2026-09-02');
+  assert.equal(presetEndDate('week', '2026-09-02'), '2026-09-08');
+  assert.equal(presetEndDate('year', '2024-02-29'), '2025-02-28');
+  assert.equal(wishlistState({ startsOn: '2026-09-03', endsOn: '2026-09-05', completedAt: null }, '2026-09-02'), 'upcoming');
+  assert.equal(wishlistState({ startsOn: '2026-09-02', endsOn: '2026-09-05', completedAt: null }, '2026-09-02'), 'active');
+  assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: null }, '2026-09-02'), 'overdue');
+  assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: '2026-09-01T10:00:00Z' }, '2026-09-02'), 'complete');
+});
+
+test('wishlist database derives presets, validates custom ranges, and filters by timeframe', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      const day = journal.createWishlistItem({ title: 'Call Mum', notes: '', timeframe: 'day', startsOn: '2026-09-02', endsOn: '2099-01-01', completedAt: null, now: new Date('2026-09-02T10:00:00Z') });
+      const custom = journal.createWishlistItem({ title: 'Trip', notes: 'Pack light', timeframe: 'custom', startsOn: '2026-09-03', endsOn: '2026-09-05', completedAt: null, now: new Date('2026-09-02T10:00:00Z') });
+      assert.equal(day.endsOn, '2026-09-02');
+      assert.equal(day.state, 'active');
+      assert.equal(custom.state, 'upcoming');
+      assert.deepEqual(journal.listWishlistItems({ timeframe: 'day', today: '2026-09-02' }).map(({ id }) => id), [day.id]);
+      const complete = journal.updateWishlistItem(day.id, { title: day.title, notes: '', timeframe: 'day', startsOn: day.startsOn, endsOn: null, completedAt: '2026-09-02T12:00:00.000Z', now: new Date('2026-09-02T12:00:00Z') });
+      assert.equal(complete.state, 'complete');
+      assert.throws(() => journal.createWishlistItem({ title: 'Bad', notes: '', timeframe: 'custom', startsOn: '2026-09-05', endsOn: '2026-09-03', completedAt: null, now: new Date() }), /range/i);
+      assert.throws(() => journal.createWishlistItem({ title: 'x'.repeat(201), notes: '', timeframe: 'day', startsOn: '2026-09-02', endsOn: null, completedAt: null, now: new Date() }), /title/i);
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('wishlist HTTP routes create, filter, complete, reject reversed custom ranges, and delete', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    try {
+      await withServer(journal, async (origin) => {
+        const created = await fetch(`${origin}/api/wishlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Today task', notes: '', timeframe: 'day', startsOn: '2026-09-02' })
+        });
+        assert.equal(created.status, 201);
+        const item = await created.json();
+        assert.equal(item.endsOn, item.startsOn);
+        assert.deepEqual((await fetch(`${origin}/api/wishlist?timeframe=day`).then((response) => response.json())).map(({ id }) => id), [item.id]);
+        const completed = await fetch(`${origin}/api/wishlist/${item.id}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: item.title, notes: item.notes, timeframe: item.timeframe, startsOn: item.startsOn, completedAt: '2026-09-02T12:00:00.000Z' })
+        });
+        assert.equal(completed.status, 200);
+        assert.equal((await completed.json()).state, 'complete');
+        const badRange = await fetch(`${origin}/api/wishlist`, {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: 'Impossible', notes: '', timeframe: 'custom', startsOn: '2026-09-05', endsOn: '2026-09-03' })
+        });
+        assert.equal(badRange.status, 400);
+        assert.equal((await badRange.json()).error.code, 'invalid_date_range');
+        assert.equal((await fetch(`${origin}/api/wishlist/${item.id}`, { method: 'DELETE' })).status, 204);
+        assert.deepEqual(await fetch(`${origin}/api/wishlist?timeframe=day`).then((response) => response.json()), []);
+      });
+    } finally {
+      journal.close();
+    }
+  });
+});
 
 test('foundation creates a database and serves health plus the app shell', async () => {
   await withTempDir(async (dir) => {

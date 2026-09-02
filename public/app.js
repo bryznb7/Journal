@@ -103,6 +103,140 @@ function confirmDelete({ message, confirmText, onConfirm }) {
   dialog.showModal();
 }
 
+function wishlistPresetEndDate(timeframe, startsOn) {
+  if (timeframe === 'day') return startsOn;
+  const date = new Date(`${startsOn}T00:00:00Z`);
+  if (timeframe === 'week') date.setUTCDate(date.getUTCDate() + 6);
+  if (timeframe === 'year') {
+    date.setUTCFullYear(date.getUTCFullYear() + 1);
+    date.setUTCDate(date.getUTCDate() - 1);
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+export function openWishlistDialog(item = null, timeframe = 'day') {
+  const dialog = element('dialog');
+  const form = element('form');
+  const heading = element('h2', { text: item ? 'Edit wishlist item' : 'New wishlist item' });
+  const error = element('p', { className: 'dialog-error', attributes: { role: 'alert' } });
+  const titleLabel = element('label', { text: 'Title', attributes: { for: 'wishlist-title' } });
+  const title = element('input', { attributes: { id: 'wishlist-title', maxlength: '200', required: '' } });
+  const notesLabel = element('label', { text: 'Notes (optional)', attributes: { for: 'wishlist-notes' } });
+  const notes = element('textarea', { attributes: { id: 'wishlist-notes', rows: '4' } });
+  const timeframeLabel = element('label', { text: 'Timeframe', attributes: { for: 'wishlist-timeframe' } });
+  const timeframeInput = element('select', { attributes: { id: 'wishlist-timeframe' } });
+  const startsLabel = element('label', { text: 'Starts on', attributes: { for: 'wishlist-starts-on' } });
+  const startsOn = element('input', { attributes: { id: 'wishlist-starts-on', type: 'date', required: '' } });
+  const endsRow = element('div');
+  const endsLabel = element('label', { text: 'Ends on', attributes: { for: 'wishlist-ends-on' } });
+  const endsOn = element('input', { attributes: { id: 'wishlist-ends-on', type: 'date', required: '' } });
+  const range = element('p', { className: 'wishlist-range', attributes: { 'aria-live': 'polite' } });
+  const cancel = element('button', { text: 'Cancel', attributes: { type: 'button' } });
+  const save = element('button', { text: item ? 'Save changes' : 'Add item', attributes: { type: 'submit' } });
+  const remove = element('button', { text: 'Delete item', className: 'danger', attributes: { type: 'button', hidden: '' } });
+  for (const value of ['day', 'week', 'year', 'custom']) timeframeInput.append(element('option', { text: value[0].toUpperCase() + value.slice(1), attributes: { value } }));
+  endsRow.append(endsLabel, endsOn);
+  form.append(heading, error, titleLabel, title, notesLabel, notes, timeframeLabel, timeframeInput, startsLabel, startsOn, endsRow, range, cancel, save, remove);
+  dialog.append(form);
+  document.body.append(dialog);
+  title.value = item?.title ?? '';
+  notes.value = item?.notes ?? '';
+  timeframeInput.value = item?.timeframe ?? timeframe;
+  startsOn.value = item?.startsOn ?? localDateString();
+  endsOn.value = item?.endsOn ?? startsOn.value;
+  const updateRange = () => {
+    const preset = timeframeInput.value !== 'custom';
+    const calculatedEnd = startsOn.value && preset ? wishlistPresetEndDate(timeframeInput.value, startsOn.value) : endsOn.value;
+    if (preset && calculatedEnd) endsOn.value = calculatedEnd;
+    endsRow.hidden = preset;
+    endsOn.disabled = preset;
+    endsOn.min = startsOn.value;
+    range.textContent = startsOn.value && calculatedEnd ? `Range: ${startsOn.value} to ${calculatedEnd}` : 'Choose a start date.';
+  };
+  updateRange();
+  timeframeInput.addEventListener('change', updateRange);
+  startsOn.addEventListener('change', updateRange);
+  endsOn.addEventListener('change', updateRange);
+  cancel.addEventListener('click', () => dialog.close());
+  remove.hidden = !item;
+  remove.addEventListener('click', () => {
+    dialog.close();
+    confirmDelete({
+      message: `Delete ${item.title}? This cannot be undone.`, confirmText: 'Delete item',
+      onConfirm: async () => {
+        try { await api(`/api/wishlist/${item.id}`, { method: 'DELETE' }); await renderWishlist(timeframe); }
+        catch (requestError) { setStatus(requestError.message); }
+      }
+    });
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    error.textContent = '';
+    const payload = { title: title.value, notes: notes.value, timeframe: timeframeInput.value, startsOn: startsOn.value, endsOn: timeframeInput.value === 'custom' ? endsOn.value : null, completedAt: item?.completedAt ?? null };
+    try {
+      await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      dialog.close();
+      await renderWishlist(timeframe);
+    } catch (requestError) {
+      error.textContent = requestError.message;
+    }
+  });
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.showModal();
+  title.focus();
+}
+
+export async function renderWishlist(timeframe = 'day') {
+  const heading = element('h2', { text: 'Wishlist', attributes: { tabindex: '-1' } });
+  const tabs = element('div', { className: 'wishlist-tabs', attributes: { role: 'group', 'aria-label': 'Wishlist timeframe' } });
+  const add = element('button', { text: 'Add item', attributes: { type: 'button' } });
+  const list = element('div', { className: 'wishlist-list' });
+  for (const value of ['day', 'week', 'year', 'custom']) {
+    const tab = element('button', { text: value[0].toUpperCase() + value.slice(1), attributes: { type: 'button', 'aria-pressed': String(value === timeframe) } });
+    if (value === timeframe) tab.className = 'selected';
+    tab.addEventListener('click', () => renderWishlist(value));
+    tabs.append(tab);
+  }
+  app.replaceChildren(heading, tabs, add, list);
+  add.addEventListener('click', () => openWishlistDialog(null, timeframe));
+  try {
+    const items = await api(`/api/wishlist?${new URLSearchParams({ timeframe })}`);
+    for (const state of ['active', 'upcoming', 'overdue', 'complete']) {
+      const groupItems = items.filter((item) => item.state === state);
+      if (!groupItems.length) continue;
+      const group = element('section', { className: `wishlist-group wishlist-${state}` });
+      const groupHeading = element('h3', { text: state[0].toUpperCase() + state.slice(1) });
+      const groupList = element('ul');
+      for (const item of groupItems) {
+        const checkbox = element('input', { attributes: { type: 'checkbox', 'aria-label': `Mark ${item.title} complete` } });
+        checkbox.checked = Boolean(item.completedAt);
+        const edit = element('button', { text: 'Edit', attributes: { type: 'button' } });
+        const row = element('li');
+        row.append(checkbox, element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}`, className: 'wishlist-meta' }), edit);
+        checkbox.addEventListener('change', async () => {
+          checkbox.disabled = true;
+          try {
+            await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, timeframe: item.timeframe, startsOn: item.startsOn, endsOn: item.timeframe === 'custom' ? item.endsOn : null, completedAt: checkbox.checked ? new Date().toISOString() : null }) });
+            await renderWishlist(timeframe);
+          } catch (requestError) {
+            checkbox.checked = !checkbox.checked;
+            checkbox.disabled = false;
+            setStatus(requestError.message);
+          }
+        });
+        edit.addEventListener('click', () => openWishlistDialog(item, timeframe));
+        groupList.append(row);
+      }
+      group.append(groupHeading, groupList);
+      list.append(group);
+    }
+    if (!items.length) list.append(element('p', { text: 'No items in this timeframe yet.' }));
+  } catch (error) {
+    list.replaceChildren(element('p', { text: error.message }));
+  }
+  heading.focus();
+}
+
 export async function renderJournal(date) {
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
   const heading = element('h2', { text: selectedDate });
@@ -270,6 +404,7 @@ function renderRoute() {
   if (location.hash === '#/thoughts') return renderThoughtList();
   if (location.hash === '#/thoughts/new') return renderThoughtEditor();
   if (thought) return renderThoughtEditor(thought[1]);
+  if (location.hash === '#/wishlist') return renderWishlist();
   if (location.hash === '#/settings') return renderSettings();
   const journal = /^#\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
   return renderJournal(journal?.[1] ?? localDateString());

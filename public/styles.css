@@ -28,6 +28,18 @@ label { font-weight: 600; }
 .thought-list, .type-list { padding-left: 1.25rem; }
 .thought-list li, .type-list li { margin: .75rem 0; }
 .thought-list span { display: block; color: var(--muted); font-size: .9rem; }
+.wishlist-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin: .5rem 0 1rem; }
+.wishlist-tabs .selected { color: white; background: var(--accent); }
+.wishlist-list ul { padding-left: 1.25rem; }
+.wishlist-list li { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .75rem 0; }
+.wishlist-list input { min-height: auto; }
+.wishlist-meta { color: var(--muted); font-size: .9rem; }
+.wishlist-active h3 { color: var(--accent); }
+.wishlist-upcoming h3 { color: var(--muted); }
+.wishlist-overdue h3 { color: var(--danger); }
+.wishlist-complete h3 { color: var(--save-ok); }
+.wishlist-range, .dialog-error { color: var(--muted); }
+.dialog-error { color: var(--danger); }
 #app > input, #app > select, #app > textarea, #app > form { margin: .5rem 0 1rem; }
 dialog { border: 1px solid var(--border); max-width: 28rem; color: var(--ink); background: var(--surface); }
 dialog::backdrop { background: rgb(0 0 0 / .35); }

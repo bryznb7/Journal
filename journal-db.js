@@ -7,6 +7,33 @@ function validDate(value) {
   return value;
 }
 
+function addDays(dateString, days) {
+  const date = new Date(`${dateString}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function presetEndDate(timeframe, startsOn) {
+  validDate(startsOn);
+  if (timeframe === 'day') return startsOn;
+  if (timeframe === 'week') return addDays(startsOn, 6);
+  if (timeframe === 'year') {
+    const date = new Date(`${startsOn}T00:00:00Z`);
+    date.setUTCFullYear(date.getUTCFullYear() + 1);
+    date.setUTCDate(date.getUTCDate() - 1);
+    return date.toISOString().slice(0, 10);
+  }
+  throw invalid('Invalid wishlist timeframe.');
+}
+
+export function wishlistState(item, today) {
+  validDate(today);
+  if (item.completedAt) return 'complete';
+  if (today < item.startsOn) return 'upcoming';
+  if (today <= item.endsOn) return 'active';
+  return 'overdue';
+}
+
 function entry(row, date) {
   return row ? {
     date: row.date,
@@ -48,6 +75,46 @@ function thought(row) {
   };
 }
 
+function wishlistInput(input) {
+  if (!input || typeof input !== 'object' || typeof input.title !== 'string' || typeof input.notes !== 'string' || !(input.now instanceof Date) || Number.isNaN(input.now.valueOf())) {
+    throw invalid('Invalid wishlist item.');
+  }
+  const title = input.title.trim();
+  if (!title || title.length > 200) throw invalid('Invalid wishlist title.');
+  if (!['day', 'week', 'year', 'custom'].includes(input.timeframe)) throw invalid('Invalid wishlist timeframe.');
+  const startsOn = validDate(input.startsOn);
+  let endsOn;
+  if (input.timeframe === 'custom') {
+    try { endsOn = validDate(input.endsOn); } catch { throw invalid('Invalid date range.'); }
+    if (endsOn < startsOn) {
+      const error = invalid('Invalid date range.');
+      error.code = 'invalid_date_range';
+      throw error;
+    }
+  } else {
+    endsOn = presetEndDate(input.timeframe, startsOn);
+  }
+  if (input.completedAt !== null && input.completedAt !== undefined && (typeof input.completedAt !== 'string' || Number.isNaN(new Date(input.completedAt).valueOf()))) {
+    throw invalid('Invalid completion date.');
+  }
+  return { title, notes: input.notes, timeframe: input.timeframe, startsOn, endsOn, completedAt: input.completedAt ?? null, timestamp: input.now.toISOString() };
+}
+
+function wishlist(row, today) {
+  return row && {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    timeframe: row.timeframe,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    completedAt: row.completed_at,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    state: wishlistState({ startsOn: row.starts_on, endsOn: row.ends_on, completedAt: row.completed_at }, today)
+  };
+}
+
 export function openJournalDb({ filePath, beforeRestorePath }) {
   const sqlite = new Database(filePath);
   sqlite.pragma('foreign_keys = ON');
@@ -72,6 +139,18 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       updated_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS thoughts_type_updated ON thoughts(type_id, updated_at DESC);
+    CREATE TABLE IF NOT EXISTS wishlist_items (
+      id INTEGER PRIMARY KEY,
+      title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 200),
+      notes TEXT NOT NULL DEFAULT '',
+      timeframe TEXT NOT NULL CHECK(timeframe IN ('day', 'week', 'year', 'custom')),
+      starts_on TEXT NOT NULL,
+      ends_on TEXT NOT NULL CHECK(ends_on >= starts_on),
+      completed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS wishlist_timeframe_dates ON wishlist_items(timeframe, starts_on, ends_on);
   `);
   const getEntry = sqlite.prepare('SELECT date, content, created_at, updated_at FROM daily_entries WHERE date = ?');
   const saveEntry = sqlite.prepare(`
@@ -105,6 +184,11 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     WHERE thoughts.type_id = ? AND (lower(coalesce(thoughts.title, '')) LIKE ? ESCAPE '\\' OR lower(thoughts.content) LIKE ? ESCAPE '\\')
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC
   `);
+  const getWishlistItem = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE id = ?');
+  const createWishlistItem = sqlite.prepare('INSERT INTO wishlist_items (title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+  const updateWishlistItem = sqlite.prepare('UPDATE wishlist_items SET title = ?, notes = ?, timeframe = ?, starts_on = ?, ends_on = ?, completed_at = ?, updated_at = ? WHERE id = ?');
+  const deleteWishlistItem = sqlite.prepare('DELETE FROM wishlist_items WHERE id = ?');
+  const listWishlistItems = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE timeframe = ? ORDER BY starts_on, ends_on, id');
 
   return {
     beforeRestorePath,
@@ -195,6 +279,28 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       if (typeId !== null && (!Number.isSafeInteger(typeId) || typeId < 1 || !typeExists.get(typeId))) throw invalid('Invalid thought type.');
       const pattern = `%${query.toLowerCase().replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
       return (typeId === null ? searchThoughts.all(pattern, pattern) : searchThoughtsByType.all(typeId, pattern, pattern)).map(thought);
+    },
+    createWishlistItem(input) {
+      const values = wishlistInput(input);
+      const result = createWishlistItem.run(values.title, values.notes, values.timeframe, values.startsOn, values.endsOn, values.completedAt, values.timestamp, values.timestamp);
+      return wishlist(getWishlistItem.get(result.lastInsertRowid), values.timestamp.slice(0, 10));
+    },
+    getWishlistItem(id, today) {
+      validDate(today);
+      return Number.isSafeInteger(id) && id > 0 ? wishlist(getWishlistItem.get(id), today) : null;
+    },
+    updateWishlistItem(id, input) {
+      const values = wishlistInput(input);
+      if (!Number.isSafeInteger(id) || id < 1 || !updateWishlistItem.run(values.title, values.notes, values.timeframe, values.startsOn, values.endsOn, values.completedAt, values.timestamp, id).changes) throw invalid('Wishlist item not found.');
+      return wishlist(getWishlistItem.get(id), values.timestamp.slice(0, 10));
+    },
+    deleteWishlistItem(id) {
+      if (!Number.isSafeInteger(id) || id < 1 || !deleteWishlistItem.run(id).changes) throw invalid('Wishlist item not found.');
+    },
+    listWishlistItems({ timeframe, today } = {}) {
+      if (!['day', 'week', 'year', 'custom'].includes(timeframe)) throw invalid('Invalid wishlist timeframe.');
+      validDate(today);
+      return listWishlistItems.all(timeframe).map((row) => wishlist(row, today));
     },
     close() {
       sqlite.close();
