@@ -350,6 +350,25 @@ test('global search is literal, grouped, and limited', async () => {
   });
 });
 
+test('redesign HTTP routes expose settings dashboard search and wishlist fields', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      await withServer(journal, async (origin) => {
+        assert.deepEqual(await fetch(`${origin}/api/settings`).then((response) => response.json()), { appearanceMode: 'system', accentColor: 'green' });
+        const settings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'dark', accentColor: 'blue' }) });
+        assert.equal(settings.status, 200);
+        assert.deepEqual(await settings.json(), { appearanceMode: 'dark', accentColor: 'blue' });
+        const wishlist = await fetch(`${origin}/api/wishlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Goal', notes: '', category: 'Work', progress: 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null }) });
+        assert.equal((await wishlist.json()).progress, 25);
+        assert.equal((await fetch(`${origin}/api/dashboard?month=2026-09`)).status, 200);
+        assert.equal((await fetch(`${origin}/api/search?q=Goal`)).status, 200);
+        assert.equal((await fetch(`${origin}/api/search?q=`)).status, 400);
+      });
+    } finally { journal.close(); }
+  });
+});
+
 test('daily journal HTTP routes save, load, list, and validate entries', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({

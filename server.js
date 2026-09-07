@@ -81,6 +81,10 @@ export function createServer({ journal, publicDir }) {
       if (request.method === 'POST' && url.pathname === '/api/restore') {
         return sendJson(response, 200, await journal.restoreBackup(await readJsonBody(request, 50 * 1024 * 1024)));
       }
+      if (request.method === 'GET' && url.pathname === '/api/settings') return sendJson(response, 200, journal.getSettings());
+      if (request.method === 'PUT' && url.pathname === '/api/settings') return sendJson(response, 200, journal.updateSettings(await readJsonBody(request)));
+      if (request.method === 'GET' && url.pathname === '/api/dashboard') return sendJson(response, 200, journal.getDashboard({ month: url.searchParams.get('month'), today: localDateString() }));
+      if (request.method === 'GET' && url.pathname === '/api/search') return sendJson(response, 200, journal.searchAll(url.searchParams.get('q') ?? '', localDateString()));
       if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes());
       if (request.method === 'POST' && url.pathname === '/api/thought-types') {
         const { name } = await readJsonBody(request);
@@ -120,11 +124,11 @@ export function createServer({ journal, publicDir }) {
       }
       if (request.method === 'POST' && url.pathname === '/api/wishlist') {
         const body = await readJsonBody(request);
-        return sendJson(response, 201, journal.createWishlistItem({ title: body.title, notes: body.notes ?? '', startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
+        return sendJson(response, 201, journal.createWishlistItem({ title: body.title, notes: body.notes ?? '', category: body.category, progress: body.progress, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, droppedAt: body.droppedAt ?? null, now: new Date() }));
       }
       if (request.method === 'PUT' && wishlistId) {
         const body = await readJsonBody(request);
-        return sendJson(response, 200, journal.updateWishlistItem(id(wishlistId), { title: body.title, notes: body.notes ?? '', startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
+        return sendJson(response, 200, journal.updateWishlistItem(id(wishlistId), { title: body.title, notes: body.notes ?? '', category: body.category, progress: body.progress, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, droppedAt: body.droppedAt ?? null, now: new Date() }));
       }
       if (request.method === 'DELETE' && wishlistId) {
         journal.deleteWishlistItem(id(wishlistId));
