@@ -7,7 +7,168 @@ import Database from 'better-sqlite3';
 import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createServer } from '../server.js';
-import { backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, thoughtLabel } from '../public/app.js';
+import { applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+
+test('shared shell includes accessible sidebar search and theme hooks', async () => {
+  const html = await readFile(path.join(process.cwd(), 'public/index.html'), 'utf8');
+  const app = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  const css = await readFile(path.join(process.cwd(), 'public/styles.css'), 'utf8');
+  assert.match(html, /class="app-sidebar"/);
+  assert.match(html, /id="global-search"/);
+  assert.match(html, /aria-label="Primary navigation"/);
+  assert.match(app, /function applySettings/);
+  assert.match(app, /AbortController/);
+  assert.match(css, /\[data-theme="dark"\]/);
+  assert.match(css, /@media \(max-width: 760px\)/);
+});
+
+test('settings UI includes appearance modes and fixed accents', async () => {
+  const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  assert.match(source, /Appearance/);
+  for (const value of ['light', 'dark', 'system', 'green', 'blue', 'plum', 'terracotta', 'gold']) assert.match(source, new RegExp(value));
+  assert.match(source, /\/api\/settings/);
+});
+
+test('settings UI preserves pending choices and rolls back to the last successful save', async () => {
+  const journal = openJournalDb({ filePath: ':memory:', beforeRestorePath: '' });
+  const previous = Object.fromEntries(['document', 'fetch', 'location', 'window'].map((key) => [key, globalThis[key]]));
+  class Node {
+    constructor(name = '') { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; }
+    setAttribute(key, value) { this.attributes[key] = String(value); }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+    replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+    addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
+    find(predicate) { return predicate(this) ? this : this.children.map((node) => node.find(predicate)).find(Boolean); }
+    get isConnected() { return this === document.body || Boolean(this.parent?.isConnected); }
+    focus() { document.activeElement = this; }
+  }
+  const body = new Node('body');
+  const app = new Node('main'); app.setAttribute('id', 'app');
+  const status = new Node('p'); status.setAttribute('id', 'status');
+  body.append(app, status);
+  globalThis.document = { body, documentElement: new Node('html'), createElement: (name) => new Node(name), querySelector: (selector) => selector === '#app' ? app : selector === '#status' ? status : undefined };
+  globalThis.location = { hash: '#/settings' };
+  const pending = [];
+  globalThis.fetch = (url, options = {}) => {
+    if (url === '/api/settings' && !options.method) return Promise.resolve({ ok: true, status: 200, json: async () => journal.getSettings() });
+    if (url === '/api/thought-types') return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    if (url === '/api/settings') return new Promise((resolve, reject) => pending.push({ options, resolve: () => resolve({ ok: true, status: 200, json: async () => journal.updateSettings(JSON.parse(options.body)) }), reject }));
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  try {
+    const { renderSettings } = await import('../public/app.js?settings-race-test');
+    await renderSettings();
+    const option = (value) => app.find((node) => node.attributes.value === value);
+    option('dark').events.change[0]();
+    option('gold').events.change[0]();
+    await new Promise(setImmediate);
+    assert.equal(pending.length, 1);
+    pending[0].resolve();
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'gold' });
+    assert.equal(pending.length, 2);
+    pending[1].reject(new Error('Latest save failed.'));
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'green' });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'green' });
+    assert.equal(option('dark').checked, true);
+    assert.equal(option('green').checked, true);
+    assert.equal(option('gold').checked, false);
+    option('light').events.change[0]();
+    option('blue').events.change[0]();
+    await new Promise(setImmediate);
+    assert.equal(pending.length, 3);
+    pending[2].reject(new Error('Older save failed.'));
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
+    assert.equal(pending.length, 4);
+    pending[3].resolve();
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'light', accentColor: 'blue' });
+  } finally {
+    journal.close();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('shared shell search debounces, discards stale results, renders safe links, and dismisses', async (t) => {
+  const previous = Object.fromEntries(['document', 'window', 'location', 'fetch'].map((key) => [key, globalThis[key]]));
+  class Node {
+    constructor(name = '') { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; this.hidden = true; }
+    setAttribute(key, value) { this.attributes[key] = value; }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
+    emit(type, event = {}) { for (const handler of this.events[type] ?? []) handler(event); }
+    querySelector(name) { return this.children.find((node) => node.name === name) ?? this.children.map((node) => node.querySelector(name)).find(Boolean); }
+    contains(target) { return this === target || this.children.some((node) => node.contains(target)); }
+    focus() { document.activeElement = this; }
+  }
+  const search = new Node('input');
+  const results = new Node('div');
+  const requests = [];
+  globalThis.document = Object.assign(new Node(), { documentElement: new Node(), createElement: (name) => new Node(name), querySelector: (id) => id === '#global-search' ? search : results });
+  globalThis.window = new Node();
+  globalThis.location = { hash: '' };
+  globalThis.fetch = (url, { signal }) => new Promise((resolve) => requests.push({ url, signal, resolve: (body) => resolve({ ok: true, status: 200, json: async () => body }) }));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const input = (value) => { search.value = value; search.emit('input'); };
+  try {
+    applySettings({ appearanceMode: 'dark', accentColor: 'blue' });
+    assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'blue' });
+    setupGlobalSearch();
+    input('   ');
+    t.mock.timers.tick(250);
+    assert.equal(requests.length, 0);
+    input('old');
+    t.mock.timers.tick(249);
+    assert.equal(requests.length, 0);
+    t.mock.timers.tick(1);
+    input('%_<script>');
+    assert.equal(requests[0].signal.aborted, true);
+    t.mock.timers.tick(250);
+    requests[1].resolve({ journal: [{ date: '2026-09-07', content: '<script>journal</script>' }], thoughts: [{ id: 7, title: '<img>', content: 'thought' }], wishlist: [{ id: 9, title: 'Wish', notes: 'notes' }] });
+    await new Promise(setImmediate);
+    assert.equal(requests[1].url, '/api/search?q=%25_%3Cscript%3E');
+    assert.equal(results.hidden, false);
+    assert.equal(search.attributes['aria-expanded'], 'true');
+    const links = results.children.map((section) => section.querySelector('a'));
+    assert.deepEqual(links.map((link) => link.attributes.href), ['#/journal/2026-09-07', '#/thoughts/7', '#/wishlist?item=9']);
+    assert.equal(links[0].children[1].textContent, '<script>journal</script>');
+    assert.equal(links[1].children[0].textContent, '<img>');
+    requests[0].resolve({ journal: [], thoughts: [], wishlist: [] });
+    await new Promise(setImmediate);
+    assert.equal(results.children.length, 3);
+    search.emit('keydown', { key: 'ArrowDown', preventDefault() {} });
+    assert.equal(document.activeElement, links[0]);
+    links[2].emit('click', { preventDefault() {} });
+    assert.equal(location.hash, '#/wishlist?item=9');
+    assert.equal(results.hidden, true);
+    input('pending');
+    search.focus();
+    document.emit('keydown', { key: 'Escape' });
+    t.mock.timers.tick(250);
+    assert.equal(requests.length, 2);
+    assert.equal(search.attributes['aria-expanded'], 'false');
+    input('new');
+    t.mock.timers.tick(250);
+    input('');
+    requests[2].resolve({ journal: [], thoughts: [], wishlist: [] });
+    await new Promise(setImmediate);
+    assert.equal(results.hidden, true);
+    assert.equal(results.children.length, 0);
+  } finally {
+    t.mock.timers.reset();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
 
 async function withTempDir(run) {
   const dir = await mkdtemp(path.join(tmpdir(), 'daybook-'));
@@ -56,6 +217,89 @@ test('wishlist state is derived in priority order', () => {
   assert.equal(wishlistState({ startsOn: '2026-09-02', endsOn: '2026-09-05', completedAt: null }, '2026-09-02'), 'active');
   assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: null }, '2026-09-02'), 'overdue');
   assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: '2026-09-01T10:00:00Z' }, '2026-09-02'), 'complete');
+});
+
+test('appearance settings validate and persist after reopen', async () => {
+  await withTempDir(async (dir) => {
+    const filePath = path.join(dir, 'journal.db');
+    let journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'system', accentColor: 'green' });
+    assert.deepEqual(journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum' }), { appearanceMode: 'dark', accentColor: 'plum' });
+    assert.throws(() => journal.updateSettings({ appearanceMode: 'night', accentColor: 'plum' }), /appearance/i);
+    journal.close();
+    journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    try { assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'plum' }); }
+    finally { journal.close(); }
+  });
+});
+
+test('version 1 backup restores with version 2 defaults', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const legacy = { schemaVersion: 1, exportedAt: '2026-09-07T00:00:00.000Z', dailyEntries: [], thoughtTypes: [], thoughts: [], wishlistItems: [] };
+      legacy.wishlistItems = [
+        { id: 4, title: 'Unfinished wish', notes: 'Keep my notes', timeframe: 'week', startsOn: '2026-09-01', endsOn: '2026-09-07', completedAt: null, createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-02T00:00:00.000Z' },
+        { id: 9, title: 'Completed wish', notes: 'Already done', timeframe: 'day', startsOn: '2026-09-03', endsOn: '2026-09-03', completedAt: '2026-09-03T12:00:00.000Z', createdAt: '2026-09-03T00:00:00.000Z', updatedAt: '2026-09-03T12:00:00.000Z' }
+      ];
+      journal.updateSettings({ appearanceMode: 'dark', accentColor: 'gold' });
+      assert.deepEqual(await journal.restoreBackup(legacy), { dailyEntries: 0, thoughtTypes: 0, thoughts: 0, wishlistItems: 2 });
+      const exported = journal.exportBackup(new Date('2026-09-07T01:00:00.000Z'));
+      assert.equal(exported.schemaVersion, 2);
+      assert.deepEqual(exported.settings, { appearanceMode: 'system', accentColor: 'green' });
+      assert.deepEqual(exported.wishlistItems, [
+        { ...legacy.wishlistItems[0], timeframe: 'custom', category: 'Uncategorized', progress: 0, droppedAt: null },
+        { ...legacy.wishlistItems[1], timeframe: 'custom', category: 'Uncategorized', progress: 100, droppedAt: null }
+      ]);
+    } finally { journal.close(); }
+  });
+});
+
+test('version 1 database migrates wishlist data to version 2 without loss', async () => {
+  await withTempDir(async (dir) => {
+    const filePath = path.join(dir, 'journal.db');
+    const legacy = new Database(filePath);
+    legacy.exec(`
+      PRAGMA user_version = 1;
+      CREATE TABLE daily_entries (date TEXT PRIMARY KEY, content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE thought_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE);
+      CREATE TABLE thoughts (id INTEGER PRIMARY KEY, type_id INTEGER REFERENCES thought_types(id) ON DELETE SET NULL, title TEXT, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', timeframe TEXT NOT NULL, starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, completed_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      INSERT INTO wishlist_items VALUES (7, 'Keep me', 'Existing notes', 'custom', '2026-09-01', '2026-10-01', NULL, '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z');
+    `);
+    legacy.close();
+    const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      assert.equal(journal.schemaVersion(), 2);
+      assert.deepEqual(journal.getWishlistItem(7, '2026-09-07'), {
+        id: 7, title: 'Keep me', notes: 'Existing notes', category: 'Uncategorized', progress: 0,
+        startsOn: '2026-09-01', endsOn: '2026-10-01', completedAt: null, droppedAt: null,
+        createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z', state: 'active'
+      });
+    } finally { journal.close(); }
+  });
+});
+
+test('wishlist validates progress and mutually exclusive terminal states', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const item = journal.createWishlistItem({
+        title: 'Ship redesign', notes: '', category: 'Work', progress: 35,
+        startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null,
+        now: new Date('2026-09-07T10:00:00.000Z')
+      });
+      assert.equal(item.category, 'Work');
+      assert.equal(item.progress, 35);
+      assert.throws(() => journal.createWishlistItem({
+        title: 'Bad category', notes: '', category: 42, progress: 0,
+        startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date()
+      }), (error) => error.code === 'invalid_input' && /category/i.test(error.message));
+      assert.throws(() => journal.updateWishlistItem(item.id, { ...item, progress: 101, now: new Date() }), /progress/i);
+      assert.throws(() => journal.updateWishlistItem(item.id, { ...item, completedAt: '2026-09-07T10:00:00.000Z', droppedAt: '2026-09-07T10:00:00.000Z', now: new Date() }), /status/i);
+      assert.equal(wishlistState({ ...item, droppedAt: '2026-09-07T10:00:00.000Z' }, '2026-09-07'), 'dropped');
+    } finally { journal.close(); }
+  });
 });
 
 test('wishlist database uses custom date ranges and converts legacy timeframes', async () => {
@@ -208,6 +452,164 @@ test('app shell exposes navigation, skip target, status, and self-hosted fonts',
   assert.match(appSource, /Achieved on/);
 });
 
+test('wishlist UI renders filters category progress and dropped controls', async () => {
+  const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  for (const name of ['wishlistFilter', 'category', 'progress', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
+});
+
+test('wishlist UI filters and quick actions, journal dashboard saves, and thought card deletion work', async () => {
+  const previous = Object.fromEntries(['document', 'location', 'history', 'fetch', 'sessionStorage'].map((key) => [key, globalThis[key]]));
+  class Node {
+    constructor(name) { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; }
+    setAttribute(key, value) { this.attributes[key] = String(value); if (key === 'value') this.value = String(value); }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+    replaceChildren(...nodes) { for (const node of this.children) node.parent = null; this.children = []; this.append(...nodes); }
+    addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
+    async emit(type, event = {}) { for (const handler of this.events[type] ?? []) await handler({ preventDefault() {}, ...event }); }
+    find(predicate) { return predicate(this) ? this : this.children.map((node) => node.find(predicate)).find(Boolean); }
+    querySelector(selector) {
+      if (selector.includes('[')) throw new SyntaxError('Invalid selector');
+      return this.find((node) => selector.startsWith('#') ? node.attributes.id === selector.slice(1) : node.name === selector);
+    }
+    get isConnected() { return this === document.body || Boolean(this.parent?.isConnected); }
+    focus() { document.activeElement = this; }
+    remove() { this.parent.children = this.parent.children.filter((node) => node !== this); this.parent = null; }
+    showModal() {}
+    click() { return this.emit('click'); }
+    close() { return this.emit('close'); }
+  }
+  const body = new Node('body');
+  const app = new Node('main'); app.setAttribute('id', 'app');
+  const status = new Node('p'); status.setAttribute('id', 'status');
+  body.append(app, status);
+  globalThis.document = { body, createElement: (name) => new Node(name), querySelector: (selector) => body.querySelector(selector) };
+  globalThis.location = { hash: '#/wishlist' };
+  globalThis.history = { replaceState: (_state, _title, hash) => { location.hash = hash; } };
+  const items = ['active', 'upcoming', 'overdue', 'complete', 'dropped'].map((state, index) => ({ id: index + 1, title: `Wish ${index + 1}`, notes: '<b>Keep literal</b>', category: 'Travel', progress: state === 'complete' ? 100 : 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: state === 'complete' ? '2026-09-07T00:00:00.000Z' : null, droppedAt: state === 'dropped' ? '2026-09-07T00:00:00.000Z' : null, state }));
+  const writes = [];
+  globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'PUT') {
+      const payload = JSON.parse(options.body);
+      writes.push(payload);
+      const item = items.find((entry) => url.endsWith(`/${entry.id}`));
+      Object.assign(item, payload, { state: payload.completedAt ? 'complete' : payload.droppedAt ? 'dropped' : 'active' });
+    }
+    return { ok: true, status: 200, json: async () => items };
+  };
+  const findText = (text) => app.find((node) => node.textContent === text);
+  try {
+    const { renderWishlist, openWishlistDialog } = await import('../public/app.js?wishlist-ui-test');
+    await renderWishlist();
+    assert.ok(findText('All (5)'));
+    assert.ok(findText('Active (3)'));
+    assert.ok(findText('Completed (1)'));
+    assert.ok(findText('Dropped (1)'));
+    assert.ok(findText('<b>Keep literal</b>'));
+    assert.equal(app.querySelector('progress').attributes.value, '25');
+    await findText('All (5)').emit('keydown', { key: 'ArrowRight' });
+    await new Promise(setImmediate);
+    assert.equal(document.activeElement.attributes.id, 'wishlist-filter-active');
+    assert.equal(document.activeElement.attributes['aria-selected'], 'true');
+    assert.ok(findText('Wish 2'));
+    assert.ok(findText('Wish 3'));
+    assert.equal(findText('Wish 5'), undefined);
+    location.hash = '#/wishlist?item=5';
+    await renderWishlist();
+    assert.equal(document.activeElement.attributes.id, 'wishlist-item-5');
+    assert.equal(location.hash, '#/wishlist');
+    await findText('Restore').emit('click');
+    assert.equal(writes.at(-1).droppedAt, null);
+    assert.equal(writes.at(-1).category, 'Travel');
+    assert.equal(writes.at(-1).progress, 25);
+    const checkbox = app.querySelector('input');
+    checkbox.checked = true;
+    await checkbox.emit('change');
+    assert.equal(writes.at(-1).progress, 100);
+    assert.equal(writes.at(-1).droppedAt, null);
+    assert.ok(writes.at(-1).completedAt);
+    openWishlistDialog(items[0]);
+    const dialog = body.querySelector('dialog');
+    assert.equal(dialog.querySelector('#wishlist-category').value, 'Travel');
+    assert.equal(dialog.querySelector('#wishlist-progress').attributes.max, '100');
+    dialog.querySelector('#wishlist-status').value = 'dropped';
+    await dialog.querySelector('form').emit('submit');
+    assert.equal(writes.at(-1).completedAt, null);
+    assert.ok(writes.at(-1).droppedAt);
+    assert.equal(writes.at(-1).notes, '<b>Keep literal</b>');
+    location.hash = '#/wishlist?item=%5B';
+    await renderWishlist();
+    assert.ok(findText('Wish 1'));
+    assert.equal(location.hash, '#/wishlist');
+    location.hash = '#/wishlist?new=1';
+    await renderWishlist();
+    const newDialog = body.querySelector('dialog');
+    assert.ok(newDialog);
+    assert.equal(document.activeElement.attributes.id, 'wishlist-title');
+    assert.equal(location.hash, '#/wishlist');
+    await newDialog.close();
+    await renderWishlist();
+    assert.equal(body.querySelector('dialog'), undefined);
+
+    const drafts = new Map();
+    globalThis.sessionStorage = { getItem: (key) => drafts.get(key) ?? null, setItem: (key, value) => drafts.set(key, value), removeItem: (key) => drafts.delete(key) };
+    const requests = [];
+    const thought = { id: 7, title: '<b>Literal title</b>', content: 'First line\nSecond line', typeName: 'Work', updatedAt: '2026-09-07T00:00:00.000Z' };
+    const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1, averageProgress: 50 } };
+    globalThis.fetch = async (url, options = {}) => {
+      requests.push({ url, options });
+      const result = url.startsWith('/api/dashboard') ? dashboard : url.startsWith('/api/journal/month') ? ['2026-09-07'] : url.startsWith('/api/journal/') ? { content: 'Saved entry' } : url === '/api/thought-types' ? [{ id: 1, name: 'Work' }] : [thought];
+      return { ok: true, status: 200, json: async () => result };
+    };
+    const { renderJournal, renderThoughtList } = await import('../public/app.js?wishlist-ui-test');
+    await renderJournal('2026-09-07');
+    assert.deepEqual(requests.slice(0, 3).map(({ url }) => url).sort(), ['/api/dashboard?month=2026-09', '/api/journal/2026-09-07', '/api/journal/month/2026-09']);
+    assert.ok(findText('29%'));
+    assert.ok(findText('2-day writing streak'));
+    assert.equal(findText('New thought').attributes.href, '#/thoughts/new');
+    assert.equal(findText('New wishlist item').attributes.href, '#/wishlist?new=1');
+    assert.equal(findText('<b>Literal title</b>').parent.attributes.href, '#/thoughts/7');
+    assert.equal(app.find((node) => node.className?.includes('wishlist-progress')).querySelector('progress').attributes.value, '50');
+    assert.equal(app.querySelector('#journal-content').value, 'Saved entry');
+    assert.equal(app.find((node) => node.attributes['aria-current'] === 'date').textContent, 7);
+    assert.equal(document.activeElement.name, 'h2');
+    const content = app.querySelector('#journal-content');
+    content.value = 'New written words';
+    await content.emit('input');
+    await findText('Retry save').emit('click');
+    assert.equal(JSON.parse(requests.find(({ options }) => options.method === 'PUT').options.body).content, 'New written words');
+    assert.ok(findText('3 words'));
+    assert.equal(requests.filter(({ url }) => url.startsWith('/api/dashboard')).length, 2);
+    app.querySelector('#journal-month').value = '2026-08';
+    await app.querySelector('#journal-month').emit('change');
+    assert.ok(requests.some(({ url }) => url === '/api/dashboard?month=2026-08'));
+    await renderThoughtList({ query: 'literal', typeId: '1' });
+    assert.ok(requests.some(({ url }) => url === '/api/thoughts?q=literal&typeId=1'));
+    assert.ok(app.find((node) => node.className === 'thought-card'));
+    assert.ok(findText('First line\nSecond line'));
+    await findText('Delete').emit('click');
+    const confirmation = body.querySelector('dialog');
+    assert.ok(confirmation);
+    assert.equal(requests.some(({ options }) => options.method === 'DELETE'), false);
+    confirmation.returnValue = 'confirm';
+    await confirmation.close();
+    assert.ok(requests.some(({ url, options }) => url === '/api/thoughts/7' && options.method === 'DELETE'));
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('journal dashboard and thought cards expose redesign landmarks', async () => {
+  const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  assert.match(source, /dashboard-stats/);
+  assert.match(source, /Quick actions/);
+  assert.match(source, /Recent thoughts/);
+  assert.match(source, /wishlist-progress/);
+  assert.match(source, /thought-card/);
+});
+
 test('calendar month model includes every dated day with its weekday', () => {
   const days = calendarMonthDays('2024-02');
   assert.deepEqual(days[0], { date: '2024-02-01', day: 1, weekday: 4 });
@@ -243,6 +645,119 @@ test('daily journal stores valid entries and derives month activity and streaks'
     } finally {
       journal.close();
     }
+  });
+});
+
+test('dashboard derives monthly writing and wishlist summaries', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      journal.saveDailyEntry('2026-09-01', 'one two', new Date('2026-09-01T10:00:00.000Z'));
+      journal.saveDailyEntry('2026-09-03', 'three', new Date('2026-09-03T10:00:00.000Z'));
+      const type = journal.createThoughtType('Work');
+      journal.createThought({ typeId: type.id, title: 'Recent', content: 'Latest note', now: new Date('2026-09-07T11:00:00.000Z') });
+      journal.createWishlistItem({ title: 'Goal', notes: '', category: 'Work', progress: 50, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date('2026-09-07T12:00:00.000Z') });
+      for (const item of [
+        { title: 'Upcoming', startsOn: '2026-10-01', endsOn: '2026-10-31' },
+        { title: 'Overdue', startsOn: '2026-08-01', endsOn: '2026-08-31' },
+        { title: 'Completed', startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: '2026-09-07T12:00:00.000Z' },
+        { title: 'Dropped', startsOn: '2026-09-01', endsOn: '2026-09-30', droppedAt: '2026-09-07T12:00:00.000Z' }
+      ]) journal.createWishlistItem({ ...item, notes: '', progress: 50, now: new Date('2026-09-07T12:00:00.000Z') });
+      const result = journal.getDashboard({ month: '2026-09', today: '2026-09-07' });
+      assert.deepEqual(result.month, { daysWritten: 2, wordsWritten: 3, elapsedDays: 7, completionPercent: 29 });
+      assert.equal(result.recentThoughts[0].title, 'Recent');
+      assert.deepEqual(result.wishlist, { active: 3, completed: 1, dropped: 1, averageProgress: 50 });
+    } finally { journal.close(); }
+  });
+});
+
+test('dashboard ignores whitespace-only writing', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      journal.saveDailyEntry('2026-09-01', '\n\t', new Date('2026-09-01T10:00:00.000Z'));
+      journal.saveDailyEntry('2026-09-02', ' \r\n\t\u00a0\u2003 ', new Date('2026-09-02T10:00:00.000Z'));
+      assert.deepEqual(journal.getDashboard({ month: '2026-09', today: '2026-09-07' }).month,
+        { daysWritten: 0, wordsWritten: 0, elapsedDays: 7, completionPercent: 0 });
+    } finally { journal.close(); }
+  });
+});
+
+test('dashboard completion counts only written dates within elapsed days', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      for (const date of ['2026-09-01', '2026-09-03', '2026-09-04']) journal.saveDailyEntry(date, 'Written', new Date('2026-09-01T10:00:00.000Z'));
+      for (const [today, elapsedDays, completionPercent] of [
+        ['2026-09-01', 1, 100], ['2026-09-02', 2, 50], ['2026-09-04', 4, 75],
+        ['2026-10-01', 30, 10], ['2026-08-31', 0, 0]
+      ]) assert.deepEqual(journal.getDashboard({ month: '2026-09', today }).month,
+        { daysWritten: 3, wordsWritten: 3, elapsedDays, completionPercent });
+    } finally { journal.close(); }
+  });
+});
+
+test('dashboard recent thoughts are capped at three and ordered by update time then id', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const thoughts = Array.from({ length: 5 }, (_, index) => journal.createThought({ typeId: null, title: `Thought ${index}`, content: '', now: new Date('2026-09-01T10:00:00.000Z') }));
+      journal.updateThought(thoughts[0].id, { ...thoughts[0], now: new Date('2026-09-07T10:00:00.000Z') });
+      const result = journal.getDashboard({ month: '2026-09', today: '2026-09-07' });
+      assert.deepEqual(result.recentThoughts.map(({ id }) => id), [thoughts[0].id, thoughts[4].id, thoughts[3].id]);
+    } finally { journal.close(); }
+  });
+});
+
+test('global search is literal, grouped, and limited', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      journal.saveDailyEntry('2026-09-01', 'Literal %_\\ marker', new Date('2026-09-01T10:00:00.000Z'));
+      const result = journal.searchAll('%_\\', '2026-09-07');
+      assert.deepEqual(result.journal.map(({ date }) => date), ['2026-09-01']);
+      assert.deepEqual(Object.keys(result), ['journal', 'thoughts', 'wishlist']);
+      for (let day = 1; day <= 12; day += 1) {
+        const date = `2026-09-${String(day).padStart(2, '0')}`;
+        const now = new Date(`${date}T10:00:00.000Z`);
+        journal.saveDailyEntry(date, 'Matching entry', now);
+        journal.createThought({ typeId: null, title: 'Matching thought', content: '', now });
+        journal.createWishlistItem({ title: 'Matching wish', notes: '', startsOn: date, endsOn: date, now });
+      }
+      const capped = journal.searchAll('Matching', '2026-09-07');
+      for (const group of Object.values(capped)) assert.equal(group.length, 10);
+      assert.deepEqual(capped.journal.map(({ date }) => date), Array.from({ length: 10 }, (_, index) => `2026-09-${String(12 - index).padStart(2, '0')}`));
+      for (const group of [capped.thoughts, capped.wishlist]) assert.deepEqual(group.map(({ id }) => id), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    } finally { journal.close(); }
+  });
+});
+
+test('redesign HTTP routes expose settings dashboard search and wishlist fields', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      await withServer(journal, async (origin) => {
+        assert.deepEqual(await fetch(`${origin}/api/settings`).then((response) => response.json()), { appearanceMode: 'system', accentColor: 'green' });
+        const settings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'dark', accentColor: 'blue' }) });
+        assert.equal(settings.status, 200);
+        assert.deepEqual(await settings.json(), { appearanceMode: 'dark', accentColor: 'blue' });
+        const wishlist = await fetch(`${origin}/api/wishlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Goal', notes: '', category: 'Work', progress: 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null }) });
+        assert.equal((await wishlist.json()).progress, 25);
+        assert.equal((await fetch(`${origin}/api/dashboard?month=2026-09`)).status, 200);
+        assert.equal((await fetch(`${origin}/api/search?q=Goal`)).status, 200);
+        const invalidSettings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'night', accentColor: 'green' }) });
+        assert.equal(invalidSettings.status, 400);
+        assert.deepEqual(await invalidSettings.json(), { error: { code: 'invalid_input', message: 'Invalid appearance mode.' } });
+        const invalidMonth = await fetch(`${origin}/api/dashboard?month=2026-13`);
+        assert.equal(invalidMonth.status, 400);
+        assert.deepEqual(await invalidMonth.json(), { error: { code: 'invalid_input', message: 'Invalid date' } });
+        for (const query of ['', 'x'.repeat(201)]) {
+          const invalidSearch = await fetch(`${origin}/api/search?q=${query}`);
+          assert.equal(invalidSearch.status, 400);
+          assert.deepEqual(await invalidSearch.json(), { error: { code: 'invalid_input', message: 'Invalid search.' } });
+        }
+      });
+    } finally { journal.close(); }
   });
 });
 
@@ -483,7 +998,7 @@ test('backup round-trips all stored data and leaves data intact when validation 
       source.createWishlistItem({ title: 'Ship', notes: 'Safely', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
 
       const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
-      assert.equal(backup.schemaVersion, 1);
+      assert.equal(backup.schemaVersion, 2);
       assert.equal(backup.exportedAt, '2026-09-02T12:00:00.000Z');
       assert.equal(backup.dailyEntries.length, 1);
       assert.equal(backup.thoughtTypes.length, 1);
@@ -518,7 +1033,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         assert.equal(download.headers.get('content-disposition'), `attachment; filename="daybook-${localDateString()}.json"`);
         const downloadText = await download.text();
         assert.match(downloadText, /^\{\n  "schemaVersion"/);
-        assert.equal(JSON.parse(downloadText).schemaVersion, 1);
+        assert.equal(JSON.parse(downloadText).schemaVersion, 2);
 
         const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
         assert.equal(restored.status, 200);
@@ -526,7 +1041,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         assert.equal(journal.getDailyEntry('2026-09-03').content, '');
 
         const beforeInvalid = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
-        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 2 }) });
+        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 3 }) });
         assert.equal(invalid.status, 400);
         assert.equal((await invalid.json()).error.code, 'invalid_backup');
         assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), beforeInvalid);
@@ -550,17 +1065,19 @@ test('backup validation rejects malformed shapes, duplicates, invalid dates, and
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
     try {
       const backup = {
-        schemaVersion: 1, exportedAt: '2026-09-02T12:00:00.000Z',
+        schemaVersion: 2, exportedAt: '2026-09-02T12:00:00.000Z', settings: { appearanceMode: 'system', accentColor: 'green' },
         dailyEntries: [{ date: '2026-09-02', content: 'Day', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
         thoughtTypes: [{ id: 1, name: 'Work' }],
         thoughts: [{ id: 1, typeId: 1, title: 'Plan', content: 'Write', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
-        wishlistItems: [{ id: 1, title: 'Ship', notes: '', timeframe: 'custom', startsOn: '2026-09-02', endsOn: '2026-09-03', completedAt: null, createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }]
+        wishlistItems: [{ id: 1, title: 'Ship', notes: '', timeframe: 'custom', category: 'Work', progress: 10, startsOn: '2026-09-02', endsOn: '2026-09-03', completedAt: null, droppedAt: null, createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }]
       };
       const malformed = [
         { ...backup, extra: true },
         { ...backup, dailyEntries: [...backup.dailyEntries, { ...backup.dailyEntries[0] }] },
         { ...backup, dailyEntries: [{ ...backup.dailyEntries[0], date: '2026-02-30' }] },
         { ...backup, thoughtTypes: [{ ...backup.thoughtTypes[0], name: 'x'.repeat(51) }] },
+        { ...backup, settings: { appearanceMode: 'night', accentColor: 'green' } },
+        { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], completedAt: '2026-09-02T09:00:00.000Z', droppedAt: '2026-09-02T09:00:00.000Z' }] },
         { ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 2 }] },
         { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], timeframe: 'day', endsOn: '2026-09-03' }] },
         { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], startsOn: '2026-09-04', endsOn: '2026-09-03' }] },

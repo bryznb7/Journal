@@ -3,6 +3,86 @@ const status = globalThis.document?.querySelector('#status');
 const primaryNav = globalThis.document?.querySelector('#primary-nav');
 const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
+let wishlistFilter = 'all';
+
+export function applySettings({ appearanceMode, accentColor }) {
+  document.documentElement.dataset.theme = appearanceMode;
+  document.documentElement.dataset.accent = accentColor;
+}
+
+export function setupGlobalSearch() {
+  const search = document.querySelector('#global-search');
+  const results = document.querySelector('#search-results');
+  let timer;
+  let controller;
+  const close = () => {
+    clearTimeout(timer);
+    controller?.abort();
+    results.replaceChildren();
+    results.hidden = true;
+    search.setAttribute('aria-expanded', 'false');
+  };
+  search.addEventListener('input', () => {
+    close();
+    const query = search.value.trim();
+    if (!query) return;
+    controller = new AbortController();
+    const { signal } = controller;
+    timer = setTimeout(async () => {
+      try {
+        const groups = await api(`/api/search?q=${encodeURIComponent(query)}`, { signal });
+        if (signal.aborted) return;
+        for (const [key, title] of [['journal', 'Journal'], ['thoughts', 'Thoughts'], ['wishlist', 'Wishlist']]) {
+          if (!groups[key].length) continue;
+          const section = element('section');
+          const list = element('ul');
+          section.append(element('h3', { text: title }), list);
+          for (const item of groups[key]) {
+            const href = key === 'journal' ? `#/journal/${item.date}` : key === 'thoughts' ? `#/thoughts/${item.id}` : `#/wishlist?item=${item.id}`;
+            const link = element('a', { attributes: { href } });
+            link.append(element('strong', { text: key === 'journal' ? item.date : key === 'thoughts' ? thoughtLabel(item) : item.title }), element('span', { text: (item.content ?? item.notes ?? '').slice(0, 160) }));
+            link.addEventListener('click', (event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              location.hash = href;
+              close();
+              search.focus();
+            });
+            const row = element('li');
+            row.append(link);
+            list.append(row);
+          }
+          results.append(section);
+        }
+        if (!results.children.length) results.append(element('p', { text: 'No matches found.', attributes: { role: 'status' } }));
+      } catch (error) {
+        if (signal.aborted) return;
+        results.replaceChildren(element('p', { text: error.message, attributes: { role: 'alert' } }));
+      }
+      results.hidden = false;
+      search.setAttribute('aria-expanded', 'true');
+    }, 250);
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' && !results.hidden) {
+      event.preventDefault();
+      results.querySelector('a')?.focus();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && (!results.hidden || document.activeElement === search)) {
+      close();
+      search.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target !== search && !results.contains(event.target)) close();
+  });
+  document.addEventListener('focusin', (event) => {
+    if (event.target !== search && !results.contains(event.target)) close();
+  });
+  window.addEventListener('hashchange', close);
+}
 
 export function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -145,6 +225,15 @@ export function openWishlistDialog(item = null) {
   const title = element('input', { attributes: { id: 'wishlist-title', maxlength: '200', required: '' } });
   const notesLabel = element('label', { text: 'Notes (optional)', attributes: { for: 'wishlist-notes' } });
   const notes = element('textarea', { attributes: { id: 'wishlist-notes', rows: '4' } });
+  const categoryLabel = element('label', { text: 'Category', attributes: { for: 'wishlist-category' } });
+  const category = element('input', { attributes: { id: 'wishlist-category', maxlength: '50', required: '', list: 'wishlist-category-suggestions' } });
+  const suggestions = element('datalist', { attributes: { id: 'wishlist-category-suggestions' } });
+  for (const name of ['Personal', 'Travel', 'Learning', 'Health', 'Work', 'Uncategorized']) suggestions.append(element('option', { attributes: { value: name } }));
+  const progressLabel = element('label', { text: 'Progress (%)', attributes: { for: 'wishlist-progress' } });
+  const progress = element('input', { attributes: { id: 'wishlist-progress', type: 'number', min: '0', max: '100', step: '1', required: '' } });
+  const statusLabel = element('label', { text: 'Status', attributes: { for: 'wishlist-status' } });
+  const itemStatus = element('select', { attributes: { id: 'wishlist-status' } });
+  for (const name of ['active', 'completed', 'dropped']) itemStatus.append(element('option', { text: name[0].toUpperCase() + name.slice(1), attributes: { value: name } }));
   const startsLabel = element('label', { text: 'Starts on', attributes: { for: 'wishlist-starts-on' } });
   const startsOn = element('input', { attributes: { id: 'wishlist-starts-on', type: 'date', required: '' } });
   const endsRow = element('div');
@@ -157,11 +246,20 @@ export function openWishlistDialog(item = null) {
   const actions = element('div', { className: 'dialog-actions' });
   endsRow.append(endsLabel, endsOn);
   actions.append(cancel, save, remove);
-  form.append(heading, description, error, titleLabel, title, notesLabel, notes, startsLabel, startsOn, endsRow, range, actions);
+  form.append(heading, description, error, titleLabel, title, categoryLabel, category, suggestions, notesLabel, notes, progressLabel, progress, statusLabel, itemStatus, startsLabel, startsOn, endsRow, range, actions);
   dialog.append(form);
   document.body.append(dialog);
   title.value = item?.title ?? '';
   notes.value = item?.notes ?? '';
+  category.value = item?.category ?? 'Uncategorized';
+  progress.value = item?.progress ?? 0;
+  itemStatus.value = item?.completedAt ? 'completed' : item?.droppedAt ? 'dropped' : 'active';
+  const updateProgress = () => {
+    progress.disabled = itemStatus.value === 'completed';
+    if (progress.disabled) progress.value = 100;
+  };
+  itemStatus.addEventListener('change', updateProgress);
+  updateProgress();
   startsOn.value = item?.startsOn ?? localDateString();
   endsOn.value = item?.endsOn ?? startsOn.value;
   const updateRange = () => {
@@ -186,13 +284,22 @@ export function openWishlistDialog(item = null) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.textContent = '';
-    const payload = { title: title.value, notes: notes.value, startsOn: startsOn.value, endsOn: endsOn.value, completedAt: item?.completedAt ?? null };
+    const terminal = itemStatus.value;
+    const payload = {
+      title: title.value, notes: notes.value, category: category.value, progress: Number(progress.value),
+      startsOn: startsOn.value, endsOn: endsOn.value,
+      completedAt: terminal === 'completed' ? item?.completedAt ?? new Date().toISOString() : null,
+      droppedAt: terminal === 'dropped' ? item?.droppedAt ?? new Date().toISOString() : null
+    };
+    if (terminal === 'completed') payload.progress = 100;
+    save.disabled = true;
     try {
-      await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      const saved = await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
       dialog.close();
-      await renderWishlist();
+      await renderWishlist(`wishlist-item-${saved.id ?? item?.id}`);
     } catch (requestError) {
       error.textContent = requestError.message;
+      save.disabled = false;
     }
   });
   dialog.addEventListener('close', () => {
@@ -203,37 +310,67 @@ export function openWishlistDialog(item = null) {
   title.focus();
 }
 
-export async function renderWishlist() {
+export async function renderWishlist(focusId = null) {
   const heading = element('h2', { text: 'Wishlist', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'Keep the things you hope to do close, without turning them into obligations.', className: 'page-intro' });
   const add = element('button', { text: 'Add item', className: 'primary', attributes: { type: 'button' } });
-  const list = element('div', { className: 'wishlist-list' });
-  app.replaceChildren(heading, intro, add, list);
+  const tabs = element('div', { className: 'wishlist-tabs', attributes: { role: 'tablist', 'aria-label': 'Wishlist status' } });
+  const list = element('section', { className: 'wishlist-list', attributes: { id: 'wishlist-panel', role: 'tabpanel', tabindex: '0' } });
+  app.replaceChildren(heading, intro, add, tabs, list);
   add.addEventListener('click', () => openWishlistDialog());
   try {
     const items = await api('/api/wishlist');
-    for (const state of ['active', 'upcoming', 'overdue', 'complete']) {
-      const groupItems = items.filter((item) => item.state === state);
-      if (!groupItems.length) continue;
-      const group = element('section', { className: `wishlist-group wishlist-${state}` });
-      const groupHeading = element('h3', { text: state[0].toUpperCase() + state.slice(1) });
-      const groupList = element('ul');
-      for (const item of groupItems) {
+    if (!list.isConnected) return;
+    const params = new URLSearchParams(location.hash.split('?')[1]);
+    const selectedQuery = params.get('item');
+    const selectedItem = items.find((item) => String(item.id) === selectedQuery)?.id;
+    if (selectedQuery !== null) wishlistFilter = 'all';
+    const matches = (item, filter) => filter === 'all' || (filter === 'active' ? ['active', 'upcoming', 'overdue'].includes(item.state) : item.state === filter);
+    const tabButtons = [];
+    for (const [filter, label] of [['all', 'All'], ['active', 'Active'], ['complete', 'Completed'], ['dropped', 'Dropped']]) {
+      const selected = wishlistFilter === filter;
+      const button = element('button', { text: `${label} (${items.filter((item) => matches(item, filter)).length})`, attributes: { type: 'button', id: `wishlist-filter-${filter}`, role: 'tab', 'aria-selected': String(selected), 'aria-controls': 'wishlist-panel', tabindex: selected ? '0' : '-1' } });
+      button.addEventListener('click', () => { wishlistFilter = filter; return renderWishlist(`wishlist-filter-${filter}`); });
+      button.addEventListener('keydown', (event) => {
+        const index = tabButtons.indexOf(button);
+        const next = event.key === 'ArrowRight' ? (index + 1) % 4 : event.key === 'ArrowLeft' ? (index + 3) % 4 : event.key === 'Home' ? 0 : event.key === 'End' ? 3 : null;
+        if (next === null) return;
+        event.preventDefault();
+        tabButtons[next].focus();
+        tabButtons[next].click();
+      });
+      tabButtons.push(button);
+      tabs.append(button);
+    }
+    list.setAttribute('aria-labelledby', `wishlist-filter-${wishlistFilter}`);
+    for (const item of items.filter((item) => matches(item, wishlistFilter))) {
+        const state = item.state === 'complete' ? 'Completed' : item.state[0].toUpperCase() + item.state.slice(1);
         const checkbox = element('input', { attributes: { type: 'checkbox', 'aria-label': `Mark ${item.title} ${item.completedAt ? 'incomplete' : 'complete'}` } });
         const checkControl = element('label', { className: 'check-control' });
         checkControl.append(checkbox);
         checkbox.checked = Boolean(item.completedAt);
         const edit = element('button', { text: 'Edit', attributes: { type: 'button' } });
-        const row = element('li');
-        const details = element('div');
+        const drop = element('button', { text: item.droppedAt ? 'Restore' : 'Drop', attributes: { type: 'button' } });
+        const remove = element('button', { text: 'Delete', className: 'danger', attributes: { type: 'button' } });
+        const row = element('article', { className: `wishlist-card wishlist-${item.state}`, attributes: { id: `wishlist-item-${item.id}`, tabindex: '-1', 'aria-labelledby': `wishlist-heading-${item.id}` } });
+        const cardHeading = element('div', { className: 'wishlist-card-heading' });
+        const actions = element('div', { className: 'wishlist-actions' });
+        const progressLabel = element('div', { className: 'wishlist-progress-label' });
         const achieved = item.completedAt ? ` · Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : '';
-        details.append(element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}${achieved}`, className: 'wishlist-meta' }));
-        row.append(checkControl, details, edit);
+        const dateOptions = { year: 'numeric', month: 'short', day: 'numeric' };
+        const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(' – ');
+        cardHeading.append(checkControl, element('h3', { text: item.title, attributes: { id: `wishlist-heading-${item.id}` } }), element('span', { text: item.category, className: 'wishlist-category' }));
+        progressLabel.append(element('span', { text: state }), element('span', { text: `${item.progress}%` }));
+        actions.append(edit, drop, remove);
+        row.append(cardHeading, element('p', { text: item.notes, className: 'wishlist-notes' }), element('p', { text: `${dateRange}${achieved}`, className: 'wishlist-meta' }), progressLabel, element('progress', { attributes: { max: '100', value: item.progress, 'aria-label': `${item.title} progress` } }), actions);
+        const update = async (changes) => {
+          await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, category: item.category, progress: item.progress, startsOn: item.startsOn, endsOn: item.endsOn, completedAt: item.completedAt, droppedAt: item.droppedAt, ...changes }) });
+          await renderWishlist(`wishlist-item-${item.id}`);
+        };
         checkbox.addEventListener('change', async () => {
           checkbox.disabled = true;
           try {
-            await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, startsOn: item.startsOn, endsOn: item.endsOn, completedAt: checkbox.checked ? new Date().toISOString() : null }) });
-            await renderWishlist();
+            await update({ completedAt: checkbox.checked ? new Date().toISOString() : null, droppedAt: null, progress: checkbox.checked ? 100 : item.progress });
           } catch (requestError) {
             checkbox.checked = !checkbox.checked;
             checkbox.disabled = false;
@@ -241,16 +378,26 @@ export async function renderWishlist() {
           }
         });
         edit.addEventListener('click', () => openWishlistDialog(item));
-        groupList.append(row);
-      }
-      group.append(groupHeading, groupList);
-      list.append(group);
+        drop.addEventListener('click', async () => {
+          drop.disabled = true;
+          try { await update({ droppedAt: item.droppedAt ? null : new Date().toISOString(), completedAt: null }); }
+          catch (requestError) { drop.disabled = false; setStatus(requestError.message, 'error'); }
+        });
+        remove.addEventListener('click', () => confirmDelete({
+          message: `Delete ${item.title}? This cannot be undone.`, confirmText: 'Delete item',
+          onConfirm: async () => { await api(`/api/wishlist/${item.id}`, { method: 'DELETE' }); await renderWishlist(`wishlist-filter-${wishlistFilter}`); }
+        }));
+        list.append(row);
     }
-    if (!items.length) list.append(element('p', { text: 'No wishlist items yet.' }));
+    if (!list.children.length) list.append(element('p', { text: items.length ? 'No items in this view.' : 'No wishlist items yet.' }));
+    const focus = selectedItem ? app.querySelector(`#wishlist-item-${selectedItem}`) : focusId ? app.querySelector(`#${focusId}`) ?? app.querySelector(`#wishlist-filter-${wishlistFilter}`) : heading;
+    (focus ?? heading).focus();
+    if (selectedQuery !== null || params.get('new') === '1') history.replaceState(null, '', '#/wishlist');
+    if (params.get('new') === '1') { add.focus(); openWishlistDialog(); }
   } catch (error) {
-    list.replaceChildren(element('p', { text: error.message }));
+    list.replaceChildren(element('p', { text: error.message, attributes: { role: 'alert' } }));
+    heading.focus();
   }
-  heading.focus();
 }
 
 export async function renderJournal(date) {
@@ -270,6 +417,16 @@ export async function renderJournal(date) {
   for (const day of ['S', 'M', 'T', 'W', 'T', 'F', 'S']) weekdays.append(element('span', { text: day }));
   const markedDays = element('div', { className: 'calendar-days', attributes: { role: 'group' } });
   const streak = element('p', { className: 'streak' });
+  const stats = element('section', { className: 'dashboard-stats', attributes: { 'aria-label': 'Monthly writing statistics' } });
+  const supporting = element('aside', { className: 'journal-widgets', attributes: { 'aria-label': 'Journal dashboard' } });
+  const quickActions = element('section', { className: 'dashboard-card' });
+  quickActions.append(element('h3', { text: 'Quick actions' }));
+  for (const [text, href] of [['New thought', '#/thoughts/new'], ['New wishlist item', '#/wishlist?new=1'], ["Today's journal", `#/journal/${localDateString()}`]]) {
+    quickActions.append(element('a', { text, className: 'button-link', attributes: { href } }));
+  }
+  const recent = element('section', { className: 'dashboard-card recent-thoughts' });
+  const wishlist = element('section', { className: 'dashboard-card wishlist-progress' });
+  supporting.append(quickActions, recent, wishlist);
   const writingSurface = element('section', { className: 'writing-surface', attributes: { 'aria-labelledby': 'journal-prompt' } });
   const label = element('label', { text: 'Begin with one honest sentence', attributes: { id: 'journal-prompt', for: 'journal-content' } });
   const supportingCopy = element('p', { text: 'No need to make it perfect. Just make it yours.', className: 'supporting-copy' });
@@ -278,55 +435,75 @@ export async function renderJournal(date) {
   const retry = element('button', { text: 'Retry save', attributes: { type: 'button', hidden: '' } });
   const editorFooter = element('div', { className: 'editor-footer' });
   controls.append(previous, next, calendar, monthLabel, month);
-  dateRail.append(dateHeading, controls, streak, weekdays, markedDays);
+  dateRail.append(dateHeading, controls, weekdays, markedDays, streak, stats);
   editorFooter.append(words, retry);
   writingSurface.append(label, supportingCopy, textarea, editorFooter);
-  layout.append(dateRail, writingSurface);
+  layout.append(dateRail, writingSurface, supporting);
   app.replaceChildren(heading, intro, layout);
   const updateWords = () => { const count = textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0; words.textContent = `${count} words`; };
-  const refreshMonth = async () => {
-    try {
-      const dates = new Set(await api(`/api/journal/month/${month.value}`));
-      const days = calendarMonthDays(month.value);
-      const cells = [];
-      for (let index = 0; index < days[0].weekday; index += 1) cells.push(element('span', { className: 'calendar-spacer', attributes: { 'aria-hidden': 'true' } }));
-      for (const day of days) {
-        const hasEntry = dates.has(day.date);
-        const attributes = { type: 'button', 'aria-label': `${day.date}${hasEntry ? ', journal entry' : ''}` };
-        if (day.date === selectedDate) attributes['aria-current'] = 'date';
-        const button = element('button', { text: day.day, className: `calendar-day${hasEntry ? ' has-entry' : ''}`, attributes });
-        button.addEventListener('click', () => { location.hash = `#/journal/${day.date}`; });
-        cells.push(button);
-      }
-      markedDays.setAttribute('aria-label', `Journal dates for ${month.value}`);
-      markedDays.replaceChildren(...cells);
+  const showMonth = (entries, selectedMonth) => {
+    const dates = new Set(entries);
+    const days = calendarMonthDays(selectedMonth);
+    const cells = [];
+    for (let index = 0; index < days[0].weekday; index += 1) cells.push(element('span', { className: 'calendar-spacer', attributes: { 'aria-hidden': 'true' } }));
+    for (const day of days) {
+      const hasEntry = dates.has(day.date);
+      const attributes = { type: 'button', 'aria-label': `${day.date}${hasEntry ? ', journal entry' : ''}` };
+      if (day.date === selectedDate) attributes['aria-current'] = 'date';
+      const button = element('button', { text: day.day, className: `calendar-day${hasEntry ? ' has-entry' : ''}`, attributes });
+      button.addEventListener('click', () => { location.hash = `#/journal/${day.date}`; });
+      cells.push(button);
     }
-    catch { markedDays.textContent = 'Unable to load calendar.'; }
+    markedDays.setAttribute('aria-label', `Journal dates for ${selectedMonth}`);
+    markedDays.replaceChildren(...cells);
   };
-  const showStreak = (currentStreak) => {
-    streak.textContent = currentStreak.count ? `${currentStreak.count}-day writing streak` : 'Start a writing streak today.';
+  const showDashboard = (dashboard, selectedMonth) => {
+    streak.textContent = dashboard.streak.count ? `${dashboard.streak.count}-day writing streak` : 'Start a writing streak today.';
+    stats.replaceChildren(element('h3', { text: new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) }));
+    const numbers = element('dl');
+    for (const [label, value] of [['Days written', dashboard.month.daysWritten], ['Words written', dashboard.month.wordsWritten], ['Month completion', `${dashboard.month.completionPercent}%`]]) {
+      const row = element('div');
+      row.append(element('dt', { text: label }), element('dd', { text: value }));
+      numbers.append(row);
+    }
+    stats.append(numbers);
+    recent.replaceChildren(element('h3', { text: 'Recent thoughts' }));
+    for (const thought of dashboard.recentThoughts) {
+      const link = element('a', { attributes: { href: `#/thoughts/${thought.id}` } });
+      link.append(element('strong', { text: thoughtLabel(thought) }), element('span', { text: thought.typeName }));
+      recent.append(link);
+    }
+    if (!dashboard.recentThoughts.length) recent.append(element('p', { text: 'Your next idea can start here.' }));
+    recent.append(element('a', { text: 'View all thoughts', attributes: { href: '#/thoughts' } }));
+    const summary = dashboard.wishlist;
+    wishlist.replaceChildren(element('h3', { text: 'Wishlist progress' }), element('p', { text: `${summary.averageProgress}% average progress` }), element('progress', { attributes: { max: '100', value: summary.averageProgress, 'aria-label': 'Average wishlist progress' } }), element('p', { text: `${summary.active} active · ${summary.completed} completed · ${summary.dropped} dropped` }), element('a', { text: 'View wishlist', attributes: { href: '#/wishlist' } }));
   };
-  const refreshStreak = async () => {
-    try { showStreak(await api('/api/journal/streak')); }
-    catch { streak.textContent = 'Unable to load writing streak.'; }
+  const refreshMonth = async () => {
+    const selectedMonth = month.value;
+    try {
+      const [dates, dashboard] = await Promise.all([api(`/api/journal/month/${selectedMonth}`), api(`/api/dashboard?month=${selectedMonth}`)]);
+      if (!textarea.isConnected || month.value !== selectedMonth) return;
+      showMonth(dates, selectedMonth);
+      showDashboard(dashboard, selectedMonth);
+    } catch { setStatus('Unable to refresh dashboard.', 'error'); }
   };
   try {
-    const [entry, currentStreak] = await Promise.all([api(`/api/journal/${selectedDate}`), api('/api/journal/streak')]);
+    const [entry, dates, dashboard] = await Promise.all([api(`/api/journal/${selectedDate}`), api(`/api/journal/month/${month.value}`), api(`/api/dashboard?month=${month.value}`)]);
     if (!textarea.isConnected) return;
     autosaver = createAutosaver({
       draftKey: `daybook:journal:${selectedDate}`,
       save: async (content) => {
         await api(`/api/journal/${selectedDate}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) });
-        await Promise.all([refreshMonth(), refreshStreak()]);
+        await refreshMonth();
       },
       onStatus: (value) => { setStatus(value); retry.hidden = value !== 'Save failed'; }
     });
     const draft = autosaver.restore();
     textarea.value = draft ?? entry.content;
     if (draft !== null) { setStatus('Save failed'); retry.hidden = false; }
-    showStreak(currentStreak);
+    showMonth(dates, month.value);
+    showDashboard(dashboard, month.value);
     updateWords();
-    await refreshMonth();
   } catch (error) {
     setStatus('Save failed');
     app.replaceChildren(element('p', { text: error.message }));
@@ -367,11 +544,24 @@ export async function renderThoughtList({ query = '', typeId = '' } = {}) {
     if (typeId) params.set('typeId', typeId);
     const thoughts = await api(`/api/thoughts?${params}`);
     for (const item of thoughts) {
-      const row = element('li');
-      row.append(element('a', { text: thoughtLabel(item), attributes: { href: `#/thoughts/${item.id}` } }), element('span', { text: `${item.typeName} · Updated ${new Date(item.updatedAt).toLocaleString()}` }));
+      const row = element('li', { className: 'thought-card' });
+      const title = element('h3');
+      title.append(element('a', { text: thoughtLabel(item), attributes: { href: `#/thoughts/${item.id}` } }));
+      const actions = element('div', { className: 'thought-card-actions' });
+      const remove = element('button', { text: 'Delete', className: 'danger', attributes: { type: 'button', 'aria-label': `Delete ${thoughtLabel(item)}` } });
+      actions.append(element('time', { text: `Updated ${new Date(item.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`, attributes: { datetime: item.updatedAt } }), remove);
+      row.append(element('span', { text: item.typeName, className: 'thought-badge' }), title, element('p', { text: item.content, className: 'thought-excerpt' }), actions);
+      remove.addEventListener('click', () => confirmDelete({
+        message: 'Delete this thought? This cannot be undone.', confirmText: 'Delete thought',
+        onConfirm: async () => { await api(`/api/thoughts/${item.id}`, { method: 'DELETE' }); await renderThoughtList({ query, typeId }); }
+      }));
       list.append(row);
     }
-    if (!thoughts.length) list.append(element('li', { text: 'No thoughts yet.' }));
+    if (!thoughts.length) {
+      const empty = element('li', { className: 'thought-empty' });
+      empty.append(element('p', { text: query || typeId ? 'No thoughts match these filters.' : 'A little room for your next idea.' }), element('a', { text: 'New thought', className: 'button-link', attributes: { href: '#/thoughts/new' } }));
+      list.append(empty);
+    }
   } catch (error) {
     list.replaceChildren(element('li', { text: error.message }));
   }
@@ -439,7 +629,7 @@ export async function renderThoughtEditor(id = 'new') {
 export async function renderSettings() {
   const heading = element('h2', { text: 'Settings', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'Keep your categories useful and your writing safely backed up.', className: 'page-intro' });
-  const backupSection = element('section', { className: 'settings-section' });
+  const backupSection = element('section', { className: 'settings-card' });
   const backupHeading = element('h3', { text: 'Backup and restore' });
   const download = element('a', { text: 'Export backup', className: 'button-link', attributes: { href: '/api/backup' } });
   const restoreLabel = element('label', { text: 'Restore backup file', attributes: { for: 'restore-backup' } });
@@ -452,12 +642,69 @@ export async function renderSettings() {
   const name = element('input', { attributes: { id: 'new-thought-type', maxlength: '50' } });
   const form = element('form', { className: 'type-form' });
   const list = element('ul', { className: 'type-list' });
-  const typesSection = element('section', { className: 'settings-section' });
+  const typesSection = element('section', { className: 'settings-card' });
+  const appearanceSection = element('section', { className: 'settings-card' });
+  const modeOptions = element('div', { className: 'settings-options' });
+  const accentOptions = element('div', { className: 'accent-options' });
+  const modeFieldset = element('fieldset', { className: 'settings-control-group' });
+  const accentFieldset = element('fieldset', { className: 'settings-control-group' });
+  const controls = { appearanceMode: new Map(), accentColor: new Map() };
+  let settings = { appearanceMode: 'system', accentColor: 'green' };
+  let confirmedSettings = settings;
+  let settingsSave = Promise.resolve();
+  const syncSettings = (next) => {
+    for (const [value, input] of controls.appearanceMode) input.checked = value === next.appearanceMode;
+    for (const [value, input] of controls.accentColor) input.checked = value === next.accentColor;
+  };
+  const saveSetting = (key, value) => {
+    const next = { ...settings, [key]: value };
+    settings = next;
+    applySettings(next);
+    syncSettings(next);
+    settingsSave = settingsSave.then(async () => {
+      try {
+        const saved = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
+        confirmedSettings = saved;
+        if (settings !== next) return;
+        settings = saved;
+        applySettings(saved);
+        syncSettings(saved);
+      } catch (error) {
+        if (settings !== next) return;
+        settings = confirmedSettings;
+        applySettings(confirmedSettings);
+        syncSettings(confirmedSettings);
+        setStatus(error.message, 'error');
+      }
+    });
+    return settingsSave;
+  };
+  const radio = (key, name, value, text, className = 'settings-option') => {
+    const input = element('input', { attributes: { type: 'radio', name, value } });
+    const label = element('label', { className, attributes: className === 'accent-swatch' ? { 'data-accent-swatch': value } : {} });
+    input.addEventListener('change', () => saveSetting(key, value));
+    label.append(input, element('span', { text }));
+    controls[key].set(value, input);
+    return label;
+  };
   label.append(name);
   form.append(label, element('button', { text: 'Add type', className: 'primary', attributes: { type: 'submit' } }));
   backupSection.append(backupHeading, download, restoreForm);
   typesSection.append(element('h3', { text: 'Thought types' }), form, element('p', { text: 'Deleting a type does not delete writing; it becomes Uncategorized.' }), list);
-  app.replaceChildren(heading, intro, backupSection, typesSection);
+  modeFieldset.append(element('legend', { text: 'Appearance' }));
+  for (const [value, text] of [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']]) modeOptions.append(radio('appearanceMode', 'appearance-mode', value, text));
+  accentFieldset.append(element('legend', { text: 'Accent color' }));
+  for (const [value, text] of [['green', 'Green'], ['blue', 'Blue'], ['plum', 'Plum'], ['terracotta', 'Terracotta'], ['gold', 'Gold']]) accentOptions.append(radio('accentColor', 'accent-color', value, text, 'accent-swatch'));
+  modeFieldset.append(modeOptions);
+  accentFieldset.append(accentOptions);
+  appearanceSection.append(element('h3', { text: 'Appearance' }), element('p', { text: 'Choose the look that feels easiest to write in.' }), modeFieldset, accentFieldset);
+  app.replaceChildren(heading, intro, appearanceSection, backupSection, typesSection);
+  try {
+    settings = await api('/api/settings');
+    confirmedSettings = settings;
+    applySettings(settings);
+    syncSettings(settings);
+  } catch (error) { setStatus(error.message, 'error'); }
   let selectedBackup;
   restoreFile.addEventListener('change', async () => {
     selectedBackup = undefined;
@@ -520,13 +767,19 @@ export async function renderSettings() {
 }
 
 function syncNavigation() {
-  const route = location.hash.split('/')[1] || 'journal';
+  const route = location.hash.split('?')[0].split('/')[1] || 'journal';
   for (const link of primaryNav.querySelectorAll('[data-route]')) {
     if (link.dataset.route === route) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  primaryNav.removeAttribute('data-open');
-  navToggle.setAttribute('aria-expanded', 'false');
+  setNavigationOpen(false);
+}
+
+function setNavigationOpen(open) {
+  primaryNav.toggleAttribute('data-open', open);
+  document.querySelector('#app-sidebar').toggleAttribute('data-open', open);
+  document.querySelector('#nav-backdrop').hidden = !open;
+  navToggle.setAttribute('aria-expanded', String(open));
 }
 
 function renderRoute() {
@@ -535,29 +788,52 @@ function renderRoute() {
   if (location.hash === '#/thoughts') return renderThoughtList();
   if (location.hash === '#/thoughts/new') return renderThoughtEditor();
   if (thought) return renderThoughtEditor(thought[1]);
-  if (location.hash === '#/wishlist') return renderWishlist();
+  if (location.hash.split('?')[0] === '#/wishlist') return renderWishlist();
   if (location.hash === '#/settings') return renderSettings();
   const journal = /^#\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
   return renderJournal(journal?.[1] ?? localDateString());
 }
 
 if (typeof window !== 'undefined') {
+  const sidebar = document.querySelector('#app-sidebar');
   navToggle.addEventListener('click', () => {
     const open = navToggle.getAttribute('aria-expanded') !== 'true';
-    navToggle.setAttribute('aria-expanded', String(open));
-    primaryNav.toggleAttribute('data-open', open);
+    setNavigationOpen(open);
+    if (open) primaryNav.querySelector('a').focus();
+  });
+  document.querySelector('#nav-backdrop').addEventListener('click', () => {
+    setNavigationOpen(false);
+    navToggle.focus();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !primaryNav.hasAttribute('data-open')) return;
-    primaryNav.removeAttribute('data-open');
-    navToggle.setAttribute('aria-expanded', 'false');
+    setNavigationOpen(false);
     navToggle.focus();
   });
-  window.addEventListener('hashchange', renderRoute);
   window.addEventListener('beforeunload', (event) => {
     if (!autosaver?.hasPending()) return;
     event.preventDefault();
     event.returnValue = '';
   });
-  renderRoute();
+  const currentDate = document.querySelector('#current-date');
+  currentDate.dateTime = localDateString();
+  currentDate.textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  setupGlobalSearch();
+  api('/api/settings').catch(() => {
+    setStatus('Unable to load appearance. Using system defaults.', 'error');
+    return { appearanceMode: 'system', accentColor: 'green' };
+  }).then((settings) => {
+    applySettings(settings);
+    window.addEventListener('hashchange', renderRoute);
+    renderRoute();
+  });
+  sidebar.addEventListener('click', (event) => {
+    if (!event.target.closest('a') || !primaryNav.hasAttribute('data-open')) return;
+    setNavigationOpen(false);
+    navToggle.focus();
+  });
+  sidebar.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && event.relatedTarget.id !== 'nav-backdrop' && !sidebar.contains(event.relatedTarget)) setNavigationOpen(false);
+  });
+  window.matchMedia('(max-width: 760px)').addEventListener('change', () => setNavigationOpen(false));
 }
