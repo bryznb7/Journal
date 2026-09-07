@@ -363,7 +363,17 @@ test('redesign HTTP routes expose settings dashboard search and wishlist fields'
         assert.equal((await wishlist.json()).progress, 25);
         assert.equal((await fetch(`${origin}/api/dashboard?month=2026-09`)).status, 200);
         assert.equal((await fetch(`${origin}/api/search?q=Goal`)).status, 200);
-        assert.equal((await fetch(`${origin}/api/search?q=`)).status, 400);
+        const invalidSettings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'night', accentColor: 'green' }) });
+        assert.equal(invalidSettings.status, 400);
+        assert.deepEqual(await invalidSettings.json(), { error: { code: 'invalid_input', message: 'Invalid appearance mode.' } });
+        const invalidMonth = await fetch(`${origin}/api/dashboard?month=2026-13`);
+        assert.equal(invalidMonth.status, 400);
+        assert.deepEqual(await invalidMonth.json(), { error: { code: 'invalid_input', message: 'Invalid date' } });
+        for (const query of ['', 'x'.repeat(201)]) {
+          const invalidSearch = await fetch(`${origin}/api/search?q=${query}`);
+          assert.equal(invalidSearch.status, 400);
+          assert.deepEqual(await invalidSearch.json(), { error: { code: 'invalid_input', message: 'Invalid search.' } });
+        }
       });
     } finally { journal.close(); }
   });

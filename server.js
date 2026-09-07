@@ -155,6 +155,9 @@ export function createServer({ journal, publicDir }) {
         if (/not found/i.test(error.message)) return notFound(response);
         return badRequest(response, 'invalid_input', error.message);
       }
+      if (['/api/settings', '/api/dashboard', '/api/search'].includes(url.pathname) && error.code === 'invalid_input') {
+        return badRequest(response, 'invalid_input', error.message);
+      }
       if (error.code === 'invalid_input') return badRequest(response, 'invalid_date', 'Date must be a real YYYY-MM-DD value.');
       console.error(`${request.method} ${url.pathname}`, error);
       return sendJson(response, 500, { error: { code: 'storage_error', message: 'Unable to access local journal storage.' } });
