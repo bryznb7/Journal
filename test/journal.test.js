@@ -320,6 +320,36 @@ test('daily journal stores valid entries and derives month activity and streaks'
   });
 });
 
+test('dashboard derives monthly writing and wishlist summaries', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      journal.saveDailyEntry('2026-09-01', 'one two', new Date('2026-09-01T10:00:00.000Z'));
+      journal.saveDailyEntry('2026-09-03', 'three', new Date('2026-09-03T10:00:00.000Z'));
+      const type = journal.createThoughtType('Work');
+      journal.createThought({ typeId: type.id, title: 'Recent', content: 'Latest note', now: new Date('2026-09-07T11:00:00.000Z') });
+      journal.createWishlistItem({ title: 'Goal', notes: '', category: 'Work', progress: 50, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date('2026-09-07T12:00:00.000Z') });
+      const result = journal.getDashboard({ month: '2026-09', today: '2026-09-07' });
+      assert.deepEqual(result.month, { daysWritten: 2, wordsWritten: 3, elapsedDays: 7, completionPercent: 29 });
+      assert.equal(result.recentThoughts[0].title, 'Recent');
+      assert.deepEqual(result.wishlist, { active: 1, completed: 0, dropped: 0, averageProgress: 50 });
+    } finally { journal.close(); }
+  });
+});
+
+test('global search is literal, grouped, and limited', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      journal.saveDailyEntry('2026-09-01', 'Literal %_\\ marker', new Date('2026-09-01T10:00:00.000Z'));
+      const result = journal.searchAll('%_\\', '2026-09-07');
+      assert.deepEqual(result.journal.map(({ date }) => date), ['2026-09-01']);
+      assert.deepEqual(Object.keys(result), ['journal', 'thoughts', 'wishlist']);
+      assert.ok(result.journal.length <= 10 && result.thoughts.length <= 10 && result.wishlist.length <= 10);
+    } finally { journal.close(); }
+  });
+});
+
 test('daily journal HTTP routes save, load, list, and validate entries', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({

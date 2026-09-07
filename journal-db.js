@@ -172,6 +172,10 @@ function invalid(message) {
   return error;
 }
 
+function likePattern(query) {
+  return `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 function thoughtTypeName(name) {
   if (typeof name !== 'string') throw invalid('Invalid thought type.');
   const trimmed = name.trim();
@@ -322,6 +326,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     ON CONFLICT(date) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at
   `);
   const monthEntries = sqlite.prepare("SELECT date FROM daily_entries WHERE date >= ? AND date < ? AND trim(content) <> '' ORDER BY date");
+  const dashboardEntries = sqlite.prepare("SELECT content FROM daily_entries WHERE date >= ? AND date < ? AND length(trim(content)) > 0");
   const streakEntries = sqlite.prepare("SELECT date FROM daily_entries WHERE date <= ? AND trim(content) <> '' ORDER BY date DESC");
   const listThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY name COLLATE NOCASE, id');
   const typeExists = sqlite.prepare('SELECT 1 FROM thought_types WHERE id = ?');
@@ -348,11 +353,33 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     WHERE thoughts.type_id = ? AND (lower(coalesce(thoughts.title, '')) LIKE ? ESCAPE '\\' OR lower(thoughts.content) LIKE ? ESCAPE '\\')
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC
   `);
+  const recentThoughts = sqlite.prepare(`
+    SELECT thoughts.id, thoughts.type_id, thought_types.name AS type_name, thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+    FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id
+    ORDER BY thoughts.updated_at DESC, thoughts.id DESC LIMIT 3
+  `);
+  const searchJournal = sqlite.prepare(`
+    SELECT date, content, created_at, updated_at FROM daily_entries
+    WHERE lower(content) LIKE ? ESCAPE '\\'
+    ORDER BY updated_at DESC, date DESC LIMIT 10
+  `);
+  const searchAllThoughts = sqlite.prepare(`
+    SELECT thoughts.id, thoughts.type_id, thought_types.name AS type_name, thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+    FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id
+    WHERE lower(coalesce(thoughts.title, '')) LIKE ? ESCAPE '\\' OR lower(thoughts.content) LIKE ? ESCAPE '\\' OR lower(coalesce(thought_types.name, '')) LIKE ? ESCAPE '\\'
+    ORDER BY thoughts.updated_at DESC, thoughts.id DESC LIMIT 10
+  `);
   const getWishlistItem = sqlite.prepare('SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items WHERE id = ?');
   const createWishlistItem = sqlite.prepare("INSERT INTO wishlist_items (title, notes, category, progress, timeframe, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'custom', ?, ?, ?, ?, ?, ?)");
   const updateWishlistItem = sqlite.prepare("UPDATE wishlist_items SET title = ?, notes = ?, category = ?, progress = ?, timeframe = 'custom', starts_on = ?, ends_on = ?, completed_at = ?, dropped_at = ?, updated_at = ? WHERE id = ?");
   const deleteWishlistItem = sqlite.prepare('DELETE FROM wishlist_items WHERE id = ?');
   const listWishlistItems = sqlite.prepare('SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items ORDER BY starts_on, ends_on, id');
+  const dashboardWishlist = sqlite.prepare('SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items');
+  const searchWishlist = sqlite.prepare(`
+    SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items
+    WHERE lower(title) LIKE ? ESCAPE '\\' OR lower(notes) LIKE ? ESCAPE '\\' OR lower(category) LIKE ? ESCAPE '\\'
+    ORDER BY updated_at DESC, id DESC LIMIT 10
+  `);
   const getSettings = sqlite.prepare('SELECT appearance_mode AS appearanceMode, accent_color AS accentColor FROM app_settings WHERE id = 1');
   const updateSettings = sqlite.prepare('UPDATE app_settings SET appearance_mode = ?, accent_color = ? WHERE id = 1');
   const backupDailyEntries = sqlite.prepare('SELECT date, content, created_at AS createdAt, updated_at AS updatedAt FROM daily_entries ORDER BY date');
@@ -424,6 +451,32 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       }
       return count ? { count, endsOn: dates[0] === today ? today : yesterday.toISOString().slice(0, 10) } : { count: 0, endsOn: null };
     },
+    getDashboard({ month, today } = {}) {
+      if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw invalid('Invalid month');
+      validDate(`${month}-01`);
+      validDate(today);
+      const [year, numericMonth] = month.split('-').map(Number);
+      const next = new Date(Date.UTC(year, numericMonth, 1)).toISOString().slice(0, 7);
+      const monthDays = new Date(Date.UTC(year, numericMonth, 0)).getUTCDate();
+      const elapsedDays = month < today.slice(0, 7) ? monthDays : month === today.slice(0, 7) ? Number(today.slice(-2)) : 0;
+      const entries = dashboardEntries.all(`${month}-01`, `${next}-01`);
+      const daysWritten = entries.length;
+      const wordsWritten = entries.reduce((total, { content }) => total + content.trim().split(/\s+/u).length, 0);
+      const summary = { active: 0, completed: 0, dropped: 0, averageProgress: 0 };
+      const items = dashboardWishlist.all().map((row) => wishlist(row, today));
+      for (const item of items) {
+        if (item.state === 'active') summary.active += 1;
+        if (item.state === 'complete') summary.completed += 1;
+        if (item.state === 'dropped') summary.dropped += 1;
+      }
+      if (items.length) summary.averageProgress = Math.round(items.reduce((total, item) => total + item.progress, 0) / items.length);
+      return {
+        month: { daysWritten, wordsWritten, elapsedDays, completionPercent: elapsedDays ? Math.round(daysWritten / elapsedDays * 100) : 0 },
+        streak: this.getStreak(today),
+        recentThoughts: recentThoughts.all().map(thought),
+        wishlist: summary
+      };
+    },
     listThoughtTypes() {
       return listThoughtTypes.all();
     },
@@ -475,8 +528,18 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     searchThoughts({ query = '', typeId = null } = {}) {
       if (typeof query !== 'string') throw invalid('Invalid search.');
       if (typeId !== null && (!Number.isSafeInteger(typeId) || typeId < 1 || !typeExists.get(typeId))) throw invalid('Invalid thought type.');
-      const pattern = `%${query.toLowerCase().replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')}%`;
+      const pattern = likePattern(query);
       return (typeId === null ? searchThoughts.all(pattern, pattern) : searchThoughtsByType.all(typeId, pattern, pattern)).map(thought);
+    },
+    searchAll(query, today) {
+      validDate(today);
+      if (typeof query !== 'string' || !(query = query.trim()) || query.length > 200) throw invalid('Invalid search.');
+      const pattern = likePattern(query);
+      return {
+        journal: searchJournal.all(pattern).map((row) => entry(row, row.date)),
+        thoughts: searchAllThoughts.all(pattern, pattern, pattern).map(thought),
+        wishlist: searchWishlist.all(pattern, pattern, pattern).map((row) => wishlist(row, today))
+      };
     },
     createWishlistItem(input) {
       const values = wishlistInput(input);
