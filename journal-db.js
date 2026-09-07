@@ -326,7 +326,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     ON CONFLICT(date) DO UPDATE SET content = excluded.content, updated_at = excluded.updated_at
   `);
   const monthEntries = sqlite.prepare("SELECT date FROM daily_entries WHERE date >= ? AND date < ? AND trim(content) <> '' ORDER BY date");
-  const dashboardEntries = sqlite.prepare("SELECT content FROM daily_entries WHERE date >= ? AND date < ? AND length(trim(content)) > 0");
+  const dashboardEntries = sqlite.prepare('SELECT date, content FROM daily_entries WHERE date >= ? AND date < ?');
   const streakEntries = sqlite.prepare("SELECT date FROM daily_entries WHERE date <= ? AND trim(content) <> '' ORDER BY date DESC");
   const listThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY name COLLATE NOCASE, id');
   const typeExists = sqlite.prepare('SELECT 1 FROM thought_types WHERE id = ?');
@@ -459,19 +459,20 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       const next = new Date(Date.UTC(year, numericMonth, 1)).toISOString().slice(0, 7);
       const monthDays = new Date(Date.UTC(year, numericMonth, 0)).getUTCDate();
       const elapsedDays = month < today.slice(0, 7) ? monthDays : month === today.slice(0, 7) ? Number(today.slice(-2)) : 0;
-      const entries = dashboardEntries.all(`${month}-01`, `${next}-01`);
+      const entries = dashboardEntries.all(`${month}-01`, `${next}-01`).filter(({ content }) => content.trim());
       const daysWritten = entries.length;
+      const elapsedDaysWritten = entries.filter(({ date }) => date <= today).length;
       const wordsWritten = entries.reduce((total, { content }) => total + content.trim().split(/\s+/u).length, 0);
       const summary = { active: 0, completed: 0, dropped: 0, averageProgress: 0 };
       const items = dashboardWishlist.all().map((row) => wishlist(row, today));
       for (const item of items) {
-        if (item.state === 'active') summary.active += 1;
+        if (['active', 'upcoming', 'overdue'].includes(item.state)) summary.active += 1;
         if (item.state === 'complete') summary.completed += 1;
         if (item.state === 'dropped') summary.dropped += 1;
       }
       if (items.length) summary.averageProgress = Math.round(items.reduce((total, item) => total + item.progress, 0) / items.length);
       return {
-        month: { daysWritten, wordsWritten, elapsedDays, completionPercent: elapsedDays ? Math.round(daysWritten / elapsedDays * 100) : 0 },
+        month: { daysWritten, wordsWritten, elapsedDays, completionPercent: elapsedDays ? Math.round(elapsedDaysWritten / elapsedDays * 100) : 0 },
         streak: this.getStreak(today),
         recentThoughts: recentThoughts.all().map(thought),
         wishlist: summary
