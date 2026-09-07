@@ -69,6 +69,17 @@ test('settings UI keeps the latest appearance choice when an earlier save fails'
     pending[1].resolve({ appearanceMode: 'light', accentColor: 'blue' });
     await new Promise(setImmediate);
     assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
+    option('dark').events.change[0]();
+    option('gold').events.change[0]();
+    await new Promise(setImmediate);
+    assert.equal(pending.length, 3);
+    pending[2].resolve({ appearanceMode: 'dark', accentColor: 'blue' });
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'gold' });
+    assert.equal(pending.length, 4);
+    pending[3].reject(new Error('Latest save failed.'));
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key];

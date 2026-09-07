@@ -664,8 +664,8 @@ export async function renderSettings() {
     settingsSave = settingsSave.then(async () => {
       try {
         const saved = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
-        confirmedSettings = saved;
         if (settings !== next) return;
+        confirmedSettings = saved;
         settings = saved;
         applySettings(saved);
         syncSettings(saved);
