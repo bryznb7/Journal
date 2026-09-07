@@ -375,11 +375,11 @@ test('wishlist UI renders filters category progress and dropped controls', async
   for (const name of ['wishlistFilter', 'category', 'progress', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
 });
 
-test('wishlist UI filters cards, focuses search results, and preserves fields through status changes', async () => {
-  const previous = Object.fromEntries(['document', 'location', 'history', 'fetch'].map((key) => [key, globalThis[key]]));
+test('wishlist UI filters and quick actions, journal dashboard saves, and thought card deletion work', async () => {
+  const previous = Object.fromEntries(['document', 'location', 'history', 'fetch', 'sessionStorage'].map((key) => [key, globalThis[key]]));
   class Node {
     constructor(name) { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; }
-    setAttribute(key, value) { this.attributes[key] = String(value); }
+    setAttribute(key, value) { this.attributes[key] = String(value); if (key === 'value') this.value = String(value); }
     append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
     replaceChildren(...nodes) { for (const node of this.children) node.parent = null; this.children = []; this.append(...nodes); }
     addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
@@ -458,12 +458,74 @@ test('wishlist UI filters cards, focuses search results, and preserves fields th
     await renderWishlist();
     assert.ok(findText('Wish 1'));
     assert.equal(location.hash, '#/wishlist');
+    location.hash = '#/wishlist?new=1';
+    await renderWishlist();
+    const newDialog = body.querySelector('dialog');
+    assert.ok(newDialog);
+    assert.equal(document.activeElement.attributes.id, 'wishlist-title');
+    assert.equal(location.hash, '#/wishlist');
+    await newDialog.close();
+    await renderWishlist();
+    assert.equal(body.querySelector('dialog'), undefined);
+
+    const drafts = new Map();
+    globalThis.sessionStorage = { getItem: (key) => drafts.get(key) ?? null, setItem: (key, value) => drafts.set(key, value), removeItem: (key) => drafts.delete(key) };
+    const requests = [];
+    const thought = { id: 7, title: '<b>Literal title</b>', content: 'First line\nSecond line', typeName: 'Work', updatedAt: '2026-09-07T00:00:00.000Z' };
+    const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1, averageProgress: 50 } };
+    globalThis.fetch = async (url, options = {}) => {
+      requests.push({ url, options });
+      const result = url.startsWith('/api/dashboard') ? dashboard : url.startsWith('/api/journal/month') ? ['2026-09-07'] : url.startsWith('/api/journal/') ? { content: 'Saved entry' } : url === '/api/thought-types' ? [{ id: 1, name: 'Work' }] : [thought];
+      return { ok: true, status: 200, json: async () => result };
+    };
+    const { renderJournal, renderThoughtList } = await import('../public/app.js?wishlist-ui-test');
+    await renderJournal('2026-09-07');
+    assert.deepEqual(requests.slice(0, 3).map(({ url }) => url).sort(), ['/api/dashboard?month=2026-09', '/api/journal/2026-09-07', '/api/journal/month/2026-09']);
+    assert.ok(findText('29%'));
+    assert.ok(findText('2-day writing streak'));
+    assert.equal(findText('New thought').attributes.href, '#/thoughts/new');
+    assert.equal(findText('New wishlist item').attributes.href, '#/wishlist?new=1');
+    assert.equal(findText('<b>Literal title</b>').parent.attributes.href, '#/thoughts/7');
+    assert.equal(app.find((node) => node.className?.includes('wishlist-progress')).querySelector('progress').attributes.value, '50');
+    assert.equal(app.querySelector('#journal-content').value, 'Saved entry');
+    assert.equal(app.find((node) => node.attributes['aria-current'] === 'date').textContent, 7);
+    assert.equal(document.activeElement.name, 'h2');
+    const content = app.querySelector('#journal-content');
+    content.value = 'New written words';
+    await content.emit('input');
+    await findText('Retry save').emit('click');
+    assert.equal(JSON.parse(requests.find(({ options }) => options.method === 'PUT').options.body).content, 'New written words');
+    assert.ok(findText('3 words'));
+    assert.equal(requests.filter(({ url }) => url.startsWith('/api/dashboard')).length, 2);
+    app.querySelector('#journal-month').value = '2026-08';
+    await app.querySelector('#journal-month').emit('change');
+    assert.ok(requests.some(({ url }) => url === '/api/dashboard?month=2026-08'));
+    await renderThoughtList({ query: 'literal', typeId: '1' });
+    assert.ok(requests.some(({ url }) => url === '/api/thoughts?q=literal&typeId=1'));
+    assert.ok(app.find((node) => node.className === 'thought-card'));
+    assert.ok(findText('First line\nSecond line'));
+    await findText('Delete').emit('click');
+    const confirmation = body.querySelector('dialog');
+    assert.ok(confirmation);
+    assert.equal(requests.some(({ options }) => options.method === 'DELETE'), false);
+    confirmation.returnValue = 'confirm';
+    await confirmation.close();
+    assert.ok(requests.some(({ url, options }) => url === '/api/thoughts/7' && options.method === 'DELETE'));
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key];
       else globalThis[key] = value;
     }
   }
+});
+
+test('journal dashboard and thought cards expose redesign landmarks', async () => {
+  const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  assert.match(source, /dashboard-stats/);
+  assert.match(source, /Quick actions/);
+  assert.match(source, /Recent thoughts/);
+  assert.match(source, /wishlist-progress/);
+  assert.match(source, /thought-card/);
 });
 
 test('calendar month model includes every dated day with its weekday', () => {
