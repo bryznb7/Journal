@@ -2,6 +2,9 @@ import Database from 'better-sqlite3';
 import { rm } from 'node:fs/promises';
 
 const maxTextLength = 2 * 1024 * 1024;
+const defaultSettings = { appearanceMode: 'system', accentColor: 'green' };
+const appearanceModes = new Set(['light', 'dark', 'system']);
+const accentColors = new Set(['green', 'blue', 'plum', 'terracotta', 'gold']);
 
 function backupInvalid(message) {
   const error = new Error(message);
@@ -48,9 +51,11 @@ function backupId(value) {
 
 function validateBackup(backup) {
   const arrays = ['dailyEntries', 'thoughtTypes', 'thoughts', 'wishlistItems'];
-  if (!exactKeys(backup, ['schemaVersion', 'exportedAt', ...arrays]) || backup.schemaVersion !== 1) throw backupInvalid('Unsupported backup schema.');
+  const legacy = backup?.schemaVersion === 1;
+  if (!exactKeys(backup, legacy ? ['schemaVersion', 'exportedAt', ...arrays] : ['schemaVersion', 'exportedAt', 'settings', ...arrays]) || ![1, 2].includes(backup.schemaVersion)) throw backupInvalid('Unsupported backup schema.');
   backupTimestamp(backup.exportedAt);
   if (arrays.some((key) => !Array.isArray(backup[key]))) throw backupInvalid('Backup contains invalid data arrays.');
+  const settings = legacy ? defaultSettings : backupSettings(backup.settings);
 
   const dates = new Set();
   const dailyEntries = backup.dailyEntries.map((item) => {
@@ -85,7 +90,10 @@ function validateBackup(backup) {
 
   const wishlistIds = new Set();
   const wishlistItems = backup.wishlistItems.map((item) => {
-    if (!exactKeys(item, ['id', 'title', 'notes', 'timeframe', 'startsOn', 'endsOn', 'completedAt', 'createdAt', 'updatedAt'])) throw backupInvalid('Backup contains an invalid wishlist item.');
+    const keys = legacy
+      ? ['id', 'title', 'notes', 'timeframe', 'startsOn', 'endsOn', 'completedAt', 'createdAt', 'updatedAt']
+      : ['id', 'title', 'notes', 'timeframe', 'category', 'progress', 'startsOn', 'endsOn', 'completedAt', 'droppedAt', 'createdAt', 'updatedAt'];
+    if (!exactKeys(item, keys)) throw backupInvalid('Backup contains an invalid wishlist item.');
     const id = backupId(item.id);
     const title = backupText(item.title, 200);
     const notes = backupText(item.notes);
@@ -93,10 +101,25 @@ function validateBackup(backup) {
     const endsOn = backupDate(item.endsOn);
     if (!title.trim() || wishlistIds.has(id) || !['day', 'week', 'year', 'custom'].includes(item.timeframe) || endsOn < startsOn || (item.timeframe !== 'custom' && endsOn !== legacyPresetEndDate(item.timeframe, startsOn))) throw backupInvalid('Backup contains an invalid wishlist item.');
     if (item.completedAt !== null) backupTimestamp(item.completedAt);
+    const category = legacy ? 'Uncategorized' : backupText(item.category, 50).trim();
+    const progress = legacy ? (item.completedAt ? 100 : 0) : item.progress;
+    const droppedAt = legacy ? null : item.droppedAt;
+    if (!category || !Number.isInteger(progress) || progress < 0 || progress > 100 || (droppedAt !== null && !isCanonicalTimestamp(droppedAt)) || (item.completedAt !== null && droppedAt !== null)) throw backupInvalid('Backup contains an invalid wishlist item.');
     wishlistIds.add(id);
-    return { id, title, notes, timeframe: 'custom', startsOn, endsOn, completedAt: item.completedAt, createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
+    return { id, title, notes, timeframe: 'custom', category, progress, startsOn, endsOn, completedAt: item.completedAt, droppedAt, createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
   });
-  return { dailyEntries, thoughtTypes, thoughts, wishlistItems };
+  return { dailyEntries, thoughtTypes, thoughts, wishlistItems, settings };
+}
+
+function backupSettings(settings) {
+  if (!exactKeys(settings, ['appearanceMode', 'accentColor']) || !appearanceModes.has(settings.appearanceMode) || !accentColors.has(settings.accentColor)) throw backupInvalid('Backup contains invalid settings.');
+  return settings;
+}
+
+function settingsInput(settings) {
+  if (!exactKeys(settings, ['appearanceMode', 'accentColor']) || !appearanceModes.has(settings.appearanceMode)) throw invalid('Invalid appearance mode.');
+  if (!accentColors.has(settings.accentColor)) throw invalid('Invalid accent color.');
+  return settings;
 }
 
 function validDate(value) {
@@ -330,10 +353,12 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
   const updateWishlistItem = sqlite.prepare("UPDATE wishlist_items SET title = ?, notes = ?, category = ?, progress = ?, timeframe = 'custom', starts_on = ?, ends_on = ?, completed_at = ?, dropped_at = ?, updated_at = ? WHERE id = ?");
   const deleteWishlistItem = sqlite.prepare('DELETE FROM wishlist_items WHERE id = ?');
   const listWishlistItems = sqlite.prepare('SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items ORDER BY starts_on, ends_on, id');
+  const getSettings = sqlite.prepare('SELECT appearance_mode AS appearanceMode, accent_color AS accentColor FROM app_settings WHERE id = 1');
+  const updateSettings = sqlite.prepare('UPDATE app_settings SET appearance_mode = ?, accent_color = ? WHERE id = 1');
   const backupDailyEntries = sqlite.prepare('SELECT date, content, created_at AS createdAt, updated_at AS updatedAt FROM daily_entries ORDER BY date');
   const backupThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY id');
   const backupThoughts = sqlite.prepare('SELECT id, type_id AS typeId, title, content, created_at AS createdAt, updated_at AS updatedAt FROM thoughts ORDER BY id');
-  const backupWishlistItems = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on AS startsOn, ends_on AS endsOn, completed_at AS completedAt, created_at AS createdAt, updated_at AS updatedAt FROM wishlist_items ORDER BY id');
+  const backupWishlistItems = sqlite.prepare('SELECT id, title, notes, timeframe, category, progress, starts_on AS startsOn, ends_on AS endsOn, completed_at AS completedAt, dropped_at AS droppedAt, created_at AS createdAt, updated_at AS updatedAt FROM wishlist_items ORDER BY id');
   const clearThoughts = sqlite.prepare('DELETE FROM thoughts');
   const clearWishlistItems = sqlite.prepare('DELETE FROM wishlist_items');
   const clearThoughtTypes = sqlite.prepare('DELETE FROM thought_types');
@@ -341,7 +366,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
   const restoreDailyEntry = sqlite.prepare('INSERT INTO daily_entries (date, content, created_at, updated_at) VALUES (?, ?, ?, ?)');
   const restoreThoughtType = sqlite.prepare('INSERT INTO thought_types (id, name) VALUES (?, ?)');
   const restoreThought = sqlite.prepare('INSERT INTO thoughts (id, type_id, title, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)');
-  const restoreWishlistItem = sqlite.prepare('INSERT INTO wishlist_items (id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const restoreWishlistItem = sqlite.prepare('INSERT INTO wishlist_items (id, title, notes, timeframe, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const replaceAll = sqlite.transaction((backup) => {
     clearThoughts.run();
     clearWishlistItems.run();
@@ -350,12 +375,21 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     for (const item of backup.dailyEntries) restoreDailyEntry.run(item.date, item.content, item.createdAt, item.updatedAt);
     for (const item of backup.thoughtTypes) restoreThoughtType.run(item.id, item.name);
     for (const item of backup.thoughts) restoreThought.run(item.id, item.typeId, item.title, item.content, item.createdAt, item.updatedAt);
-    for (const item of backup.wishlistItems) restoreWishlistItem.run(item.id, item.title, item.notes, item.timeframe, item.startsOn, item.endsOn, item.completedAt, item.createdAt, item.updatedAt);
+    for (const item of backup.wishlistItems) restoreWishlistItem.run(item.id, item.title, item.notes, item.timeframe, item.category, item.progress, item.startsOn, item.endsOn, item.completedAt, item.droppedAt, item.createdAt, item.updatedAt);
+    updateSettings.run(backup.settings.appearanceMode, backup.settings.accentColor);
   });
 
   return {
     beforeRestorePath,
     schemaVersion: () => 2,
+    getSettings() {
+      return getSettings.get();
+    },
+    updateSettings(settings) {
+      const values = settingsInput(settings);
+      updateSettings.run(values.appearanceMode, values.accentColor);
+      return getSettings.get();
+    },
     getDailyEntry(date) {
       return entry(getEntry.get(validDate(date)), date);
     },
@@ -468,8 +502,9 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     exportBackup(now) {
       if (!(now instanceof Date) || Number.isNaN(now.valueOf())) throw invalid('Invalid export date.');
       return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: now.toISOString(),
+        settings: getSettings.get(),
         dailyEntries: backupDailyEntries.all(),
         thoughtTypes: backupThoughtTypes.all(),
         thoughts: backupThoughts.all(),

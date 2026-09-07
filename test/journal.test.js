@@ -58,6 +58,33 @@ test('wishlist state is derived in priority order', () => {
   assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: '2026-09-01T10:00:00Z' }, '2026-09-02'), 'complete');
 });
 
+test('appearance settings validate and persist after reopen', async () => {
+  await withTempDir(async (dir) => {
+    const filePath = path.join(dir, 'journal.db');
+    let journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'system', accentColor: 'green' });
+    assert.deepEqual(journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum' }), { appearanceMode: 'dark', accentColor: 'plum' });
+    assert.throws(() => journal.updateSettings({ appearanceMode: 'night', accentColor: 'plum' }), /appearance/i);
+    journal.close();
+    journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    try { assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'plum' }); }
+    finally { journal.close(); }
+  });
+});
+
+test('version 1 backup restores with version 2 defaults', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const legacy = { schemaVersion: 1, exportedAt: '2026-09-07T00:00:00.000Z', dailyEntries: [], thoughtTypes: [], thoughts: [], wishlistItems: [] };
+      await journal.restoreBackup(legacy);
+      const exported = journal.exportBackup(new Date('2026-09-07T01:00:00.000Z'));
+      assert.equal(exported.schemaVersion, 2);
+      assert.deepEqual(exported.settings, { appearanceMode: 'system', accentColor: 'green' });
+    } finally { journal.close(); }
+  });
+});
+
 test('version 1 database migrates wishlist data to version 2 without loss', async () => {
   await withTempDir(async (dir) => {
     const filePath = path.join(dir, 'journal.db');
@@ -530,7 +557,7 @@ test('backup round-trips all stored data and leaves data intact when validation 
       source.createWishlistItem({ title: 'Ship', notes: 'Safely', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
 
       const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
-      assert.equal(backup.schemaVersion, 1);
+      assert.equal(backup.schemaVersion, 2);
       assert.equal(backup.exportedAt, '2026-09-02T12:00:00.000Z');
       assert.equal(backup.dailyEntries.length, 1);
       assert.equal(backup.thoughtTypes.length, 1);
@@ -565,7 +592,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         assert.equal(download.headers.get('content-disposition'), `attachment; filename="daybook-${localDateString()}.json"`);
         const downloadText = await download.text();
         assert.match(downloadText, /^\{\n  "schemaVersion"/);
-        assert.equal(JSON.parse(downloadText).schemaVersion, 1);
+        assert.equal(JSON.parse(downloadText).schemaVersion, 2);
 
         const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
         assert.equal(restored.status, 200);
@@ -573,7 +600,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         assert.equal(journal.getDailyEntry('2026-09-03').content, '');
 
         const beforeInvalid = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
-        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 2 }) });
+        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 3 }) });
         assert.equal(invalid.status, 400);
         assert.equal((await invalid.json()).error.code, 'invalid_backup');
         assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), beforeInvalid);
@@ -597,17 +624,19 @@ test('backup validation rejects malformed shapes, duplicates, invalid dates, and
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
     try {
       const backup = {
-        schemaVersion: 1, exportedAt: '2026-09-02T12:00:00.000Z',
+        schemaVersion: 2, exportedAt: '2026-09-02T12:00:00.000Z', settings: { appearanceMode: 'system', accentColor: 'green' },
         dailyEntries: [{ date: '2026-09-02', content: 'Day', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
         thoughtTypes: [{ id: 1, name: 'Work' }],
         thoughts: [{ id: 1, typeId: 1, title: 'Plan', content: 'Write', createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }],
-        wishlistItems: [{ id: 1, title: 'Ship', notes: '', timeframe: 'custom', startsOn: '2026-09-02', endsOn: '2026-09-03', completedAt: null, createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }]
+        wishlistItems: [{ id: 1, title: 'Ship', notes: '', timeframe: 'custom', category: 'Work', progress: 10, startsOn: '2026-09-02', endsOn: '2026-09-03', completedAt: null, droppedAt: null, createdAt: '2026-09-02T09:00:00.000Z', updatedAt: '2026-09-02T09:00:00.000Z' }]
       };
       const malformed = [
         { ...backup, extra: true },
         { ...backup, dailyEntries: [...backup.dailyEntries, { ...backup.dailyEntries[0] }] },
         { ...backup, dailyEntries: [{ ...backup.dailyEntries[0], date: '2026-02-30' }] },
         { ...backup, thoughtTypes: [{ ...backup.thoughtTypes[0], name: 'x'.repeat(51) }] },
+        { ...backup, settings: { appearanceMode: 'night', accentColor: 'green' } },
+        { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], completedAt: '2026-09-02T09:00:00.000Z', droppedAt: '2026-09-02T09:00:00.000Z' }] },
         { ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 2 }] },
         { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], timeframe: 'day', endsOn: '2026-09-03' }] },
         { ...backup, wishlistItems: [{ ...backup.wishlistItems[0], startsOn: '2026-09-04', endsOn: '2026-09-03' }] },
