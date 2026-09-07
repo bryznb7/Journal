@@ -91,10 +91,10 @@ function validateBackup(backup) {
     const notes = backupText(item.notes);
     const startsOn = backupDate(item.startsOn);
     const endsOn = backupDate(item.endsOn);
-    if (!title.trim() || wishlistIds.has(id) || !['day', 'week', 'year', 'custom'].includes(item.timeframe) || endsOn < startsOn || (item.timeframe !== 'custom' && endsOn !== presetEndDate(item.timeframe, startsOn))) throw backupInvalid('Backup contains an invalid wishlist item.');
+    if (!title.trim() || wishlistIds.has(id) || !['day', 'week', 'year', 'custom'].includes(item.timeframe) || endsOn < startsOn || (item.timeframe !== 'custom' && endsOn !== legacyPresetEndDate(item.timeframe, startsOn))) throw backupInvalid('Backup contains an invalid wishlist item.');
     if (item.completedAt !== null) backupTimestamp(item.completedAt);
     wishlistIds.add(id);
-    return { id, title, notes, timeframe: item.timeframe, startsOn, endsOn, completedAt: item.completedAt, createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
+    return { id, title, notes, timeframe: 'custom', startsOn, endsOn, completedAt: item.completedAt, createdAt: backupTimestamp(item.createdAt), updatedAt: backupTimestamp(item.updatedAt) };
   });
   return { dailyEntries, thoughtTypes, thoughts, wishlistItems };
 }
@@ -112,7 +112,7 @@ function addDays(dateString, days) {
   return date.toISOString().slice(0, 10);
 }
 
-export function presetEndDate(timeframe, startsOn) {
+function legacyPresetEndDate(timeframe, startsOn) {
   validDate(startsOn);
   if (timeframe === 'day') return startsOn;
   if (timeframe === 'week') return addDays(startsOn, 6);
@@ -182,22 +182,17 @@ function wishlistInput(input) {
   }
   const title = input.title.trim();
   if (!title || title.length > 200) throw invalid('Invalid wishlist title.');
-  if (!['day', 'week', 'year', 'custom'].includes(input.timeframe)) throw invalid('Invalid wishlist timeframe.');
   const startsOn = validDate(input.startsOn);
   let endsOn;
-  if (input.timeframe === 'custom') {
-    try { endsOn = validDate(input.endsOn); } catch { throw invalid('Invalid date range.'); }
-    if (endsOn < startsOn) {
-      const error = invalid('Invalid date range.');
-      error.code = 'invalid_date_range';
-      throw error;
-    }
-  } else {
-    endsOn = presetEndDate(input.timeframe, startsOn);
+  try { endsOn = validDate(input.endsOn); } catch { throw invalid('Invalid date range.'); }
+  if (endsOn < startsOn) {
+    const error = invalid('Invalid date range.');
+    error.code = 'invalid_date_range';
+    throw error;
   }
   const completedAt = input.completedAt ?? null;
   if (completedAt !== null && !isCanonicalTimestamp(completedAt)) throw invalid('Invalid completion date.');
-  return { title, notes: input.notes, timeframe: input.timeframe, startsOn, endsOn, completedAt, timestamp: input.now.toISOString() };
+  return { title, notes: input.notes, startsOn, endsOn, completedAt, timestamp: input.now.toISOString() };
 }
 
 function wishlist(row, today) {
@@ -205,7 +200,6 @@ function wishlist(row, today) {
     id: row.id,
     title: row.title,
     notes: row.notes,
-    timeframe: row.timeframe,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
     completedAt: row.completed_at,
@@ -250,8 +244,8 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS wishlist_timeframe_dates ON wishlist_items(timeframe, starts_on, ends_on);
   `);
+  sqlite.exec("UPDATE wishlist_items SET timeframe = 'custom' WHERE timeframe <> 'custom'; DROP INDEX IF EXISTS wishlist_timeframe_dates");
   const getEntry = sqlite.prepare('SELECT date, content, created_at, updated_at FROM daily_entries WHERE date = ?');
   const saveEntry = sqlite.prepare(`
     INSERT INTO daily_entries (date, content, created_at, updated_at) VALUES (?, ?, ?, ?)
@@ -284,11 +278,11 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     WHERE thoughts.type_id = ? AND (lower(coalesce(thoughts.title, '')) LIKE ? ESCAPE '\\' OR lower(thoughts.content) LIKE ? ESCAPE '\\')
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC
   `);
-  const getWishlistItem = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE id = ?');
-  const createWishlistItem = sqlite.prepare('INSERT INTO wishlist_items (title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-  const updateWishlistItem = sqlite.prepare('UPDATE wishlist_items SET title = ?, notes = ?, timeframe = ?, starts_on = ?, ends_on = ?, completed_at = ?, updated_at = ? WHERE id = ?');
+  const getWishlistItem = sqlite.prepare('SELECT id, title, notes, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE id = ?');
+  const createWishlistItem = sqlite.prepare("INSERT INTO wishlist_items (title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at) VALUES (?, ?, 'custom', ?, ?, ?, ?, ?)");
+  const updateWishlistItem = sqlite.prepare("UPDATE wishlist_items SET title = ?, notes = ?, timeframe = 'custom', starts_on = ?, ends_on = ?, completed_at = ?, updated_at = ? WHERE id = ?");
   const deleteWishlistItem = sqlite.prepare('DELETE FROM wishlist_items WHERE id = ?');
-  const listWishlistItems = sqlite.prepare('SELECT id, title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE timeframe = ? ORDER BY starts_on, ends_on, id');
+  const listWishlistItems = sqlite.prepare('SELECT id, title, notes, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items ORDER BY starts_on, ends_on, id');
   const backupDailyEntries = sqlite.prepare('SELECT date, content, created_at AS createdAt, updated_at AS updatedAt FROM daily_entries ORDER BY date');
   const backupThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY id');
   const backupThoughts = sqlite.prepare('SELECT id, type_id AS typeId, title, content, created_at AS createdAt, updated_at AS updatedAt FROM thoughts ORDER BY id');
@@ -404,7 +398,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     },
     createWishlistItem(input) {
       const values = wishlistInput(input);
-      const result = createWishlistItem.run(values.title, values.notes, values.timeframe, values.startsOn, values.endsOn, values.completedAt, values.timestamp, values.timestamp);
+      const result = createWishlistItem.run(values.title, values.notes, values.startsOn, values.endsOn, values.completedAt, values.timestamp, values.timestamp);
       return wishlist(getWishlistItem.get(result.lastInsertRowid), values.timestamp.slice(0, 10));
     },
     getWishlistItem(id, today) {
@@ -413,16 +407,15 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     },
     updateWishlistItem(id, input) {
       const values = wishlistInput(input);
-      if (!Number.isSafeInteger(id) || id < 1 || !updateWishlistItem.run(values.title, values.notes, values.timeframe, values.startsOn, values.endsOn, values.completedAt, values.timestamp, id).changes) throw invalid('Wishlist item not found.');
+      if (!Number.isSafeInteger(id) || id < 1 || !updateWishlistItem.run(values.title, values.notes, values.startsOn, values.endsOn, values.completedAt, values.timestamp, id).changes) throw invalid('Wishlist item not found.');
       return wishlist(getWishlistItem.get(id), values.timestamp.slice(0, 10));
     },
     deleteWishlistItem(id) {
       if (!Number.isSafeInteger(id) || id < 1 || !deleteWishlistItem.run(id).changes) throw invalid('Wishlist item not found.');
     },
-    listWishlistItems({ timeframe, today } = {}) {
-      if (!['day', 'week', 'year', 'custom'].includes(timeframe)) throw invalid('Invalid wishlist timeframe.');
+    listWishlistItems({ today } = {}) {
       validDate(today);
-      return listWishlistItems.all(timeframe).map((row) => wishlist(row, today));
+      return listWishlistItems.all().map((row) => wishlist(row, today));
     },
     exportBackup(now) {
       if (!(now instanceof Date) || Number.isNaN(now.valueOf())) throw invalid('Invalid export date.');
