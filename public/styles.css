@@ -187,7 +187,23 @@ progress { width: 100%; accent-color: var(--accent); }
 .wishlist-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer; }
 .wishlist-meta { display: block; font-size: .8rem; }
 
-.settings-section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+.settings-card { max-width: 52rem; margin-top: 1rem; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
+.settings-card h3 { margin-bottom: .5rem; }
+.settings-card > p { color: var(--text-muted); }
+.settings-control-group { min-width: 0; margin: 1rem 0 0; padding: 0; border: 0; }
+.settings-control-group legend { margin-bottom: .5rem; font-weight: 700; }
+.settings-options, .accent-options { display: grid; gap: .5rem; }
+.settings-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.accent-options { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.settings-option, .accent-swatch { min-height: 44px; margin: 0; padding: .6rem .75rem; display: flex; align-items: center; gap: .55rem; cursor: pointer; color: var(--text); background: var(--surface-subtle); border: 2px solid var(--border); border-radius: .55rem; }
+.settings-option input, .accent-swatch input { min-width: 1.1rem; min-height: 1.1rem; margin: 0; accent-color: var(--accent); }
+.settings-option:has(input:checked), .accent-swatch:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.accent-swatch::before { content: ""; width: .8rem; height: .8rem; flex: 0 0 auto; background: var(--swatch); border-radius: 50%; }
+.accent-swatch[data-accent-swatch="green"] { --swatch: #315c4a; }
+.accent-swatch[data-accent-swatch="blue"] { --swatch: #315d83; }
+.accent-swatch[data-accent-swatch="plum"] { --swatch: #73506d; }
+.accent-swatch[data-accent-swatch="terracotta"] { --swatch: #934a35; }
+.accent-swatch[data-accent-swatch="gold"] { --swatch: #785b18; }
 .backup-controls { max-width: 34rem; margin: .75rem 0 1.5rem; display: grid; gap: .65rem; }
 .backup-controls p { margin: 0; }
 .type-form { margin-bottom: 1rem; display: flex; align-items: end; gap: .6rem; }

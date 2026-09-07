@@ -22,6 +22,13 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(css, /@media \(max-width: 760px\)/);
 });
 
+test('settings UI includes appearance modes and fixed accents', async () => {
+  const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  assert.match(source, /Appearance/);
+  for (const value of ['light', 'dark', 'system', 'green', 'blue', 'plum', 'terracotta', 'gold']) assert.match(source, new RegExp(value));
+  assert.match(source, /\/api\/settings/);
+});
+
 test('shared shell search debounces, discards stale results, renders safe links, and dismisses', async (t) => {
   const previous = Object.fromEntries(['document', 'window', 'location', 'fetch'].map((key) => [key, globalThis[key]]));
   class Node {

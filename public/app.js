@@ -629,7 +629,7 @@ export async function renderThoughtEditor(id = 'new') {
 export async function renderSettings() {
   const heading = element('h2', { text: 'Settings', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'Keep your categories useful and your writing safely backed up.', className: 'page-intro' });
-  const backupSection = element('section', { className: 'settings-section' });
+  const backupSection = element('section', { className: 'settings-card' });
   const backupHeading = element('h3', { text: 'Backup and restore' });
   const download = element('a', { text: 'Export backup', className: 'button-link', attributes: { href: '/api/backup' } });
   const restoreLabel = element('label', { text: 'Restore backup file', attributes: { for: 'restore-backup' } });
@@ -642,12 +642,60 @@ export async function renderSettings() {
   const name = element('input', { attributes: { id: 'new-thought-type', maxlength: '50' } });
   const form = element('form', { className: 'type-form' });
   const list = element('ul', { className: 'type-list' });
-  const typesSection = element('section', { className: 'settings-section' });
+  const typesSection = element('section', { className: 'settings-card' });
+  const appearanceSection = element('section', { className: 'settings-card' });
+  const modeOptions = element('div', { className: 'settings-options' });
+  const accentOptions = element('div', { className: 'accent-options' });
+  const modeFieldset = element('fieldset', { className: 'settings-control-group' });
+  const accentFieldset = element('fieldset', { className: 'settings-control-group' });
+  const controls = { appearanceMode: new Map(), accentColor: new Map() };
+  let settings = { appearanceMode: 'system', accentColor: 'green' };
+  const syncSettings = (next) => {
+    for (const [value, input] of controls.appearanceMode) input.checked = value === next.appearanceMode;
+    for (const [value, input] of controls.accentColor) input.checked = value === next.accentColor;
+  };
+  const saveSetting = async (key, value) => {
+    const previous = settings;
+    const next = { ...settings, [key]: value };
+    settings = next;
+    applySettings(next);
+    syncSettings(next);
+    try {
+      settings = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
+      applySettings(settings);
+      syncSettings(settings);
+    } catch (error) {
+      settings = previous;
+      applySettings(previous);
+      syncSettings(previous);
+      setStatus(error.message, 'error');
+    }
+  };
+  const radio = (key, name, value, text, className = 'settings-option') => {
+    const input = element('input', { attributes: { type: 'radio', name, value } });
+    const label = element('label', { className, attributes: className === 'accent-swatch' ? { 'data-accent-swatch': value } : {} });
+    input.addEventListener('change', () => saveSetting(key, value));
+    label.append(input, element('span', { text }));
+    controls[key].set(value, input);
+    return label;
+  };
   label.append(name);
   form.append(label, element('button', { text: 'Add type', className: 'primary', attributes: { type: 'submit' } }));
   backupSection.append(backupHeading, download, restoreForm);
   typesSection.append(element('h3', { text: 'Thought types' }), form, element('p', { text: 'Deleting a type does not delete writing; it becomes Uncategorized.' }), list);
-  app.replaceChildren(heading, intro, backupSection, typesSection);
+  modeFieldset.append(element('legend', { text: 'Appearance' }));
+  for (const [value, text] of [['light', 'Light'], ['dark', 'Dark'], ['system', 'System']]) modeOptions.append(radio('appearanceMode', 'appearance-mode', value, text));
+  accentFieldset.append(element('legend', { text: 'Accent color' }));
+  for (const [value, text] of [['green', 'Green'], ['blue', 'Blue'], ['plum', 'Plum'], ['terracotta', 'Terracotta'], ['gold', 'Gold']]) accentOptions.append(radio('accentColor', 'accent-color', value, text, 'accent-swatch'));
+  modeFieldset.append(modeOptions);
+  accentFieldset.append(accentOptions);
+  appearanceSection.append(element('h3', { text: 'Appearance' }), element('p', { text: 'Choose the look that feels easiest to write in.' }), modeFieldset, accentFieldset);
+  app.replaceChildren(heading, intro, appearanceSection, backupSection, typesSection);
+  try {
+    settings = await api('/api/settings');
+    applySettings(settings);
+    syncSettings(settings);
+  } catch (error) { setStatus(error.message, 'error'); }
   let selectedBackup;
   restoreFile.addEventListener('change', async () => {
     selectedBackup = undefined;
