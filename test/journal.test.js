@@ -29,6 +29,54 @@ test('settings UI includes appearance modes and fixed accents', async () => {
   assert.match(source, /\/api\/settings/);
 });
 
+test('settings UI keeps the latest appearance choice when an earlier save fails', async () => {
+  const previous = Object.fromEntries(['document', 'fetch', 'location', 'window'].map((key) => [key, globalThis[key]]));
+  class Node {
+    constructor(name = '') { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; }
+    setAttribute(key, value) { this.attributes[key] = String(value); }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+    replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+    addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
+    find(predicate) { return predicate(this) ? this : this.children.map((node) => node.find(predicate)).find(Boolean); }
+    get isConnected() { return this === document.body || Boolean(this.parent?.isConnected); }
+    focus() { document.activeElement = this; }
+  }
+  const body = new Node('body');
+  const app = new Node('main'); app.setAttribute('id', 'app');
+  const status = new Node('p'); status.setAttribute('id', 'status');
+  body.append(app, status);
+  globalThis.document = { body, documentElement: new Node('html'), createElement: (name) => new Node(name), querySelector: (selector) => selector === '#app' ? app : selector === '#status' ? status : undefined };
+  globalThis.location = { hash: '#/settings' };
+  const pending = [];
+  globalThis.fetch = (url, options = {}) => {
+    if (url === '/api/settings' && !options.method) return Promise.resolve({ ok: true, status: 200, json: async () => ({ appearanceMode: 'system', accentColor: 'green' }) });
+    if (url === '/api/thought-types') return Promise.resolve({ ok: true, status: 200, json: async () => [] });
+    if (url === '/api/settings') return new Promise((resolve, reject) => pending.push({ options, resolve: (settings) => resolve({ ok: true, status: 200, json: async () => settings }), reject }));
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  try {
+    const { renderSettings } = await import('../public/app.js?settings-race-test');
+    await renderSettings();
+    const option = (value) => app.find((node) => node.attributes.value === value);
+    option('light').events.change[0]();
+    option('blue').events.change[0]();
+    await new Promise(setImmediate);
+    assert.equal(pending.length, 1);
+    pending[0].reject(new Error('Older save failed.'));
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
+    assert.equal(pending.length, 2);
+    pending[1].resolve({ appearanceMode: 'light', accentColor: 'blue' });
+    await new Promise(setImmediate);
+    assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test('shared shell search debounces, discards stale results, renders safe links, and dismisses', async (t) => {
   const previous = Object.fromEntries(['document', 'window', 'location', 'fetch'].map((key) => [key, globalThis[key]]));
   class Node {

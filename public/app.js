@@ -650,26 +650,34 @@ export async function renderSettings() {
   const accentFieldset = element('fieldset', { className: 'settings-control-group' });
   const controls = { appearanceMode: new Map(), accentColor: new Map() };
   let settings = { appearanceMode: 'system', accentColor: 'green' };
+  let confirmedSettings = settings;
+  let settingsSave = Promise.resolve();
   const syncSettings = (next) => {
     for (const [value, input] of controls.appearanceMode) input.checked = value === next.appearanceMode;
     for (const [value, input] of controls.accentColor) input.checked = value === next.accentColor;
   };
-  const saveSetting = async (key, value) => {
-    const previous = settings;
+  const saveSetting = (key, value) => {
     const next = { ...settings, [key]: value };
     settings = next;
     applySettings(next);
     syncSettings(next);
-    try {
-      settings = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
-      applySettings(settings);
-      syncSettings(settings);
-    } catch (error) {
-      settings = previous;
-      applySettings(previous);
-      syncSettings(previous);
-      setStatus(error.message, 'error');
-    }
+    settingsSave = settingsSave.then(async () => {
+      try {
+        const saved = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) });
+        confirmedSettings = saved;
+        if (settings !== next) return;
+        settings = saved;
+        applySettings(saved);
+        syncSettings(saved);
+      } catch (error) {
+        if (settings !== next) return;
+        settings = confirmedSettings;
+        applySettings(confirmedSettings);
+        syncSettings(confirmedSettings);
+        setStatus(error.message, 'error');
+      }
+    });
+    return settingsSave;
   };
   const radio = (key, name, value, text, className = 'settings-option') => {
     const input = element('input', { attributes: { type: 'radio', name, value } });
@@ -693,6 +701,7 @@ export async function renderSettings() {
   app.replaceChildren(heading, intro, appearanceSection, backupSection, typesSection);
   try {
     settings = await api('/api/settings');
+    confirmedSettings = settings;
     applySettings(settings);
     syncSettings(settings);
   } catch (error) { setStatus(error.message, 'error'); }
