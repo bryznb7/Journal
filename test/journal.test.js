@@ -370,6 +370,102 @@ test('app shell exposes navigation, skip target, status, and self-hosted fonts',
   assert.match(appSource, /Achieved on/);
 });
 
+test('wishlist UI renders filters category progress and dropped controls', async () => {
+  const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  for (const name of ['wishlistFilter', 'category', 'progress', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
+});
+
+test('wishlist UI filters cards, focuses search results, and preserves fields through status changes', async () => {
+  const previous = Object.fromEntries(['document', 'location', 'history', 'fetch'].map((key) => [key, globalThis[key]]));
+  class Node {
+    constructor(name) { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; }
+    setAttribute(key, value) { this.attributes[key] = String(value); }
+    append(...nodes) { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+    replaceChildren(...nodes) { for (const node of this.children) node.parent = null; this.children = []; this.append(...nodes); }
+    addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
+    async emit(type, event = {}) { for (const handler of this.events[type] ?? []) await handler({ preventDefault() {}, ...event }); }
+    find(predicate) { return predicate(this) ? this : this.children.map((node) => node.find(predicate)).find(Boolean); }
+    querySelector(selector) {
+      if (selector.includes('[')) throw new SyntaxError('Invalid selector');
+      return this.find((node) => selector.startsWith('#') ? node.attributes.id === selector.slice(1) : node.name === selector);
+    }
+    get isConnected() { return this === document.body || Boolean(this.parent?.isConnected); }
+    focus() { document.activeElement = this; }
+    remove() { this.parent.children = this.parent.children.filter((node) => node !== this); this.parent = null; }
+    showModal() {}
+    click() { return this.emit('click'); }
+    close() { return this.emit('close'); }
+  }
+  const body = new Node('body');
+  const app = new Node('main'); app.setAttribute('id', 'app');
+  const status = new Node('p'); status.setAttribute('id', 'status');
+  body.append(app, status);
+  globalThis.document = { body, createElement: (name) => new Node(name), querySelector: (selector) => body.querySelector(selector) };
+  globalThis.location = { hash: '#/wishlist' };
+  globalThis.history = { replaceState: (_state, _title, hash) => { location.hash = hash; } };
+  const items = ['active', 'upcoming', 'overdue', 'complete', 'dropped'].map((state, index) => ({ id: index + 1, title: `Wish ${index + 1}`, notes: '<b>Keep literal</b>', category: 'Travel', progress: state === 'complete' ? 100 : 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: state === 'complete' ? '2026-09-07T00:00:00.000Z' : null, droppedAt: state === 'dropped' ? '2026-09-07T00:00:00.000Z' : null, state }));
+  const writes = [];
+  globalThis.fetch = async (url, options = {}) => {
+    if (options.method === 'PUT') {
+      const payload = JSON.parse(options.body);
+      writes.push(payload);
+      const item = items.find((entry) => url.endsWith(`/${entry.id}`));
+      Object.assign(item, payload, { state: payload.completedAt ? 'complete' : payload.droppedAt ? 'dropped' : 'active' });
+    }
+    return { ok: true, status: 200, json: async () => items };
+  };
+  const findText = (text) => app.find((node) => node.textContent === text);
+  try {
+    const { renderWishlist, openWishlistDialog } = await import('../public/app.js?wishlist-ui-test');
+    await renderWishlist();
+    assert.ok(findText('All (5)'));
+    assert.ok(findText('Active (3)'));
+    assert.ok(findText('Completed (1)'));
+    assert.ok(findText('Dropped (1)'));
+    assert.ok(findText('<b>Keep literal</b>'));
+    assert.equal(app.querySelector('progress').attributes.value, '25');
+    await findText('All (5)').emit('keydown', { key: 'ArrowRight' });
+    await new Promise(setImmediate);
+    assert.equal(document.activeElement.attributes.id, 'wishlist-filter-active');
+    assert.equal(document.activeElement.attributes['aria-selected'], 'true');
+    assert.ok(findText('Wish 2'));
+    assert.ok(findText('Wish 3'));
+    assert.equal(findText('Wish 5'), undefined);
+    location.hash = '#/wishlist?item=5';
+    await renderWishlist();
+    assert.equal(document.activeElement.attributes.id, 'wishlist-item-5');
+    assert.equal(location.hash, '#/wishlist');
+    await findText('Restore').emit('click');
+    assert.equal(writes.at(-1).droppedAt, null);
+    assert.equal(writes.at(-1).category, 'Travel');
+    assert.equal(writes.at(-1).progress, 25);
+    const checkbox = app.querySelector('input');
+    checkbox.checked = true;
+    await checkbox.emit('change');
+    assert.equal(writes.at(-1).progress, 100);
+    assert.equal(writes.at(-1).droppedAt, null);
+    assert.ok(writes.at(-1).completedAt);
+    openWishlistDialog(items[0]);
+    const dialog = body.querySelector('dialog');
+    assert.equal(dialog.querySelector('#wishlist-category').value, 'Travel');
+    assert.equal(dialog.querySelector('#wishlist-progress').attributes.max, '100');
+    dialog.querySelector('#wishlist-status').value = 'dropped';
+    await dialog.querySelector('form').emit('submit');
+    assert.equal(writes.at(-1).completedAt, null);
+    assert.ok(writes.at(-1).droppedAt);
+    assert.equal(writes.at(-1).notes, '<b>Keep literal</b>');
+    location.hash = '#/wishlist?item=%5B';
+    await renderWishlist();
+    assert.ok(findText('Wish 1'));
+    assert.equal(location.hash, '#/wishlist');
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
 test('calendar month model includes every dated day with its weekday', () => {
   const days = calendarMonthDays('2024-02');
   assert.deepEqual(days[0], { date: '2024-02-01', day: 1, weekday: 4 });

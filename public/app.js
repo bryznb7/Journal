@@ -3,6 +3,7 @@ const status = globalThis.document?.querySelector('#status');
 const primaryNav = globalThis.document?.querySelector('#primary-nav');
 const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
+let wishlistFilter = 'all';
 
 export function applySettings({ appearanceMode, accentColor }) {
   document.documentElement.dataset.theme = appearanceMode;
@@ -224,6 +225,15 @@ export function openWishlistDialog(item = null) {
   const title = element('input', { attributes: { id: 'wishlist-title', maxlength: '200', required: '' } });
   const notesLabel = element('label', { text: 'Notes (optional)', attributes: { for: 'wishlist-notes' } });
   const notes = element('textarea', { attributes: { id: 'wishlist-notes', rows: '4' } });
+  const categoryLabel = element('label', { text: 'Category', attributes: { for: 'wishlist-category' } });
+  const category = element('input', { attributes: { id: 'wishlist-category', maxlength: '50', required: '', list: 'wishlist-category-suggestions' } });
+  const suggestions = element('datalist', { attributes: { id: 'wishlist-category-suggestions' } });
+  for (const name of ['Personal', 'Travel', 'Learning', 'Health', 'Work', 'Uncategorized']) suggestions.append(element('option', { attributes: { value: name } }));
+  const progressLabel = element('label', { text: 'Progress (%)', attributes: { for: 'wishlist-progress' } });
+  const progress = element('input', { attributes: { id: 'wishlist-progress', type: 'number', min: '0', max: '100', step: '1', required: '' } });
+  const statusLabel = element('label', { text: 'Status', attributes: { for: 'wishlist-status' } });
+  const itemStatus = element('select', { attributes: { id: 'wishlist-status' } });
+  for (const name of ['active', 'completed', 'dropped']) itemStatus.append(element('option', { text: name[0].toUpperCase() + name.slice(1), attributes: { value: name } }));
   const startsLabel = element('label', { text: 'Starts on', attributes: { for: 'wishlist-starts-on' } });
   const startsOn = element('input', { attributes: { id: 'wishlist-starts-on', type: 'date', required: '' } });
   const endsRow = element('div');
@@ -236,11 +246,20 @@ export function openWishlistDialog(item = null) {
   const actions = element('div', { className: 'dialog-actions' });
   endsRow.append(endsLabel, endsOn);
   actions.append(cancel, save, remove);
-  form.append(heading, description, error, titleLabel, title, notesLabel, notes, startsLabel, startsOn, endsRow, range, actions);
+  form.append(heading, description, error, titleLabel, title, categoryLabel, category, suggestions, notesLabel, notes, progressLabel, progress, statusLabel, itemStatus, startsLabel, startsOn, endsRow, range, actions);
   dialog.append(form);
   document.body.append(dialog);
   title.value = item?.title ?? '';
   notes.value = item?.notes ?? '';
+  category.value = item?.category ?? 'Uncategorized';
+  progress.value = item?.progress ?? 0;
+  itemStatus.value = item?.completedAt ? 'completed' : item?.droppedAt ? 'dropped' : 'active';
+  const updateProgress = () => {
+    progress.disabled = itemStatus.value === 'completed';
+    if (progress.disabled) progress.value = 100;
+  };
+  itemStatus.addEventListener('change', updateProgress);
+  updateProgress();
   startsOn.value = item?.startsOn ?? localDateString();
   endsOn.value = item?.endsOn ?? startsOn.value;
   const updateRange = () => {
@@ -265,13 +284,22 @@ export function openWishlistDialog(item = null) {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.textContent = '';
-    const payload = { title: title.value, notes: notes.value, startsOn: startsOn.value, endsOn: endsOn.value, completedAt: item?.completedAt ?? null };
+    const terminal = itemStatus.value;
+    const payload = {
+      title: title.value, notes: notes.value, category: category.value, progress: Number(progress.value),
+      startsOn: startsOn.value, endsOn: endsOn.value,
+      completedAt: terminal === 'completed' ? item?.completedAt ?? new Date().toISOString() : null,
+      droppedAt: terminal === 'dropped' ? item?.droppedAt ?? new Date().toISOString() : null
+    };
+    if (terminal === 'completed') payload.progress = 100;
+    save.disabled = true;
     try {
-      await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      const saved = await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
       dialog.close();
-      await renderWishlist();
+      await renderWishlist(`wishlist-item-${saved.id ?? item?.id}`);
     } catch (requestError) {
       error.textContent = requestError.message;
+      save.disabled = false;
     }
   });
   dialog.addEventListener('close', () => {
@@ -282,37 +310,66 @@ export function openWishlistDialog(item = null) {
   title.focus();
 }
 
-export async function renderWishlist() {
+export async function renderWishlist(focusId = null) {
   const heading = element('h2', { text: 'Wishlist', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'Keep the things you hope to do close, without turning them into obligations.', className: 'page-intro' });
   const add = element('button', { text: 'Add item', className: 'primary', attributes: { type: 'button' } });
-  const list = element('div', { className: 'wishlist-list' });
-  app.replaceChildren(heading, intro, add, list);
+  const tabs = element('div', { className: 'wishlist-tabs', attributes: { role: 'tablist', 'aria-label': 'Wishlist status' } });
+  const list = element('section', { className: 'wishlist-list', attributes: { id: 'wishlist-panel', role: 'tabpanel', tabindex: '0' } });
+  app.replaceChildren(heading, intro, add, tabs, list);
   add.addEventListener('click', () => openWishlistDialog());
   try {
     const items = await api('/api/wishlist');
-    for (const state of ['active', 'upcoming', 'overdue', 'complete']) {
-      const groupItems = items.filter((item) => item.state === state);
-      if (!groupItems.length) continue;
-      const group = element('section', { className: `wishlist-group wishlist-${state}` });
-      const groupHeading = element('h3', { text: state[0].toUpperCase() + state.slice(1) });
-      const groupList = element('ul');
-      for (const item of groupItems) {
+    if (!list.isConnected) return;
+    const selectedQuery = new URLSearchParams(location.hash.split('?')[1]).get('item');
+    const selectedItem = items.find((item) => String(item.id) === selectedQuery)?.id;
+    if (selectedQuery !== null) wishlistFilter = 'all';
+    const matches = (item, filter) => filter === 'all' || (filter === 'active' ? ['active', 'upcoming', 'overdue'].includes(item.state) : item.state === filter);
+    const tabButtons = [];
+    for (const [filter, label] of [['all', 'All'], ['active', 'Active'], ['complete', 'Completed'], ['dropped', 'Dropped']]) {
+      const selected = wishlistFilter === filter;
+      const button = element('button', { text: `${label} (${items.filter((item) => matches(item, filter)).length})`, attributes: { type: 'button', id: `wishlist-filter-${filter}`, role: 'tab', 'aria-selected': String(selected), 'aria-controls': 'wishlist-panel', tabindex: selected ? '0' : '-1' } });
+      button.addEventListener('click', () => { wishlistFilter = filter; return renderWishlist(`wishlist-filter-${filter}`); });
+      button.addEventListener('keydown', (event) => {
+        const index = tabButtons.indexOf(button);
+        const next = event.key === 'ArrowRight' ? (index + 1) % 4 : event.key === 'ArrowLeft' ? (index + 3) % 4 : event.key === 'Home' ? 0 : event.key === 'End' ? 3 : null;
+        if (next === null) return;
+        event.preventDefault();
+        tabButtons[next].focus();
+        tabButtons[next].click();
+      });
+      tabButtons.push(button);
+      tabs.append(button);
+    }
+    list.setAttribute('aria-labelledby', `wishlist-filter-${wishlistFilter}`);
+    for (const item of items.filter((item) => matches(item, wishlistFilter))) {
+        const state = item.state === 'complete' ? 'Completed' : item.state[0].toUpperCase() + item.state.slice(1);
         const checkbox = element('input', { attributes: { type: 'checkbox', 'aria-label': `Mark ${item.title} ${item.completedAt ? 'incomplete' : 'complete'}` } });
         const checkControl = element('label', { className: 'check-control' });
         checkControl.append(checkbox);
         checkbox.checked = Boolean(item.completedAt);
         const edit = element('button', { text: 'Edit', attributes: { type: 'button' } });
-        const row = element('li');
-        const details = element('div');
+        const drop = element('button', { text: item.droppedAt ? 'Restore' : 'Drop', attributes: { type: 'button' } });
+        const remove = element('button', { text: 'Delete', className: 'danger', attributes: { type: 'button' } });
+        const row = element('article', { className: `wishlist-card wishlist-${item.state}`, attributes: { id: `wishlist-item-${item.id}`, tabindex: '-1', 'aria-labelledby': `wishlist-heading-${item.id}` } });
+        const cardHeading = element('div', { className: 'wishlist-card-heading' });
+        const actions = element('div', { className: 'wishlist-actions' });
+        const progressLabel = element('div', { className: 'wishlist-progress-label' });
         const achieved = item.completedAt ? ` · Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : '';
-        details.append(element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}${achieved}`, className: 'wishlist-meta' }));
-        row.append(checkControl, details, edit);
+        const dateOptions = { year: 'numeric', month: 'short', day: 'numeric' };
+        const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(' – ');
+        cardHeading.append(checkControl, element('h3', { text: item.title, attributes: { id: `wishlist-heading-${item.id}` } }), element('span', { text: item.category, className: 'wishlist-category' }));
+        progressLabel.append(element('span', { text: state }), element('span', { text: `${item.progress}%` }));
+        actions.append(edit, drop, remove);
+        row.append(cardHeading, element('p', { text: item.notes, className: 'wishlist-notes' }), element('p', { text: `${dateRange}${achieved}`, className: 'wishlist-meta' }), progressLabel, element('progress', { attributes: { max: '100', value: item.progress, 'aria-label': `${item.title} progress` } }), actions);
+        const update = async (changes) => {
+          await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, category: item.category, progress: item.progress, startsOn: item.startsOn, endsOn: item.endsOn, completedAt: item.completedAt, droppedAt: item.droppedAt, ...changes }) });
+          await renderWishlist(`wishlist-item-${item.id}`);
+        };
         checkbox.addEventListener('change', async () => {
           checkbox.disabled = true;
           try {
-            await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, startsOn: item.startsOn, endsOn: item.endsOn, completedAt: checkbox.checked ? new Date().toISOString() : null }) });
-            await renderWishlist();
+            await update({ completedAt: checkbox.checked ? new Date().toISOString() : null, droppedAt: null, progress: checkbox.checked ? 100 : item.progress });
           } catch (requestError) {
             checkbox.checked = !checkbox.checked;
             checkbox.disabled = false;
@@ -320,16 +377,25 @@ export async function renderWishlist() {
           }
         });
         edit.addEventListener('click', () => openWishlistDialog(item));
-        groupList.append(row);
-      }
-      group.append(groupHeading, groupList);
-      list.append(group);
+        drop.addEventListener('click', async () => {
+          drop.disabled = true;
+          try { await update({ droppedAt: item.droppedAt ? null : new Date().toISOString(), completedAt: null }); }
+          catch (requestError) { drop.disabled = false; setStatus(requestError.message, 'error'); }
+        });
+        remove.addEventListener('click', () => confirmDelete({
+          message: `Delete ${item.title}? This cannot be undone.`, confirmText: 'Delete item',
+          onConfirm: async () => { await api(`/api/wishlist/${item.id}`, { method: 'DELETE' }); await renderWishlist(`wishlist-filter-${wishlistFilter}`); }
+        }));
+        list.append(row);
     }
-    if (!items.length) list.append(element('p', { text: 'No wishlist items yet.' }));
+    if (!list.children.length) list.append(element('p', { text: items.length ? 'No items in this view.' : 'No wishlist items yet.' }));
+    const focus = selectedItem ? app.querySelector(`#wishlist-item-${selectedItem}`) : focusId ? app.querySelector(`#${focusId}`) ?? app.querySelector(`#wishlist-filter-${wishlistFilter}`) : heading;
+    (focus ?? heading).focus();
+    if (selectedQuery !== null) history.replaceState(null, '', '#/wishlist');
   } catch (error) {
-    list.replaceChildren(element('p', { text: error.message }));
+    list.replaceChildren(element('p', { text: error.message, attributes: { role: 'alert' } }));
+    heading.focus();
   }
-  heading.focus();
 }
 
 export async function renderJournal(date) {

@@ -143,21 +143,28 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .thought-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, .45fr) auto; align-items: end; gap: .75rem; margin: 1.5rem 0; }
 .thought-toolbar label { margin-top: 0; }
 .thought-toolbar input, .thought-toolbar select { width: 100%; }
-.thought-list, .type-list, .wishlist-list ul { margin: 0; padding: 0; list-style: none; }
+.thought-list, .type-list { margin: 0; padding: 0; list-style: none; }
 .thought-list li { padding: 1rem 0; border-top: 1px solid var(--border); }
 .thought-list a { font-family: var(--reading); font-size: 1.2rem; font-weight: 600; }
 .thought-list span { display: block; margin-top: .2rem; font-size: .82rem; }
 .thought-editor { display: grid; gap: .4rem; }
 .thought-editor textarea { min-height: 20rem; font-family: var(--reading); font-size: 1.15rem; }
 
-.wishlist-list { margin-top: 1.5rem; }
-.wishlist-group { margin-top: 1.5rem; }
-.wishlist-group h3::after { margin-left: .45rem; color: var(--text-muted); font-family: var(--ui); font-size: .75rem; font-weight: 700; vertical-align: middle; }
-.wishlist-active h3::after { content: "In progress"; }
-.wishlist-upcoming h3::after { content: "Not started"; }
-.wishlist-overdue h3::after { content: "Past due"; }
-.wishlist-complete h3::after { content: "Finished"; }
-.wishlist-list li { min-height: 52px; padding: .65rem 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: .5rem; border-top: 1px solid var(--border); }
+.wishlist-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0; }
+.wishlist-tabs button { color: var(--text-muted); border-color: transparent; background: transparent; }
+.wishlist-tabs button:hover { color: var(--accent); border-color: var(--border); background: var(--surface); }
+.wishlist-tabs [aria-selected="true"] { color: var(--accent); background: var(--surface); border-color: var(--accent); }
+.wishlist-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: 1rem; }
+.wishlist-card { min-width: 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
+.wishlist-card-heading { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: .25rem .5rem; margin-bottom: 1rem; }
+.wishlist-card-heading h3 { margin: 0; }
+.wishlist-category { grid-column: 2; justify-self: start; padding: .2rem .6rem; border-radius: 1rem; color: var(--accent); background: var(--surface-subtle); font-size: .75rem; }
+.wishlist-notes { white-space: pre-wrap; }
+.wishlist-notes:empty { display: none; }
+.wishlist-progress-label { display: flex; justify-content: space-between; gap: 1rem; font-size: .8rem; font-weight: 700; }
+progress { width: 100%; accent-color: var(--accent); }
+.wishlist-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.wishlist-actions .danger { margin-left: auto; }
 .check-control { width: 44px; height: 44px; margin: 0; display: grid; place-items: center; cursor: pointer; }
 .wishlist-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer; }
 .wishlist-meta { display: block; font-size: .8rem; }
@@ -210,8 +217,7 @@ dialog h2 { font-size: 2rem; }
   .writing-surface textarea { min-height: 18rem; }
   .thought-toolbar { grid-template-columns: 1fr; }
   .thought-toolbar button { width: 100%; }
-  .wishlist-list li { grid-template-columns: 44px minmax(0, 1fr); }
-  .wishlist-list li button { grid-column: 2; justify-self: start; }
+  .wishlist-card { padding: 1rem; }
   .type-form { align-items: stretch; flex-direction: column; }
   .type-list li { grid-template-columns: minmax(0, 1fr) auto; }
   .type-list li .danger { grid-column: 2; }
