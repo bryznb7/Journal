@@ -4,6 +4,85 @@ const primaryNav = globalThis.document?.querySelector('#primary-nav');
 const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
 
+export function applySettings({ appearanceMode, accentColor }) {
+  document.documentElement.dataset.theme = appearanceMode;
+  document.documentElement.dataset.accent = accentColor;
+}
+
+export function setupGlobalSearch() {
+  const search = document.querySelector('#global-search');
+  const results = document.querySelector('#search-results');
+  let timer;
+  let controller;
+  const close = () => {
+    clearTimeout(timer);
+    controller?.abort();
+    results.replaceChildren();
+    results.hidden = true;
+    search.setAttribute('aria-expanded', 'false');
+  };
+  search.addEventListener('input', () => {
+    close();
+    const query = search.value.trim();
+    if (!query) return;
+    controller = new AbortController();
+    const { signal } = controller;
+    timer = setTimeout(async () => {
+      try {
+        const groups = await api(`/api/search?q=${encodeURIComponent(query)}`, { signal });
+        if (signal.aborted) return;
+        for (const [key, title] of [['journal', 'Journal'], ['thoughts', 'Thoughts'], ['wishlist', 'Wishlist']]) {
+          if (!groups[key].length) continue;
+          const section = element('section');
+          const list = element('ul');
+          section.append(element('h3', { text: title }), list);
+          for (const item of groups[key]) {
+            const href = key === 'journal' ? `#/journal/${item.date}` : key === 'thoughts' ? `#/thoughts/${item.id}` : `#/wishlist?item=${item.id}`;
+            const link = element('a', { attributes: { href } });
+            link.append(element('strong', { text: key === 'journal' ? item.date : key === 'thoughts' ? thoughtLabel(item) : item.title }), element('span', { text: (item.content ?? item.notes ?? '').slice(0, 160) }));
+            link.addEventListener('click', (event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              location.hash = href;
+              close();
+              search.focus();
+            });
+            const row = element('li');
+            row.append(link);
+            list.append(row);
+          }
+          results.append(section);
+        }
+        if (!results.children.length) results.append(element('p', { text: 'No matches found.', attributes: { role: 'status' } }));
+      } catch (error) {
+        if (signal.aborted) return;
+        results.replaceChildren(element('p', { text: error.message, attributes: { role: 'alert' } }));
+      }
+      results.hidden = false;
+      search.setAttribute('aria-expanded', 'true');
+    }, 250);
+  });
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' && !results.hidden) {
+      event.preventDefault();
+      results.querySelector('a')?.focus();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && (!results.hidden || document.activeElement === search)) {
+      close();
+      search.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (event.target !== search && !results.contains(event.target)) close();
+  });
+  document.addEventListener('focusin', (event) => {
+    if (event.target !== search && !results.contains(event.target)) close();
+  });
+  window.addEventListener('hashchange', close);
+}
+
 export function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
@@ -520,13 +599,19 @@ export async function renderSettings() {
 }
 
 function syncNavigation() {
-  const route = location.hash.split('/')[1] || 'journal';
+  const route = location.hash.split('?')[0].split('/')[1] || 'journal';
   for (const link of primaryNav.querySelectorAll('[data-route]')) {
     if (link.dataset.route === route) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  primaryNav.removeAttribute('data-open');
-  navToggle.setAttribute('aria-expanded', 'false');
+  setNavigationOpen(false);
+}
+
+function setNavigationOpen(open) {
+  primaryNav.toggleAttribute('data-open', open);
+  document.querySelector('#app-sidebar').toggleAttribute('data-open', open);
+  document.querySelector('#nav-backdrop').hidden = !open;
+  navToggle.setAttribute('aria-expanded', String(open));
 }
 
 function renderRoute() {
@@ -535,29 +620,52 @@ function renderRoute() {
   if (location.hash === '#/thoughts') return renderThoughtList();
   if (location.hash === '#/thoughts/new') return renderThoughtEditor();
   if (thought) return renderThoughtEditor(thought[1]);
-  if (location.hash === '#/wishlist') return renderWishlist();
+  if (location.hash.split('?')[0] === '#/wishlist') return renderWishlist();
   if (location.hash === '#/settings') return renderSettings();
   const journal = /^#\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
   return renderJournal(journal?.[1] ?? localDateString());
 }
 
 if (typeof window !== 'undefined') {
+  const sidebar = document.querySelector('#app-sidebar');
   navToggle.addEventListener('click', () => {
     const open = navToggle.getAttribute('aria-expanded') !== 'true';
-    navToggle.setAttribute('aria-expanded', String(open));
-    primaryNav.toggleAttribute('data-open', open);
+    setNavigationOpen(open);
+    if (open) primaryNav.querySelector('a').focus();
+  });
+  document.querySelector('#nav-backdrop').addEventListener('click', () => {
+    setNavigationOpen(false);
+    navToggle.focus();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !primaryNav.hasAttribute('data-open')) return;
-    primaryNav.removeAttribute('data-open');
-    navToggle.setAttribute('aria-expanded', 'false');
+    setNavigationOpen(false);
     navToggle.focus();
   });
-  window.addEventListener('hashchange', renderRoute);
   window.addEventListener('beforeunload', (event) => {
     if (!autosaver?.hasPending()) return;
     event.preventDefault();
     event.returnValue = '';
   });
-  renderRoute();
+  const currentDate = document.querySelector('#current-date');
+  currentDate.dateTime = localDateString();
+  currentDate.textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  setupGlobalSearch();
+  api('/api/settings').catch(() => {
+    setStatus('Unable to load appearance. Using system defaults.', 'error');
+    return { appearanceMode: 'system', accentColor: 'green' };
+  }).then((settings) => {
+    applySettings(settings);
+    window.addEventListener('hashchange', renderRoute);
+    renderRoute();
+  });
+  sidebar.addEventListener('click', (event) => {
+    if (!event.target.closest('a') || !primaryNav.hasAttribute('data-open')) return;
+    setNavigationOpen(false);
+    navToggle.focus();
+  });
+  sidebar.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && event.relatedTarget.id !== 'nav-backdrop' && !sidebar.contains(event.relatedTarget)) setNavigationOpen(false);
+  });
+  window.matchMedia('(max-width: 760px)').addEventListener('change', () => setNavigationOpen(false));
 }

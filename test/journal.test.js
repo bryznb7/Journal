@@ -7,7 +7,95 @@ import Database from 'better-sqlite3';
 import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createServer } from '../server.js';
-import { backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, thoughtLabel } from '../public/app.js';
+import { applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+
+test('shared shell includes accessible sidebar search and theme hooks', async () => {
+  const html = await readFile(path.join(process.cwd(), 'public/index.html'), 'utf8');
+  const app = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
+  const css = await readFile(path.join(process.cwd(), 'public/styles.css'), 'utf8');
+  assert.match(html, /class="app-sidebar"/);
+  assert.match(html, /id="global-search"/);
+  assert.match(html, /aria-label="Primary navigation"/);
+  assert.match(app, /function applySettings/);
+  assert.match(app, /AbortController/);
+  assert.match(css, /\[data-theme="dark"\]/);
+  assert.match(css, /@media \(max-width: 760px\)/);
+});
+
+test('shared shell search debounces, discards stale results, renders safe links, and dismisses', async (t) => {
+  const previous = Object.fromEntries(['document', 'window', 'location', 'fetch'].map((key) => [key, globalThis[key]]));
+  class Node {
+    constructor(name = '') { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; this.hidden = true; }
+    setAttribute(key, value) { this.attributes[key] = value; }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    addEventListener(type, handler) { (this.events[type] ??= []).push(handler); }
+    emit(type, event = {}) { for (const handler of this.events[type] ?? []) handler(event); }
+    querySelector(name) { return this.children.find((node) => node.name === name) ?? this.children.map((node) => node.querySelector(name)).find(Boolean); }
+    contains(target) { return this === target || this.children.some((node) => node.contains(target)); }
+    focus() { document.activeElement = this; }
+  }
+  const search = new Node('input');
+  const results = new Node('div');
+  const requests = [];
+  globalThis.document = Object.assign(new Node(), { documentElement: new Node(), createElement: (name) => new Node(name), querySelector: (id) => id === '#global-search' ? search : results });
+  globalThis.window = new Node();
+  globalThis.location = { hash: '' };
+  globalThis.fetch = (url, { signal }) => new Promise((resolve) => requests.push({ url, signal, resolve: (body) => resolve({ ok: true, status: 200, json: async () => body }) }));
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const input = (value) => { search.value = value; search.emit('input'); };
+  try {
+    applySettings({ appearanceMode: 'dark', accentColor: 'blue' });
+    assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'blue' });
+    setupGlobalSearch();
+    input('   ');
+    t.mock.timers.tick(250);
+    assert.equal(requests.length, 0);
+    input('old');
+    t.mock.timers.tick(249);
+    assert.equal(requests.length, 0);
+    t.mock.timers.tick(1);
+    input('%_<script>');
+    assert.equal(requests[0].signal.aborted, true);
+    t.mock.timers.tick(250);
+    requests[1].resolve({ journal: [{ date: '2026-09-07', content: '<script>journal</script>' }], thoughts: [{ id: 7, title: '<img>', content: 'thought' }], wishlist: [{ id: 9, title: 'Wish', notes: 'notes' }] });
+    await new Promise(setImmediate);
+    assert.equal(requests[1].url, '/api/search?q=%25_%3Cscript%3E');
+    assert.equal(results.hidden, false);
+    assert.equal(search.attributes['aria-expanded'], 'true');
+    const links = results.children.map((section) => section.querySelector('a'));
+    assert.deepEqual(links.map((link) => link.attributes.href), ['#/journal/2026-09-07', '#/thoughts/7', '#/wishlist?item=9']);
+    assert.equal(links[0].children[1].textContent, '<script>journal</script>');
+    assert.equal(links[1].children[0].textContent, '<img>');
+    requests[0].resolve({ journal: [], thoughts: [], wishlist: [] });
+    await new Promise(setImmediate);
+    assert.equal(results.children.length, 3);
+    search.emit('keydown', { key: 'ArrowDown', preventDefault() {} });
+    assert.equal(document.activeElement, links[0]);
+    links[2].emit('click', { preventDefault() {} });
+    assert.equal(location.hash, '#/wishlist?item=9');
+    assert.equal(results.hidden, true);
+    input('pending');
+    search.focus();
+    document.emit('keydown', { key: 'Escape' });
+    t.mock.timers.tick(250);
+    assert.equal(requests.length, 2);
+    assert.equal(search.attributes['aria-expanded'], 'false');
+    input('new');
+    t.mock.timers.tick(250);
+    input('');
+    requests[2].resolve({ journal: [], thoughts: [], wishlist: [] });
+    await new Promise(setImmediate);
+    assert.equal(results.hidden, true);
+    assert.equal(results.children.length, 0);
+  } finally {
+    t.mock.timers.reset();
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
 
 async function withTempDir(run) {
   const dir = await mkdtemp(path.join(tmpdir(), 'daybook-'));
