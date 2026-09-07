@@ -58,6 +58,49 @@ test('wishlist state is derived in priority order', () => {
   assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: '2026-09-01T10:00:00Z' }, '2026-09-02'), 'complete');
 });
 
+test('version 1 database migrates wishlist data to version 2 without loss', async () => {
+  await withTempDir(async (dir) => {
+    const filePath = path.join(dir, 'journal.db');
+    const legacy = new Database(filePath);
+    legacy.exec(`
+      PRAGMA user_version = 1;
+      CREATE TABLE daily_entries (date TEXT PRIMARY KEY, content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE thought_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE);
+      CREATE TABLE thoughts (id INTEGER PRIMARY KEY, type_id INTEGER REFERENCES thought_types(id) ON DELETE SET NULL, title TEXT, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', timeframe TEXT NOT NULL, starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, completed_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      INSERT INTO wishlist_items VALUES (7, 'Keep me', 'Existing notes', 'custom', '2026-09-01', '2026-10-01', NULL, '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z');
+    `);
+    legacy.close();
+    const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      assert.equal(journal.schemaVersion(), 2);
+      assert.deepEqual(journal.getWishlistItem(7, '2026-09-07'), {
+        id: 7, title: 'Keep me', notes: 'Existing notes', category: 'Uncategorized', progress: 0,
+        startsOn: '2026-09-01', endsOn: '2026-10-01', completedAt: null, droppedAt: null,
+        createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z', state: 'active'
+      });
+    } finally { journal.close(); }
+  });
+});
+
+test('wishlist validates progress and mutually exclusive terminal states', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const item = journal.createWishlistItem({
+        title: 'Ship redesign', notes: '', category: 'Work', progress: 35,
+        startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null,
+        now: new Date('2026-09-07T10:00:00.000Z')
+      });
+      assert.equal(item.category, 'Work');
+      assert.equal(item.progress, 35);
+      assert.throws(() => journal.updateWishlistItem(item.id, { ...item, progress: 101, now: new Date() }), /progress/i);
+      assert.throws(() => journal.updateWishlistItem(item.id, { ...item, completedAt: '2026-09-07T10:00:00.000Z', droppedAt: '2026-09-07T10:00:00.000Z', now: new Date() }), /status/i);
+      assert.equal(wishlistState({ ...item, droppedAt: '2026-09-07T10:00:00.000Z' }, '2026-09-07'), 'dropped');
+    } finally { journal.close(); }
+  });
+});
+
 test('wishlist database uses custom date ranges and converts legacy timeframes', async () => {
   await withTempDir(async (dir) => {
     const filePath = path.join(dir, 'journal.db');

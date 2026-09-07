@@ -128,6 +128,7 @@ function legacyPresetEndDate(timeframe, startsOn) {
 export function wishlistState(item, today) {
   validDate(today);
   if (item.completedAt) return 'complete';
+  if (item.droppedAt) return 'dropped';
   if (today < item.startsOn) return 'upcoming';
   if (today <= item.endsOn) return 'active';
   return 'overdue';
@@ -182,6 +183,10 @@ function wishlistInput(input) {
   }
   const title = input.title.trim();
   if (!title || title.length > 200) throw invalid('Invalid wishlist title.');
+  const category = (input.category ?? 'Uncategorized').trim();
+  if (!category || category.length > 50) throw invalid('Invalid wishlist category.');
+  const progress = input.progress ?? 0;
+  if (!Number.isInteger(progress) || progress < 0 || progress > 100) throw invalid('Invalid wishlist progress.');
   const startsOn = validDate(input.startsOn);
   let endsOn;
   try { endsOn = validDate(input.endsOn); } catch { throw invalid('Invalid date range.'); }
@@ -191,8 +196,11 @@ function wishlistInput(input) {
     throw error;
   }
   const completedAt = input.completedAt ?? null;
+  const droppedAt = input.droppedAt ?? null;
   if (completedAt !== null && !isCanonicalTimestamp(completedAt)) throw invalid('Invalid completion date.');
-  return { title, notes: input.notes, startsOn, endsOn, completedAt, timestamp: input.now.toISOString() };
+  if (droppedAt !== null && !isCanonicalTimestamp(droppedAt)) throw invalid('Invalid drop date.');
+  if (completedAt !== null && droppedAt !== null) throw invalid('Invalid wishlist status.');
+  return { title, notes: input.notes, category, progress, startsOn, endsOn, completedAt, droppedAt, timestamp: input.now.toISOString() };
 }
 
 function wishlist(row, today) {
@@ -200,20 +208,25 @@ function wishlist(row, today) {
     id: row.id,
     title: row.title,
     notes: row.notes,
+    category: row.category,
+    progress: row.progress,
     startsOn: row.starts_on,
     endsOn: row.ends_on,
     completedAt: row.completed_at,
+    droppedAt: row.dropped_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    state: wishlistState({ startsOn: row.starts_on, endsOn: row.ends_on, completedAt: row.completed_at }, today)
+    state: wishlistState({ startsOn: row.starts_on, endsOn: row.ends_on, completedAt: row.completed_at, droppedAt: row.dropped_at }, today)
   };
 }
 
 export function openJournalDb({ filePath, beforeRestorePath }) {
   const sqlite = new Database(filePath);
   sqlite.pragma('foreign_keys = ON');
-  sqlite.pragma('user_version = 1');
-  sqlite.exec(`
+  const version = sqlite.pragma('user_version', { simple: true });
+  if (version > 2) throw new Error('Unsupported database schema version.');
+  const hasTables = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get();
+  const createVersion1Schema = () => sqlite.exec(`
     CREATE TABLE IF NOT EXISTS daily_entries (
       date TEXT PRIMARY KEY,
       content TEXT NOT NULL DEFAULT '',
@@ -245,7 +258,39 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       updated_at TEXT NOT NULL
     );
   `);
-  sqlite.exec("UPDATE wishlist_items SET timeframe = 'custom' WHERE timeframe <> 'custom'; DROP INDEX IF EXISTS wishlist_timeframe_dates");
+  const createVersion2Schema = () => sqlite.exec(`
+    CREATE TABLE daily_entries (date TEXT PRIMARY KEY, content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE thought_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) BETWEEN 1 AND 50));
+    CREATE TABLE thoughts (id INTEGER PRIMARY KEY, type_id INTEGER REFERENCES thought_types(id) ON DELETE SET NULL, title TEXT CHECK(title IS NULL OR length(title) <= 200), content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE INDEX thoughts_type_updated ON thoughts(type_id, updated_at DESC);
+    CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 200), notes TEXT NOT NULL DEFAULT '', timeframe TEXT NOT NULL CHECK(timeframe IN ('day', 'week', 'year', 'custom')), starts_on TEXT NOT NULL, ends_on TEXT NOT NULL CHECK(ends_on >= starts_on), completed_at TEXT, category TEXT NOT NULL DEFAULT 'Uncategorized', progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100), dropped_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE app_settings (id INTEGER PRIMARY KEY CHECK(id = 1), appearance_mode TEXT NOT NULL CHECK(appearance_mode IN ('light', 'dark', 'system')), accent_color TEXT NOT NULL CHECK(accent_color IN ('green', 'blue', 'plum', 'terracotta', 'gold')));
+    INSERT INTO app_settings (id, appearance_mode, accent_color) VALUES (1, 'system', 'green');
+  `);
+  sqlite.transaction(() => {
+    if (version === 0 && !hasTables) {
+      createVersion2Schema();
+      sqlite.pragma('user_version = 2');
+      return;
+    }
+    if (version === 0) {
+      createVersion1Schema();
+      sqlite.exec("UPDATE wishlist_items SET timeframe = 'custom' WHERE timeframe <> 'custom'; DROP INDEX IF EXISTS wishlist_timeframe_dates");
+      sqlite.pragma('user_version = 1');
+    }
+    if (version <= 1) sqlite.exec(`
+      ALTER TABLE wishlist_items ADD COLUMN category TEXT NOT NULL DEFAULT 'Uncategorized';
+      ALTER TABLE wishlist_items ADD COLUMN progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100);
+      ALTER TABLE wishlist_items ADD COLUMN dropped_at TEXT;
+      CREATE TABLE app_settings (
+        id INTEGER PRIMARY KEY CHECK(id = 1),
+        appearance_mode TEXT NOT NULL CHECK(appearance_mode IN ('light', 'dark', 'system')),
+        accent_color TEXT NOT NULL CHECK(accent_color IN ('green', 'blue', 'plum', 'terracotta', 'gold'))
+      );
+      INSERT INTO app_settings (id, appearance_mode, accent_color) VALUES (1, 'system', 'green');
+      PRAGMA user_version = 2;
+    `);
+  })();
   const getEntry = sqlite.prepare('SELECT date, content, created_at, updated_at FROM daily_entries WHERE date = ?');
   const saveEntry = sqlite.prepare(`
     INSERT INTO daily_entries (date, content, created_at, updated_at) VALUES (?, ?, ?, ?)
@@ -278,11 +323,11 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     WHERE thoughts.type_id = ? AND (lower(coalesce(thoughts.title, '')) LIKE ? ESCAPE '\\' OR lower(thoughts.content) LIKE ? ESCAPE '\\')
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC
   `);
-  const getWishlistItem = sqlite.prepare('SELECT id, title, notes, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items WHERE id = ?');
-  const createWishlistItem = sqlite.prepare("INSERT INTO wishlist_items (title, notes, timeframe, starts_on, ends_on, completed_at, created_at, updated_at) VALUES (?, ?, 'custom', ?, ?, ?, ?, ?)");
-  const updateWishlistItem = sqlite.prepare("UPDATE wishlist_items SET title = ?, notes = ?, timeframe = 'custom', starts_on = ?, ends_on = ?, completed_at = ?, updated_at = ? WHERE id = ?");
+  const getWishlistItem = sqlite.prepare('SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items WHERE id = ?');
+  const createWishlistItem = sqlite.prepare("INSERT INTO wishlist_items (title, notes, category, progress, timeframe, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'custom', ?, ?, ?, ?, ?, ?)");
+  const updateWishlistItem = sqlite.prepare("UPDATE wishlist_items SET title = ?, notes = ?, category = ?, progress = ?, timeframe = 'custom', starts_on = ?, ends_on = ?, completed_at = ?, dropped_at = ?, updated_at = ? WHERE id = ?");
   const deleteWishlistItem = sqlite.prepare('DELETE FROM wishlist_items WHERE id = ?');
-  const listWishlistItems = sqlite.prepare('SELECT id, title, notes, starts_on, ends_on, completed_at, created_at, updated_at FROM wishlist_items ORDER BY starts_on, ends_on, id');
+  const listWishlistItems = sqlite.prepare('SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at FROM wishlist_items ORDER BY starts_on, ends_on, id');
   const backupDailyEntries = sqlite.prepare('SELECT date, content, created_at AS createdAt, updated_at AS updatedAt FROM daily_entries ORDER BY date');
   const backupThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY id');
   const backupThoughts = sqlite.prepare('SELECT id, type_id AS typeId, title, content, created_at AS createdAt, updated_at AS updatedAt FROM thoughts ORDER BY id');
@@ -308,6 +353,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
 
   return {
     beforeRestorePath,
+    schemaVersion: () => 2,
     getDailyEntry(date) {
       return entry(getEntry.get(validDate(date)), date);
     },
@@ -398,7 +444,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     },
     createWishlistItem(input) {
       const values = wishlistInput(input);
-      const result = createWishlistItem.run(values.title, values.notes, values.startsOn, values.endsOn, values.completedAt, values.timestamp, values.timestamp);
+      const result = createWishlistItem.run(values.title, values.notes, values.category, values.progress, values.startsOn, values.endsOn, values.completedAt, values.droppedAt, values.timestamp, values.timestamp);
       return wishlist(getWishlistItem.get(result.lastInsertRowid), values.timestamp.slice(0, 10));
     },
     getWishlistItem(id, today) {
@@ -407,7 +453,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     },
     updateWishlistItem(id, input) {
       const values = wishlistInput(input);
-      if (!Number.isSafeInteger(id) || id < 1 || !updateWishlistItem.run(values.title, values.notes, values.startsOn, values.endsOn, values.completedAt, values.timestamp, id).changes) throw invalid('Wishlist item not found.');
+      if (!Number.isSafeInteger(id) || id < 1 || !updateWishlistItem.run(values.title, values.notes, values.category, values.progress, values.startsOn, values.endsOn, values.completedAt, values.droppedAt, values.timestamp, id).changes) throw invalid('Wishlist item not found.');
       return wishlist(getWishlistItem.get(id), values.timestamp.slice(0, 10));
     },
     deleteWishlistItem(id) {
