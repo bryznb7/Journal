@@ -134,18 +134,7 @@ function confirmDelete({ message, confirmText, onConfirm }) {
   cancel.focus();
 }
 
-function wishlistPresetEndDate(timeframe, startsOn) {
-  if (timeframe === 'day') return startsOn;
-  const date = new Date(`${startsOn}T00:00:00Z`);
-  if (timeframe === 'week') date.setUTCDate(date.getUTCDate() + 6);
-  if (timeframe === 'year') {
-    date.setUTCFullYear(date.getUTCFullYear() + 1);
-    date.setUTCDate(date.getUTCDate() - 1);
-  }
-  return date.toISOString().slice(0, 10);
-}
-
-export function openWishlistDialog(item = null, timeframe = 'day') {
+export function openWishlistDialog(item = null) {
   const returnFocus = document.activeElement;
   const dialog = element('dialog', { attributes: { 'aria-labelledby': 'wishlist-dialog-title', 'aria-describedby': 'wishlist-dialog-description' } });
   const form = element('form', { className: 'dialog-form' });
@@ -156,8 +145,6 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
   const title = element('input', { attributes: { id: 'wishlist-title', maxlength: '200', required: '' } });
   const notesLabel = element('label', { text: 'Notes (optional)', attributes: { for: 'wishlist-notes' } });
   const notes = element('textarea', { attributes: { id: 'wishlist-notes', rows: '4' } });
-  const timeframeLabel = element('label', { text: 'Timeframe', attributes: { for: 'wishlist-timeframe' } });
-  const timeframeInput = element('select', { attributes: { id: 'wishlist-timeframe' } });
   const startsLabel = element('label', { text: 'Starts on', attributes: { for: 'wishlist-starts-on' } });
   const startsOn = element('input', { attributes: { id: 'wishlist-starts-on', type: 'date', required: '' } });
   const endsRow = element('div');
@@ -168,28 +155,20 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
   const save = element('button', { text: item ? 'Save changes' : 'Add item', className: 'primary', attributes: { type: 'submit' } });
   const remove = element('button', { text: 'Delete item', className: 'danger', attributes: { type: 'button', hidden: '' } });
   const actions = element('div', { className: 'dialog-actions' });
-  for (const value of ['day', 'week', 'year', 'custom']) timeframeInput.append(element('option', { text: value[0].toUpperCase() + value.slice(1), attributes: { value } }));
   endsRow.append(endsLabel, endsOn);
   actions.append(cancel, save, remove);
-  form.append(heading, description, error, titleLabel, title, notesLabel, notes, timeframeLabel, timeframeInput, startsLabel, startsOn, endsRow, range, actions);
+  form.append(heading, description, error, titleLabel, title, notesLabel, notes, startsLabel, startsOn, endsRow, range, actions);
   dialog.append(form);
   document.body.append(dialog);
   title.value = item?.title ?? '';
   notes.value = item?.notes ?? '';
-  timeframeInput.value = item?.timeframe ?? timeframe;
   startsOn.value = item?.startsOn ?? localDateString();
   endsOn.value = item?.endsOn ?? startsOn.value;
   const updateRange = () => {
-    const preset = timeframeInput.value !== 'custom';
-    const calculatedEnd = startsOn.value && preset ? wishlistPresetEndDate(timeframeInput.value, startsOn.value) : endsOn.value;
-    if (preset && calculatedEnd) endsOn.value = calculatedEnd;
-    endsRow.hidden = preset;
-    endsOn.disabled = preset;
     endsOn.min = startsOn.value;
-    range.textContent = startsOn.value && calculatedEnd ? `Range: ${startsOn.value} to ${calculatedEnd}` : 'Choose a start date.';
+    range.textContent = startsOn.value && endsOn.value ? `Range: ${startsOn.value} to ${endsOn.value}` : 'Choose a start and end date.';
   };
   updateRange();
-  timeframeInput.addEventListener('change', updateRange);
   startsOn.addEventListener('change', updateRange);
   endsOn.addEventListener('change', updateRange);
   cancel.addEventListener('click', () => dialog.close());
@@ -199,7 +178,7 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
     confirmDelete({
       message: `Delete ${item.title}? This cannot be undone.`, confirmText: 'Delete item',
       onConfirm: async () => {
-        try { await api(`/api/wishlist/${item.id}`, { method: 'DELETE' }); await renderWishlist(timeframe); }
+        try { await api(`/api/wishlist/${item.id}`, { method: 'DELETE' }); await renderWishlist(); }
         catch (requestError) { setStatus(requestError.message, 'error'); }
       }
     });
@@ -207,11 +186,11 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     error.textContent = '';
-    const payload = { title: title.value, notes: notes.value, timeframe: timeframeInput.value, startsOn: startsOn.value, endsOn: timeframeInput.value === 'custom' ? endsOn.value : null, completedAt: item?.completedAt ?? null };
+    const payload = { title: title.value, notes: notes.value, startsOn: startsOn.value, endsOn: endsOn.value, completedAt: item?.completedAt ?? null };
     try {
       await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
       dialog.close();
-      await renderWishlist(timeframe);
+      await renderWishlist();
     } catch (requestError) {
       error.textContent = requestError.message;
     }
@@ -224,22 +203,15 @@ export function openWishlistDialog(item = null, timeframe = 'day') {
   title.focus();
 }
 
-export async function renderWishlist(timeframe = 'day') {
+export async function renderWishlist() {
   const heading = element('h2', { text: 'Wishlist', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'Keep the things you hope to do close, without turning them into obligations.', className: 'page-intro' });
-  const tabs = element('div', { className: 'wishlist-tabs', attributes: { role: 'group', 'aria-label': 'Wishlist timeframe' } });
   const add = element('button', { text: 'Add item', className: 'primary', attributes: { type: 'button' } });
   const list = element('div', { className: 'wishlist-list' });
-  for (const value of ['day', 'week', 'year', 'custom']) {
-    const tab = element('button', { text: value[0].toUpperCase() + value.slice(1), attributes: { type: 'button', 'aria-pressed': String(value === timeframe) } });
-    if (value === timeframe) tab.className = 'selected';
-    tab.addEventListener('click', () => renderWishlist(value));
-    tabs.append(tab);
-  }
-  app.replaceChildren(heading, intro, tabs, add, list);
-  add.addEventListener('click', () => openWishlistDialog(null, timeframe));
+  app.replaceChildren(heading, intro, add, list);
+  add.addEventListener('click', () => openWishlistDialog());
   try {
-    const items = await api(`/api/wishlist?${new URLSearchParams({ timeframe })}`);
+    const items = await api('/api/wishlist');
     for (const state of ['active', 'upcoming', 'overdue', 'complete']) {
       const groupItems = items.filter((item) => item.state === state);
       if (!groupItems.length) continue;
@@ -254,26 +226,27 @@ export async function renderWishlist(timeframe = 'day') {
         const edit = element('button', { text: 'Edit', attributes: { type: 'button' } });
         const row = element('li');
         const details = element('div');
-        details.append(element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}`, className: 'wishlist-meta' }));
+        const achieved = item.completedAt ? ` · Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : '';
+        details.append(element('strong', { text: item.title }), element('span', { text: `${state} · ${item.startsOn} to ${item.endsOn}${achieved}`, className: 'wishlist-meta' }));
         row.append(checkControl, details, edit);
         checkbox.addEventListener('change', async () => {
           checkbox.disabled = true;
           try {
-            await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, timeframe: item.timeframe, startsOn: item.startsOn, endsOn: item.timeframe === 'custom' ? item.endsOn : null, completedAt: checkbox.checked ? new Date().toISOString() : null }) });
-            await renderWishlist(timeframe);
+            await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, startsOn: item.startsOn, endsOn: item.endsOn, completedAt: checkbox.checked ? new Date().toISOString() : null }) });
+            await renderWishlist();
           } catch (requestError) {
             checkbox.checked = !checkbox.checked;
             checkbox.disabled = false;
             setStatus(requestError.message, 'error');
           }
         });
-        edit.addEventListener('click', () => openWishlistDialog(item, timeframe));
+        edit.addEventListener('click', () => openWishlistDialog(item));
         groupList.append(row);
       }
       group.append(groupHeading, groupList);
       list.append(group);
     }
-    if (!items.length) list.append(element('p', { text: 'No items in this timeframe yet.' }));
+    if (!items.length) list.append(element('p', { text: 'No wishlist items yet.' }));
   } catch (error) {
     list.replaceChildren(element('p', { text: error.message }));
   }

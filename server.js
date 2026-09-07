@@ -116,15 +116,15 @@ export function createServer({ journal, publicDir }) {
         return noContent(response);
       }
       if (request.method === 'GET' && url.pathname === '/api/wishlist') {
-        return sendJson(response, 200, journal.listWishlistItems({ timeframe: url.searchParams.get('timeframe'), today: localDateString() }));
+        return sendJson(response, 200, journal.listWishlistItems({ today: localDateString() }));
       }
       if (request.method === 'POST' && url.pathname === '/api/wishlist') {
         const body = await readJsonBody(request);
-        return sendJson(response, 201, journal.createWishlistItem({ title: body.title, notes: body.notes ?? '', timeframe: body.timeframe, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
+        return sendJson(response, 201, journal.createWishlistItem({ title: body.title, notes: body.notes ?? '', startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
       }
       if (request.method === 'PUT' && wishlistId) {
         const body = await readJsonBody(request);
-        return sendJson(response, 200, journal.updateWishlistItem(id(wishlistId), { title: body.title, notes: body.notes ?? '', timeframe: body.timeframe, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
+        return sendJson(response, 200, journal.updateWishlistItem(id(wishlistId), { title: body.title, notes: body.notes ?? '', startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, now: new Date() }));
       }
       if (request.method === 'DELETE' && wishlistId) {
         journal.deleteWishlistItem(id(wishlistId));

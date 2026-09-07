@@ -99,8 +99,6 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .thought-editor { display: grid; gap: .4rem; }
 .thought-editor textarea { min-height: 20rem; font-family: var(--reading); font-size: 1.15rem; }
 
-.wishlist-tabs { margin: 1.5rem 0; display: flex; gap: .5rem; flex-wrap: wrap; }
-.wishlist-tabs .selected { color: var(--surface); background: var(--accent); }
 .wishlist-list { margin-top: 1.5rem; }
 .wishlist-group { margin-top: 1.5rem; }
 .wishlist-group h3::after { margin-left: .45rem; color: var(--muted); font-family: var(--ui); font-size: .75rem; font-weight: 700; vertical-align: middle; }
