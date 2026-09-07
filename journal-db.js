@@ -183,8 +183,10 @@ function wishlistInput(input) {
   }
   const title = input.title.trim();
   if (!title || title.length > 200) throw invalid('Invalid wishlist title.');
-  const category = (input.category ?? 'Uncategorized').trim();
-  if (!category || category.length > 50) throw invalid('Invalid wishlist category.');
+  const category = input.category ?? 'Uncategorized';
+  if (typeof category !== 'string') throw invalid('Invalid wishlist category.');
+  const trimmedCategory = category.trim();
+  if (!trimmedCategory || trimmedCategory.length > 50) throw invalid('Invalid wishlist category.');
   const progress = input.progress ?? 0;
   if (!Number.isInteger(progress) || progress < 0 || progress > 100) throw invalid('Invalid wishlist progress.');
   const startsOn = validDate(input.startsOn);
@@ -200,7 +202,7 @@ function wishlistInput(input) {
   if (completedAt !== null && !isCanonicalTimestamp(completedAt)) throw invalid('Invalid completion date.');
   if (droppedAt !== null && !isCanonicalTimestamp(droppedAt)) throw invalid('Invalid drop date.');
   if (completedAt !== null && droppedAt !== null) throw invalid('Invalid wishlist status.');
-  return { title, notes: input.notes, category, progress, startsOn, endsOn, completedAt, droppedAt, timestamp: input.now.toISOString() };
+  return { title, notes: input.notes, category: trimmedCategory, progress, startsOn, endsOn, completedAt, droppedAt, timestamp: input.now.toISOString() };
 }
 
 function wishlist(row, today) {

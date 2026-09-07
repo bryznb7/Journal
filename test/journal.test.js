@@ -94,6 +94,10 @@ test('wishlist validates progress and mutually exclusive terminal states', async
       });
       assert.equal(item.category, 'Work');
       assert.equal(item.progress, 35);
+      assert.throws(() => journal.createWishlistItem({
+        title: 'Bad category', notes: '', category: 42, progress: 0,
+        startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date()
+      }), (error) => error.code === 'invalid_input' && /category/i.test(error.message));
       assert.throws(() => journal.updateWishlistItem(item.id, { ...item, progress: 101, now: new Date() }), /progress/i);
       assert.throws(() => journal.updateWishlistItem(item.id, { ...item, completedAt: '2026-09-07T10:00:00.000Z', droppedAt: '2026-09-07T10:00:00.000Z', now: new Date() }), /status/i);
       assert.equal(wishlistState({ ...item, droppedAt: '2026-09-07T10:00:00.000Z' }, '2026-09-07'), 'dropped');
