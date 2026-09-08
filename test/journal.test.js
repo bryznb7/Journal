@@ -23,6 +23,10 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(app, /AbortController/);
   assert.match(css, /\[data-theme="dark"\]/);
   assert.match(css, /@media \(max-width: 760px\)/);
+  assert.match(css, /#app \{ width: min\(100%, 100rem\);/);
+  assert.match(css, /@media \(max-width: 1100px\)/);
+  assert.match(css, /grid-template-columns: repeat\(100, minmax\(0, 1fr\)\)/);
+  assert.match(css, /--life-week-size: clamp\(4px, .36vw, 6px\)/);
   assert.match(css, /life-weeks-hero/);
 });
 
@@ -562,7 +566,9 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     globalThis.sessionStorage = { getItem: (key) => drafts.get(key) ?? null, setItem: (key, value) => drafts.set(key, value), removeItem: (key) => drafts.delete(key) };
     const requests = [];
     const thought = { id: 7, title: '<b>Literal title</b>', content: 'First line\nSecond line', typeName: 'Work', updatedAt: '2026-09-07T00:00:00.000Z' };
-    const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1 }, birthDate: '2000-02-29' };
+    const mapStart = new Date(`${localDateString()}T00:00:00Z`);
+    mapStart.setUTCDate(mapStart.getUTCDate() - 53 * 7);
+    const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1 }, birthDate: mapStart.toISOString().slice(0, 10) };
     globalThis.fetch = async (url, options = {}) => {
       requests.push({ url, options });
       const result = url.startsWith('/api/dashboard') ? dashboard : url.startsWith('/api/journal/month') ? ['2026-09-07'] : url.startsWith('/api/journal/') ? { content: 'Saved entry' } : url === '/api/thought-types' ? [{ id: 1, name: 'Work' }] : [thought];
@@ -591,9 +597,13 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     assert.ok(requests.some(({ url }) => url === '/api/journal/month/2026-08'));
     await renderDashboard();
     const lifeGrid = app.find((node) => node.className === 'life-weeks-grid');
+    assert.ok(findText('Life in weeks'));
+    assert.ok(findText('Each dot represents one week.'));
     assert.equal(lifeGrid.children.length, 100 * 52);
-    assert.equal(lifeGrid.children[lifeWeeks(dashboard.birthDate)].className, 'life-week');
-    assert.equal(lifeGrid.children[lifeWeeks(dashboard.birthDate) - 1].className, 'life-week is-lived');
+    assert.equal(lifeWeeks(dashboard.birthDate), 53);
+    assert.match(lifeGrid.children[1].className, /is-lived/);
+    assert.equal(lifeGrid.children[2].className, 'life-week');
+    assert.match(lifeGrid.children[1].className, /is-current/);
     assert.ok(app.find((node) => node.className?.includes('dashboard-quick-actions')));
     assert.ok(app.find((node) => node.className === 'journal-month-card'));
     assert.ok(findText('29%'));

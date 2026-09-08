@@ -395,7 +395,7 @@ export async function renderDashboard() {
   const hero = element('section', { className: 'life-weeks-hero', attributes: { 'aria-labelledby': 'dashboard-heading' } });
   const heroCopy = element('div', { className: 'life-weeks-copy' });
   heading.setAttribute('id', 'dashboard-heading');
-  heroCopy.append(heading, element('p', { text: 'Your Daybook at a glance.' }));
+  heroCopy.append(heading, element('p', { text: 'Your day, in context.' }));
   hero.append(heroCopy);
   const layout = element('div', { className: 'dashboard-layout' });
   const summary = element('aside', { className: 'dashboard-summary', attributes: { 'aria-label': 'Writing summary' } });
@@ -423,8 +423,21 @@ export async function renderDashboard() {
     if (!heading.isConnected) return;
     if (dashboard.birthDate) {
       const livedWeeks = lifeWeeks(dashboard.birthDate, today);
+      const details = element('div', { className: 'life-weeks-details' });
+      details.append(
+        element('strong', { text: 'Life in weeks', className: 'life-weeks-title' }),
+        element('span', { text: `${livedWeeks.toLocaleString()} of 5,200 weeks`, className: 'life-weeks-count' }),
+        element('span', { text: 'Each dot represents one week.', className: 'life-weeks-legend' }),
+        element('span', { text: 'Mint marks weeks lived. Gold marks this week.', className: 'life-weeks-legend' })
+      );
+      heroCopy.append(details);
       const grid = element('div', { className: 'life-weeks-grid', attributes: { role: 'img', 'aria-label': `${livedWeeks} weeks lived` } });
-      for (let week = 0; week < 100 * 52; week += 1) grid.append(element('span', { className: `life-week${week < livedWeeks ? ' is-lived' : ''}`, attributes: { 'aria-hidden': 'true' } }));
+      for (let week = 0; week < 52; week += 1) {
+        for (let year = 0; year < 100; year += 1) {
+          const index = year * 52 + week;
+          grid.append(element('span', { className: `life-week${index < livedWeeks ? ' is-lived' : ''}${index === livedWeeks - 1 ? ' is-current' : ''}${year && year % 10 === 0 ? ' is-decade' : ''}`, attributes: { 'aria-hidden': 'true' } }));
+        }
+      }
       hero.append(grid);
     } else {
       heroCopy.append(element('a', { text: 'Add your birth date to see your life in weeks.', className: 'journal-view-link', attributes: { href: '#/settings' } }));
