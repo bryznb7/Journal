@@ -238,11 +238,14 @@ dialog h2 { font-size: 2rem; }
 .current-date { margin: 0; color: var(--text); font-family: var(--reading); font-size: 1rem; font-weight: 650; }
 
 #app { width: 100%; margin: 0 auto 3rem; padding: clamp(1.45rem, 3vw, 3.5rem); }
-.journal-hero { position: relative; min-height: 10.75rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 2rem; padding: 2rem 2.7rem; overflow: hidden; color: #102a25; background: #e6eee9 url('/journal-mountains.svg') center/cover no-repeat; border-radius: 1rem; }
-.journal-hero-copy { position: relative; z-index: 1; }
-.journal-hero h2 { margin: 0 0 .35rem; color: #0b2924; font-size: clamp(2.4rem, 4vw, 3.2rem); font-weight: 600; }
-.journal-hero p { margin: 0; font-size: 1.1rem; }
-.journal-hero, .dashboard-layout { max-width: 100rem; }
+.life-weeks-hero { max-width: 100rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.5rem 2rem; background: color-mix(in srgb, var(--surface) 96%, transparent); border: 1px solid color-mix(in srgb, var(--border) 75%, transparent); border-radius: 1rem; box-shadow: 0 .5rem 1.5rem var(--shadow); }
+.life-weeks-copy { max-width: 22rem; }
+.life-weeks-copy h2 { margin: 0 0 .35rem; font-size: clamp(2rem, 3vw, 2.8rem); font-weight: 600; }
+.life-weeks-copy p { margin: 0; color: var(--text-muted); }
+.life-weeks-grid { display: grid; grid-template-columns: repeat(52, 4px); grid-auto-rows: 4px; gap: 1px; flex: 0 0 auto; }
+.life-week { border-radius: 50%; background: var(--surface-subtle); }
+.life-week.is-lived { background: var(--accent); }
+.dashboard-layout { max-width: 100rem; }
 .journal-layout { margin-top: 1rem; display: grid; grid-template-columns: 18.75rem minmax(0, 1fr); align-items: start; gap: 1rem; }
 .journal-page-heading { margin-bottom: .2rem; font-size: clamp(1.8rem, 2.5vw, 2.35rem); }
 .journal-page-heading:focus { outline: 0; }
@@ -330,7 +333,8 @@ dialog h2 { font-size: 2rem; }
   .journal-calendar-card, .journal-streak-card, .journal-month-card, .writing-surface, .thought-editor { padding: .75rem; }
   .calendar-day { min-width: 0; }
   .journal-editor-card textarea { min-height: 18rem; }
-  .journal-hero { min-height: 15rem; padding: 1.5rem; flex-direction: column; }
+  .life-weeks-hero { align-items: flex-start; flex-direction: column; padding: 1.25rem; }
+  .life-weeks-grid { grid-template-columns: repeat(52, 3px); grid-auto-rows: 3px; }
   .journal-editor-toolbar { flex-wrap: wrap; }
   .dashboard-main { grid-template-columns: minmax(0, 1fr); }
   .topbar-theme { display: none; }

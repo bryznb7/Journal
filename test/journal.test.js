@@ -7,7 +7,7 @@ import Database from 'better-sqlite3';
 import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createServer } from '../server.js';
-import { applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, localDateString, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+import { applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, setupGlobalSearch, thoughtLabel } from '../public/app.js';
 
 test('shared shell includes accessible sidebar search and theme hooks', async () => {
   const html = await readFile(path.join(process.cwd(), 'public/index.html'), 'utf8');
@@ -23,7 +23,7 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(app, /AbortController/);
   assert.match(css, /\[data-theme="dark"\]/);
   assert.match(css, /@media \(max-width: 760px\)/);
-  assert.match(css, /journal-hero/);
+  assert.match(css, /life-weeks-hero/);
 });
 
 test('settings UI includes appearance modes and fixed accents', async () => {
@@ -74,7 +74,7 @@ test('settings UI preserves pending choices and rolls back to the last successfu
     pending[1].reject(new Error('Latest save failed.'));
     await new Promise(setImmediate);
     assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'green' });
-    assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'green' });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'green', birthDate: null });
     assert.equal(option('dark').checked, true);
     assert.equal(option('green').checked, true);
     assert.equal(option('gold').checked, false);
@@ -89,7 +89,7 @@ test('settings UI preserves pending choices and rolls back to the last successfu
     pending[3].resolve();
     await new Promise(setImmediate);
     assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
-    assert.deepEqual(journal.getSettings(), { appearanceMode: 'light', accentColor: 'blue' });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'light', accentColor: 'blue', birthDate: null });
   } finally {
     journal.close();
     for (const [key, value] of Object.entries(previous)) {
@@ -223,21 +223,22 @@ test('wishlist state is derived in priority order', () => {
   assert.equal(wishlistState({ startsOn: '2026-08-30', endsOn: '2026-09-01', completedAt: '2026-09-01T10:00:00Z' }, '2026-09-02'), 'complete');
 });
 
-test('appearance settings validate and persist after reopen', async () => {
+test('settings validate and persist birth dates after reopen', async () => {
   await withTempDir(async (dir) => {
     const filePath = path.join(dir, 'journal.db');
     let journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
-    assert.deepEqual(journal.getSettings(), { appearanceMode: 'system', accentColor: 'green' });
-    assert.deepEqual(journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum' }), { appearanceMode: 'dark', accentColor: 'plum' });
+    assert.deepEqual(journal.getSettings(), { appearanceMode: 'system', accentColor: 'green', birthDate: null });
+    assert.deepEqual(journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' }), { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' });
     assert.throws(() => journal.updateSettings({ appearanceMode: 'night', accentColor: 'plum' }), /appearance/i);
+    assert.throws(() => journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum', birthDate: '3000-01-01' }), /birth date/i);
     journal.close();
     journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
-    try { assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'plum' }); }
+    try { assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' }); }
     finally { journal.close(); }
   });
 });
 
-test('version 1 backup restores with version 2 defaults', async () => {
+test('version 1 backup restores with current defaults', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
     try {
@@ -249,8 +250,8 @@ test('version 1 backup restores with version 2 defaults', async () => {
       journal.updateSettings({ appearanceMode: 'dark', accentColor: 'gold' });
       assert.deepEqual(await journal.restoreBackup(legacy), { dailyEntries: 0, thoughtTypes: 0, thoughts: 0, wishlistItems: 2 });
       const exported = journal.exportBackup(new Date('2026-09-07T01:00:00.000Z'));
-      assert.equal(exported.schemaVersion, 2);
-      assert.deepEqual(exported.settings, { appearanceMode: 'system', accentColor: 'green' });
+      assert.equal(exported.schemaVersion, 3);
+      assert.deepEqual(exported.settings, { appearanceMode: 'system', accentColor: 'green', birthDate: null });
       assert.deepEqual(exported.wishlistItems, [
         { ...legacy.wishlistItems[0], timeframe: 'custom', category: 'Uncategorized', progress: 0, droppedAt: null },
         { ...legacy.wishlistItems[1], timeframe: 'custom', category: 'Uncategorized', progress: 100, droppedAt: null }
@@ -259,7 +260,7 @@ test('version 1 backup restores with version 2 defaults', async () => {
   });
 });
 
-test('version 1 database migrates wishlist data to version 2 without loss', async () => {
+test('version 1 database migrates wishlist data to version 3 without loss', async () => {
   await withTempDir(async (dir) => {
     const filePath = path.join(dir, 'journal.db');
     const legacy = new Database(filePath);
@@ -274,7 +275,7 @@ test('version 1 database migrates wishlist data to version 2 without loss', asyn
     legacy.close();
     const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
     try {
-      assert.equal(journal.schemaVersion(), 2);
+      assert.equal(journal.schemaVersion(), 3);
       assert.deepEqual(journal.getWishlistItem(7, '2026-09-07'), {
         id: 7, title: 'Keep me', notes: 'Existing notes', category: 'Uncategorized', progress: 0,
         startsOn: '2026-09-01', endsOn: '2026-10-01', completedAt: null, droppedAt: null,
@@ -431,8 +432,6 @@ test('foundation creates a database and serves health plus the app shell', async
         const page = await fetch(origin);
         assert.equal(page.status, 200);
         assert.match(await page.text(), /Daybook/);
-        const mountains = await fetch(`${origin}/journal-mountains.svg`);
-        assert.equal(mountains.headers.get('content-type'), 'image/svg+xml');
         const blocked = await fetch(`${origin}/..%2Fpackage.json`);
         assert.equal(blocked.status, 404);
         assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
@@ -563,7 +562,7 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     globalThis.sessionStorage = { getItem: (key) => drafts.get(key) ?? null, setItem: (key, value) => drafts.set(key, value), removeItem: (key) => drafts.delete(key) };
     const requests = [];
     const thought = { id: 7, title: '<b>Literal title</b>', content: 'First line\nSecond line', typeName: 'Work', updatedAt: '2026-09-07T00:00:00.000Z' };
-    const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1, averageProgress: 50 } };
+    const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1 }, birthDate: '2000-02-29' };
     globalThis.fetch = async (url, options = {}) => {
       requests.push({ url, options });
       const result = url.startsWith('/api/dashboard') ? dashboard : url.startsWith('/api/journal/month') ? ['2026-09-07'] : url.startsWith('/api/journal/') ? { content: 'Saved entry' } : url === '/api/thought-types' ? [{ id: 1, name: 'Work' }] : [thought];
@@ -591,6 +590,10 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     await app.querySelector('#journal-month').emit('change');
     assert.ok(requests.some(({ url }) => url === '/api/journal/month/2026-08'));
     await renderDashboard();
+    const lifeGrid = app.find((node) => node.className === 'life-weeks-grid');
+    assert.equal(lifeGrid.children.length, 100 * 52);
+    assert.equal(lifeGrid.children[lifeWeeks(dashboard.birthDate)].className, 'life-week');
+    assert.equal(lifeGrid.children[lifeWeeks(dashboard.birthDate) - 1].className, 'life-week is-lived');
     assert.ok(app.find((node) => node.className?.includes('dashboard-quick-actions')));
     assert.ok(app.find((node) => node.className === 'journal-month-card'));
     assert.ok(findText('29%'));
@@ -634,6 +637,11 @@ test('calendar month model includes every dated day with its weekday', () => {
   assert.deepEqual(days[0], { date: '2024-02-01', day: 1, weekday: 4 });
   assert.deepEqual(days.at(-1), { date: '2024-02-29', day: 29, weekday: 4 });
   assert.throws(() => calendarMonthDays('2026-13'), /month/i);
+});
+
+test('life weeks counts leap days as elapsed time', () => {
+  assert.equal(lifeWeeks('2024-02-29', '2024-03-07'), 1);
+  assert.equal(lifeWeeks('2024-02-29', '2024-03-14'), 2);
 });
 
 test('thought labels ignore whitespace-only titles', () => {
@@ -685,7 +693,8 @@ test('dashboard derives monthly writing and wishlist summaries', async () => {
       const result = journal.getDashboard({ month: '2026-09', today: '2026-09-07' });
       assert.deepEqual(result.month, { daysWritten: 2, wordsWritten: 3, elapsedDays: 7, completionPercent: 29 });
       assert.equal(result.recentThoughts[0].title, 'Recent');
-      assert.deepEqual(result.wishlist, { active: 3, completed: 1, dropped: 1, averageProgress: 50 });
+      assert.deepEqual(result.wishlist, { active: 3, completed: 1, dropped: 1 });
+      assert.equal(result.birthDate, null);
     } finally { journal.close(); }
   });
 });
@@ -756,10 +765,10 @@ test('redesign HTTP routes expose settings dashboard search and wishlist fields'
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
     try {
       await withServer(journal, async (origin) => {
-        assert.deepEqual(await fetch(`${origin}/api/settings`).then((response) => response.json()), { appearanceMode: 'system', accentColor: 'green' });
+        assert.deepEqual(await fetch(`${origin}/api/settings`).then((response) => response.json()), { appearanceMode: 'system', accentColor: 'green', birthDate: null });
         const settings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'dark', accentColor: 'blue' }) });
         assert.equal(settings.status, 200);
-        assert.deepEqual(await settings.json(), { appearanceMode: 'dark', accentColor: 'blue' });
+        assert.deepEqual(await settings.json(), { appearanceMode: 'dark', accentColor: 'blue', birthDate: null });
         const wishlist = await fetch(`${origin}/api/wishlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Goal', notes: '', category: 'Work', progress: 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null }) });
         assert.equal((await wishlist.json()).progress, 25);
         assert.equal((await fetch(`${origin}/api/dashboard?month=2026-09`)).status, 200);
@@ -1017,7 +1026,7 @@ test('backup round-trips all stored data and leaves data intact when validation 
       source.createWishlistItem({ title: 'Ship', notes: 'Safely', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
 
       const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
-      assert.equal(backup.schemaVersion, 2);
+      assert.equal(backup.schemaVersion, 3);
       assert.equal(backup.exportedAt, '2026-09-02T12:00:00.000Z');
       assert.equal(backup.dailyEntries.length, 1);
       assert.equal(backup.thoughtTypes.length, 1);
@@ -1052,7 +1061,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         assert.equal(download.headers.get('content-disposition'), `attachment; filename="daybook-${localDateString()}.json"`);
         const downloadText = await download.text();
         assert.match(downloadText, /^\{\n  "schemaVersion"/);
-        assert.equal(JSON.parse(downloadText).schemaVersion, 2);
+        assert.equal(JSON.parse(downloadText).schemaVersion, 3);
 
         const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
         assert.equal(restored.status, 200);
@@ -1060,7 +1069,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
         assert.equal(journal.getDailyEntry('2026-09-03').content, '');
 
         const beforeInvalid = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
-        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 3 }) });
+        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 4 }) });
         assert.equal(invalid.status, 400);
         assert.equal((await invalid.json()).error.code, 'invalid_backup');
         assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), beforeInvalid);

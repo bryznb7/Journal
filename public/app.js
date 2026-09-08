@@ -88,6 +88,11 @@ export function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+export function lifeWeeks(birthDate, today = localDateString()) {
+  const elapsed = new Date(`${today}T00:00:00Z`) - new Date(`${birthDate}T00:00:00Z`);
+  return Math.min(100 * 52, Math.max(0, Math.floor(elapsed / (7 * 24 * 60 * 60 * 1000))));
+}
+
 function shiftDate(date, days) {
   const next = new Date(`${date}T00:00:00`);
   next.setDate(next.getDate() + days);
@@ -387,8 +392,8 @@ export async function renderDashboard() {
   const today = localDateString();
   const month = today.slice(0, 7);
   const heading = element('h2', { text: 'Dashboard', attributes: { tabindex: '-1' } });
-  const hero = element('section', { className: 'journal-hero', attributes: { 'aria-labelledby': 'dashboard-heading' } });
-  const heroCopy = element('div', { className: 'journal-hero-copy' });
+  const hero = element('section', { className: 'life-weeks-hero', attributes: { 'aria-labelledby': 'dashboard-heading' } });
+  const heroCopy = element('div', { className: 'life-weeks-copy' });
   heading.setAttribute('id', 'dashboard-heading');
   heroCopy.append(heading, element('p', { text: 'Your Daybook at a glance.' }));
   hero.append(heroCopy);
@@ -416,6 +421,14 @@ export async function renderDashboard() {
   try {
     const dashboard = await api(`/api/dashboard?month=${month}`);
     if (!heading.isConnected) return;
+    if (dashboard.birthDate) {
+      const livedWeeks = lifeWeeks(dashboard.birthDate, today);
+      const grid = element('div', { className: 'life-weeks-grid', attributes: { role: 'img', 'aria-label': `${livedWeeks} weeks lived` } });
+      for (let week = 0; week < 100 * 52; week += 1) grid.append(element('span', { className: `life-week${week < livedWeeks ? ' is-lived' : ''}`, attributes: { 'aria-hidden': 'true' } }));
+      hero.append(grid);
+    } else {
+      heroCopy.append(element('a', { text: 'Add your birth date to see your life in weeks.', className: 'journal-view-link', attributes: { href: '#/settings' } }));
+    }
     streak.textContent = dashboard.streak.count ? `${dashboard.streak.count} days` : 'Start today';
     streakCopy.textContent = dashboard.streak.count ? 'Keep the momentum going!' : 'Your next entry starts the rhythm.';
     const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -659,7 +672,7 @@ export async function renderThoughtEditor(id = 'new') {
 
 export async function renderSettings() {
   const heading = element('h2', { text: 'Settings', attributes: { tabindex: '-1' } });
-  const intro = element('p', { text: 'Keep your categories useful and your writing safely backed up.', className: 'page-intro' });
+  const intro = element('p', { text: 'Set up your writing space and keep it safely backed up.', className: 'page-intro' });
   const backupSection = element('section', { className: 'settings-card' });
   const backupHeading = element('h3', { text: 'Backup and restore' });
   const download = element('a', { text: 'Export backup', className: 'button-link', attributes: { href: '/api/backup' } });
@@ -675,17 +688,22 @@ export async function renderSettings() {
   const list = element('ul', { className: 'type-list' });
   const typesSection = element('section', { className: 'settings-card' });
   const appearanceSection = element('section', { className: 'settings-card' });
+  const lifeSection = element('section', { className: 'settings-card' });
+  const birthDateLabel = element('label', { text: 'Birth date', attributes: { for: 'birth-date' } });
+  const birthDate = element('input', { attributes: { id: 'birth-date', type: 'date', max: localDateString(), required: '' } });
+  const birthDateForm = element('form', { className: 'type-form' });
   const modeOptions = element('div', { className: 'settings-options' });
   const accentOptions = element('div', { className: 'accent-options' });
   const modeFieldset = element('fieldset', { className: 'settings-control-group' });
   const accentFieldset = element('fieldset', { className: 'settings-control-group' });
   const controls = { appearanceMode: new Map(), accentColor: new Map() };
-  let settings = { appearanceMode: 'system', accentColor: 'green' };
+  let settings = { appearanceMode: 'system', accentColor: 'green', birthDate: null };
   let confirmedSettings = settings;
   let settingsSave = Promise.resolve();
   const syncSettings = (next) => {
     for (const [value, input] of controls.appearanceMode) input.checked = value === next.appearanceMode;
     for (const [value, input] of controls.accentColor) input.checked = value === next.accentColor;
+    birthDate.value = next.birthDate ?? '';
   };
   const saveSetting = (key, value) => {
     const next = { ...settings, [key]: value };
@@ -729,13 +747,19 @@ export async function renderSettings() {
   modeFieldset.append(modeOptions);
   accentFieldset.append(accentOptions);
   appearanceSection.append(element('h3', { text: 'Appearance' }), element('p', { text: 'Choose the look that feels easiest to write in.' }), modeFieldset, accentFieldset);
-  app.replaceChildren(heading, intro, appearanceSection, backupSection, typesSection);
+  birthDateForm.append(birthDateLabel, birthDate, element('button', { text: 'Save birth date', className: 'primary', attributes: { type: 'submit' } }));
+  lifeSection.append(element('h3', { text: 'Life in weeks' }), element('p', { text: 'Your dashboard fills one dot for every seven days since you were born.' }), birthDateForm);
+  app.replaceChildren(heading, intro, appearanceSection, lifeSection, backupSection, typesSection);
   try {
     settings = await api('/api/settings');
     confirmedSettings = settings;
     applySettings(settings);
     syncSettings(settings);
   } catch (error) { setStatus(error.message, 'error'); }
+  birthDateForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveSetting('birthDate', birthDate.value);
+  });
   let selectedBackup;
   restoreFile.addEventListener('change', async () => {
     selectedBackup = undefined;

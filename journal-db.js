@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { rm } from 'node:fs/promises';
 
 const maxTextLength = 2 * 1024 * 1024;
-const defaultSettings = { appearanceMode: 'system', accentColor: 'green' };
+const defaultSettings = { appearanceMode: 'system', accentColor: 'green', birthDate: null };
 const appearanceModes = new Set(['light', 'dark', 'system']);
 const accentColors = new Set(['green', 'blue', 'plum', 'terracotta', 'gold']);
 
@@ -52,10 +52,10 @@ function backupId(value) {
 function validateBackup(backup) {
   const arrays = ['dailyEntries', 'thoughtTypes', 'thoughts', 'wishlistItems'];
   const legacy = backup?.schemaVersion === 1;
-  if (!exactKeys(backup, legacy ? ['schemaVersion', 'exportedAt', ...arrays] : ['schemaVersion', 'exportedAt', 'settings', ...arrays]) || ![1, 2].includes(backup.schemaVersion)) throw backupInvalid('Unsupported backup schema.');
+  if (!exactKeys(backup, legacy ? ['schemaVersion', 'exportedAt', ...arrays] : ['schemaVersion', 'exportedAt', 'settings', ...arrays]) || ![1, 2, 3].includes(backup.schemaVersion)) throw backupInvalid('Unsupported backup schema.');
   backupTimestamp(backup.exportedAt);
   if (arrays.some((key) => !Array.isArray(backup[key]))) throw backupInvalid('Backup contains invalid data arrays.');
-  const settings = legacy ? defaultSettings : backupSettings(backup.settings);
+  const settings = legacy ? defaultSettings : backupSettings(backup.settings, backup.schemaVersion);
 
   const dates = new Set();
   const dailyEntries = backup.dailyEntries.map((item) => {
@@ -111,15 +111,26 @@ function validateBackup(backup) {
   return { dailyEntries, thoughtTypes, thoughts, wishlistItems, settings };
 }
 
-function backupSettings(settings) {
-  if (!exactKeys(settings, ['appearanceMode', 'accentColor']) || !appearanceModes.has(settings.appearanceMode) || !accentColors.has(settings.accentColor)) throw backupInvalid('Backup contains invalid settings.');
-  return settings;
+function birthDateInput(value, fail = invalid) {
+  if (value === null) return null;
+  try { validDate(value); } catch { throw fail('Invalid birth date.'); }
+  const today = new Date();
+  if (value > `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`) throw fail('Birth date cannot be in the future.');
+  return value;
 }
 
-function settingsInput(settings) {
-  if (!exactKeys(settings, ['appearanceMode', 'accentColor']) || !appearanceModes.has(settings.appearanceMode)) throw invalid('Invalid appearance mode.');
+function backupSettings(settings, version) {
+  const hasBirthDate = version === 3;
+  if (!exactKeys(settings, hasBirthDate ? ['appearanceMode', 'accentColor', 'birthDate'] : ['appearanceMode', 'accentColor']) || !appearanceModes.has(settings.appearanceMode) || !accentColors.has(settings.accentColor)) throw backupInvalid('Backup contains invalid settings.');
+  return { ...settings, birthDate: hasBirthDate ? birthDateInput(settings.birthDate, backupInvalid) : null };
+}
+
+function settingsInput(settings, savedBirthDate) {
+  const hasBirthDate = exactKeys(settings, ['appearanceMode', 'accentColor', 'birthDate']);
+  if (!hasBirthDate && !exactKeys(settings, ['appearanceMode', 'accentColor'])) throw invalid('Invalid settings.');
+  if (!appearanceModes.has(settings.appearanceMode)) throw invalid('Invalid appearance mode.');
   if (!accentColors.has(settings.accentColor)) throw invalid('Invalid accent color.');
-  return settings;
+  return { ...settings, birthDate: hasBirthDate ? birthDateInput(settings.birthDate) : savedBirthDate };
 }
 
 function validDate(value) {
@@ -253,7 +264,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
   const sqlite = new Database(filePath);
   sqlite.pragma('foreign_keys = ON');
   const version = sqlite.pragma('user_version', { simple: true });
-  if (version > 2) throw new Error('Unsupported database schema version.');
+  if (version > 3) throw new Error('Unsupported database schema version.');
   const hasTables = sqlite.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' LIMIT 1").get();
   const createVersion1Schema = () => sqlite.exec(`
     CREATE TABLE IF NOT EXISTS daily_entries (
@@ -287,19 +298,19 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       updated_at TEXT NOT NULL
     );
   `);
-  const createVersion2Schema = () => sqlite.exec(`
+  const createVersion3Schema = () => sqlite.exec(`
     CREATE TABLE daily_entries (date TEXT PRIMARY KEY, content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE thought_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK(length(trim(name)) BETWEEN 1 AND 50));
     CREATE TABLE thoughts (id INTEGER PRIMARY KEY, type_id INTEGER REFERENCES thought_types(id) ON DELETE SET NULL, title TEXT CHECK(title IS NULL OR length(title) <= 200), content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE INDEX thoughts_type_updated ON thoughts(type_id, updated_at DESC);
     CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 200), notes TEXT NOT NULL DEFAULT '', timeframe TEXT NOT NULL CHECK(timeframe IN ('day', 'week', 'year', 'custom')), starts_on TEXT NOT NULL, ends_on TEXT NOT NULL CHECK(ends_on >= starts_on), completed_at TEXT, category TEXT NOT NULL DEFAULT 'Uncategorized', progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100), dropped_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
-    CREATE TABLE app_settings (id INTEGER PRIMARY KEY CHECK(id = 1), appearance_mode TEXT NOT NULL CHECK(appearance_mode IN ('light', 'dark', 'system')), accent_color TEXT NOT NULL CHECK(accent_color IN ('green', 'blue', 'plum', 'terracotta', 'gold')));
-    INSERT INTO app_settings (id, appearance_mode, accent_color) VALUES (1, 'system', 'green');
+    CREATE TABLE app_settings (id INTEGER PRIMARY KEY CHECK(id = 1), appearance_mode TEXT NOT NULL CHECK(appearance_mode IN ('light', 'dark', 'system')), accent_color TEXT NOT NULL CHECK(accent_color IN ('green', 'blue', 'plum', 'terracotta', 'gold')), birth_date TEXT);
+    INSERT INTO app_settings (id, appearance_mode, accent_color, birth_date) VALUES (1, 'system', 'green', NULL);
   `);
   sqlite.transaction(() => {
     if (version === 0 && !hasTables) {
-      createVersion2Schema();
-      sqlite.pragma('user_version = 2');
+      createVersion3Schema();
+      sqlite.pragma('user_version = 3');
       return;
     }
     if (version === 0) {
@@ -318,6 +329,10 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       );
       INSERT INTO app_settings (id, appearance_mode, accent_color) VALUES (1, 'system', 'green');
       PRAGMA user_version = 2;
+    `);
+    if (version <= 2) sqlite.exec(`
+      ALTER TABLE app_settings ADD COLUMN birth_date TEXT;
+      PRAGMA user_version = 3;
     `);
   })();
   const getEntry = sqlite.prepare('SELECT date, content, created_at, updated_at FROM daily_entries WHERE date = ?');
@@ -380,8 +395,8 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     WHERE lower(title) LIKE ? ESCAPE '\\' OR lower(notes) LIKE ? ESCAPE '\\' OR lower(category) LIKE ? ESCAPE '\\'
     ORDER BY updated_at DESC, id DESC LIMIT 10
   `);
-  const getSettings = sqlite.prepare('SELECT appearance_mode AS appearanceMode, accent_color AS accentColor FROM app_settings WHERE id = 1');
-  const updateSettings = sqlite.prepare('UPDATE app_settings SET appearance_mode = ?, accent_color = ? WHERE id = 1');
+  const getSettings = sqlite.prepare('SELECT appearance_mode AS appearanceMode, accent_color AS accentColor, birth_date AS birthDate FROM app_settings WHERE id = 1');
+  const updateSettings = sqlite.prepare('UPDATE app_settings SET appearance_mode = ?, accent_color = ?, birth_date = ? WHERE id = 1');
   const backupDailyEntries = sqlite.prepare('SELECT date, content, created_at AS createdAt, updated_at AS updatedAt FROM daily_entries ORDER BY date');
   const backupThoughtTypes = sqlite.prepare('SELECT id, name FROM thought_types ORDER BY id');
   const backupThoughts = sqlite.prepare('SELECT id, type_id AS typeId, title, content, created_at AS createdAt, updated_at AS updatedAt FROM thoughts ORDER BY id');
@@ -403,18 +418,18 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     for (const item of backup.thoughtTypes) restoreThoughtType.run(item.id, item.name);
     for (const item of backup.thoughts) restoreThought.run(item.id, item.typeId, item.title, item.content, item.createdAt, item.updatedAt);
     for (const item of backup.wishlistItems) restoreWishlistItem.run(item.id, item.title, item.notes, item.timeframe, item.category, item.progress, item.startsOn, item.endsOn, item.completedAt, item.droppedAt, item.createdAt, item.updatedAt);
-    updateSettings.run(backup.settings.appearanceMode, backup.settings.accentColor);
+    updateSettings.run(backup.settings.appearanceMode, backup.settings.accentColor, backup.settings.birthDate);
   });
 
   return {
     beforeRestorePath,
-    schemaVersion: () => 2,
+    schemaVersion: () => 3,
     getSettings() {
       return getSettings.get();
     },
     updateSettings(settings) {
-      const values = settingsInput(settings);
-      updateSettings.run(values.appearanceMode, values.accentColor);
+      const values = settingsInput(settings, getSettings.get().birthDate);
+      updateSettings.run(values.appearanceMode, values.accentColor, values.birthDate);
       return getSettings.get();
     },
     getDailyEntry(date) {
@@ -463,19 +478,19 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
       const daysWritten = entries.length;
       const elapsedDaysWritten = entries.filter(({ date }) => date <= today).length;
       const wordsWritten = entries.reduce((total, { content }) => total + content.trim().split(/\s+/u).length, 0);
-      const summary = { active: 0, completed: 0, dropped: 0, averageProgress: 0 };
+      const summary = { active: 0, completed: 0, dropped: 0 };
       const items = dashboardWishlist.all().map((row) => wishlist(row, today));
       for (const item of items) {
         if (['active', 'upcoming', 'overdue'].includes(item.state)) summary.active += 1;
         if (item.state === 'complete') summary.completed += 1;
         if (item.state === 'dropped') summary.dropped += 1;
       }
-      if (items.length) summary.averageProgress = Math.round(items.reduce((total, item) => total + item.progress, 0) / items.length);
       return {
         month: { daysWritten, wordsWritten, elapsedDays, completionPercent: elapsedDays ? Math.round(elapsedDaysWritten / elapsedDays * 100) : 0 },
         streak: this.getStreak(today),
         recentThoughts: recentThoughts.all().map(thought),
-        wishlist: summary
+        wishlist: summary,
+        birthDate: getSettings.get().birthDate
       };
     },
     listThoughtTypes() {
@@ -566,7 +581,7 @@ export function openJournalDb({ filePath, beforeRestorePath }) {
     exportBackup(now) {
       if (!(now instanceof Date) || Number.isNaN(now.valueOf())) throw invalid('Invalid export date.');
       return {
-        schemaVersion: 2,
+        schemaVersion: 3,
         exportedAt: now.toISOString(),
         settings: getSettings.get(),
         dailyEntries: backupDailyEntries.all(),
