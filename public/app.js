@@ -471,8 +471,8 @@ export async function renderDashboard() {
 
 export async function renderJournal(date) {
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
-  const heading = element('h2', { text: 'Journal', attributes: { tabindex: '-1' } });
-  const intro = element('p', { text: 'A quiet place for whatever today holds.' });
+  const heading = element('h2', { text: 'Journal', className: 'journal-page-heading', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'A quiet place for whatever today holds.', className: 'page-intro journal-page-intro' });
   const layout = element('div', { className: 'journal-layout' });
   const dateRail = element('aside', { className: 'journal-left-rail', attributes: { 'aria-label': 'Journal calendar' } });
   const calendarCard = element('section', { className: 'journal-calendar-card' });

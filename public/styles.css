@@ -244,10 +244,14 @@ dialog h2 { font-size: 2rem; }
 .journal-hero-copy { position: relative; z-index: 1; }
 .journal-hero h2 { margin: 0 0 .35rem; color: #0b2924; font-size: clamp(2.4rem, 4vw, 3.2rem); font-weight: 600; }
 .journal-hero p { margin: 0; font-size: 1.1rem; }
-.journal-layout { margin-top: 1rem; grid-template-columns: 18.75rem minmax(0, 1fr); gap: 1rem; }
-.dashboard-layout { margin-top: 1rem; display: grid; grid-template-columns: 18.75rem minmax(0, 1fr) 20.75rem; align-items: start; gap: 1rem; }
+.journal-hero, .dashboard-layout { max-width: 100rem; }
+.journal-layout { margin-top: 1rem; display: grid; grid-template-columns: 18.75rem minmax(0, 1fr); align-items: start; gap: 1rem; }
+.journal-page-heading { margin-bottom: .2rem; font-size: clamp(1.8rem, 2.5vw, 2.35rem); }
+.journal-page-heading:focus { outline: 0; }
+.journal-page-intro { margin-bottom: 1.5rem; }
+.dashboard-layout { margin-top: 1rem; display: grid; grid-template-columns: 15rem minmax(28rem, 1fr) 19rem; align-items: start; gap: 1rem; }
 .journal-left-rail, .dashboard-summary, .dashboard-main { display: grid; gap: 1rem; min-width: 0; }
-.dashboard-main { grid-template-columns: minmax(0, 1fr) minmax(16rem, .7fr); }
+.dashboard-main { grid-template-columns: minmax(0, 1fr); }
 .journal-calendar-card, .journal-streak-card, .journal-month-card, .journal-editor-card, .dashboard-card { min-width: 0; padding: 1rem; background: color-mix(in srgb, var(--surface) 96%, transparent); border: 1px solid color-mix(in srgb, var(--border) 75%, transparent); border-radius: .9rem; box-shadow: 0 .5rem 1.5rem var(--shadow); }
 .journal-calendar-header, .journal-editor-header, .journal-editor-controls, .journal-calendar-controls { display: flex; align-items: center; }
 .journal-calendar-header { justify-content: space-between; margin-bottom: .4rem; }
@@ -307,7 +311,7 @@ dialog h2 { font-size: 2rem; }
 .journal-progress-dropped::before { opacity: .3; }
 
 @media (max-width: 1399px) {
-  .dashboard-layout { grid-template-columns: 18.75rem minmax(0, 1fr); }
+  .dashboard-layout { grid-template-columns: 15rem minmax(0, 1fr); }
   .dashboard-layout > .wishlist-progress { grid-column: 1 / -1; }
 }
 @media (max-width: 960px) {

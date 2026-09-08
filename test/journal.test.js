@@ -572,6 +572,7 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     const { renderDashboard, renderJournal, renderThoughtList } = await import('../public/app.js?wishlist-ui-test');
     await renderJournal('2026-09-07');
     assert.deepEqual(requests.slice(0, 2).map(({ url }) => url).sort(), ['/api/journal/2026-09-07', '/api/journal/month/2026-09']);
+    assert.ok(app.find((node) => node.className === 'journal-page-heading'));
     assert.ok(app.find((node) => node.className === 'journal-calendar-card'));
     assert.ok(app.find((node) => node.className?.includes('journal-editor-toolbar')));
     assert.equal(app.find((node) => node.className?.includes('dashboard-quick-actions')), undefined);
