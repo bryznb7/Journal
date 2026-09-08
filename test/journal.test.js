@@ -16,10 +16,13 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(html, /class="app-sidebar"/);
   assert.match(html, /id="global-search"/);
   assert.match(html, /aria-label="Primary navigation"/);
+  assert.match(html, /class="topbar-greeting"/);
+  assert.match(html, /class="nav-icon"/);
   assert.match(app, /function applySettings/);
   assert.match(app, /AbortController/);
   assert.match(css, /\[data-theme="dark"\]/);
   assert.match(css, /@media \(max-width: 760px\)/);
+  assert.match(css, /journal-hero/);
 });
 
 test('settings UI includes appearance modes and fixed accents', async () => {
@@ -419,18 +422,23 @@ test('foundation creates a database and serves health plus the app shell', async
       filePath: path.join(dir, 'journal.db'),
       beforeRestorePath: path.join(dir, 'journal-before-restore.db')
     });
-    await withServer(journal, async (origin) => {
-      const health = await fetch(`${origin}/api/health`);
-      assert.equal(health.status, 200);
-      assert.deepEqual(await health.json(), { ok: true });
-      const page = await fetch(origin);
-      assert.equal(page.status, 200);
-      assert.match(await page.text(), /Daybook/);
-      const blocked = await fetch(`${origin}/..%2Fpackage.json`);
-      assert.equal(blocked.status, 404);
-      assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
-    });
-    journal.close();
+    try {
+      await withServer(journal, async (origin) => {
+        const health = await fetch(`${origin}/api/health`);
+        assert.equal(health.status, 200);
+        assert.deepEqual(await health.json(), { ok: true });
+        const page = await fetch(origin);
+        assert.equal(page.status, 200);
+        assert.match(await page.text(), /Daybook/);
+        const mountains = await fetch(`${origin}/journal-mountains.svg`);
+        assert.equal(mountains.headers.get('content-type'), 'image/svg+xml');
+        const blocked = await fetch(`${origin}/..%2Fpackage.json`);
+        assert.equal(blocked.status, 404);
+        assert.match(page.headers.get('content-security-policy'), /default-src 'self'/);
+      });
+    } finally {
+      journal.close();
+    }
     assert.ok(await readFile(path.join(dir, 'journal.db')));
   });
 });
@@ -563,12 +571,18 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     const { renderJournal, renderThoughtList } = await import('../public/app.js?wishlist-ui-test');
     await renderJournal('2026-09-07');
     assert.deepEqual(requests.slice(0, 3).map(({ url }) => url).sort(), ['/api/dashboard?month=2026-09', '/api/journal/2026-09-07', '/api/journal/month/2026-09']);
+    assert.ok(app.find((node) => node.className === 'journal-hero'));
+    assert.ok(app.find((node) => node.className === 'journal-calendar-card'));
+    assert.ok(app.find((node) => node.className === 'journal-streak-card'));
+    assert.ok(app.find((node) => node.className === 'journal-month-card'));
+    assert.ok(app.find((node) => node.className?.includes('journal-editor-toolbar')));
+    assert.equal(findText('Save entry').attributes.type, 'button');
     assert.ok(findText('29%'));
-    assert.ok(findText('2-day writing streak'));
-    assert.equal(findText('New thought').attributes.href, '#/thoughts/new');
-    assert.equal(findText('New wishlist item').attributes.href, '#/wishlist?new=1');
+    assert.ok(findText('2 days'));
+    assert.equal(findText('Add thought').parent.attributes.href, '#/thoughts/new');
+    assert.equal(findText('Add to wishlist').parent.attributes.href, '#/wishlist?new=1');
     assert.equal(findText('<b>Literal title</b>').parent.attributes.href, '#/thoughts/7');
-    assert.equal(app.find((node) => node.className?.includes('wishlist-progress')).querySelector('progress').attributes.value, '50');
+    assert.match(app.find((node) => node.className === 'journal-progress-ring').attributes.style, /--progress: 50%/);
     assert.equal(app.querySelector('#journal-content').value, 'Saved entry');
     assert.equal(app.find((node) => node.attributes['aria-current'] === 'date').textContent, 7);
     assert.equal(document.activeElement.name, 'h2');
@@ -603,7 +617,8 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
 
 test('journal dashboard and thought cards expose redesign landmarks', async () => {
   const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
-  assert.match(source, /dashboard-stats/);
+  assert.match(source, /journal-month-card/);
+  assert.match(source, /journal-editor-toolbar/);
   assert.match(source, /Quick actions/);
   assert.match(source, /Recent thoughts/);
   assert.match(source, /wishlist-progress/);

@@ -9,7 +9,8 @@ const csp = "default-src 'self'; script-src 'self'; style-src 'self'; font-src '
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8'
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml'
 };
 
 function sendJson(response, status, body, headers = {}, indent) {
