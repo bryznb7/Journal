@@ -400,93 +400,43 @@ export async function renderWishlist(focusId = null) {
   }
 }
 
-export async function renderJournal(date) {
-  const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
-  const heading = element('h2', { text: 'Good morning, Bryan', attributes: { tabindex: '-1' } });
-  const intro = element('p', { text: 'A quiet place for whatever today holds.' });
-  const hero = element('section', { className: 'journal-hero', attributes: { 'aria-labelledby': 'journal-greeting' } });
-  heading.setAttribute('id', 'journal-greeting');
+export async function renderDashboard() {
+  const today = localDateString();
+  const month = today.slice(0, 7);
+  const heading = element('h2', { text: 'Dashboard', attributes: { tabindex: '-1' } });
+  const hero = element('section', { className: 'journal-hero', attributes: { 'aria-labelledby': 'dashboard-heading' } });
   const heroCopy = element('div', { className: 'journal-hero-copy' });
-  const heroQuote = element('p', { text: '“Small notes today, bigger clarity tomorrow.”', className: 'journal-hero-quote' });
-  heroCopy.append(heading, intro);
-  hero.append(heroCopy, heroQuote);
-  const layout = element('div', { className: 'journal-layout' });
-  const dateRail = element('aside', { className: 'journal-left-rail', attributes: { 'aria-label': 'Journal calendar and writing statistics' } });
-  const calendarCard = element('section', { className: 'journal-calendar-card' });
-  const calendarHeader = element('div', { className: 'journal-calendar-header' });
-  const monthHeading = element('h3');
-  const monthControls = element('div', { className: 'journal-calendar-controls' });
-  const previousMonth = element('button', { text: '‹', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Previous month' } });
-  const nextMonth = element('button', { text: '›', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Next month' } });
-  const monthLabel = element('label', { text: 'Calendar month', className: 'visually-hidden', attributes: { for: 'journal-month' } });
-  const month = element('input', { className: 'journal-month-input', attributes: { id: 'journal-month', type: 'month', value: selectedDate.slice(0, 7) } });
-  const weekdays = element('div', { className: 'calendar-weekdays', attributes: { 'aria-hidden': 'true' } });
-  for (const day of ['S', 'M', 'T', 'W', 'T', 'F', 'S']) weekdays.append(element('span', { text: day }));
-  const markedDays = element('div', { className: 'calendar-days', attributes: { role: 'group' } });
+  heading.setAttribute('id', 'dashboard-heading');
+  heroCopy.append(heading, element('p', { text: 'Your Daybook at a glance.' }));
+  hero.append(heroCopy);
+  const layout = element('div', { className: 'dashboard-layout' });
+  const summary = element('aside', { className: 'dashboard-summary', attributes: { 'aria-label': 'Writing summary' } });
   const streakCard = element('section', { className: 'journal-streak-card' });
   const streak = element('strong', { className: 'journal-streak-value' });
-  const streakCopy = element('p', { text: 'Keep the momentum going!', className: 'journal-streak-copy' });
-  const streakWeek = element('div', { text: '●  ●  ●  ●  ●  ●  ○', className: 'journal-streak-week', attributes: { 'aria-hidden': 'true' } });
+  const streakCopy = element('p', { className: 'journal-streak-copy' });
   const stats = element('section', { className: 'journal-month-card', attributes: { 'aria-label': 'Monthly writing statistics' } });
-  const supporting = element('aside', { className: 'journal-widgets', attributes: { 'aria-label': 'Journal dashboard' } });
+  const main = element('section', { className: 'dashboard-main' });
   const quickActions = element('section', { className: 'dashboard-card dashboard-quick-actions' });
   quickActions.append(element('h3', { text: 'Quick actions' }));
-  for (const [text, hint, href, icon] of [['New entry', 'Start writing', `#/journal/${localDateString()}`, '▧'], ['Add thought', 'Capture an idea', '#/thoughts/new', '◉'], ['Add to wishlist', 'Save for later', '#/wishlist?new=1', '♡'], ['Settings', 'Customize app', '#/settings', '⚙']]) {
+  for (const [text, hint, href, icon] of [['New entry', 'Start writing', `#/journal/${today}`, '▧'], ['Add thought', 'Capture an idea', '#/thoughts/new', '◉'], ['Add to wishlist', 'Save for later', '#/wishlist?new=1', '♡'], ['Settings', 'Customize app', '#/settings', '⚙']]) {
     const action = element('a', { className: 'journal-quick-action', attributes: { href } });
     action.append(element('span', { text: icon, className: 'journal-action-icon', attributes: { 'aria-hidden': 'true' } }), element('strong', { text }), element('small', { text: hint }));
     quickActions.append(action);
   }
   const recent = element('section', { className: 'dashboard-card recent-thoughts' });
   const wishlist = element('section', { className: 'dashboard-card wishlist-progress' });
-  const sidebarQuote = element('aside', { className: 'journal-widget-quote', text: '“A better you is a collection of smaller tomorrows.”' });
-  supporting.append(quickActions, recent, wishlist, sidebarQuote);
-  const writingSurface = element('section', { className: 'writing-surface journal-editor-card', attributes: { 'aria-labelledby': 'journal-prompt' } });
-  const editorHeader = element('div', { className: 'journal-editor-header' });
-  const editorDate = element('h3', { text: new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }) });
-  const editorControls = element('div', { className: 'journal-editor-controls' });
-  const previous = element('button', { text: '‹', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Previous day' } });
-  const today = element('button', { text: 'Today', attributes: { type: 'button' } });
-  const calendar = element('button', { text: '⋮', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Choose calendar month' } });
-  const label = element('label', { text: 'What’s on your mind today?', className: 'journal-editor-prompt', attributes: { id: 'journal-prompt', for: 'journal-content' } });
-  const textarea = element('textarea', { attributes: { id: 'journal-content', rows: '16' } });
-  const words = element('p', { className: 'word-count' });
-  const editorFooter = element('div', { className: 'editor-footer journal-editor-toolbar' });
-  const toolbarMarks = element('span', { text: 'B   I   U   ☷   ⛓   ▧   ☺', className: 'journal-toolbar-marks', attributes: { 'aria-hidden': 'true' } });
-  const save = element('button', { text: 'Save entry', className: 'primary journal-save-button', attributes: { type: 'button' } });
-  const retry = element('button', { text: 'Retry save', attributes: { type: 'button', hidden: '' } });
-  monthControls.append(previousMonth, nextMonth);
-  calendarHeader.append(monthHeading, monthControls);
-  calendarCard.append(calendarHeader, monthLabel, month, weekdays, markedDays);
-  streakCard.append(element('h3', { text: 'Writing streak' }), streak, streakCopy, streakWeek);
-  dateRail.append(calendarCard, streakCard, stats);
-  editorControls.append(previous, today, calendar);
-  editorHeader.append(editorDate, editorControls);
-  editorFooter.append(toolbarMarks, words, save, retry);
-  writingSurface.append(editorHeader, label, textarea, editorFooter, element('p', { text: 'You don’t have to make it perfect. Just make it yours.', className: 'journal-editor-note' }));
-  layout.append(dateRail, writingSurface, supporting);
+  streakCard.append(element('h3', { text: 'Writing streak' }), streak, streakCopy);
+  summary.append(streakCard, stats);
+  main.append(quickActions, recent);
+  layout.append(summary, main, wishlist);
   app.replaceChildren(hero, layout);
-  const updateWords = () => { const count = textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0; words.textContent = `${count} words`; };
-  const showMonth = (entries, selectedMonth) => {
-    const dates = new Set(entries);
-    const days = calendarMonthDays(selectedMonth);
-    const cells = [];
-    for (let index = 0; index < days[0].weekday; index += 1) cells.push(element('span', { className: 'calendar-spacer', attributes: { 'aria-hidden': 'true' } }));
-    for (const day of days) {
-      const hasEntry = dates.has(day.date);
-      const attributes = { type: 'button', 'aria-label': `${day.date}${hasEntry ? ', journal entry' : ''}` };
-      if (day.date === selectedDate) attributes['aria-current'] = 'date';
-      const button = element('button', { text: day.day, className: `calendar-day${hasEntry ? ' has-entry' : ''}`, attributes });
-      button.addEventListener('click', () => { location.hash = `#/journal/${day.date}`; });
-      cells.push(button);
-    }
-    markedDays.setAttribute('aria-label', `Journal dates for ${selectedMonth}`);
-    markedDays.replaceChildren(...cells);
-  };
-  const showDashboard = (dashboard, selectedMonth) => {
+  try {
+    const dashboard = await api(`/api/dashboard?month=${month}`);
+    if (!heading.isConnected) return;
     streak.textContent = dashboard.streak.count ? `${dashboard.streak.count} days` : 'Start today';
     streakCopy.textContent = dashboard.streak.count ? 'Keep the momentum going!' : 'Your next entry starts the rhythm.';
-    monthHeading.textContent = new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    stats.replaceChildren(element('h3', { text: new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) }));
+    const monthName = new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    stats.replaceChildren(element('h3', { text: monthName }));
     const numbers = element('dl');
     for (const [label, value] of [['Days written', dashboard.month.daysWritten], ['Words written', dashboard.month.wordsWritten], ['Month completion', `${dashboard.month.completionPercent}%`]]) {
       const row = element('div');
@@ -512,18 +462,81 @@ export async function renderJournal(date) {
     const progressBody = element('div', { className: 'journal-progress-body' });
     progressBody.append(ring, legend);
     wishlist.replaceChildren(element('h3', { text: 'Wishlist progress' }), progressBody, element('a', { text: 'View wishlist', className: 'journal-view-link', attributes: { href: '#/wishlist' } }));
+  } catch (error) {
+    setStatus('Unable to refresh dashboard.', 'error');
+    app.replaceChildren(element('p', { text: error.message }));
+  }
+  heading.focus();
+}
+
+export async function renderJournal(date) {
+  const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
+  const heading = element('h2', { text: 'Journal', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'A quiet place for whatever today holds.' });
+  const layout = element('div', { className: 'journal-layout' });
+  const dateRail = element('aside', { className: 'journal-left-rail', attributes: { 'aria-label': 'Journal calendar' } });
+  const calendarCard = element('section', { className: 'journal-calendar-card' });
+  const calendarHeader = element('div', { className: 'journal-calendar-header' });
+  const monthHeading = element('h3');
+  const monthControls = element('div', { className: 'journal-calendar-controls' });
+  const previousMonth = element('button', { text: '‹', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Previous month' } });
+  const nextMonth = element('button', { text: '›', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Next month' } });
+  const monthLabel = element('label', { text: 'Calendar month', className: 'visually-hidden', attributes: { for: 'journal-month' } });
+  const month = element('input', { className: 'journal-month-input', attributes: { id: 'journal-month', type: 'month', value: selectedDate.slice(0, 7) } });
+  const weekdays = element('div', { className: 'calendar-weekdays', attributes: { 'aria-hidden': 'true' } });
+  for (const day of ['S', 'M', 'T', 'W', 'T', 'F', 'S']) weekdays.append(element('span', { text: day }));
+  const markedDays = element('div', { className: 'calendar-days', attributes: { role: 'group' } });
+  const writingSurface = element('section', { className: 'writing-surface journal-editor-card', attributes: { 'aria-labelledby': 'journal-prompt' } });
+  const editorHeader = element('div', { className: 'journal-editor-header' });
+  const editorDate = element('h3', { text: new Date(`${selectedDate}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }) });
+  const editorControls = element('div', { className: 'journal-editor-controls' });
+  const previous = element('button', { text: '‹', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Previous day' } });
+  const today = element('button', { text: 'Today', attributes: { type: 'button' } });
+  const calendar = element('button', { text: '⋮', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Choose calendar month' } });
+  const label = element('label', { text: 'What’s on your mind today?', className: 'journal-editor-prompt', attributes: { id: 'journal-prompt', for: 'journal-content' } });
+  const textarea = element('textarea', { attributes: { id: 'journal-content', rows: '16' } });
+  const words = element('p', { className: 'word-count' });
+  const editorFooter = element('div', { className: 'editor-footer journal-editor-toolbar' });
+  const save = element('button', { text: 'Save entry', className: 'primary journal-save-button', attributes: { type: 'button' } });
+  const retry = element('button', { text: 'Retry save', attributes: { type: 'button', hidden: '' } });
+  monthControls.append(previousMonth, nextMonth);
+  calendarHeader.append(monthHeading, monthControls);
+  calendarCard.append(calendarHeader, monthLabel, month, weekdays, markedDays);
+  dateRail.append(calendarCard);
+  editorControls.append(previous, today, calendar);
+  editorHeader.append(editorDate, editorControls);
+  editorFooter.append(words, save, retry);
+  writingSurface.append(editorHeader, label, textarea, editorFooter, element('p', { text: 'You don’t have to make it perfect. Just make it yours.', className: 'journal-editor-note' }));
+  layout.append(dateRail, writingSurface);
+  app.replaceChildren(heading, intro, layout);
+  const updateWords = () => { const count = textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0; words.textContent = `${count} words`; };
+  const showMonth = (entries, selectedMonth) => {
+    const dates = new Set(entries);
+    const days = calendarMonthDays(selectedMonth);
+    monthHeading.textContent = new Date(`${selectedMonth}-01T00:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const cells = [];
+    for (let index = 0; index < days[0].weekday; index += 1) cells.push(element('span', { className: 'calendar-spacer', attributes: { 'aria-hidden': 'true' } }));
+    for (const day of days) {
+      const hasEntry = dates.has(day.date);
+      const attributes = { type: 'button', 'aria-label': `${day.date}${hasEntry ? ', journal entry' : ''}` };
+      if (day.date === selectedDate) attributes['aria-current'] = 'date';
+      const button = element('button', { text: day.day, className: `calendar-day${hasEntry ? ' has-entry' : ''}`, attributes });
+      button.addEventListener('click', () => { location.hash = `#/journal/${day.date}`; });
+      cells.push(button);
+    }
+    markedDays.setAttribute('aria-label', `Journal dates for ${selectedMonth}`);
+    markedDays.replaceChildren(...cells);
   };
   const refreshMonth = async () => {
     const selectedMonth = month.value;
     try {
-      const [dates, dashboard] = await Promise.all([api(`/api/journal/month/${selectedMonth}`), api(`/api/dashboard?month=${selectedMonth}`)]);
+      const dates = await api(`/api/journal/month/${selectedMonth}`);
       if (!textarea.isConnected || month.value !== selectedMonth) return;
       showMonth(dates, selectedMonth);
-      showDashboard(dashboard, selectedMonth);
-    } catch { setStatus('Unable to refresh dashboard.', 'error'); }
+    } catch { setStatus('Unable to refresh calendar.', 'error'); }
   };
   try {
-    const [entry, dates, dashboard] = await Promise.all([api(`/api/journal/${selectedDate}`), api(`/api/journal/month/${month.value}`), api(`/api/dashboard?month=${month.value}`)]);
+    const [entry, dates] = await Promise.all([api(`/api/journal/${selectedDate}`), api(`/api/journal/month/${month.value}`)]);
     if (!textarea.isConnected) return;
     autosaver = createAutosaver({
       draftKey: `daybook:journal:${selectedDate}`,
@@ -537,7 +550,6 @@ export async function renderJournal(date) {
     textarea.value = draft ?? entry.content;
     if (draft !== null) { setStatus('Save failed'); retry.hidden = false; }
     showMonth(dates, month.value);
-    showDashboard(dashboard, month.value);
     updateWords();
   } catch (error) {
     setStatus('Save failed');
@@ -805,7 +817,7 @@ export async function renderSettings() {
 }
 
 function syncNavigation() {
-  const route = location.hash.split('?')[0].split('/')[1] || 'journal';
+  const route = location.hash.split('?')[0].split('/')[1] || 'dashboard';
   for (const link of primaryNav.querySelectorAll('[data-route]')) {
     if (link.dataset.route === route) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -829,7 +841,8 @@ function renderRoute() {
   if (location.hash.split('?')[0] === '#/wishlist') return renderWishlist();
   if (location.hash === '#/settings') return renderSettings();
   const journal = /^#\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
-  return renderJournal(journal?.[1] ?? localDateString());
+  if (location.hash === '#/journal' || journal) return renderJournal(journal?.[1] ?? localDateString());
+  return renderDashboard();
 }
 
 if (typeof window !== 'undefined') {
