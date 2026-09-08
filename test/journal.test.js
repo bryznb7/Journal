@@ -461,9 +461,9 @@ test('app shell exposes navigation, skip target, status, and self-hosted fonts',
   assert.match(appSource, /Achieved on/);
 });
 
-test('wishlist UI renders filters category progress and dropped controls', async () => {
+test('wishlist UI renders filters and dropped controls without category or progress controls', async () => {
   const source = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
-  for (const name of ['wishlistFilter', 'category', 'progress', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
+  for (const name of ['wishlistFilter', 'wishlist-state', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
 });
 
 test('wishlist UI filters and quick actions, journal dashboard saves, and thought card deletion work', async () => {
@@ -514,7 +514,7 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     assert.ok(findText('Completed (1)'));
     assert.ok(findText('Dropped (1)'));
     assert.ok(findText('<b>Keep literal</b>'));
-    assert.equal(app.querySelector('progress').attributes.value, '25');
+    assert.equal(app.querySelector('progress'), undefined);
     await findText('All (5)').emit('keydown', { key: 'ArrowRight' });
     await new Promise(setImmediate);
     assert.equal(document.activeElement.attributes.id, 'wishlist-filter-active');
@@ -533,13 +533,13 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     const checkbox = app.querySelector('input');
     checkbox.checked = true;
     await checkbox.emit('change');
-    assert.equal(writes.at(-1).progress, 100);
+    assert.equal(writes.at(-1).progress, 25);
     assert.equal(writes.at(-1).droppedAt, null);
     assert.ok(writes.at(-1).completedAt);
     openWishlistDialog(items[0]);
     const dialog = body.querySelector('dialog');
-    assert.equal(dialog.querySelector('#wishlist-category').value, 'Travel');
-    assert.equal(dialog.querySelector('#wishlist-progress').attributes.max, '100');
+    assert.equal(dialog.querySelector('#wishlist-category'), undefined);
+    assert.equal(dialog.querySelector('#wishlist-progress'), undefined);
     dialog.querySelector('#wishlist-status').value = 'dropped';
     await dialog.querySelector('form').emit('submit');
     assert.equal(writes.at(-1).completedAt, null);
@@ -598,7 +598,8 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     assert.equal(findText('Add thought').parent.attributes.href, '#/thoughts/new');
     assert.equal(findText('Add to wishlist').parent.attributes.href, '#/wishlist?new=1');
     assert.equal(findText('<b>Literal title</b>').parent.attributes.href, '#/thoughts/7');
-    assert.match(app.find((node) => node.className === 'journal-progress-ring').attributes.style, /--progress: 50%/);
+    assert.ok(app.find((node) => node.className === 'dashboard-wishlist-summary'));
+    assert.equal(app.find((node) => node.className === 'journal-progress-ring'), undefined);
     await renderThoughtList({ query: 'literal', typeId: '1' });
     assert.ok(requests.some(({ url }) => url === '/api/thoughts?q=literal&typeId=1'));
     assert.ok(app.find((node) => node.className === 'thought-card'));

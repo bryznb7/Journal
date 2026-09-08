@@ -169,11 +169,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .wishlist-card { min-width: 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
 .wishlist-card-heading { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: .25rem .5rem; margin-bottom: 1rem; }
 .wishlist-card-heading h3 { margin: 0; }
-.wishlist-category { grid-column: 2; justify-self: start; padding: .2rem .6rem; border-radius: 1rem; color: var(--accent); background: var(--surface-subtle); font-size: .75rem; }
 .wishlist-notes { white-space: pre-wrap; }
 .wishlist-notes:empty { display: none; }
-.wishlist-progress-label { display: flex; justify-content: space-between; gap: 1rem; font-size: .8rem; font-weight: 700; }
-progress { width: 100%; accent-color: var(--accent); }
+.wishlist-state { margin: .75rem 0 0; color: var(--text-muted); font-size: .8rem; font-weight: 700; }
 .wishlist-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .wishlist-actions .danger { margin-left: auto; }
 .check-control { width: 44px; height: 44px; margin: 0; display: grid; place-items: center; cursor: pointer; }
@@ -300,15 +298,10 @@ dialog h2 { font-size: 2rem; }
 .journal-recent-thought strong { font-family: var(--ui); font-size: .82rem; font-weight: 500; }
 .journal-recent-thought time { color: var(--text-muted); font-size: .72rem; }
 .journal-view-link { display: inline-block; margin-top: .75rem; color: var(--text-muted); font-size: .75rem; }
-.journal-progress-body { display: flex; align-items: center; justify-content: center; gap: 1.2rem; min-height: 8.5rem; }
-.journal-progress-ring { --progress: 0%; width: 6.4rem; height: 6.4rem; display: grid; place-content: center; text-align: center; background: radial-gradient(var(--surface) 57%, transparent 58%), conic-gradient(var(--accent) var(--progress), var(--surface-subtle) 0); border-radius: 50%; }
-.journal-progress-ring strong { font-family: var(--reading); font-size: 1.25rem; }
-.journal-progress-ring small { color: var(--text-muted); font-size: .72rem; }
-.journal-progress-legend { display: grid; gap: .55rem; }
-.journal-progress-legend span { color: var(--text-muted); font-size: .78rem; }
-.journal-progress-legend span::before { content: ""; display: inline-block; width: .7rem; height: .7rem; margin-right: .5rem; border-radius: 50%; background: var(--accent); }
-.journal-progress-complete::before { opacity: .7; }
-.journal-progress-dropped::before { opacity: .3; }
+.dashboard-wishlist-summary { margin: 0; }
+.dashboard-wishlist-summary div { display: flex; justify-content: space-between; gap: 1rem; padding: .55rem 0; border-bottom: 1px solid var(--border); }
+.dashboard-wishlist-summary dt { color: var(--text-muted); font-size: .8rem; }
+.dashboard-wishlist-summary dd { margin: 0; font-weight: 700; }
 
 @media (max-width: 1399px) {
   .dashboard-layout { grid-template-columns: 15rem minmax(0, 1fr); }

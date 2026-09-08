@@ -225,12 +225,6 @@ export function openWishlistDialog(item = null) {
   const title = element('input', { attributes: { id: 'wishlist-title', maxlength: '200', required: '' } });
   const notesLabel = element('label', { text: 'Notes (optional)', attributes: { for: 'wishlist-notes' } });
   const notes = element('textarea', { attributes: { id: 'wishlist-notes', rows: '4' } });
-  const categoryLabel = element('label', { text: 'Category', attributes: { for: 'wishlist-category' } });
-  const category = element('input', { attributes: { id: 'wishlist-category', maxlength: '50', required: '', list: 'wishlist-category-suggestions' } });
-  const suggestions = element('datalist', { attributes: { id: 'wishlist-category-suggestions' } });
-  for (const name of ['Personal', 'Travel', 'Learning', 'Health', 'Work', 'Uncategorized']) suggestions.append(element('option', { attributes: { value: name } }));
-  const progressLabel = element('label', { text: 'Progress (%)', attributes: { for: 'wishlist-progress' } });
-  const progress = element('input', { attributes: { id: 'wishlist-progress', type: 'number', min: '0', max: '100', step: '1', required: '' } });
   const statusLabel = element('label', { text: 'Status', attributes: { for: 'wishlist-status' } });
   const itemStatus = element('select', { attributes: { id: 'wishlist-status' } });
   for (const name of ['active', 'completed', 'dropped']) itemStatus.append(element('option', { text: name[0].toUpperCase() + name.slice(1), attributes: { value: name } }));
@@ -246,20 +240,12 @@ export function openWishlistDialog(item = null) {
   const actions = element('div', { className: 'dialog-actions' });
   endsRow.append(endsLabel, endsOn);
   actions.append(cancel, save, remove);
-  form.append(heading, description, error, titleLabel, title, categoryLabel, category, suggestions, notesLabel, notes, progressLabel, progress, statusLabel, itemStatus, startsLabel, startsOn, endsRow, range, actions);
+  form.append(heading, description, error, titleLabel, title, notesLabel, notes, statusLabel, itemStatus, startsLabel, startsOn, endsRow, range, actions);
   dialog.append(form);
   document.body.append(dialog);
   title.value = item?.title ?? '';
   notes.value = item?.notes ?? '';
-  category.value = item?.category ?? 'Uncategorized';
-  progress.value = item?.progress ?? 0;
   itemStatus.value = item?.completedAt ? 'completed' : item?.droppedAt ? 'dropped' : 'active';
-  const updateProgress = () => {
-    progress.disabled = itemStatus.value === 'completed';
-    if (progress.disabled) progress.value = 100;
-  };
-  itemStatus.addEventListener('change', updateProgress);
-  updateProgress();
   startsOn.value = item?.startsOn ?? localDateString();
   endsOn.value = item?.endsOn ?? startsOn.value;
   const updateRange = () => {
@@ -286,12 +272,11 @@ export function openWishlistDialog(item = null) {
     error.textContent = '';
     const terminal = itemStatus.value;
     const payload = {
-      title: title.value, notes: notes.value, category: category.value, progress: Number(progress.value),
+      title: title.value, notes: notes.value, category: item?.category ?? 'Uncategorized', progress: item?.progress ?? 0,
       startsOn: startsOn.value, endsOn: endsOn.value,
       completedAt: terminal === 'completed' ? item?.completedAt ?? new Date().toISOString() : null,
       droppedAt: terminal === 'dropped' ? item?.droppedAt ?? new Date().toISOString() : null
     };
-    if (terminal === 'completed') payload.progress = 100;
     save.disabled = true;
     try {
       const saved = await api(item ? `/api/wishlist/${item.id}` : '/api/wishlist', { method: item ? 'PUT' : 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -355,14 +340,12 @@ export async function renderWishlist(focusId = null) {
         const row = element('article', { className: `wishlist-card wishlist-${item.state}`, attributes: { id: `wishlist-item-${item.id}`, tabindex: '-1', 'aria-labelledby': `wishlist-heading-${item.id}` } });
         const cardHeading = element('div', { className: 'wishlist-card-heading' });
         const actions = element('div', { className: 'wishlist-actions' });
-        const progressLabel = element('div', { className: 'wishlist-progress-label' });
         const achieved = item.completedAt ? ` · Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : '';
         const dateOptions = { year: 'numeric', month: 'short', day: 'numeric' };
         const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(' – ');
-        cardHeading.append(checkControl, element('h3', { text: item.title, attributes: { id: `wishlist-heading-${item.id}` } }), element('span', { text: item.category, className: 'wishlist-category' }));
-        progressLabel.append(element('span', { text: state }), element('span', { text: `${item.progress}%` }));
+        cardHeading.append(checkControl, element('h3', { text: item.title, attributes: { id: `wishlist-heading-${item.id}` } }));
         actions.append(edit, drop, remove);
-        row.append(cardHeading, element('p', { text: item.notes, className: 'wishlist-notes' }), element('p', { text: `${dateRange}${achieved}`, className: 'wishlist-meta' }), progressLabel, element('progress', { attributes: { max: '100', value: item.progress, 'aria-label': `${item.title} progress` } }), actions);
+        row.append(cardHeading, element('p', { text: item.notes, className: 'wishlist-notes' }), element('p', { text: `${dateRange}${achieved}`, className: 'wishlist-meta' }), element('p', { text: state, className: 'wishlist-state' }), actions);
         const update = async (changes) => {
           await api(`/api/wishlist/${item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: item.title, notes: item.notes, category: item.category, progress: item.progress, startsOn: item.startsOn, endsOn: item.endsOn, completedAt: item.completedAt, droppedAt: item.droppedAt, ...changes }) });
           await renderWishlist(`wishlist-item-${item.id}`);
@@ -370,7 +353,7 @@ export async function renderWishlist(focusId = null) {
         checkbox.addEventListener('change', async () => {
           checkbox.disabled = true;
           try {
-            await update({ completedAt: checkbox.checked ? new Date().toISOString() : null, droppedAt: null, progress: checkbox.checked ? 100 : item.progress });
+            await update({ completedAt: checkbox.checked ? new Date().toISOString() : null, droppedAt: null });
           } catch (requestError) {
             checkbox.checked = !checkbox.checked;
             checkbox.disabled = false;
@@ -453,15 +436,13 @@ export async function renderDashboard() {
     if (!dashboard.recentThoughts.length) recent.append(element('p', { text: 'Your next idea can start here.' }));
     recent.append(element('a', { text: 'View all thoughts', className: 'journal-view-link', attributes: { href: '#/thoughts' } }));
     const summary = dashboard.wishlist;
-    const total = summary.active + summary.completed + summary.dropped;
-    const ring = element('div', { className: 'journal-progress-ring', attributes: { 'aria-hidden': 'true' } });
-    ring.setAttribute('style', `--progress: ${summary.averageProgress}%`);
-    ring.append(element('strong', { text: `${summary.active + summary.completed} / ${total}` }), element('small', { text: 'items' }));
-    const legend = element('div', { className: 'journal-progress-legend' });
-    for (const [label, value, tone] of [['Active', summary.active, 'active'], ['Completed', summary.completed, 'complete'], ['Dropped', summary.dropped, 'dropped']]) legend.append(element('span', { text: `${value} ${label}`, className: `journal-progress-${tone}` }));
-    const progressBody = element('div', { className: 'journal-progress-body' });
-    progressBody.append(ring, legend);
-    wishlist.replaceChildren(element('h3', { text: 'Wishlist progress' }), progressBody, element('a', { text: 'View wishlist', className: 'journal-view-link', attributes: { href: '#/wishlist' } }));
+    const overview = element('dl', { className: 'dashboard-wishlist-summary' });
+    for (const [label, value] of [['Active', summary.active], ['Completed', summary.completed], ['Dropped', summary.dropped]]) {
+      const row = element('div');
+      row.append(element('dt', { text: label }), element('dd', { text: value }));
+      overview.append(row);
+    }
+    wishlist.replaceChildren(element('h3', { text: 'Wishlist' }), overview, element('a', { text: 'View wishlist', className: 'journal-view-link', attributes: { href: '#/wishlist' } }));
   } catch (error) {
     setStatus('Unable to refresh dashboard.', 'error');
     app.replaceChildren(element('p', { text: error.message }));
