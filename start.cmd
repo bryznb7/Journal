@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
-node server.js
+node --env-file-if-exists=.env server.js
 if errorlevel 1 pause

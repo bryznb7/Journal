@@ -1,6 +1,6 @@
 # Daybook SaaS Authentication and Tenant Isolation Design
 
-Status: Approved design, pending written-spec review
+Status: Implementation locally complete; Clerk development smoke test pending
 Date: 2026-09-09
 
 ## Goal
@@ -180,7 +180,11 @@ The existing `node:test` file remains the only automated test suite. Tests use t
 - pending autosave drafts survive a simulated `401` and reauthentication;
 - all existing domain behavior continues to pass.
 
-A manual Clerk smoke check verifies Google sign-in, email-code sign-in, automatic linking of the same verified email, sign-out, session expiry, Account Portal access, return-route restoration, and draft survival.
+A manual Clerk smoke check is pending a user-provided Clerk development instance and test credentials. It must verify Google sign-in, email-code sign-in, automatic linking of the same verified email, sign-out, session expiry, Account Portal access, return-route restoration, draft survival, and cross-user isolation.
+
+## Verification
+
+2026-09-09: automated verification is recorded by `npm test` and `git diff --check`; the eight Clerk checks above remain pending because no external Clerk account or credentials were created in this task.
 
 ## Delivery boundary
 

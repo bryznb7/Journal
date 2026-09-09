@@ -1,6 +1,7 @@
 .codex/
 .superpowers/
 .worktrees/
+.env
 data/
 node_modules/
 picture/
