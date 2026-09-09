@@ -5,6 +5,7 @@ const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
 let wishlistFilter = 'all';
 let authentication;
+let currentSettings = { appearanceMode: 'system', accentColor: 'green' };
 
 function hasCurrentIdentity(identity = authentication) {
   return !identity || (identity === authentication && !identity.invalidated && identity.clerk.user?.id === identity.userId);
@@ -88,9 +89,48 @@ export async function initializeAuthentication(config, clerk, controls = {
   return true;
 }
 
-export function applySettings({ appearanceMode, accentColor }) {
-  document.documentElement.dataset.theme = appearanceMode;
-  document.documentElement.dataset.accent = accentColor;
+function systemPrefersDark() {
+  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+}
+
+export function nextAppearanceMode(appearanceMode, prefersDark = systemPrefersDark()) {
+  const visibleMode = appearanceMode === 'system' ? (prefersDark ? 'dark' : 'light') : appearanceMode;
+  return visibleMode === 'dark' ? 'light' : 'dark';
+}
+
+function syncThemeToggle() {
+  const toggle = document.querySelector('#topbar-theme');
+  if (!toggle) return;
+  const nextMode = nextAppearanceMode(currentSettings.appearanceMode);
+  toggle.textContent = nextMode === 'dark' ? '☾' : '☼';
+  toggle.setAttribute('aria-label', `Switch to ${nextMode} mode`);
+}
+
+export function applySettings(settings) {
+  currentSettings = { ...currentSettings, ...settings };
+  document.documentElement.dataset.theme = currentSettings.appearanceMode;
+  document.documentElement.dataset.accent = currentSettings.accentColor;
+  syncThemeToggle();
+}
+
+function setupThemeToggle() {
+  const toggle = document.querySelector('#topbar-theme');
+  if (!toggle) return;
+  toggle.addEventListener('click', async () => {
+    const previous = currentSettings;
+    const next = { ...previous, appearanceMode: nextAppearanceMode(previous.appearanceMode) };
+    toggle.disabled = true;
+    applySettings(next);
+    try {
+      applySettings(await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) }));
+      setStatus('Appearance saved.');
+    } catch (error) {
+      applySettings(previous);
+      setStatus(error.message, 'error');
+    } finally {
+      toggle.disabled = false;
+    }
+  });
 }
 
 export function setupGlobalSearch() {
@@ -1035,6 +1075,7 @@ async function startApp() {
     return { appearanceMode: 'system', accentColor: 'green' };
   }).then((settings) => {
     applySettings(settings);
+    setupThemeToggle();
     window.addEventListener('hashchange', renderRoute);
     renderRoute();
   });

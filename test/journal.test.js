@@ -8,7 +8,7 @@ import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createClerkAuthenticator, loadAuthConfig } from '../auth.js';
 import { createServer } from '../server.js';
-import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, nextAppearanceMode, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
 
 const authEnvironment = {
   CLERK_PUBLISHABLE_KEY: 'pk_test_daybook',
@@ -97,6 +97,13 @@ test('browser authentication preserves the route and exposes account controls', 
   }
 });
 
+test('appearance toggle chooses the opposite visible mode', () => {
+  assert.equal(nextAppearanceMode('light'), 'dark');
+  assert.equal(nextAppearanceMode('dark'), 'light');
+  assert.equal(nextAppearanceMode('system', false), 'dark');
+  assert.equal(nextAppearanceMode('system', true), 'light');
+});
+
 test('API reauthentication keeps browser drafts', async () => {
   const previous = Object.fromEntries(['daybookAuthConfig', 'fetch', 'location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
   const values = new Map([['daybook:user_alice:journal:2026-09-09', 'Keep this draft']]);
@@ -130,6 +137,7 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(html, /id="account-link"/);
   assert.match(html, /id="sign-out"/);
   assert.match(html, /id="current-date"[\s\S]*id="account-menu-button"[^>]*popovertarget="account-menu"[\s\S]*id="account-menu"[^>]*popover[\s\S]*id="account-link"[\s\S]*id="sign-out"/);
+  assert.match(html, /<button id="topbar-theme" class="topbar-theme" type="button"[^>]*>/);
   assert.match(html, /class="nav-icon"/);
   assert.match(app, /function applySettings/);
   assert.match(app, /AbortController/);

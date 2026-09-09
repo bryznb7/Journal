@@ -385,7 +385,6 @@ dialog h2 { font-size: 2rem; }
   .life-week.is-decade { margin-left: 0; }
   .journal-editor-toolbar { flex-wrap: wrap; }
   .dashboard-main { grid-template-columns: minmax(0, 1fr); }
-  .topbar-theme { display: none; }
   .thought-toolbar { grid-template-columns: 1fr; }
   .thought-toolbar button { width: 100%; }
   .wishlist-card { padding: 1rem; }
