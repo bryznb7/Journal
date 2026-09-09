@@ -8,7 +8,7 @@ import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createClerkAuthenticator, loadAuthConfig } from '../auth.js';
 import { createServer } from '../server.js';
-import { applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, initializeAuthentication, lifeWeeks, localDateString, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
 
 const authEnvironment = {
   CLERK_PUBLISHABLE_KEY: 'pk_test_daybook',
@@ -49,6 +49,49 @@ test('Clerk authenticator translates signed-in, signed-out, and handshake states
   assert.equal(handshake.headers.get('location'), 'https://clerk.daybook.test/handshake');
 });
 
+test('browser authentication preserves the route and exposes account controls', async () => {
+  const previous = Object.fromEntries(['location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
+  const values = new Map();
+  globalThis.sessionStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+  globalThis.location = { hash: '#/thoughts/7', assign: (url) => values.set('redirect', url) };
+  const config = { signInUrl: 'https://accounts.daybook.test/sign-in', userProfileUrl: 'https://accounts.daybook.test/user' };
+  try {
+    redirectToSignIn(config);
+    assert.equal(values.get('daybook:return-hash'), '#/thoughts/7');
+    assert.equal(values.get('redirect'), config.signInUrl);
+
+    const accountLink = { hidden: true, href: '' };
+    const signOut = { hidden: true, addEventListener(type, handler) { this.handler = handler; } };
+    const clerk = { isSignedIn: true, load: async () => {}, signOut: async () => values.set('signedOut', true) };
+    await initializeAuthentication(config, clerk, { accountLink, signOut });
+    assert.equal(accountLink.href, config.userProfileUrl);
+    assert.equal(accountLink.hidden, false);
+    assert.equal(signOut.hidden, false);
+    await signOut.handler();
+    assert.equal(values.get('signedOut'), true);
+    assert.equal(values.get('redirect'), config.signInUrl);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete globalThis[key] : globalThis[key] = value;
+  }
+});
+
+test('API reauthentication keeps browser drafts', async () => {
+  const previous = Object.fromEntries(['daybookAuthConfig', 'fetch', 'location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
+  const values = new Map([['daybook:journal:2026-09-09', 'Keep this draft']]);
+  globalThis.daybookAuthConfig = { signInUrl: 'https://accounts.daybook.test/sign-in' };
+  globalThis.fetch = async () => ({ status: 401, json: async () => ({}) });
+  globalThis.location = { hash: '#/journal/2026-09-09', assign: (url) => values.set('redirect', url) };
+  globalThis.sessionStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
+  try {
+    await assert.rejects(api('/api/journal/2026-09-09'), /draft is still saved/i);
+    assert.equal(values.get('daybook:journal:2026-09-09'), 'Keep this draft');
+    assert.equal(values.get('daybook:return-hash'), '#/journal/2026-09-09');
+    assert.equal(values.get('redirect'), globalThis.daybookAuthConfig.signInUrl);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) value === undefined ? delete globalThis[key] : globalThis[key] = value;
+  }
+});
+
 test('shared shell includes accessible sidebar search and theme hooks', async () => {
   const html = await readFile(path.join(process.cwd(), 'public/index.html'), 'utf8');
   const app = await readFile(path.join(process.cwd(), 'public/app.js'), 'utf8');
@@ -58,6 +101,9 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(html, /aria-label="Primary navigation"/);
   assert.match(html, /data-route="dashboard"/);
   assert.match(html, /id="current-date"/);
+  assert.match(html, /<script src="\/auth\/config\.js"><\/script>[\s\S]*<script type="module" src="\/app\.js"><\/script>/);
+  assert.match(html, /id="account-link"/);
+  assert.match(html, /id="sign-out"/);
   assert.match(html, /class="nav-icon"/);
   assert.match(app, /function applySettings/);
   assert.match(app, /AbortController/);
@@ -68,6 +114,7 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(css, /grid-template-columns: repeat\(100, minmax\(0, 1fr\)\)/);
   assert.match(css, /--life-week-size: clamp\(4px, .36vw, 6px\)/);
   assert.match(css, /life-weeks-hero/);
+  assert.match(css, /\.account-link, \.sign-out/);
 });
 
 test('settings UI includes appearance modes and fixed accents', async () => {
@@ -1297,7 +1344,7 @@ test('autosaver serializes changes, retains failed drafts, and retries', async (
     await retry;
     assert.equal(saver.hasPending(), false);
     assert.equal(saver.restore(), null);
-    assert.equal(statuses.at(-1), 'Saved locally');
+    assert.equal(statuses.at(-1), 'Saved securely');
   } finally {
     if (previousStorage === undefined) delete globalThis.sessionStorage;
     else globalThis.sessionStorage = previousStorage;

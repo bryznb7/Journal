@@ -5,6 +5,44 @@ const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
 let wishlistFilter = 'all';
 
+export function redirectToSignIn(config) {
+  sessionStorage.setItem('daybook:return-hash', location.hash || '#/dashboard');
+  location.assign(config.signInUrl);
+}
+
+async function loadClerk(config) {
+  const script = document.createElement('script');
+  script.src = `${config.frontendApiUrl}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`;
+  script.crossOrigin = 'anonymous';
+  script.dataset.clerkPublishableKey = config.publishableKey;
+  const loaded = new Promise((resolve, reject) => {
+    script.addEventListener('load', resolve, { once: true });
+    script.addEventListener('error', () => reject(new Error('Unable to load sign-in.')), { once: true });
+  });
+  document.head.append(script);
+  await loaded;
+  return globalThis.Clerk;
+}
+
+export async function initializeAuthentication(config, clerk, controls = {
+  accountLink: document.querySelector('#account-link'),
+  signOut: document.querySelector('#sign-out')
+}) {
+  await clerk.load();
+  if (!clerk.isSignedIn) {
+    redirectToSignIn(config);
+    return false;
+  }
+  controls.accountLink.href = config.userProfileUrl;
+  controls.accountLink.hidden = false;
+  controls.signOut.hidden = false;
+  controls.signOut.addEventListener('click', async () => {
+    await clerk.signOut();
+    location.assign(config.signInUrl);
+  });
+  return true;
+}
+
 export function applySettings({ appearanceMode, accentColor }) {
   document.documentElement.dataset.theme = appearanceMode;
   document.documentElement.dataset.accent = accentColor;
@@ -115,6 +153,10 @@ function setStatus(value, state) {
 export async function api(path, options = {}) {
   const response = await fetch(path, options);
   const body = response.status === 204 ? null : await response.json().catch(() => ({}));
+  if (response.status === 401 && globalThis.daybookAuthConfig) {
+    redirectToSignIn(globalThis.daybookAuthConfig);
+    throw new Error('Sign in required. Your draft is still saved in this browser.');
+  }
   if (!response.ok) throw new Error(body.error?.message ?? 'Request failed.');
   return body;
 }
@@ -144,7 +186,7 @@ export function createAutosaver({ draftKey, save, onStatus, delay = 700 }) {
       if (value === savingValue && sessionStorage.getItem(draftKey) === savingValue) {
         sessionStorage.removeItem(draftKey);
         dirty = false;
-        onStatus('Saved locally');
+        onStatus('Saved securely');
       }
     } catch {
       dirty = true;
@@ -863,7 +905,14 @@ function renderRoute() {
   return renderDashboard();
 }
 
-if (typeof window !== 'undefined') {
+async function startApp() {
+  const clerk = await loadClerk(globalThis.daybookAuthConfig);
+  if (!await initializeAuthentication(globalThis.daybookAuthConfig, clerk)) return;
+  const returnHash = sessionStorage.getItem('daybook:return-hash');
+  if (returnHash) {
+    sessionStorage.removeItem('daybook:return-hash');
+    location.hash = returnHash;
+  }
   const sidebar = document.querySelector('#app-sidebar');
   navToggle.addEventListener('click', () => {
     const open = navToggle.getAttribute('aria-expanded') !== 'true';
@@ -905,4 +954,8 @@ if (typeof window !== 'undefined') {
     if (event.relatedTarget && event.relatedTarget.id !== 'nav-backdrop' && !sidebar.contains(event.relatedTarget)) setNavigationOpen(false);
   });
   window.matchMedia('(max-width: 760px)').addEventListener('change', () => setNavigationOpen(false));
+}
+
+if (typeof window !== 'undefined' && globalThis.daybookAuthConfig) {
+  startApp().catch((error) => setStatus(error.message, 'error'));
 }
