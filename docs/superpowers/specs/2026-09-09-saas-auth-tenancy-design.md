@@ -32,7 +32,7 @@ The browser initializes Clerk using a publishable key and redirects signed-out v
 
 The application never trusts a user identifier supplied in a URL, query parameter, header, or request body. It never stores authentication tokens in `localStorage`. Clerk secret keys are server-only environment variables.
 
-`auth.js` owns Clerk configuration and request verification. It exposes one production authenticator to `server.js`; `createServer` accepts an authenticator so HTTP integration tests can supply deterministic signed-in identities without calling Clerk.
+`auth.js` owns Clerk configuration and request verification. It exposes one production authenticator to `server.js`; `createServer` accepts an authenticator so HTTP integration tests can supply deterministic signed-in identities without calling Clerk. When Clerk returns a session-refresh handshake, the server forwards Clerk's headers in a `307` response instead of treating the request as unauthenticated.
 
 Authentication failures return:
 
@@ -104,10 +104,11 @@ The configured legacy Clerk ID is migration input only. Normal request authoriza
 For protected API requests, `server.js` performs this sequence:
 
 1. Verify the Clerk session.
-2. Resolve or create the internal Daybook user.
-3. Route the request with the internal user ID.
-4. Call a tenant-scoped journal method.
-5. Return the existing JSON response shape.
+2. Forward a Clerk handshake redirect when session renewal is required.
+3. Resolve or create the internal Daybook user.
+4. Route the request with the internal user ID.
+5. Call a tenant-scoped journal method.
+6. Return the existing JSON response shape.
 
 `GET /api/health` remains unauthenticated and reports only process liveness. Authentication runs before reading protected request bodies so unauthenticated clients cannot trigger backup parsing or storage work.
 
@@ -142,7 +143,7 @@ Save feedback changes from `Saved locally` to `Saved securely`. No other journal
 - Mutating API requests keep the existing JSON content-type and body-size requirements.
 - Mutating requests must have a same-origin `Origin` header in production; absent or mismatched origins are rejected with `403`.
 - The Content Security Policy is expanded only for the exact Clerk script, frame, and connection origins required by the chosen Clerk instance.
-- Responses add `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and a frame restriction compatible with Clerk's hosted flow.
+- Responses add `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and a frame restriction compatible with Clerk's hosted flow. Retaining origin referrers allows Clerk's request verification and handshake logic to evaluate the request safely.
 - Production authentication configuration is loaded from environment variables and validated at startup.
 - Unexpected errors remain server-side logs with generic client responses.
 
@@ -152,7 +153,9 @@ Production requires:
 
 - `CLERK_PUBLISHABLE_KEY`
 - `CLERK_SECRET_KEY`
+- the Clerk Frontend API URL used to load ClerkJS and compose the Content Security Policy
 - the Clerk Account Portal sign-in URL
+- the Clerk Account Portal user-profile URL
 - the deployed Daybook origin used for redirect and origin validation
 
 Existing populated databases additionally require `DAYBOOK_LEGACY_CLERK_USER_ID` for the version-3-to-version-4 migration. Secrets are not committed, written into browser source, or returned by an endpoint.
