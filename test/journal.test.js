@@ -132,6 +132,7 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(html, /id="global-search"/);
   assert.match(html, /aria-label="Primary navigation"/);
   assert.match(html, /data-route="dashboard"/);
+  assert.match(html, /href="#\/memories" data-route="memories"/);
   assert.match(html, /id="current-date"/);
   assert.match(html, /<script src="\/auth\/config\.js"><\/script>[\s\S]*<script type="module" src="\/app\.js"><\/script>/);
   assert.match(html, /id="account-link"/);
@@ -1033,15 +1034,36 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     globalThis.sessionStorage = { getItem: (key) => drafts.get(key) ?? null, setItem: (key, value) => drafts.set(key, value), removeItem: (key) => drafts.delete(key) };
     const requests = [];
     const thought = { id: 7, title: '<b>Literal title</b>', content: 'First line\nSecond line', typeName: 'Work', updatedAt: '2026-09-07T00:00:00.000Z' };
+    const memoryPages = {
+      first: {
+        items: [
+          { kind: 'journal', date: '2026-09-10', occurredOn: '2026-09-10', excerpt: '<b>Literal journal</b>', wordCount: 2 },
+          { kind: 'thought', id: 8, occurredOn: '2026-09-10', createdAt: '2026-09-10T02:00:00.000Z', title: 'Morning idea', typeName: 'Ideas', excerpt: 'Think about it' }
+        ],
+        nextCursor: 'next-page'
+      },
+      second: {
+        items: [{ kind: 'journal', date: '2026-09-09', occurredOn: '2026-09-09', excerpt: 'Yesterday', wordCount: 1 }],
+        nextCursor: null
+      }
+    };
+    let memoryResponse = 'pages';
+    let resolveOlderMemories;
     const mapStart = new Date(`${localDateString()}T00:00:00Z`);
     mapStart.setUTCDate(mapStart.getUTCDate() - 53 * 7);
     const dashboard = { month: { daysWritten: 2, wordsWritten: 3, completionPercent: 29 }, streak: { count: 2 }, recentThoughts: [thought], wishlist: { active: 1, completed: 2, dropped: 1 }, birthDate: mapStart.toISOString().slice(0, 10) };
     globalThis.fetch = async (url, options = {}) => {
       requests.push({ url, options });
+      if (url.startsWith('/api/memories')) {
+        if (memoryResponse === 'error') return { ok: false, status: 500, json: async () => ({ error: { message: 'Memory service unavailable.' } }) };
+        if (memoryResponse === 'empty') return { ok: true, status: 200, json: async () => ({ items: [], nextCursor: null }) };
+        if (url.includes('cursor=next-page')) return new Promise((resolve) => { resolveOlderMemories = () => resolve({ ok: true, status: 200, json: async () => memoryPages.second }); });
+        return { ok: true, status: 200, json: async () => memoryPages.first };
+      }
       const result = url.startsWith('/api/dashboard') ? dashboard : url.startsWith('/api/journal/month') ? ['2026-09-07'] : url.startsWith('/api/journal/') ? { content: 'Saved entry' } : url === '/api/thought-types' ? [{ id: 1, name: 'Work' }] : [thought];
       return { ok: true, status: 200, json: async () => result };
     };
-    const { renderDashboard, renderJournal, renderThoughtList } = await import('../public/app.js?wishlist-ui-test');
+    const { renderDashboard, renderJournal, renderThoughtList, renderMemories } = await import('../public/app.js?wishlist-ui-test');
     await renderJournal('2026-09-07');
     assert.deepEqual(requests.slice(0, 2).map(({ url }) => url).sort(), ['/api/journal/2026-09-07', '/api/journal/month/2026-09']);
     assert.ok(app.find((node) => node.className === 'journal-page-heading'));
@@ -1080,6 +1102,40 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     assert.equal(findText('<b>Literal title</b>').parent.attributes.href, '#/thoughts/7');
     assert.ok(app.find((node) => node.className === 'dashboard-wishlist-summary'));
     assert.equal(app.find((node) => node.className === 'journal-progress-ring'), undefined);
+    await renderMemories();
+    assert.ok(requests.some(({ url }) => url.startsWith('/api/memories?timeZone=')));
+    assert.ok(findText('<b>Literal journal</b>'));
+    assert.equal(findText('<b>Literal journal</b>').parent.attributes.href, '#/journal/2026-09-10');
+    assert.equal(findText('Morning idea').parent.attributes.href, '#/thoughts/8');
+    assert.equal(app.find((node) => node.className === 'memory-day').name, 'section');
+    const timeline = app.find((node) => node.className === 'memories-timeline');
+    assert.equal(timeline.attributes['aria-busy'], 'false');
+    const loadOlder = findText('Load older memories');
+    loadOlder.focus();
+    const loading = loadOlder.emit('click');
+    assert.equal(timeline.attributes['aria-busy'], 'true');
+    assert.equal(loadOlder.disabled, true);
+    assert.equal(loadOlder.textContent, 'Loading older memories…');
+    resolveOlderMemories();
+    await loading;
+    assert.ok(findText('Yesterday'));
+    assert.equal(findText('Load older memories'), undefined);
+    assert.equal(document.activeElement, findText('Yesterday').parent.parent.children[0]);
+
+    memoryResponse = 'empty';
+    await renderMemories();
+    assert.ok(findText('Your memories will gather here.'));
+    assert.equal(findText('Write today').attributes.href, `#/journal/${localDateString()}`);
+    assert.equal(findText('Capture a thought').attributes.href, '#/thoughts/new');
+
+    memoryResponse = 'error';
+    await renderMemories();
+    assert.equal(findText('Memory service unavailable.').attributes.role, 'alert');
+    const retryMemories = findText('Retry');
+    assert.ok(retryMemories);
+    memoryResponse = 'empty';
+    await retryMemories.emit('click');
+    assert.ok(findText('Your memories will gather here.'));
     await renderThoughtList({ query: 'literal', typeId: '1' });
     assert.ok(requests.some(({ url }) => url === '/api/thoughts?q=literal&typeId=1'));
     assert.ok(app.find((node) => node.className === 'thought-card'));
