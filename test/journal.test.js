@@ -6,8 +6,48 @@ import test from 'node:test';
 import Database from 'better-sqlite3';
 import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
+import { createClerkAuthenticator, loadAuthConfig } from '../auth.js';
 import { createServer } from '../server.js';
 import { applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+
+const authEnvironment = {
+  CLERK_PUBLISHABLE_KEY: 'pk_test_daybook',
+  CLERK_SECRET_KEY: 'sk_test_daybook',
+  CLERK_FRONTEND_API_URL: 'https://clerk.daybook.test',
+  CLERK_SIGN_IN_URL: 'https://accounts.daybook.test/sign-in',
+  CLERK_USER_PROFILE_URL: 'https://accounts.daybook.test/user',
+  DAYBOOK_ORIGIN: 'https://daybook.test'
+};
+
+test('Clerk configuration rejects missing values and non-HTTPS production URLs', () => {
+  assert.throws(() => loadAuthConfig({}), /CLERK_PUBLISHABLE_KEY/);
+  assert.throws(
+    () => loadAuthConfig({ ...authEnvironment, DAYBOOK_ORIGIN: 'http://daybook.test' }),
+    /DAYBOOK_ORIGIN/
+  );
+  assert.equal(loadAuthConfig(authEnvironment).origin, 'https://daybook.test');
+  assert.equal(
+    loadAuthConfig({ ...authEnvironment, DAYBOOK_ORIGIN: 'http://127.0.0.1:4317' }).origin,
+    'http://127.0.0.1:4317'
+  );
+});
+
+test('Clerk authenticator translates signed-in, signed-out, and handshake states', async () => {
+  const states = [
+    { status: 'signed-in', isAuthenticated: true, toAuth: () => ({ userId: 'user_alice' }), headers: new Headers() },
+    { status: 'signed-out', isAuthenticated: false, toAuth: () => ({ userId: null }), headers: new Headers() },
+    { status: 'handshake', isAuthenticated: false, toAuth: () => ({ userId: null }), headers: new Headers({ location: 'https://clerk.daybook.test/handshake' }) }
+  ];
+  const clerkClient = { authenticateRequest: async () => states.shift() };
+  const authenticate = createClerkAuthenticator(loadAuthConfig(authEnvironment), clerkClient);
+  const request = new Request('https://daybook.test/api/settings');
+
+  assert.deepEqual(await authenticate(request), { kind: 'signed-in', clerkUserId: 'user_alice' });
+  assert.deepEqual(await authenticate(request), { kind: 'signed-out' });
+  const handshake = await authenticate(request);
+  assert.equal(handshake.kind, 'handshake');
+  assert.equal(handshake.headers.get('location'), 'https://clerk.daybook.test/handshake');
+});
 
 test('shared shell includes accessible sidebar search and theme hooks', async () => {
   const html = await readFile(path.join(process.cwd(), 'public/index.html'), 'utf8');
