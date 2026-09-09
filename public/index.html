@@ -38,10 +38,12 @@
             <input id="global-search" type="search" role="combobox" aria-haspopup="dialog" aria-controls="search-results" aria-expanded="false" autocomplete="off" maxlength="200" placeholder="Search your entries, thoughts, or wishes…">
             <div id="search-results" role="dialog" aria-label="Search results" hidden></div>
           </div>
-          <a id="account-link" class="account-link" href="#" hidden>Account</a>
-          <button id="sign-out" class="sign-out" type="button" hidden>Sign out</button>
           <a class="topbar-theme" href="#/settings" aria-label="Appearance settings">☼</a>
           <time id="current-date" class="current-date"></time>
+          <div class="account-actions">
+            <a id="account-link" class="account-link" href="#" hidden>Account</a>
+            <button id="sign-out" class="sign-out" type="button" hidden>Sign out</button>
+          </div>
         </header>
         <main id="app" tabindex="-1"></main>
       </div>

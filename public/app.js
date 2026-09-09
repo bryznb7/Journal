@@ -56,7 +56,7 @@ export async function initializeAuthentication(config, clerk, controls = {
     invalidateAuthentication();
     location.reload();
   });
-  controls.accountLink.href = config.userProfileUrl;
+  controls.accountLink.href = '#/account';
   controls.accountLink.hidden = false;
   controls.signOut.hidden = false;
   controls.signOut.addEventListener('click', async () => {
@@ -915,6 +915,38 @@ export async function renderSettings() {
   heading.focus();
 }
 
+export function renderAccount() {
+  const user = authentication?.clerk.user;
+  const email = user?.primaryEmailAddress?.emailAddress ?? 'No email address available';
+  const name = user?.fullName || user?.firstName || email;
+  const connectedAccounts = user?.externalAccounts?.map(({ provider }) => provider?.replace(/^oauth_/, '')).filter(Boolean) ?? [];
+  const heading = element('h2', { text: 'Account', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'Your Daybook identity and account security.', className: 'page-intro' });
+  const profile = element('section', { className: 'settings-card account-card' });
+  const security = element('section', { className: 'settings-card account-card' });
+  const avatar = user?.imageUrl
+    ? element('img', { className: 'account-avatar', attributes: { src: user.imageUrl, alt: '' } })
+    : element('span', { className: 'account-avatar account-avatar-fallback', text: name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase(), attributes: { 'aria-hidden': 'true' } });
+  const profileDetails = element('div', { className: 'account-profile-details' });
+  const accountDetails = element('dl', { className: 'account-details' });
+  const emailDetail = element('div');
+  const connectedDetail = element('div');
+  emailDetail.append(element('dt', { text: 'Email' }), element('dd', { text: email }));
+  connectedDetail.append(element('dt', { text: 'Connected account' }), element('dd', { text: connectedAccounts.length ? connectedAccounts.join(', ') : 'None' }));
+  accountDetails.append(emailDetail, connectedDetail);
+  profileDetails.append(element('strong', { text: name }), accountDetails);
+  profile.append(element('h3', { text: 'Profile' }), element('div', { className: 'account-profile' }));
+  profile.lastElementChild.append(avatar, profileDetails);
+  security.append(
+    element('h3', { text: 'Security' }),
+    element('p', { text: 'Authentication is securely managed by Clerk.' })
+  );
+  const grid = element('div', { className: 'account-grid' });
+  grid.append(profile, security);
+  app.replaceChildren(heading, intro, grid);
+  heading.focus();
+}
+
 function syncNavigation() {
   const route = location.hash.split('?')[0].split('/')[1] || 'dashboard';
   for (const link of primaryNav.querySelectorAll('[data-route]')) {
@@ -939,6 +971,7 @@ function renderRoute() {
   if (thought) return renderThoughtEditor(thought[1]);
   if (location.hash.split('?')[0] === '#/wishlist') return renderWishlist();
   if (location.hash === '#/settings') return renderSettings();
+  if (location.hash === '#/account') return renderAccount();
   const journal = /^#\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(location.hash);
   if (location.hash === '#/journal' || journal) return renderJournal(journal?.[1] ?? localDateString());
   return renderDashboard();
