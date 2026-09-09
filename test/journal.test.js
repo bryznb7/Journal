@@ -57,12 +57,15 @@ test('browser authentication preserves the route and exposes account controls', 
   const previous = Object.fromEntries(['location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
   const values = new Map();
   globalThis.sessionStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
-  globalThis.location = { hash: '#/thoughts/7', assign: (url) => values.set('redirect', url) };
+  globalThis.location = { href: 'http://127.0.0.1:4317/#/thoughts/7', hash: '#/thoughts/7', assign: (url) => values.set('redirect', url) };
   const config = { signInUrl: 'https://accounts.daybook.test/sign-in', userProfileUrl: 'https://accounts.daybook.test/user' };
   try {
     redirectToSignIn(config);
     assert.equal(values.get('daybook:return-hash'), '#/thoughts/7');
-    assert.equal(values.get('redirect'), config.signInUrl);
+    assert.equal(
+      new URL(values.get('redirect')).searchParams.get('redirect_url'),
+      'http://127.0.0.1:4317/#/thoughts/7'
+    );
 
     const accountLink = { hidden: true, href: '' };
     const signOut = { hidden: true, addEventListener(type, handler) { this.handler = handler; } };
@@ -73,7 +76,10 @@ test('browser authentication preserves the route and exposes account controls', 
     assert.equal(signOut.hidden, false);
     await signOut.handler();
     assert.equal(values.get('signedOut'), true);
-    assert.equal(values.get('redirect'), config.signInUrl);
+    assert.equal(
+      new URL(values.get('redirect')).searchParams.get('redirect_url'),
+      'http://127.0.0.1:4317/#/thoughts/7'
+    );
   } finally {
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete globalThis[key] : globalThis[key] = value;
   }
@@ -84,13 +90,16 @@ test('API reauthentication keeps browser drafts', async () => {
   const values = new Map([['daybook:user_alice:journal:2026-09-09', 'Keep this draft']]);
   globalThis.daybookAuthConfig = { signInUrl: 'https://accounts.daybook.test/sign-in' };
   globalThis.fetch = async () => ({ status: 401, json: async () => ({}) });
-  globalThis.location = { hash: '#/journal/2026-09-09', assign: (url) => values.set('redirect', url) };
+  globalThis.location = { href: 'http://127.0.0.1:4317/#/journal/2026-09-09', hash: '#/journal/2026-09-09', assign: (url) => values.set('redirect', url) };
   globalThis.sessionStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
   try {
     await assert.rejects(api('/api/journal/2026-09-09'), /draft is still saved/i);
     assert.equal(values.get('daybook:user_alice:journal:2026-09-09'), 'Keep this draft');
     assert.equal(values.get('daybook:return-hash'), '#/journal/2026-09-09');
-    assert.equal(values.get('redirect'), globalThis.daybookAuthConfig.signInUrl);
+    assert.equal(
+      new URL(values.get('redirect')).searchParams.get('redirect_url'),
+      'http://127.0.0.1:4317/#/journal/2026-09-09'
+    );
   } finally {
     for (const [key, value] of Object.entries(previous)) value === undefined ? delete globalThis[key] : globalThis[key] = value;
   }

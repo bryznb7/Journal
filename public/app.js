@@ -21,7 +21,9 @@ function invalidateAuthentication() {
 
 export function redirectToSignIn(config) {
   sessionStorage.setItem('daybook:return-hash', location.hash || '#/dashboard');
-  location.assign(config.signInUrl);
+  const signInUrl = new URL(config.signInUrl);
+  signInUrl.searchParams.set('redirect_url', location.href);
+  location.assign(signInUrl);
 }
 
 async function loadClerk(config) {
@@ -60,7 +62,7 @@ export async function initializeAuthentication(config, clerk, controls = {
   controls.signOut.addEventListener('click', async () => {
     invalidateAuthentication();
     await clerk.signOut();
-    location.assign(config.signInUrl);
+    redirectToSignIn(config);
   });
   return true;
 }
