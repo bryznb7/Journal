@@ -7,8 +7,8 @@ The first SaaS milestone supports Google OAuth and email verification codes thro
 
 1. Create a Clerk development application.
 2. In Clerk, enable Google and email verification code sign-in. Disable passwords, SMS, and Organizations.
-3. Enable Account Portal. Copy its sign-in URL and user-profile URL.
-4. Copy `.env.example` to `.env`, then replace every example value with the matching Clerk API Keys and Account Portal values. Keep `DAYBOOK_ORIGIN` set to the exact local URL, including `127.0.0.1` and port.
+3. Enable Account Portal. In Clerk Dashboard → Account Portal → Redirects, set the local fallback redirect to `http://127.0.0.1:4317`. Copy the Account Portal `/sign-in` URL into `CLERK_SIGN_IN_URL` and its `/user` URL into `CLERK_USER_PROFILE_URL`.
+4. In Clerk Dashboard → API keys → Allowed origins (the trusted-origin setting), add exactly `http://127.0.0.1:4317`. Copy `.env.example` to `.env`, then replace every example value with the matching Clerk API Keys and Account Portal values. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4317`.
 5. If `data/journal.db` already contains data, create the corresponding owner in Clerk, copy its `user_...` ID, and set `DAYBOOK_LEGACY_CLERK_USER_ID` before the first version-4 startup. Omit that variable only for a new or genuinely empty database.
 6. Install, test, and start:
 
@@ -24,7 +24,7 @@ Never deploy a Clerk development instance or commit `.env`. The `.env` file is i
 
 ## Clerk production setup
 
-Use a separate Clerk production instance before exposing Daybook to customers. Repeat the same provider choices (Google and email verification code; no passwords, SMS, or Organizations), configure the production Account Portal URLs, and set `DAYBOOK_ORIGIN` to the final HTTPS origin. Add that origin to Clerk's trusted origins/redirect configuration as required by the Account Portal. Keep the publishable key in browser configuration only; keep the secret key server-side.
+Use a separate Clerk production instance before exposing Daybook to customers. Repeat the same provider choices (Google and email verification code; no passwords, SMS, or Organizations). In Clerk Dashboard → API keys → Allowed origins, replace the local entry with the exact HTTPS `DAYBOOK_ORIGIN` (scheme, host, and any port; no path). In Clerk Dashboard → Account Portal → Redirects, set the production fallback redirect URLs to that same exact origin. Set `CLERK_SIGN_IN_URL` to the production Account Portal `/sign-in` URL and `CLERK_USER_PROFILE_URL` to its `/user` URL. Keep the publishable key in browser configuration only; keep the secret key server-side.
 
 Do not copy development credentials into production, commit either `.env`, or deploy without persistent database storage and a tested backup policy. The version-3-to-version-4 migration is one-way: take a database backup, set `DAYBOOK_LEGACY_CLERK_USER_ID` for a populated database, and start once with the matching Clerk user before removing the migration variable.
 

@@ -1,6 +1,6 @@
 # Daybook SaaS Authentication and Tenant Isolation Design
 
-Status: Implementation locally complete; Clerk development smoke test pending
+Status: Implementation complete; Clerk development smoke test pending
 Date: 2026-09-09
 
 ## Goal
