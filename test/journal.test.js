@@ -79,6 +79,7 @@ test('settings UI includes appearance modes and fixed accents', async () => {
 
 test('settings UI preserves pending choices and rolls back to the last successful save', async () => {
   const journal = openJournalDb({ filePath: ':memory:', beforeRestorePath: '' });
+  const userId = journal.resolveUser('user_test', new Date());
   const previous = Object.fromEntries(['document', 'fetch', 'location', 'window'].map((key) => [key, globalThis[key]]));
   class Node {
     constructor(name = '') { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; }
@@ -98,9 +99,9 @@ test('settings UI preserves pending choices and rolls back to the last successfu
   globalThis.location = { hash: '#/settings' };
   const pending = [];
   globalThis.fetch = (url, options = {}) => {
-    if (url === '/api/settings' && !options.method) return Promise.resolve({ ok: true, status: 200, json: async () => journal.getSettings() });
+    if (url === '/api/settings' && !options.method) return Promise.resolve({ ok: true, status: 200, json: async () => journal.getSettings(userId) });
     if (url === '/api/thought-types') return Promise.resolve({ ok: true, status: 200, json: async () => [] });
-    if (url === '/api/settings') return new Promise((resolve, reject) => pending.push({ options, resolve: () => resolve({ ok: true, status: 200, json: async () => journal.updateSettings(JSON.parse(options.body)) }), reject }));
+    if (url === '/api/settings') return new Promise((resolve, reject) => pending.push({ options, resolve: () => resolve({ ok: true, status: 200, json: async () => journal.updateSettings(userId, JSON.parse(options.body)) }), reject }));
     throw new Error(`Unexpected request: ${url}`);
   };
   try {
@@ -118,7 +119,7 @@ test('settings UI preserves pending choices and rolls back to the last successfu
     pending[1].reject(new Error('Latest save failed.'));
     await new Promise(setImmediate);
     assert.deepEqual(document.documentElement.dataset, { theme: 'dark', accent: 'green' });
-    assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'green', birthDate: null });
+    assert.deepEqual(journal.getSettings(userId), { appearanceMode: 'dark', accentColor: 'green', birthDate: null });
     assert.equal(option('dark').checked, true);
     assert.equal(option('green').checked, true);
     assert.equal(option('gold').checked, false);
@@ -133,7 +134,7 @@ test('settings UI preserves pending choices and rolls back to the last successfu
     pending[3].resolve();
     await new Promise(setImmediate);
     assert.deepEqual(document.documentElement.dataset, { theme: 'light', accent: 'blue' });
-    assert.deepEqual(journal.getSettings(), { appearanceMode: 'light', accentColor: 'blue', birthDate: null });
+    assert.deepEqual(journal.getSettings(userId), { appearanceMode: 'light', accentColor: 'blue', birthDate: null });
   } finally {
     journal.close();
     for (const [key, value] of Object.entries(previous)) {
@@ -227,33 +228,255 @@ async function withTempDir(run) {
   }
 }
 
-async function withServer(journal, run) {
+async function withServer(journal, run, options = {}) {
   const publicDir = path.resolve('public');
-  const server = createServer({ journal, publicDir });
+  const authenticate = options.authenticate ?? (async () => ({ kind: 'signed-in', clerkUserId: 'user_test' }));
+  const origin = 'https://daybook.test';
+  const authPublic = {
+    publishableKey: authEnvironment.CLERK_PUBLISHABLE_KEY,
+    frontendApiUrl: authEnvironment.CLERK_FRONTEND_API_URL,
+    signInUrl: authEnvironment.CLERK_SIGN_IN_URL,
+    userProfileUrl: authEnvironment.CLERK_USER_PROFILE_URL
+  };
+  const server = createServer({ journal, publicDir, authenticate, origin, authPublic });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   try {
-    return await run(`http://127.0.0.1:${port}`);
+    return await run(`http://127.0.0.1:${port}`, { origin });
   } finally {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
 }
 
+function createVersion3Database(filePath, { populated = true } = {}) {
+  const sqlite = new Database(filePath);
+  sqlite.exec(`
+    CREATE TABLE daily_entries (date TEXT PRIMARY KEY, content TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE thought_types (id INTEGER PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE);
+    CREATE TABLE thoughts (id INTEGER PRIMARY KEY, type_id INTEGER REFERENCES thought_types(id) ON DELETE SET NULL, title TEXT, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', timeframe TEXT NOT NULL, starts_on TEXT NOT NULL, ends_on TEXT NOT NULL, completed_at TEXT, category TEXT NOT NULL DEFAULT 'Uncategorized', progress INTEGER NOT NULL DEFAULT 0, dropped_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE app_settings (id INTEGER PRIMARY KEY CHECK(id = 1), appearance_mode TEXT NOT NULL, accent_color TEXT NOT NULL, birth_date TEXT);
+    INSERT INTO app_settings VALUES (1, 'system', 'green', NULL);
+    PRAGMA user_version = 3;
+  `);
+  if (populated) sqlite.prepare('INSERT INTO daily_entries VALUES (?, ?, ?, ?)').run('2026-09-09', 'Legacy entry', '2026-09-09T01:00:00.000Z', '2026-09-09T01:00:00.000Z');
+  sqlite.close();
+}
+
+test('version 3 migration requires an owner before changing legacy content or settings', async () => {
+  await withTempDir(async (dir) => {
+    for (const settingsOnly of [false, true]) {
+      const filePath = path.join(dir, `legacy-${settingsOnly}.db`);
+      createVersion3Database(filePath, { populated: !settingsOnly });
+      const legacy = new Database(filePath);
+      if (settingsOnly) {
+        legacy.exec("UPDATE app_settings SET birth_date = '2000-01-01'");
+      } else {
+        legacy.exec(`
+          INSERT INTO thought_types VALUES (9, 'Legacy type');
+          INSERT INTO thoughts VALUES (11, 9, 'Legacy thought', 'Keep this', '2026-09-09T01:00:00.000Z', '2026-09-09T02:00:00.000Z');
+          INSERT INTO wishlist_items VALUES (13, 'Legacy wish', 'Keep notes', 'custom', '2026-09-09', '2026-09-10', NULL, 'Work', 30, NULL, '2026-09-09T01:00:00.000Z', '2026-09-09T02:00:00.000Z');
+        `);
+      }
+      legacy.close();
+      const before = await readFile(filePath);
+      assert.throws(() => openJournalDb({ filePath, beforeRestorePath: '', legacyClerkUserId: ' ' }).close(), /DAYBOOK_LEGACY_CLERK_USER_ID/);
+      assert.deepEqual(await readFile(filePath), before);
+      const journal = openJournalDb({ filePath, beforeRestorePath: '', legacyClerkUserId: 'user_legacy' });
+      try {
+        const owner = journal.resolveUser('user_legacy', new Date('2026-09-09T02:00:00.000Z'));
+        assert.equal(journal.schemaVersion(), 4);
+        assert.equal(journal.getDailyEntry(owner, '2026-09-09').content, settingsOnly ? '' : 'Legacy entry');
+        assert.equal(journal.getSettings(owner).birthDate, settingsOnly ? '2000-01-01' : null);
+        const other = journal.resolveUser('user_other', new Date());
+        assert.equal(journal.getDailyEntry(other, '2026-09-09').content, '');
+        if (!settingsOnly) {
+          assert.deepEqual(journal.getThought(owner, 11), { id: 11, typeId: 9, typeName: 'Legacy type', title: 'Legacy thought', content: 'Keep this', createdAt: '2026-09-09T01:00:00.000Z', updatedAt: '2026-09-09T02:00:00.000Z' });
+          assert.equal(journal.getWishlistItem(owner, 13, '2026-09-09').progress, 30);
+          assert.equal(journal.getThought(other, 11), null);
+          journal.deleteThoughtType(owner, 9);
+          assert.equal(journal.getThought(owner, 11).typeId, null);
+        }
+      } finally { journal.close(); }
+    }
+  });
+});
+
+test('version 3 migration leaves an empty database without a user', async () => {
+  await withTempDir(async (dir) => {
+    const filePath = path.join(dir, 'empty.db');
+    createVersion3Database(filePath, { populated: false });
+    const journal = openJournalDb({ filePath, beforeRestorePath: '' });
+    const version = journal.schemaVersion();
+    journal.close();
+    assert.equal(version, 4);
+    const sqlite = new Database(filePath);
+    try {
+      assert.equal(sqlite.prepare('SELECT count(*) AS count FROM users').get().count, 0);
+      assert.deepEqual(sqlite.pragma('foreign_key_check'), []);
+    } finally { sqlite.close(); }
+  });
+});
+
+test('storage, search, backup, and restore isolate two users', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const now = new Date('2026-09-09T08:00:00.000Z');
+      const alice = journal.resolveUser('user_alice', now);
+      const bob = journal.resolveUser('user_bob', now);
+      assert.equal(journal.resolveUser('user_alice', now), alice);
+      assert.notEqual(alice, bob);
+      assert.throws(() => journal.resolveUser(' ', now), /user/i);
+      journal.saveDailyEntry(alice, '2026-09-09', 'Alice private', now);
+      journal.saveDailyEntry(bob, '2026-09-09', 'Bob private', now);
+      journal.saveDailyEntry(alice, '2026-09-08', 'Alice yesterday', now);
+      journal.updateSettings(alice, { appearanceMode: 'dark', accentColor: 'blue', birthDate: '2000-01-01' });
+      assert.deepEqual(journal.getSettings(bob), { appearanceMode: 'system', accentColor: 'green', birthDate: null });
+      assert.deepEqual(journal.listJournalMonth(bob, '2026-09'), ['2026-09-09']);
+      assert.deepEqual(journal.getStreak(bob, '2026-09-09'), { count: 1, endsOn: '2026-09-09' });
+      const aliceType = journal.createThoughtType(alice, 'Private');
+      const bobType = journal.createThoughtType(bob, 'Private');
+      const aliceThought = journal.createThought(alice, { typeId: aliceType.id, title: 'Alice', content: 'Secret', now });
+      const bobThought = journal.createThought(bob, { typeId: bobType.id, title: 'Bob survives', content: 'Private', now });
+      assert.equal(journal.getThought(bob, aliceThought.id), null);
+      assert.throws(() => journal.createThought(bob, { typeId: aliceType.id, title: 'Cross tenant', content: 'No', now }), /thought type/i);
+      assert.throws(() => journal.updateThought(bob, bobThought.id, { ...bobThought, typeId: aliceType.id, now }), /thought type/i);
+      assert.throws(() => journal.updateThought(bob, aliceThought.id, { typeId: null, content: 'No', now }), /not found/i);
+      assert.throws(() => journal.deleteThought(bob, aliceThought.id), /not found/i);
+      assert.throws(() => journal.renameThoughtType(bob, aliceType.id, 'No'), /not found/i);
+      assert.throws(() => journal.deleteThoughtType(bob, aliceType.id), /not found/i);
+      assert.throws(() => journal.searchThoughts(bob, { typeId: aliceType.id }), /thought type/i);
+      assert.deepEqual(journal.listThoughtTypes(bob), [bobType]);
+      const wish = journal.createWishlistItem(alice, { title: 'Alice wish', notes: 'Secret', startsOn: '2026-09-09', endsOn: '2026-09-10', now });
+      assert.equal(journal.getWishlistItem(bob, wish.id, '2026-09-09'), null);
+      assert.throws(() => journal.updateWishlistItem(bob, wish.id, { ...wish, now }), /not found/i);
+      assert.throws(() => journal.deleteWishlistItem(bob, wish.id), /not found/i);
+      assert.deepEqual(journal.listWishlistItems(bob, { today: '2026-09-09' }), []);
+      assert.deepEqual(journal.searchAll(bob, 'Alice', '2026-09-09'), { journal: [], thoughts: [], wishlist: [] });
+      const dashboard = journal.getDashboard(bob, { month: '2026-09', today: '2026-09-09' });
+      assert.equal(dashboard.month.daysWritten, 1);
+      assert.deepEqual(dashboard.recentThoughts.map(({ id }) => id), [bobThought.id]);
+      assert.deepEqual(dashboard.wishlist, { active: 0, completed: 0, dropped: 0 });
+      assert.equal(dashboard.birthDate, null);
+      const aliceBackup = journal.exportBackup(alice, now);
+      assert.equal(aliceBackup.schemaVersion, 4);
+      assert.doesNotMatch(JSON.stringify(aliceBackup), /Bob|user_id|userId|clerk/i);
+      const bobBefore = journal.exportBackup(bob, now);
+      await journal.restoreBackup(alice, aliceBackup);
+      assert.deepEqual(journal.exportBackup(bob, now), bobBefore);
+      const legacy = {
+        schemaVersion: 3, exportedAt: now.toISOString(),
+        settings: { appearanceMode: 'dark', accentColor: 'blue', birthDate: null },
+        dailyEntries: [], thoughtTypes: [{ id: bobType.id, name: 'Alice type' }],
+        thoughts: [{ id: bobThought.id, typeId: bobType.id, title: 'Alice restored', content: 'Mapped', createdAt: now.toISOString(), updatedAt: now.toISOString() }],
+        wishlistItems: []
+      };
+      await journal.restoreBackup(alice, legacy);
+      assert.equal(journal.searchThoughts(alice, { query: 'Mapped' })[0].typeName, 'Alice type');
+      assert.notEqual(journal.searchThoughts(alice)[0].typeId, bobType.id);
+      assert.deepEqual(journal.exportBackup(bob, now), bobBefore);
+      const safety = openJournalDb({ filePath: path.join(dir, 'before.db'), beforeRestorePath: '' });
+      try {
+        assert.deepEqual(safety.exportBackup(bob, now), bobBefore);
+        assert.equal(safety.getDailyEntry(alice, '2026-09-09').content, 'Alice private');
+      } finally { safety.close(); }
+    } finally { journal.close(); }
+  });
+});
+
+test('HTTP API requires identity, forwards handshakes, and rejects foreign mutations', async () => {
+  const journal = openJournalDb({ filePath: ':memory:', beforeRestorePath: '' });
+  try {
+    await withServer(journal, async (origin) => {
+      assert.equal((await fetch(`${origin}/api/settings`)).status, 401);
+      assert.equal((await fetch(`${origin}/api/unknown`)).status, 401);
+      assert.equal((await fetch(`${origin}/api/health`)).status, 200);
+      const config = await fetch(`${origin}/auth/config.js`);
+      assert.equal(config.status, 200);
+      const script = await config.text();
+      assert.match(script, /globalThis.daybookAuthConfig=/);
+      assert.match(script, /pk_test_daybook/);
+      assert.doesNotMatch(script, /secretKey|sk_test/);
+      assert.equal(config.headers.get('x-content-type-options'), 'nosniff');
+      const page = await fetch(origin);
+      assert.equal(page.headers.get('x-frame-options'), 'DENY');
+      assert.equal(page.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+      assert.match(page.headers.get('content-security-policy'), /script-src 'self' https:\/\/clerk.daybook.test;/);
+    }, { authenticate: async () => ({ kind: 'signed-out' }) });
+    const headers = new Headers({ location: 'https://clerk.daybook.test/handshake' });
+    headers.append('set-cookie', '__session=one; Path=/; HttpOnly');
+    headers.append('set-cookie', '__refresh=two; Path=/; HttpOnly');
+    await withServer(journal, async (origin) => {
+      const response = await fetch(`${origin}/api/settings`, { redirect: 'manual' });
+      assert.equal(response.status, 307);
+      assert.equal(response.headers.get('location'), 'https://clerk.daybook.test/handshake');
+      assert.deepEqual(response.headers.getSetCookie(), headers.getSetCookie());
+    }, { authenticate: async () => ({ kind: 'handshake', headers }) });
+    await withServer(journal, async (origin) => {
+      for (const method of ['POST', 'PUT', 'DELETE']) for (const suppliedOrigin of [null, 'https://evil.test']) {
+        const response = await fetch(`${origin}/api/settings`, {
+          method, headers: suppliedOrigin ? { origin: suppliedOrigin } : {}, body: '{invalid json'
+        });
+        assert.equal(response.status, 403);
+      }
+    });
+  } finally { journal.close(); }
+});
+
+test('HTTP tenant isolation protects foreign records and tenant restores', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const authenticate = async (request) => {
+      assert.equal(request.url.startsWith('https://daybook.test/'), true);
+      return { kind: 'signed-in', clerkUserId: request.headers.get('x-test-user') };
+    };
+    const headers = (user, json = false) => ({ 'x-test-user': user, origin: 'https://daybook.test', ...(json ? { 'content-type': 'application/json' } : {}) });
+    try {
+      await withServer(journal, async (origin) => {
+        const thoughts = [];
+        for (const user of ['Alice', 'Bob']) {
+          const response = await fetch(`${origin}/api/thoughts`, { method: 'POST', headers: headers(user, true), body: JSON.stringify({ title: user, content: `${user} private` }) });
+          assert.equal(response.status, 201);
+          thoughts.push(await response.json());
+        }
+        for (const method of ['GET', 'PUT', 'DELETE']) {
+          const response = await fetch(`${origin}/api/thoughts/${thoughts[0].id}`, {
+            method, headers: headers('Bob', method === 'PUT'), ...(method === 'PUT' ? { body: JSON.stringify({ content: 'No' }) } : {})
+          });
+          assert.equal(response.status, 404);
+        }
+        assert.deepEqual(await fetch(`${origin}/api/search?q=Alice`, { headers: headers('Bob') }).then((r) => r.json()), { journal: [], thoughts: [], wishlist: [] });
+        const backup = await fetch(`${origin}/api/backup`, { headers: headers('Alice') }).then((r) => r.json());
+        assert.doesNotMatch(JSON.stringify(backup), /Bob/);
+        const restore = await fetch(`${origin}/api/restore`, { method: 'POST', headers: headers('Alice', true), body: JSON.stringify(backup) });
+        assert.equal(restore.status, 200);
+        const bob = await fetch(`${origin}/api/thoughts/${thoughts[1].id}`, { headers: headers('Bob') }).then((r) => r.json());
+        assert.equal(bob.content, 'Bob private');
+      }, { authenticate });
+    } finally { journal.close(); }
+  });
+});
+
 test('Discord import converts UTC timestamps to Taipei dates and preserves existing entries', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      journal.saveDailyEntry('2025-11-03', 'Already here', new Date('2025-11-03T12:00:00Z'));
-      const result = importDiscordMessages(journal, [
+      const otherUserId = journal.resolveUser('user_other', new Date());
+      journal.saveDailyEntry(otherUserId, '2025-11-01', 'Other owner', new Date());
+      journal.saveDailyEntry(userId, '2025-11-03', 'Already here', new Date('2025-11-03T12:00:00Z'));
+      const result = importDiscordMessages(journal, userId, [
         { ID: 2, Timestamp: '2025-11-01 16:00:00', Contents: 'Second' },
         { ID: 1, Timestamp: '2025-11-01 15:00:00', Contents: 'First' },
         { ID: 3, Timestamp: '2025-11-02 16:01:00', Contents: 'Do not overwrite' },
         { ID: 4, Timestamp: '2025-11-03 08:00:00', Contents: '' }
       ], new Date('2026-09-02T12:00:00Z'));
       assert.deepEqual(result, { imported: 2, skipped: 1 });
-      assert.equal(journal.getDailyEntry('2025-11-01').content, 'First');
-      assert.equal(journal.getDailyEntry('2025-11-02').content, 'Second');
-      assert.equal(journal.getDailyEntry('2025-11-03').content, 'Already here');
+      assert.equal(journal.getDailyEntry(userId, '2025-11-01').content, 'First');
+      assert.equal(journal.getDailyEntry(userId, '2025-11-02').content, 'Second');
+      assert.equal(journal.getDailyEntry(userId, '2025-11-03').content, 'Already here');
+      assert.equal(journal.getDailyEntry(otherUserId, '2025-11-01').content, 'Other owner');
     } finally {
       journal.close();
     }
@@ -271,13 +494,14 @@ test('settings validate and persist birth dates after reopen', async () => {
   await withTempDir(async (dir) => {
     const filePath = path.join(dir, 'journal.db');
     let journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
-    assert.deepEqual(journal.getSettings(), { appearanceMode: 'system', accentColor: 'green', birthDate: null });
-    assert.deepEqual(journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' }), { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' });
-    assert.throws(() => journal.updateSettings({ appearanceMode: 'night', accentColor: 'plum' }), /appearance/i);
-    assert.throws(() => journal.updateSettings({ appearanceMode: 'dark', accentColor: 'plum', birthDate: '3000-01-01' }), /birth date/i);
+    const userId = journal.resolveUser('user_test', new Date());
+    assert.deepEqual(journal.getSettings(userId), { appearanceMode: 'system', accentColor: 'green', birthDate: null });
+    assert.deepEqual(journal.updateSettings(userId, { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' }), { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' });
+    assert.throws(() => journal.updateSettings(userId, { appearanceMode: 'night', accentColor: 'plum' }), /appearance/i);
+    assert.throws(() => journal.updateSettings(userId, { appearanceMode: 'dark', accentColor: 'plum', birthDate: '3000-01-01' }), /birth date/i);
     journal.close();
     journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
-    try { assert.deepEqual(journal.getSettings(), { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' }); }
+    try { assert.deepEqual(journal.getSettings(userId), { appearanceMode: 'dark', accentColor: 'plum', birthDate: '2000-02-29' }); }
     finally { journal.close(); }
   });
 });
@@ -285,26 +509,27 @@ test('settings validate and persist birth dates after reopen', async () => {
 test('version 1 backup restores with current defaults', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       const legacy = { schemaVersion: 1, exportedAt: '2026-09-07T00:00:00.000Z', dailyEntries: [], thoughtTypes: [], thoughts: [], wishlistItems: [] };
       legacy.wishlistItems = [
         { id: 4, title: 'Unfinished wish', notes: 'Keep my notes', timeframe: 'week', startsOn: '2026-09-01', endsOn: '2026-09-07', completedAt: null, createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-02T00:00:00.000Z' },
         { id: 9, title: 'Completed wish', notes: 'Already done', timeframe: 'day', startsOn: '2026-09-03', endsOn: '2026-09-03', completedAt: '2026-09-03T12:00:00.000Z', createdAt: '2026-09-03T00:00:00.000Z', updatedAt: '2026-09-03T12:00:00.000Z' }
       ];
-      journal.updateSettings({ appearanceMode: 'dark', accentColor: 'gold' });
-      assert.deepEqual(await journal.restoreBackup(legacy), { dailyEntries: 0, thoughtTypes: 0, thoughts: 0, wishlistItems: 2 });
-      const exported = journal.exportBackup(new Date('2026-09-07T01:00:00.000Z'));
-      assert.equal(exported.schemaVersion, 3);
+      journal.updateSettings(userId, { appearanceMode: 'dark', accentColor: 'gold' });
+      assert.deepEqual(await journal.restoreBackup(userId, legacy), { dailyEntries: 0, thoughtTypes: 0, thoughts: 0, wishlistItems: 2 });
+      const exported = journal.exportBackup(userId, new Date('2026-09-07T01:00:00.000Z'));
+      assert.equal(exported.schemaVersion, 4);
       assert.deepEqual(exported.settings, { appearanceMode: 'system', accentColor: 'green', birthDate: null });
       assert.deepEqual(exported.wishlistItems, [
-        { ...legacy.wishlistItems[0], timeframe: 'custom', category: 'Uncategorized', progress: 0, droppedAt: null },
-        { ...legacy.wishlistItems[1], timeframe: 'custom', category: 'Uncategorized', progress: 100, droppedAt: null }
+        { ...legacy.wishlistItems[0], id: 1, timeframe: 'custom', category: 'Uncategorized', progress: 0, droppedAt: null },
+        { ...legacy.wishlistItems[1], id: 2, timeframe: 'custom', category: 'Uncategorized', progress: 100, droppedAt: null }
       ]);
     } finally { journal.close(); }
   });
 });
 
-test('version 1 database migrates wishlist data to version 3 without loss', async () => {
+test('version 1 database migrates wishlist data to version 4 without loss', async () => {
   await withTempDir(async (dir) => {
     const filePath = path.join(dir, 'journal.db');
     const legacy = new Database(filePath);
@@ -317,10 +542,14 @@ test('version 1 database migrates wishlist data to version 3 without loss', asyn
       INSERT INTO wishlist_items VALUES (7, 'Keep me', 'Existing notes', 'custom', '2026-09-01', '2026-10-01', NULL, '2026-09-01T00:00:00.000Z', '2026-09-01T00:00:00.000Z');
     `);
     legacy.close();
-    const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    const before = await readFile(filePath);
+    assert.throws(() => openJournalDb({ filePath, beforeRestorePath: '' }).close(), /DAYBOOK_LEGACY_CLERK_USER_ID/);
+    assert.deepEqual(await readFile(filePath), before);
+    const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db'), legacyClerkUserId: 'user_test' });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      assert.equal(journal.schemaVersion(), 3);
-      assert.deepEqual(journal.getWishlistItem(7, '2026-09-07'), {
+      assert.equal(journal.schemaVersion(), 4);
+      assert.deepEqual(journal.getWishlistItem(userId, 7, '2026-09-07'), {
         id: 7, title: 'Keep me', notes: 'Existing notes', category: 'Uncategorized', progress: 0,
         startsOn: '2026-09-01', endsOn: '2026-10-01', completedAt: null, droppedAt: null,
         createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z', state: 'active'
@@ -332,20 +561,21 @@ test('version 1 database migrates wishlist data to version 3 without loss', asyn
 test('wishlist validates progress and mutually exclusive terminal states', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      const item = journal.createWishlistItem({
+      const item = journal.createWishlistItem(userId, {
         title: 'Ship redesign', notes: '', category: 'Work', progress: 35,
         startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null,
         now: new Date('2026-09-07T10:00:00.000Z')
       });
       assert.equal(item.category, 'Work');
       assert.equal(item.progress, 35);
-      assert.throws(() => journal.createWishlistItem({
+      assert.throws(() => journal.createWishlistItem(userId, {
         title: 'Bad category', notes: '', category: 42, progress: 0,
         startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date()
       }), (error) => error.code === 'invalid_input' && /category/i.test(error.message));
-      assert.throws(() => journal.updateWishlistItem(item.id, { ...item, progress: 101, now: new Date() }), /progress/i);
-      assert.throws(() => journal.updateWishlistItem(item.id, { ...item, completedAt: '2026-09-07T10:00:00.000Z', droppedAt: '2026-09-07T10:00:00.000Z', now: new Date() }), /status/i);
+      assert.throws(() => journal.updateWishlistItem(userId, item.id, { ...item, progress: 101, now: new Date() }), /progress/i);
+      assert.throws(() => journal.updateWishlistItem(userId, item.id, { ...item, completedAt: '2026-09-07T10:00:00.000Z', droppedAt: '2026-09-07T10:00:00.000Z', now: new Date() }), /status/i);
       assert.equal(wishlistState({ ...item, droppedAt: '2026-09-07T10:00:00.000Z' }, '2026-09-07'), 'dropped');
     } finally { journal.close(); }
   });
@@ -367,17 +597,18 @@ test('wishlist database uses custom date ranges and converts legacy timeframes',
       '2026-09-01T10:00:00.000Z', '2026-09-01T10:00:00.000Z'
     );
     legacy.close();
-    const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'journal-before-restore.db'), legacyClerkUserId: 'user_test' });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      const custom = journal.createWishlistItem({ title: 'Trip', notes: 'Pack light', startsOn: '2026-09-03', endsOn: '2026-09-05', completedAt: null, now: new Date('2026-09-02T10:00:00Z') });
+      const custom = journal.createWishlistItem(userId, { title: 'Trip', notes: 'Pack light', startsOn: '2026-09-03', endsOn: '2026-09-05', completedAt: null, now: new Date('2026-09-02T10:00:00Z') });
       assert.equal(custom.state, 'upcoming');
       assert.equal(Object.hasOwn(custom, 'timeframe'), false);
-      assert.deepEqual(journal.listWishlistItems({ today: '2026-09-02' }).map(({ id }) => id), [1, custom.id]);
-      assert.equal(journal.exportBackup(new Date('2026-09-02T11:00:00Z')).wishlistItems[0].timeframe, 'custom');
-      const complete = journal.updateWishlistItem(custom.id, { title: custom.title, notes: '', startsOn: custom.startsOn, endsOn: custom.endsOn, completedAt: '2026-09-02T12:00:00.000Z', now: new Date('2026-09-02T12:00:00Z') });
+      assert.deepEqual(journal.listWishlistItems(userId, { today: '2026-09-02' }).map(({ id }) => id), [1, custom.id]);
+      assert.equal(journal.exportBackup(userId, new Date('2026-09-02T11:00:00Z')).wishlistItems[0].timeframe, 'custom');
+      const complete = journal.updateWishlistItem(userId, custom.id, { title: custom.title, notes: '', startsOn: custom.startsOn, endsOn: custom.endsOn, completedAt: '2026-09-02T12:00:00.000Z', now: new Date('2026-09-02T12:00:00Z') });
       assert.equal(complete.state, 'complete');
-      assert.throws(() => journal.createWishlistItem({ title: 'Bad', notes: '', startsOn: '2026-09-05', endsOn: '2026-09-03', completedAt: null, now: new Date() }), /range/i);
-      assert.throws(() => journal.createWishlistItem({ title: 'x'.repeat(201), notes: '', startsOn: '2026-09-02', endsOn: '2026-09-02', completedAt: null, now: new Date() }), /title/i);
+      assert.throws(() => journal.createWishlistItem(userId, { title: 'Bad', notes: '', startsOn: '2026-09-05', endsOn: '2026-09-03', completedAt: null, now: new Date() }), /range/i);
+      assert.throws(() => journal.createWishlistItem(userId, { title: 'x'.repeat(201), notes: '', startsOn: '2026-09-02', endsOn: '2026-09-02', completedAt: null, now: new Date() }), /title/i);
     } finally {
       journal.close();
     }
@@ -387,10 +618,11 @@ test('wishlist database uses custom date ranges and converts legacy timeframes',
 test('wishlist HTTP routes use custom dates and refresh the achieved date when reticked', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       await withServer(journal, async (origin) => {
         const created = await fetch(`${origin}/api/wishlist`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ title: 'Today task', notes: '', startsOn: '2026-09-02', endsOn: '2026-09-04' })
         });
         assert.equal(created.status, 201);
@@ -401,26 +633,26 @@ test('wishlist HTTP routes use custom dates and refresh the achieved date when r
         const payload = { title: item.title, notes: item.notes, startsOn: item.startsOn, endsOn: item.endsOn };
         const firstAchievedAt = '2026-09-02T12:00:00.000Z';
         const completed = await fetch(`${origin}/api/wishlist/${item.id}`, {
-          method: 'PUT', headers: { 'content-type': 'application/json' },
+          method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ ...payload, completedAt: firstAchievedAt })
         });
         assert.equal(completed.status, 200);
         assert.equal((await completed.json()).completedAt, firstAchievedAt);
         await fetch(`${origin}/api/wishlist/${item.id}`, {
-          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, completedAt: null })
+          method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, completedAt: null })
         });
         const secondAchievedAt = '2026-09-03T09:30:00.000Z';
         const reticked = await fetch(`${origin}/api/wishlist/${item.id}`, {
-          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, completedAt: secondAchievedAt })
+          method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ ...payload, completedAt: secondAchievedAt })
         }).then((response) => response.json());
         assert.equal(reticked.completedAt, secondAchievedAt);
         const badRange = await fetch(`${origin}/api/wishlist`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ title: 'Impossible', notes: '', startsOn: '2026-09-05', endsOn: '2026-09-03' })
         });
         assert.equal(badRange.status, 400);
         assert.equal((await badRange.json()).error.code, 'invalid_date_range');
-        assert.equal((await fetch(`${origin}/api/wishlist/${item.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/wishlist/${item.id}`, { method: 'DELETE', headers: { origin: 'https://daybook.test' } })).status, 204);
         assert.deepEqual(await fetch(`${origin}/api/wishlist`).then((response) => response.json()), []);
       });
     } finally {
@@ -432,28 +664,30 @@ test('wishlist HTTP routes use custom dates and refresh the achieved date when r
 test('wishlist API rejects noncanonical completion timestamps and exports restorable writes', async () => {
   await withTempDir(async (dir) => {
     const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const sourceUserId = source.resolveUser('user_test', new Date());
     const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'target-before-restore.db') });
+    const targetUserId = target.resolveUser('user_test', new Date());
     try {
       await withServer(source, async (origin) => {
         const item = await fetch(`${origin}/api/wishlist`, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ title: 'Finish safely', notes: '', startsOn: '2026-09-02', endsOn: '2026-09-03' })
         }).then((response) => response.json());
         const payload = { title: item.title, notes: item.notes, startsOn: item.startsOn, endsOn: item.endsOn };
         const noncanonical = await fetch(`${origin}/api/wishlist/${item.id}`, {
-          method: 'PUT', headers: { 'content-type': 'application/json' },
+          method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ ...payload, completedAt: '2026-09-02T12:00:00Z' })
         });
         assert.equal(noncanonical.status, 400);
         const completedAt = '2026-09-02T12:00:00.000Z';
         const completed = await fetch(`${origin}/api/wishlist/${item.id}`, {
-          method: 'PUT', headers: { 'content-type': 'application/json' },
+          method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ ...payload, completedAt })
         });
         assert.equal(completed.status, 200);
         const backup = await fetch(`${origin}/api/backup`).then((response) => response.json());
-        await target.restoreBackup(backup);
-        assert.equal(target.exportBackup(new Date('2026-09-03T00:00:00.000Z')).wishlistItems[0].completedAt, completedAt);
+        await target.restoreBackup(targetUserId, backup);
+        assert.equal(target.exportBackup(targetUserId, new Date('2026-09-03T00:00:00.000Z')).wishlistItems[0].completedAt, completedAt);
       });
     } finally {
       source.close();
@@ -468,6 +702,7 @@ test('foundation creates a database and serves health plus the app shell', async
       filePath: path.join(dir, 'journal.db'),
       beforeRestorePath: path.join(dir, 'journal-before-restore.db')
     });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       await withServer(journal, async (origin) => {
         const health = await fetch(`${origin}/api/health`);
@@ -704,21 +939,22 @@ test('daily journal stores valid entries and derives month activity and streaks'
       filePath: path.join(dir, 'journal.db'),
       beforeRestorePath: path.join(dir, 'journal-before-restore.db')
     });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      const first = journal.saveDailyEntry('2026-09-01', 'First day', new Date('2026-09-01T10:00:00Z'));
+      const first = journal.saveDailyEntry(userId, '2026-09-01', 'First day', new Date('2026-09-01T10:00:00Z'));
       assert.equal(first.content, 'First day');
-      assert.equal(journal.getDailyEntry('2026-09-01').content, 'First day');
-      journal.saveDailyEntry('2026-09-01', 'Edited day', new Date('2026-09-01T11:00:00Z'));
-      assert.equal(journal.getDailyEntry('2026-09-01').content, 'Edited day');
-      journal.saveDailyEntry('2026-09-02', 'Second day', new Date('2026-09-02T10:00:00Z'));
-      journal.saveDailyEntry('2026-09-03', '   ', new Date('2026-09-03T10:00:00Z'));
-      assert.deepEqual(journal.listJournalMonth('2026-09'), ['2026-09-01', '2026-09-02']);
-      assert.deepEqual(journal.getStreak('2026-09-02'), { count: 2, endsOn: '2026-09-02' });
-      assert.deepEqual(journal.getStreak('2026-09-03'), { count: 2, endsOn: '2026-09-02' });
-      assert.deepEqual(journal.getStreak('2026-09-04'), { count: 0, endsOn: null });
-      journal.saveDailyEntry('2026-09-10', 'A future note', new Date('2026-09-10T10:00:00Z'));
-      assert.deepEqual(journal.getStreak('2026-09-02'), { count: 2, endsOn: '2026-09-02' });
-      assert.throws(() => journal.getDailyEntry('2026-02-30'), /date/i);
+      assert.equal(journal.getDailyEntry(userId, '2026-09-01').content, 'First day');
+      journal.saveDailyEntry(userId, '2026-09-01', 'Edited day', new Date('2026-09-01T11:00:00Z'));
+      assert.equal(journal.getDailyEntry(userId, '2026-09-01').content, 'Edited day');
+      journal.saveDailyEntry(userId, '2026-09-02', 'Second day', new Date('2026-09-02T10:00:00Z'));
+      journal.saveDailyEntry(userId, '2026-09-03', '   ', new Date('2026-09-03T10:00:00Z'));
+      assert.deepEqual(journal.listJournalMonth(userId, '2026-09'), ['2026-09-01', '2026-09-02']);
+      assert.deepEqual(journal.getStreak(userId, '2026-09-02'), { count: 2, endsOn: '2026-09-02' });
+      assert.deepEqual(journal.getStreak(userId, '2026-09-03'), { count: 2, endsOn: '2026-09-02' });
+      assert.deepEqual(journal.getStreak(userId, '2026-09-04'), { count: 0, endsOn: null });
+      journal.saveDailyEntry(userId, '2026-09-10', 'A future note', new Date('2026-09-10T10:00:00Z'));
+      assert.deepEqual(journal.getStreak(userId, '2026-09-02'), { count: 2, endsOn: '2026-09-02' });
+      assert.throws(() => journal.getDailyEntry(userId, '2026-02-30'), /date/i);
     } finally {
       journal.close();
     }
@@ -728,19 +964,20 @@ test('daily journal stores valid entries and derives month activity and streaks'
 test('dashboard derives monthly writing and wishlist summaries', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      journal.saveDailyEntry('2026-09-01', 'one two', new Date('2026-09-01T10:00:00.000Z'));
-      journal.saveDailyEntry('2026-09-03', 'three', new Date('2026-09-03T10:00:00.000Z'));
-      const type = journal.createThoughtType('Work');
-      journal.createThought({ typeId: type.id, title: 'Recent', content: 'Latest note', now: new Date('2026-09-07T11:00:00.000Z') });
-      journal.createWishlistItem({ title: 'Goal', notes: '', category: 'Work', progress: 50, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date('2026-09-07T12:00:00.000Z') });
+      journal.saveDailyEntry(userId, '2026-09-01', 'one two', new Date('2026-09-01T10:00:00.000Z'));
+      journal.saveDailyEntry(userId, '2026-09-03', 'three', new Date('2026-09-03T10:00:00.000Z'));
+      const type = journal.createThoughtType(userId, 'Work');
+      journal.createThought(userId, { typeId: type.id, title: 'Recent', content: 'Latest note', now: new Date('2026-09-07T11:00:00.000Z') });
+      journal.createWishlistItem(userId, { title: 'Goal', notes: '', category: 'Work', progress: 50, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null, now: new Date('2026-09-07T12:00:00.000Z') });
       for (const item of [
         { title: 'Upcoming', startsOn: '2026-10-01', endsOn: '2026-10-31' },
         { title: 'Overdue', startsOn: '2026-08-01', endsOn: '2026-08-31' },
         { title: 'Completed', startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: '2026-09-07T12:00:00.000Z' },
         { title: 'Dropped', startsOn: '2026-09-01', endsOn: '2026-09-30', droppedAt: '2026-09-07T12:00:00.000Z' }
-      ]) journal.createWishlistItem({ ...item, notes: '', progress: 50, now: new Date('2026-09-07T12:00:00.000Z') });
-      const result = journal.getDashboard({ month: '2026-09', today: '2026-09-07' });
+      ]) journal.createWishlistItem(userId, { ...item, notes: '', progress: 50, now: new Date('2026-09-07T12:00:00.000Z') });
+      const result = journal.getDashboard(userId, { month: '2026-09', today: '2026-09-07' });
       assert.deepEqual(result.month, { daysWritten: 2, wordsWritten: 3, elapsedDays: 7, completionPercent: 29 });
       assert.equal(result.recentThoughts[0].title, 'Recent');
       assert.deepEqual(result.wishlist, { active: 3, completed: 1, dropped: 1 });
@@ -752,10 +989,11 @@ test('dashboard derives monthly writing and wishlist summaries', async () => {
 test('dashboard ignores whitespace-only writing', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      journal.saveDailyEntry('2026-09-01', '\n\t', new Date('2026-09-01T10:00:00.000Z'));
-      journal.saveDailyEntry('2026-09-02', ' \r\n\t\u00a0\u2003 ', new Date('2026-09-02T10:00:00.000Z'));
-      assert.deepEqual(journal.getDashboard({ month: '2026-09', today: '2026-09-07' }).month,
+      journal.saveDailyEntry(userId, '2026-09-01', '\n\t', new Date('2026-09-01T10:00:00.000Z'));
+      journal.saveDailyEntry(userId, '2026-09-02', ' \r\n\t\u00a0\u2003 ', new Date('2026-09-02T10:00:00.000Z'));
+      assert.deepEqual(journal.getDashboard(userId, { month: '2026-09', today: '2026-09-07' }).month,
         { daysWritten: 0, wordsWritten: 0, elapsedDays: 7, completionPercent: 0 });
     } finally { journal.close(); }
   });
@@ -764,12 +1002,13 @@ test('dashboard ignores whitespace-only writing', async () => {
 test('dashboard completion counts only written dates within elapsed days', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      for (const date of ['2026-09-01', '2026-09-03', '2026-09-04']) journal.saveDailyEntry(date, 'Written', new Date('2026-09-01T10:00:00.000Z'));
+      for (const date of ['2026-09-01', '2026-09-03', '2026-09-04']) journal.saveDailyEntry(userId, date, 'Written', new Date('2026-09-01T10:00:00.000Z'));
       for (const [today, elapsedDays, completionPercent] of [
         ['2026-09-01', 1, 100], ['2026-09-02', 2, 50], ['2026-09-04', 4, 75],
         ['2026-10-01', 30, 10], ['2026-08-31', 0, 0]
-      ]) assert.deepEqual(journal.getDashboard({ month: '2026-09', today }).month,
+      ]) assert.deepEqual(journal.getDashboard(userId, { month: '2026-09', today }).month,
         { daysWritten: 3, wordsWritten: 3, elapsedDays, completionPercent });
     } finally { journal.close(); }
   });
@@ -778,10 +1017,11 @@ test('dashboard completion counts only written dates within elapsed days', async
 test('dashboard recent thoughts are capped at three and ordered by update time then id', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      const thoughts = Array.from({ length: 5 }, (_, index) => journal.createThought({ typeId: null, title: `Thought ${index}`, content: '', now: new Date('2026-09-01T10:00:00.000Z') }));
-      journal.updateThought(thoughts[0].id, { ...thoughts[0], now: new Date('2026-09-07T10:00:00.000Z') });
-      const result = journal.getDashboard({ month: '2026-09', today: '2026-09-07' });
+      const thoughts = Array.from({ length: 5 }, (_, index) => journal.createThought(userId, { typeId: null, title: `Thought ${index}`, content: '', now: new Date('2026-09-01T10:00:00.000Z') }));
+      journal.updateThought(userId, thoughts[0].id, { ...thoughts[0], now: new Date('2026-09-07T10:00:00.000Z') });
+      const result = journal.getDashboard(userId, { month: '2026-09', today: '2026-09-07' });
       assert.deepEqual(result.recentThoughts.map(({ id }) => id), [thoughts[0].id, thoughts[4].id, thoughts[3].id]);
     } finally { journal.close(); }
   });
@@ -790,19 +1030,20 @@ test('dashboard recent thoughts are capped at three and ordered by update time t
 test('global search is literal, grouped, and limited', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      journal.saveDailyEntry('2026-09-01', 'Literal %_\\ marker', new Date('2026-09-01T10:00:00.000Z'));
-      const result = journal.searchAll('%_\\', '2026-09-07');
+      journal.saveDailyEntry(userId, '2026-09-01', 'Literal %_\\ marker', new Date('2026-09-01T10:00:00.000Z'));
+      const result = journal.searchAll(userId, '%_\\', '2026-09-07');
       assert.deepEqual(result.journal.map(({ date }) => date), ['2026-09-01']);
       assert.deepEqual(Object.keys(result), ['journal', 'thoughts', 'wishlist']);
       for (let day = 1; day <= 12; day += 1) {
         const date = `2026-09-${String(day).padStart(2, '0')}`;
         const now = new Date(`${date}T10:00:00.000Z`);
-        journal.saveDailyEntry(date, 'Matching entry', now);
-        journal.createThought({ typeId: null, title: 'Matching thought', content: '', now });
-        journal.createWishlistItem({ title: 'Matching wish', notes: '', startsOn: date, endsOn: date, now });
+        journal.saveDailyEntry(userId, date, 'Matching entry', now);
+        journal.createThought(userId, { typeId: null, title: 'Matching thought', content: '', now });
+        journal.createWishlistItem(userId, { title: 'Matching wish', notes: '', startsOn: date, endsOn: date, now });
       }
-      const capped = journal.searchAll('Matching', '2026-09-07');
+      const capped = journal.searchAll(userId, 'Matching', '2026-09-07');
       for (const group of Object.values(capped)) assert.equal(group.length, 10);
       assert.deepEqual(capped.journal.map(({ date }) => date), Array.from({ length: 10 }, (_, index) => `2026-09-${String(12 - index).padStart(2, '0')}`));
       for (const group of [capped.thoughts, capped.wishlist]) assert.deepEqual(group.map(({ id }) => id), [12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
@@ -813,17 +1054,18 @@ test('global search is literal, grouped, and limited', async () => {
 test('redesign HTTP routes expose settings dashboard search and wishlist fields', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       await withServer(journal, async (origin) => {
         assert.deepEqual(await fetch(`${origin}/api/settings`).then((response) => response.json()), { appearanceMode: 'system', accentColor: 'green', birthDate: null });
-        const settings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'dark', accentColor: 'blue' }) });
+        const settings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'dark', accentColor: 'blue' }) });
         assert.equal(settings.status, 200);
         assert.deepEqual(await settings.json(), { appearanceMode: 'dark', accentColor: 'blue', birthDate: null });
-        const wishlist = await fetch(`${origin}/api/wishlist`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Goal', notes: '', category: 'Work', progress: 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null }) });
+        const wishlist = await fetch(`${origin}/api/wishlist`, { method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ title: 'Goal', notes: '', category: 'Work', progress: 25, startsOn: '2026-09-01', endsOn: '2026-09-30', completedAt: null, droppedAt: null }) });
         assert.equal((await wishlist.json()).progress, 25);
         assert.equal((await fetch(`${origin}/api/dashboard?month=2026-09`)).status, 200);
         assert.equal((await fetch(`${origin}/api/search?q=Goal`)).status, 200);
-        const invalidSettings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'night', accentColor: 'green' }) });
+        const invalidSettings = await fetch(`${origin}/api/settings`, { method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ appearanceMode: 'night', accentColor: 'green' }) });
         assert.equal(invalidSettings.status, 400);
         assert.deepEqual(await invalidSettings.json(), { error: { code: 'invalid_input', message: 'Invalid appearance mode.' } });
         const invalidMonth = await fetch(`${origin}/api/dashboard?month=2026-13`);
@@ -845,12 +1087,13 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
       filePath: path.join(dir, 'journal.db'),
       beforeRestorePath: path.join(dir, 'journal-before-restore.db')
     });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       await withServer(journal, async (origin) => {
         const today = localDateString();
         const saved = await fetch(`${origin}/api/journal/${today}`, {
           method: 'PUT',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ content: 'A local day' })
         });
         assert.equal(saved.status, 200);
@@ -859,19 +1102,19 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
         assert.deepEqual(await fetch(`${origin}/api/journal/month/${today.slice(0, 7)}`).then((response) => response.json()), [today]);
         assert.deepEqual(await fetch(`${origin}/api/journal/streak`).then((response) => response.json()), { count: 1, endsOn: today });
         assert.equal((await fetch(`${origin}/api/journal/2026-02-30`)).status, 400);
-        const wrongType = await fetch(`${origin}/api/journal/2026-09-02`, { method: 'PUT', body: 'text' });
+        const wrongType = await fetch(`${origin}/api/journal/2026-09-02`, { method: 'PUT', headers: { origin: 'https://daybook.test' }, body: 'text' });
         assert.equal(wrongType.status, 400);
         assert.equal((await wrongType.json()).error.code, 'invalid_content_type');
         const invalidJson = await fetch(`${origin}/api/journal/2026-09-02`, {
           method: 'PUT',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: '{'
         });
         assert.equal(invalidJson.status, 400);
         assert.equal((await invalidJson.json()).error.code, 'invalid_json');
         const oversized = await fetch(`${origin}/api/journal/2026-09-02`, {
           method: 'PUT',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) })
         });
         assert.equal(oversized.status, 413);
@@ -886,6 +1129,7 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
 test('unexpected storage errors are logged locally and hidden from HTTP clients', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     const logged = [];
     const originalConsoleError = console.error;
     console.error = (...values) => logged.push(values);
@@ -911,31 +1155,32 @@ test('thoughts persist, search literally, and survive type deletion', async () =
       filePath: path.join(dir, 'journal.db'),
       beforeRestorePath: path.join(dir, 'journal-before-restore.db')
     });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      const love = journal.createThoughtType('Love');
-      assert.throws(() => journal.createThoughtType('love'), /already exists/i);
-      assert.throws(() => journal.createThoughtType('   '), /type/i);
-      assert.throws(() => journal.createThoughtType('x'.repeat(51)), /type/i);
-      const thought = journal.createThought({
+      const love = journal.createThoughtType(userId, 'Love');
+      assert.throws(() => journal.createThoughtType(userId, 'love'), /already exists/i);
+      assert.throws(() => journal.createThoughtType(userId, '   '), /type/i);
+      assert.throws(() => journal.createThoughtType(userId, 'x'.repeat(51)), /type/i);
+      const thought = journal.createThought(userId, {
         typeId: love.id,
         title: 'Letting go',
         content: 'I keep replaying this conversation.',
         now: new Date('2026-09-02T12:00:00Z')
       });
-      assert.equal(journal.searchThoughts({ query: 'REPLAYING', typeId: love.id })[0].id, thought.id);
-      assert.deepEqual(journal.searchThoughts({ query: '%', typeId: null }), []);
-      const literal = journal.createThought({
+      assert.equal(journal.searchThoughts(userId, { query: 'REPLAYING', typeId: love.id })[0].id, thought.id);
+      assert.deepEqual(journal.searchThoughts(userId, { query: '%', typeId: null }), []);
+      const literal = journal.createThought(userId, {
         typeId: love.id,
         title: null,
         content: 'Literal %_\\ search.',
         now: new Date('2026-09-02T13:00:00Z')
       });
-      assert.deepEqual(journal.searchThoughts({ query: '%_\\', typeId: love.id }).map(({ id }) => id), [literal.id]);
-      assert.throws(() => journal.createThought({ typeId: 999, title: null, content: 'Missing type', now: new Date() }), /type/i);
-      assert.throws(() => journal.createThought({ typeId: love.id, title: 'x'.repeat(201), content: 'Long title', now: new Date() }), /title/i);
-      journal.deleteThoughtType(love.id);
-      assert.equal(journal.getThought(thought.id).typeId, null);
-      assert.equal(journal.getThought(thought.id).typeName, 'Uncategorized');
+      assert.deepEqual(journal.searchThoughts(userId, { query: '%_\\', typeId: love.id }).map(({ id }) => id), [literal.id]);
+      assert.throws(() => journal.createThought(userId, { typeId: 999, title: null, content: 'Missing type', now: new Date() }), /type/i);
+      assert.throws(() => journal.createThought(userId, { typeId: love.id, title: 'x'.repeat(201), content: 'Long title', now: new Date() }), /title/i);
+      journal.deleteThoughtType(userId, love.id);
+      assert.equal(journal.getThought(userId, thought.id).typeId, null);
+      assert.equal(journal.getThought(userId, thought.id).typeName, 'Uncategorized');
     } finally {
       journal.close();
     }
@@ -948,44 +1193,45 @@ test('thoughts HTTP routes create, filter, rename, uncategorize, and delete', as
       filePath: path.join(dir, 'journal.db'),
       beforeRestorePath: path.join(dir, 'journal-before-restore.db')
     });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       await withServer(journal, async (origin) => {
         const typeResponse = await fetch(`${origin}/api/thought-types`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
         });
         assert.equal(typeResponse.status, 201);
         const type = await typeResponse.json();
         const thoughtResponse = await fetch(`${origin}/api/thoughts`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ typeId: type.id, title: 'Planning', content: 'Case insensitive filter' })
         });
         assert.equal(thoughtResponse.status, 201);
         const thought = await thoughtResponse.json();
         const otherType = await fetch(`${origin}/api/thought-types`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Personal' })
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Personal' })
         }).then((response) => response.json());
         await fetch(`${origin}/api/thoughts`, {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
+          headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
           body: JSON.stringify({ typeId: otherType.id, title: 'Other planning', content: 'Case insensitive filter' })
         });
         const results = await fetch(`${origin}/api/thoughts?q=INSENSITIVE&typeId=${type.id}`).then((response) => response.json());
         assert.deepEqual(results.map(({ id }) => id), [thought.id]);
         const renamed = await fetch(`${origin}/api/thought-types/${type.id}`, {
-          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Career' })
+          method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Career' })
         });
         assert.equal((await renamed.json()).name, 'Career');
-        assert.equal((await fetch(`${origin}/api/thought-types/${type.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/thought-types/${type.id}`, { method: 'DELETE', headers: { origin: 'https://daybook.test' } })).status, 204);
         assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`).then((response) => response.json())).typeName, 'Uncategorized');
-        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`, { method: 'DELETE' })).status, 204);
+        assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`, { method: 'DELETE', headers: { origin: 'https://daybook.test' } })).status, 204);
         assert.equal((await fetch(`${origin}/api/thoughts/${thought.id}`)).status, 404);
         const duplicate = await fetch(`${origin}/api/thought-types`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'work' })
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'work' })
         });
         assert.equal(duplicate.status, 201);
         const duplicateAgain = await fetch(`${origin}/api/thought-types`, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
+          method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Work' })
         });
         assert.equal(duplicateAgain.status, 409);
         assert.deepEqual(await duplicateAgain.json(), { error: { code: 'duplicate_type', message: 'A thought type with this name already exists.' } });
@@ -1068,28 +1314,30 @@ test('backup preview reports only the four stored record counts', () => {
 test('backup round-trips all stored data and leaves data intact when validation fails', async () => {
   await withTempDir(async (dir) => {
     const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const sourceUserId = source.resolveUser('user_test', new Date());
     const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const targetUserId = target.resolveUser('user_test', new Date());
     try {
-      source.saveDailyEntry('2026-09-02', 'A day', new Date('2026-09-02T09:00:00Z'));
-      const type = source.createThoughtType('Work');
-      source.createThought({ typeId: type.id, title: 'Plan', content: 'Write the backup.', now: new Date('2026-09-02T10:00:00Z') });
-      source.createWishlistItem({ title: 'Ship', notes: 'Safely', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
+      source.saveDailyEntry(sourceUserId, '2026-09-02', 'A day', new Date('2026-09-02T09:00:00Z'));
+      const type = source.createThoughtType(sourceUserId, 'Work');
+      source.createThought(sourceUserId, { typeId: type.id, title: 'Plan', content: 'Write the backup.', now: new Date('2026-09-02T10:00:00Z') });
+      source.createWishlistItem(sourceUserId, { title: 'Ship', notes: 'Safely', startsOn: '2026-09-02', endsOn: '2026-09-04', completedAt: null, now: new Date('2026-09-02T11:00:00Z') });
 
-      const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
-      assert.equal(backup.schemaVersion, 3);
+      const backup = source.exportBackup(sourceUserId, new Date('2026-09-02T12:00:00Z'));
+      assert.equal(backup.schemaVersion, 4);
       assert.equal(backup.exportedAt, '2026-09-02T12:00:00.000Z');
       assert.equal(backup.dailyEntries.length, 1);
       assert.equal(backup.thoughtTypes.length, 1);
       assert.equal(backup.thoughts.length, 1);
       assert.equal(backup.wishlistItems.length, 1);
 
-      await target.restoreBackup(backup);
-      const restored = target.exportBackup(new Date('2026-09-03T12:00:00Z'));
+      await target.restoreBackup(targetUserId, backup);
+      const restored = target.exportBackup(targetUserId, new Date('2026-09-03T12:00:00Z'));
       const { exportedAt: ignoredSourceExportedAt, ...sourceData } = backup;
       const { exportedAt: ignoredTargetExportedAt, ...targetData } = restored;
       assert.deepEqual(targetData, sourceData);
-      await assert.rejects(target.restoreBackup({ ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 999 }] }), /backup/i);
-      assert.deepEqual(target.exportBackup(new Date('2026-09-03T12:00:00Z')), restored);
+      await assert.rejects(target.restoreBackup(targetUserId, { ...backup, thoughts: [{ ...backup.thoughts[0], typeId: 999 }] }), /backup/i);
+      assert.deepEqual(target.exportBackup(targetUserId, new Date('2026-09-03T12:00:00Z')), restored);
       assert.ok(await readFile(path.join(dir, 'journal-before-restore.db')));
     } finally {
       source.close();
@@ -1101,35 +1349,36 @@ test('backup round-trips all stored data and leaves data intact when validation 
 test('backup routes download, restore safely, enforce JSON, and limit request bodies', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
-      journal.saveDailyEntry('2026-09-02', 'Before export', new Date('2026-09-02T09:00:00Z'));
-      const backup = journal.exportBackup(new Date('2026-09-02T12:00:00Z'));
-      journal.saveDailyEntry('2026-09-03', 'Remove me', new Date('2026-09-03T09:00:00Z'));
+      journal.saveDailyEntry(userId, '2026-09-02', 'Before export', new Date('2026-09-02T09:00:00Z'));
+      const backup = journal.exportBackup(userId, new Date('2026-09-02T12:00:00Z'));
+      journal.saveDailyEntry(userId, '2026-09-03', 'Remove me', new Date('2026-09-03T09:00:00Z'));
       await withServer(journal, async (origin) => {
         const download = await fetch(`${origin}/api/backup`);
         assert.equal(download.status, 200);
         assert.equal(download.headers.get('content-disposition'), `attachment; filename="daybook-${localDateString()}.json"`);
         const downloadText = await download.text();
         assert.match(downloadText, /^\{\n  "schemaVersion"/);
-        assert.equal(JSON.parse(downloadText).schemaVersion, 3);
+        assert.equal(JSON.parse(downloadText).schemaVersion, 4);
 
-        const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(backup) });
+        const restored = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify(backup) });
         assert.equal(restored.status, 200);
         assert.deepEqual(await restored.json(), { dailyEntries: 1, thoughtTypes: 0, thoughts: 0, wishlistItems: 0 });
-        assert.equal(journal.getDailyEntry('2026-09-03').content, '');
+        assert.equal(journal.getDailyEntry(userId, '2026-09-03').content, '');
 
-        const beforeInvalid = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
-        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 4 }) });
+        const beforeInvalid = journal.exportBackup(userId, new Date('2026-09-02T13:00:00Z'));
+        const invalid = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ ...backup, schemaVersion: 5 }) });
         assert.equal(invalid.status, 400);
         assert.equal((await invalid.json()).error.code, 'invalid_backup');
-        assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), beforeInvalid);
+        assert.deepEqual(journal.exportBackup(userId, new Date('2026-09-02T13:00:00Z')), beforeInvalid);
 
-        const wrongType = await fetch(`${origin}/api/restore`, { method: 'POST', body: JSON.stringify(backup) });
+        const wrongType = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { origin: 'https://daybook.test' }, body: JSON.stringify(backup) });
         assert.equal(wrongType.status, 400);
         assert.equal((await wrongType.json()).error.code, 'invalid_content_type');
-        const ordinaryOversized = await fetch(`${origin}/api/journal/2026-09-04`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) }) });
+        const ordinaryOversized = await fetch(`${origin}/api/journal/2026-09-04`, { method: 'PUT', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(2 * 1024 * 1024) }) });
         assert.equal(ordinaryOversized.status, 413);
-        const restoreOversized = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(50 * 1024 * 1024) }) });
+        const restoreOversized = await fetch(`${origin}/api/restore`, { method: 'POST', headers: { origin: 'https://daybook.test', 'content-type': 'application/json' }, body: JSON.stringify({ content: 'x'.repeat(50 * 1024 * 1024) }) });
         assert.equal(restoreOversized.status, 413);
       });
     } finally {
@@ -1141,6 +1390,7 @@ test('backup routes download, restore safely, enforce JSON, and limit request bo
 test('backup validation rejects malformed shapes, duplicates, invalid dates, and stored field limits', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'journal-before-restore.db') });
+    const userId = journal.resolveUser('user_test', new Date());
     try {
       const backup = {
         schemaVersion: 2, exportedAt: '2026-09-02T12:00:00.000Z', settings: { appearanceMode: 'system', accentColor: 'green' },
@@ -1163,10 +1413,10 @@ test('backup validation rejects malformed shapes, duplicates, invalid dates, and
         { ...backup, thoughts: [{ ...backup.thoughts[0], createdAt: '2026-02-30T09:00:00.000Z' }] },
         { ...backup, thoughts: [{ ...backup.thoughts[0], updatedAt: '2026-09-02' }] }
       ];
-      const before = journal.exportBackup(new Date('2026-09-02T13:00:00Z'));
+      const before = journal.exportBackup(userId, new Date('2026-09-02T13:00:00Z'));
       for (const invalidBackup of malformed) {
-        await assert.rejects(journal.restoreBackup(invalidBackup), /backup/i);
-        assert.deepEqual(journal.exportBackup(new Date('2026-09-02T13:00:00Z')), before);
+        await assert.rejects(journal.restoreBackup(userId, invalidBackup), /backup/i);
+        assert.deepEqual(journal.exportBackup(userId, new Date('2026-09-02T13:00:00Z')), before);
       }
     } finally {
       journal.close();
@@ -1177,13 +1427,15 @@ test('backup validation rejects malformed shapes, duplicates, invalid dates, and
 test('backup preserves thought types distinguished by SQLite non-ASCII case behavior', async () => {
   await withTempDir(async (dir) => {
     const source = openJournalDb({ filePath: path.join(dir, 'source.db'), beforeRestorePath: path.join(dir, 'source-before-restore.db') });
+    const sourceUserId = source.resolveUser('user_test', new Date());
     const target = openJournalDb({ filePath: path.join(dir, 'target.db'), beforeRestorePath: path.join(dir, 'target-before-restore.db') });
+    const targetUserId = target.resolveUser('user_test', new Date());
     try {
-      source.createThoughtType('É');
-      source.createThoughtType('é');
-      const backup = source.exportBackup(new Date('2026-09-02T12:00:00Z'));
-      await target.restoreBackup(backup);
-      assert.deepEqual(target.exportBackup(new Date('2026-09-02T12:00:00Z')), backup);
+      source.createThoughtType(sourceUserId, 'É');
+      source.createThoughtType(sourceUserId, 'é');
+      const backup = source.exportBackup(sourceUserId, new Date('2026-09-02T12:00:00Z'));
+      await target.restoreBackup(targetUserId, backup);
+      assert.deepEqual(target.exportBackup(targetUserId, new Date('2026-09-02T12:00:00Z')), backup);
     } finally {
       source.close();
       target.close();

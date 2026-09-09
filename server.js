@@ -4,8 +4,13 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { openJournalDb } from './journal-db.js';
+import { createClerkAuthenticator, loadAuthConfig } from './auth.js';
 
-const csp = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:";
+const securityHeaders = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'DENY'
+};
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
@@ -14,7 +19,7 @@ const contentTypes = {
 };
 
 function sendJson(response, status, body, headers = {}, indent) {
-  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   response.end(JSON.stringify(body, null, indent));
 }
 
@@ -64,11 +69,28 @@ export async function readJsonBody(request, maxBytes = 2 * 1024 * 1024) {
   }
 }
 
-export function createServer({ journal, publicDir }) {
+function authenticationRequest(request, origin) {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) {
+    for (const item of Array.isArray(value) ? value : [value]) if (item !== undefined) headers.append(name, item);
+  }
+  return new Request(new URL(request.url, origin), { method: request.method, headers });
+}
+
+export function createServer({ journal, publicDir, authenticate, origin, authPublic }) {
   const root = path.resolve(publicDir);
+  const { publishableKey, frontendApiUrl, signInUrl, userProfileUrl } = authPublic;
+  const frontendOrigin = new URL(frontendApiUrl).origin;
+  const accountOrigin = new URL(signInUrl).origin;
+  const csp = `default-src 'self'; script-src 'self' ${frontendOrigin}; style-src 'self'; font-src 'self'; connect-src 'self' ${frontendOrigin} https://api.clerk.com; img-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'; form-action 'self' ${accountOrigin}`;
   return createHttpServer(async (request, response) => {
-    const url = new URL(request.url, 'http://127.0.0.1');
-    if (url.pathname === '/api/health') return sendJson(response, 200, { ok: true });
+    for (const [name, value] of Object.entries(securityHeaders)) response.setHeader(name, value);
+    const url = new URL(request.url, origin);
+    if (request.method === 'GET' && url.pathname === '/api/health') return sendJson(response, 200, { ok: true });
+    if (request.method === 'GET' && url.pathname === '/auth/config.js') {
+      response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      return response.end(`globalThis.daybookAuthConfig=${JSON.stringify({ publishableKey, frontendApiUrl, signInUrl, userProfileUrl })};`);
+    }
     const journalDate = /^\/api\/journal\/(\d{4}-\d{2}-\d{2})$/.exec(url.pathname)?.[1];
     const journalMonth = /^\/api\/journal\/month\/(\d{4}-\d{2})$/.exec(url.pathname)?.[1];
     const thoughtTypeId = /^\/api\/thought-types\/(\d+)$/.exec(url.pathname)?.[1];
@@ -76,73 +98,88 @@ export function createServer({ journal, publicDir }) {
     const wishlistId = /^\/api\/wishlist\/(\d+)$/.exec(url.pathname)?.[1];
     const id = (value) => Number(value);
     try {
+      let userId;
+      if (url.pathname.startsWith('/api/')) {
+        const auth = await authenticate(authenticationRequest(request, origin));
+        if (auth.kind === 'handshake') {
+          for (const [name, value] of auth.headers.entries()) response.setHeader(name, value);
+          if (auth.headers.getSetCookie) response.setHeader('set-cookie', auth.headers.getSetCookie());
+          response.statusCode = 307;
+          return response.end();
+        }
+        if (auth.kind !== 'signed-in') return sendJson(response, 401, { error: { code: 'UNAUTHENTICATED', message: 'Sign in required.' } });
+        if (['POST', 'PUT', 'DELETE'].includes(request.method) && request.headers.origin !== origin) {
+          return sendJson(response, 403, { error: { code: 'FORBIDDEN_ORIGIN', message: 'Request origin is not allowed.' } });
+        }
+        userId = journal.resolveUser(auth.clerkUserId, new Date());
+      }
       if (request.method === 'GET' && url.pathname === '/api/backup') {
-        return sendJson(response, 200, journal.exportBackup(new Date()), { 'Content-Disposition': `attachment; filename="daybook-${localDateString()}.json"` }, 2);
+        return sendJson(response, 200, journal.exportBackup(userId, new Date()), { 'Content-Disposition': `attachment; filename="daybook-${localDateString()}.json"` }, 2);
       }
       if (request.method === 'POST' && url.pathname === '/api/restore') {
-        return sendJson(response, 200, await journal.restoreBackup(await readJsonBody(request, 50 * 1024 * 1024)));
+        return sendJson(response, 200, await journal.restoreBackup(userId, await readJsonBody(request, 50 * 1024 * 1024)));
       }
-      if (request.method === 'GET' && url.pathname === '/api/settings') return sendJson(response, 200, journal.getSettings());
-      if (request.method === 'PUT' && url.pathname === '/api/settings') return sendJson(response, 200, journal.updateSettings(await readJsonBody(request)));
-      if (request.method === 'GET' && url.pathname === '/api/dashboard') return sendJson(response, 200, journal.getDashboard({ month: url.searchParams.get('month'), today: localDateString() }));
-      if (request.method === 'GET' && url.pathname === '/api/search') return sendJson(response, 200, journal.searchAll(url.searchParams.get('q') ?? '', localDateString()));
-      if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes());
+      if (request.method === 'GET' && url.pathname === '/api/settings') return sendJson(response, 200, journal.getSettings(userId));
+      if (request.method === 'PUT' && url.pathname === '/api/settings') return sendJson(response, 200, journal.updateSettings(userId, await readJsonBody(request)));
+      if (request.method === 'GET' && url.pathname === '/api/dashboard') return sendJson(response, 200, journal.getDashboard(userId, { month: url.searchParams.get('month'), today: localDateString() }));
+      if (request.method === 'GET' && url.pathname === '/api/search') return sendJson(response, 200, journal.searchAll(userId, url.searchParams.get('q') ?? '', localDateString()));
+      if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes(userId));
       if (request.method === 'POST' && url.pathname === '/api/thought-types') {
         const { name } = await readJsonBody(request);
-        return sendJson(response, 201, journal.createThoughtType(name));
+        return sendJson(response, 201, journal.createThoughtType(userId, name));
       }
       if (request.method === 'PUT' && thoughtTypeId) {
         const { name } = await readJsonBody(request);
-        return sendJson(response, 200, journal.renameThoughtType(id(thoughtTypeId), name));
+        return sendJson(response, 200, journal.renameThoughtType(userId, id(thoughtTypeId), name));
       }
       if (request.method === 'DELETE' && thoughtTypeId) {
-        journal.deleteThoughtType(id(thoughtTypeId));
+        journal.deleteThoughtType(userId, id(thoughtTypeId));
         return noContent(response);
       }
       if (request.method === 'GET' && url.pathname === '/api/thoughts') {
         const typeParam = url.searchParams.get('typeId');
         const typeId = typeParam === null || typeParam === '' ? null : Number(typeParam);
-        return sendJson(response, 200, journal.searchThoughts({ query: url.searchParams.get('q') ?? '', typeId }));
+        return sendJson(response, 200, journal.searchThoughts(userId, { query: url.searchParams.get('q') ?? '', typeId }));
       }
       if (request.method === 'POST' && url.pathname === '/api/thoughts') {
         const body = await readJsonBody(request);
-        return sendJson(response, 201, journal.createThought({ typeId: body.typeId ?? null, title: body.title ?? null, content: body.content, now: new Date() }));
+        return sendJson(response, 201, journal.createThought(userId, { typeId: body.typeId ?? null, title: body.title ?? null, content: body.content, now: new Date() }));
       }
       if (request.method === 'GET' && thoughtId) {
-        const found = journal.getThought(id(thoughtId));
+        const found = journal.getThought(userId, id(thoughtId));
         return found ? sendJson(response, 200, found) : notFound(response);
       }
       if (request.method === 'PUT' && thoughtId) {
         const body = await readJsonBody(request);
-        return sendJson(response, 200, journal.updateThought(id(thoughtId), { typeId: body.typeId ?? null, title: body.title ?? null, content: body.content, now: new Date() }));
+        return sendJson(response, 200, journal.updateThought(userId, id(thoughtId), { typeId: body.typeId ?? null, title: body.title ?? null, content: body.content, now: new Date() }));
       }
       if (request.method === 'DELETE' && thoughtId) {
-        journal.deleteThought(id(thoughtId));
+        journal.deleteThought(userId, id(thoughtId));
         return noContent(response);
       }
       if (request.method === 'GET' && url.pathname === '/api/wishlist') {
-        return sendJson(response, 200, journal.listWishlistItems({ today: localDateString() }));
+        return sendJson(response, 200, journal.listWishlistItems(userId, { today: localDateString() }));
       }
       if (request.method === 'POST' && url.pathname === '/api/wishlist') {
         const body = await readJsonBody(request);
-        return sendJson(response, 201, journal.createWishlistItem({ title: body.title, notes: body.notes ?? '', category: body.category, progress: body.progress, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, droppedAt: body.droppedAt ?? null, now: new Date() }));
+        return sendJson(response, 201, journal.createWishlistItem(userId, { title: body.title, notes: body.notes ?? '', category: body.category, progress: body.progress, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, droppedAt: body.droppedAt ?? null, now: new Date() }));
       }
       if (request.method === 'PUT' && wishlistId) {
         const body = await readJsonBody(request);
-        return sendJson(response, 200, journal.updateWishlistItem(id(wishlistId), { title: body.title, notes: body.notes ?? '', category: body.category, progress: body.progress, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, droppedAt: body.droppedAt ?? null, now: new Date() }));
+        return sendJson(response, 200, journal.updateWishlistItem(userId, id(wishlistId), { title: body.title, notes: body.notes ?? '', category: body.category, progress: body.progress, startsOn: body.startsOn, endsOn: body.endsOn ?? null, completedAt: body.completedAt ?? null, droppedAt: body.droppedAt ?? null, now: new Date() }));
       }
       if (request.method === 'DELETE' && wishlistId) {
-        journal.deleteWishlistItem(id(wishlistId));
+        journal.deleteWishlistItem(userId, id(wishlistId));
         return noContent(response);
       }
-      if (request.method === 'GET' && journalDate) return sendJson(response, 200, journal.getDailyEntry(journalDate));
+      if (request.method === 'GET' && journalDate) return sendJson(response, 200, journal.getDailyEntry(userId, journalDate));
       if (request.method === 'PUT' && journalDate) {
         const { content } = await readJsonBody(request);
         if (typeof content !== 'string') return badRequest(response, 'invalid_entry', 'Content must be text.');
-        return sendJson(response, 200, journal.saveDailyEntry(journalDate, content, new Date()));
+        return sendJson(response, 200, journal.saveDailyEntry(userId, journalDate, content, new Date()));
       }
-      if (request.method === 'GET' && journalMonth) return sendJson(response, 200, journal.listJournalMonth(journalMonth));
-      if (request.method === 'GET' && url.pathname === '/api/journal/streak') return sendJson(response, 200, journal.getStreak(localDateString()));
+      if (request.method === 'GET' && journalMonth) return sendJson(response, 200, journal.listJournalMonth(userId, journalMonth));
+      if (request.method === 'GET' && url.pathname === '/api/journal/streak') return sendJson(response, 200, journal.getStreak(userId, localDateString()));
     } catch (error) {
       if (error.code === 'request_too_large') return sendJson(response, 413, { error: { code: error.code, message: error.message } });
       if (error.code === 'invalid_content_type' || error.code === 'invalid_json') return badRequest(response, error.code, error.message);
@@ -188,14 +225,18 @@ export function createServer({ journal, publicDir }) {
 }
 
 export async function startServer({ port = 4317, host = '127.0.0.1' } = {}) {
+  const config = loadAuthConfig();
+  const authenticate = createClerkAuthenticator(config);
+  const { publishableKey, frontendApiUrl, signInUrl, userProfileUrl, origin } = config;
   const baseDir = path.dirname(fileURLToPath(import.meta.url));
   const dataDir = path.join(baseDir, 'data');
   await mkdir(dataDir, { recursive: true });
   const journal = openJournalDb({
     filePath: path.join(dataDir, 'journal.db'),
-    beforeRestorePath: path.join(dataDir, 'journal-before-restore.db')
+    beforeRestorePath: path.join(dataDir, 'journal-before-restore.db'),
+    legacyClerkUserId: process.env.DAYBOOK_LEGACY_CLERK_USER_ID
   });
-  const server = createServer({ journal, publicDir: path.join(baseDir, 'public') });
+  const server = createServer({ journal, publicDir: path.join(baseDir, 'public'), authenticate, origin, authPublic: { publishableKey, frontendApiUrl, signInUrl, userProfileUrl } });
   try {
     await new Promise((resolve, reject) => {
       server.once('error', reject);
