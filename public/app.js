@@ -41,7 +41,13 @@ async function loadClerk(config) {
 }
 
 export async function initializeAuthentication(config, clerk, controls = {
+  accountMenuButton: document.querySelector('#account-menu-button'),
+  accountMenu: document.querySelector('#account-menu'),
   accountLink: document.querySelector('#account-link'),
+  accountName: document.querySelector('#account-name'),
+  accountEmail: document.querySelector('#account-email'),
+  accountAvatarImages: document.querySelectorAll('[data-account-avatar-image]'),
+  accountAvatarInitials: document.querySelectorAll('[data-account-avatar-initial]'),
   signOut: document.querySelector('#sign-out')
 }) {
   invalidateAuthentication();
@@ -56,9 +62,24 @@ export async function initializeAuthentication(config, clerk, controls = {
     invalidateAuthentication();
     location.reload();
   });
+  const name = clerk.user.firstName || clerk.user.fullName?.split(/\s+/)[0] || 'there';
+  const email = clerk.user.primaryEmailAddress?.emailAddress ?? '';
   controls.accountLink.href = '#/account';
+  controls.accountLink.setAttribute?.('aria-label', `Account for ${name}`);
+  if (controls.accountName) controls.accountName.textContent = name;
+  if (controls.accountEmail) controls.accountEmail.textContent = email;
+  for (const image of controls.accountAvatarImages ?? []) {
+    image.hidden = !clerk.user.imageUrl;
+    image.src = clerk.user.imageUrl ?? '';
+  }
+  for (const initial of controls.accountAvatarInitials ?? []) {
+    initial.hidden = Boolean(clerk.user.imageUrl);
+    initial.textContent = name.slice(0, 1).toUpperCase();
+  }
   controls.accountLink.hidden = false;
+  if (controls.accountMenuButton) controls.accountMenuButton.hidden = false;
   controls.signOut.hidden = false;
+  controls.accountLink.addEventListener?.('click', () => controls.accountMenu?.hidePopover?.());
   controls.signOut.addEventListener('click', async () => {
     invalidateAuthentication();
     await clerk.signOut();

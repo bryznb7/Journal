@@ -67,12 +67,24 @@ test('browser authentication preserves the route and exposes account controls', 
       'http://127.0.0.1:4317/#/thoughts/7'
     );
 
-    const accountLink = { hidden: true, href: '' };
+    const accountLink = { hidden: true, href: '', setAttribute(name, value) { this[name] = value; } };
+    const accountMenuButton = { hidden: true };
+    const accountName = { textContent: '' };
+    const accountEmail = { textContent: '' };
+    const accountAvatarImage = { hidden: true, src: '' };
+    const accountAvatarInitial = { hidden: false, textContent: '' };
     const signOut = { hidden: true, addEventListener(type, handler) { this.handler = handler; } };
-    const clerk = { isSignedIn: true, user: { id: 'user_alice' }, load: async () => {}, addListener: () => () => {}, signOut: async () => values.set('signedOut', true) };
-    await initializeAuthentication(config, clerk, { accountLink, signOut });
+    const clerk = { isSignedIn: true, user: { id: 'user_alice', firstName: 'Alice', primaryEmailAddress: { emailAddress: 'alice@example.com' }, imageUrl: 'https://images.daybook.test/alice.png' }, load: async () => {}, addListener: () => () => {}, signOut: async () => values.set('signedOut', true) };
+    await initializeAuthentication(config, clerk, { accountLink, accountMenuButton, accountName, accountEmail, accountAvatarImages: [accountAvatarImage], accountAvatarInitials: [accountAvatarInitial], signOut });
     assert.equal(accountLink.href, '#/account');
+    assert.equal(accountLink['aria-label'], 'Account for Alice');
     assert.equal(accountLink.hidden, false);
+    assert.equal(accountMenuButton.hidden, false);
+    assert.equal(accountName.textContent, 'Alice');
+    assert.equal(accountEmail.textContent, 'alice@example.com');
+    assert.equal(accountAvatarImage.src, 'https://images.daybook.test/alice.png');
+    assert.equal(accountAvatarImage.hidden, false);
+    assert.equal(accountAvatarInitial.hidden, true);
     assert.equal(signOut.hidden, false);
     await signOut.handler();
     assert.equal(values.get('signedOut'), true);
@@ -117,7 +129,7 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(html, /<script src="\/auth\/config\.js"><\/script>[\s\S]*<script type="module" src="\/app\.js"><\/script>/);
   assert.match(html, /id="account-link"/);
   assert.match(html, /id="sign-out"/);
-  assert.match(html, /id="current-date"[^>]*><\/time>\s*<div class="account-actions">[\s\S]*id="account-link"[\s\S]*id="sign-out"/);
+  assert.match(html, /id="current-date"[\s\S]*id="account-menu-button"[^>]*popovertarget="account-menu"[\s\S]*id="account-menu"[^>]*popover[\s\S]*id="account-link"[\s\S]*id="sign-out"/);
   assert.match(html, /class="nav-icon"/);
   assert.match(app, /function applySettings/);
   assert.match(app, /AbortController/);
@@ -128,7 +140,7 @@ test('shared shell includes accessible sidebar search and theme hooks', async ()
   assert.match(css, /grid-template-columns: repeat\(100, minmax\(0, 1fr\)\)/);
   assert.match(css, /--life-week-size: clamp\(4px, .36vw, 6px\)/);
   assert.match(css, /life-weeks-hero/);
-  assert.match(css, /\.account-link, \.sign-out/);
+  assert.match(css, /\.account-menu-button/);
   assert.match(css, /\.account-actions \{ display: flex;/);
 });
 
