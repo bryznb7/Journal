@@ -1,4 +1,4 @@
-import { copyFile, readFile, stat } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openJournalDb } from './journal-db.js';
@@ -15,8 +15,8 @@ function timestampDate(timestamp) {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-export function importDiscordMessages(journal, messages, now) {
-  if (!journal || !Array.isArray(messages) || !(now instanceof Date) || Number.isNaN(now.valueOf())) throw new TypeError('Invalid Discord import.');
+export function importDiscordMessages(journal, userId, messages, now) {
+  if (!journal || !Number.isSafeInteger(userId) || userId < 1 || !Array.isArray(messages) || !(now instanceof Date) || Number.isNaN(now.valueOf())) throw new TypeError('Invalid Discord import.');
   const grouped = new Map();
   for (const message of messages) {
     if (!message || typeof message !== 'object' || typeof message.Contents !== 'string') throw new Error('Discord message has invalid contents.');
@@ -29,12 +29,12 @@ export function importDiscordMessages(journal, messages, now) {
   let imported = 0;
   let skipped = 0;
   for (const [date, entries] of grouped) {
-    if (journal.getDailyEntry(date).content.trim()) {
+    if (journal.getDailyEntry(userId, date).content.trim()) {
       skipped += 1;
       continue;
     }
     entries.sort((left, right) => left.timestamp.localeCompare(right.timestamp) || Number(left.id) - Number(right.id));
-    journal.saveDailyEntry(date, entries.map(({ content }) => content).join('\n\n'), now);
+    journal.saveDailyEntry(userId, date, entries.map(({ content }) => content).join('\n\n'), now);
     imported += 1;
   }
   return { imported, skipped };
@@ -47,17 +47,22 @@ async function exists(filePath) {
 async function main() {
   const [source] = process.argv.slice(2);
   if (!source) throw new Error('Usage: node import-discord.js <messages.json>');
+  const legacyClerkUserId = process.env.DAYBOOK_LEGACY_CLERK_USER_ID?.trim();
+  if (!legacyClerkUserId) throw new Error('DAYBOOK_LEGACY_CLERK_USER_ID is required to select the Discord import owner.');
   const baseDir = path.dirname(fileURLToPath(import.meta.url));
   const databasePath = path.join(baseDir, 'data', 'journal.db');
+  await mkdir(path.dirname(databasePath), { recursive: true });
   if (await exists(databasePath)) {
     const backupPath = path.join(baseDir, 'data', `journal-before-discord-import-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
     await copyFile(databasePath, backupPath);
     console.log(`Backup: ${backupPath}`);
   }
   const messages = JSON.parse(await readFile(path.resolve(source), 'utf8'));
-  const journal = openJournalDb({ filePath: databasePath, beforeRestorePath: path.join(baseDir, 'data', 'journal-before-restore.db') });
+  const journal = openJournalDb({ filePath: databasePath, beforeRestorePath: path.join(baseDir, 'data', 'journal-before-restore.db'), legacyClerkUserId });
   try {
-    const result = importDiscordMessages(journal, messages, new Date());
+    const now = new Date();
+    const userId = journal.resolveUser(legacyClerkUserId, now);
+    const result = importDiscordMessages(journal, userId, messages, now);
     console.log(`Imported ${result.imported} dates; skipped ${result.skipped} existing dates.`);
   } finally {
     journal.close();

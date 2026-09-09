@@ -4,10 +4,11 @@
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
-    "start": "node server.js",
+    "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test test/journal.test.js"
   },
   "dependencies": {
+    "@clerk/backend": "^3.17.1",
     "better-sqlite3": "13.0.3"
   }
 }
