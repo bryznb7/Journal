@@ -5,6 +5,7 @@ const maxTextLength = 2 * 1024 * 1024;
 const defaultSettings = { appearanceMode: 'system', accentColor: 'green', birthDate: null };
 const appearanceModes = new Set(['light', 'dark', 'system']);
 const accentColors = new Set(['green', 'blue', 'plum', 'terracotta', 'gold']);
+const memoriesPageSize = 20;
 
 function backupInvalid(message) {
   const error = new Error(message);
@@ -183,6 +184,39 @@ function invalid(message) {
   return error;
 }
 
+function memoryTimeZone(value) {
+  if (typeof value !== 'string' || !value || value.length > 100) throw invalid('Invalid time zone.');
+  try { new Intl.DateTimeFormat('en', { timeZone: value }).format(); }
+  catch { throw invalid('Invalid time zone.'); }
+  return value;
+}
+
+function memoryDate(timestamp, formatter) {
+  const parts = Object.fromEntries(formatter.formatToParts(new Date(timestamp)).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function memoryExcerpt(value) {
+  const text = value.trim().replace(/\s+/gu, ' ');
+  return text.length > 320 ? `${text.slice(0, 319).trimEnd()}…` : text;
+}
+
+function decodeMemoryCursor(value, timeZone) {
+  if (value === null || value === '') return { journalBefore: null, thoughtBefore: null };
+  if (typeof value !== 'string' || value.length > 1000 || !/^[A-Za-z0-9_-]+$/u.test(value)) throw invalid('Invalid memories cursor.');
+  let cursor;
+  try { cursor = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')); }
+  catch { throw invalid('Invalid memories cursor.'); }
+  if (!exactKeys(cursor, ['v', 'timeZone', 'journalBefore', 'thoughtBefore']) || cursor.v !== 1 || cursor.timeZone !== timeZone) throw invalid('Invalid memories cursor.');
+  if (cursor.journalBefore !== null) validDate(cursor.journalBefore);
+  if (cursor.thoughtBefore !== null && (!exactKeys(cursor.thoughtBefore, ['createdAt', 'id']) || !isCanonicalTimestamp(cursor.thoughtBefore.createdAt) || !Number.isSafeInteger(cursor.thoughtBefore.id) || cursor.thoughtBefore.id < 1)) throw invalid('Invalid memories cursor.');
+  return { journalBefore: cursor.journalBefore, thoughtBefore: cursor.thoughtBefore };
+}
+
+function encodeMemoryCursor(timeZone, positions) {
+  return Buffer.from(JSON.stringify({ v: 1, timeZone, ...positions })).toString('base64url');
+}
+
 function likePattern(query) {
   return `%${query.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
 }
@@ -264,7 +298,7 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
   const sqlite = new Database(filePath);
   sqlite.pragma('foreign_keys = ON');
   const version = sqlite.pragma('user_version', { simple: true });
-  if (version > 4) {
+  if (version > 5) {
     sqlite.close();
     throw new Error('Unsupported database schema version.');
   }
@@ -307,15 +341,21 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
     CREATE TABLE thought_types (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL COLLATE NOCASE CHECK(length(trim(name)) BETWEEN 1 AND 50), UNIQUE (user_id, name));
     CREATE TABLE thoughts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, type_id INTEGER REFERENCES thought_types(id) ON DELETE SET NULL, title TEXT CHECK(title IS NULL OR length(title) <= 200), content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE INDEX thoughts_user_type_updated ON thoughts(user_id, type_id, updated_at DESC);
+    CREATE INDEX thoughts_user_created ON thoughts(user_id, created_at DESC, id DESC);
     CREATE TABLE wishlist_items (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL CHECK(length(trim(title)) BETWEEN 1 AND 200), notes TEXT NOT NULL DEFAULT '', timeframe TEXT NOT NULL CHECK(timeframe = 'custom'), starts_on TEXT NOT NULL, ends_on TEXT NOT NULL CHECK(ends_on >= starts_on), completed_at TEXT, category TEXT NOT NULL DEFAULT 'Uncategorized', progress INTEGER NOT NULL DEFAULT 0 CHECK(progress BETWEEN 0 AND 100), dropped_at TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE INDEX wishlist_user_dates ON wishlist_items(user_id, starts_on, ends_on, id);
     CREATE TABLE app_settings (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, appearance_mode TEXT NOT NULL CHECK(appearance_mode IN ('light', 'dark', 'system')), accent_color TEXT NOT NULL CHECK(accent_color IN ('green', 'blue', 'plum', 'terracotta', 'gold')), birth_date TEXT);
   `);
   try { sqlite.transaction(() => {
-    if (version === 4) return;
+    if (version === 5) return;
+    if (version === 4) {
+      sqlite.exec('CREATE INDEX thoughts_user_created ON thoughts(user_id, created_at DESC, id DESC)');
+      sqlite.pragma('user_version = 5');
+      return;
+    }
     if (version === 0 && !hasTables) {
       createVersion4Schema();
-      sqlite.pragma('user_version = 4');
+      sqlite.pragma('user_version = 5');
       return;
     }
     if (version === 0) {
@@ -356,7 +396,7 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
     }
     for (const table of ['thoughts', 'thought_types', 'daily_entries', 'wishlist_items', 'app_settings']) sqlite.exec(`DROP TABLE legacy_${table}`);
     if (sqlite.pragma('foreign_key_check').length) throw new Error('Database migration found invalid foreign keys.');
-    sqlite.pragma('user_version = 4');
+    sqlite.pragma('user_version = 5');
   })(); } catch (error) {
     sqlite.close();
     throw error;
@@ -410,6 +450,21 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
     FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id AND thought_types.user_id = thoughts.user_id
     WHERE thoughts.user_id = ?
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC LIMIT 3
+  `);
+  const firstMemoryEntries = sqlite.prepare("SELECT date, content FROM daily_entries WHERE user_id = ? AND trim(content) <> '' ORDER BY date DESC LIMIT ?");
+  const nextMemoryEntries = sqlite.prepare("SELECT date, content FROM daily_entries WHERE user_id = ? AND trim(content) <> '' AND date < ? ORDER BY date DESC LIMIT ?");
+  const firstMemoryThoughts = sqlite.prepare(`
+    SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at, coalesce(thought_types.name, 'Uncategorized') AS type_name
+    FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id AND thought_types.user_id = thoughts.user_id
+    WHERE thoughts.user_id = ? AND (trim(coalesce(thoughts.title, '')) <> '' OR trim(thoughts.content) <> '')
+    ORDER BY thoughts.created_at DESC, thoughts.id DESC LIMIT ?
+  `);
+  const nextMemoryThoughts = sqlite.prepare(`
+    SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at, coalesce(thought_types.name, 'Uncategorized') AS type_name
+    FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id AND thought_types.user_id = thoughts.user_id
+    WHERE thoughts.user_id = ? AND (trim(coalesce(thoughts.title, '')) <> '' OR trim(thoughts.content) <> '')
+      AND (thoughts.created_at < ? OR (thoughts.created_at = ? AND thoughts.id < ?))
+    ORDER BY thoughts.created_at DESC, thoughts.id DESC LIMIT ?
   `);
   const searchJournal = sqlite.prepare(`
     SELECT date, content, created_at, updated_at FROM daily_entries
@@ -532,6 +587,30 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
         wishlist: summary,
         birthDate: getSettings.get(userId).birthDate
       };
+    },
+    listMemories(userId, { timeZone, cursor = null } = {}) {
+      timeZone = memoryTimeZone(timeZone);
+      const positions = decodeMemoryCursor(cursor, timeZone);
+      const formatter = new Intl.DateTimeFormat('en', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+      const limit = memoriesPageSize + 1;
+      const entries = (positions.journalBefore === null
+        ? firstMemoryEntries.all(userId, limit)
+        : nextMemoryEntries.all(userId, positions.journalBefore, limit))
+        .map(({ date, content }) => ({ kind: 'journal', date, occurredOn: date, excerpt: memoryExcerpt(content), wordCount: content.trim().split(/\s+/u).length }));
+      const thoughts = (positions.thoughtBefore === null
+        ? firstMemoryThoughts.all(userId, limit)
+        : nextMemoryThoughts.all(userId, positions.thoughtBefore.createdAt, positions.thoughtBefore.createdAt, positions.thoughtBefore.id, limit))
+        .map((row) => ({ kind: 'thought', id: row.id, occurredOn: memoryDate(row.created_at, formatter), createdAt: row.created_at, title: row.title, typeName: row.type_name, excerpt: memoryExcerpt(row.content) }));
+      const candidates = [...entries, ...thoughts].sort((left, right) =>
+        right.occurredOn.localeCompare(left.occurredOn) ||
+        (left.kind === right.kind ? (left.kind === 'thought' ? right.createdAt.localeCompare(left.createdAt) || right.id - left.id : 0) : left.kind === 'journal' ? -1 : 1));
+      const items = candidates.slice(0, memoriesPageSize);
+      const nextPositions = { ...positions };
+      for (const item of items) {
+        if (item.kind === 'journal') nextPositions.journalBefore = item.date;
+        else nextPositions.thoughtBefore = { createdAt: item.createdAt, id: item.id };
+      }
+      return { items, nextCursor: candidates.length > items.length ? encodeMemoryCursor(timeZone, nextPositions) : null };
     },
     listThoughtTypes(userId) {
       return listThoughtTypes.all(userId);

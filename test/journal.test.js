@@ -400,6 +400,63 @@ test('version 3 migration leaves an empty database without a user', async () => 
   });
 });
 
+test('version 4 database adds the memories index without changing backup schema', async () => {
+  await withTempDir(async (dir) => {
+    const filePath = path.join(dir, 'journal.db');
+    let journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    journal.close();
+    const old = new Database(filePath);
+    old.exec('DROP INDEX IF EXISTS thoughts_user_created; PRAGMA user_version = 4;');
+    old.close();
+
+    journal = openJournalDb({ filePath, beforeRestorePath: path.join(dir, 'before.db') });
+    try {
+      const check = new Database(filePath, { readonly: true });
+      assert.equal(check.pragma('user_version', { simple: true }), 5);
+      assert.ok(check.prepare("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'thoughts_user_created'").get());
+      check.close();
+      assert.equal(journal.schemaVersion(), 4);
+    } finally { journal.close(); }
+  });
+});
+
+test('memories merge original journal and thought dates with stable tenant pagination', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const alice = journal.resolveUser('user_alice', new Date('2026-09-01T00:00:00.000Z'));
+    const bob = journal.resolveUser('user_bob', new Date('2026-09-01T00:00:00.000Z'));
+    try {
+      journal.saveDailyEntry(alice, '2026-09-11', '  A journal\nentry with   spacing  ', new Date('2026-09-11T10:00:00.000Z'));
+      journal.saveDailyEntry(alice, '2026-09-09', '   ', new Date('2026-09-09T10:00:00.000Z'));
+      journal.saveDailyEntry(bob, '2026-09-12', 'Bob only', new Date('2026-09-12T10:00:00.000Z'));
+      const type = journal.createThoughtType(alice, 'Ideas');
+      const edited = journal.createThought(alice, { typeId: type.id, title: 'Midnight idea', content: 'A thought', now: new Date('2026-09-10T16:30:00.000Z') });
+      journal.updateThought(alice, edited.id, { typeId: type.id, title: edited.title, content: 'Edited much later', now: new Date('2026-09-20T00:00:00.000Z') });
+      journal.createThought(alice, { typeId: null, title: 'Title only', content: '', now: new Date('2026-09-10T15:30:00.000Z') });
+      journal.createThought(alice, { typeId: null, title: ' ', content: ' \n ', now: new Date('2026-09-10T14:30:00.000Z') });
+      for (let index = 0; index < 20; index += 1) {
+        journal.createThought(alice, { typeId: null, title: `Older ${index}`, content: 'x'.repeat(400), now: new Date(`2026-08-${String(index + 1).padStart(2, '0')}T01:00:00.000Z`) });
+      }
+
+      const first = journal.listMemories(alice, { timeZone: 'Asia/Taipei', cursor: null });
+      assert.equal(first.items.length, 20);
+      assert.ok(first.nextCursor);
+      assert.equal(first.items[0].kind, 'journal');
+      assert.equal(first.items[1].occurredOn, '2026-09-11');
+      assert.equal(first.items[1].createdAt, edited.createdAt);
+      assert.ok(first.items.every(({ excerpt }) => excerpt.length <= 320 && !/\s{2}/u.test(excerpt)));
+      assert.ok(first.items.every((item) => item.excerpt !== 'Bob only'));
+
+      const second = journal.listMemories(alice, { timeZone: 'Asia/Taipei', cursor: first.nextCursor });
+      assert.equal(new Set([...first.items, ...second.items].map((item) => `${item.kind}:${item.date ?? item.id}`)).size, first.items.length + second.items.length);
+      assert.equal(second.nextCursor, null);
+      assert.deepEqual(journal.listMemories(bob, { timeZone: 'Asia/Taipei', cursor: first.nextCursor }).items, []);
+      assert.throws(() => journal.listMemories(alice, { timeZone: 'UTC', cursor: first.nextCursor }), /cursor/i);
+      assert.throws(() => journal.listMemories(alice, { timeZone: 'Not/AZone', cursor: null }), /time zone/i);
+    } finally { journal.close(); }
+  });
+});
+
 test('storage, search, backup, and restore isolate two users', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
