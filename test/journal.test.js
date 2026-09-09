@@ -457,6 +457,29 @@ test('memories merge original journal and thought dates with stable tenant pagin
   });
 });
 
+test('memories HTTP route is tenant scoped and validates time zone and cursor', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const alice = journal.resolveUser('user_alice', new Date());
+    const bob = journal.resolveUser('user_bob', new Date());
+    journal.saveDailyEntry(alice, '2026-09-10', 'Alice memory', new Date());
+    journal.saveDailyEntry(bob, '2026-09-11', 'Bob memory', new Date());
+    try {
+      await withServer(journal, async (origin) => {
+        const aliceResponse = await fetch(`${origin}/api/memories?timeZone=Asia%2FTaipei`, { headers: { 'x-test-user': 'user_alice' } });
+        assert.equal(aliceResponse.status, 200);
+        const alicePage = await aliceResponse.json();
+        assert.deepEqual(alicePage.items.map(({ excerpt }) => excerpt), ['Alice memory']);
+        const invalidZone = await fetch(`${origin}/api/memories?timeZone=Not%2FAZone`, { headers: { 'x-test-user': 'user_alice' } });
+        assert.equal(invalidZone.status, 400);
+        assert.equal((await invalidZone.json()).error.code, 'invalid_input');
+        const invalidCursor = await fetch(`${origin}/api/memories?timeZone=UTC&cursor=%25`, { headers: { 'x-test-user': 'user_alice' } });
+        assert.equal(invalidCursor.status, 400);
+      }, { authenticate: async (request) => ({ kind: 'signed-in', clerkUserId: request.headers.get('x-test-user') }) });
+    } finally { journal.close(); }
+  });
+});
+
 test('storage, search, backup, and restore isolate two users', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });

@@ -131,6 +131,7 @@ export function createServer({ journal, publicDir, authenticate, origin, authPub
       if (request.method === 'GET' && url.pathname === '/api/settings') return sendJson(response, 200, journal.getSettings(userId));
       if (request.method === 'PUT' && url.pathname === '/api/settings') return sendJson(response, 200, journal.updateSettings(userId, await readJsonBody(request)));
       if (request.method === 'GET' && url.pathname === '/api/dashboard') return sendJson(response, 200, journal.getDashboard(userId, { month: url.searchParams.get('month'), today: localDateString() }));
+      if (request.method === 'GET' && url.pathname === '/api/memories') return sendJson(response, 200, journal.listMemories(userId, { timeZone: url.searchParams.get('timeZone'), cursor: url.searchParams.get('cursor') }));
       if (request.method === 'GET' && url.pathname === '/api/search') return sendJson(response, 200, journal.searchAll(userId, url.searchParams.get('q') ?? '', localDateString()));
       if (request.method === 'GET' && url.pathname === '/api/thought-types') return sendJson(response, 200, journal.listThoughtTypes(userId));
       if (request.method === 'POST' && url.pathname === '/api/thought-types') {
@@ -202,7 +203,7 @@ export function createServer({ journal, publicDir, authenticate, origin, authPub
         if (/not found/i.test(error.message)) return notFound(response);
         return badRequest(response, 'invalid_input', error.message);
       }
-      if (['/api/settings', '/api/dashboard', '/api/search'].includes(url.pathname) && error.code === 'invalid_input') {
+      if (['/api/settings', '/api/dashboard', '/api/search', '/api/memories'].includes(url.pathname) && error.code === 'invalid_input') {
         return badRequest(response, 'invalid_input', error.message);
       }
       if (error.code === 'invalid_input') return badRequest(response, 'invalid_date', 'Date must be a real YYYY-MM-DD value.');
