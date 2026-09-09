@@ -8,7 +8,7 @@ import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createClerkAuthenticator, loadAuthConfig } from '../auth.js';
 import { createServer } from '../server.js';
-import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, initializeAuthentication, lifeWeeks, localDateString, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
 
 const authEnvironment = {
   CLERK_PUBLISHABLE_KEY: 'pk_test_daybook',
@@ -33,23 +33,27 @@ test('Clerk configuration rejects missing values and non-HTTPS production URLs',
 });
 
 test('Clerk authenticator translates signed-in, signed-out, and handshake states', async () => {
+  const headers = new Headers();
+  headers.append('set-cookie', '__session=one; Path=/; HttpOnly');
+  headers.append('set-cookie', '__refresh=two; Path=/; HttpOnly');
   const states = [
-    { status: 'signed-in', isAuthenticated: true, toAuth: () => ({ userId: 'user_alice' }), headers: new Headers() },
-    { status: 'signed-out', isAuthenticated: false, toAuth: () => ({ userId: null }), headers: new Headers() },
+    { status: 'signed-in', isAuthenticated: true, toAuth: () => ({ userId: 'user_alice' }), headers },
+    { status: 'signed-out', isAuthenticated: false, toAuth: () => ({ userId: null }), headers },
     { status: 'handshake', isAuthenticated: false, toAuth: () => ({ userId: null }), headers: new Headers({ location: 'https://clerk.daybook.test/handshake' }) }
   ];
   const clerkClient = { authenticateRequest: async () => states.shift() };
   const authenticate = createClerkAuthenticator(loadAuthConfig(authEnvironment), clerkClient);
   const request = new Request('https://daybook.test/api/settings');
 
-  assert.deepEqual(await authenticate(request), { kind: 'signed-in', clerkUserId: 'user_alice' });
-  assert.deepEqual(await authenticate(request), { kind: 'signed-out' });
+  assert.deepEqual(await authenticate(request), { kind: 'signed-in', clerkUserId: 'user_alice', headers });
+  assert.deepEqual(await authenticate(request), { kind: 'signed-out', headers });
   const handshake = await authenticate(request);
   assert.equal(handshake.kind, 'handshake');
   assert.equal(handshake.headers.get('location'), 'https://clerk.daybook.test/handshake');
 });
 
 test('browser authentication preserves the route and exposes account controls', async () => {
+  const { initializeAuthentication } = await import('../public/app.js?authentication-controls-test');
   const previous = Object.fromEntries(['location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
   const values = new Map();
   globalThis.sessionStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
@@ -62,7 +66,7 @@ test('browser authentication preserves the route and exposes account controls', 
 
     const accountLink = { hidden: true, href: '' };
     const signOut = { hidden: true, addEventListener(type, handler) { this.handler = handler; } };
-    const clerk = { isSignedIn: true, load: async () => {}, signOut: async () => values.set('signedOut', true) };
+    const clerk = { isSignedIn: true, user: { id: 'user_alice' }, load: async () => {}, addListener: () => () => {}, signOut: async () => values.set('signedOut', true) };
     await initializeAuthentication(config, clerk, { accountLink, signOut });
     assert.equal(accountLink.href, config.userProfileUrl);
     assert.equal(accountLink.hidden, false);
@@ -77,14 +81,14 @@ test('browser authentication preserves the route and exposes account controls', 
 
 test('API reauthentication keeps browser drafts', async () => {
   const previous = Object.fromEntries(['daybookAuthConfig', 'fetch', 'location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
-  const values = new Map([['daybook:journal:2026-09-09', 'Keep this draft']]);
+  const values = new Map([['daybook:user_alice:journal:2026-09-09', 'Keep this draft']]);
   globalThis.daybookAuthConfig = { signInUrl: 'https://accounts.daybook.test/sign-in' };
   globalThis.fetch = async () => ({ status: 401, json: async () => ({}) });
   globalThis.location = { hash: '#/journal/2026-09-09', assign: (url) => values.set('redirect', url) };
   globalThis.sessionStorage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) };
   try {
     await assert.rejects(api('/api/journal/2026-09-09'), /draft is still saved/i);
-    assert.equal(values.get('daybook:journal:2026-09-09'), 'Keep this draft');
+    assert.equal(values.get('daybook:user_alice:journal:2026-09-09'), 'Keep this draft');
     assert.equal(values.get('daybook:return-hash'), '#/journal/2026-09-09');
     assert.equal(values.get('redirect'), globalThis.daybookAuthConfig.signInUrl);
   } finally {
@@ -471,6 +475,36 @@ test('HTTP API requires identity, forwards handshakes, and rejects foreign mutat
   } finally { journal.close(); }
 });
 
+test('HTTP API preserves Clerk headers for signed-in and signed-out responses before routing', async () => {
+  const journal = openJournalDb({ filePath: ':memory:', beforeRestorePath: '' });
+  const headers = new Headers({ 'x-clerk-auth-message': 'session-completed' });
+  headers.append('set-cookie', '__session=one; Path=/; HttpOnly');
+  headers.append('set-cookie', '__refresh=two; Path=/; HttpOnly');
+  try {
+    for (const kind of ['signed-in', 'signed-out']) {
+      const authenticate = async () => ({ kind, clerkUserId: 'user_alice', headers });
+      await withServer(journal, async (origin) => {
+        const response = await fetch(`${origin}/api/settings`, { redirect: 'manual' });
+        assert.equal(response.status, kind === 'signed-in' ? 200 : 401);
+        assert.deepEqual(response.headers.getSetCookie(), headers.getSetCookie());
+        assert.equal(response.headers.get('x-clerk-auth-message'), 'session-completed');
+        if (kind === 'signed-in') assert.equal((await response.json()).appearanceMode, 'system');
+      }, { authenticate });
+    }
+    headers.set('location', 'https://clerk.daybook.test/handshake');
+    for (const kind of ['signed-in', 'signed-out']) {
+      await withServer(journal, async (origin) => {
+        const response = await fetch(`${origin}/api/settings`, { method: 'PUT', body: '{invalid', redirect: 'manual' });
+        assert.equal(response.status, 307);
+        assert.equal(response.headers.get('location'), headers.get('location'));
+        assert.equal(response.headers.get('x-clerk-auth-message'), 'session-completed');
+        assert.deepEqual(response.headers.getSetCookie(), headers.getSetCookie());
+        assert.equal(await response.text(), '');
+      }, { authenticate: async () => ({ kind, clerkUserId: 'user_alice', headers }) });
+    }
+  } finally { journal.close(); }
+});
+
 test('HTTP tenant isolation protects foreign records and tenant restores', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
@@ -791,7 +825,7 @@ test('wishlist UI renders filters and dropped controls without category or progr
   for (const name of ['wishlistFilter', 'wishlist-state', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
 });
 
-test('wishlist UI filters and quick actions, journal dashboard saves, and thought card deletion work', async () => {
+test('wishlist UI filters and quick actions, journal dashboard saves, and thought deletion work', async () => {
   const previous = Object.fromEntries(['document', 'location', 'history', 'fetch', 'sessionStorage'].map((key) => [key, globalThis[key]]));
   class Node {
     constructor(name) { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; }
@@ -946,6 +980,74 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     confirmation.returnValue = 'confirm';
     await confirmation.close();
     assert.ok(requests.some(({ url, options }) => url === '/api/thoughts/7' && options.method === 'DELETE'));
+
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test('account-scoped drafts survive same-user recovery and reject stale user callbacks', async () => {
+  const previous = Object.fromEntries(['fetch', 'location', 'sessionStorage'].map((key) => [key, globalThis[key]]));
+  const drafts = new Map();
+  const writes = [];
+  globalThis.sessionStorage = { getItem: (key) => drafts.get(key) ?? null, setItem: (key, value) => drafts.set(key, value), removeItem: (key) => drafts.delete(key) };
+  globalThis.location = { hash: '#/journal/2026-09-09', assign() {}, reload() {} };
+  try {
+    const ui = await import('../public/app.js?account-scoped-drafts-test');
+    const config = { signInUrl: 'https://accounts.daybook.test/sign-in', userProfileUrl: 'https://accounts.daybook.test/user' };
+    const controls = { accountLink: {}, signOut: { addEventListener() {} } };
+    let identityListener;
+    const clerk = {
+      isSignedIn: true,
+      load: async () => {},
+      addListener(handler) { identityListener = handler; return () => { identityListener = undefined; }; }
+    };
+    const signIn = async (userId) => {
+      clerk.user = { id: userId };
+      identityListener?.({ user: clerk.user });
+      await ui.initializeAuthentication(config, clerk, controls);
+    };
+    for (const draftKey of ['journal:2026-09-09', 'thought:new']) {
+      const aliceDraft = `Alice private ${draftKey}`;
+      await signIn('user_alice');
+      const aliceSaver = ui.createAutosaver({ draftKey, delay: 60_000, save: async (value) => writes.push({ user: clerk.user.id, value }), onStatus() {} });
+      aliceSaver.input(aliceDraft);
+      assert.equal(drafts.get(`daybook:user_alice:${draftKey}`), aliceDraft);
+
+      const beforeSwitch = writes.length;
+      await signIn('user_bob');
+      const bobSaver = ui.createAutosaver({ draftKey, delay: 60_000, save: async (value) => writes.push({ user: clerk.user.id, value }), onStatus() {} });
+      assert.equal(bobSaver.restore(), null);
+      aliceSaver.input('Stale Alice input');
+      await aliceSaver.flush();
+      assert.equal(writes.length, beforeSwitch);
+      assert.equal(drafts.get(`daybook:user_alice:${draftKey}`), aliceDraft);
+      assert.equal(drafts.has(`daybook:user_bob:${draftKey}`), false);
+
+      bobSaver.input(`Bob private ${draftKey}`);
+      await bobSaver.flush();
+      assert.deepEqual(writes.at(-1), { user: 'user_bob', value: `Bob private ${draftKey}` });
+
+      await signIn('user_alice');
+      const restoredSaver = ui.createAutosaver({ draftKey, delay: 60_000, save: async () => {}, onStatus() {} });
+      assert.equal(restoredSaver.restore(), aliceDraft);
+      await signIn('user_alice');
+      const refreshedSaver = ui.createAutosaver({ draftKey, delay: 60_000, save: async () => {}, onStatus() {} });
+      assert.equal(refreshedSaver.restore(), aliceDraft);
+      refreshedSaver.cancel();
+    }
+
+    await signIn('user_alice');
+    let resolveResponse;
+    globalThis.fetch = () => new Promise((resolve) => { resolveResponse = resolve; });
+    const staleRequest = ui.api('/api/journal/2026-09-09');
+    await new Promise(setImmediate);
+    await signIn('user_bob');
+    resolveResponse({ ok: true, status: 200, json: async () => ({ content: 'Alice response' }) });
+    await assert.rejects(staleRequest, /account changed/);
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key];

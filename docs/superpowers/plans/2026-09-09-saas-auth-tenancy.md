@@ -54,7 +54,7 @@
 **Interfaces:**
 - Consumes: `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_FRONTEND_API_URL`, `CLERK_SIGN_IN_URL`, `CLERK_USER_PROFILE_URL`, and `DAYBOOK_ORIGIN` from an environment-like object.
 - Produces: `loadAuthConfig(env)` and `createClerkAuthenticator(config, clerkClient?)`.
-- Authentication result: `{ kind: 'signed-in', clerkUserId: string }`, `{ kind: 'signed-out' }`, or `{ kind: 'handshake', headers: Headers }`.
+- Authentication result: `{ kind: 'signed-in', clerkUserId: string, headers: Headers }`, `{ kind: 'signed-out', headers: Headers }`, or `{ kind: 'handshake', headers: Headers }`.
 
 - [ ] **Step 1: Install the one server-side dependency**
 
@@ -166,9 +166,11 @@ export function createClerkAuthenticator(config, clerkClient = createClerkClient
       authorizedParties: [config.origin]
     });
     if (state.status === 'handshake') return { kind: 'handshake', headers: state.headers };
-    if (!state.isAuthenticated) return { kind: 'signed-out' };
+    if (!state.isAuthenticated) return { kind: 'signed-out', headers: state.headers };
     const { userId } = state.toAuth();
-    return typeof userId === 'string' && userId ? { kind: 'signed-in', clerkUserId: userId } : { kind: 'signed-out' };
+    return typeof userId === 'string' && userId
+      ? { kind: 'signed-in', clerkUserId: userId, headers: state.headers }
+      : { kind: 'signed-out', headers: state.headers };
   };
 }
 ```
@@ -451,9 +453,9 @@ After recognizing `GET /api/health`, but before reading any protected request bo
 
 ```js
 const auth = await authenticate(authenticationRequest(request, origin));
-if (auth.kind === 'handshake') {
-  for (const [name, value] of auth.headers.entries()) response.setHeader(name, value);
-  if (auth.headers.getSetCookie) response.setHeader('set-cookie', auth.headers.getSetCookie());
+for (const [name, value] of auth.headers.entries()) response.setHeader(name, value);
+if (auth.headers.getSetCookie) response.setHeader('set-cookie', auth.headers.getSetCookie());
+if (auth.kind === 'handshake' || auth.headers.has('location')) {
   response.statusCode = 307;
   return response.end();
 }

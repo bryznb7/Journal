@@ -36,8 +36,10 @@ export function createClerkAuthenticator(config, clerkClient = createClerkClient
       authorizedParties: [config.origin]
     });
     if (state.status === 'handshake') return { kind: 'handshake', headers: state.headers };
-    if (!state.isAuthenticated) return { kind: 'signed-out' };
+    if (!state.isAuthenticated) return { kind: 'signed-out', headers: state.headers };
     const { userId } = state.toAuth();
-    return typeof userId === 'string' && userId ? { kind: 'signed-in', clerkUserId: userId } : { kind: 'signed-out' };
+    return typeof userId === 'string' && userId
+      ? { kind: 'signed-in', clerkUserId: userId, headers: state.headers }
+      : { kind: 'signed-out', headers: state.headers };
   };
 }

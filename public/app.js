@@ -4,6 +4,20 @@ const primaryNav = globalThis.document?.querySelector('#primary-nav');
 const navToggle = globalThis.document?.querySelector('#nav-toggle');
 let autosaver;
 let wishlistFilter = 'all';
+let authentication;
+
+function hasCurrentIdentity(identity = authentication) {
+  return !identity || (identity === authentication && !identity.invalidated && identity.clerk.user?.id === identity.userId);
+}
+
+function invalidateAuthentication() {
+  if (!authentication) return;
+  authentication.invalidated = true;
+  authentication.unsubscribe?.();
+  autosaver?.cancel();
+  autosaver = undefined;
+  app?.replaceChildren();
+}
 
 export function redirectToSignIn(config) {
   sessionStorage.setItem('daybook:return-hash', location.hash || '#/dashboard');
@@ -28,15 +42,23 @@ export async function initializeAuthentication(config, clerk, controls = {
   accountLink: document.querySelector('#account-link'),
   signOut: document.querySelector('#sign-out')
 }) {
+  invalidateAuthentication();
   await clerk.load();
-  if (!clerk.isSignedIn) {
+  if (!clerk.isSignedIn || !clerk.user?.id) {
     redirectToSignIn(config);
     return false;
   }
+  const identity = authentication = { clerk, config, userId: clerk.user.id };
+  identity.unsubscribe = clerk.addListener(({ user }) => {
+    if (user?.id === identity.userId) return;
+    invalidateAuthentication();
+    location.reload();
+  });
   controls.accountLink.href = config.userProfileUrl;
   controls.accountLink.hidden = false;
   controls.signOut.hidden = false;
   controls.signOut.addEventListener('click', async () => {
+    invalidateAuthentication();
     await clerk.signOut();
     location.assign(config.signInUrl);
   });
@@ -151,8 +173,14 @@ function setStatus(value, state) {
 }
 
 export async function api(path, options = {}) {
+  const identity = authentication;
+  const checkIdentity = () => {
+    if (!hasCurrentIdentity(identity)) throw new Error('Your account changed. Reload to continue.');
+  };
+  checkIdentity();
   const response = await fetch(path, options);
   const body = response.status === 204 ? null : await response.json().catch(() => ({}));
+  checkIdentity();
   if (response.status === 401 && globalThis.daybookAuthConfig) {
     redirectToSignIn(globalThis.daybookAuthConfig);
     throw new Error('Sign in required. Your draft is still saved in this browser.');
@@ -168,14 +196,19 @@ export function backupPreview(backup) {
 }
 
 export function createAutosaver({ draftKey, save, onStatus, delay = 700 }) {
+  const identity = authentication;
+  if (identity) draftKey = `daybook:${identity.userId}:${draftKey}`;
   let value = sessionStorage.getItem(draftKey) ?? '';
   let timer;
+  let cancelled = false;
   let inFlight = false;
   let needsSave = false;
   let dirty = sessionStorage.getItem(draftKey) !== null;
+  const active = () => !cancelled && hasCurrentIdentity(identity);
   const schedule = () => { clearTimeout(timer); timer = setTimeout(flush, delay); };
   async function flush() {
     clearTimeout(timer);
+    if (!active()) return;
     if (!dirty || inFlight) { if (inFlight && dirty) needsSave = true; return; }
     const savingValue = value;
     inFlight = true;
@@ -183,6 +216,7 @@ export function createAutosaver({ draftKey, save, onStatus, delay = 700 }) {
     onStatus('Saving');
     try {
       await save(savingValue);
+      if (!active()) return;
       if (value === savingValue && sessionStorage.getItem(draftKey) === savingValue) {
         sessionStorage.removeItem(draftKey);
         dirty = false;
@@ -190,17 +224,18 @@ export function createAutosaver({ draftKey, save, onStatus, delay = 700 }) {
       }
     } catch {
       dirty = true;
-      onStatus('Save failed');
+      if (active()) onStatus('Save failed');
     } finally {
       inFlight = false;
-      if (needsSave || (dirty && value !== savingValue)) flush();
+      if (active() && (needsSave || (dirty && value !== savingValue))) flush();
     }
   }
   return {
-    input(nextValue) { value = nextValue; dirty = true; sessionStorage.setItem(draftKey, value); onStatus('Saving'); if (inFlight) needsSave = true; else schedule(); },
+    input(nextValue) { if (!active()) return; value = nextValue; dirty = true; sessionStorage.setItem(draftKey, value); onStatus('Saving'); if (inFlight) needsSave = true; else schedule(); },
     flush,
-    restore() { return sessionStorage.getItem(draftKey); },
-    hasPending() { return dirty || inFlight; }
+    restore() { return active() ? sessionStorage.getItem(draftKey) : null; },
+    hasPending() { return active() && (dirty || inFlight); },
+    cancel() { cancelled = true; clearTimeout(timer); }
   };
 }
 
@@ -519,6 +554,7 @@ export async function renderDashboard() {
 }
 
 export async function renderJournal(date) {
+  let editorSaver;
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
   const heading = element('h2', { text: 'Journal', className: 'journal-page-heading', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'A quiet place for whatever today holds.', className: 'page-intro journal-page-intro' });
@@ -587,15 +623,15 @@ export async function renderJournal(date) {
   try {
     const [entry, dates] = await Promise.all([api(`/api/journal/${selectedDate}`), api(`/api/journal/month/${month.value}`)]);
     if (!textarea.isConnected) return;
-    autosaver = createAutosaver({
-      draftKey: `daybook:journal:${selectedDate}`,
+    editorSaver = autosaver = createAutosaver({
+      draftKey: `journal:${selectedDate}`,
       save: async (content) => {
         await api(`/api/journal/${selectedDate}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) });
         await refreshMonth();
       },
       onStatus: (value) => { setStatus(value); retry.hidden = value !== 'Save failed'; }
     });
-    const draft = autosaver.restore();
+    const draft = editorSaver.restore();
     textarea.value = draft ?? entry.content;
     if (draft !== null) { setStatus('Save failed'); retry.hidden = false; }
     showMonth(dates, month.value);
@@ -605,9 +641,9 @@ export async function renderJournal(date) {
     app.replaceChildren(element('p', { text: error.message }));
     return;
   }
-  textarea.addEventListener('input', () => { updateWords(); autosaver.input(textarea.value); });
-  retry.addEventListener('click', () => autosaver.flush());
-  save.addEventListener('click', () => autosaver.flush());
+  textarea.addEventListener('input', () => { updateWords(); editorSaver.input(textarea.value); });
+  retry.addEventListener('click', () => editorSaver.flush());
+  save.addEventListener('click', () => editorSaver.flush());
   previous.addEventListener('click', () => { location.hash = `#/journal/${shiftDate(selectedDate, -1)}`; });
   today.addEventListener('click', () => { location.hash = `#/journal/${localDateString()}`; });
   calendar.addEventListener('click', () => (month.showPicker?.() ?? month.focus()));
@@ -671,6 +707,7 @@ export async function renderThoughtList({ query = '', typeId = '' } = {}) {
 }
 
 export async function renderThoughtEditor(id = 'new') {
+  let editorSaver;
   const isNew = id === 'new';
   const heading = element('h2', { text: isNew ? 'New thought' : 'Edit thought', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'Write it down before it slips away.', className: 'page-intro' });
@@ -696,12 +733,12 @@ export async function renderThoughtEditor(id = 'new') {
       id: isNew ? null : id,
       onCreated: (thoughtId) => location.replace(`#/thoughts/${thoughtId}`)
     });
-    autosaver = createAutosaver({
-      draftKey: `daybook:thought:${id}`,
+    editorSaver = autosaver = createAutosaver({
+      draftKey: `thought:${id}`,
       save: saveThought,
       onStatus: (value) => { setStatus(value); retry.hidden = value !== 'Save failed'; }
     });
-    const draft = thoughtDraft(autosaver.restore());
+    const draft = thoughtDraft(editorSaver.restore());
     const value = draft ?? saved ?? { typeId: null, title: '', content: '' };
     type.value = value.typeId ?? '';
     title.value = value.title ?? '';
@@ -713,11 +750,11 @@ export async function renderThoughtEditor(id = 'new') {
     app.replaceChildren(element('p', { text: error.message }));
     return;
   }
-  const save = () => autosaver.input(JSON.stringify({ typeId: type.value ? Number(type.value) : null, title: title.value || null, content: content.value }));
+  const save = () => editorSaver.input(JSON.stringify({ typeId: type.value ? Number(type.value) : null, title: title.value || null, content: content.value }));
   type.addEventListener('change', save);
   title.addEventListener('input', save);
   content.addEventListener('input', save);
-  retry.addEventListener('click', () => autosaver.flush());
+  retry.addEventListener('click', () => editorSaver.flush());
   remove.addEventListener('click', () => confirmDelete({
     message: 'Delete this thought? This cannot be undone.', confirmText: 'Delete thought',
     onConfirm: async () => { await api(`/api/thoughts/${id}`, { method: 'DELETE' }); location.hash = '#/thoughts'; }

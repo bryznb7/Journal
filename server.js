@@ -77,6 +77,16 @@ function authenticationRequest(request, origin) {
   return new Request(new URL(request.url, origin), { method: request.method, headers });
 }
 
+function forwardAuthenticationHeaders(response, headers) {
+  if (!headers) return false;
+  const cookies = headers.getSetCookie?.();
+  for (const [name, value] of headers.entries()) {
+    if (name.toLowerCase() !== 'set-cookie' || !cookies?.length) response.setHeader(name, value);
+  }
+  if (cookies?.length) response.setHeader('set-cookie', cookies);
+  return headers.has('location');
+}
+
 export function createServer({ journal, publicDir, authenticate, origin, authPublic }) {
   const root = path.resolve(publicDir);
   const { publishableKey, frontendApiUrl, signInUrl, userProfileUrl } = authPublic;
@@ -101,9 +111,8 @@ export function createServer({ journal, publicDir, authenticate, origin, authPub
       let userId;
       if (url.pathname.startsWith('/api/')) {
         const auth = await authenticate(authenticationRequest(request, origin));
-        if (auth.kind === 'handshake') {
-          for (const [name, value] of auth.headers.entries()) response.setHeader(name, value);
-          if (auth.headers.getSetCookie) response.setHeader('set-cookie', auth.headers.getSetCookie());
+        const shouldRedirect = forwardAuthenticationHeaders(response, auth.headers);
+        if (auth.kind === 'handshake' || shouldRedirect) {
           response.statusCode = 307;
           return response.end();
         }

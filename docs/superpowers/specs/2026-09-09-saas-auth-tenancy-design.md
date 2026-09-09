@@ -32,7 +32,7 @@ The browser initializes Clerk using a publishable key and redirects signed-out v
 
 The application never trusts a user identifier supplied in a URL, query parameter, header, or request body. It never stores authentication tokens in `localStorage`. Clerk secret keys are server-only environment variables.
 
-`auth.js` owns Clerk configuration and request verification. It exposes one production authenticator to `server.js`; `createServer` accepts an authenticator so HTTP integration tests can supply deterministic signed-in identities without calling Clerk. When Clerk returns a session-refresh handshake, the server forwards Clerk's headers in a `307` response instead of treating the request as unauthenticated.
+`auth.js` owns Clerk configuration and request verification. It exposes one production authenticator to `server.js`; `createServer` accepts an authenticator so HTTP integration tests can supply deterministic signed-in identities without calling Clerk. Every Clerk authentication result may carry response headers, which the server forwards before routing. A Clerk result with a redirect location returns a `307` response instead of reaching application routing.
 
 Authentication failures return:
 
