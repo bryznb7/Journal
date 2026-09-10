@@ -458,6 +458,20 @@ test('memories merge original journal and thought dates with stable tenant pagin
   });
 });
 
+test('memories exclude tab and newline-only records', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const userId = journal.resolveUser('user_test', new Date('2026-09-01T00:00:00.000Z'));
+    try {
+      journal.saveDailyEntry(userId, '2026-09-12', '\t\r\n', new Date('2026-09-12T10:00:00.000Z'));
+      journal.createThought(userId, { typeId: null, title: '\t\n', content: '\r\n', now: new Date('2026-09-12T10:00:00.000Z') });
+      journal.createThought(userId, { typeId: null, title: 'Visible', content: '', now: new Date('2026-09-11T10:00:00.000Z') });
+
+      assert.deepEqual(journal.listMemories(userId, { timeZone: 'UTC' }).items.map(({ kind, title }) => ({ kind, title })), [{ kind: 'thought', title: 'Visible' }]);
+    } finally { journal.close(); }
+  });
+});
+
 test('memories HTTP route is tenant scoped and validates time zone and cursor', async () => {
   await withTempDir(async (dir) => {
     const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });

@@ -451,18 +451,19 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
     WHERE thoughts.user_id = ?
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC LIMIT 3
   `);
-  const firstMemoryEntries = sqlite.prepare("SELECT date, content FROM daily_entries WHERE user_id = ? AND trim(content) <> '' ORDER BY date DESC LIMIT ?");
-  const nextMemoryEntries = sqlite.prepare("SELECT date, content FROM daily_entries WHERE user_id = ? AND trim(content) <> '' AND date < ? ORDER BY date DESC LIMIT ?");
+  const memoryText = (column) => `trim(${column}, char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)) <> ''`;
+  const firstMemoryEntries = sqlite.prepare(`SELECT date, content FROM daily_entries WHERE user_id = ? AND ${memoryText('content')} ORDER BY date DESC LIMIT ?`);
+  const nextMemoryEntries = sqlite.prepare(`SELECT date, content FROM daily_entries WHERE user_id = ? AND ${memoryText('content')} AND date < ? ORDER BY date DESC LIMIT ?`);
   const firstMemoryThoughts = sqlite.prepare(`
     SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at, coalesce(thought_types.name, 'Uncategorized') AS type_name
     FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id AND thought_types.user_id = thoughts.user_id
-    WHERE thoughts.user_id = ? AND (trim(coalesce(thoughts.title, '')) <> '' OR trim(thoughts.content) <> '')
+    WHERE thoughts.user_id = ? AND (${memoryText("coalesce(thoughts.title, '')")} OR ${memoryText('thoughts.content')})
     ORDER BY thoughts.created_at DESC, thoughts.id DESC LIMIT ?
   `);
   const nextMemoryThoughts = sqlite.prepare(`
     SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at, coalesce(thought_types.name, 'Uncategorized') AS type_name
     FROM thoughts LEFT JOIN thought_types ON thought_types.id = thoughts.type_id AND thought_types.user_id = thoughts.user_id
-    WHERE thoughts.user_id = ? AND (trim(coalesce(thoughts.title, '')) <> '' OR trim(thoughts.content) <> '')
+    WHERE thoughts.user_id = ? AND (${memoryText("coalesce(thoughts.title, '')")} OR ${memoryText('thoughts.content')})
       AND (thoughts.created_at < ? OR (thoughts.created_at = ? AND thoughts.id < ?))
     ORDER BY thoughts.created_at DESC, thoughts.id DESC LIMIT ?
   `);
