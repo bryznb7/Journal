@@ -211,6 +211,32 @@ export function localDateString(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+const dailyPrompts = [
+  'What gave you energy today?',
+  'What moment would you like to remember?',
+  'What surprised you today?',
+  'What did you learn about yourself today?',
+  'What are you grateful for right now?',
+  'What felt difficult, and what helped?',
+  'What deserves more of your attention?',
+  'What are you looking forward to?',
+  'What did you do today that mattered?',
+  'What would you like to release?',
+  'What made today feel meaningful?',
+  'What are you carrying with you today?',
+  'What would make tomorrow gentler?',
+  'What is one thing you do not want to forget?'
+];
+
+export function dailyPrompt(date) {
+  const day = Math.floor(new Date(`${date}T00:00:00Z`).valueOf() / 86400000);
+  return dailyPrompts[((day % dailyPrompts.length) + dailyPrompts.length) % dailyPrompts.length];
+}
+
+export function journalOnboardingKey(userId = authentication?.userId ?? 'session') {
+  return `daybook:${userId}:journal-onboarding-dismissed`;
+}
+
 export function lifeWeeks(birthDate, today = localDateString()) {
   const elapsed = new Date(`${today}T00:00:00Z`) - new Date(`${birthDate}T00:00:00Z`);
   return Math.min(100 * 52, Math.max(0, Math.floor(elapsed / (7 * 24 * 60 * 60 * 1000))));
@@ -702,6 +728,8 @@ export async function renderDashboard() {
 export async function renderJournal(date) {
   let editorSaver;
   const selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : localDateString();
+  const isToday = selectedDate === localDateString();
+  const onboardingKey = isToday ? journalOnboardingKey() : null;
   const heading = element('h2', { text: 'Journal', className: 'journal-page-heading', attributes: { tabindex: '-1' } });
   const intro = element('p', { text: 'A quiet place for whatever today holds.', className: 'page-intro journal-page-intro' });
   const layout = element('div', { className: 'journal-layout' });
@@ -724,6 +752,10 @@ export async function renderJournal(date) {
   const previous = element('button', { text: '‹', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Previous day' } });
   const today = element('button', { text: 'Today', attributes: { type: 'button' } });
   const calendar = element('button', { text: '⋮', className: 'journal-icon-button', attributes: { type: 'button', 'aria-label': 'Choose calendar month' } });
+  const guidance = isToday ? element('div', { className: 'journal-guidance' }) : null;
+  const onboardingSlot = isToday ? element('div') : null;
+  const promptHeading = isToday ? element('h4', { text: 'Today’s reflection', attributes: { id: 'daily-prompt-heading' } }) : null;
+  const promptCard = isToday ? element('section', { className: 'journal-daily-prompt', attributes: { 'aria-labelledby': 'daily-prompt-heading' } }) : null;
   const label = element('label', { text: 'What’s on your mind today?', className: 'journal-editor-prompt', attributes: { id: 'journal-prompt', for: 'journal-content' } });
   const textarea = element('textarea', { attributes: { id: 'journal-content', rows: '16' } });
   const words = element('p', { className: 'word-count' });
@@ -737,7 +769,16 @@ export async function renderJournal(date) {
   editorControls.append(previous, today, calendar);
   editorHeader.append(editorDate, editorControls);
   editorFooter.append(words, save, retry);
-  writingSurface.append(editorHeader, label, textarea, editorFooter, element('p', { text: 'You don’t have to make it perfect. Just make it yours.', className: 'journal-editor-note' }));
+  writingSurface.append(editorHeader);
+  if (guidance) {
+    promptCard.append(promptHeading, element('p', { text: dailyPrompt(selectedDate) }));
+    guidance.append(onboardingSlot, promptCard);
+    writingSurface.append(guidance);
+    const nextMidnight = new Date();
+    nextMidnight.setHours(24, 0, 0, 0);
+    setTimeout(() => { if (guidance.isConnected) guidance.remove(); }, nextMidnight - new Date());
+  }
+  writingSurface.append(label, textarea, editorFooter, element('p', { text: 'You don’t have to make it perfect. Just make it yours.', className: 'journal-editor-note' }));
   layout.append(dateRail, writingSurface);
   app.replaceChildren(heading, intro, layout);
   const updateWords = () => { const count = textarea.value.trim() ? textarea.value.trim().split(/\s+/).length : 0; words.textContent = `${count} words`; };
@@ -767,12 +808,36 @@ export async function renderJournal(date) {
     } catch { setStatus('Unable to refresh calendar.', 'error'); }
   };
   try {
-    const [entry, dates] = await Promise.all([api(`/api/journal/${selectedDate}`), api(`/api/journal/month/${month.value}`)]);
+    const [entry, dates, journalStatus] = await Promise.all([
+      api(`/api/journal/${selectedDate}`),
+      api(`/api/journal/month/${month.value}`),
+      isToday ? api('/api/journal/status').catch(() => null) : null
+    ]);
     if (!textarea.isConnected) return;
+    if (journalStatus?.hasEntries === false && !sessionStorage.getItem(onboardingKey)) {
+      const welcome = element('section', { className: 'journal-onboarding', attributes: { 'aria-labelledby': 'journal-onboarding-heading' } });
+      const welcomeActions = element('div', { className: 'journal-onboarding-actions' });
+      const startWriting = element('button', { text: 'Start writing', className: 'primary', attributes: { type: 'button' } });
+      const dismiss = element('button', { text: 'Not now', attributes: { type: 'button' } });
+      welcomeActions.append(startWriting, dismiss);
+      welcome.append(
+        element('h4', { text: 'Welcome to Daybook', attributes: { id: 'journal-onboarding-heading' } }),
+        element('p', { text: 'Begin with one honest line. Your journal can grow from there.' }),
+        welcomeActions
+      );
+      onboardingSlot.append(welcome);
+      startWriting.addEventListener('click', () => textarea.focus());
+      dismiss.addEventListener('click', () => {
+        sessionStorage.setItem(onboardingKey, '1');
+        welcome.remove();
+        textarea.focus();
+      });
+    }
     editorSaver = autosaver = createAutosaver({
       draftKey: `journal:${selectedDate}`,
       save: async (content) => {
         await api(`/api/journal/${selectedDate}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content }) });
+        if (content.trim()) onboardingSlot?.replaceChildren();
         await refreshMonth();
       },
       onStatus: (value) => { setStatus(value); retry.hidden = value !== 'Save failed'; }

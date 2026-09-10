@@ -8,7 +8,7 @@ import { openJournalDb, wishlistState } from '../journal-db.js';
 import { importDiscordMessages } from '../import-discord.js';
 import { createClerkAuthenticator, loadAuthConfig } from '../auth.js';
 import { createServer } from '../server.js';
-import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, lifeWeeks, localDateString, nextAppearanceMode, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
+import { api, applySettings, backupPreview, calendarMonthDays, createAutosaver, createThoughtSaver, dailyPrompt, journalOnboardingKey, lifeWeeks, localDateString, nextAppearanceMode, redirectToSignIn, setupGlobalSearch, thoughtLabel } from '../public/app.js';
 
 const authEnvironment = {
   CLERK_PUBLISHABLE_KEY: 'pk_test_daybook',
@@ -951,7 +951,8 @@ test('wishlist UI renders filters and dropped controls without category or progr
   for (const name of ['wishlistFilter', 'wishlist-state', 'droppedAt', 'Dropped']) assert.ok(source.includes(name), `Missing ${name}`);
 });
 
-test('wishlist UI filters and quick actions, journal dashboard saves, and thought deletion work', async () => {
+test('wishlist UI filters and quick actions, journal dashboard saves, and thought deletion work', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const previous = Object.fromEntries(['document', 'location', 'history', 'fetch', 'sessionStorage'].map((key) => [key, globalThis[key]]));
   class Node {
     constructor(name) { this.name = name; this.children = []; this.events = {}; this.attributes = {}; this.dataset = {}; this.value = ''; }
@@ -1062,6 +1063,7 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
       }
     };
     let memoryResponse = 'pages';
+    let journalStatus = 'empty';
     let resolveOlderMemories;
     const mapStart = new Date(`${localDateString()}T00:00:00Z`);
     mapStart.setUTCDate(mapStart.getUTCDate() - 53 * 7);
@@ -1074,6 +1076,11 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
         if (url.includes('cursor=next-page')) return new Promise((resolve) => { resolveOlderMemories = () => resolve({ ok: true, status: 200, json: async () => memoryPages.second }); });
         return { ok: true, status: 200, json: async () => memoryPages.first };
       }
+      if (url === '/api/journal/status') {
+        if (journalStatus === 'error') return { ok: false, status: 500, json: async () => ({ error: { message: 'Status unavailable.' } }) };
+        return { ok: true, status: 200, json: async () => ({ hasEntries: journalStatus === 'complete' }) };
+      }
+      if (options.method === 'PUT' && url.startsWith('/api/journal/')) journalStatus = 'complete';
       const result = url.startsWith('/api/dashboard') ? dashboard : url.startsWith('/api/journal/month') ? ['2026-09-07'] : url.startsWith('/api/journal/') ? { content: 'Saved entry' } : url === '/api/thought-types' ? [{ id: 1, name: 'Work' }] : [thought];
       return { ok: true, status: 200, json: async () => result };
     };
@@ -1098,6 +1105,42 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     app.querySelector('#journal-month').value = '2026-08';
     await app.querySelector('#journal-month').emit('change');
     assert.ok(requests.some(({ url }) => url === '/api/journal/month/2026-08'));
+
+    journalStatus = 'empty';
+    await renderJournal(localDateString());
+    assert.ok(findText(dailyPrompt(localDateString())));
+    assert.ok(findText('Welcome to Daybook'));
+    assert.equal(app.querySelector('#journal-content').value, 'Saved entry');
+    await findText('Start writing').emit('click');
+    assert.equal(document.activeElement, app.querySelector('#journal-content'));
+    assert.equal(app.querySelector('#journal-content').value, 'Saved entry');
+    const nextMidnight = new Date();
+    nextMidnight.setHours(24, 0, 0, 0);
+    t.mock.timers.tick(nextMidnight - new Date() + 1000);
+    assert.equal(findText(dailyPrompt(localDateString())), undefined);
+
+    await renderJournal(localDateString());
+    app.querySelector('#journal-content').value = 'My first entry';
+    await app.querySelector('#journal-content').emit('input');
+    await findText('Save entry').emit('click');
+    assert.equal(findText('Welcome to Daybook'), undefined);
+
+    journalStatus = 'empty';
+    await renderJournal(localDateString());
+    assert.ok(findText('Welcome to Daybook'));
+    await findText('Not now').emit('click');
+    assert.equal(findText('Welcome to Daybook'), undefined);
+    await renderJournal(localDateString());
+    assert.equal(findText('Welcome to Daybook'), undefined);
+
+    drafts.clear();
+    journalStatus = 'error';
+    await renderJournal(localDateString());
+    assert.ok(findText(dailyPrompt(localDateString())));
+    assert.equal(findText('Welcome to Daybook'), undefined);
+    await renderJournal('2026-09-07');
+    assert.equal(findText(dailyPrompt(localDateString())), undefined);
+
     await renderDashboard();
     const lifeGrid = app.find((node) => node.className === 'life-weeks-grid');
     assert.ok(findText('Life in weeks'));
@@ -1163,6 +1206,7 @@ test('wishlist UI filters and quick actions, journal dashboard saves, and though
     assert.ok(requests.some(({ url, options }) => url === '/api/thoughts/7' && options.method === 'DELETE'));
 
   } finally {
+    t.mock.timers.reset();
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete globalThis[key];
       else globalThis[key] = value;
@@ -1259,6 +1303,12 @@ test('life weeks counts leap days as elapsed time', () => {
   assert.equal(lifeWeeks('2024-02-29', '2024-03-14'), 2);
 });
 
+test('daily prompts stay stable for a local date and rotate the next day', () => {
+  assert.equal(dailyPrompt('2026-09-10'), 'What gave you energy today?');
+  assert.notEqual(dailyPrompt('2026-09-10'), dailyPrompt('2026-09-11'));
+  assert.notEqual(journalOnboardingKey('user_alice'), journalOnboardingKey('user_bob'));
+});
+
 test('thought labels ignore whitespace-only titles', () => {
   assert.equal(thoughtLabel({ title: '   ', content: '\n  First written line\nSecond' }), 'First written line');
 });
@@ -1285,6 +1335,24 @@ test('daily journal stores valid entries and derives month activity and streaks'
       journal.saveDailyEntry(userId, '2026-09-10', 'A future note', new Date('2026-09-10T10:00:00Z'));
       assert.deepEqual(journal.getStreak(userId, '2026-09-02'), { count: 2, endsOn: '2026-09-02' });
       assert.throws(() => journal.getDailyEntry(userId, '2026-02-30'), /date/i);
+    } finally {
+      journal.close();
+    }
+  });
+});
+
+test('journal onboarding state is tenant scoped and ignores blank entries', async () => {
+  await withTempDir(async (dir) => {
+    const journal = openJournalDb({ filePath: path.join(dir, 'journal.db'), beforeRestorePath: path.join(dir, 'before.db') });
+    const firstUser = journal.resolveUser('user_first', new Date());
+    const secondUser = journal.resolveUser('user_second', new Date());
+    try {
+      assert.equal(journal.hasJournalEntries(firstUser), false);
+      journal.saveDailyEntry(firstUser, '2026-09-09', '\t\n', new Date('2026-09-09T10:00:00Z'));
+      assert.equal(journal.hasJournalEntries(firstUser), false);
+      journal.saveDailyEntry(firstUser, '2026-09-10', 'A real beginning', new Date('2026-09-10T10:00:00Z'));
+      assert.equal(journal.hasJournalEntries(firstUser), true);
+      assert.equal(journal.hasJournalEntries(secondUser), false);
     } finally {
       journal.close();
     }
@@ -1421,6 +1489,7 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
     try {
       await withServer(journal, async (origin) => {
         const today = localDateString();
+        assert.deepEqual(await fetch(`${origin}/api/journal/status`).then((response) => response.json()), { hasEntries: false });
         const saved = await fetch(`${origin}/api/journal/${today}`, {
           method: 'PUT',
           headers: { origin: 'https://daybook.test', 'content-type': 'application/json' },
@@ -1428,6 +1497,7 @@ test('daily journal HTTP routes save, load, list, and validate entries', async (
         });
         assert.equal(saved.status, 200);
         assert.equal((await saved.json()).content, 'A local day');
+        assert.deepEqual(await fetch(`${origin}/api/journal/status`).then((response) => response.json()), { hasEntries: true });
         assert.equal((await fetch(`${origin}/api/journal/${today}`).then((response) => response.json())).content, 'A local day');
         assert.deepEqual(await fetch(`${origin}/api/journal/month/${today.slice(0, 7)}`).then((response) => response.json()), [today]);
         assert.deepEqual(await fetch(`${origin}/api/journal/streak`).then((response) => response.json()), { count: 1, endsOn: today });
