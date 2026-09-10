@@ -528,6 +528,89 @@ export async function renderWishlist(focusId = null) {
   }
 }
 
+export async function renderMemories() {
+  const heading = element('h2', { text: 'Memories', attributes: { tabindex: '-1' } });
+  const intro = element('p', { text: 'Your days and thoughts, kept together.' });
+  const timeline = element('div', { className: 'memories-timeline', attributes: { 'aria-busy': 'false' } });
+  const controls = element('div', { className: 'memories-controls' });
+  const loadButton = element('button', { text: 'Load older memories', attributes: { type: 'button' } });
+  const error = element('p', { className: 'memories-error', attributes: { role: 'alert' } });
+  const groups = new Map();
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  let cursor = null;
+
+  function group(item) {
+    let value = groups.get(item.occurredOn);
+    if (value) return value;
+    const section = element('section', { className: 'memory-day', attributes: { 'aria-labelledby': `memory-day-${item.occurredOn}` } });
+    const label = new Date(`${item.occurredOn}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const title = element('h3', { text: label, attributes: { id: `memory-day-${item.occurredOn}`, tabindex: '-1' } });
+    section.append(title);
+    timeline.append(section);
+    value = { section, title };
+    groups.set(item.occurredOn, value);
+    return value;
+  }
+
+  function appendItem(item) {
+    const link = element('a', { className: `memory-card memory-${item.kind}`, attributes: { href: item.kind === 'journal' ? `#/journal/${item.date}` : `#/thoughts/${item.id}` } });
+    link.append(
+      element('span', { text: item.kind === 'journal' ? 'Journal' : item.typeName, className: 'memory-kind' }),
+      element('strong', { text: item.kind === 'journal' ? `${item.wordCount} ${item.wordCount === 1 ? 'word' : 'words'}` : thoughtLabel({ ...item, content: item.excerpt }) }),
+      element('p', { text: item.excerpt })
+    );
+    if (item.kind === 'thought') link.append(element('time', { text: new Date(item.createdAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), attributes: { datetime: item.createdAt } }));
+    const destination = group(item);
+    destination.section.append(link);
+    return { title: destination.title, link };
+  }
+
+  async function load() {
+    timeline.setAttribute('aria-busy', 'true');
+    loadButton.disabled = true;
+    loadButton.textContent = 'Loading older memories…';
+    error.textContent = '';
+    try {
+      const query = new URLSearchParams({ timeZone });
+      if (cursor) query.set('cursor', cursor);
+      const page = await api(`/api/memories?${query}`);
+      let firstNewFocus = null;
+      for (const item of page.items) {
+        const existingGroup = groups.has(item.occurredOn);
+        const appended = appendItem(item);
+        firstNewFocus ??= existingGroup ? appended.link : appended.title;
+      }
+      cursor = page.nextCursor;
+      if (cursor) loadButton.textContent = 'Load older memories';
+      else {
+        const returnFocus = document.activeElement === loadButton;
+        loadButton.remove();
+        if (!page.items.length && !groups.size) {
+          const empty = element('section', { className: 'memories-empty' });
+          empty.append(element('h3', { text: 'Your memories will gather here.' }), element('p', { text: 'Write about today or capture a thought to begin.' }));
+          const journalLink = element('a', { text: 'Write today', attributes: { href: `#/journal/${localDateString()}` } });
+          const thoughtLink = element('a', { text: 'Capture a thought', attributes: { href: '#/thoughts/new' } });
+          empty.append(journalLink, thoughtLink);
+          timeline.append(empty);
+        } else if (firstNewFocus && returnFocus) firstNewFocus.focus();
+      }
+    } catch (caught) {
+      error.textContent = caught.message;
+      loadButton.textContent = 'Retry';
+      setStatus('Unable to load memories.', 'error');
+    } finally {
+      timeline.setAttribute('aria-busy', 'false');
+      loadButton.disabled = false;
+    }
+  }
+
+  loadButton.addEventListener('click', load);
+  controls.append(error, loadButton);
+  app.replaceChildren(heading, intro, timeline, controls);
+  await load();
+  if (heading.isConnected) heading.focus();
+}
+
 export async function renderDashboard() {
   const today = localDateString();
   const month = today.slice(0, 7);
@@ -1027,6 +1110,7 @@ function setNavigationOpen(open) {
 function renderRoute() {
   syncNavigation();
   const thought = /^#\/thoughts\/(\d+)$/.exec(location.hash);
+  if (location.hash === '#/memories') return renderMemories();
   if (location.hash === '#/thoughts') return renderThoughtList();
   if (location.hash === '#/thoughts/new') return renderThoughtEditor();
   if (thought) return renderThoughtEditor(thought[1]);
