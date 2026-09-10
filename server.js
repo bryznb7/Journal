@@ -182,6 +182,7 @@ export function createServer({ journal, publicDir, authenticate, origin, authPub
         journal.deleteWishlistItem(userId, id(wishlistId));
         return noContent(response);
       }
+      if (request.method === 'GET' && url.pathname === '/api/journal/status') return sendJson(response, 200, { hasEntries: journal.hasJournalEntries(userId) });
       if (request.method === 'GET' && journalDate) return sendJson(response, 200, journal.getDailyEntry(userId, journalDate));
       if (request.method === 'PUT' && journalDate) {
         const { content } = await readJsonBody(request);

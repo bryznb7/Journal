@@ -452,6 +452,7 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
     ORDER BY thoughts.updated_at DESC, thoughts.id DESC LIMIT 3
   `);
   const memoryText = (column) => `trim(${column}, char(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279)) <> ''`;
+  const hasJournalEntries = sqlite.prepare(`SELECT EXISTS(SELECT 1 FROM daily_entries WHERE user_id = ? AND ${memoryText('content')}) AS has_entries`);
   const firstMemoryEntries = sqlite.prepare(`SELECT date, content FROM daily_entries WHERE user_id = ? AND ${memoryText('content')} ORDER BY date DESC LIMIT ?`);
   const nextMemoryEntries = sqlite.prepare(`SELECT date, content FROM daily_entries WHERE user_id = ? AND ${memoryText('content')} AND date < ? ORDER BY date DESC LIMIT ?`);
   const firstMemoryThoughts = sqlite.prepare(`
@@ -537,6 +538,9 @@ export function openJournalDb({ filePath, beforeRestorePath, legacyClerkUserId }
       const timestamp = now.toISOString();
       saveEntry.run(userId, date, content, timestamp, timestamp);
       return entry(getEntry.get(userId, date), date);
+    },
+    hasJournalEntries(userId) {
+      return Boolean(hasJournalEntries.get(userId).has_entries);
     },
     listJournalMonth(userId, month) {
       if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) throw invalid('Invalid month');
