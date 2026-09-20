@@ -1,6 +1,6 @@
 # Daybook codebase context
 
-This is the current technical map for agents working on Daybook. It describes the implemented system, not a proposed design. Source and tests remain authoritative. The dated files under `docs/superpowers/` are historical specifications and implementation plans; consult them for rationale, not current behavior.
+This is the current technical map for agents working on Daybook. It describes the implemented system, not a proposed design. Source and tests remain authoritative. The dated files under `docs/superpowers/` are historical specifications and implementation plans; consult them for rationale, not current behavior. The proposed Next.js/Go/PostgreSQL transition is documented separately in `docs/SAAS_MIGRATION_PLAN.md`; it is not implemented behavior.
 
 ## Product and runtime
 
@@ -13,6 +13,8 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - search all three content types;
 - choose appearance settings and a birth date;
 - export and restore their own data.
+
+An additive migration foundation also exists under `apps/` and `deploy/`. It currently exposes only a Next.js readiness page and the public Go health endpoint on a separate local stack; all authenticated product behavior remains in the Node/SQLite application described below.
 
 The application is deliberately simple:
 
@@ -48,6 +50,15 @@ npm test
 git diff --check
 ```
 
+The isolated migration foundation requires Go and Docker Desktop:
+
+```powershell
+go -C apps/api test ./...
+npm --prefix apps/web run build
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
+```
+
 The live Clerk smoke test in `README.md` requires external credentials and must be run manually.
 
 ## Repository map
@@ -65,9 +76,14 @@ The live Clerk smoke test in `README.md` requires external credentials and must 
 | `.env.example` | Checked-in environment variable contract | `auth.js`, setup documentation |
 | `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
 | `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
+| `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
+| `apps/api/` | Go API foundation, public health route, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
+| `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
+| `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
+| `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
 
-There is no framework layer, controller layer, ORM, bundler, or client-side state library. Add one only when an observed requirement cannot be handled cleanly by the existing modules.
+The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration foundation uses Next.js and pgx/sqlc but does not yet implement product behavior.
 
 ## Startup and configuration
 
