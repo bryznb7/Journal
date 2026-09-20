@@ -1,0 +1,85 @@
+name: daybook-migration
+
+services:
+  db:
+    image: postgres:18.6-alpine3.24
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-daybook}
+      POSTGRES_USER: ${POSTGRES_USER:-daybook}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-daybook-local}
+    volumes:
+      - daybook-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    image: migrate/migrate:v4.20.1
+    command:
+      - -path=/migrations
+      - -database
+      - postgres://${POSTGRES_USER:-daybook}:${POSTGRES_PASSWORD:-daybook-local}@db:5432/${POSTGRES_DB:-daybook}?sslmode=disable
+      - up
+    volumes:
+      - ../apps/api/db/migrations:/migrations:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build:
+      context: ../apps/api
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-daybook}:${POSTGRES_PASSWORD:-daybook-local}@db:5432/${POSTGRES_DB:-daybook}?sslmode=disable
+      DAYBOOK_API_ADDRESS: :8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  web:
+    build:
+      context: ../apps/web
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - 127.0.0.1:${DAYBOOK_MIGRATION_PORT:-4318}:8080
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+
+  sqlc:
+    image: sqlc/sqlc:1.31.1
+    profiles: [tools]
+    working_dir: /src
+    command: [generate, -f, db/sqlc.yaml]
+    volumes:
+      - ../apps/api:/src
+
+volumes:
+  daybook-postgres:

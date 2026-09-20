@@ -42,3 +42,42 @@ The live check requires a Clerk development instance and test credentials; it is
 8. A second Clerk user sees an empty private account and cannot retrieve guessed thought or wishlist IDs from the first user.
 
 Automated verification remains `npm test` plus `git diff --check`; both must pass before review. External setup and deployment are intentionally outside this milestone.
+
+## Migration Phase 1 development stack
+
+The additive migration foundation runs separately from the working app. It currently contains only a Next.js readiness page, the public Go health endpoint, PostgreSQL, and migration tooling; authentication and Daybook product routes still run only in the legacy app.
+
+Prerequisites: Go 1.27+ and Docker Desktop with Compose. Start the isolated stack on <http://127.0.0.1:4318>:
+
+```powershell
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml ps
+```
+
+Stop it without removing PostgreSQL data:
+
+```powershell
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml down
+```
+
+To deliberately delete only the migration stack's PostgreSQL volume and rebuild from an empty database:
+
+```powershell
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml down -v
+```
+
+Regenerate sqlc output after changing migrations or queries:
+
+```powershell
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml --profile tools run --rm sqlc
+```
+
+Validate the new projects independently:
+
+```powershell
+go -C apps/api test ./...
+npm --prefix apps/web run build
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
+```
+
+The original app remains available through `npm start` on <http://127.0.0.1:4317> and continues to use `data/journal.db`.

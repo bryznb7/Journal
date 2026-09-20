@@ -1,0 +1,296 @@
+# Daybook codebase context
+
+This is the current technical map for agents working on Daybook. It describes the implemented system, not a proposed design. Source and tests remain authoritative. The dated files under `docs/superpowers/` are historical specifications and implementation plans; consult them for rationale, not current behavior. The proposed Next.js/Go/PostgreSQL transition is documented separately in `docs/SAAS_MIGRATION_PLAN.md`; it is not implemented behavior.
+
+## Product and runtime
+
+Daybook is a small multi-user journal web application. An authenticated user can:
+
+- write one daily journal entry per date;
+- browse a dashboard, calendar, streak, and combined Memories timeline;
+- create free-form thoughts and optional thought types;
+- track wishlist items over custom date ranges;
+- search all three content types;
+- choose appearance settings and a birth date;
+- export and restore their own data.
+
+An additive migration foundation also exists under `apps/` and `deploy/`. It currently exposes only a Next.js readiness page and the public Go health endpoint on a separate local stack; all authenticated product behavior remains in the Node/SQLite application described below.
+
+The application is deliberately simple:
+
+- Node.js 22+ runs a single HTTP server.
+- `better-sqlite3` provides synchronous SQLite storage.
+- Clerk supplies hosted sign-in and browser session management.
+- The browser is a vanilla HTML/CSS/JavaScript hash-routed app with no build step.
+- Runtime data lives in the ignored `data/` directory.
+
+Request flow:
+
+```text
+browser hash route
+  -> public/app.js render function
+  -> fetch /api/*
+  -> server.js authentication + origin check
+  -> journal-db.js tenant-scoped operation
+  -> data/journal.db
+```
+
+## Start and verify
+
+```powershell
+npm install
+npm test
+npm start
+```
+
+`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Automated verification is the single Node test file plus a whitespace check:
+
+```powershell
+npm test
+git diff --check
+```
+
+The isolated migration foundation requires Go and Docker Desktop:
+
+```powershell
+go -C apps/api test ./...
+npm --prefix apps/web run build
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
+```
+
+The live Clerk smoke test in `README.md` requires external credentials and must be run manually.
+
+## Repository map
+
+| Path | Responsibility | Change together with |
+| --- | --- | --- |
+| `server.js` | HTTP server, routing, API error mapping, static files, security headers, startup | `journal-db.js` for storage calls; `public/app.js` for API contracts; tests |
+| `journal-db.js` | Schema migrations, validation, tenant-scoped queries, derived domain data, backup/restore | `server.js` for exposed behavior; backup compatibility tests |
+| `auth.js` | Environment validation and Clerk request authentication adapter | `.env.example`, `README.md`, auth tests |
+| `public/index.html` | Persistent application shell, navigation, top bar, live status region | `public/app.js`, `public/styles.css`, shell/accessibility tests |
+| `public/app.js` | ClerkJS bootstrap, hash router, DOM rendering, API client, autosave, browser state | HTTP contracts and browser tests |
+| `public/styles.css` | Responsive layout, themes, visual states | generated DOM and shell markup |
+| `import-discord.js` | One-off Discord JSON import with backup | database ownership and journal-entry contracts |
+| `test/journal.test.js` | Unit, storage, HTTP, migration, browser-helper, and markup regression coverage | any changed observable behavior |
+| `.env.example` | Checked-in environment variable contract | `auth.js`, setup documentation |
+| `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
+| `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
+| `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
+| `apps/api/` | Go API foundation, public health route, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
+| `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
+| `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
+| `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
+| `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
+
+The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration foundation uses Next.js and pgx/sqlc but does not yet implement product behavior.
+
+## Startup and configuration
+
+`startServer()` in `server.js` performs the production startup sequence:
+
+1. `loadAuthConfig()` validates environment variables.
+2. `createClerkAuthenticator()` creates the Clerk request adapter.
+3. `data/` is created if missing.
+4. `openJournalDb()` opens or migrates `data/journal.db`.
+5. `createServer()` wires injected storage, auth, public assets, and origin into the HTTP server.
+6. The server listens; on failure the database is closed.
+
+Required variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `CLERK_PUBLISHABLE_KEY` | Browser-safe Clerk key exposed through `/auth/config.js` |
+| `CLERK_SECRET_KEY` | Server-only Clerk key |
+| `CLERK_FRONTEND_API_URL` | ClerkJS script/API base URL |
+| `CLERK_SIGN_IN_URL` | Hosted Account Portal sign-in URL |
+| `CLERK_USER_PROFILE_URL` | Hosted Account Portal profile URL exposed to the client config |
+| `DAYBOOK_ORIGIN` | Exact authorized application origin and mutation-origin value |
+| `DAYBOOK_LEGACY_CLERK_USER_ID` | Temporary owner for a populated pre-tenancy database migration or Discord import |
+
+Web URLs must use HTTPS. Only `DAYBOOK_ORIGIN` may use HTTP, and only for loopback hosts. Configuration values are trimmed and trailing root slashes are normalized. Never expose the secret key through the public config route.
+
+## Authentication and security invariants
+
+- `GET /api/health` and `GET /auth/config.js` are public. Every other `/api/*` request is authenticated, including unknown API routes.
+- Clerk authenticates against `authorizedParties: [DAYBOOK_ORIGIN]`.
+- Clerk handshake headers and redirects are forwarded; handshake responses use status `307`.
+- Signed-out API requests return `401 UNAUTHENTICATED`.
+- `POST`, `PUT`, and `DELETE` requests require an `Origin` header exactly equal to `DAYBOOK_ORIGIN`; mismatches return `403 FORBIDDEN_ORIGIN`.
+- The authenticated Clerk user ID is resolved to an internal integer user ID. Storage APIs receive that integer, and all owned reads and writes include it.
+- Ownership failures are exposed as not found or invalid input, never as another tenant's record.
+- Static paths are decoded and resolved under `public/`; traversal outside that root is rejected.
+- Responses receive `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options`. The app shell additionally receives a Clerk-aware Content Security Policy.
+- Unexpected storage errors are logged server-side and returned as the generic `storage_error` response.
+
+The browser loads ClerkJS from the configured Clerk frontend URL. Sign-in redirects preserve the current hash route in `sessionStorage`. A Clerk identity change invalidates the current app state, cancels autosave, clears the main view, and reloads. API calls verify that the identity is still current both before and after `fetch` so an old user's asynchronous callback cannot update a new user's session.
+
+## Storage model and migrations
+
+`openJournalDb()` enables SQLite foreign keys and returns the entire storage API as one object. Prepared statements live in the closure; callers do not access SQLite directly.
+
+Current SQLite `PRAGMA user_version` is **5**. Current exported backup `schemaVersion` is **4**. These are separate version domains. The public `journal.schemaVersion()` currently reports the backup/data contract version (`4`), not the SQLite pragma version.
+
+| Table | Key and ownership | Important rules |
+| --- | --- | --- |
+| `users` | integer `id`; unique `clerk_user_id` | created lazily on first authenticated request |
+| `daily_entries` | `(user_id, date)` | one entry per user/date; empty content is stored but excluded from activity calculations |
+| `thought_types` | integer `id`, `user_id` | name is trimmed, 1–50 chars, unique per user with SQLite `NOCASE` |
+| `thoughts` | integer `id`, `user_id`, optional `type_id` | title is null or at most 200 chars; deleting a type sets `type_id` to null |
+| `wishlist_items` | integer `id`, `user_id` | only custom date ranges; title 1–200, category 1–50, progress 0–100, completion and drop are mutually exclusive |
+| `app_settings` | one row per `user_id` | appearance is light/dark/system; accent is one of five fixed colors; birth date is optional |
+
+Dates use real calendar `YYYY-MM-DD` strings. Persisted timestamps are canonical UTC ISO strings with milliseconds. Input is validated at the storage boundary even when the browser also constrains it.
+
+Migration behavior:
+
+- A new database creates the tenant-aware schema and ends at pragma version 5.
+- Legacy versions 0–3 are upgraded transactionally through wishlist/settings changes and then rebuilt as tenant-owned tables.
+- A populated legacy database requires `DAYBOOK_LEGACY_CLERK_USER_ID`; migration aborts before ownership is guessed.
+- An empty legacy database can migrate without an owner.
+- Version 4 adds `thoughts_user_created` and becomes version 5.
+- Versions newer than 5 are rejected.
+
+When changing the schema, preserve migration coverage for a fresh database, the immediately previous version, and any supported legacy fixture affected by the change. Keep tenant columns in every owned index, join, lookup, update, and delete.
+
+## Domain behavior
+
+### Journal and dashboard
+
+Saving a daily entry is an upsert: `created_at` remains from the first insert and `updated_at` changes. Month activity and streaks count only content for which SQLite `trim(content)` is non-empty. A streak may end today or yesterday; older gaps end it.
+
+Dashboard data combines:
+
+- written days and words for a requested month;
+- completion percentage over elapsed days only;
+- current streak;
+- the three most recently updated thoughts, with ID as the stable tie-breaker;
+- wishlist counts grouped into active (active/upcoming/overdue), completed, and dropped;
+- the user's birth date for the life-weeks display.
+
+### Thoughts and search
+
+Thoughts may have a nullable title and nullable type. An absent type is presented as `Uncategorized`. Thought list search is literal, case-insensitive matching over title/content, optionally filtered by a user-owned type.
+
+Global search requires a non-empty query of at most 200 characters. `%`, `_`, and `\` are escaped so they are literal text, not SQL wildcard controls. Results are grouped into journal, thoughts, and wishlist, capped at 10 per group, and tenant scoped.
+
+### Wishlist
+
+Wishlist state is derived in this exact priority:
+
+1. `complete` when `completedAt` exists;
+2. `dropped` when `droppedAt` exists;
+3. `upcoming` before `startsOn`;
+4. `active` through `endsOn` inclusive;
+5. `overdue` afterward.
+
+The database retains a `timeframe` column for compatibility, but current writes always store `custom`. The browser currently exposes title, notes, status, start date, and end date. Category and progress remain in the storage/API/backup contracts with defaults even though the current dialog does not expose them.
+
+### Memories
+
+Memories merges nonblank daily entries and thoughts into a descending timeline of 20 items. Journal entries use their journal date. Thoughts derive their occurrence date from `createdAt` in the browser-supplied IANA time zone. On the same day, journal entries sort before thoughts; thoughts then sort by creation timestamp and ID.
+
+The opaque base64url cursor is versioned and binds the time zone plus separate journal/thought positions. Changing the time zone invalidates an existing cursor. Whitespace-only records, including broad Unicode whitespace handled by the SQL trim expression, are excluded.
+
+## HTTP contract
+
+All JSON writes require `Content-Type: application/json` and a JSON object body. The normal body limit is 2 MiB; restore accepts up to 50 MiB. JSON responses are non-cacheable. Successful deletes return `204`.
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /api/health` | public `{ ok: true }` |
+| `GET /auth/config.js` | public browser auth configuration; never includes the secret key |
+| `GET /api/settings` | current user's settings |
+| `PUT /api/settings` | replace validated appearance/accent and optionally birth date |
+| `GET /api/dashboard?month=YYYY-MM` | derived monthly dashboard using the server-local current date |
+| `GET /api/memories?timeZone=...&cursor=...` | merged paginated timeline |
+| `GET /api/search?q=...` | grouped global search |
+| `GET/POST /api/thought-types` | list or create types |
+| `PUT/DELETE /api/thought-types/:id` | rename or delete a type |
+| `GET /api/thoughts?q=...&typeId=...` | search/list thoughts |
+| `POST /api/thoughts` | create a thought |
+| `GET/PUT/DELETE /api/thoughts/:id` | read, update, or delete one thought |
+| `GET/POST /api/wishlist` | list or create wishlist items |
+| `PUT/DELETE /api/wishlist/:id` | update or delete one wishlist item |
+| `GET/PUT /api/journal/:date` | read or upsert a daily entry |
+| `GET /api/journal/month/:month` | dates with nonblank entries in a month |
+| `GET /api/journal/streak` | current streak using the server-local date |
+| `GET /api/backup` | download the user's version-4 JSON backup |
+| `POST /api/restore` | validate and replace only the current user's data |
+
+Expected client errors map to `400`, missing owned resources to `404`, duplicate thought types to `409`, and oversized bodies to `413`. Unknown API paths return JSON `404`; unknown or non-GET static paths also return `404`.
+
+## Backup, restore, and import safety
+
+Backup validation is strict: accepted top-level and record keys must match exactly, identifiers and references must be valid, dates/timestamps must be canonical, stored text limits must hold, and duplicates are rejected. Restore accepts backup schema versions 1–4 and fills later defaults for older data.
+
+Before restore, the whole SQLite database is copied to `data/journal-before-restore.db`. The validated replacement itself is a transaction scoped to the current user: their thoughts, wishlist items, types, and daily entries are replaced; settings are updated; other users remain untouched. Thought type IDs are remapped when thoughts are inserted.
+
+`import-discord.js` is a command-line migration tool:
+
+```powershell
+node --env-file-if-exists=.env import-discord.js path\to\messages.json
+```
+
+It requires `DAYBOOK_LEGACY_CLERK_USER_ID`, backs up an existing database to a timestamped file, converts Discord UTC timestamps to `Asia/Taipei` dates, orders messages by timestamp then ID, joins same-day messages with blank lines, and skips an entire date when that user already has nonblank content.
+
+## Browser architecture
+
+`public/index.html` owns the persistent accessible shell. `public/app.js` renders route contents with DOM APIs and text nodes; user content is not injected as HTML.
+
+| Hash route | Renderer |
+| --- | --- |
+| `#/dashboard` or unknown | `renderDashboard()` |
+| `#/journal` or `#/journal/YYYY-MM-DD` | `renderJournal()` |
+| `#/memories` | `renderMemories()` |
+| `#/thoughts` | `renderThoughtList()` |
+| `#/thoughts/new` or `#/thoughts/:id` | `renderThoughtEditor()` |
+| `#/wishlist` | `renderWishlist()` |
+| `#/settings` | `renderSettings()` |
+| `#/account` | `renderAccount()` using the loaded Clerk user |
+
+Important browser state:
+
+- Journal and thought editors each create a `createAutosaver()` with a 700 ms default delay. The module-level `autosaver` reference points to the most recently initialized editor; route changes do not explicitly cancel an earlier saver.
+- Drafts live in `sessionStorage` and are prefixed with the Clerk user ID once authenticated.
+- Autosave serializes writes, retains failed drafts, retries newer values after an in-flight save, and warns on unload while the currently referenced saver is pending.
+- A new thought starts with `POST`; after creation, the same saver switches to `PUT` and replaces the hash with the created ID.
+- Global search waits 250 ms, aborts stale requests, closes on outside interaction/Escape/navigation, and renders safe links.
+- Appearance updates optimistically and rolls back on failure. Settings saves are serialized so stale completions do not overwrite newer choices.
+- Mobile navigation closes on selection, backdrop click, Escape, focus leaving the sidebar, and breakpoint changes.
+- Destructive actions use native modal dialogs and restore focus afterward.
+
+When changing a browser/API payload, update both sides together. Preserve keyboard behavior, focus movement, live regions, labels, and native form semantics; these are covered partly by tests and partly by manual review.
+
+## Testing approach
+
+`test/journal.test.js` uses Node's built-in `node:test` and `assert` modules. It imports production functions directly, creates temporary SQLite databases and public directories, and starts injected HTTP servers on ephemeral ports. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+
+Tests cover:
+
+- auth configuration and Clerk state translation;
+- request authentication, origin enforcement, tenant isolation, and safe errors;
+- fresh schema and migrations from supported legacy states;
+- journal, dashboard, memories, thoughts, wishlist, settings, and search behavior;
+- backup validation, compatibility, atomic replacement, and per-user restore;
+- Discord import rules;
+- autosave ordering, draft recovery, and identity changes;
+- route/UI landmarks, accessibility hooks, and responsive shell contracts.
+
+Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
+
+## Change guide and documentation maintenance
+
+Before finishing a change, use this impact map:
+
+| If the change affects... | Inspect and usually update... |
+| --- | --- |
+| environment/authentication | `auth.js`, `.env.example`, `README.md`, CSP/origin behavior, auth tests |
+| schema or stored field | migration path, every tenant predicate, backup validator/export/restore, HTTP/client payloads, fixtures/tests |
+| API path or payload | `server.js`, `journal-db.js`, `public/app.js`, error mapping, HTTP tests, HTTP table above |
+| browser route or interaction | `public/index.html`, `public/app.js`, `public/styles.css`, focus/keyboard/status behavior, browser tests, route table above |
+| derived dashboard/search/memory behavior | query ordering/limits, time-zone/date assumptions, empty-content rules, regression tests, domain sections above |
+| backup/import behavior | pre-write backup safety, compatibility versions, ownership scope, restore/import tests, safety section above |
+| command or operational setup | `package.json`, `.env.example`, `README.md`, start/verify section above |
+
+Documentation completion criterion: compare the final diff to this file, update each affected fact in place, delete facts that stopped being true, and leave historical reasoning in the dated design records rather than copying it here.
