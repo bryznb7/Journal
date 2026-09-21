@@ -1,6 +1,6 @@
 # Daybook codebase context
 
-This is the current technical map for agents working on Daybook. It describes the implemented system, not a proposed design. Source and tests remain authoritative. The dated files under `docs/superpowers/` are historical specifications and implementation plans; consult them for rationale, not current behavior. The proposed Next.js/Go/PostgreSQL transition is documented separately in `docs/SAAS_MIGRATION_PLAN.md`; it is not implemented behavior.
+This is the current technical map for agents working on Daybook. It describes the implemented system, not a proposed design. Source and tests remain authoritative. The dated files under `docs/superpowers/` are historical specifications and implementation plans; consult them for rationale, not current behavior. The remaining Next.js/Go/PostgreSQL transition is documented separately in `docs/SAAS_MIGRATION_PLAN.md`; only the phases described below are implemented.
 
 ## Product and runtime
 
@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration foundation also exists under `apps/` and `deploy/`. It currently exposes only a Next.js readiness page and the public Go health endpoint on a separate local stack; all authenticated product behavior remains in the Node/SQLite application described below.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Next.js readiness page at `/`, the unchanged legacy browser at `/legacy/` for acceptance only, and Go-owned health, Clerk browser configuration, authentication, and PostgreSQL-backed settings routes. All non-settings product behavior remains in the Node/SQLite application described below and intentionally returns `404` from the migration stack until Phase 3.
 
 The application is deliberately simple:
 
@@ -35,6 +35,17 @@ browser hash route
   -> data/journal.db
 ```
 
+The Phase 2 acceptance path is separate:
+
+```text
+/legacy/#/settings
+  -> unchanged public/app.js
+  -> Caddy /auth/config.js and /api/*
+  -> Go Clerk token/origin middleware
+  -> tenant-scoped pgx/sqlc store
+  -> PostgreSQL users + app_settings
+```
+
 ## Start and verify
 
 ```powershell
@@ -50,7 +61,7 @@ npm test
 git diff --check
 ```
 
-The isolated migration foundation requires Go and Docker Desktop:
+The isolated migration stack requires Go 1.27.1 and Docker Desktop:
 
 ```powershell
 go -C apps/api test ./...
@@ -77,13 +88,13 @@ The live Clerk smoke test in `README.md` requires external credentials and must 
 | `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
 | `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
-| `apps/api/` | Go API foundation, public health route, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
+| `apps/api/` | Go health/config/settings API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
 
-The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration foundation uses Next.js and pgx/sqlc but does not yet implement product behavior.
+The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration stack uses Next.js and pgx/sqlc. Only settings are migrated product behavior; the legacy Node application remains authoritative for every other product route.
 
 ## Startup and configuration
 
@@ -110,6 +121,8 @@ Required variables:
 
 Web URLs must use HTTPS. Only `DAYBOOK_ORIGIN` may use HTTP, and only for loopback hosts. Configuration values are trimmed and trailing root slashes are normalized. Never expose the secret key through the public config route.
 
+The migration stack reads the five Clerk values plus `DAYBOOK_ORIGIN` from an ignored `deploy/.env`; `deploy/.env.example` contains placeholders only. Local Clerk allowed origins and redirects must use exactly `http://127.0.0.1:4318`. Compose passes the secret only to the Go API, while Caddy receives only the frontend and sign-in URLs needed for the legacy shell CSP.
+
 ## Authentication and security invariants
 
 - `GET /api/health` and `GET /auth/config.js` are public. Every other `/api/*` request is authenticated, including unknown API routes.
@@ -122,6 +135,8 @@ Web URLs must use HTTPS. Only `DAYBOOK_ORIGIN` may use HTTP, and only for loopba
 - Static paths are decoded and resolved under `public/`; traversal outside that root is rejected.
 - Responses receive `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options`. The app shell additionally receives a Clerk-aware Content Security Policy.
 - Unexpected storage errors are logged server-side and returned as the generic `storage_error` response.
+
+On the Phase 2 Go path, Clerk's official Go SDK verifies a bearer token first and the `__session` cookie second against Clerk JWKS. Daybook additionally requires the token's `azp` to equal `DAYBOOK_ORIGIN`, rejects mutation origins before resolving a user, and stores only the resolved internal integer ID in request context. The SDK does not expose the Node adapter's `authenticateRequest()` handshake response headers; a real-browser Clerk smoke test is therefore a merge gate. Do not reimplement Clerk's private handshake protocol.
 
 The browser loads ClerkJS from the configured Clerk frontend URL. Sign-in redirects preserve the current hash route in `sessionStorage`. A Clerk identity change invalidates the current app state, cancels autosave, clears the main view, and reloads. API calls verify that the identity is still current both before and after `fetch` so an old user's asynchronous callback cannot update a new user's session.
 
@@ -150,6 +165,8 @@ Migration behavior:
 - An empty legacy database can migrate without an owner.
 - Version 4 adds `thoughts_user_created` and becomes version 5.
 - Versions newer than 5 are rejected.
+
+The Phase 2 PostgreSQL schema is separate. `users` maps unique Clerk user IDs to internal `bigint` IDs, and `app_settings` has one row per user with the same appearance, accent, and optional birth-date constraints. First authentication uses one SQL statement to upsert the user and insert the default settings row safely under concurrent requests. Reads and updates use the internal user ID; an omitted birth date is preserved atomically, while explicit JSON `null` clears it.
 
 When changing the schema, preserve migration coverage for a fresh database, the immediately previous version, and any supported legacy fixture affected by the change. Keep tenant columns in every owned index, join, lookup, update, and delete.
 
@@ -220,6 +237,8 @@ All JSON writes require `Content-Type: application/json` and a JSON object body.
 
 Expected client errors map to `400`, missing owned resources to `404`, duplicate thought types to `409`, and oversized bodies to `413`. Unknown API paths return JSON `404`; unknown or non-GET static paths also return `404`.
 
+In the migration stack, only `GET /api/health`, `GET /auth/config.js`, and authenticated `GET`/`PUT /api/settings` are implemented. Authentication runs before the protected mux returns JSON `404` for every other `/api/*` path. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps `/` on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
+
 ## Backup, restore, and import safety
 
 Backup validation is strict: accepted top-level and record keys must match exactly, identifiers and references must be valid, dates/timestamps must be canonical, stored text limits must hold, and duplicates are rejected. Restore accepts backup schema versions 1–4 and fills later defaults for older data.
@@ -276,6 +295,8 @@ Tests cover:
 - Discord import rules;
 - autosave ordering, draft recovery, and identity changes;
 - route/UI landmarks, accessibility hooks, and responsive shell contracts.
+
+Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, settings validation and routing, lazy user resolution, concurrent default-row creation, tenant isolation, and omitted/explicit birth-date behavior. PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; the full Phase 2 gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
 
 Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
 
