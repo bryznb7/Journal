@@ -89,6 +89,7 @@ func New(options Options) http.Handler {
 		response.Header().Set("Cache-Control", "no-store")
 		_, _ = response.Write([]byte("globalThis.daybookAuthConfig=" + string(body) + ";"))
 	})
+	public.Handle("HEAD /auth/config.js", notFound)
 	public.Handle("HEAD /api/health", authenticated)
 	public.Handle("/api/", authenticated)
 	return withSecurityHeaders(public)
