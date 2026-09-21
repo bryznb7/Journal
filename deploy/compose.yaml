@@ -33,8 +33,14 @@ services:
     build:
       context: ../apps/api
     environment:
+      CLERK_FRONTEND_API_URL: ${CLERK_FRONTEND_API_URL}
+      CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY}
+      CLERK_SIGN_IN_URL: ${CLERK_SIGN_IN_URL}
+      CLERK_USER_PROFILE_URL: ${CLERK_USER_PROFILE_URL}
       DATABASE_URL: postgres://${POSTGRES_USER:-daybook}:${POSTGRES_PASSWORD:-daybook-local}@db:5432/${POSTGRES_DB:-daybook}?sslmode=disable
       DAYBOOK_API_ADDRESS: :8080
+      DAYBOOK_ORIGIN: ${DAYBOOK_ORIGIN:-http://127.0.0.1:4318}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -57,10 +63,14 @@ services:
 
   proxy:
     image: caddy:2-alpine
+    environment:
+      CLERK_FRONTEND_API_URL: ${CLERK_FRONTEND_API_URL}
+      CLERK_SIGN_IN_URL: ${CLERK_SIGN_IN_URL}
     ports:
       - 127.0.0.1:${DAYBOOK_MIGRATION_PORT:-4318}:8080
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../public:/srv/legacy:ro
     depends_on:
       api:
         condition: service_healthy

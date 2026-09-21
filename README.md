@@ -43,27 +43,29 @@ The live check requires a Clerk development instance and test credentials; it is
 
 Automated verification remains `npm test` plus `git diff --check`; both must pass before review. External setup and deployment are intentionally outside this milestone.
 
-## Migration Phase 1 development stack
+## Migration Phase 2 development stack
 
-The additive migration foundation runs separately from the working app. It currently contains only a Next.js readiness page, the public Go health endpoint, PostgreSQL, and migration tooling; authentication and Daybook product routes still run only in the legacy app.
+The additive migration stack runs separately from the working app. Its Next.js root is still a readiness page, while the Go API now owns Clerk authentication and PostgreSQL-backed settings. All other product APIs intentionally return `404` in this stack until Phase 3.
 
-Prerequisites: Go 1.27+ and Docker Desktop with Compose. Start the isolated stack on <http://127.0.0.1:4318>:
+Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. Then start the isolated stack:
 
 ```powershell
-docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
-docker compose --env-file deploy/.env.example -f deploy/compose.yaml ps
+docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
+docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
+
+Open <http://127.0.0.1:4318> for the Next.js readiness page. Open <http://127.0.0.1:4318/legacy/#/settings> for the temporary unchanged legacy browser used to accept the migrated settings path; it is not the migrated frontend. That unchanged page also requests the intentionally unmigrated thought-types API, so an expected `Not found` status may appear while the settings controls remain usable.
 
 Stop it without removing PostgreSQL data:
 
 ```powershell
-docker compose --env-file deploy/.env.example -f deploy/compose.yaml down
+docker compose --env-file deploy/.env -f deploy/compose.yaml down
 ```
 
 To deliberately delete only the migration stack's PostgreSQL volume and rebuild from an empty database:
 
 ```powershell
-docker compose --env-file deploy/.env.example -f deploy/compose.yaml down -v
+docker compose --env-file deploy/.env -f deploy/compose.yaml down -v
 ```
 
 Regenerate sqlc output after changing migrations or queries:
@@ -81,3 +83,7 @@ docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 ```
 
 The original app remains available through `npm start` on <http://127.0.0.1:4317> and continues to use `data/journal.db`.
+
+### Phase 2 Clerk acceptance gate
+
+Before merging the migration stack, use two Clerk development users at `/legacy/#/settings` and verify sign-in return, settings persistence after reload, signed-out `401`, and tenant isolation. Inspect any Clerk handshake for loops or dropped cookies/headers. Clerk's Go SDK validates the session token but does not expose the Node adapter's handshake response headers; do not recreate Clerk's private handshake protocol. If the live flow fails, keep production routing on Node and open a focused compatibility follow-up.

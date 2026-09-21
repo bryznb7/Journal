@@ -10,8 +10,10 @@ import (
 	"syscall"
 	"time"
 
+	"daybook/api/internal/auth"
 	"daybook/api/internal/config"
 	"daybook/api/internal/httpapi"
+	"daybook/api/internal/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -40,10 +42,18 @@ func main() {
 		logger.Error("connect to database", "error", err)
 		os.Exit(1)
 	}
+	store := postgres.NewStore(pool)
+	authenticate := auth.New(cfg.SecretKey, cfg.Origin, store.ResolveUser, time.Now, logger)
 
 	server := &http.Server{
-		Addr:              cfg.Address,
-		Handler:           httpapi.New(),
+		Addr: cfg.Address,
+		Handler: httpapi.New(httpapi.Options{
+			Store: store, Authenticate: authenticate,
+			PublishableKey: cfg.PublishableKey, FrontendAPIURL: cfg.FrontendAPIURL,
+			SignInURL: cfg.SignInURL, UserProfileURL: cfg.UserProfileURL,
+			Today:  func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
+			Logger: logger,
+		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	errorsFromServer := make(chan error, 1)

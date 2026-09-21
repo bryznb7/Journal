@@ -1,8 +1,29 @@
 :8080 {
-	@api path /api/*
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+
+	@api path /auth/config.js /api/*
 	handle @api {
 		reverse_proxy api:8080
 	}
+
+	@legacy path /legacy /legacy/
+	handle @legacy {
+		header Content-Security-Policy "default-src 'self'; script-src 'self' {$CLERK_FRONTEND_API_URL}; style-src 'self'; font-src 'self'; connect-src 'self' {$CLERK_FRONTEND_API_URL} https://api.clerk.com; img-src 'self' data: https:; base-uri 'none'; frame-ancestors 'none'; form-action 'self' {$CLERK_SIGN_IN_URL}"
+		rewrite * /index.html
+		root * /srv/legacy
+		file_server
+	}
+
+	@legacyAssets path /app.js /styles.css /fonts/*
+	handle @legacyAssets {
+		root * /srv/legacy
+		file_server
+	}
+
 	handle {
 		reverse_proxy web:3000
 	}
