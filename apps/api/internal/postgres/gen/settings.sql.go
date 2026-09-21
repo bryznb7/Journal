@@ -44,7 +44,7 @@ type UpdateSettingsParams struct {
 	AppearanceMode string      `json:"appearance_mode"`
 	AccentColor    string      `json:"accent_color"`
 	BirthDate      pgtype.Date `json:"birth_date"`
-	Column5        bool        `json:"column_5"`
+	SetBirthDate   bool        `json:"set_birth_date"`
 }
 
 type UpdateSettingsRow struct {
@@ -59,7 +59,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.AppearanceMode,
 		arg.AccentColor,
 		arg.BirthDate,
-		arg.Column5,
+		arg.SetBirthDate,
 	)
 	var i UpdateSettingsRow
 	err := row.Scan(&i.AppearanceMode, &i.AccentColor, &i.BirthDate)

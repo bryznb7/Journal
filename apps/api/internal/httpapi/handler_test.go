@@ -158,6 +158,9 @@ func TestHeadDoesNotInheritGetRoutes(t *testing.T) {
 	if response := serve(testHandler(store, testAuth), http.MethodHead, "/auth/config.js", "", ""); response.Code != http.StatusNotFound {
 		t.Fatalf("HEAD config status = %d", response.Code)
 	}
+	if response := serve(testHandler(store, testAuth), http.MethodPost, "/auth/config.js", "", ""); response.Code != http.StatusNotFound {
+		t.Fatalf("POST config status = %d", response.Code)
+	}
 }
 
 func testHandler(store settingsStore, authenticate func(http.Handler) http.Handler) http.Handler {

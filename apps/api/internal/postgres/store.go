@@ -58,7 +58,7 @@ func (s *Store) UpdateSettings(ctx context.Context, userID int64, update Setting
 		AppearanceMode: update.AppearanceMode,
 		AccentColor:    update.AccentColor,
 		BirthDate:      birthDate,
-		Column5:        update.SetBirthDate,
+		SetBirthDate:   update.SetBirthDate,
 	})
 	if err != nil {
 		return Settings{}, err
