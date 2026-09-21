@@ -22,6 +22,10 @@ func UserID(ctx context.Context) (int64, bool) {
 	return id, ok
 }
 
+func WithUserID(ctx context.Context, id int64) context.Context {
+	return context.WithValue(ctx, userIDKey{}, id)
+}
+
 func New(secretKey, origin string, resolve ResolveUser, now func() time.Time, logger *slog.Logger) func(http.Handler) http.Handler {
 	return newWithOptions(secretKey, origin, resolve, now, logger)
 }
@@ -57,7 +61,7 @@ func newWithOptions(secretKey, origin string, resolve ResolveUser, now func() ti
 				writeAuthError(w, http.StatusInternalServerError, "storage_error", "Unable to access local journal storage.")
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userIDKey{}, id)))
+			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
 		}))
 	}
 }

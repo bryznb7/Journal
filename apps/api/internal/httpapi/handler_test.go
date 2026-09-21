@@ -1,21 +1,201 @@
 package httpapi
 
 import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"daybook/api/internal/auth"
+	"daybook/api/internal/postgres"
 )
 
-func TestHealth(t *testing.T) {
-	response := httptest.NewRecorder()
-	New().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/health", nil))
-	if response.Code != http.StatusOK {
+type fakeSettingsStore struct {
+	settings postgres.Settings
+	err      error
+	userID   int64
+}
+
+func (store *fakeSettingsStore) GetSettings(_ context.Context, userID int64) (postgres.Settings, error) {
+	store.userID = userID
+	return store.settings, store.err
+}
+
+func (store *fakeSettingsStore) UpdateSettings(_ context.Context, userID int64, update postgres.SettingsUpdate) (postgres.Settings, error) {
+	store.userID = userID
+	if store.err != nil {
+		return postgres.Settings{}, store.err
+	}
+	store.settings.AppearanceMode = update.AppearanceMode
+	store.settings.AccentColor = update.AccentColor
+	if update.SetBirthDate {
+		store.settings.BirthDate = update.BirthDate
+	}
+	return store.settings, nil
+}
+
+func TestPublicRoutes(t *testing.T) {
+	called := false
+	handler := testHandler(&fakeSettingsStore{}, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			called = true
+			next.ServeHTTP(w, r)
+		})
+	})
+
+	health := serve(handler, http.MethodGet, "/api/health", "", "")
+	if health.Code != http.StatusOK || health.Body.String() != "{\"ok\":true}\n" {
+		t.Fatalf("health = %d %q", health.Code, health.Body.String())
+	}
+	config := serve(handler, http.MethodGet, "/auth/config.js", "", "")
+	want := `globalThis.daybookAuthConfig={"publishableKey":"pk_test","frontendApiUrl":"https://clerk.test","signInUrl":"https://accounts.test/sign-in","userProfileUrl":"https://accounts.test/user"};`
+	if config.Code != http.StatusOK || config.Body.String() != want {
+		t.Fatalf("config = %d %q", config.Code, config.Body.String())
+	}
+	if called {
+		t.Fatal("public route invoked authentication")
+	}
+	assertHeaders(t, health, "application/json; charset=utf-8")
+	assertHeaders(t, config, "text/javascript; charset=utf-8")
+}
+
+func TestSettingsRoutes(t *testing.T) {
+	birthDate := "2000-01-02"
+	store := &fakeSettingsStore{settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green", BirthDate: &birthDate}}
+	handler := testHandler(store, testAuth)
+
+	get := serve(handler, http.MethodGet, "/api/settings", "", "")
+	if get.Code != http.StatusOK || get.Body.String() != `{"appearanceMode":"system","accentColor":"green","birthDate":"2000-01-02"}`+"\n" || store.userID != 7 {
+		t.Fatalf("GET = %d %q user=%d", get.Code, get.Body.String(), store.userID)
+	}
+
+	put := serve(handler, http.MethodPut, "/api/settings", `{"appearanceMode":"dark","accentColor":"blue"}`, "https://daybook.test")
+	if put.Code != http.StatusOK || put.Body.String() != `{"appearanceMode":"dark","accentColor":"blue","birthDate":"2000-01-02"}`+"\n" {
+		t.Fatalf("PUT = %d %q", put.Code, put.Body.String())
+	}
+	clear := serve(handler, http.MethodPut, "/api/settings", `{"appearanceMode":"light","accentColor":"gold","birthDate":null}`, "https://daybook.test")
+	if clear.Code != http.StatusOK || clear.Body.String() != `{"appearanceMode":"light","accentColor":"gold","birthDate":null}`+"\n" {
+		t.Fatalf("clear = %d %q", clear.Code, clear.Body.String())
+	}
+}
+
+func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
+	handler := testHandler(&fakeSettingsStore{}, testAuth)
+	tests := []struct {
+		name, method, path, body, origin string
+		status                           int
+		code, message                    string
+	}{
+		{name: "origin first", method: http.MethodPut, path: "/api/settings", body: `{`, status: 403, code: "FORBIDDEN_ORIGIN", message: "Request origin is not allowed."},
+		{name: "content type", method: http.MethodPut, path: "/api/settings", body: `{}`, origin: "https://daybook.test", status: 400, code: "invalid_content_type", message: "Requests must use application/json."},
+		{name: "invalid json", method: http.MethodPut, path: "/api/settings", body: `{`, origin: "https://daybook.test", status: 400, code: "invalid_json", message: "Request body must be valid JSON object."},
+		{name: "invalid setting", method: http.MethodPut, path: "/api/settings", body: `{"appearanceMode":"night","accentColor":"green"}`, origin: "https://daybook.test", status: 400, code: "invalid_input", message: "Invalid appearance mode."},
+		{name: "unknown", method: http.MethodGet, path: "/api/missing", status: 404, code: "NOT_FOUND", message: "Not found"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			response := serve(handler, test.method, test.path, test.body, test.origin)
+			want := `{"error":{"code":"` + test.code + `","message":"` + test.message + `"}}` + "\n"
+			if response.Code != test.status || response.Body.String() != want {
+				t.Fatalf("response = %d %q, want %d %q", response.Code, response.Body.String(), test.status, want)
+			}
+			assertHeaders(t, response, "application/json; charset=utf-8")
+		})
+	}
+
+	tooLarge := serve(handler, http.MethodPut, "/api/settings", strings.Repeat(" ", 2*1024*1024+1), "https://daybook.test")
+	if tooLarge.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversize status = %d", tooLarge.Code)
+	}
+}
+
+func TestStoreErrorsAreHidden(t *testing.T) {
+	var logs bytes.Buffer
+	store := &fakeSettingsStore{err: errors.New("database details")}
+	handler := New(Options{
+		Store: store, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	response := serve(handler, http.MethodGet, "/api/settings", "", "")
+	if response.Code != 500 || response.Body.String() != `{"error":{"code":"storage_error","message":"Unable to access local journal storage."}}`+"\n" {
+		t.Fatalf("response = %d %q", response.Code, response.Body.String())
+	}
+	if !strings.Contains(logs.String(), "database details") {
+		t.Fatalf("log = %q", logs.String())
+	}
+}
+
+func TestUnknownAPIRouteAuthenticatesFirst(t *testing.T) {
+	handler := testHandler(&fakeSettingsStore{}, func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
+		})
+	})
+	response := serve(handler, http.MethodGet, "/api/missing", "", "")
+	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d", response.Code)
 	}
-	if contentType := response.Header().Get("Content-Type"); contentType != "application/json; charset=utf-8" {
-		t.Fatalf("content type = %q", contentType)
+}
+
+func TestHeadDoesNotInheritGetRoutes(t *testing.T) {
+	rejectingAuth := func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
+		})
 	}
-	if body := response.Body.String(); body != "{\"ok\":true}\n" {
-		t.Fatalf("body = %q", body)
+	if response := serve(testHandler(&fakeSettingsStore{}, rejectingAuth), http.MethodHead, "/api/health", "", ""); response.Code != http.StatusUnauthorized {
+		t.Fatalf("HEAD health status = %d", response.Code)
+	}
+	store := &fakeSettingsStore{}
+	if response := serve(testHandler(store, testAuth), http.MethodHead, "/api/settings", "", ""); response.Code != http.StatusNotFound || store.userID != 0 {
+		t.Fatalf("HEAD settings = %d, store user = %d", response.Code, store.userID)
+	}
+}
+
+func testHandler(store settingsStore, authenticate func(http.Handler) http.Handler) http.Handler {
+	return New(Options{
+		Store: store, Authenticate: authenticate, PublishableKey: "pk_test", FrontendAPIURL: "https://clerk.test",
+		SignInURL: "https://accounts.test/sign-in", UserProfileURL: "https://accounts.test/user",
+		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+}
+
+func testAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut && r.Header.Get("Origin") != "https://daybook.test" {
+			writeError(w, apiError{Status: 403, Code: "FORBIDDEN_ORIGIN", Message: "Request origin is not allowed."})
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), 7)))
+	})
+}
+
+func serve(handler http.Handler, method, path, body, origin string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" && body != "{}" {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if origin != "" {
+		request.Header.Set("Origin", origin)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response
+}
+
+func assertHeaders(t *testing.T, response *httptest.ResponseRecorder, contentType string) {
+	t.Helper()
+	for name, want := range map[string]string{
+		"Content-Type": contentType, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+		"Referrer-Policy": "strict-origin-when-cross-origin", "X-Frame-Options": "DENY",
+	} {
+		if got := response.Header().Get(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
 	}
 }
