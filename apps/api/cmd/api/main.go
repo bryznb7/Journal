@@ -51,6 +51,7 @@ func main() {
 			Store: store, Authenticate: authenticate,
 			PublishableKey: cfg.PublishableKey, FrontendAPIURL: cfg.FrontendAPIURL,
 			SignInURL: cfg.SignInURL, UserProfileURL: cfg.UserProfileURL,
+			Now:    time.Now,
 			Today:  func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
 			Logger: logger,
 		}),

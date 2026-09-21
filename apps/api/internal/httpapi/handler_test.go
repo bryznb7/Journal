@@ -163,7 +163,7 @@ func TestHeadDoesNotInheritGetRoutes(t *testing.T) {
 	}
 }
 
-func testHandler(store settingsStore, authenticate func(http.Handler) http.Handler) http.Handler {
+func testHandler(store store, authenticate func(http.Handler) http.Handler) http.Handler {
 	return New(Options{
 		Store: store, Authenticate: authenticate, PublishableKey: "pk_test", FrontendAPIURL: "https://clerk.test",
 		SignInURL: "https://accounts.test/sign-in", UserProfileURL: "https://accounts.test/user",

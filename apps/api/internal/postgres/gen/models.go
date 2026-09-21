@@ -15,6 +15,14 @@ type AppSetting struct {
 	BirthDate      pgtype.Date `json:"birth_date"`
 }
 
+type DailyEntry struct {
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type User struct {
 	ID          int64              `json:"id"`
 	ClerkUserID string             `json:"clerk_user_id"`
