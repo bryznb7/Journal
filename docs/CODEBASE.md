@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Next.js readiness page at `/`, the unchanged legacy browser at `/legacy/` for acceptance only, and Go-owned health, Clerk browser configuration, authentication, PostgreSQL-backed settings, and daily journal routes. Thoughts, wishlist, dashboard, memories, search, backup, and restore remain in the Node/SQLite application described below and intentionally return `404` from the migration stack until their Phase 3 slices are implemented.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Next.js readiness page at `/`, the unchanged legacy browser at `/legacy/` for acceptance only, and Go-owned health, Clerk browser configuration, authentication, PostgreSQL-backed settings, daily journal, thought-type, and thought routes. Wishlist, dashboard, memories, global search, backup, and restore remain in the Node/SQLite application described below and intentionally return `404` from the migration stack until their Phase 3 slices are implemented.
 
 The application is deliberately simple:
 
@@ -38,12 +38,12 @@ browser hash route
 The migration-stack acceptance path is separate:
 
 ```text
-/legacy/#/settings or /legacy/#/journal
+/legacy/#/settings, /legacy/#/journal, or /legacy/#/thoughts
   -> unchanged public/app.js
   -> Caddy /auth/config.js and /api/*
   -> Go Clerk token/origin middleware
   -> tenant-scoped pgx/sqlc store
-  -> PostgreSQL users + app_settings + daily_entries
+  -> PostgreSQL users + app_settings + daily_entries + thought_types + thoughts
 ```
 
 ## Start and verify
@@ -88,13 +88,13 @@ The live Clerk smoke test in `README.md` requires external credentials and must 
 | `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
 | `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
-| `apps/api/` | Go health/config/settings/daily-journal API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
+| `apps/api/` | Go health/config/settings/journal/thought API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
 
-The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration stack uses Next.js and pgx/sqlc. Settings and the daily journal entry, activity-month, status, and streak routes are migrated product behavior; the legacy Node application remains authoritative for every other product route.
+The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration stack uses Next.js and pgx/sqlc. Settings, daily journal, thought-type, and thought routes are migrated product behavior; the legacy Node application remains authoritative for every other product route.
 
 ## Startup and configuration
 
@@ -166,7 +166,7 @@ Migration behavior:
 - Version 4 adds `thoughts_user_created` and becomes version 5.
 - Versions newer than 5 are rejected.
 
-The PostgreSQL schema is separate. `users` maps unique Clerk user IDs to internal `bigint` IDs, `app_settings` has one row per user with the same appearance, accent, and optional birth-date constraints, and `daily_entries` has one row per user and date. First authentication uses one SQL statement to upsert the user and insert the default settings row safely under concurrent requests. Settings reads and updates use the internal user ID; an omitted birth date is preserved atomically, while explicit JSON `null` clears it. Journal saves use an atomic upsert that preserves `created_at`; status, month activity, and streak queries ignore empty and broad-Unicode-whitespace-only content and remain tenant scoped.
+The PostgreSQL schema is separate. `users` maps unique Clerk user IDs to internal `bigint` IDs, `app_settings` has one row per user with the same appearance, accent, and optional birth-date constraints, and `daily_entries` has one row per user and date. `thought_types` and `thoughts` use bigint identities plus tenant-owned composite references; deleting a type sets only its owned thoughts' `type_id` to null. Type uniqueness and ordering fold ASCII `A`–`Z` only, preserving distinct non-ASCII names such as `É` and `é`. First authentication uses one SQL statement to upsert the user and insert the default settings row safely under concurrent requests. Settings reads and updates use the internal user ID; an omitted birth date is preserved atomically, while explicit JSON `null` clears it. Journal saves use an atomic upsert that preserves `created_at`; status, month activity, and streak queries ignore empty and broad-Unicode-whitespace-only content and remain tenant scoped.
 
 When changing the schema, preserve migration coverage for a fresh database, the immediately previous version, and any supported legacy fixture affected by the change. Keep tenant columns in every owned index, join, lookup, update, and delete.
 
@@ -187,7 +187,7 @@ Dashboard data combines:
 
 ### Thoughts and search
 
-Thoughts may have a nullable title and nullable type. An absent type is presented as `Uncategorized`. Thought list search is literal, case-insensitive matching over title/content, optionally filtered by a user-owned type.
+Thoughts may have a nullable title and nullable type. An absent type is presented as `Uncategorized`. Thought list search is literal, case-insensitive matching over title/content, optionally filtered by a user-owned type. The PostgreSQL migration path preserves `updated_at DESC, id DESC` ordering, rejects cross-tenant type assignments, and performs type uniqueness in the database so concurrent creates cannot duplicate an ASCII-folded name.
 
 Global search requires a non-empty query of at most 200 characters. `%`, `_`, and `\` are escaped so they are literal text, not SQL wildcard controls. Results are grouped into journal, thoughts, and wishlist, capped at 10 per group, and tenant scoped.
 
@@ -237,7 +237,7 @@ All JSON writes require `Content-Type: application/json` and a JSON object body.
 
 Expected client errors map to `400`, missing owned resources to `404`, duplicate thought types to `409`, and oversized bodies to `413`. Unknown API paths return JSON `404`; unknown or non-GET static paths also return `404`.
 
-In the migration stack, `GET /api/health`, `GET /auth/config.js`, authenticated `GET`/`PUT /api/settings`, authenticated `GET`/`PUT /api/journal/:date`, and authenticated journal status, month, and streak reads are implemented. Authentication runs before the protected mux returns JSON `404` for every other `/api/*` path; authenticated `HEAD` requests also return JSON `404` without invoking storage. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps `/` on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
+In the migration stack, `GET /api/health`, `GET /auth/config.js`, authenticated settings, journal, thought-type, and thought route families are implemented. Authentication runs before the protected mux returns JSON `404` for every other `/api/*` path; authenticated `HEAD` requests also return JSON `404` without invoking storage. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps `/` on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
 
 ## Backup, restore, and import safety
 
@@ -296,7 +296,7 @@ Tests cover:
 - autosave ordering, draft recovery, and identity changes;
 - route/UI landmarks, accessibility hooks, and responsive shell contracts.
 
-Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, settings and journal validation/routing, lazy user resolution, concurrent default-row creation and daily-entry upserts, tenant isolation, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, and streak calculation. PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; the full migration gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
+Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, settings, journal, and thought validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, and ASCII-folded thought-type creation, tenant isolation, stable thought ordering and literal search, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, and streak calculation. PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; the full migration gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
 
 Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
 

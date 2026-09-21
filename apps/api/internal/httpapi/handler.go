@@ -22,6 +22,7 @@ type settingsStore interface {
 type store interface {
 	settingsStore
 	journalStore
+	thoughtStore
 }
 
 type Options struct {
@@ -78,6 +79,7 @@ func New(options Options) http.Handler {
 		writeJSON(response, http.StatusOK, value)
 	})
 	registerJournalRoutes(protected, options)
+	registerThoughtRoutes(protected, options)
 	protected.Handle("/", notFound)
 	authenticated := options.Authenticate(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodHead {

@@ -23,6 +23,22 @@ type DailyEntry struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+type Thought struct {
+	ID        int64              `json:"id"`
+	UserID    int64              `json:"user_id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ThoughtType struct {
+	ID     int64  `json:"id"`
+	UserID int64  `json:"user_id"`
+	Name   string `json:"name"`
+}
+
 type User struct {
 	ID          int64              `json:"id"`
 	ClerkUserID string             `json:"clerk_user_id"`
