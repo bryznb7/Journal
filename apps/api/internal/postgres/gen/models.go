@@ -8,6 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AppSetting struct {
+	UserID         int64       `json:"user_id"`
+	AppearanceMode string      `json:"appearance_mode"`
+	AccentColor    string      `json:"accent_color"`
+	BirthDate      pgtype.Date `json:"birth_date"`
+}
+
 type User struct {
 	ID          int64              `json:"id"`
 	ClerkUserID string             `json:"clerk_user_id"`

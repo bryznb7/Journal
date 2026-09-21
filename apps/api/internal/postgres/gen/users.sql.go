@@ -7,6 +7,8 @@ package gen
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getUserByClerkID = `-- name: GetUserByClerkID :one
@@ -20,4 +22,31 @@ func (q *Queries) GetUserByClerkID(ctx context.Context, clerkUserID string) (Use
 	var i User
 	err := row.Scan(&i.ID, &i.ClerkUserID, &i.CreatedAt)
 	return i, err
+}
+
+const resolveUser = `-- name: ResolveUser :one
+WITH resolved_user AS (
+    INSERT INTO users (clerk_user_id, created_at)
+    VALUES ($1, $2)
+    ON CONFLICT (clerk_user_id)
+    DO UPDATE SET clerk_user_id = EXCLUDED.clerk_user_id
+    RETURNING id
+), inserted_settings AS (
+    INSERT INTO app_settings (user_id)
+    SELECT id FROM resolved_user
+    ON CONFLICT (user_id) DO NOTHING
+)
+SELECT id FROM resolved_user
+`
+
+type ResolveUserParams struct {
+	ClerkUserID string             `json:"clerk_user_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ResolveUser(ctx context.Context, arg ResolveUserParams) (int64, error) {
+	row := q.db.QueryRow(ctx, resolveUser, arg.ClerkUserID, arg.CreatedAt)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
