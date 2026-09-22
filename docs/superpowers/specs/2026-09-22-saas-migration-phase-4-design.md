@@ -113,10 +113,10 @@ Behavior:
 5. Insert in dependency order: users, settings, daily entries, thought types, thoughts, and wishlist items. Identity tables use explicit IDs with PostgreSQL's `OVERRIDING SYSTEM VALUE` support.
 6. Reset identity sequences for users, thought types, thoughts, and wishlist items so the next generated value is greater than every imported ID, including when a table is empty.
 7. Read the imported rows back in canonical order, calculate parity, and run representative tenant/read checks inside the transaction.
-8. Roll back and exit nonzero on any validation, SQL, parity, or read-check failure.
+8. Roll back all row changes and exit nonzero on any validation, SQL, parity, or read-check failure.
 9. Commit once only after every check passes, then print the non-sensitive parity and elapsed-time report.
 
-A failed attempt leaves the empty destination reusable. A successful rerun against the same database is refused because the destination is no longer empty; rehearsals rebuild or discard the destination first.
+A failed attempt leaves the destination with zero rows and reusable. PostgreSQL sequence changes are not transactional, so an attempt interrupted after sequence reset may leave advanced sequence state; the next attempt resets every sequence from the imported maxima before commit. A successful rerun against the same database is refused because the destination is no longer empty; rehearsals rebuild or discard the destination first.
 
 ## Validation and parity
 
@@ -151,7 +151,7 @@ Sequence behavior is verified without retaining probe rows: probes occur under s
 - Malformed or unsupported documents stop before destination writes.
 - A dirty, outdated, or non-empty PostgreSQL target stops before inserts.
 - Concurrent destination writes are prevented by table locks during the emptiness check, import, and verification.
-- Any insert, sequence, parity, or tenant-check failure rolls back the whole import.
+- Any insert, parity, or tenant-check failure rolls back all imported rows. A retry corrects any nontransactional sequence state left by a failure after sequence reset.
 - Neither command drops tables, truncates data, deletes the source, resets a Compose volume, or starts/stops production services.
 - Logs and errors identify the failing stage and table without including user content or credentials.
 
