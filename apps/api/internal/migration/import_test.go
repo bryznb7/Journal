@@ -101,18 +101,8 @@ func TestImportResetsIdentitySequences(t *testing.T) {
 		if err := tx.QueryRow(ctx, "SELECT nextval(pg_get_serial_sequence($1, 'id'))", table).Scan(&probe); err != nil {
 			t.Fatal(err)
 		}
-		if probe <= maximum {
-			t.Fatalf("%s sequence probe = %d, max = %d", table, probe, maximum)
-		}
-		if _, err := tx.Exec(ctx, "SELECT setval(pg_get_serial_sequence($1, 'id'), $2, false)", table, probe); err != nil {
-			t.Fatal(err)
-		}
-		var restored int64
-		if err := tx.QueryRow(ctx, "SELECT nextval(pg_get_serial_sequence($1, 'id'))", table).Scan(&restored); err != nil {
-			t.Fatal(err)
-		}
-		if restored != probe {
-			t.Fatalf("%s restored next value = %d, want %d", table, restored, probe)
+		if probe != maximum+1 {
+			t.Fatalf("%s sequence probe = %d, want %d", table, probe, maximum+1)
 		}
 		if _, err := tx.Exec(ctx, "SELECT setval(pg_get_serial_sequence($1, 'id'), $2, false)", table, probe); err != nil {
 			t.Fatal(err)
@@ -152,6 +142,7 @@ func TestImportFailureRollsBackAndRetrySucceeds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `
 		CREATE FUNCTION migration_reject_thought() RETURNS trigger LANGUAGE plpgsql AS $$
 		BEGIN RAISE EXCEPTION 'private-trigger-value'; END
