@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm, stat, truncate, writeFile } from 'node:fs/promises';
+import process from 'node:process';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
@@ -55,6 +56,7 @@ test('SQLite migration export preserves two tenants from a consistent snapshot',
     });
     assert.deepEqual(JSON.parse(await readFile(outputPath, 'utf8')), document);
     assert.equal((await stat(sourcePath)).size, before.size);
+    if (process.platform !== 'win32') assert.equal((await stat(outputPath)).mode & 0o777, 0o600);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -98,6 +100,24 @@ test('SQLite migration export never overwrites an existing output', async () => 
   }
 });
 
+test('SQLite migration export removes partial artifacts after publication fails', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'daybook-export-'));
+  try {
+    const sourcePath = join(directory, 'journal.db');
+    const outputPath = join(directory, 'migration.json');
+    createMigrationFixture(sourcePath);
+    await assert.rejects(exportSQLiteMigration({
+      sourcePath,
+      outputPath,
+      linkFile: async () => { throw new Error('deterministic publication failure'); }
+    }), /deterministic publication failure/);
+    await assertNoExporterArtifacts(directory);
+    await assert.rejects(stat(outputPath), { code: 'ENOENT' });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 async function assertInvalidFixture(mutate, expected, afterFixture) {
   const directory = await mkdtemp(join(tmpdir(), 'daybook-export-'));
   try {
@@ -112,7 +132,7 @@ async function assertInvalidFixture(mutate, expected, afterFixture) {
 }
 
 async function assertNoExporterArtifacts(directory) {
-  assert.deepEqual((await readdir(directory)).filter((name) => name.startsWith('.daybook-migration-')), []);
+  assert.deepEqual((await readdir(directory)).filter((name) => name.includes('.daybook-migration-')), []);
 }
 
 function createMigrationFixture(sourcePath, mutate) {

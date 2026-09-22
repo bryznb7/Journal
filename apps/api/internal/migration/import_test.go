@@ -192,15 +192,43 @@ func TestImportRejectsReadbackMismatch(t *testing.T) {
 
 	if _, err := tx.Exec(ctx, `
 		CREATE FUNCTION migration_change_entry() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN NEW.content := 'changed by trigger'; RETURN NEW; END
+		BEGIN NEW.updated_at := NEW.updated_at + interval '1 microsecond'; RETURN NEW; END
 		$$;
 		CREATE TRIGGER migration_change_entry BEFORE INSERT ON daily_entries
 		FOR EACH ROW EXECUTE FUNCTION migration_change_entry()
 	`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := importDocument(ctx, tx, validDocument()); err == nil || !strings.Contains(err.Error(), "readback mismatch") {
-		t.Fatalf("error = %v, want readback mismatch", err)
+	if _, err := importDocument(ctx, tx, validDocument()); err == nil || !strings.Contains(err.Error(), "timestamp precision") {
+		t.Fatalf("error = %v, want timestamp precision rejection", err)
+	}
+}
+
+func TestFormatReadbackTimestampRejectsSubMillisecondPrecision(t *testing.T) {
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	if got, err := formatReadbackTimestamp(base.Add(123 * time.Millisecond)); err != nil || got != "2026-01-01T00:00:00.123Z" {
+		t.Fatalf("format millisecond timestamp = %q, %v", got, err)
+	}
+	if _, err := formatReadbackTimestamp(base.Add(time.Microsecond)); err == nil {
+		t.Fatal("expected sub-millisecond precision rejection")
+	}
+}
+
+func TestOperatorDiagnosticRedactsUnknownErrors(t *testing.T) {
+	secret := "postgres://private-user:private-password@private-host/daybook"
+	if got := OperatorDiagnostic(fmt.Errorf("dial %s", secret)); got != "import database" {
+		t.Fatalf("unknown diagnostic = %q", got)
+	}
+
+	document := validDocument()
+	document.FormatVersion = 2
+	_, err := Import(context.Background(), nil, document)
+	if err == nil {
+		t.Fatal("expected validation failure")
+	}
+	got := OperatorDiagnostic(err)
+	if got != "import database: validate migration document: invalid header" {
+		t.Fatalf("controlled diagnostic = %q", got)
 	}
 }
 

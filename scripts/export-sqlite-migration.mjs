@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 
-export async function exportSQLiteMigration({ sourcePath, outputPath, now = new Date() }) {
+export async function exportSQLiteMigration({ sourcePath, outputPath, now = new Date(), linkFile = link }) {
   validatePath(sourcePath, 'source path');
   validatePath(outputPath, 'output path');
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new Error('Invalid export date.');
@@ -33,8 +33,8 @@ export async function exportSQLiteMigration({ sourcePath, outputPath, now = new 
       snapshot.close();
     }
 
-    await writeFile(partialPath, `${JSON.stringify(document)}\n`, { encoding: 'utf8', flag: 'wx' });
-    await link(partialPath, outputPath);
+    await writeFile(partialPath, `${JSON.stringify(document)}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+    await linkFile(partialPath, outputPath);
     await unlink(partialPath);
     return document;
   } finally {

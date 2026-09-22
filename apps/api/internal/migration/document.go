@@ -110,8 +110,14 @@ func Decode(reader io.Reader) (Document, error) {
 	if err != nil {
 		return Document{}, errors.New("decode migration document: read input")
 	}
+	if !validJSONUnicode(encoded) {
+		return Document{}, errors.New("decode migration document: invalid JSON")
+	}
 	if err := rejectDuplicateMembers(encoded); err != nil {
 		return Document{}, errors.New("decode migration document: invalid JSON")
+	}
+	if !exactWireKeys(encoded) {
+		return Document{}, errors.New("decode migration document: invalid shape")
 	}
 	if !completeWireDocument(encoded) {
 		return Document{}, errors.New("decode migration document: invalid shape")
@@ -127,6 +133,112 @@ func Decode(reader io.Reader) (Document, error) {
 		return Document{}, errors.New("migration document contains trailing JSON")
 	}
 	return document, nil
+}
+
+func validJSONUnicode(encoded []byte) bool {
+	if !utf8.Valid(encoded) {
+		return false
+	}
+	for index := 0; index < len(encoded); index++ {
+		if encoded[index] != '"' {
+			continue
+		}
+		for index++; index < len(encoded) && encoded[index] != '"'; index++ {
+			if encoded[index] != '\\' {
+				continue
+			}
+			index++
+			if index >= len(encoded) {
+				return false
+			}
+			if encoded[index] != 'u' {
+				continue
+			}
+			code, ok := unicodeEscape(encoded, index+1)
+			if !ok {
+				return false
+			}
+			index += 4
+			if code >= 0xdc00 && code <= 0xdfff {
+				return false
+			}
+			if code < 0xd800 || code > 0xdbff {
+				continue
+			}
+			if index+6 >= len(encoded) || encoded[index+1] != '\\' || encoded[index+2] != 'u' {
+				return false
+			}
+			low, ok := unicodeEscape(encoded, index+3)
+			if !ok || low < 0xdc00 || low > 0xdfff {
+				return false
+			}
+			index += 6
+		}
+	}
+	return true
+}
+
+func unicodeEscape(encoded []byte, start int) (uint16, bool) {
+	if start+4 > len(encoded) {
+		return 0, false
+	}
+	var value uint16
+	for _, character := range encoded[start : start+4] {
+		value <<= 4
+		switch {
+		case character >= '0' && character <= '9':
+			value += uint16(character - '0')
+		case character >= 'a' && character <= 'f':
+			value += uint16(character-'a') + 10
+		case character >= 'A' && character <= 'F':
+			value += uint16(character-'A') + 10
+		default:
+			return 0, false
+		}
+	}
+	return value, true
+}
+
+func exactWireKeys(encoded []byte) bool {
+	var root map[string]json.RawMessage
+	if json.Unmarshal(encoded, &root) != nil || !exactKeys(root, "formatVersion", "sqliteSchemaVersion", "exportedAt", "tables") {
+		return false
+	}
+	var tables map[string]json.RawMessage
+	if json.Unmarshal(root["tables"], &tables) != nil || !exactKeys(tables, "users", "appSettings", "dailyEntries", "thoughtTypes", "thoughts", "wishlistItems") {
+		return false
+	}
+	return exactRowKeys(tables["users"], "id", "clerkUserId", "createdAt") &&
+		exactRowKeys(tables["appSettings"], "userId", "appearanceMode", "accentColor", "birthDate") &&
+		exactRowKeys(tables["dailyEntries"], "userId", "date", "content", "createdAt", "updatedAt") &&
+		exactRowKeys(tables["thoughtTypes"], "id", "userId", "name") &&
+		exactRowKeys(tables["thoughts"], "id", "userId", "typeId", "title", "content", "createdAt", "updatedAt") &&
+		exactRowKeys(tables["wishlistItems"], "id", "userId", "title", "notes", "timeframe", "startsOn", "endsOn", "completedAt", "category", "progress", "droppedAt", "createdAt", "updatedAt")
+}
+
+func exactRowKeys(encoded json.RawMessage, allowed ...string) bool {
+	var rows []map[string]json.RawMessage
+	if json.Unmarshal(encoded, &rows) != nil {
+		return false
+	}
+	for _, row := range rows {
+		if !exactKeys(row, allowed...) {
+			return false
+		}
+	}
+	return true
+}
+
+func exactKeys(object map[string]json.RawMessage, allowed ...string) bool {
+	if len(object) != len(allowed) {
+		return false
+	}
+	for _, key := range allowed {
+		if _, ok := object[key]; !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func Validate(document Document) error {

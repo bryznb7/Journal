@@ -1,6 +1,7 @@
 package migration
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -77,6 +78,62 @@ func TestDecodeRequiresCompleteUnambiguousShape(t *testing.T) {
 				t.Fatal("expected strict shape error")
 			}
 		})
+	}
+}
+
+func TestDecodeRejectsCaseAliasedMembers(t *testing.T) {
+	encoded, err := json.Marshal(validDocument())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := string(encoded)
+	tests := map[string]string{
+		"header alias":            strings.Replace(input, `"formatVersion":1`, `"FormatVersion":1`, 1),
+		"tables alias":            strings.Replace(input, `"appSettings":`, `"AppSettings":`, 1),
+		"row alias":               strings.Replace(input, `"clerkUserId":"user_two"`, `"ClerkUserId":"user_two"`, 1),
+		"conflicting table alias": strings.Replace(input, `"users":`, `"Users":[],"users":`, 1),
+	}
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Decode(strings.NewReader(input)); err == nil {
+				t.Fatal("expected exact-key error")
+			}
+		})
+	}
+}
+
+func TestDecodeRejectsMalformedUnicode(t *testing.T) {
+	encoded, err := json.Marshal(validDocument())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := map[string][]byte{
+		"raw invalid UTF-8 identity":   bytes.Replace(encoded, []byte("user_two"), []byte{'u', 0xff}, 1),
+		"lone high surrogate identity": []byte(strings.Replace(string(encoded), "user_two", `user_\uD800`, 1)),
+		"lone low surrogate content":   []byte(strings.Replace(string(encoded), `"Two"`, `"bad_\uDC00"`, 1)),
+		"invalid surrogate pair":       []byte(strings.Replace(string(encoded), `"Two"`, `"bad_\uD800\u0041"`, 1)),
+	}
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Decode(bytes.NewReader(input)); err == nil {
+				t.Fatal("expected malformed Unicode error")
+			}
+		})
+	}
+}
+
+func TestDecodePreservesValidSurrogatePair(t *testing.T) {
+	encoded, err := json.Marshal(validDocument())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Replace(string(encoded), `"Two"`, `"\uD83D\uDE00"`, 1)
+	document, err := Decode(strings.NewReader(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := document.Tables.DailyEntries[0].Content; got != "😀" {
+		t.Fatalf("content = %q, want emoji", got)
 	}
 }
 

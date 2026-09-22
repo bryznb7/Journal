@@ -39,7 +39,7 @@ func main() {
 	started := time.Now()
 	report, err := migration.Import(ctx, pool, document)
 	if err != nil {
-		fail("import database")
+		fail(migration.OperatorDiagnostic(err))
 	}
 	result := struct {
 		ElapsedMilliseconds int64 `json:"elapsedMilliseconds"`

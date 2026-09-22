@@ -13,7 +13,12 @@ import (
 
 const lockTablesSQL = `LOCK TABLE users, app_settings, daily_entries, thought_types, thoughts, wishlist_items IN ACCESS EXCLUSIVE MODE;`
 
-func Import(ctx context.Context, pool *pgxpool.Pool, document Document) (Report, error) {
+func Import(ctx context.Context, pool *pgxpool.Pool, document Document) (report Report, err error) {
+	defer func() {
+		if err != nil {
+			err = &operatorError{message: err.Error()}
+		}
+	}()
 	if err := Validate(document); err != nil {
 		return Report{}, err
 	}
@@ -152,7 +157,11 @@ func readDocument(ctx context.Context, tx pgx.Tx, source Document) (Document, er
 			rows.Close()
 			return Document{}, errors.New("read back users")
 		}
-		row.CreatedAt = createdAt.UTC().Format(timestampLayout)
+		row.CreatedAt, err = formatReadbackTimestamp(createdAt)
+		if err != nil {
+			rows.Close()
+			return Document{}, errors.New("read back users: timestamp precision")
+		}
 		document.Tables.Users = append(document.Tables.Users, row)
 	}
 	if err := closeRows(rows); err != nil {
@@ -192,8 +201,14 @@ func readDocument(ctx context.Context, tx pgx.Tx, source Document) (Document, er
 			return Document{}, errors.New("read back daily_entries")
 		}
 		row.Date = date.Format(time.DateOnly)
-		row.CreatedAt = createdAt.UTC().Format(timestampLayout)
-		row.UpdatedAt = updatedAt.UTC().Format(timestampLayout)
+		row.CreatedAt, err = formatReadbackTimestamp(createdAt)
+		if err == nil {
+			row.UpdatedAt, err = formatReadbackTimestamp(updatedAt)
+		}
+		if err != nil {
+			rows.Close()
+			return Document{}, errors.New("read back daily_entries: timestamp precision")
+		}
 		document.Tables.DailyEntries = append(document.Tables.DailyEntries, row)
 	}
 	if err := closeRows(rows); err != nil {
@@ -227,8 +242,14 @@ func readDocument(ctx context.Context, tx pgx.Tx, source Document) (Document, er
 			rows.Close()
 			return Document{}, errors.New("read back thoughts")
 		}
-		row.CreatedAt = createdAt.UTC().Format(timestampLayout)
-		row.UpdatedAt = updatedAt.UTC().Format(timestampLayout)
+		row.CreatedAt, err = formatReadbackTimestamp(createdAt)
+		if err == nil {
+			row.UpdatedAt, err = formatReadbackTimestamp(updatedAt)
+		}
+		if err != nil {
+			rows.Close()
+			return Document{}, errors.New("read back thoughts: timestamp precision")
+		}
 		document.Tables.Thoughts = append(document.Tables.Thoughts, row)
 	}
 	if err := closeRows(rows); err != nil {
@@ -249,10 +270,20 @@ func readDocument(ctx context.Context, tx pgx.Tx, source Document) (Document, er
 		}
 		row.StartsOn = startsOn.Format(time.DateOnly)
 		row.EndsOn = endsOn.Format(time.DateOnly)
-		row.CompletedAt = formatOptionalTimestamp(completedAt)
-		row.DroppedAt = formatOptionalTimestamp(droppedAt)
-		row.CreatedAt = createdAt.UTC().Format(timestampLayout)
-		row.UpdatedAt = updatedAt.UTC().Format(timestampLayout)
+		row.CompletedAt, err = formatOptionalReadbackTimestamp(completedAt)
+		if err == nil {
+			row.DroppedAt, err = formatOptionalReadbackTimestamp(droppedAt)
+		}
+		if err == nil {
+			row.CreatedAt, err = formatReadbackTimestamp(createdAt)
+		}
+		if err == nil {
+			row.UpdatedAt, err = formatReadbackTimestamp(updatedAt)
+		}
+		if err != nil {
+			rows.Close()
+			return Document{}, errors.New("read back wishlist_items: timestamp precision")
+		}
 		document.Tables.WishlistItems = append(document.Tables.WishlistItems, row)
 	}
 	if err := closeRows(rows); err != nil {
@@ -339,17 +370,17 @@ func reportMismatch(expected, actual Report) error {
 	for _, user := range expected.Users {
 		got, ok := actualUsers[user.UserID]
 		if !ok {
-			return fmt.Errorf("readback mismatch for user %d table users", user.UserID)
+			return errors.New("readback mismatch table users")
 		}
 		for _, table := range reportTableNames {
 			if got.Tables[table] != user.Tables[table] {
-				return fmt.Errorf("readback mismatch for user %d table %s", user.UserID, table)
+				return fmt.Errorf("readback mismatch table %s", table)
 			}
 		}
 		delete(actualUsers, user.UserID)
 	}
-	for userID := range actualUsers {
-		return fmt.Errorf("readback mismatch for user %d table users", userID)
+	for range actualUsers {
+		return errors.New("readback mismatch table users")
 	}
 	return errors.New("readback mismatch")
 }
@@ -362,12 +393,31 @@ func parseOptionalTimestamp(value *string) *time.Time {
 	return &parsed
 }
 
-func formatOptionalTimestamp(value *time.Time) *string {
-	if value == nil {
-		return nil
+func formatReadbackTimestamp(value time.Time) (string, error) {
+	if value.Nanosecond()%int(time.Millisecond) != 0 {
+		return "", errors.New("timestamp has sub-millisecond precision")
 	}
-	formatted := value.UTC().Format(timestampLayout)
-	return &formatted
+	return value.UTC().Format(timestampLayout), nil
+}
+
+func formatOptionalReadbackTimestamp(value *time.Time) (*string, error) {
+	if value == nil {
+		return nil, nil
+	}
+	formatted, err := formatReadbackTimestamp(*value)
+	return &formatted, err
+}
+
+type operatorError struct{ message string }
+
+func (err *operatorError) Error() string { return err.message }
+
+func OperatorDiagnostic(err error) string {
+	var safe *operatorError
+	if errors.As(err, &safe) {
+		return "import database: " + safe.message
+	}
+	return "import database"
 }
 
 func closeRows(rows pgx.Rows) error {
