@@ -54,7 +54,7 @@ npm test
 npm start
 ```
 
-`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Automated verification is the single Node test file plus a whitespace check:
+`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Automated verification is the Node test suites plus a whitespace check:
 
 ```powershell
 npm test
@@ -70,7 +70,18 @@ docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
 ```
 
-The live Clerk smoke test in `README.md` requires external credentials and must be run manually.
+Phase 4 adds the SQLite export and PostgreSQL import checks:
+
+```powershell
+node scripts/export-sqlite-migration.mjs data/journal.db data/daybook-migration.json
+go -C apps/api test ./...
+go -C apps/api build ./cmd/import-daybook
+npm --prefix apps/web run build
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
+docker run --rm -v "${PWD}/deploy:/etc/caddy:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+```
+
+The export command is an operator action against a stopped or copied database, not a routine test. PostgreSQL product and importer integration tests require separate disposable databases through `DAYBOOK_TEST_DATABASE_URL` and `DAYBOOK_MIGRATION_TEST_DATABASE_URL`. The full Phase 4 gate also requires the live two-user Clerk smoke test and two independently empty rehearsals from the same copied production-like SQLite source; exact commands and the result-record contract are in `README.md`. Missing Docker, Caddy, PostgreSQL, Clerk credentials, or an authorized source copy leaves those gates unpassed.
 
 ## Repository map
 
@@ -83,12 +94,14 @@ The live Clerk smoke test in `README.md` requires external credentials and must 
 | `public/app.js` | ClerkJS bootstrap, hash router, DOM rendering, API client, autosave, browser state | HTTP contracts and browser tests |
 | `public/styles.css` | Responsive layout, themes, visual states | generated DOM and shell markup |
 | `import-discord.js` | One-off Discord JSON import with backup | database ownership and journal-entry contracts |
-| `test/journal.test.js` | Unit, storage, HTTP, migration, browser-helper, and markup regression coverage | any changed observable behavior |
+| `scripts/export-sqlite-migration.mjs` | One-use schema-version-5 SQLite snapshot exporter for the PostgreSQL migration | `test/migration.test.js`; its version-1 JSON document is Task 2's input |
+| `test/journal.test.js`, `test/migration.test.js` | Unit, storage, HTTP, SQLite-export, browser-helper, and markup regression coverage | any changed observable behavior |
 | `.env.example` | Checked-in environment variable contract | `auth.js`, setup documentation |
 | `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
 | `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
 | `apps/api/` | Go health/config and complete product API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
+| `apps/api/cmd/import-daybook/` | One-use empty-target PostgreSQL importer for SQLite migration snapshots | `apps/api/internal/migration/`, the SQLite snapshot exporter, migration tests |
 | `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
@@ -247,6 +260,10 @@ Before restore, the whole SQLite database is copied to `data/journal-before-rest
 
 The PostgreSQL path accepts the same strict schema versions 1–4 and validates the complete document before opening a transaction. It does not create a filesystem snapshot: it locks the authenticated user row, replaces only that tenant in one transaction, remaps thought-type IDs, and relies on rollback for any validation, constraint, or commit failure. Concurrent restores for one user serialize on that lock, while other tenants remain untouched.
 
+`scripts/export-sqlite-migration.mjs` is the separate Phase 4 handoff from SQLite to PostgreSQL, not a user backup endpoint. Its migration-document format version is 1; the unrelated customer backup schema version remains 4. It reads only a schema-version-5 source, verifies SQLite integrity and foreign keys before and after making a temporary SQLite backup, then emits compact JSON with stable user/date/ID ordering. It refuses an existing output and publishes by hard link, so it never overwrites an export; temporary snapshots and partial files are cleaned up on failure. On POSIX, the partial file is created with mode `0600`, which the published hard link retains. Run it as `node scripts/export-sqlite-migration.mjs <source.db> <output.json>` and keep the private artifact under ignored `data/`.
+
+`go -C apps/api run ./cmd/import-daybook --input <snapshot.json>` consumes that document using `DATABASE_URL`. It requires exact case-sensitive JSON keys and well-formed UTF-8/UTF-16 escapes, validates before opening one transaction, requires a clean migration-version-5 database with all six target tables empty, and locks those tables in a fixed order. It preserves explicit IDs, ownership, nulls, content, dates, and millisecond timestamps; rejects finer readback precision before hashing; verifies canonical readback per-user/per-table counts and SHA-256 hashes plus tenant isolation; resets all four identity sequences; and commits once. It never deletes or overwrites target rows and has no force path. Failed row work rolls back, while PostgreSQL sequence changes are nontransactional; retrying the import against the still-empty destination resets sequences from the imported maxima. Successful output is indented JSON with elapsed milliseconds and the parity report; failures expose only package-certified stage/table diagnostics and never print the database URL, credentials, row content, or raw driver errors. Rollback is the unchanged SQLite database, not reverse synchronization.
+
 `import-discord.js` is a command-line migration tool:
 
 ```powershell
@@ -285,7 +302,7 @@ When changing a browser/API payload, update both sides together. Preserve keyboa
 
 ## Testing approach
 
-`test/journal.test.js` uses Node's built-in `node:test` and `assert` modules. It imports production functions directly, creates temporary SQLite databases and public directories, and starts injected HTTP servers on ephemeral ports. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+`test/journal.test.js` and `test/migration.test.js` use Node's built-in `node:test` and `assert` modules. They import production functions directly and create temporary SQLite databases and public directories; the journal suite also starts injected HTTP servers on ephemeral ports. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
 
 Tests cover:
 
@@ -294,11 +311,12 @@ Tests cover:
 - fresh schema and migrations from supported legacy states;
 - journal, dashboard, memories, thoughts, wishlist, settings, and search behavior;
 - backup validation, compatibility, atomic replacement, and per-user restore;
+- schema-version-5 SQLite snapshot export, integrity/foreign-key rejection, safe integer IDs, and non-overwriting publication;
 - Discord import rules;
 - autosave ordering, draft recovery, and identity changes;
 - route/UI landmarks, accessibility hooks, and responsive shell contracts.
 
-Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, all product validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, ASCII-folded thought-type creation, and wishlist update/delete races, tenant isolation, stable ordering and per-group search limits, literal search, derived dashboard and wishlist state, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, streak calculation, time-zone-bound memory pagination, strict backup compatibility, type-ID remapping, rollback, and serialized tenant restore. PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; the full migration gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
+Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, all product validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, ASCII-folded thought-type creation, and wishlist update/delete races, tenant isolation, stable ordering and per-group search limits, literal search, derived dashboard and wishlist state, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, streak calculation, time-zone-bound memory pagination, strict backup compatibility, type-ID remapping, rollback, serialized tenant restore, and exact empty-target snapshot import. Product PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; destructive snapshot-import cases use the separate `DAYBOOK_MIGRATION_TEST_DATABASE_URL` and roll back each test transaction. The full Phase 4 gate also builds the importer and Next.js, validates Compose/Caddy, runs both dedicated PostgreSQL suites and the two-user live Clerk browser smoke, and records two independent empty-target rehearsals with exact count/hash equality and elapsed times as described in `README.md`.
 
 Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
 
