@@ -2,6 +2,7 @@ package migration
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -15,7 +16,7 @@ func TestDecodeRejectsUnknownFieldsAndTrailingJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	tests := map[string]string{
-		"unknown field": strings.Replace(string(encoded), `"formatVersion":1`, `"formatVersion":1,"unknown":"private-value"`, 1),
+		"unknown field": strings.Replace(string(encoded), `"formatVersion":1`, `"formatVersion":1,"sensitive-key":"private-value"`, 1),
 		"trailing JSON": string(encoded) + `{}`,
 	}
 	for name, input := range tests {
@@ -24,8 +25,56 @@ func TestDecodeRejectsUnknownFieldsAndTrailingJSON(t *testing.T) {
 			if err == nil {
 				t.Fatal("expected decode error")
 			}
-			if strings.Contains(err.Error(), "private-value") {
+			if strings.Contains(err.Error(), "private-value") || strings.Contains(err.Error(), "sensitive-key") {
 				t.Fatalf("error leaks input value: %v", err)
+			}
+		})
+	}
+}
+
+func TestDecodeErrorsAreRedactionSafe(t *testing.T) {
+	encoded, err := json.Marshal(validDocument())
+	if err != nil {
+		t.Fatal(err)
+	}
+	overflow := "9223372036854775808"
+	tests := map[string]struct {
+		reader   interface{ Read([]byte) (int, error) }
+		sentinel string
+	}{
+		"numeric overflow": {reader: strings.NewReader(strings.Replace(string(encoded), `"id":2`, `"id":`+overflow, 1)), sentinel: overflow},
+		"reader error":     {reader: errorReader{}, sentinel: "reader-private-sentinel"},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Decode(test.reader)
+			if err == nil {
+				t.Fatal("expected decode error")
+			}
+			if strings.Contains(err.Error(), test.sentinel) {
+				t.Fatalf("error leaks input value: %v", err)
+			}
+		})
+	}
+}
+
+func TestDecodeRequiresCompleteUnambiguousShape(t *testing.T) {
+	encoded, err := json.Marshal(validDocument())
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := string(encoded)
+	tests := map[string]string{
+		"missing tables":         jsonWithoutTopLevelField(t, encoded, "tables"),
+		"missing content":        strings.Replace(input, `,"content":"Two"`, ``, 1),
+		"null content":           strings.Replace(input, `"content":"Two"`, `"content":null`, 1),
+		"omitted nullable field": strings.Replace(input, `,"birthDate":null`, ``, 1),
+		"duplicate member":       strings.Replace(input, `"formatVersion":1`, `"formatVersion":1,"formatVersion":1`, 1),
+	}
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := Decode(strings.NewReader(input)); err == nil {
+				t.Fatal("expected strict shape error")
 			}
 		})
 	}
@@ -172,3 +221,21 @@ func validDocument() Document {
 
 func int64Pointer(value int64) *int64    { return &value }
 func stringPointer(value string) *string { return &value }
+
+type errorReader struct{}
+
+func (errorReader) Read([]byte) (int, error) { return 0, errors.New("reader-private-sentinel") }
+
+func jsonWithoutTopLevelField(t *testing.T, encoded []byte, field string) string {
+	t.Helper()
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &object); err != nil {
+		t.Fatal(err)
+	}
+	delete(object, field)
+	result, err := json.Marshal(object)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(result)
+}

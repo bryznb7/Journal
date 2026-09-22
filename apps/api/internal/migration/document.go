@@ -1,6 +1,7 @@
 package migration
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -105,11 +106,22 @@ type Report struct {
 }
 
 func Decode(reader io.Reader) (Document, error) {
+	encoded, err := io.ReadAll(reader)
+	if err != nil {
+		return Document{}, errors.New("decode migration document: read input")
+	}
+	if err := rejectDuplicateMembers(encoded); err != nil {
+		return Document{}, errors.New("decode migration document: invalid JSON")
+	}
+	if !completeWireDocument(encoded) {
+		return Document{}, errors.New("decode migration document: invalid shape")
+	}
+
 	var document Document
-	decoder := json.NewDecoder(reader)
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&document); err != nil {
-		return Document{}, fmt.Errorf("decode migration document: %w", err)
+		return Document{}, errors.New("decode migration document: invalid shape")
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return Document{}, errors.New("migration document contains trailing JSON")
@@ -266,6 +278,75 @@ type digestBuilder struct {
 	count int
 }
 
+type wireDocument struct {
+	FormatVersion       *int        `json:"formatVersion"`
+	SQLiteSchemaVersion *int        `json:"sqliteSchemaVersion"`
+	ExportedAt          *string     `json:"exportedAt"`
+	Tables              *wireTables `json:"tables"`
+}
+
+type wireTables struct {
+	Users         *[]wireUser         `json:"users"`
+	AppSettings   *[]wireAppSettings  `json:"appSettings"`
+	DailyEntries  *[]wireDailyEntry   `json:"dailyEntries"`
+	ThoughtTypes  *[]wireThoughtType  `json:"thoughtTypes"`
+	Thoughts      *[]wireThought      `json:"thoughts"`
+	WishlistItems *[]wireWishlistItem `json:"wishlistItems"`
+}
+
+type wireUser struct {
+	ID          *int64  `json:"id"`
+	ClerkUserID *string `json:"clerkUserId"`
+	CreatedAt   *string `json:"createdAt"`
+}
+
+type wireAppSettings struct {
+	UserID         *int64          `json:"userId"`
+	AppearanceMode *string         `json:"appearanceMode"`
+	AccentColor    *string         `json:"accentColor"`
+	BirthDate      json.RawMessage `json:"birthDate"`
+}
+
+type wireDailyEntry struct {
+	UserID    *int64  `json:"userId"`
+	Date      *string `json:"date"`
+	Content   *string `json:"content"`
+	CreatedAt *string `json:"createdAt"`
+	UpdatedAt *string `json:"updatedAt"`
+}
+
+type wireThoughtType struct {
+	ID     *int64  `json:"id"`
+	UserID *int64  `json:"userId"`
+	Name   *string `json:"name"`
+}
+
+type wireThought struct {
+	ID        *int64          `json:"id"`
+	UserID    *int64          `json:"userId"`
+	TypeID    json.RawMessage `json:"typeId"`
+	Title     json.RawMessage `json:"title"`
+	Content   *string         `json:"content"`
+	CreatedAt *string         `json:"createdAt"`
+	UpdatedAt *string         `json:"updatedAt"`
+}
+
+type wireWishlistItem struct {
+	ID          *int64          `json:"id"`
+	UserID      *int64          `json:"userId"`
+	Title       *string         `json:"title"`
+	Notes       *string         `json:"notes"`
+	Timeframe   *string         `json:"timeframe"`
+	StartsOn    *string         `json:"startsOn"`
+	EndsOn      *string         `json:"endsOn"`
+	CompletedAt json.RawMessage `json:"completedAt"`
+	Category    *string         `json:"category"`
+	Progress    *int32          `json:"progress"`
+	DroppedAt   json.RawMessage `json:"droppedAt"`
+	CreatedAt   *string         `json:"createdAt"`
+	UpdatedAt   *string         `json:"updatedAt"`
+}
+
 func (builder *digestBuilder) write(row any) error {
 	encoded, err := json.Marshal(row)
 	if err != nil {
@@ -275,6 +356,124 @@ func (builder *digestBuilder) write(row any) error {
 	builder.hash.Write([]byte{'\n'})
 	builder.count++
 	return nil
+}
+
+func rejectDuplicateMembers(encoded []byte) error {
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	if err := readUniqueJSONValue(decoder); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return errors.New("invalid trailing JSON")
+	}
+	return nil
+}
+
+func readUniqueJSONValue(decoder *json.Decoder) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return err
+	}
+	delimiter, ok := token.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch delimiter {
+	case '{':
+		seen := map[string]bool{}
+		for decoder.More() {
+			keyToken, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			key, ok := keyToken.(string)
+			if !ok || seen[key] {
+				return errors.New("duplicate JSON member")
+			}
+			seen[key] = true
+			if err := readUniqueJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+		closing, err := decoder.Token()
+		if err != nil || closing != json.Delim('}') {
+			return errors.New("invalid JSON object")
+		}
+	case '[':
+		for decoder.More() {
+			if err := readUniqueJSONValue(decoder); err != nil {
+				return err
+			}
+		}
+		closing, err := decoder.Token()
+		if err != nil || closing != json.Delim(']') {
+			return errors.New("invalid JSON array")
+		}
+	default:
+		return errors.New("invalid JSON delimiter")
+	}
+	return nil
+}
+
+func completeWireDocument(encoded []byte) bool {
+	var document wireDocument
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&document) != nil || document.FormatVersion == nil || document.SQLiteSchemaVersion == nil || document.ExportedAt == nil || document.Tables == nil {
+		return false
+	}
+	tables := document.Tables
+	if tables.Users == nil || tables.AppSettings == nil || tables.DailyEntries == nil || tables.ThoughtTypes == nil || tables.Thoughts == nil || tables.WishlistItems == nil {
+		return false
+	}
+	for _, row := range *tables.Users {
+		if row.ID == nil || row.ClerkUserID == nil || row.CreatedAt == nil {
+			return false
+		}
+	}
+	for _, row := range *tables.AppSettings {
+		if row.UserID == nil || row.AppearanceMode == nil || row.AccentColor == nil || !nullableString(row.BirthDate) {
+			return false
+		}
+	}
+	for _, row := range *tables.DailyEntries {
+		if row.UserID == nil || row.Date == nil || row.Content == nil || row.CreatedAt == nil || row.UpdatedAt == nil {
+			return false
+		}
+	}
+	for _, row := range *tables.ThoughtTypes {
+		if row.ID == nil || row.UserID == nil || row.Name == nil {
+			return false
+		}
+	}
+	for _, row := range *tables.Thoughts {
+		if row.ID == nil || row.UserID == nil || !nullableInt64(row.TypeID) || !nullableString(row.Title) || row.Content == nil || row.CreatedAt == nil || row.UpdatedAt == nil {
+			return false
+		}
+	}
+	for _, row := range *tables.WishlistItems {
+		if row.ID == nil || row.UserID == nil || row.Title == nil || row.Notes == nil || row.Timeframe == nil || row.StartsOn == nil || row.EndsOn == nil || !nullableString(row.CompletedAt) || row.Category == nil || row.Progress == nil || !nullableString(row.DroppedAt) || row.CreatedAt == nil || row.UpdatedAt == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func nullableString(raw json.RawMessage) bool {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return true
+	}
+	var value string
+	return len(raw) > 0 && json.Unmarshal(raw, &value) == nil
+}
+
+func nullableInt64(raw json.RawMessage) bool {
+	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return true
+	}
+	var value int64
+	return len(raw) > 0 && json.Unmarshal(raw, &value) == nil
 }
 
 func identifier(value int64) bool { return value > 0 && value <= maxSafeID }
