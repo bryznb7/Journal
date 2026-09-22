@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Next.js readiness page at `/`, the unchanged legacy browser at `/legacy/` for acceptance only, and Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell and account page, keeps the unchanged legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
 
 The application is deliberately simple:
 
@@ -46,6 +46,8 @@ The migration-stack acceptance path is separate:
   -> PostgreSQL users + app_settings + daily_entries + thought_types + thoughts + wishlist_items
 ```
 
+The Next.js migration path now begins at `/`, maps supported legacy hashes to path routes, and currently implements `/account` inside the shared authenticated shell. Product pages beyond Account are added in later migration tasks. Clerk supplies client identity and account UI; same-origin `/api/*` authorization remains entirely in Go.
+
 ## Start and verify
 
 ```powershell
@@ -54,7 +56,7 @@ npm test
 npm start
 ```
 
-`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Automated verification is the Node test suites plus a whitespace check:
+`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Root `npm test` runs the legacy JavaScript suites under `test/`; the Next.js TypeScript tests use the separate web command below. Automated verification includes both suites plus a whitespace check:
 
 ```powershell
 npm test
@@ -65,6 +67,7 @@ The isolated migration stack requires Go 1.27.1 and Docker Desktop:
 
 ```powershell
 go -C apps/api test ./...
+npm --prefix apps/web test
 npm --prefix apps/web run build
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
@@ -102,7 +105,7 @@ The export command is an operator action against a stopped or copied database, n
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
 | `apps/api/` | Go health/config and complete product API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/api/cmd/import-daybook/` | One-use empty-target PostgreSQL importer for SQLite migration snapshots | `apps/api/internal/migration/`, the SQLite snapshot exporter, migration tests |
-| `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
+| `apps/web/` | Clerk-authenticated Next.js shell, strict legacy-hash redirect, identity-safe API client, theme bootstrap, and Account page | `deploy/`, Go API contracts, migration plan |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
@@ -134,7 +137,7 @@ Required variables:
 
 Web URLs must use HTTPS. Only `DAYBOOK_ORIGIN` may use HTTP, and only for loopback hosts. Configuration values are trimmed and trailing root slashes are normalized. Never expose the secret key through the public config route.
 
-The migration stack reads the five Clerk values plus `DAYBOOK_ORIGIN` from an ignored `deploy/.env`; `deploy/.env.example` contains placeholders only. Local Clerk allowed origins and redirects must use exactly `http://127.0.0.1:4318`. Compose passes the secret only to the Go API, while Caddy receives only the frontend and sign-in URLs needed for the legacy shell CSP.
+The migration stack reads the five Clerk values plus `DAYBOOK_ORIGIN` from an ignored `deploy/.env`; `deploy/.env.example` contains placeholders only. Local Clerk allowed origins and redirects must use exactly `http://127.0.0.1:4318`. Compose passes the publishable key and public sign-in/profile URLs to Next.js, passes the secret only to the Go API, and gives Caddy only the frontend and sign-in URLs needed for the legacy shell CSP.
 
 ## Authentication and security invariants
 
@@ -250,7 +253,7 @@ All JSON writes require `Content-Type: application/json` and a JSON object body.
 
 Expected client errors map to `400`, missing owned resources to `404`, duplicate thought types to `409`, and oversized bodies to `413`. Unknown API paths return JSON `404`; unknown or non-GET static paths also return `404`.
 
-In the migration stack, `GET /api/health`, `GET /auth/config.js`, and every authenticated product route in the table are implemented. Authentication runs before the protected mux returns JSON `404` for unknown `/api/*` paths; authenticated `HEAD` requests also return JSON `404` without invoking storage. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps `/` on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
+In the migration stack, `GET /api/health`, `GET /auth/config.js`, and every authenticated product route in the table are implemented. Authentication runs before the protected mux returns JSON `404` for unknown `/api/*` paths; authenticated `HEAD` requests also return JSON `404` without invoking storage. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps path routes on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
 
 ## Backup, restore, and import safety
 
@@ -273,6 +276,10 @@ node --env-file-if-exists=.env import-discord.js path\to\messages.json
 It requires `DAYBOOK_LEGACY_CLERK_USER_ID`, backs up an existing database to a timestamped file, converts Discord UTC timestamps to `Asia/Taipei` dates, orders messages by timestamp then ID, joins same-day messages with blank lines, and skips an entire date when that user already has nonblank content.
 
 ## Browser architecture
+
+The Next.js shell uses Clerk only for client identity, redirects signed-out visitors to the configured hosted sign-in URL, and leaves API authorization in Go. It fetches `/api/settings` after authentication, validates and caches appearance values, applies theme/accent attributes, and rolls back failed optimistic theme changes. Its API client binds every response to the Clerk user ID that started the request, and an identity change clears the rendered child route and reloads. The shared shell provides six primary links, the mobile navigation lifecycle, account menu, current date, skip link, main landmark, and polite status region. `/account` renders safe React text from Clerk and links to the hosted profile page. `/` maps only supported legacy hashes, otherwise temporarily redirects to `/dashboard`.
+
+The legacy browser remains the behavior and visual reference:
 
 `public/index.html` owns the persistent accessible shell. `public/app.js` renders route contents with DOM APIs and text nodes; user content is not injected as HTML.
 
@@ -302,7 +309,7 @@ When changing a browser/API payload, update both sides together. Preserve keyboa
 
 ## Testing approach
 
-`test/journal.test.js` and `test/migration.test.js` use Node's built-in `node:test` and `assert` modules. They import production functions directly and create temporary SQLite databases and public directories; the journal suite also starts injected HTTP servers on ephemeral ports. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility and identity-safe API responses. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
 
 Tests cover:
 
