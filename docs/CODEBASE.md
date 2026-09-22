@@ -54,7 +54,7 @@ npm test
 npm start
 ```
 
-`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Automated verification is the single Node test file plus a whitespace check:
+`npm start` loads `.env` when present, listens on `127.0.0.1:4317`, and opens the site in the default Windows browser. Automated verification is the Node test suites plus a whitespace check:
 
 ```powershell
 npm test
@@ -83,7 +83,8 @@ The live Clerk smoke test in `README.md` requires external credentials and must 
 | `public/app.js` | ClerkJS bootstrap, hash router, DOM rendering, API client, autosave, browser state | HTTP contracts and browser tests |
 | `public/styles.css` | Responsive layout, themes, visual states | generated DOM and shell markup |
 | `import-discord.js` | One-off Discord JSON import with backup | database ownership and journal-entry contracts |
-| `test/journal.test.js` | Unit, storage, HTTP, migration, browser-helper, and markup regression coverage | any changed observable behavior |
+| `scripts/export-sqlite-migration.mjs` | One-use schema-version-5 SQLite snapshot exporter for the PostgreSQL migration | `test/migration.test.js`; its version-1 JSON document is Task 2's input |
+| `test/journal.test.js`, `test/migration.test.js` | Unit, storage, HTTP, SQLite-export, browser-helper, and markup regression coverage | any changed observable behavior |
 | `.env.example` | Checked-in environment variable contract | `auth.js`, setup documentation |
 | `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
 | `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
@@ -247,6 +248,8 @@ Before restore, the whole SQLite database is copied to `data/journal-before-rest
 
 The PostgreSQL path accepts the same strict schema versions 1–4 and validates the complete document before opening a transaction. It does not create a filesystem snapshot: it locks the authenticated user row, replaces only that tenant in one transaction, remaps thought-type IDs, and relies on rollback for any validation, constraint, or commit failure. Concurrent restores for one user serialize on that lock, while other tenants remain untouched.
 
+`scripts/export-sqlite-migration.mjs` is the separate Phase 4 handoff from SQLite to PostgreSQL, not a user backup endpoint. It reads only a schema-version-5 source, verifies SQLite integrity and foreign keys before and after making a temporary SQLite backup, then emits a compact, version-1 JSON document with stable user/date/ID ordering. It refuses an existing output and publishes by hard link, so it never overwrites an export; temporary snapshots and partial files are cleaned up on failure. Run it as `node scripts/export-sqlite-migration.mjs <source.db> <output.json>`.
+
 `import-discord.js` is a command-line migration tool:
 
 ```powershell
@@ -285,7 +288,7 @@ When changing a browser/API payload, update both sides together. Preserve keyboa
 
 ## Testing approach
 
-`test/journal.test.js` uses Node's built-in `node:test` and `assert` modules. It imports production functions directly, creates temporary SQLite databases and public directories, and starts injected HTTP servers on ephemeral ports. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+`test/journal.test.js` and `test/migration.test.js` use Node's built-in `node:test` and `assert` modules. They import production functions directly and create temporary SQLite databases and public directories; the journal suite also starts injected HTTP servers on ephemeral ports. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
 
 Tests cover:
 
@@ -294,6 +297,7 @@ Tests cover:
 - fresh schema and migrations from supported legacy states;
 - journal, dashboard, memories, thoughts, wishlist, settings, and search behavior;
 - backup validation, compatibility, atomic replacement, and per-user restore;
+- schema-version-5 SQLite snapshot export, integrity/foreign-key rejection, safe integer IDs, and non-overwriting publication;
 - Discord import rules;
 - autosave ordering, draft recovery, and identity changes;
 - route/UI landmarks, accessibility hooks, and responsive shell contracts.
