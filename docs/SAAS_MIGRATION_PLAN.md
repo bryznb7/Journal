@@ -363,19 +363,18 @@ Gate: the full legacy browser test suite can target the Go API with only harness
 
 ### Phase 4 — Rehearsable SQLite-to-PostgreSQL migration
 
-Build a one-use, rerunnable migration pipeline:
+The implemented one-use pipeline has two explicit stages:
 
-1. stop writes or copy a consistent SQLite snapshot;
-2. export all users and owned rows with the already-installed `better-sqlite3` dependency;
-3. import into PostgreSQL in a transaction while preserving IDs and timestamps;
-4. reset generated sequences above imported IDs;
-5. compare per-table/per-user counts and deterministic content hashes;
-6. run tenant-isolation and representative read checks;
-7. discard the rehearsal database and repeat until the process is predictable.
+1. `node scripts/export-sqlite-migration.mjs <source.db> <output.json>` reads a stopped or copied schema-version-5 SQLite database, verifies integrity and foreign keys around a consistent temporary backup, and atomically publishes a stable-order version-1 migration document without overwriting an existing artifact;
+2. `go -C apps/api run ./cmd/import-daybook --input <snapshot.json>` strictly validates that document, requires a clean migration-version-5 PostgreSQL database with all six target tables empty, locks those tables in a fixed order, and imports everything in one transaction.
+
+The importer preserves IDs, ownership, nulls, content, calendar dates, and timestamps; checks canonical readback per-user/per-table counts and SHA-256 hashes plus tenant isolation; resets identity sequences above imported IDs; and commits once. Failed row work rolls back. Sequence changes are nontransactional, so each retry resets them from imported maxima before committing. The migration artifact is distinct from the customer backup contract: it uses format version 1 while customer backups remain schema version 4.
+
+The operator runbook in `README.md` keeps the private artifact under ignored `data/`, uses two independently empty disposable Compose projects, records elapsed time and exact report equality, and discards rehearsal PostgreSQL while retaining the unchanged SQLite database as rollback. No live database is used without explicit authorization.
 
 Do not dual-write SQLite and PostgreSQL. The synchronization and failure modes cost more than a short maintenance cutover for the current application size.
 
-Gate: at least two clean rehearsals from a copied production-like database, with a documented elapsed time and rollback procedure.
+Gate: Node tests, Go tests and importer build, Next.js build, Compose/Caddy validation, dedicated PostgreSQL integration/import tests, the two-user live Clerk smoke, and at least two clean rehearsals from one copied production-like database with matching reports, documented elapsed times, and the rollback procedure. Missing Docker/PostgreSQL/Clerk access or a production-like source leaves the corresponding gate unpassed; it does not create rehearsal evidence.
 
 ### Phase 5 — Next.js shell and feature pages
 

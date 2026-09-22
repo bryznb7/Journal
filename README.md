@@ -98,3 +98,80 @@ Before review, use two Clerk development users at <http://127.0.0.1:4318/legacy/
 8. Signed-out product API requests return `401`.
 
 Inspect any Clerk handshake for loops or dropped cookies/headers. Clerk's Go SDK validates the session token but does not expose the Node adapter's handshake response headers; do not recreate Clerk's private handshake protocol. If the live flow fails, keep production routing on Node and open a focused compatibility follow-up.
+
+## Migration Phase 4 operator runbook
+
+Phase 4 copies the complete schema-version-5 SQLite database into a separately migrated, empty PostgreSQL database. It does not dual-write, merge, overwrite existing PostgreSQL rows, or reverse-synchronize changes. Stop writes before exporting, or export from a copied production-like SQLite database whose contents will not change during the rehearsal.
+
+Keep every migration artifact under the ignored `data/` directory. The JSON artifact contains all private journal content and Clerk user IDs; protect it like the source database and delete it through the normal secure operator process after the migration and rollback window. Neither command prints row content, credentials, or a database URL. The exporter prints only the output path and table counts, while the importer prints elapsed milliseconds plus per-user/per-table counts and SHA-256 hashes. Never commit a database, migration JSON, `.env`, or command output containing real identifiers.
+
+The exporter refuses a source that is not SQLite schema version 5, fails integrity or foreign-key checks, or would overwrite an existing output. The importer validates the complete version-1 artifact before opening one transaction, then requires a clean migration-version-5 target with all six application tables empty. It locks the tables in a fixed order, preserves IDs, ownership, nulls, content, dates, and timestamps, verifies canonical readback counts and hashes plus tenant isolation, resets identity sequences, and commits once. A failed row import rolls back all rows. PostgreSQL sequence changes are nontransactional, but retrying against the still-empty target resets every sequence from the imported maxima. There is no force or merge mode.
+
+Rollback means retaining and restarting the unchanged SQLite database with the Node application. It is not reverse synchronization from PostgreSQL. Do not accept PostgreSQL writes if the run may still be rolled back without an explicit plan to export those writes.
+
+### Normal migration commands
+
+With writes stopped and the destination migrated but still empty:
+
+```powershell
+node scripts/export-sqlite-migration.mjs data/journal.db data/daybook-migration.json
+$env:DATABASE_URL='postgres://daybook:daybook-local@127.0.0.1:5432/daybook?sslmode=disable'
+go -C apps/api run ./cmd/import-daybook --input ../../data/daybook-migration.json
+```
+
+The example URL is local-only. Supply the real destination URL through the environment; do not put it in Git or shell history. If `data/daybook-migration.json` already exists, choose a new ignored filename or remove it only after verifying it is no longer needed.
+
+### Disposable rehearsals
+
+Export once from the authorized copied production-like SQLite database, then import the same artifact into two independently fresh projects. Rehearsal 1:
+
+```powershell
+docker compose -p daybook-phase4-rehearsal-1 --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker run --rm --network daybook-phase4-rehearsal-1_default -v "${PWD}:/src" -w /src/apps/api -e DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go run ./cmd/import-daybook --input /src/data/daybook-migration.json
+```
+
+Before cleanup, verify the project name is exactly `daybook-phase4-rehearsal-1`, save the import output and exit status in the protected operator record, then run only:
+
+```powershell
+docker compose -p daybook-phase4-rehearsal-1 --env-file deploy/.env.example -f deploy/compose.yaml down -v
+```
+
+Rehearsal 2 must start from a separate empty database:
+
+```powershell
+docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker run --rm --network daybook-phase4-rehearsal-2_default -v "${PWD}:/src" -w /src/apps/api -e DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go run ./cmd/import-daybook --input /src/data/daybook-migration.json
+```
+
+Before cleanup, verify the project name is exactly `daybook-phase4-rehearsal-2`, save the import output and exit status in the protected operator record, then run only:
+
+```powershell
+docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml down -v
+```
+
+Never use the live `daybook-migration` Compose project for rehearsal cleanup. For each rehearsal, record start/end time or reported `elapsedMilliseconds`, exit status, exact equality of every displayed count and hash, confirmation that the target was independently empty, and the rollback action: discard rehearsal PostgreSQL and retain SQLite. Both records are pending until Docker, PostgreSQL, and an authorized production-like SQLite copy are available; no rehearsal result is claimed by this repository change.
+
+### Phase 4 verification gate
+
+Run the locally available static checks:
+
+```powershell
+npm test
+go -C apps/api test ./...
+go -C apps/api build ./cmd/import-daybook
+npm --prefix apps/web run build
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
+docker run --rm -v "${PWD}/deploy:/etc/caddy:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+git diff --check
+```
+
+Then run the PostgreSQL suites only against dedicated disposable databases:
+
+```powershell
+docker compose -p daybook-phase4-test --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker run --rm --network daybook-phase4-test_default -v "${PWD}/apps/api:/src" -w /src -e DAYBOOK_TEST_DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go test ./...
+docker compose -p daybook-phase4-import-test --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker run --rm --network daybook-phase4-import-test_default -v "${PWD}/apps/api:/src" -w /src -e DAYBOOK_MIGRATION_TEST_DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go test ./internal/migration -run TestImport -v
+```
+
+Phase 4 is not complete until all static and PostgreSQL checks pass, the Phase 3 two-user live Clerk smoke test passes, and two clean rehearsals from one authorized copied production-like SQLite source produce exactly equal count/hash reports with recorded timings. An unavailable executable, credential, service, or source copy is an unpassed operator gate, not a passing result and not a code failure.

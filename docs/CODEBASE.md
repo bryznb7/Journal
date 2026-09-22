@@ -70,7 +70,18 @@ docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
 ```
 
-The live Clerk smoke test in `README.md` requires external credentials and must be run manually.
+Phase 4 adds the SQLite export and PostgreSQL import checks:
+
+```powershell
+node scripts/export-sqlite-migration.mjs data/journal.db data/daybook-migration.json
+go -C apps/api test ./...
+go -C apps/api build ./cmd/import-daybook
+npm --prefix apps/web run build
+docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
+docker run --rm -v "${PWD}/deploy:/etc/caddy:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+```
+
+The export command is an operator action against a stopped or copied database, not a routine test. PostgreSQL product and importer integration tests require separate disposable databases through `DAYBOOK_TEST_DATABASE_URL` and `DAYBOOK_MIGRATION_TEST_DATABASE_URL`. The full Phase 4 gate also requires the live two-user Clerk smoke test and two independently empty rehearsals from the same copied production-like SQLite source; exact commands and the result-record contract are in `README.md`. Missing Docker, Caddy, PostgreSQL, Clerk credentials, or an authorized source copy leaves those gates unpassed.
 
 ## Repository map
 
@@ -249,9 +260,9 @@ Before restore, the whole SQLite database is copied to `data/journal-before-rest
 
 The PostgreSQL path accepts the same strict schema versions 1–4 and validates the complete document before opening a transaction. It does not create a filesystem snapshot: it locks the authenticated user row, replaces only that tenant in one transaction, remaps thought-type IDs, and relies on rollback for any validation, constraint, or commit failure. Concurrent restores for one user serialize on that lock, while other tenants remain untouched.
 
-`scripts/export-sqlite-migration.mjs` is the separate Phase 4 handoff from SQLite to PostgreSQL, not a user backup endpoint. It reads only a schema-version-5 source, verifies SQLite integrity and foreign keys before and after making a temporary SQLite backup, then emits a compact, version-1 JSON document with stable user/date/ID ordering. It refuses an existing output and publishes by hard link, so it never overwrites an export; temporary snapshots and partial files are cleaned up on failure. Run it as `node scripts/export-sqlite-migration.mjs <source.db> <output.json>`.
+`scripts/export-sqlite-migration.mjs` is the separate Phase 4 handoff from SQLite to PostgreSQL, not a user backup endpoint. Its migration-document format version is 1; the unrelated customer backup schema version remains 4. It reads only a schema-version-5 source, verifies SQLite integrity and foreign keys before and after making a temporary SQLite backup, then emits compact JSON with stable user/date/ID ordering. It refuses an existing output and publishes by hard link, so it never overwrites an export; temporary snapshots and partial files are cleaned up on failure. Run it as `node scripts/export-sqlite-migration.mjs <source.db> <output.json>` and keep the private artifact under ignored `data/`.
 
-`go -C apps/api run ./cmd/import-daybook --input <snapshot.json>` consumes that document using `DATABASE_URL`. It validates before opening one transaction, requires a clean migration-version-5 database with all six target tables empty, locks those tables in a fixed order, preserves explicit IDs and original values, verifies canonical readback digests and tenant isolation, resets identity sequences, and commits once. It never deletes or overwrites target rows. PostgreSQL sequence changes are nontransactional; retrying the same import resets them from the imported maxima. Successful output is indented JSON with elapsed milliseconds and per-user/table parity digests; failures report only a redacted stage.
+`go -C apps/api run ./cmd/import-daybook --input <snapshot.json>` consumes that document using `DATABASE_URL`. It validates before opening one transaction, requires a clean migration-version-5 database with all six target tables empty, and locks those tables in a fixed order. It preserves explicit IDs, ownership, nulls, content, dates, and timestamps; verifies canonical readback per-user/per-table counts and SHA-256 hashes plus tenant isolation; resets all four identity sequences; and commits once. It never deletes or overwrites target rows and has no force path. Failed row work rolls back, while PostgreSQL sequence changes are nontransactional; retrying the import against the still-empty destination resets sequences from the imported maxima. Successful output is indented JSON with elapsed milliseconds and the parity report; failures report only a redacted stage and never print the database URL or row content. Rollback is the unchanged SQLite database, not reverse synchronization.
 
 `import-discord.js` is a command-line migration tool:
 
@@ -305,7 +316,7 @@ Tests cover:
 - autosave ordering, draft recovery, and identity changes;
 - route/UI landmarks, accessibility hooks, and responsive shell contracts.
 
-Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, all product validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, ASCII-folded thought-type creation, and wishlist update/delete races, tenant isolation, stable ordering and per-group search limits, literal search, derived dashboard and wishlist state, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, streak calculation, time-zone-bound memory pagination, strict backup compatibility, type-ID remapping, rollback, serialized tenant restore, and exact empty-target snapshot import. Product PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; destructive snapshot-import cases use the separate `DAYBOOK_MIGRATION_TEST_DATABASE_URL` and roll back each test transaction. The full migration gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
+Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, all product validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, ASCII-folded thought-type creation, and wishlist update/delete races, tenant isolation, stable ordering and per-group search limits, literal search, derived dashboard and wishlist state, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, streak calculation, time-zone-bound memory pagination, strict backup compatibility, type-ID remapping, rollback, serialized tenant restore, and exact empty-target snapshot import. Product PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; destructive snapshot-import cases use the separate `DAYBOOK_MIGRATION_TEST_DATABASE_URL` and roll back each test transaction. The full Phase 4 gate also builds the importer and Next.js, validates Compose/Caddy, runs both dedicated PostgreSQL suites and the two-user live Clerk browser smoke, and records two independent empty-target rehearsals with exact count/hash equality and elapsed times as described in `README.md`.
 
 Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
 
