@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"daybook/api/internal/auth"
 	"daybook/api/internal/postgres"
@@ -18,13 +19,23 @@ type settingsStore interface {
 	UpdateSettings(context.Context, int64, postgres.SettingsUpdate) (postgres.Settings, error)
 }
 
+type store interface {
+	settingsStore
+	journalStore
+	thoughtStore
+	wishlistStore
+	readModelStore
+	backupStore
+}
+
 type Options struct {
-	Store          settingsStore
+	Store          store
 	Authenticate   func(http.Handler) http.Handler
 	PublishableKey string
 	FrontendAPIURL string
 	SignInURL      string
 	UserProfileURL string
+	Now            func() time.Time
 	Today          func() string
 	Logger         *slog.Logger
 }
@@ -70,9 +81,19 @@ func New(options Options) http.Handler {
 		}
 		writeJSON(response, http.StatusOK, value)
 	})
-	protected.Handle("HEAD /api/settings", notFound)
+	registerJournalRoutes(protected, options)
+	registerThoughtRoutes(protected, options)
+	registerWishlistRoutes(protected, options)
+	registerReadModelRoutes(protected, options)
+	registerBackupRoutes(protected, options)
 	protected.Handle("/", notFound)
-	authenticated := options.Authenticate(protected)
+	authenticated := options.Authenticate(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodHead {
+			notFound.ServeHTTP(response, request)
+			return
+		}
+		protected.ServeHTTP(response, request)
+	}))
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /api/health", func(response http.ResponseWriter, _ *http.Request) {
@@ -97,6 +118,6 @@ func New(options Options) http.Handler {
 }
 
 func writeStorageError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
-	logger.ErrorContext(request.Context(), "settings storage", "error", err)
+	logger.ErrorContext(request.Context(), "storage", "error", err)
 	writeError(response, apiError{Status: http.StatusInternalServerError, Code: "storage_error", Message: "Unable to access local journal storage."})
 }

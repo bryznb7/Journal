@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Next.js readiness page at `/`, the unchanged legacy browser at `/legacy/` for acceptance only, and Go-owned health, Clerk browser configuration, authentication, and PostgreSQL-backed settings routes. All non-settings product behavior remains in the Node/SQLite application described below and intentionally returns `404` from the migration stack until Phase 3.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Next.js readiness page at `/`, the unchanged legacy browser at `/legacy/` for acceptance only, and Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
 
 The application is deliberately simple:
 
@@ -35,15 +35,15 @@ browser hash route
   -> data/journal.db
 ```
 
-The Phase 2 acceptance path is separate:
+The migration-stack acceptance path is separate:
 
 ```text
-/legacy/#/settings
+/legacy/#/settings, /legacy/#/journal, /legacy/#/thoughts, /legacy/#/wishlist, /legacy/#/dashboard, or /legacy/#/memories
   -> unchanged public/app.js
   -> Caddy /auth/config.js and /api/*
   -> Go Clerk token/origin middleware
   -> tenant-scoped pgx/sqlc store
-  -> PostgreSQL users + app_settings
+  -> PostgreSQL users + app_settings + daily_entries + thought_types + thoughts + wishlist_items
 ```
 
 ## Start and verify
@@ -88,13 +88,13 @@ The live Clerk smoke test in `README.md` requires external credentials and must 
 | `README.md` | Human setup, production Clerk guidance, manual smoke test | auth/deployment behavior |
 | `docs/CODEBASE.md` | Current agent context | every change that alters a fact documented here |
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
-| `apps/api/` | Go health/config/settings API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
+| `apps/api/` | Go health/config and complete product API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/web/` | Next.js migration shell; no current product pages yet | `deploy/`, migration plan |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
 
-The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration stack uses Next.js and pgx/sqlc. Only settings are migrated product behavior; the legacy Node application remains authoritative for every other product route.
+The legacy application has no framework layer, controller layer, ORM, bundler, or client-side state library. The separate migration stack uses Next.js and pgx/sqlc. Every existing product route is implemented in the migration stack; the legacy Node application remains the rollback/reference implementation.
 
 ## Startup and configuration
 
@@ -136,7 +136,7 @@ The migration stack reads the five Clerk values plus `DAYBOOK_ORIGIN` from an ig
 - Responses receive `X-Content-Type-Options`, `Referrer-Policy`, and `X-Frame-Options`. The app shell additionally receives a Clerk-aware Content Security Policy.
 - Unexpected storage errors are logged server-side and returned as the generic `storage_error` response.
 
-On the Phase 2 Go path, Clerk's official Go SDK verifies a bearer token first and the `__session` cookie second against Clerk JWKS. Daybook additionally requires the token's `azp` to equal `DAYBOOK_ORIGIN`, rejects mutation origins before resolving a user, and stores only the resolved internal integer ID in request context. The SDK does not expose the Node adapter's `authenticateRequest()` handshake response headers; a real-browser Clerk smoke test is therefore a merge gate. Do not reimplement Clerk's private handshake protocol.
+On the Go migration path, Clerk's official Go SDK verifies a bearer token first and the `__session` cookie second against Clerk JWKS. Daybook additionally requires the token's `azp` to equal `DAYBOOK_ORIGIN`, rejects mutation origins before resolving a user, and stores only the resolved internal integer ID in request context. The SDK does not expose the Node adapter's `authenticateRequest()` handshake response headers; a real-browser Clerk smoke test is therefore a merge gate. Do not reimplement Clerk's private handshake protocol.
 
 The browser loads ClerkJS from the configured Clerk frontend URL. Sign-in redirects preserve the current hash route in `sessionStorage`. A Clerk identity change invalidates the current app state, cancels autosave, clears the main view, and reloads. API calls verify that the identity is still current both before and after `fetch` so an old user's asynchronous callback cannot update a new user's session.
 
@@ -166,7 +166,7 @@ Migration behavior:
 - Version 4 adds `thoughts_user_created` and becomes version 5.
 - Versions newer than 5 are rejected.
 
-The Phase 2 PostgreSQL schema is separate. `users` maps unique Clerk user IDs to internal `bigint` IDs, and `app_settings` has one row per user with the same appearance, accent, and optional birth-date constraints. First authentication uses one SQL statement to upsert the user and insert the default settings row safely under concurrent requests. Reads and updates use the internal user ID; an omitted birth date is preserved atomically, while explicit JSON `null` clears it.
+The PostgreSQL schema is separate. `users` maps unique Clerk user IDs to internal `bigint` IDs, `app_settings` has one row per user with the same appearance, accent, and optional birth-date constraints, and `daily_entries` has one row per user and date. `thought_types` and `thoughts` use bigint identities plus tenant-owned composite references; deleting a type sets only its owned thoughts' `type_id` to null. Type uniqueness and ordering fold ASCII `A`–`Z` only, preserving distinct non-ASCII names such as `É` and `é`. `wishlist_items` uses tenant-owned bigint identities and database constraints for custom inclusive date ranges, progress, and mutually exclusive completion/drop timestamps. First authentication uses one SQL statement to upsert the user and insert the default settings row safely under concurrent requests. Settings reads and updates use the internal user ID; an omitted birth date is preserved atomically, while explicit JSON `null` clears it. Journal saves use an atomic upsert that preserves `created_at`; status, month activity, streak, dashboard, search, and memories queries ignore empty and broad-Unicode-whitespace-only content where activity requires it and remain tenant scoped. Backup exports use stable date/ID ordering. Restore locks the authenticated user, clears and rebuilds only that tenant, remaps thought-type IDs, and commits once.
 
 When changing the schema, preserve migration coverage for a fresh database, the immediately previous version, and any supported legacy fixture affected by the change. Keep tenant columns in every owned index, join, lookup, update, and delete.
 
@@ -187,7 +187,7 @@ Dashboard data combines:
 
 ### Thoughts and search
 
-Thoughts may have a nullable title and nullable type. An absent type is presented as `Uncategorized`. Thought list search is literal, case-insensitive matching over title/content, optionally filtered by a user-owned type.
+Thoughts may have a nullable title and nullable type. An absent type is presented as `Uncategorized`. Thought list search is literal, case-insensitive matching over title/content, optionally filtered by a user-owned type. The PostgreSQL migration path preserves `updated_at DESC, id DESC` ordering, rejects cross-tenant type assignments, and performs type uniqueness in the database so concurrent creates cannot duplicate an ASCII-folded name.
 
 Global search requires a non-empty query of at most 200 characters. `%`, `_`, and `\` are escaped so they are literal text, not SQL wildcard controls. Results are grouped into journal, thoughts, and wishlist, capped at 10 per group, and tenant scoped.
 
@@ -237,13 +237,15 @@ All JSON writes require `Content-Type: application/json` and a JSON object body.
 
 Expected client errors map to `400`, missing owned resources to `404`, duplicate thought types to `409`, and oversized bodies to `413`. Unknown API paths return JSON `404`; unknown or non-GET static paths also return `404`.
 
-In the migration stack, only `GET /api/health`, `GET /auth/config.js`, and authenticated `GET`/`PUT /api/settings` are implemented. Authentication runs before the protected mux returns JSON `404` for every other `/api/*` path. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps `/` on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
+In the migration stack, `GET /api/health`, `GET /auth/config.js`, and every authenticated product route in the table are implemented. Authentication runs before the protected mux returns JSON `404` for unknown `/api/*` paths; authenticated `HEAD` requests also return JSON `404` without invoking storage. The config script exposes only the publishable key and public Clerk URLs. Caddy keeps `/` on Next.js and serves `/legacy/`, `/app.js`, `/styles.css`, and `/fonts/*` from a read-only mount of `public/`; it does not proxy product traffic to Node.
 
 ## Backup, restore, and import safety
 
 Backup validation is strict: accepted top-level and record keys must match exactly, identifiers and references must be valid, dates/timestamps must be canonical, stored text limits must hold, and duplicates are rejected. Restore accepts backup schema versions 1–4 and fills later defaults for older data.
 
 Before restore, the whole SQLite database is copied to `data/journal-before-restore.db`. The validated replacement itself is a transaction scoped to the current user: their thoughts, wishlist items, types, and daily entries are replaced; settings are updated; other users remain untouched. Thought type IDs are remapped when thoughts are inserted.
+
+The PostgreSQL path accepts the same strict schema versions 1–4 and validates the complete document before opening a transaction. It does not create a filesystem snapshot: it locks the authenticated user row, replaces only that tenant in one transaction, remaps thought-type IDs, and relies on rollback for any validation, constraint, or commit failure. Concurrent restores for one user serialize on that lock, while other tenants remain untouched.
 
 `import-discord.js` is a command-line migration tool:
 
@@ -296,7 +298,7 @@ Tests cover:
 - autosave ordering, draft recovery, and identity changes;
 - route/UI landmarks, accessibility hooks, and responsive shell contracts.
 
-Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, settings validation and routing, lazy user resolution, concurrent default-row creation, tenant isolation, and omitted/explicit birth-date behavior. PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; the full Phase 2 gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
+Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, all product validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, ASCII-folded thought-type creation, and wishlist update/delete races, tenant isolation, stable ordering and per-group search limits, literal search, derived dashboard and wishlist state, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, streak calculation, time-zone-bound memory pagination, strict backup compatibility, type-ID remapping, rollback, and serialized tenant restore. PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; the full migration gate also builds Next.js, validates Compose/Caddy, and runs the two-user live Clerk browser smoke described in `README.md`.
 
 Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
 

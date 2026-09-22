@@ -15,8 +15,48 @@ type AppSetting struct {
 	BirthDate      pgtype.Date `json:"birth_date"`
 }
 
+type DailyEntry struct {
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Thought struct {
+	ID        int64              `json:"id"`
+	UserID    int64              `json:"user_id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ThoughtType struct {
+	ID     int64  `json:"id"`
+	UserID int64  `json:"user_id"`
+	Name   string `json:"name"`
+}
+
 type User struct {
 	ID          int64              `json:"id"`
 	ClerkUserID string             `json:"clerk_user_id"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type WishlistItem struct {
+	ID          int64              `json:"id"`
+	UserID      int64              `json:"user_id"`
+	Title       string             `json:"title"`
+	Notes       string             `json:"notes"`
+	Timeframe   string             `json:"timeframe"`
+	Category    string             `json:"category"`
+	Progress    int32              `json:"progress"`
+	StartsOn    pgtype.Date        `json:"starts_on"`
+	EndsOn      pgtype.Date        `json:"ends_on"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	DroppedAt   pgtype.Timestamptz `json:"dropped_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }

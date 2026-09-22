@@ -43,9 +43,9 @@ The live check requires a Clerk development instance and test credentials; it is
 
 Automated verification remains `npm test` plus `git diff --check`; both must pass before review. External setup and deployment are intentionally outside this milestone.
 
-## Migration Phase 2 development stack
+## Migration Phase 3 development stack
 
-The additive migration stack runs separately from the working app. Its Next.js root is still a readiness page, while the Go API now owns Clerk authentication and PostgreSQL-backed settings. All other product APIs intentionally return `404` in this stack until Phase 3.
+The additive migration stack runs separately from the Node reference app. Its Next.js root is a readiness page, the unchanged browser is served at `/legacy/`, and every existing product API is owned by Go and PostgreSQL.
 
 Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. Then start the isolated stack:
 
@@ -54,7 +54,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
 docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
 
-Open <http://127.0.0.1:4318> for the Next.js readiness page. Open <http://127.0.0.1:4318/legacy/#/settings> for the temporary unchanged legacy browser used to accept the migrated settings path; it is not the migrated frontend. That unchanged page also requests the intentionally unmigrated thought-types API, so an expected `Not found` status may appear while the settings controls remain usable.
+Open <http://127.0.0.1:4318> for the Next.js readiness page and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API.
 
 Stop it without removing PostgreSQL data:
 
@@ -82,8 +82,19 @@ npm --prefix apps/web run build
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 ```
 
-The original app remains available through `npm start` on <http://127.0.0.1:4317> and continues to use `data/journal.db`.
+The Node/SQLite app remains available through `npm start` on <http://127.0.0.1:4317> as the rollback/reference runtime. It continues to use `data/journal.db`; the two stacks do not share product data.
 
-### Phase 2 Clerk acceptance gate
+### Phase 3 acceptance gate
 
-Before merging the migration stack, use two Clerk development users at `/legacy/#/settings` and verify sign-in return, settings persistence after reload, signed-out `401`, and tenant isolation. Inspect any Clerk handshake for loops or dropped cookies/headers. Clerk's Go SDK validates the session token but does not expose the Node adapter's handshake response headers; do not recreate Clerk's private handshake protocol. If the live flow fails, keep production routing on Node and open a focused compatibility follow-up.
+Before review, use two Clerk development users at <http://127.0.0.1:4318/legacy/> and verify:
+
+1. Sign-in returns to the preserved hash route without a handshake loop.
+2. Daily autosave, blank-entry exclusion, month markers, and streak survive reload.
+3. Thought types and thoughts can be created, renamed, searched, edited, and deleted.
+4. Wishlist create, retick, drop, filters, and delete work.
+5. Dashboard, literal global search, and Memories pagination/time-zone dates match the Node reference.
+6. Export downloads schema-version-4 JSON; an invalid restore changes nothing; a valid restore replaces only the signed-in user's data.
+7. Switching to user 2 reveals no user 1 data, and switching back preserves user 1 data.
+8. Signed-out product API requests return `401`.
+
+Inspect any Clerk handshake for loops or dropped cookies/headers. Clerk's Go SDK validates the session token but does not expose the Node adapter's handshake response headers; do not recreate Clerk's private handshake protocol. If the live flow fails, keep production routing on Node and open a focused compatibility follow-up.
