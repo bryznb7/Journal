@@ -116,17 +116,36 @@ With writes stopped and the destination migrated but still empty:
 ```powershell
 node scripts/export-sqlite-migration.mjs data/journal.db data/daybook-migration.json
 $env:DATABASE_URL='postgres://daybook:daybook-local@127.0.0.1:5432/daybook?sslmode=disable'
-go -C apps/api run ./cmd/import-daybook --input ../../data/daybook-migration.json
+try {
+  go -C apps/api run ./cmd/import-daybook --input ../../data/daybook-migration.json
+} finally {
+  Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+}
 ```
 
-The example URL is local-only. Supply the real destination URL through the environment; do not put it in Git or shell history. If `data/daybook-migration.json` already exists, choose a new ignored filename or remove it only after verifying it is no longer needed.
+The example URL is local-only. For a real destination, use a masked prompt so the URL is not stored in shell history, and clear it after the importer exits:
+
+```powershell
+$secureDatabaseUrl = Read-Host 'DATABASE_URL' -AsSecureString
+try {
+  $env:DATABASE_URL = [System.Net.NetworkCredential]::new('', $secureDatabaseUrl).Password
+  go -C apps/api run ./cmd/import-daybook --input ../../data/daybook-migration.json
+} finally {
+  Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+  $secureDatabaseUrl.Dispose()
+  $secureDatabaseUrl = $null
+}
+```
+
+Do not put the URL in Git. If `data/daybook-migration.json` already exists, choose a new ignored filename or remove it only after verifying it is no longer needed.
 
 ### Disposable rehearsals
 
 Export once from the authorized copied production-like SQLite database, then import the same artifact into two independently fresh projects. Rehearsal 1:
 
 ```powershell
-docker compose -p daybook-phase4-rehearsal-1 --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker compose -p daybook-phase4-rehearsal-1 --env-file deploy/.env.example -f deploy/compose.yaml up -d --wait db
+docker compose -p daybook-phase4-rehearsal-1 --env-file deploy/.env.example -f deploy/compose.yaml run --rm --no-deps migrate
 docker run --rm --network daybook-phase4-rehearsal-1_default -v "${PWD}:/src" -w /src/apps/api -e DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go run ./cmd/import-daybook --input /src/data/daybook-migration.json
 ```
 
@@ -139,7 +158,8 @@ docker compose -p daybook-phase4-rehearsal-1 --env-file deploy/.env.example -f d
 Rehearsal 2 must start from a separate empty database:
 
 ```powershell
-docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml up -d --wait db
+docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml run --rm --no-deps migrate
 docker run --rm --network daybook-phase4-rehearsal-2_default -v "${PWD}:/src" -w /src/apps/api -e DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go run ./cmd/import-daybook --input /src/data/daybook-migration.json
 ```
 
@@ -168,10 +188,29 @@ git diff --check
 Then run the PostgreSQL suites only against dedicated disposable databases:
 
 ```powershell
-docker compose -p daybook-phase4-test --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+docker compose -p daybook-phase4-test --env-file deploy/.env.example -f deploy/compose.yaml up -d --wait db
+docker compose -p daybook-phase4-test --env-file deploy/.env.example -f deploy/compose.yaml run --rm --no-deps migrate
 docker run --rm --network daybook-phase4-test_default -v "${PWD}/apps/api:/src" -w /src -e DAYBOOK_TEST_DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go test ./...
-docker compose -p daybook-phase4-import-test --env-file deploy/.env.example -f deploy/compose.yaml up -d db migrate
+```
+
+Verify the project name is exactly `daybook-phase4-test`, then remove only that disposable database:
+
+```powershell
+docker compose -p daybook-phase4-test --env-file deploy/.env.example -f deploy/compose.yaml down -v
+```
+
+Start the importer-test target independently:
+
+```powershell
+docker compose -p daybook-phase4-import-test --env-file deploy/.env.example -f deploy/compose.yaml up -d --wait db
+docker compose -p daybook-phase4-import-test --env-file deploy/.env.example -f deploy/compose.yaml run --rm --no-deps migrate
 docker run --rm --network daybook-phase4-import-test_default -v "${PWD}/apps/api:/src" -w /src -e DAYBOOK_MIGRATION_TEST_DATABASE_URL=postgres://daybook:daybook-local@db:5432/daybook?sslmode=disable golang:1.27.1-alpine go test ./internal/migration -run TestImport -v
+```
+
+Verify the project name is exactly `daybook-phase4-import-test`, then remove only that disposable database:
+
+```powershell
+docker compose -p daybook-phase4-import-test --env-file deploy/.env.example -f deploy/compose.yaml down -v
 ```
 
 Phase 4 is not complete until all static and PostgreSQL checks pass, the Phase 3 two-user live Clerk smoke test passes, and two clean rehearsals from one authorized copied production-like SQLite source produce exactly equal count/hash reports with recorded timings. An unavailable executable, credential, service, or source copy is an unpassed operator gate, not a passing result and not a code failure.
