@@ -37,6 +37,15 @@ func writeJSON(response http.ResponseWriter, status int, body any) {
 	_ = json.NewEncoder(response).Encode(body)
 }
 
+func writeIndentedJSON(response http.ResponseWriter, status int, body any) {
+	response.Header().Set("Content-Type", "application/json; charset=utf-8")
+	response.Header().Set("Cache-Control", "no-store")
+	response.WriteHeader(status)
+	encoder := json.NewEncoder(response)
+	encoder.SetIndent("", "  ")
+	_ = encoder.Encode(body)
+}
+
 func writeError(response http.ResponseWriter, err apiError) {
 	body := errorEnvelope{}
 	body.Error.Code = err.Code

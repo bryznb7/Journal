@@ -25,6 +25,7 @@ type store interface {
 	thoughtStore
 	wishlistStore
 	readModelStore
+	backupStore
 }
 
 type Options struct {
@@ -84,6 +85,7 @@ func New(options Options) http.Handler {
 	registerThoughtRoutes(protected, options)
 	registerWishlistRoutes(protected, options)
 	registerReadModelRoutes(protected, options)
+	registerBackupRoutes(protected, options)
 	protected.Handle("/", notFound)
 	authenticated := options.Authenticate(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodHead {
