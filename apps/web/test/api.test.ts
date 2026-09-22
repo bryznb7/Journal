@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createApiClient } from "../lib/api";
+import { createApiClient, createShellIdentity } from "../lib/api";
 
 test("API client returns successful JSON", async () => {
   const client = createApiClient({
@@ -52,4 +52,49 @@ test("API responses cannot cross an identity change", async () => {
   userId = "user_bob";
   finish(Response.json({ appearanceMode: "system", accentColor: "green", birthDate: null }));
   await assert.rejects(pending, /account changed/i);
+});
+
+test("API responses cannot cross an identity change while reading JSON", async () => {
+  let userId: string | null = "user_alice";
+  let finishBody!: (body: object) => void;
+  let bodyStarted!: () => void;
+  const started = new Promise<void>((resolve) => { bodyStarted = resolve; });
+  const client = createApiClient({
+    getUserId: () => userId,
+    onUnauthenticated: () => {},
+    fetch: async () => ({
+      ok: true,
+      status: 200,
+      json: () => {
+        bodyStarted();
+        return new Promise((resolve) => { finishBody = resolve; });
+      }
+    }) as Response
+  });
+  const pending = client("/api/settings");
+  await started;
+  userId = "user_bob";
+  finishBody({ appearanceMode: "system", accentColor: "green", birthDate: null });
+  await assert.rejects(pending, /account changed/i);
+});
+
+test("shell identity getter invalidates requests on switch and sign-out", async () => {
+  for (const nextUserId of ["user_bob", null]) {
+    const identity = createShellIdentity();
+    let finish!: (response: Response) => void;
+    assert.equal(identity.sync("user_alice"), true);
+    const client = createApiClient({
+      getUserId: identity.getUserId,
+      onUnauthenticated: () => {},
+      fetch: () => new Promise((resolve) => { finish = resolve; })
+    });
+    const pending = client("/api/settings");
+    assert.equal(identity.sync(nextUserId), false);
+    finish(Response.json({ appearanceMode: "system", accentColor: "green", birthDate: null }));
+    await assert.rejects(pending, /account changed/i);
+    assert.equal(identity.getUserId(), null);
+    assert.equal(identity.getShellUserId(), "user_alice");
+    assert.equal(identity.sync("user_alice"), false, "invalidated shells stay invalid until reload");
+    await assert.rejects(client("/api/settings"), /signed out/i);
+  }
 });

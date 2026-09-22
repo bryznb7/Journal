@@ -1,5 +1,27 @@
 export type ApiClient = <T>(path: string, init?: RequestInit) => Promise<T>;
 
+export function createShellIdentity() {
+  let shellUserId: string | null = null;
+  let requestUserId: string | null = null;
+
+  return {
+    getUserId: () => requestUserId,
+    getShellUserId: () => shellUserId,
+    sync(userId: string | null) {
+      if (!shellUserId) {
+        if (!userId) return false;
+        shellUserId = requestUserId = userId;
+        return true;
+      }
+      if (userId !== shellUserId) {
+        requestUserId = null;
+        return false;
+      }
+      return requestUserId !== null;
+    }
+  };
+}
+
 export function createApiClient(options: {
   getUserId(): string | null;
   onUnauthenticated(): void | Promise<void>;
@@ -15,6 +37,7 @@ export function createApiClient(options: {
     if (options.getUserId() !== userId) throw new Error("Your account changed. Reload to continue.");
 
     const body = response.status === 204 ? null : await response.json().catch(() => ({}));
+    if (options.getUserId() !== userId) throw new Error("Your account changed. Reload to continue.");
     if (!response.ok) {
       if (response.status === 401) await options.onUnauthenticated();
       throw new Error(body?.error?.message ?? "Request failed.");

@@ -14,8 +14,6 @@
   --text-muted: #66716b;
   --border: #d7d0c5;
   --danger: #9b3f3f;
-  --reading: var(--font-newsreader), Georgia, serif;
-  --ui: var(--font-jakarta), "Segoe UI", sans-serif;
 }
 
 [data-accent="green"] { --accent-light: #315c4a; --accent-dark: #a0cdb6; }
@@ -59,7 +57,7 @@
 }
 
 * { box-sizing: border-box; }
-body { min-width: 0; margin: 0; color: var(--text); background: var(--page); font-family: var(--ui); line-height: 1.5; }
+body { min-width: 0; margin: 0; color: var(--text); background: var(--page); font-family: var(--ui); line-height: 1.5; --reading: var(--font-newsreader), Georgia, serif; --ui: var(--font-jakarta), "Segoe UI", sans-serif; }
 button { min-height: 44px; max-width: 100%; cursor: pointer; font: inherit; }
 button, a { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
 a { color: var(--accent); text-underline-offset: .18em; }

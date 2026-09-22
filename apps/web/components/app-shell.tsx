@@ -13,7 +13,8 @@ import {
   useState,
   type ReactNode
 } from "react";
-import { createApiClient, type ApiClient } from "../lib/api";
+import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
+import { createAppearanceUpdate } from "../lib/theme";
 import type { AccentColor, AppearanceMode, Settings } from "../lib/types";
 
 export type DaybookContext = {
@@ -58,11 +59,6 @@ function validSettings(value: Settings): Settings {
   };
 }
 
-function nextAppearanceMode(mode: AppearanceMode) {
-  const visible = mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : mode;
-  return visible === "dark" ? "light" : "dark";
-}
-
 export function AppShell({
   children,
   signInUrl,
@@ -76,7 +72,7 @@ export function AppShell({
   const { user } = useUser();
   const { signOut } = useClerk();
   const pathname = usePathname();
-  const identity = useRef<string | null>(null);
+  const identity = useMemo(createShellIdentity, []);
   const navToggle = useRef<HTMLButtonElement>(null);
   const firstNavLink = useRef<HTMLAnchorElement>(null);
   const sidebar = useRef<HTMLElement>(null);
@@ -84,6 +80,7 @@ export function AppShell({
   const [invalidated, setInvalidated] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [status, setStatusValue] = useState({ message: "", state: "default" as "default" | "success" | "error" });
   const [currentDate, setCurrentDate] = useState({ dateTime: "", label: "" });
@@ -106,15 +103,15 @@ export function AppShell({
   }, []);
 
   const api = useMemo(() => createApiClient({
-    getUserId: () => identity.current,
+    getUserId: identity.getUserId,
     onUnauthenticated: () => redirectToSignIn(signInUrl)
-  }), [signInUrl]);
+  }), [identity, signInUrl]);
 
-  if (isLoaded && isSignedIn && userId && !identity.current) identity.current = userId;
+  const identityValid = isLoaded ? identity.sync(userId ?? null) : false;
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (identity.current && identity.current !== userId) {
+    if (identity.getShellUserId() && identity.getShellUserId() !== userId) {
       setInvalidated(true);
       location.reload();
       return;
@@ -123,19 +120,23 @@ export function AppShell({
       redirectToSignIn(signInUrl);
       return;
     }
-    identity.current = userId;
-  }, [isLoaded, isSignedIn, signInUrl, userId]);
+  }, [identity, isLoaded, isSignedIn, signInUrl, userId]);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !userId) return;
+    if (!identityValid || !isSignedIn || !userId) return;
     const controller = new AbortController();
     api<Settings>("/api/settings", { signal: controller.signal })
-      .then(applySettings)
+      .then((value) => {
+        if (identity.getUserId() === userId) {
+          applySettings(value);
+          setSettingsLoaded(true);
+        }
+      })
       .catch((error: Error) => {
-        if (error.name !== "AbortError") setStatus("Unable to load appearance. Using system defaults.", "error");
+        if (identity.getUserId() === userId && error.name !== "AbortError") setStatus("Unable to load appearance. Using system defaults.", "error");
       });
     return () => controller.abort();
-  }, [api, applySettings, isLoaded, isSignedIn, setStatus, userId]);
+  }, [api, applySettings, identity, identityValid, isSignedIn, setStatus, userId]);
 
   useEffect(() => {
     const now = new Date();
@@ -173,18 +174,23 @@ export function AppShell({
   };
 
   const changeTheme = async () => {
+    if (identity.getUserId() !== userId || savingTheme) return;
     const previous = settings;
-    const next: Settings = { ...previous, appearanceMode: nextAppearanceMode(previous.appearanceMode) };
+    const update = createAppearanceUpdate(settingsLoaded ? previous : null, matchMedia("(prefers-color-scheme: dark)").matches);
+    if (!update) return;
     setSavingTheme(true);
-    applySettings(next);
+    applySettings(update.next);
     try {
-      applySettings(await api<Settings>("/api/settings", {
+      const saved = await api<Settings>("/api/settings", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(next)
-      }));
+        body: JSON.stringify(update.body)
+      });
+      if (identity.getUserId() !== userId) return;
+      applySettings(saved);
       setStatus("Appearance saved.", "success");
     } catch (error) {
+      if (identity.getUserId() !== userId) return;
       applySettings(previous);
       setStatus(error instanceof Error ? error.message : "Request failed.", "error");
     } finally {
@@ -192,15 +198,14 @@ export function AppShell({
     }
   };
 
-  const identityChanged = Boolean(identity.current && identity.current !== userId);
-  if (!isLoaded || invalidated || identityChanged || !isSignedIn || !userId) {
+  if (!isLoaded || invalidated || !identityValid || !isSignedIn || !userId) {
     return <p className="opening-status" role="status">Opening Daybook…</p>;
   }
 
   const name = user?.firstName || user?.fullName?.split(/\s+/)[0] || "there";
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
   const initial = name.slice(0, 1).toUpperCase();
-  const nextMode = nextAppearanceMode(settings.appearanceMode);
+  const nextMode = createAppearanceUpdate(settings, matchMedia("(prefers-color-scheme: dark)").matches)!.next.appearanceMode;
   const context = { userId, api, settings, applySettings, setStatus };
 
   return (
@@ -243,7 +248,7 @@ export function AppShell({
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
               <span>Menu</span>
             </button>
-            <button className="topbar-theme" type="button" aria-label={`Switch to ${nextMode} mode`} disabled={savingTheme} onClick={changeTheme}>{nextMode === "dark" ? "☾" : "☼"}</button>
+            <button className="topbar-theme" type="button" aria-label={`Switch to ${nextMode} mode`} disabled={savingTheme || !settingsLoaded} onClick={changeTheme}>{nextMode === "dark" ? "☾" : "☼"}</button>
             <time className="current-date" dateTime={currentDate.dateTime}>{currentDate.label}</time>
             <div className="account-actions">
               <button className="account-menu-button" type="button" popoverTarget="account-menu" aria-label={`Account for ${name}`}>
