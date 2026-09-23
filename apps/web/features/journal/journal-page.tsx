@@ -8,6 +8,10 @@ import { calendarMonthDays, dailyPrompt, localDateString } from "../../lib/dates
 import type { JournalEntry } from "../../lib/types";
 import { useAutosave } from "./use-autosave";
 
+export function journalContentAfterGet(loadedDate: string, date: string, content: string, entry: string, draft: string | null): string {
+  return loadedDate === date ? content : draft ?? entry;
+}
+
 export function JournalPage({ date }: { date: string }) {
   const { api, userId, setStatus } = useDaybook();
   const router = useRouter();
@@ -55,20 +59,16 @@ export function JournalPage({ date }: { date: string }) {
   );
 
   useEffect(() => {
-    if (!saver || !today) return;
+    if (!saver) return;
     const controller = new AbortController();
     setError("");
     setLoadedDate("");
     setSaveStatus("");
-    Promise.all([
-      api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }),
-      date === today ? api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal }).catch(() => null) : Promise.resolve(null)
-    ]).then(([entry, status]) => {
+    api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
       if (controller.signal.aborted) return;
       const draft = saver.restore();
-      setContent(draft ?? entry.content);
+      setContent((current) => journalContentAfterGet(loadedDate, date, current, entry.content, draft));
       setLoadedDate(date);
-      setShowOnboarding(date === today && status?.hasEntries === false && sessionStorage.getItem(onboardingKey) !== "1");
       if (draft !== null) {
         setSaveStatus("Save failed");
         setStatus("Save failed", "error");
@@ -77,7 +77,17 @@ export function JournalPage({ date }: { date: string }) {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
     });
     return () => controller.abort();
-  }, [api, attempt, date, onboardingKey, saver, setStatus, today]);
+  }, [api, attempt, date, saver, setStatus]);
+
+  useEffect(() => {
+    if (!today || date !== today) { setShowOnboarding(false); return; }
+    const controller = new AbortController();
+    api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal })
+      .then(({ hasEntries }) => {
+        if (!controller.signal.aborted) setShowOnboarding(!hasEntries && sessionStorage.getItem(onboardingKey) !== "1");
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [api, date, onboardingKey, today]);
 
   useEffect(() => {
     const controller = new AbortController();

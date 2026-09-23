@@ -89,3 +89,40 @@ test("cancel prevents a queued value from saving", async () => {
   assert.deepEqual(saves, ["first"]);
   assert.equal(values.get(draftKey), "second");
 });
+
+test("revisiting the same draft waits for its canceled in-flight write", async () => {
+  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => { values.set(key, value); },
+    removeItem: (key: string) => { values.delete(key); }
+  };
+  const started: string[] = [];
+  let server = "";
+  let releaseOld!: () => void;
+  const oldWrite = new Promise<void>((resolve) => { releaseOld = resolve; });
+  const makeSaver = () => createAutosaver({
+    draftKey, storage, onStatus: () => {},
+    save: async (value) => {
+      started.push(value);
+      if (value === "old") await oldWrite;
+      server = value;
+    }
+  });
+  const oldSaver = makeSaver();
+  oldSaver.input("old");
+  const oldPending = oldSaver.flush();
+  oldSaver.cancel();
+  const newSaver = makeSaver();
+  newSaver.input("new");
+  const newPending = newSaver.flush();
+  await Promise.resolve();
+  assert.deepEqual(started, ["old"]);
+  assert.equal(values.get(draftKey), "new");
+  releaseOld();
+  await Promise.all([oldPending, newPending]);
+  assert.deepEqual(started, ["old", "new"]);
+  assert.equal(server, "new");
+  assert.equal(values.has(draftKey), false);
+});

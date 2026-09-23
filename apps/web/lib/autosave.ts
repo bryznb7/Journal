@@ -1,5 +1,7 @@
 export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed";
 
+const activeWrites = new Map<string, Promise<void>>();
+
 export function createAutosaver(options: {
   draftKey: string;
   save(value: string): Promise<void>;
@@ -37,8 +39,14 @@ export function createAutosaver(options: {
     const savingValue = value;
     inFlight = true;
     needsSave = false;
-    options.onStatus("Saving");
+    const previous = activeWrites.get(options.draftKey);
+    let release!: () => void;
+    const turn = new Promise<void>((resolve) => { release = resolve; });
+    activeWrites.set(options.draftKey, turn);
     try {
+      if (previous) await previous;
+      if (!active()) return;
+      options.onStatus("Saving");
       await options.save(savingValue);
       if (!active()) return;
       if (value === savingValue && storage.getItem(options.draftKey) === savingValue) {
@@ -50,6 +58,8 @@ export function createAutosaver(options: {
       dirty = true;
       if (active()) options.onStatus("Save failed");
     } finally {
+      if (activeWrites.get(options.draftKey) === turn) activeWrites.delete(options.draftKey);
+      release();
       inFlight = false;
       if (active() && (needsSave || (dirty && value !== savingValue))) void flush();
     }
