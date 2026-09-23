@@ -135,20 +135,36 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /September 1, 2026/ })).toBeFocused();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
   expect(pages).toBe(2);
-  await page.unrouteAll();
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Memories" })).toBeVisible();
+});
+
+test("memories empty first page offers new writing and no pagination", async ({ page }) => {
+  await page.route("**/api/memories?*", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.goto("/memories");
+  await expect(page.getByRole("heading", { name: "Your memories will gather here." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Write today" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Capture a thought" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
 test("settings rollback, types, backup, and confirmed restore", async ({ page, request }) => {
   await page.goto("/settings");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  let releaseFailure!: () => void;
+  let requestStarted!: () => void;
+  const heldFailure = new Promise<void>((resolve) => { releaseFailure = resolve; });
+  const pendingRequest = new Promise<void>((resolve) => { requestStarted = resolve; });
   await page.route("**/api/settings", async (route) => {
-    if (route.request().method() === "PUT") await route.fulfill({ status: 500, json: { error: "Synthetic failure" } });
+    if (route.request().method() === "PUT") {
+      requestStarted();
+      await heldFailure;
+      await route.fulfill({ status: 500, json: { error: "Synthetic failure" } });
+    }
     else await route.continue();
   });
   await page.getByRole("radio", { name: "Light" }).check();
+  await pendingRequest;
+  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
+  releaseFailure();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.unrouteAll();
 
@@ -167,32 +183,39 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page, r
   const exported = await request.get("/api/backup");
   expect(exported.ok()).toBeTruthy();
   expect((await exported.json()).schemaVersion).toBe(4);
+  let restorePosts = 0;
+  await page.route("**/api/restore", async (route) => {
+    if (route.request().method() === "POST") restorePosts++;
+    await route.continue();
+  });
   await page.getByLabel("Restore backup file").setInputFiles({ name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.getByText("1 daily entries, 1 thought types, 2 thoughts, 3 wishlist items.")).toBeVisible();
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
+  expect(restorePosts).toBe(0);
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore backup" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Restored 1 daily entries" }).first()).toBeVisible();
+  expect(restorePosts).toBe(1);
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
 test("desktop and mobile route comparison captures", async ({ page }, testInfo) => {
   const routes = [
-    ["dashboard", "/dashboard", "#/dashboard"],
-    ["journal", "/journal/2026-09-02", "#/journal/2026-09-02"],
-    ["thoughts", "/thoughts", "#/thoughts"],
-    ["thought-editor", "/thoughts/new", "#/thoughts/new"],
-    ["wishlist", "/wishlist", "#/wishlist"],
-    ["memories", "/memories", "#/memories"],
-    ["settings", "/settings", "#/settings"],
-    ["account", "/account", "#/account"]
+    ["dashboard", "/dashboard", "#/dashboard", "Dashboard"],
+    ["journal", "/journal/2026-09-02", "#/journal/2026-09-02", "Journal"],
+    ["thoughts", "/thoughts", "#/thoughts", "Thoughts"],
+    ["thought-editor", "/thoughts/new", "#/thoughts/new", "New thought"],
+    ["wishlist", "/wishlist", "#/wishlist", "Wishlist"],
+    ["memories", "/memories", "#/memories", "Memories"],
+    ["settings", "/settings", "#/settings", "Settings"],
+    ["account", "/account", "#/account", "Account"]
   ] as const;
-  for (const [name, next, legacy] of routes) {
+  for (const [name, next, legacy, title] of routes) {
     for (const [side, url] of [["next", next], ["legacy", `/legacy/${legacy}`]] as const) {
       await page.goto(url);
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("heading", { name: title, level: side === "next" ? 1 : 2, exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${side} ${name} horizontal overflow`).toBe(true);
       const path = testInfo.outputPath(`${name}-${side}.png`);
       await page.screenshot({ path, fullPage: true });
