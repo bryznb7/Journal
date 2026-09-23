@@ -16,6 +16,8 @@ export type Thought = {
   updatedAt: string;
 };
 
+export type ThoughtType = { id: number; name: string };
+
 export type WishlistItem = {
   id: number;
   title: string;

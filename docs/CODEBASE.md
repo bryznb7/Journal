@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell, dashboard, journal, global search, and account page, keeps the unchanged legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell, dashboard, journal, thoughts, global search, and account page, keeps the unchanged legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
 
 The application is deliberately simple:
 
@@ -46,7 +46,7 @@ The migration-stack acceptance path is separate:
   -> PostgreSQL users + app_settings + daily_entries + thought_types + thoughts + wishlist_items
 ```
 
-The Next.js migration path now begins at `/`, maps supported legacy hashes to path routes, and implements `/dashboard`, `/journal`, `/journal/[date]`, and `/account` inside the shared authenticated shell. Other product pages are added in later migration tasks. Clerk supplies client identity and account UI; same-origin `/api/*` authorization remains entirely in Go.
+The Next.js migration path now begins at `/`, maps supported legacy hashes to path routes, and implements `/dashboard`, `/journal`, `/journal/[date]`, `/thoughts`, `/thoughts/new`, `/thoughts/[id]`, and `/account` inside the shared authenticated shell. Other product pages are added in later migration tasks. Clerk supplies client identity and account UI; same-origin `/api/*` authorization remains entirely in Go.
 
 ## Start and verify
 
@@ -105,8 +105,9 @@ The export command is an operator action against a stopped or copied database, n
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
 | `apps/api/` | Go health/config and complete product API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/api/cmd/import-daybook/` | One-use empty-target PostgreSQL importer for SQLite migration snapshots | `apps/api/internal/migration/`, the SQLite snapshot exporter, migration tests |
-| `apps/web/` | Clerk-authenticated Next.js shell, strict legacy-hash redirect, identity-safe API client, theme bootstrap, dashboard and journal routes, grouped global search, and Account page | `deploy/`, Go API contracts, migration plan |
+| `apps/web/` | Clerk-authenticated Next.js shell, strict legacy-hash redirect, identity-safe API client, theme bootstrap, dashboard, journal and thought routes, grouped global search, and Account page | `deploy/`, Go API contracts, migration plan |
 | `apps/web/lib/autosave.ts`, `apps/web/features/journal/` | Identity-scoped journal draft ordering and the journal calendar/editor UI | `apps/web/lib/dates.ts`, Go journal API, web tests |
+| `apps/web/lib/thoughts.ts`, `apps/web/features/thoughts/`, `apps/web/components/confirm-dialog.tsx` | Thought create-then-update saving, filtered list/editor UI, and native destructive confirmation | `apps/web/lib/autosave.ts`, Go thought API, web tests |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
@@ -282,6 +283,8 @@ The Next.js shell uses Clerk only for client identity, redirects signed-out visi
 
 `/journal` selects the browser-local date and replaces the URL with `/journal/YYYY-MM-DD`; the date route rejects impossible days before client API work. The journal page starts the entry, displayed month markers, and today's entry status reads independently through same-origin Go APIs. Midnight refreshes today's prompt/status without reloading an already loaded entry, and a late entry GET cannot replace current editor text. The page keeps the native month control, calendar markers, one-session onboarding, word count, manual save/retry, and live shell status. A pending false status response cannot reopen onboarding after this user/date successfully saves nonblank content; a true status or the account-scoped dismissal still hides it. `apps/web/lib/autosave.ts` owns the string-valued 700 ms serialized save state machine; a thin React hook creates and cancels it for the current user/date. Saves of the same draft key remain ordered across route remounts, so a canceled active PUT settles before a revisited page sends a newer one. Every input writes `daybook:<Clerk user ID>:journal:<date>` in `sessionStorage`; only the exact current value is removed after a successful save. Failed or interrupted saves retain the draft for recovery, and pending work triggers a before-unload warning. A successful save refreshes month markers. The page aborts pending month reads and cancels queued saves on unmount or identity change; Go remains the authoritative store.
 
+`/thoughts` lists filtered thoughts with type badges, update dates, excerpts, and the legacy empty states. Its search runs on form submission or field change, with `q` and `typeId` in the URL. `/thoughts/new` and `/thoughts/[id]` share an editor; the ID route rejects nonpositive, nondecimal, or unsafe integer IDs before client work. The editor loads types and an existing thought, then uses the journal autosave hook with `daybook:<Clerk user ID>:thought:new` or `daybook:<Clerk user ID>:thought:<id>` drafts. The first new-thought save posts once, subsequent saves put the returned ID, and the URL changes after the current draft saves. A per-draft in-memory created-ID handoff prevents a revisited new draft from posting twice while an earlier create settles. Invalid draft JSON stays in `sessionStorage` and is shown for copying while the editor is disabled. The shared confirmation component uses a native modal dialog, blocks repeat confirmation, reports errors inside the dialog, and restores focus to the connected invoker. Thought reads and writes use the same-origin Go API.
+
 The legacy browser remains the behavior and visual reference:
 
 `public/index.html` owns the persistent accessible shell. `public/app.js` renders route contents with DOM APIs and text nodes; user content is not injected as HTML.
@@ -312,7 +315,7 @@ When changing a browser/API payload, update both sides together. Preserve keyboa
 
 ## Testing approach
 
-`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility, identity-safe API responses, local-date and life-week math, journal autosave ordering and calendar validation, and search result labels/links. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility, identity-safe API responses, local-date and life-week math, journal autosave ordering and calendar validation, thought create-to-update saving, draft and ID validation, and search result labels/links. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
 
 Tests cover:
 
