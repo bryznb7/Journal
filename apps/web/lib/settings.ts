@@ -1,36 +1,87 @@
-import type { Settings } from "./types";
+import type { RestoreCounts, Settings, ThoughtType } from "./types";
 
 export function createSettingsSaver(options: {
   initial: Settings;
   save(next: Settings): Promise<Settings>;
   apply(next: Settings): void;
   onError(error: Error): void;
-}): { update(changes: Partial<Settings>): Promise<void>; current(): Settings } {
+}) {
   let current = options.initial;
   let confirmed = options.initial;
   let pending = Promise.resolve();
+  let version = 0;
+  let suspended = false;
+  let outstanding = 0;
   return {
     current: () => current,
-    update(changes) {
+    version: () => version,
+    idle: () => pending,
+    isSuspended: () => suspended,
+    accept(value: Settings, expectedVersion: number) {
+      if (suspended || outstanding || version !== expectedVersion) return false;
+      current = confirmed = value;
+      version++;
+      options.apply(value);
+      return true;
+    },
+    suspend() { suspended = true; version++; },
+    resume(value: Settings) {
+      current = confirmed = value;
+      suspended = false;
+      version++;
+      options.apply(value);
+    },
+    update(changes: Partial<Settings>, save = options.save) {
+      if (suspended) return Promise.resolve();
       const next = { ...current, ...changes };
       current = next;
+      version++;
+      outstanding++;
       options.apply(next);
       pending = pending.then(async () => {
         try {
-          const saved = await options.save(next);
-          confirmed = saved;
-          if (current === next) {
-            current = saved;
-            options.apply(saved);
+          if (suspended) return;
+          try {
+            const saved = await save(next);
+            confirmed = saved;
+            if (!suspended && current === next) {
+              current = saved;
+              options.apply(saved);
+            }
+          } catch (cause) {
+            if (suspended || current !== next) return;
+            current = confirmed;
+            options.apply(confirmed);
+            options.onError(cause instanceof Error ? cause : new Error("Request failed."));
           }
-        } catch (cause) {
-          if (current !== next) return;
-          current = confirmed;
-          options.apply(confirmed);
-          options.onError(cause instanceof Error ? cause : new Error("Request failed."));
-        }
+        } finally { outstanding--; version++; }
       });
       return pending;
+    }
+  };
+}
+
+export async function restoreAndReload(
+  post: () => Promise<RestoreCounts>,
+  onRestored: (counts: RestoreCounts) => void,
+  reload: () => Promise<void>,
+  onReloadError: (error: Error) => void
+): Promise<void> {
+  const counts = await post();
+  onRestored(counts);
+  try { await reload(); }
+  catch (cause) { onReloadError(cause instanceof Error ? cause : new Error("Unable to reload settings.")); }
+}
+
+export function createTypeRenamer(save: (name: string) => Promise<ThoughtType>) {
+  let busy = false;
+  return {
+    pending: () => busy,
+    async rename(name: string): Promise<ThoughtType | null> {
+      if (busy) return null;
+      busy = true;
+      try { return await save(name); }
+      finally { busy = false; }
     }
   };
 }

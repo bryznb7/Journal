@@ -14,6 +14,7 @@ import {
   type ReactNode
 } from "react";
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
+import { createSettingsSaver } from "../lib/settings";
 import { createAppearanceUpdate } from "../lib/theme";
 import type { AccentColor, AppearanceMode, Settings } from "../lib/types";
 import { GlobalSearch } from "./global-search";
@@ -23,6 +24,11 @@ export type DaybookContext = {
   api: ApiClient;
   settings: Settings;
   applySettings(settings: Settings): void;
+  settingsWriter: ReturnType<typeof createSettingsSaver>;
+  settingsLocked: boolean;
+  acceptSettings(settings: Settings, version: number): boolean;
+  suspendSettings(): void;
+  resumeSettings(settings: Settings): void;
   setStatus(message: string, state?: "default" | "success" | "error"): void;
 };
 
@@ -82,6 +88,7 @@ export function AppShell({
   const [navOpen, setNavOpen] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsLocked, setSettingsLocked] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [status, setStatusValue] = useState({ message: "", state: "default" as "default" | "success" | "error" });
   const [currentDate, setCurrentDate] = useState({ dateTime: "", label: "" });
@@ -108,6 +115,30 @@ export function AppShell({
     onUnauthenticated: () => redirectToSignIn(signInUrl)
   }), [identity, signInUrl]);
 
+  const settingsWriter = useMemo(() => createSettingsSaver({
+    initial: defaultSettings,
+    save: (next) => api<Settings>("/api/settings", {
+      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(next)
+    }),
+    apply: (next) => { if (identity.getUserId()) applySettings(next); },
+    onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); }
+  }), [api, applySettings, identity, setStatus]);
+
+  const acceptSettings = useCallback((value: Settings, version: number) => {
+    if (!identity.getUserId() || !settingsWriter.accept(value, version)) return false;
+    setSettingsLoaded(true);
+    return true;
+  }, [identity, settingsWriter]);
+  const suspendSettings = useCallback(() => {
+    settingsWriter.suspend();
+    setSettingsLocked(true);
+  }, [settingsWriter]);
+  const resumeSettings = useCallback((value: Settings) => {
+    settingsWriter.resume(value);
+    setSettingsLocked(false);
+    setSettingsLoaded(true);
+  }, [settingsWriter]);
+
   const identityValid = isLoaded ? identity.sync(userId ?? null) : false;
 
   useEffect(() => {
@@ -126,18 +157,16 @@ export function AppShell({
   useEffect(() => {
     if (!identityValid || !isSignedIn || !userId) return;
     const controller = new AbortController();
+    const version = settingsWriter.version();
     api<Settings>("/api/settings", { signal: controller.signal })
       .then((value) => {
-        if (identity.getUserId() === userId) {
-          applySettings(value);
-          setSettingsLoaded(true);
-        }
+        if (identity.getUserId() === userId) acceptSettings(value, version);
       })
       .catch((error: Error) => {
-        if (identity.getUserId() === userId && error.name !== "AbortError") setStatus("Unable to load appearance. Using system defaults.", "error");
+        if (identity.getUserId() === userId && settingsWriter.version() === version && error.name !== "AbortError") setStatus("Unable to load appearance. Using system defaults.", "error");
       });
     return () => controller.abort();
-  }, [api, applySettings, identity, identityValid, isSignedIn, setStatus, userId]);
+  }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
 
   useEffect(() => {
     const now = new Date();
@@ -175,25 +204,19 @@ export function AppShell({
   };
 
   const changeTheme = async () => {
-    if (identity.getUserId() !== userId || savingTheme) return;
-    const previous = settings;
+    if (identity.getUserId() !== userId || savingTheme || settingsLocked) return;
+    const previous = settingsWriter.current();
     const update = createAppearanceUpdate(settingsLoaded ? previous : null, matchMedia("(prefers-color-scheme: dark)").matches);
     if (!update) return;
     setSavingTheme(true);
-    applySettings(update.next);
     try {
-      const saved = await api<Settings>("/api/settings", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(update.body)
+      await settingsWriter.update({ appearanceMode: update.next.appearanceMode }, async () => {
+        const saved = await api<Settings>("/api/settings", {
+          method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(update.body)
+        });
+        if (identity.getUserId() === userId) setStatus("Appearance saved.", "success");
+        return saved;
       });
-      if (identity.getUserId() !== userId) return;
-      applySettings(saved);
-      setStatus("Appearance saved.", "success");
-    } catch (error) {
-      if (identity.getUserId() !== userId) return;
-      applySettings(previous);
-      setStatus(error instanceof Error ? error.message : "Request failed.", "error");
     } finally {
       setSavingTheme(false);
     }
@@ -207,7 +230,7 @@ export function AppShell({
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
   const initial = name.slice(0, 1).toUpperCase();
   const nextMode = createAppearanceUpdate(settings, matchMedia("(prefers-color-scheme: dark)").matches)!.next.appearanceMode;
-  const context = { userId, api, settings, applySettings, setStatus };
+  const context = { userId, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, suspendSettings, resumeSettings, setStatus };
 
   return (
     <Daybook.Provider value={context}>
@@ -250,7 +273,7 @@ export function AppShell({
               <span>Menu</span>
             </button>
             <GlobalSearch />
-            <button className="topbar-theme" type="button" aria-label={`Switch to ${nextMode} mode`} disabled={savingTheme || !settingsLoaded} onClick={changeTheme}>{nextMode === "dark" ? "☾" : "☼"}</button>
+            <button className="topbar-theme" type="button" aria-label={`Switch to ${nextMode} mode`} disabled={savingTheme || !settingsLoaded || settingsLocked} onClick={changeTheme}>{nextMode === "dark" ? "☾" : "☼"}</button>
             <time className="current-date" dateTime={currentDate.dateTime}>{currentDate.label}</time>
             <div className="account-actions">
               <button className="account-menu-button" type="button" popoverTarget="account-menu" aria-label={`Account for ${name}`}>

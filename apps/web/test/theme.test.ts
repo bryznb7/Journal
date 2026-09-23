@@ -17,10 +17,10 @@ test("appearance updates wait for loaded settings and omit birth date", () => {
 test("shell keeps theme writes disabled through pending or failed initial load", () => {
   const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.match(shell, /\[settingsLoaded, setSettingsLoaded\] = useState\(false\)/);
-  assert.match(shell, /disabled=\{savingTheme \|\| !settingsLoaded\}/);
+  assert.match(shell, /disabled=\{savingTheme \|\| !settingsLoaded \|\| settingsLocked\}/);
   assert.match(shell, /createAppearanceUpdate\(settingsLoaded \? previous : null,/);
-  assert.match(shell, /applySettings\(value\);\s+setSettingsLoaded\(true\)/);
-  assert.equal((shell.match(/setSettingsLoaded\(true\)/g) ?? []).length, 1);
+  assert.match(shell, /settingsWriter\.accept\(value, version\)/);
+  assert.match(shell, /settingsWriter\.update\(\{ appearanceMode: update\.next\.appearanceMode \}/);
+  assert.match(shell, /onError: \(error\) => \{ if \(identity\.getUserId\(\)\) setStatus\(error\.message, "error"\)/);
   assert.match(shell, /body: JSON\.stringify\(update\.body\)/);
-  assert.match(shell, /catch \(error\) \{[\s\S]*?applySettings\(previous\)/);
 });
