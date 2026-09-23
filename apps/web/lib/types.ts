@@ -53,3 +53,9 @@ export type SearchResult = {
   thoughts: Thought[];
   wishlist: WishlistItem[];
 };
+
+export type MemoryItem =
+  | { kind: "journal"; date: string; occurredOn: string; excerpt: string; wordCount: number }
+  | { kind: "thought"; id: number; occurredOn: string; createdAt: string; title: string | null; typeName: string; excerpt: string };
+
+export type MemoryPage = { items: MemoryItem[]; nextCursor: string | null };
