@@ -43,6 +43,10 @@ export function createSearchNavigation(
       cancel();
       if (target === route) later();
     },
+    outside(type: string, dismiss: () => void) {
+      dismiss();
+      if (type === "pointerdown") cancel();
+    },
     cancel
   };
 }

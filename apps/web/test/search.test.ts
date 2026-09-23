@@ -36,6 +36,53 @@ test("result selection restores search focus after destination heading effects",
   assert.equal(active, "search");
 });
 
+test("destination heading focusin dismisses results without cancelling navigation focus", () => {
+  let active = "result";
+  let dismissals = 0;
+  const frames = new Map<number, () => void>();
+  let frameId = 0;
+  const navigation = createSearchNavigation(
+    () => { active = "search"; },
+    (callback) => { frames.set(++frameId, callback); return frameId; },
+    (id) => { frames.delete(id); }
+  );
+  assert.equal(typeof navigation.outside, "function");
+  const document = new EventTarget();
+  document.addEventListener("focusin", (event) => navigation.outside(event.type, () => { dismissals++; }));
+  navigation.select("/thoughts/7", "/dashboard");
+  active = "destination PageHeading";
+  document.dispatchEvent(new Event("focusin"));
+  navigation.changed("/thoughts/7");
+  document.dispatchEvent(new Event("focusin"));
+  assert.equal(dismissals, 2);
+  assert.equal(frames.size, 1);
+  frames.get(frameId)!();
+  assert.equal(active, "search");
+});
+
+test("ordinary outside focus dismisses search and outside pointer cancels pending focus", () => {
+  let dismissed = 0;
+  let focused = 0;
+  const frames: (() => void)[] = [];
+  const navigation = createSearchNavigation(
+    () => { focused++; },
+    (callback) => { frames.push(callback); return frames.length; },
+    () => {}
+  );
+  assert.equal(typeof navigation.outside, "function");
+  const document = new EventTarget();
+  const outside = (event: Event) => navigation.outside(event.type, () => { dismissed++; });
+  document.addEventListener("focusin", outside);
+  document.addEventListener("pointerdown", outside);
+  document.dispatchEvent(new Event("focusin"));
+  navigation.select("/thoughts/7", "/dashboard");
+  document.dispatchEvent(new Event("pointerdown"));
+  navigation.changed("/thoughts/7");
+  assert.equal(dismissed, 2);
+  assert.equal(frames.length, 0);
+  assert.equal(focused, 0);
+});
+
 test("same-path result selection consumes focus without waiting for a pathname change", () => {
   let focused = 0;
   const frames: (() => void)[] = [];

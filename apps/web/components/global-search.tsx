@@ -43,10 +43,7 @@ export function GlobalSearch() {
   }, [route, close, navigation]);
   useEffect(() => {
     const outside = (event: Event) => {
-      if (!wrapper.current?.contains(event.target as Node)) {
-        close();
-        navigation.cancel();
-      }
+      if (!wrapper.current?.contains(event.target as Node)) navigation.outside(event.type, close);
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && (open || document.activeElement === input.current)) {
