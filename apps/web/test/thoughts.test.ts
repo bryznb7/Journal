@@ -22,6 +22,26 @@ test("search blur to the unchanged type selector applies the edited query once",
   assert.deepEqual(visited, ["new words|7", "next words|8"]);
 });
 
+test("New thought activation cancels a search blur before list navigation", () => {
+  const visited: string[] = [];
+  const queued: { run?: () => void } = {};
+  const filters = createThoughtFilterNavigation(
+    (query, typeId) => visited.push(`${query}|${typeId}`),
+    (callback) => { queued.run = callback; return 1; },
+    () => { queued.run = undefined; }
+  );
+  filters.blurSearch("edited", "7", "old");
+  filters.activateLink();
+  queued.run?.();
+  assert.deepEqual(visited, []);
+
+  filters.prepareLink();
+  filters.blurSearch("edited", "7", "old");
+  queued.run?.();
+  assert.deepEqual(visited, []);
+  filters.activateLink();
+});
+
 test("new thoughts create once then update the returned ID", async () => {
   const calls: string[] = [];
   const created: number[] = [];

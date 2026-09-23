@@ -15,14 +15,17 @@ export function createThoughtFilterNavigation(
   clear: (timer: number) => void = (timer) => window.clearTimeout(timer)
 ) {
   let pending: number | undefined;
+  let openingLink = false;
   const cancel = () => { if (pending !== undefined) clear(pending); pending = undefined; };
   return {
     blurSearch(query: string, typeId: string, currentQuery: string) {
-      if (query === currentQuery) return;
+      if (openingLink || query === currentQuery) return;
       cancel();
       pending = schedule(() => { pending = undefined; navigate(query, typeId); });
     },
     apply(query: string, typeId: string) { cancel(); navigate(query, typeId); },
+    prepareLink() { openingLink = true; cancel(); setTimeout(() => { openingLink = false; }, 0); },
+    activateLink() { openingLink = false; cancel(); },
     cancel
   };
 }
@@ -46,6 +49,7 @@ export function ThoughtListPage() {
     const href = `/thoughts${params.size ? `?${params}` : ""}`;
     if (`${window.location.pathname}${window.location.search}` !== href) router.replace(href, { scroll: false });
   }), [router]);
+  const linkGuard = { onPointerDown: filters.prepareLink, onPointerUp: filters.activateLink, onPointerCancel: filters.activateLink, onClick: filters.activateLink };
 
   useEffect(() => { setSearch(query); }, [query]);
   useEffect(() => () => filters.cancel(), [filters]);
@@ -78,21 +82,21 @@ export function ThoughtListPage() {
         <option value="">All types</option>
         {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
       </select></div>
-      <Link className="button-link primary" href="/thoughts/new">New thought</Link>
+      <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>
     </form>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thoughts</button></div>}
     {!thoughts && !error && <p role="status">Loading thoughts…</p>}
     {thoughts && <ul className="thought-list">
       {thoughts.map((thought) => <li className="thought-card" key={thought.id}>
         <span className="thought-badge">{thought.typeName}</span>
-        <h3><Link href={`/thoughts/${thought.id}`}>{thoughtLabel(thought)}</Link></h3>
+        <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
         <p className="thought-excerpt">{thought.content}</p>
         <div className="thought-card-actions">
           <time dateTime={thought.updatedAt}>Updated {new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
           <button type="button" className="danger" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
         </div>
       </li>)}
-      {!thoughts.length && <li className="thought-empty"><p>{query || typeId ? "No thoughts match these filters." : "A little room for your next idea."}</p><Link className="button-link" href="/thoughts/new">New thought</Link></li>}
+      {!thoughts.length && <li className="thought-empty"><p>{query || typeId ? "No thoughts match these filters." : "A little room for your next idea."}</p><Link className="button-link" href="/thoughts/new" {...linkGuard}>New thought</Link></li>}
     </ul>}
     {deleting && <ConfirmDialog title="Please confirm" description="Delete this thought? This cannot be undone." confirmLabel="Delete thought" onClose={() => setDeleting(null)} onConfirm={async () => {
       await api<null>(`/api/thoughts/${deleting.id}`, { method: "DELETE" });
