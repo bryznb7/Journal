@@ -41,11 +41,11 @@ The live check requires a Clerk development instance and test credentials; it is
 7. Account opens Clerk's hosted profile page.
 8. A second Clerk user sees an empty private account and cannot retrieve guessed thought or wishlist IDs from the first user.
 
-Automated verification remains `npm test` plus `git diff --check`; both must pass before review. External setup and deployment are intentionally outside this milestone.
+The Node reference checks remain `npm test` plus `git diff --check`. The migration stack adds the web, Go, and optional browser gates below.
 
-## Migration Phase 3 development stack
+## Migration stack development and Phase 5 browser checks
 
-The additive migration stack runs separately from the Node reference app. Its Next.js root is a readiness page, the unchanged browser is served at `/legacy/`, and every existing product API is owned by Go and PostgreSQL.
+The additive migration stack runs separately from the Node reference app. Its Next.js root redirects to the authenticated dashboard and implements Dashboard, Journal, Memories, Thoughts, Wishlist, Settings, Account, and global search. The unchanged browser is served at `/legacy/` as the visual and rollback reference. Go and PostgreSQL own every product API; Clerk supplies frontend identity, while Go alone authorizes same-origin `/api/*` requests.
 
 Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. Then start the isolated stack:
 
@@ -54,7 +54,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
 docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
 
-Open <http://127.0.0.1:4318> for the Next.js readiness page and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API.
+Open <http://127.0.0.1:4318> for the Next.js app and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API.
 
 Stop it without removing PostgreSQL data:
 
@@ -78,9 +78,21 @@ Validate the new projects independently:
 
 ```powershell
 go -C apps/api test ./...
+npm --prefix apps/web test
 npm --prefix apps/web run build
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 ```
+
+The optional Playwright browser suite restores `apps/web/e2e/fixtures/daybook-backup.json` into the signed-in account before each check. Use only a disposable local Clerk account and database. The fixture contains synthetic writing and schema-required local numeric record references, never a Clerk ID or private user content. Save a signed-in Playwright Chromium storage state in a Git-ignored file, such as `apps/web/.auth/test-user.json`; never commit that state or browser output. The suite uses Chromium at desktop 1440×1000 and mobile 390×844, captures Next.js and `/legacy/` route comparisons under ignored `apps/web/test-results/`, and retains failed traces there.
+
+```powershell
+$env:DAYBOOK_E2E_BASE_URL='http://127.0.0.1:4318'
+$env:DAYBOOK_E2E_STORAGE_STATE=(Resolve-Path 'apps/web/.auth/test-user.json').Path
+$env:DAYBOOK_E2E_ALLOW_RESTORE='1'
+npm --prefix apps/web run test:e2e
+```
+
+The browser command aborts before restore unless `DAYBOOK_E2E_ALLOW_RESTORE=1` and the base URL is loopback. It also rejects absent, invalid, or non-ignored state files without printing their paths or contents. Browser and visual/keyboard acceptance remain unpassed until this suite runs against a disposable signed-in stack and its captures are reviewed. The separate Phase 4 PostgreSQL tests, two-user Clerk smoke, and two independent empty-target migration rehearsals remain required on their own evidence.
 
 The Node/SQLite app remains available through `npm start` on <http://127.0.0.1:4317> as the rollback/reference runtime. It continues to use `data/journal.db`; the two stacks do not share product data.
 

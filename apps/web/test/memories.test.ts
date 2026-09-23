@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath } from "../lib/memories";
+import type { MemoryItem } from "../lib/types";
+
+const journal = (date: string): MemoryItem => ({ kind: "journal", date, occurredOn: date, excerpt: "A day", wordCount: 2 });
+const thought = (id: number, day: string): MemoryItem => ({ kind: "thought", id, occurredOn: day, createdAt: `${day}T12:00:00.000Z`, title: null, typeName: "Uncategorized", excerpt: "An idea" });
+
+test("memory links use the journal date and thought ID", () => {
+  assert.equal(memoryHref(journal("2026-09-07")), "/journal/2026-09-07");
+  assert.equal(memoryHref(thought(5, "2026-09-07")), "/thoughts/5");
+});
+
+test("memory day labels use local noon for the calendar date", () => {
+  assert.equal(memoryDayLabel("2026-09-07", "en-US"), "Monday, September 7, 2026");
+});
+
+test("the opaque cursor is URL-encoded without decoding", () => {
+  assert.equal(memoryRequestPath("Asia/Taipei", "a+b/%"), "/api/memories?timeZone=Asia%2FTaipei&cursor=a%2Bb%2F%25");
+  assert.equal(memoryRequestPath("UTC", null), "/api/memories?timeZone=UTC");
+});
+
+test("appended pages preserve server order and group contiguous days", () => {
+  const first = [journal("2026-09-07"), thought(5, "2026-09-07"), journal("2026-09-06")];
+  const next = [thought(4, "2026-09-06"), journal("2026-09-05"), thought(3, "2026-09-05")];
+  const result = appendMemoryPage(first, next);
+  assert.deepEqual(result.groups.map(({ day, items }) => [day, items.map((item) => item.kind === "journal" ? `journal:${item.date}` : `thought:${item.id}`)]), [
+    ["2026-09-07", ["journal:2026-09-07", "thought:5"]],
+    ["2026-09-06", ["journal:2026-09-06", "thought:4"]],
+    ["2026-09-05", ["journal:2026-09-05", "thought:3"]]
+  ]);
+  assert.equal(result.firstNewDay, "2026-09-05");
+  assert.deepEqual(result.firstNewFocus, { kind: "item", index: first.length });
+  assert.deepEqual(result.items, [...first, ...next]);
+});
+
+test("a page that continues the current day has no new heading", () => {
+  const result = appendMemoryPage([journal("2026-09-07")], [thought(5, "2026-09-07")]);
+  assert.equal(result.firstNewDay, null);
+  assert.deepEqual(result.firstNewFocus, { kind: "item", index: 1 });
+  assert.deepEqual(result.groups[0].items, [journal("2026-09-07"), thought(5, "2026-09-07")]);
+});
+
+test("a new day begins focus at its heading and an empty page moves none", () => {
+  assert.deepEqual(appendMemoryPage([journal("2026-09-07")], [journal("2026-09-06")]).firstNewFocus, { kind: "day", index: 1 });
+  assert.equal(appendMemoryPage([journal("2026-09-07")], []).firstNewFocus, null);
+});

@@ -1,9 +1,15 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { mapLegacyHash } from "../lib/hash-redirect";
+
 export default function Home() {
-  return (
-    <main>
-      <h1>Daybook migration stack</h1>
-      <p>Phase 3 is ready. The unchanged Daybook browser now uses the Go and PostgreSQL stack.</p>
-      <p><a href="/legacy/">Open Daybook</a>. The Node app on port 4317 remains the rollback reference.</p>
-    </main>
-  );
+  const router = useRouter();
+
+  useEffect(() => {
+    router.replace(mapLegacyHash(location.hash) ?? "/dashboard");
+  }, [router]);
+
+  return <p className="opening-status" role="status">Opening Daybook…</p>;
 }
