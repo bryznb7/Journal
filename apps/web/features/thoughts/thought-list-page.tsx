@@ -2,12 +2,30 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHeading } from "../../components/page-heading";
 import { thoughtLabel } from "../../lib/search";
 import type { Thought, ThoughtType } from "../../lib/types";
+
+export function createThoughtFilterNavigation(
+  navigate: (query: string, typeId: string) => void,
+  schedule: (callback: () => void) => number = (callback) => window.setTimeout(callback, 0),
+  clear: (timer: number) => void = (timer) => window.clearTimeout(timer)
+) {
+  let pending: number | undefined;
+  const cancel = () => { if (pending !== undefined) clear(pending); pending = undefined; };
+  return {
+    blurSearch(query: string, typeId: string, currentQuery: string) {
+      if (query === currentQuery) return;
+      cancel();
+      pending = schedule(() => { pending = undefined; navigate(query, typeId); });
+    },
+    apply(query: string, typeId: string) { cancel(); navigate(query, typeId); },
+    cancel
+  };
+}
 
 export function ThoughtListPage() {
   const { api } = useDaybook();
@@ -21,8 +39,16 @@ export function ThoughtListPage() {
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [deleting, setDeleting] = useState<Thought | null>(null);
+  const filters = useMemo(() => createThoughtFilterNavigation((nextQuery, nextType) => {
+    const params = new URLSearchParams();
+    if (nextQuery) params.set("q", nextQuery);
+    if (nextType) params.set("typeId", nextType);
+    const href = `/thoughts${params.size ? `?${params}` : ""}`;
+    if (`${window.location.pathname}${window.location.search}` !== href) router.replace(href, { scroll: false });
+  }), [router]);
 
   useEffect(() => { setSearch(query); }, [query]);
+  useEffect(() => () => filters.cancel(), [filters]);
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
@@ -41,22 +67,14 @@ export function ThoughtListPage() {
     return () => controller.abort();
   }, [api, query, typeId, revision]);
 
-  const applyFilters = (nextQuery: string, nextType: string) => {
-    const params = new URLSearchParams();
-    if (nextQuery) params.set("q", nextQuery);
-    if (nextType) params.set("typeId", nextType);
-    router.replace(`/thoughts${params.size ? `?${params}` : ""}`, { scroll: false });
-  };
-  const submit = (event: FormEvent) => { event.preventDefault(); applyFilters(search, typeId); };
+  const submit = (event: FormEvent) => { event.preventDefault(); filters.apply(search, typeId); };
 
   return <>
     <PageHeading>Thoughts</PageHeading>
     <p className="page-intro">A place for the ideas that deserve a little room.</p>
     <form className="thought-toolbar" onSubmit={submit} role="search">
-      <div><label htmlFor="thought-search">Search thoughts</label><input id="thought-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} onBlur={(event) => {
-        if (search !== query && !event.currentTarget.form?.contains(event.relatedTarget)) applyFilters(search, typeId);
-      }} /></div>
-      <div><label htmlFor="thought-type-filter">Thought type</label><select id="thought-type-filter" value={typeId} onChange={(event) => applyFilters(search, event.target.value)}>
+      <div><label htmlFor="thought-search">Search thoughts</label><input id="thought-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} onBlur={() => filters.blurSearch(search, typeId, query)} /></div>
+      <div><label htmlFor="thought-type-filter">Thought type</label><select id="thought-type-filter" value={typeId} onChange={(event) => filters.apply(search, event.target.value)}>
         <option value="">All types</option>
         {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
       </select></div>

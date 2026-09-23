@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createThoughtSave, isThoughtId, parseThoughtDraft } from "../lib/thoughts";
+import { createThoughtFilterNavigation } from "../features/thoughts/thought-list-page";
+
+test("search blur to the unchanged type selector applies the edited query once", () => {
+  const visited: string[] = [];
+  const queued: { run?: () => void } = {};
+  const filters = createThoughtFilterNavigation(
+    (query, typeId) => visited.push(`${query}|${typeId}`),
+    (callback) => { queued.run = callback; return 1; },
+    () => { queued.run = undefined; }
+  );
+  filters.blurSearch("new words", "7", "old words");
+  assert.deepEqual(visited, []);
+  queued.run?.();
+  assert.deepEqual(visited, ["new words|7"]);
+
+  filters.blurSearch("next words", "7", "new words");
+  filters.apply("next words", "8");
+  queued.run?.();
+  assert.deepEqual(visited, ["new words|7", "next words|8"]);
+});
 
 test("new thoughts create once then update the returned ID", async () => {
   const calls: string[] = [];
