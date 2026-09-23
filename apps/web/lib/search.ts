@@ -11,3 +11,38 @@ export function searchResultHref(group: "journal" | "thoughts" | "wishlist", ite
   if (group === "thoughts") return `/thoughts/${item.id}`;
   return `/wishlist?item=${item.id}`;
 }
+
+export function routeIdentity(pathname: string, query: string): string {
+  return query ? `${pathname}?${query}` : pathname;
+}
+
+export function createSearchNavigation(
+  focus: () => void,
+  schedule: (callback: () => void) => number,
+  cancelFrame: (frame: number) => void
+) {
+  let pending: string | null = null;
+  let frame: number | null = null;
+  const later = () => {
+    if (frame !== null) cancelFrame(frame);
+    frame = schedule(() => { frame = null; focus(); });
+  };
+  const cancel = () => {
+    pending = null;
+    if (frame !== null) cancelFrame(frame);
+    frame = null;
+  };
+  return {
+    select(target: string, current: string) {
+      cancel();
+      if (target === current) later();
+      else pending = target;
+    },
+    changed(route: string) {
+      const target = pending;
+      cancel();
+      if (target === route) later();
+    },
+    cancel
+  };
+}

@@ -59,6 +59,7 @@
 * { box-sizing: border-box; }
 body { min-width: 0; margin: 0; color: var(--text); background: var(--page); font-family: var(--ui); line-height: 1.5; --reading: var(--font-newsreader), Georgia, serif; --ui: var(--font-jakarta), "Segoe UI", sans-serif; }
 button { min-height: 44px; max-width: 100%; cursor: pointer; font: inherit; }
+input { max-width: 100%; min-height: 44px; padding: .68rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .45rem; font: inherit; }
 button, a { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
 a { color: var(--accent); text-underline-offset: .18em; }
 a:hover { color: var(--text); }
@@ -156,9 +157,15 @@ button:hover, .button-link:hover { color: var(--on-accent); background: var(--ac
 .dashboard-main { grid-template-columns: minmax(0, 1fr); }
 .journal-streak-card, .journal-month-card, .dashboard-card { min-width: 0; padding: 1rem; background: color-mix(in srgb, var(--surface) 96%, transparent); border: 1px solid color-mix(in srgb, var(--border) 75%, transparent); border-radius: .9rem; box-shadow: 0 .5rem 1.5rem var(--shadow); }
 .journal-streak-card h2, .journal-month-card h2, .dashboard-card h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
+.journal-streak-card h2, .journal-month-card h2 { margin: 0; font-size: 1.25rem; }
+.journal-streak-card { min-height: 10.6rem; }
 .journal-streak-value { display: block; margin: .65rem 0 0 2.55rem; font-size: 1.12rem; }
 .journal-streak-value::before { content: "♨"; position: absolute; margin: -.42rem 0 0 -2.35rem; color: #f49a36; font-size: 2.1rem; }
 .journal-streak-copy { margin: 0 0 1rem 2.55rem; color: var(--text-muted); font-size: .78rem; }
+.journal-month-card { min-height: 11.3rem; }
+.journal-month-card dl > div { padding: .6rem 0; }
+.journal-month-card dl > div + div { border-top: 1px solid var(--border); }
+.journal-month-card dd { font-size: .9rem; }
 .dashboard-stats { margin: 0; }
 .dashboard-stats div, .dashboard-wishlist-summary div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .35rem 0; }
 .dashboard-stats dt, .dashboard-wishlist-summary dt { color: var(--text-muted); font-size: .8rem; }
@@ -213,6 +220,7 @@ button:hover, .button-link:hover { color: var(--on-accent); background: var(--ac
   .life-weeks-grid { width: 100%; aspect-ratio: 100 / 52; grid-template-columns: repeat(100, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1px; }
   .life-week.is-decade { margin-left: 0; }
   .dashboard-main { grid-template-columns: minmax(0, 1fr); }
+  .journal-streak-card, .journal-month-card { padding: .75rem; }
   #status { right: .75rem; bottom: .75rem; left: .75rem; text-align: center; }
 }
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useDaybook } from "./app-shell";
-import { searchResultHref, thoughtLabel } from "../lib/search";
+import { createSearchNavigation, routeIdentity, searchResultHref, thoughtLabel } from "../lib/search";
 import type { SearchResult, Thought } from "../lib/types";
 
 const groups = [["journal", "Journal"], ["thoughts", "Thoughts"], ["wishlist", "Wishlist"]] as const;
@@ -12,12 +12,18 @@ export function GlobalSearch() {
   const { api } = useDaybook();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const route = routeIdentity(pathname, searchParams.toString());
   const wrapper = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const firstResult = useRef<HTMLAnchorElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const controller = useRef<AbortController | null>(null);
-  const restoreFocusAfterRoute = useRef(false);
+  const navigation = useMemo(() => createSearchNavigation(
+    () => input.current?.focus(),
+    (callback) => requestAnimationFrame(callback),
+    (frame) => cancelAnimationFrame(frame)
+  ), []);
   const [results, setResults] = useState<SearchResult | null>(null);
   const [error, setError] = useState("");
   const open = results !== null || !!error;
@@ -30,19 +36,22 @@ export function GlobalSearch() {
     setError("");
   }, []);
 
-  useEffect(() => close, [close]);
+  useEffect(() => () => { close(); navigation.cancel(); }, [close, navigation]);
   useEffect(() => {
     close();
-    if (restoreFocusAfterRoute.current) {
-      restoreFocusAfterRoute.current = false;
-      input.current?.focus();
-    }
-  }, [pathname, close]);
+    navigation.changed(route);
+  }, [route, close, navigation]);
   useEffect(() => {
-    const outside = (event: Event) => { if (!wrapper.current?.contains(event.target as Node)) close(); };
+    const outside = (event: Event) => {
+      if (!wrapper.current?.contains(event.target as Node)) {
+        close();
+        navigation.cancel();
+      }
+    };
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape" && (open || document.activeElement === input.current)) {
         close();
+        navigation.cancel();
         input.current?.focus();
       }
     };
@@ -54,10 +63,11 @@ export function GlobalSearch() {
       document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", escape);
     };
-  }, [close, open]);
+  }, [close, navigation, open]);
 
   const search = (value: string) => {
     close();
+    navigation.cancel();
     const query = value.trim();
     if (!query) return;
     const next = new AbortController();
@@ -74,10 +84,9 @@ export function GlobalSearch() {
   const navigate = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault();
-    restoreFocusAfterRoute.current = true;
-    router.push(href);
     close();
-    input.current?.focus();
+    navigation.select(href, route);
+    router.push(href);
   };
 
   return (
