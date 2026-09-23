@@ -12,11 +12,22 @@ export function journalContentAfterGet(loadedDate: string, date: string, content
   return loadedDate === date ? content : draft ?? entry;
 }
 
+export async function applyJournalOnboardingStatus(
+  request: Promise<{ hasEntries: boolean }>,
+  isCurrent: () => boolean,
+  canShow: () => boolean,
+  setVisible: (visible: boolean) => void
+): Promise<void> {
+  const { hasEntries } = await request;
+  if (isCurrent()) setVisible(!hasEntries && canShow());
+}
+
 export function JournalPage({ date }: { date: string }) {
   const { api, userId, setStatus } = useDaybook();
   const router = useRouter();
   const monthInput = useRef<HTMLInputElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const savedKeys = useRef(new Set<string>());
   const [today, setToday] = useState<string | null>(null);
   const [monthChoice, setMonthChoice] = useState({ date, month: date.slice(0, 7) });
   const [monthDates, setMonthDates] = useState<{ month: string; dates: string[] } | null>(null);
@@ -30,6 +41,7 @@ export function JournalPage({ date }: { date: string }) {
   const month = monthChoice.date === date ? monthChoice.month : date.slice(0, 7);
   const isToday = today === date;
   const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
+  const draftKey = `daybook:${userId}:journal:${date}`;
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -44,12 +56,12 @@ export function JournalPage({ date }: { date: string }) {
   }, []);
 
   const saver = useAutosave(
-    `daybook:${userId}:journal:${date}`,
+    draftKey,
     async (value) => {
       await api<JournalEntry>(`/api/journal/${date}`, {
         method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: value })
       });
-      if (value.trim()) setShowOnboarding(false);
+      if (value.trim()) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
       setMarkerRevision((revision) => revision + 1);
     },
     (status) => {
@@ -82,12 +94,14 @@ export function JournalPage({ date }: { date: string }) {
   useEffect(() => {
     if (!today || date !== today) { setShowOnboarding(false); return; }
     const controller = new AbortController();
-    api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal })
-      .then(({ hasEntries }) => {
-        if (!controller.signal.aborted) setShowOnboarding(!hasEntries && sessionStorage.getItem(onboardingKey) !== "1");
-      }).catch(() => {});
+    void applyJournalOnboardingStatus(
+      api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal }),
+      () => !controller.signal.aborted,
+      () => !savedKeys.current.has(draftKey) && sessionStorage.getItem(onboardingKey) !== "1",
+      setShowOnboarding
+    ).catch(() => {});
     return () => controller.abort();
-  }, [api, date, onboardingKey, today]);
+  }, [api, date, draftKey, onboardingKey, today]);
 
   useEffect(() => {
     const controller = new AbortController();

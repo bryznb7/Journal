@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calendarMonthDays, dailyPrompt, isValidDate } from "../lib/dates";
-import { journalContentAfterGet } from "../features/journal/journal-page";
+import { applyJournalOnboardingStatus, journalContentAfterGet } from "../features/journal/journal-page";
+import { createAutosaver } from "../lib/autosave";
 
 test("calendar rejects impossible months", () => {
   for (const month of ["2026-00", "2026-13", "2026-9", "2026-09-01", "garbage"]) {
@@ -35,4 +36,40 @@ test("a stale entry GET cannot replace text after an overlapping PUT succeeds", 
   const staleGet = "old";
   content = journalContentAfterGet(date, date, content, staleGet, null);
   assert.equal(content, "new");
+});
+
+test("a late false status cannot reopen onboarding after a successful save", async () => {
+  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  let resolveStatus!: (value: { hasEntries: boolean }) => void;
+  const status = new Promise<{ hasEntries: boolean }>((resolve) => { resolveStatus = resolve; });
+  let visible = false;
+  const savedKeys = new Set<string>();
+  const values = new Map<string, string>();
+  const saver = createAutosaver({
+    draftKey,
+    storage: {
+      getItem: (key) => values.get(key) ?? null,
+      setItem: (key, value) => { values.set(key, value); },
+      removeItem: (key) => { values.delete(key); }
+    },
+    onStatus: () => {},
+    save: async () => { savedKeys.add(draftKey); visible = false; }
+  });
+  const pending = applyJournalOnboardingStatus(status, () => true, () => !savedKeys.has(draftKey), (value) => { visible = value; });
+  saver.input("written");
+  await saver.flush();
+  resolveStatus({ hasEntries: false });
+  await pending;
+  assert.equal(visible, false);
+});
+
+test("current journal status shows an empty journal and hides one with entries", async () => {
+  let visible = false;
+  const apply = (hasEntries: boolean) => applyJournalOnboardingStatus(
+    Promise.resolve({ hasEntries }), () => true, () => true, (value) => { visible = value; }
+  );
+  await apply(false);
+  assert.equal(visible, true);
+  await apply(true);
+  assert.equal(visible, false);
 });
