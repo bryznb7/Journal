@@ -23,3 +23,32 @@ export function wishlistMatchesFilter(item: WishlistItem, filter: WishlistFilter
     ? item.state === "active" || item.state === "upcoming" || item.state === "overdue"
     : item.state === filter);
 }
+
+export function wishlistUpsert(items: WishlistItem[], saved: WishlistItem): WishlistItem[] {
+  return [...items.filter((item) => item.id !== saved.id), saved].sort((a, b) =>
+    a.startsOn.localeCompare(b.startsOn) || a.endsOn.localeCompare(b.endsOn) || a.id - b.id);
+}
+
+export function wishlistRemove(items: WishlistItem[], id: number): WishlistItem[] {
+  return items.filter((item) => item.id !== id);
+}
+
+export function wishlistQueryAction(newParam: string | null, itemParam: string | null, items: WishlistItem[] | null): { focusId: string; openNew: boolean } | null {
+  if (newParam !== null) return { focusId: newParam === "1" ? "add" : "", openNew: newParam === "1" };
+  if (itemParam === null) return null;
+  const id = /^(?:[1-9]\d*)$/.test(itemParam) && Number.isSafeInteger(Number(itemParam)) ? Number(itemParam) : null;
+  if (id !== null && !items) return null;
+  return { focusId: id !== null && items?.some((item) => item.id === id) ? `wishlist-item-${id}` : "wishlist-filter-all", openNew: false };
+}
+
+export function createWishlistItemWriter(write: (id: number, payload: WishlistPayload) => Promise<WishlistItem>) {
+  const pending = new Map<number, Promise<WishlistItem>>();
+  return (item: WishlistItem, changes: Partial<WishlistPayload>): Promise<WishlistItem> => {
+    const previous = pending.get(item.id) ?? Promise.resolve(item);
+    const next = previous.catch(() => item).then((current) => write(item.id, wishlistUpdatePayload(current, changes)));
+    pending.set(item.id, next);
+    next.then(() => { if (pending.get(item.id) === next) pending.delete(item.id); },
+      () => { if (pending.get(item.id) === next) pending.delete(item.id); });
+    return next;
+  };
+}

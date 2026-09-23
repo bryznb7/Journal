@@ -10,7 +10,7 @@ import { wishlistUpdatePayload, type WishlistPayload } from "../../lib/wishlist"
 export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
   item: WishlistItem | null;
   onClose(): void;
-  onSaved(id: number): void;
+  onSaved(item: WishlistItem): void;
   onDelete(item: WishlistItem): void;
 }) {
   const { api } = useDaybook();
@@ -61,7 +61,7 @@ export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
         body: JSON.stringify(payload)
       });
       dialog.current?.close();
-      onSaved(saved.id ?? item?.id ?? 0);
+      onSaved(saved);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to save this item.");
       setPending(false);

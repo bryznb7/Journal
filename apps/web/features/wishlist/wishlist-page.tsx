@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHeading } from "../../components/page-heading";
 import type { WishlistItem } from "../../lib/types";
-import { wishlistMatchesFilter, wishlistUpdatePayload, type WishlistFilter, type WishlistPayload } from "../../lib/wishlist";
+import { createWishlistItemWriter, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpsert, type WishlistFilter, type WishlistPayload } from "../../lib/wishlist";
 import { WishlistDialog } from "./wishlist-dialog";
 
 const tabs: { filter: WishlistFilter; label: string }[] = [
@@ -22,9 +22,11 @@ export function WishlistPage() {
   const params = useSearchParams();
   const queryItem = params.get("item");
   const queryNew = params.get("new");
+  const queryKey = params.toString();
   const add = useRef<HTMLButtonElement>(null);
   const focusAfterRender = useRef<string | null>(null);
   const handledQuery = useRef<string | null>(null);
+  const refreshVersion = useRef(0);
   const [items, setItems] = useState<WishlistItem[] | null>(null);
   const [filter, setFilter] = useState<WishlistFilter>("all");
   const [error, setError] = useState("");
@@ -32,45 +34,48 @@ export function WishlistPage() {
   const [pending, setPending] = useState<Set<string>>(() => new Set());
   const [editing, setEditing] = useState<WishlistItem | "new" | null>(null);
   const [deleting, setDeleting] = useState<WishlistItem | null>(null);
+  const writeItem = useMemo(() => createWishlistItemWriter((id, payload) => api<WishlistItem>(`/api/wishlist/${id}`, {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(payload)
+  })), [api]);
 
   useEffect(() => {
     const controller = new AbortController();
+    const version = ++refreshVersion.current;
     setError("");
     api<WishlistItem[]>("/api/wishlist", { signal: controller.signal }).then((loaded) => {
-      if (!controller.signal.aborted) setItems(loaded);
+      if (!controller.signal.aborted && version === refreshVersion.current) setItems(loaded);
     }).catch((cause: Error) => {
-      if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load wishlist.");
+      if (!controller.signal.aborted && version === refreshVersion.current && cause.name !== "AbortError") setError(cause.message || "Unable to load wishlist.");
     });
     return () => controller.abort();
   }, [api, revision]);
 
   useEffect(() => {
-    if (!items) return;
-    const query = `${queryNew ?? ""}|${queryItem ?? ""}`;
-    if (query === "|") { handledQuery.current = null; return; }
-    if (handledQuery.current === query) return;
-    handledQuery.current = query;
+    if (!queryKey) { handledQuery.current = null; return; }
+    const action = wishlistQueryAction(queryNew, queryItem, items);
+    if (!action || handledQuery.current === queryKey) return;
+    handledQuery.current = queryKey;
     router.replace("/wishlist", { scroll: false });
-    if (queryNew === "1") {
+    if (action.openNew) {
       add.current?.focus();
       setEditing("new");
-    } else if (queryItem !== null) {
+    } else if (action.focusId) {
       setFilter("all");
-      const id = /^(?:[1-9]\d*)$/.test(queryItem) && Number.isSafeInteger(Number(queryItem)) ? Number(queryItem) : null;
-      const targetId = id !== null && items.some((item) => item.id === id) ? `wishlist-item-${id}` : "wishlist-filter-all";
+      const targetId = action.focusId;
       focusAfterRender.current = targetId;
       requestAnimationFrame(() => {
-        (document.getElementById(targetId) ?? document.getElementById("wishlist-filter-all"))?.focus();
-        if (focusAfterRender.current === targetId) focusAfterRender.current = null;
+        const target = document.getElementById(targetId) ?? document.getElementById("wishlist-filter-all");
+        target?.focus();
+        if (target && focusAfterRender.current === targetId) focusAfterRender.current = null;
       });
     }
-  }, [items, queryItem, queryNew, router]);
+  }, [items, queryItem, queryKey, queryNew, router]);
 
   useEffect(() => {
     if (!items || editing || deleting || !focusAfterRender.current) return;
     const target = document.getElementById(focusAfterRender.current) ?? document.getElementById(`wishlist-filter-${filter}`);
     target?.focus();
-    focusAfterRender.current = null;
+    if (target) focusAfterRender.current = null;
   }, [items, filter, editing, deleting]);
 
   const selectTab = (next: WishlistFilter) => {
@@ -88,24 +93,24 @@ export function WishlistPage() {
   };
 
   const refresh = async (focusId: string) => {
+    const version = ++refreshVersion.current;
     try {
       const loaded = await api<WishlistItem[]>("/api/wishlist");
+      if (version !== refreshVersion.current) return;
       focusAfterRender.current = focusId;
       setItems(loaded);
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to load wishlist.");
+      if (version === refreshVersion.current) setError(cause instanceof Error ? cause.message : "Unable to load wishlist.");
     }
   };
 
   const update = async (item: WishlistItem, key: string, changes: Partial<WishlistPayload>) => {
     setPending((current) => new Set(current).add(key));
     try {
-      await api<WishlistItem>(`/api/wishlist/${item.id}`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(wishlistUpdatePayload(item, changes))
-      });
+      const saved = await writeItem(item, changes);
+      focusAfterRender.current = `wishlist-item-${item.id}`;
+      setItems((current) => wishlistUpsert(current ?? [], saved));
       await refresh(`wishlist-item-${item.id}`);
     } catch (cause) {
       setStatus(cause instanceof Error ? cause.message : "Unable to update this item.", "error");
@@ -153,9 +158,15 @@ export function WishlistPage() {
         {!items.some((item) => wishlistMatchesFilter(item, filter)) && <p>{items.length ? "No items in this view." : "No wishlist items yet."}</p>}
       </section>
     </>}
-    {editing && <WishlistDialog key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={(id) => { void refresh(`wishlist-item-${id}`); }} onDelete={(item) => { setEditing(null); setDeleting(item); }} />}
+    {editing && <WishlistDialog key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={(saved) => {
+      focusAfterRender.current = `wishlist-item-${saved.id}`;
+      setItems((current) => wishlistUpsert(current ?? [], saved));
+      void refresh(`wishlist-item-${saved.id}`);
+    }} onDelete={(item) => { setEditing(null); setDeleting(item); }} />}
     {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.title}? This cannot be undone.`} confirmLabel="Delete item" onClose={() => setDeleting(null)} onConfirm={async () => {
       await api<null>(`/api/wishlist/${deleting.id}`, { method: "DELETE" });
+      focusAfterRender.current = `wishlist-filter-${filter}`;
+      setItems((current) => current ? wishlistRemove(current, deleting.id) : []);
       await refresh(`wishlist-filter-${filter}`);
     }} />}
   </>;
