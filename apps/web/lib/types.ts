@@ -6,6 +6,13 @@ export type Settings = {
   birthDate: string | null;
 };
 
+export type RestoreCounts = {
+  dailyEntries: number;
+  thoughtTypes: number;
+  thoughts: number;
+  wishlistItems: number;
+};
+
 export type Thought = {
   id: number;
   typeId: number | null;
