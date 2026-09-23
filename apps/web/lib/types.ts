@@ -5,3 +5,42 @@ export type Settings = {
   accentColor: AccentColor;
   birthDate: string | null;
 };
+
+export type Thought = {
+  id: number;
+  typeId: number | null;
+  typeName: string;
+  title: string | null;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WishlistItem = {
+  id: number;
+  title: string;
+  notes: string;
+  category: string;
+  progress: number;
+  startsOn: string;
+  endsOn: string;
+  completedAt: string | null;
+  droppedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  state: string;
+};
+
+export type Dashboard = {
+  month: { daysWritten: number; wordsWritten: number; elapsedDays: number; completionPercent: number };
+  streak: { count: number; endsOn: string | null };
+  recentThoughts: Thought[];
+  wishlist: { active: number; completed: number; dropped: number };
+  birthDate: string | null;
+};
+
+export type SearchResult = {
+  journal: { date: string; content: string; createdAt: string | null; updatedAt: string | null }[];
+  thoughts: Thought[];
+  wishlist: WishlistItem[];
+};

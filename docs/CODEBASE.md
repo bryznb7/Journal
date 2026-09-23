@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell and account page, keeps the unchanged legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell, dashboard, global search, and account page, keeps the unchanged legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
 
 The application is deliberately simple:
 
@@ -46,7 +46,7 @@ The migration-stack acceptance path is separate:
   -> PostgreSQL users + app_settings + daily_entries + thought_types + thoughts + wishlist_items
 ```
 
-The Next.js migration path now begins at `/`, maps supported legacy hashes to path routes, and currently implements `/account` inside the shared authenticated shell. Product pages beyond Account are added in later migration tasks. Clerk supplies client identity and account UI; same-origin `/api/*` authorization remains entirely in Go.
+The Next.js migration path now begins at `/`, maps supported legacy hashes to path routes, and implements `/dashboard` and `/account` inside the shared authenticated shell. Other product pages are added in later migration tasks. Clerk supplies client identity and account UI; same-origin `/api/*` authorization remains entirely in Go.
 
 ## Start and verify
 
@@ -105,7 +105,7 @@ The export command is an operator action against a stopped or copied database, n
 | `docs/SAAS_MIGRATION_PLAN.md` | Current-system inventory and proposed incremental Next.js/Go/PostgreSQL migration | update when migration scope, compatibility boundaries, or sequence changes |
 | `apps/api/` | Go health/config and complete product API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/api/cmd/import-daybook/` | One-use empty-target PostgreSQL importer for SQLite migration snapshots | `apps/api/internal/migration/`, the SQLite snapshot exporter, migration tests |
-| `apps/web/` | Clerk-authenticated Next.js shell, strict legacy-hash redirect, identity-safe API client, theme bootstrap, and Account page | `deploy/`, Go API contracts, migration plan |
+| `apps/web/` | Clerk-authenticated Next.js shell, strict legacy-hash redirect, identity-safe API client, theme bootstrap, dashboard route, grouped global search, and Account page | `deploy/`, Go API contracts, migration plan |
 | `deploy/` | Isolated PostgreSQL/migration/API/web/proxy Compose stack on port 4318 | both apps, migrations, operator documentation |
 | `docs/superpowers/plans/2026-09-20-saas-migration-phase-1.md` | Executable Phase 1 foundation plan | Phase 1 implementation only |
 | `docs/superpowers/` | Historical plans and design records | do not update for ordinary implementation changes |
@@ -277,7 +277,7 @@ It requires `DAYBOOK_LEGACY_CLERK_USER_ID`, backs up an existing database to a t
 
 ## Browser architecture
 
-The Next.js shell uses Clerk only for client identity, redirects signed-out visitors to the configured hosted sign-in URL, and leaves API authorization in Go. It fetches `/api/settings` after authentication, validates and caches appearance values, and applies theme/accent attributes. The theme button stays disabled until settings load successfully; its optimistic update sends only appearance/accent, preserving the server's birth date, and rolls back failed saves while the shell identity remains valid. Its API client checks the initiating Clerk user ID after both fetch and JSON consumption. A switch or sign-out synchronously and permanently invalidates the shell's request identity, blocks further settings requests/completions, clears the rendered child route, and reloads. Font aliases are defined on `body`, alongside the generated Next.js font variables. The shared shell provides six primary links, the mobile navigation lifecycle, account menu, current date, skip link, main landmark, and polite status region. `/account` renders safe React text from Clerk and links to the hosted profile page. `/` maps only supported legacy hashes, otherwise temporarily redirects to `/dashboard`.
+The Next.js shell uses Clerk only for client identity, redirects signed-out visitors to the configured hosted sign-in URL, and leaves API authorization in Go. It fetches `/api/settings` after authentication, validates and caches appearance values, and applies theme/accent attributes. The theme button stays disabled until settings load successfully; its optimistic update sends only appearance/accent, preserving the server's birth date, and rolls back failed saves while the shell identity remains valid. Its API client checks the initiating Clerk user ID after both fetch and JSON consumption. A switch or sign-out synchronously and permanently invalidates the shell's request identity, blocks further settings requests/completions, clears the rendered child route, and reloads. Font aliases are defined on `body`, alongside the generated Next.js font variables. The shared shell provides six primary links, the mobile navigation lifecycle, grouped 250 ms global search with abort and keyboard dismissal, account menu, current date, skip link, main landmark, and polite status region. `/dashboard` requests the browser-local current month, renders the 5,200-week grid, writing summary, quick actions, recent thoughts, and wishlist summary, and keeps the shell visible with an alert and retry action after load failure. `/account` renders safe React text from Clerk and links to the hosted profile page. `/` maps only supported legacy hashes, otherwise redirects to the working `/dashboard` route.
 
 The legacy browser remains the behavior and visual reference:
 
@@ -309,7 +309,7 @@ When changing a browser/API payload, update both sides together. Preserve keyboa
 
 ## Testing approach
 
-`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility and identity-safe API responses. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility, identity-safe API responses, local-date and life-week math, and search result labels/links. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
 
 Tests cover:
 

@@ -16,6 +16,7 @@ import {
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
 import { createAppearanceUpdate } from "../lib/theme";
 import type { AccentColor, AppearanceMode, Settings } from "../lib/types";
+import { GlobalSearch } from "./global-search";
 
 export type DaybookContext = {
   userId: string;
@@ -248,6 +249,7 @@ export function AppShell({
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
               <span>Menu</span>
             </button>
+            <GlobalSearch />
             <button className="topbar-theme" type="button" aria-label={`Switch to ${nextMode} mode`} disabled={savingTheme || !settingsLoaded} onClick={changeTheme}>{nextMode === "dark" ? "☾" : "☼"}</button>
             <time className="current-date" dateTime={currentDate.dateTime}>{currentDate.label}</time>
             <div className="account-actions">
