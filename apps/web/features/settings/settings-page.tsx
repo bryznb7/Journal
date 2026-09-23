@@ -83,9 +83,10 @@ export function SettingsPage() {
     return request;
   }, []);
 
-  const load = useCallback(async (signal?: AbortSignal, restored = false) => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     const revision = ++loadVersion.current;
-    const version = settingsWriter.version();
+    const recovering = settingsWriter.isSuspended();
+    const version = recovering ? settingsWriter.beginRecovery() : settingsWriter.version();
     let loadedSettings: Settings;
     let loadedTypes: ThoughtType[];
     try {
@@ -96,9 +97,13 @@ export function SettingsPage() {
       if (signal?.aborted || revision !== loadVersion.current) return;
       throw cause;
     }
-    if (signal?.aborted || revision !== loadVersion.current || (settingsWriter.isSuspended() && !restored)) return;
-    if (restored) resumeSettings(loadedSettings);
-    else acceptSettings(loadedSettings, version);
+    if (signal?.aborted || revision !== loadVersion.current) return;
+    if (recovering) {
+      if (!resumeSettings(loadedSettings, version)) return;
+    } else {
+      if (settingsWriter.isSuspended()) return;
+      acceptSettings(loadedSettings, version);
+    }
     setSettingsReady(true);
     setTypes(loadedTypes);
     setLoadingError("");
@@ -148,7 +153,7 @@ export function SettingsPage() {
   return <>
     <PageHeading>Settings</PageHeading>
     <p className="page-intro">Set up your writing space and keep it safely backed up.</p>
-    {loadingError && <div role="alert"><p>{loadingError}</p><button type="button" onClick={() => { void load(undefined, settingsWriter.isSuspended()).catch((error: Error) => setLoadingError(error.message)); }}>Retry settings</button></div>}
+    {loadingError && <div role="alert"><p>{loadingError}</p><button type="button" onClick={() => { void load().catch((error: Error) => setLoadingError(error.message)); }}>Retry settings</button></div>}
     {!settingsReady && !loadingError && <p role="status">Loading settings…</p>}
 
     <section className="settings-card" aria-labelledby="appearance-heading">
@@ -213,7 +218,7 @@ export function SettingsPage() {
             setPreview("Choose a backup to preview its record counts.");
             setStatus(`Restored ${countText(counts)}`, "success");
           },
-          () => load(undefined, true),
+          () => load(),
           (error) => setLoadingError(error.message)
         );
       } finally { setRestoring(false); }

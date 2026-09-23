@@ -28,7 +28,7 @@ export type DaybookContext = {
   settingsLocked: boolean;
   acceptSettings(settings: Settings, version: number): boolean;
   suspendSettings(): void;
-  resumeSettings(settings: Settings): void;
+  resumeSettings(settings: Settings, ticket: number): boolean;
   setStatus(message: string, state?: "default" | "success" | "error"): void;
 };
 
@@ -133,11 +133,12 @@ export function AppShell({
     settingsWriter.suspend();
     setSettingsLocked(true);
   }, [settingsWriter]);
-  const resumeSettings = useCallback((value: Settings) => {
-    settingsWriter.resume(value);
+  const resumeSettings = useCallback((value: Settings, ticket: number) => {
+    if (!identity.getUserId() || !settingsWriter.recover(value, ticket)) return false;
     setSettingsLocked(false);
     setSettingsLoaded(true);
-  }, [settingsWriter]);
+    return true;
+  }, [identity, settingsWriter]);
 
   const identityValid = isLoaded ? identity.sync(userId ?? null) : false;
 

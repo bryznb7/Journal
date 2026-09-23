@@ -111,7 +111,7 @@ test("successful restore with failed reload locks stale controls; retry never re
   await saver.update({ appearanceMode: "dark" });
   assert.deepEqual(saver.current(), initial);
   assert.deepEqual(errors, ["reload failed"]);
-  saver.resume({ ...initial, appearanceMode: "light" });
+  assert.equal(saver.recover({ ...initial, appearanceMode: "light" }, saver.beginRecovery()), true);
   assert.equal(posts, 1);
   assert.equal(reloads, 1);
   assert.equal(saver.isSuspended(), false);
@@ -140,5 +140,35 @@ test("settings page disables stale controls and pending rename rows", () => {
   assert.match(page, /disabled=\{saving \|\| disabled\}/);
   assert.match(page, /requestAnimationFrame\(\(\) => input\.current\?\.focus\(\)\)/);
   assert.match(page, /disabled=\{!settingsReady \|\| settingsLocked \|\| restoring\}/);
-  assert.match(page, /\(\) => load\(undefined, true\)/);
+  assert.match(page, /\(\) => load\(\)/);
+});
+
+test("interrupted restore reload recovers on a later Settings mount only once", async () => {
+  const restored: Settings = { appearanceMode: "light", accentColor: "plum", birthDate: "1990-04-12" };
+  const old: Settings = { appearanceMode: "dark", accentColor: "green", birthDate: null };
+  const applied: Settings[] = [];
+  const saver = createSettingsSaver({ initial, save: async (next) => next, apply: (next) => applied.push(next), onError: () => {} });
+  saver.suspend();
+  const interruptedTicket = saver.beginRecovery();
+  assert.equal(saver.isSuspended(), true);
+  saver.beginRecovery();
+  await assert.rejects(Promise.all([Promise.reject(new Error("reload failed")), Promise.resolve<ThoughtType[]>([])]), /reload failed/);
+  assert.equal(saver.isSuspended(), true);
+  const remountTicket = saver.beginRecovery();
+  const [reloadedSettings, reloadedTypes] = await Promise.all([
+    Promise.resolve(restored), Promise.resolve<ThoughtType[]>([{ id: 9, name: "Restored" }])
+  ]);
+  assert.equal(saver.recover(old, interruptedTicket), false);
+  assert.equal(saver.recover(reloadedSettings, remountTicket), true);
+  assert.equal(saver.recover(old, interruptedTicket), false);
+  assert.deepEqual(saver.current(), restored);
+  assert.deepEqual(reloadedTypes, [{ id: 9, name: "Restored" }]);
+  assert.deepEqual(applied, [restored]);
+  assert.equal(saver.isSuspended(), false);
+
+  const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
+  assert.match(page, /const recovering = settingsWriter\.isSuspended\(\)/);
+  assert.match(page, /void load\(controller\.signal\)/);
+  assert.match(page, /loadingError && <div role="alert">[\s\S]*?load\(\)[\s\S]*?Retry settings/);
+  assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\), api<ThoughtType\[]>\("\/api\/thought-types", \{ signal \}\)/);
 });

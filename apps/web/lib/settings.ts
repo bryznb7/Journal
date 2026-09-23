@@ -25,11 +25,14 @@ export function createSettingsSaver(options: {
       return true;
     },
     suspend() { suspended = true; version++; },
-    resume(value: Settings) {
+    beginRecovery() { return suspended ? ++version : version; },
+    recover(value: Settings, ticket: number) {
+      if (!suspended || version !== ticket) return false;
       current = confirmed = value;
       suspended = false;
       version++;
       options.apply(value);
+      return true;
     },
     update(changes: Partial<Settings>, save = options.save) {
       if (suspended) return Promise.resolve();
