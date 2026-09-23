@@ -60,6 +60,8 @@ npm start
 
 ```powershell
 npm test
+npm --prefix apps/web test
+npm --prefix apps/web run build
 git diff --check
 ```
 
@@ -72,6 +74,8 @@ npm --prefix apps/web run build
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
 ```
+
+The opt-in Playwright suite runs `npm --prefix apps/web run test:e2e` against a signed-in disposable Clerk account on a loopback migration stack. It requires `DAYBOOK_E2E_BASE_URL`, `DAYBOOK_E2E_STORAGE_STATE` pointing to an existing Git-ignored signed-in Chromium state, and `DAYBOOK_E2E_ALLOW_RESTORE=1`; otherwise it aborts before its schema-version-4 synthetic restore. The configuration hides the state path/content in errors. Its desktop and mobile Chromium projects use 1440×1000 and 390×844 viewports, retain failed traces, and store route comparison captures only under ignored `apps/web/test-results/`. Browser and visual/keyboard gates remain unpassed until a disposable authenticated stack runs the checks and its captures are reviewed.
 
 Phase 4 adds the SQLite export and PostgreSQL import checks:
 
@@ -106,6 +110,7 @@ The export command is an operator action against a stopped or copied database, n
 | `apps/api/` | Go health/config and complete product API, Clerk token middleware, pgx startup, PostgreSQL migrations, sqlc queries/generated code | `deploy/`, API tests, migration plan |
 | `apps/api/cmd/import-daybook/` | One-use empty-target PostgreSQL importer for SQLite migration snapshots | `apps/api/internal/migration/`, the SQLite snapshot exporter, migration tests |
 | `apps/web/` | Clerk-authenticated Next.js shell, strict legacy-hash redirect, identity-safe API client, theme bootstrap, dashboard, journal, memories, thought, wishlist, and settings routes, grouped global search, and Account page | `deploy/`, Go API contracts, migration plan |
+| `apps/web/playwright.config.ts`, `apps/web/e2e/` | Guarded desktop/mobile browser flows, synthetic tenant fixture, and ignored visual comparison captures | `README.md`, `.gitignore`, Go restore contract, web UI |
 | `apps/web/lib/backup.ts`, `apps/web/lib/settings.ts`, `apps/web/features/settings/` | Four-array backup preview, serialized optimistic settings saves, and settings/data-control UI | Go settings, thought-type, backup, and restore API; web tests |
 | `apps/web/lib/autosave.ts`, `apps/web/features/journal/` | Identity-scoped journal draft ordering and the journal calendar/editor UI | `apps/web/lib/dates.ts`, Go journal API, web tests |
 | `apps/web/lib/thoughts.ts`, `apps/web/features/thoughts/`, `apps/web/components/confirm-dialog.tsx` | Thought create-then-update saving, filtered list/editor UI, and native destructive confirmation | `apps/web/lib/autosave.ts`, Go thought API, web tests |
@@ -142,7 +147,7 @@ Required variables:
 
 Web URLs must use HTTPS. Only `DAYBOOK_ORIGIN` may use HTTP, and only for loopback hosts. Configuration values are trimmed and trailing root slashes are normalized. Never expose the secret key through the public config route.
 
-The migration stack reads the five Clerk values plus `DAYBOOK_ORIGIN` from an ignored `deploy/.env`; `deploy/.env.example` contains placeholders only. Local Clerk allowed origins and redirects must use exactly `http://127.0.0.1:4318`. Compose passes the publishable key and public sign-in/profile URLs to Next.js, passes the secret only to the Go API, and gives Caddy only the frontend and sign-in URLs needed for the legacy shell CSP.
+The migration stack reads the five Clerk values plus `DAYBOOK_ORIGIN` from an ignored `deploy/.env`; `deploy/.env.example` contains placeholders only. Local Clerk allowed origins and redirects must use exactly `http://127.0.0.1:4318`. Compose passes `CLERK_PUBLISHABLE_KEY`, `CLERK_SIGN_IN_URL`, and `CLERK_USER_PROFILE_URL` to Next.js at runtime. Its authenticated layout shows a configuration error if any is missing. The Clerk secret and product API authorization stay Go-only; Caddy receives only the frontend and sign-in URLs needed for the legacy shell CSP.
 
 ## Authentication and security invariants
 
@@ -324,7 +329,7 @@ When changing a browser/API payload, update both sides together. Preserve keyboa
 
 ## Testing approach
 
-`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility, identity-safe API responses, local-date and life-week math, journal autosave ordering and calendar validation, thought create-to-update saving, draft and ID validation, memory links/day labels/cursor encoding/grouping/focus choice, wishlist payload/filter/query/reconciliation/serialization rules, four-array backup preview, shared settings write ordering, delayed-read rejection, restore reload lockout and remount recovery, single-flight type renames, and search result labels/links. Browser behavior is tested through exported pure/helpers, source/markup assertions, and mocked DOM/fetch objects rather than a browser automation dependency.
+`test/journal.test.js`, `test/migration.test.js`, and `apps/web/test/*.test.ts` use Node's built-in `node:test` and `assert` modules. They import production functions directly; the legacy suites create temporary SQLite databases and public directories, and the journal suite also starts injected HTTP servers on ephemeral ports. Next.js tests cover strict hash compatibility, identity-safe API responses, local-date and life-week math, journal autosave ordering and calendar validation, thought create-to-update saving, draft and ID validation, memory links/day labels/cursor encoding/grouping/focus choice, wishlist payload/filter/query/reconciliation/serialization rules, four-array backup preview, shared settings write ordering, delayed-read rejection, restore reload lockout and remount recovery, single-flight type renames, and search result labels/links. Browser behavior also has a guarded Playwright suite for authenticated flows, desktop/mobile navigation, keyboard/focus behavior, backup/restore, and route captures; running it requires the separate disposable stack prerequisites above.
 
 Tests cover:
 
@@ -340,7 +345,7 @@ Tests cover:
 
 Go tests cover configuration normalization, Clerk token extraction and authorization, security/error envelopes, all product validation/routing, lazy user resolution, concurrent default-row creation, daily-entry upserts, ASCII-folded thought-type creation, and wishlist update/delete races, tenant isolation, stable ordering and per-group search limits, literal search, derived dashboard and wishlist state, omitted/explicit birth-date behavior, Unicode-whitespace activity filtering, streak calculation, time-zone-bound memory pagination, strict backup compatibility, type-ID remapping, rollback, serialized tenant restore, and exact empty-target snapshot import. Product PostgreSQL cases require `DAYBOOK_TEST_DATABASE_URL`; destructive snapshot-import cases use the separate `DAYBOOK_MIGRATION_TEST_DATABASE_URL` and roll back each test transaction. The full Phase 4 gate also builds the importer and Next.js, validates Compose/Caddy, runs both dedicated PostgreSQL suites and the two-user live Clerk browser smoke, and records two independent empty-target rehearsals with exact count/hash equality and elapsed times as described in `README.md`.
 
-Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Avoid a second test framework unless real browser behavior can no longer be verified adequately with the existing tools.
+Add the smallest regression at the lowest responsible layer. Storage/domain rules belong in direct database tests; HTTP mapping and security belong in server tests; state-machine helpers belong in focused browser-helper tests. Playwright covers the remaining authenticated browser behavior and visual comparison gate.
 
 ## Change guide and documentation maintenance
 

@@ -378,7 +378,7 @@ Gate: Node tests, Go tests and importer build, Next.js build, Compose/Caddy vali
 
 ### Phase 5 — Next.js shell and feature pages
 
-Port in user-visible dependency order:
+Implemented in user-visible dependency order:
 
 1. authenticated shell, local fonts, visual tokens, theme, mobile navigation, status region, account;
 2. dashboard and global search;
@@ -388,9 +388,9 @@ Port in user-visible dependency order:
 6. memories;
 7. settings, thought types, backup, and restore.
 
-For every page, compare desktop/mobile screenshots and run keyboard/focus checks against the current app. Keep old hash links working through a small client-side redirect map at cutover (`#/journal/:date` to `/journal/:date`, and so on).
+The authenticated Next.js shell and all listed routes now use Clerk for frontend identity and same-origin Go APIs for authorization and data. A strict client-side map redirects supported old hashes (`#/journal/:date` to `/journal/:date`, and so on); the unchanged browser remains at `/legacy/`. Account-scoped session drafts and serialized autosave preserve journal and thought recovery, while Go remains the authoritative store. The Phase 5 Playwright suite uses a schema-version-4 synthetic restore behind a loopback/opt-in guard and prepares desktop/mobile flow checks and route captures. Screenshots, keyboard checks, and visual parity require a signed-in disposable stack and are unpassed without one.
 
-Gate: critical browser flows pass against Go/PostgreSQL, and the old UI remains runnable until all pages pass.
+Gate: the locally available static checks pass; critical browser flows and reviewed desktop/mobile parity still require a disposable Clerk/Go/PostgreSQL stack. Phase 4's separate PostgreSQL, two-user Clerk, and rehearsal gates remain unpassed without fresh evidence. The old UI remains runnable as rollback/reference.
 
 ### Phase 6 — Cutover and rollback window
 
