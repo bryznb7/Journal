@@ -61,7 +61,7 @@ function ThoughtTypeRow({ type, api, setStatus, onSaved, onDelete, track, disabl
 }
 
 export function SettingsPage() {
-  const { api, settings, settingsWriter, settingsLocked, acceptSettings, suspendSettings, resumeSettings, setStatus } = useDaybook();
+  const { api, settings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus } = useDaybook();
   const fileRead = useRef(0);
   const restoreFile = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
@@ -118,7 +118,7 @@ export function SettingsPage() {
   }, [load]);
 
   const change = (changes: Partial<Settings>) => {
-    if (settingsReady && !settingsWriter.isSuspended()) void settingsWriter.update(changes);
+    if (settingsReady && !settingsWriter.isLocked()) void settingsWriter.update(changes);
   };
 
   const selectFile = async (file?: File) => {
@@ -138,7 +138,7 @@ export function SettingsPage() {
 
   const addType = async (event: FormEvent) => {
     event.preventDefault();
-    if (!types || settingsWriter.isSuspended() || restoring) return;
+    if (!types || settingsWriter.isLocked() || restoring) return;
     try {
       const created = await api<ThoughtType>("/api/thought-types", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: newName }) });
       setTypes((current) => [...(current ?? []), created]);
@@ -181,7 +181,7 @@ export function SettingsPage() {
     <section className="settings-card" aria-labelledby="backup-heading">
       <h2 id="backup-heading">Backup and restore</h2>
       <a className="button-link" href="/api/backup">Export backup</a>
-      <form className="backup-controls" onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isSuspended()) setConfirmRestore(true); }}>
+      <form className="backup-controls" onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
         <label htmlFor="restore-backup">Restore backup file</label>
         <input ref={restoreFile} id="restore-backup" type="file" accept=".json,application/json" disabled={settingsLocked || restoring} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); }} />
         <p aria-live="polite">{preview}</p>
@@ -201,6 +201,7 @@ export function SettingsPage() {
     </section>
 
     {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+      lockSettings();
       setRestoring(true);
       try {
         await settingsWriter.idle();
@@ -221,10 +222,13 @@ export function SettingsPage() {
           () => load(),
           (error) => setLoadingError(error.message)
         );
+      } catch (cause) {
+        unlockSettings();
+        throw cause;
       } finally { setRestoring(false); }
     }} />}
     {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.name}? Its writing will become Uncategorized.`} confirmLabel="Delete type" onClose={() => setDeleting(null)} onConfirm={() => trackType((async () => {
-      if (settingsWriter.isSuspended()) return;
+      if (settingsWriter.isLocked()) return;
       await api<null>(`/api/thought-types/${deleting.id}`, { method: "DELETE" });
       setTypes((current) => current?.filter((type) => type.id !== deleting.id) ?? []);
       setStatus("Thought type deleted.", "success");

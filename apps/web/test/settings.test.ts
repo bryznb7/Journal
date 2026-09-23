@@ -94,6 +94,33 @@ test("a read started during a pending choice cannot replace its later confirmati
   assert.equal(saver.current().appearanceMode, "dark");
 });
 
+test("restore locks new settings writes before draining the existing queue and unlocks after a failed POST", async () => {
+  let finishFirst: (saved: Settings) => void = () => {};
+  const writes: Settings[] = [];
+  const saver = createSettingsSaver({ initial, save: (next) => {
+    writes.push(next);
+    return new Promise((resolve) => { finishFirst = resolve; });
+  }, apply: () => {}, onError: () => {} });
+  const first = saver.update({ accentColor: "blue" });
+  await Promise.resolve();
+  saver.lock();
+  const drain = saver.idle();
+  await saver.update({ appearanceMode: "dark" }); // topbar click while restore drains
+  assert.equal(writes.length, 1);
+  finishFirst({ ...initial, accentColor: "blue" });
+  await Promise.all([first, drain]);
+  await saver.update({ appearanceMode: "dark" }); // topbar click after drain, before POST
+  assert.equal(writes.length, 1);
+  assert.deepEqual(saver.current(), { ...initial, accentColor: "blue" });
+  saver.unlock(); // failed POST
+  const next = saver.update({ appearanceMode: "dark" });
+  await Promise.resolve();
+  assert.equal(writes.length, 2);
+  finishFirst({ ...initial, appearanceMode: "dark", accentColor: "blue" });
+  await next;
+  assert.equal(saver.current().appearanceMode, "dark");
+});
+
 test("successful restore with failed reload locks stale controls; retry never reposts", async () => {
   let posts = 0;
   let staleControls = true;

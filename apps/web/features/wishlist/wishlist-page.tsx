@@ -158,7 +158,7 @@ export function WishlistPage() {
         {!items.some((item) => wishlistMatchesFilter(item, filter)) && <p>{items.length ? "No items in this view." : "No wishlist items yet."}</p>}
       </section>
     </>}
-    {editing && <WishlistDialog key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={(saved) => {
+    {editing && <WishlistDialog key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} writeItem={writeItem} onClose={() => setEditing(null)} onSaved={(saved) => {
       focusAfterRender.current = `wishlist-item-${saved.id}`;
       setItems((current) => wishlistUpsert(current ?? [], saved));
       void refresh(`wishlist-item-${saved.id}`);

@@ -27,6 +27,8 @@ export type DaybookContext = {
   settingsWriter: ReturnType<typeof createSettingsSaver>;
   settingsLocked: boolean;
   acceptSettings(settings: Settings, version: number): boolean;
+  lockSettings(): void;
+  unlockSettings(): void;
   suspendSettings(): void;
   resumeSettings(settings: Settings, ticket: number): boolean;
   setStatus(message: string, state?: "default" | "success" | "error"): void;
@@ -133,6 +135,14 @@ export function AppShell({
     settingsWriter.suspend();
     setSettingsLocked(true);
   }, [settingsWriter]);
+  const lockSettings = useCallback(() => {
+    settingsWriter.lock();
+    setSettingsLocked(true);
+  }, [settingsWriter]);
+  const unlockSettings = useCallback(() => {
+    settingsWriter.unlock();
+    setSettingsLocked(false);
+  }, [settingsWriter]);
   const resumeSettings = useCallback((value: Settings, ticket: number) => {
     if (!identity.getUserId() || !settingsWriter.recover(value, ticket)) return false;
     setSettingsLocked(false);
@@ -231,7 +241,7 @@ export function AppShell({
   const email = user?.primaryEmailAddress?.emailAddress ?? "";
   const initial = name.slice(0, 1).toUpperCase();
   const nextMode = createAppearanceUpdate(settings, matchMedia("(prefers-color-scheme: dark)").matches)!.next.appearanceMode;
-  const context = { userId, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, suspendSettings, resumeSettings, setStatus };
+  const context = { userId, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus };
 
   return (
     <Daybook.Provider value={context}>

@@ -11,31 +11,35 @@ export function createSettingsSaver(options: {
   let pending = Promise.resolve();
   let version = 0;
   let suspended = false;
+  let locked = false;
   let outstanding = 0;
   return {
     current: () => current,
     version: () => version,
     idle: () => pending,
     isSuspended: () => suspended,
+    isLocked: () => locked,
     accept(value: Settings, expectedVersion: number) {
-      if (suspended || outstanding || version !== expectedVersion) return false;
+      if (locked || outstanding || version !== expectedVersion) return false;
       current = confirmed = value;
       version++;
       options.apply(value);
       return true;
     },
-    suspend() { suspended = true; version++; },
+    lock() { locked = true; version++; },
+    unlock() { if (!suspended) { locked = false; version++; } },
+    suspend() { locked = suspended = true; version++; },
     beginRecovery() { return suspended ? ++version : version; },
     recover(value: Settings, ticket: number) {
       if (!suspended || version !== ticket) return false;
       current = confirmed = value;
-      suspended = false;
+      locked = suspended = false;
       version++;
       options.apply(value);
       return true;
     },
     update(changes: Partial<Settings>, save = options.save) {
-      if (suspended) return Promise.resolve();
+      if (locked) return Promise.resolve();
       const next = { ...current, ...changes };
       current = next;
       version++;

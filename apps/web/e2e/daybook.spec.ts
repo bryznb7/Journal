@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 import backup from "./fixtures/daybook-backup.json";
 
 test.beforeEach(async ({ request }) => {
@@ -15,7 +16,9 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await expect(page.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main-content");
   await expect(page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
   await page.getByRole("button", { name: /^Account for / }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  const signOut = page.getByRole("button", { name: "Sign out" });
+  await expect(signOut).toBeVisible();
+  expect(await signOut.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -55,6 +58,12 @@ test("journal draft recovery and thought create then update", async ({ page }) =
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.getByRole("group", { name: "Journal dates for 2026-08" })).toBeVisible();
   await page.getByRole("button", { name: "Next month" }).click();
+  expect(await page.locator(".journal-icon-button, .journal-editor-controls button, .calendar-day").evaluateAll(
+    (elements) => elements.every((element) => element.getBoundingClientRect().height >= 44)
+  )).toBe(true);
+  if (page.viewportSize()?.width === 390) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
 
   let writes = 0;
   await page.route("**/api/journal/2026-09-02", async (route) => {
@@ -113,13 +122,84 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await page.getByRole("tab", { name: /^Active/ }).press("Home");
 
   const active = page.getByRole("article", { name: "Synthetic wish search marker" });
+  let releaseRefresh!: () => void;
+  let refreshStarted!: () => void;
+  const heldRefresh = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+  const pendingRefresh = new Promise<void>((resolve) => { refreshStarted = resolve; });
+  let holdNextRefresh = true;
+  await page.route("**/api/wishlist", async (route) => {
+    if (route.request().method() === "GET" && holdNextRefresh) {
+      holdNextRefresh = false;
+      refreshStarted();
+      await heldRefresh;
+    }
+    await route.continue();
+  });
   await active.getByRole("checkbox", { name: "Mark Synthetic wish search marker complete" }).check();
-  await expect(active).toContainText("Completed");
+  await pendingRefresh;
+  await expect(active.locator(".wishlist-state")).toHaveText("Completed");
+  const refreshed = page.waitForResponse((response) => response.url().endsWith("/api/wishlist") && response.request().method() === "GET" && response.ok());
+  releaseRefresh();
+  await refreshed;
   await expect(active).toBeFocused();
   await active.getByRole("button", { name: "Drop" }).click();
-  await expect(active).toContainText("Dropped");
+  await expect(active.locator(".wishlist-state")).toHaveText("Dropped");
   await active.getByRole("button", { name: "Restore" }).click();
-  await expect(active).toContainText("Active");
+  await expect(active.locator(".wishlist-state")).toHaveText("Active");
+});
+
+test("wishlist dialog stays open and cannot cancel or delete during a held save", async ({ page }) => {
+  await page.goto("/wishlist");
+  const item = page.getByRole("article", { name: "Synthetic wish search marker" });
+  await item.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Saved after waiting");
+  let releaseSave!: () => void;
+  let saveStarted!: () => void;
+  const heldSave = new Promise<void>((resolve) => { releaseSave = resolve; });
+  const pendingSave = new Promise<void>((resolve) => { saveStarted = resolve; });
+  await page.route("**/api/wishlist/*", async (route) => {
+    if (route.request().method() === "PUT") { saveStarted(); await heldSave; }
+    await route.continue();
+  });
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  await pendingSave;
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Delete item" })).toBeDisabled();
+  await expect(dialog).toBeVisible();
+  releaseSave();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "Saved after waiting" })).toBeVisible();
+});
+
+test("wishlist edit waits for an earlier quick action and keeps its returned state", async ({ page }) => {
+  await page.goto("/wishlist");
+  const item = page.getByRole("article", { name: "Synthetic wish search marker" });
+  let releaseQuickAction!: () => void;
+  let quickActionStarted!: () => void;
+  const heldQuickAction = new Promise<void>((resolve) => { releaseQuickAction = resolve; });
+  const pendingQuickAction = new Promise<void>((resolve) => { quickActionStarted = resolve; });
+  const writes: Array<{ title: string; completedAt: string | null }> = [];
+  await page.route("**/api/wishlist/*", async (route) => {
+    if (route.request().method() === "PUT") {
+      writes.push(JSON.parse(route.request().postData()!));
+      if (writes.length === 1) { quickActionStarted(); await heldQuickAction; }
+    }
+    await route.continue();
+  });
+  await item.getByRole("checkbox", { name: "Mark Synthetic wish search marker complete" }).check();
+  await pendingQuickAction;
+  await item.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  await dialog.getByRole("textbox", { name: "Title" }).fill("Edited after completion");
+  await dialog.getByRole("button", { name: "Save changes" }).click();
+  releaseQuickAction();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+  expect(writes[1].title).toBe("Edited after completion");
+  expect(writes[1].completedAt).toBe(writes[0].completedAt);
+  await page.reload();
+  await expect(page.getByRole("article", { name: "Edited after completion" }).locator(".wishlist-state")).toHaveText("Completed");
 });
 
 test("memories pagination moves focus and ends cleanly", async ({ page }) => {
@@ -146,7 +226,7 @@ test("memories empty first page offers new writing and no pagination", async ({ 
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
-test("settings rollback, types, backup, and confirmed restore", async ({ page, request }) => {
+test("settings rollback, types, backup, and confirmed restore", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   let releaseFailure!: () => void;
@@ -180,9 +260,14 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page, r
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete type" }).click();
   await expect(page.getByRole("textbox", { name: "Thought type Renamed sample" })).toHaveCount(0);
 
-  const exported = await request.get("/api/backup");
-  expect(exported.ok()).toBeTruthy();
-  expect((await exported.json()).schemaVersion).toBe(4);
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Export backup" }).click();
+  const download = await downloadPromise;
+  const exported = JSON.parse(await readFile(await download.path(), "utf8"));
+  expect(exported.schemaVersion).toBe(4);
+  for (const key of ["dailyEntries", "thoughtTypes", "thoughts", "wishlistItems"] as const) {
+    expect(exported[key]).toHaveLength(backup[key].length);
+  }
   let restorePosts = 0;
   await page.route("**/api/restore", async (route) => {
     if (route.request().method() === "POST") restorePosts++;

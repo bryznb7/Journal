@@ -11,7 +11,7 @@
     { "id": 2, "typeId": null, "title": "Another sample thought", "content": "Second sample thought.", "createdAt": "2026-09-01T10:00:00.000Z", "updatedAt": "2026-09-01T10:00:00.000Z" }
   ],
   "wishlistItems": [
-    { "id": 1, "title": "Synthetic wish search marker", "notes": "Active sample", "timeframe": "custom", "category": "Sample", "progress": 25, "startsOn": "2026-09-01", "endsOn": "2026-10-01", "completedAt": null, "droppedAt": null, "createdAt": "2026-09-01T09:00:00.000Z", "updatedAt": "2026-09-01T09:00:00.000Z" },
+    { "id": 1, "title": "Synthetic wish search marker", "notes": "Active sample", "timeframe": "custom", "category": "Sample", "progress": 25, "startsOn": "2000-01-01", "endsOn": "9999-12-31", "completedAt": null, "droppedAt": null, "createdAt": "2026-09-01T09:00:00.000Z", "updatedAt": "2026-09-01T09:00:00.000Z" },
     { "id": 2, "title": "Completed sample wish", "notes": "Completed sample", "timeframe": "custom", "category": "Sample", "progress": 100, "startsOn": "2026-09-01", "endsOn": "2026-10-01", "completedAt": "2026-09-02T09:00:00.000Z", "droppedAt": null, "createdAt": "2026-09-01T09:00:00.000Z", "updatedAt": "2026-09-02T09:00:00.000Z" },
     { "id": 3, "title": "Dropped sample wish", "notes": "Dropped sample", "timeframe": "custom", "category": "Sample", "progress": 0, "startsOn": "2026-09-01", "endsOn": "2026-10-01", "completedAt": null, "droppedAt": "2026-09-02T09:00:00.000Z", "createdAt": "2026-09-01T09:00:00.000Z", "updatedAt": "2026-09-02T09:00:00.000Z" }
   ]

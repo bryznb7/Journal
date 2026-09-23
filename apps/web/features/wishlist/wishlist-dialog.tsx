@@ -5,10 +5,11 @@ import { createPortal } from "react-dom";
 import { useDaybook } from "../../components/app-shell";
 import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
-import { wishlistUpdatePayload, type WishlistPayload } from "../../lib/wishlist";
+import type { WishlistPayload } from "../../lib/wishlist";
 
-export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
+export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: {
   item: WishlistItem | null;
+  writeItem(item: WishlistItem, changes: Partial<WishlistPayload>): Promise<WishlistItem>;
   onClose(): void;
   onSaved(item: WishlistItem): void;
   onDelete(item: WishlistItem): void;
@@ -22,6 +23,7 @@ export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
   const [title, setTitle] = useState(item?.title ?? "");
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [status, setStatus] = useState(item?.completedAt ? "completed" : item?.droppedAt ? "dropped" : "active");
+  const [statusChanged, setStatusChanged] = useState(false);
   const [startsOn, setStartsOn] = useState(item?.startsOn ?? localDateString());
   const [endsOn, setEndsOn] = useState(item?.endsOn ?? localDateString());
   const [pending, setPending] = useState(false);
@@ -48,17 +50,13 @@ export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
     if (pending) return;
     const completedAt = status === "completed" ? item?.completedAt ?? new Date().toISOString() : null;
     const droppedAt = status === "dropped" ? item?.droppedAt ?? new Date().toISOString() : null;
-    const changes = { title, notes, startsOn, endsOn, completedAt, droppedAt };
-    const payload: WishlistPayload = item
-      ? wishlistUpdatePayload(item, changes)
-      : { ...changes, category: "Uncategorized", progress: 0 };
+    const changes = { title, notes, startsOn, endsOn, ...(statusChanged ? { completedAt, droppedAt } : {}) };
     setPending(true);
     setError("");
     try {
-      const saved = await api<WishlistItem>(item ? `/api/wishlist/${item.id}` : "/api/wishlist", {
-        method: item ? "PUT" : "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload)
+      const saved = item ? await writeItem(item, changes) : await api<WishlistItem>("/api/wishlist", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...changes, completedAt, droppedAt, category: "Uncategorized", progress: 0 } satisfies WishlistPayload)
       });
       dialog.current?.close();
       onSaved(saved);
@@ -78,7 +76,7 @@ export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
       <label htmlFor="wishlist-notes">Notes (optional)</label>
       <textarea id="wishlist-notes" rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} />
       <label htmlFor="wishlist-status">Status</label>
-      <select id="wishlist-status" value={status} onChange={(event) => setStatus(event.target.value)}>
+      <select id="wishlist-status" value={status} onChange={(event) => { setStatus(event.target.value); setStatusChanged(true); }}>
         <option value="active">Active</option><option value="completed">Completed</option><option value="dropped">Dropped</option>
       </select>
       <label htmlFor="wishlist-starts-on">Starts on</label>
@@ -87,9 +85,9 @@ export function WishlistDialog({ item, onClose, onSaved, onDelete }: {
       <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
       <p className="wishlist-range" aria-live="polite">{startsOn && endsOn ? `Range: ${startsOn} to ${endsOn}` : "Choose a start and end date."}</p>
       <div className="dialog-actions">
-        <button type="button" onClick={() => dialog.current?.close()}>Cancel</button>
+        <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add item"}</button>
-        {item && <button type="button" className="danger" onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
+        {item && <button type="button" className="danger" disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
       </div>
     </form>
   </dialog>, document.body) : null;
