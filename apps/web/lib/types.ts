@@ -39,6 +39,13 @@ export type Dashboard = {
   birthDate: string | null;
 };
 
+export type JournalEntry = {
+  date: string;
+  content: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
 export type SearchResult = {
   journal: { date: string; content: string; createdAt: string | null; updatedAt: string | null }[];
   thoughts: Thought[];
