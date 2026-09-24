@@ -10,7 +10,7 @@ Phase 6 follows the already implemented migration pipeline and interfaces in `do
 
 - PR #11 is merged into `main` at `1c88e1e4b68a0bc4c31237055929fcc94ddf43b8`.
 - The current SQLite source is outside this worktree. A read-only check on September 24, 2026 found schema version 5, `integrity_check=ok`, and zero foreign-key errors. This is a source-health observation, not a migration rehearsal.
-- The local host has Node.js 22 and an installed Docker Desktop CLI, but the Docker engine is stopped; Go is not installed natively. This worktree has no deployment environment file, authenticated browser state, or PostgreSQL test URL. Earlier Phase 4 and Phase 5 live gates remain unpassed until run with real disposable infrastructure and credentials.
+- The local host has Node.js 22 and Docker Desktop engine 29.8.0 running; Go is not installed natively. This worktree has no deployment environment file, authenticated browser state, or PostgreSQL test URL. Earlier Phase 4 and Phase 5 live gates remain unpassed until run with real disposable infrastructure and credentials.
 
 ## Approach
 
