@@ -181,7 +181,7 @@ Before cleanup, verify the project name is exactly `daybook-phase4-rehearsal-2`,
 docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml down -v
 ```
 
-Never use the live `daybook-migration` Compose project for rehearsal cleanup. For each rehearsal, record start/end time or reported `elapsedMilliseconds`, exit status, exact equality of every displayed count and hash, confirmation that the target was independently empty, and the rollback action: discard rehearsal PostgreSQL and retain SQLite. Both records are pending until Docker, PostgreSQL, and an authorized production-like SQLite copy are available; no rehearsal result is claimed by this repository change.
+Never use the live `daybook-migration` Compose project for rehearsal cleanup. For each rehearsal, record start/end time or reported `elapsedMilliseconds`, exit status, exact equality of every displayed count and hash, confirmation that the target was independently empty, and the rollback action: discard rehearsal PostgreSQL and retain SQLite. Two independent rehearsals from a protected SQLite copy passed on September 24, 2026; see the [Phase 6 readiness report](docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md). This is not a production cutover.
 
 ### Phase 4 verification gate
 
