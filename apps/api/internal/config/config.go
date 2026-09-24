@@ -40,17 +40,24 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	signInURL, err := webURL(getenv, "CLERK_SIGN_IN_URL", false)
+	signInURL, err := webURL(getenv, "CLERK_SIGN_IN_URL", true)
 	if err != nil {
 		return Config{}, err
 	}
-	userProfileURL, err := webURL(getenv, "CLERK_USER_PROFILE_URL", false)
+	userProfileURL, err := webURL(getenv, "CLERK_USER_PROFILE_URL", true)
 	if err != nil {
 		return Config{}, err
 	}
 	origin, err := webURL(getenv, "DAYBOOK_ORIGIN", true)
 	if err != nil {
 		return Config{}, err
+	}
+	for _, accountURL := range []struct{ name, value string }{
+		{"CLERK_SIGN_IN_URL", signInURL}, {"CLERK_USER_PROFILE_URL", userProfileURL},
+	} {
+		if strings.HasPrefix(accountURL.value, "http://") && !strings.HasPrefix(accountURL.value, origin+"/") {
+			return Config{}, fmt.Errorf("%s must use the Daybook origin for local HTTP", accountURL.name)
+		}
 	}
 	compatibilityZone, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {

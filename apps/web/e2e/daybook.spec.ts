@@ -24,6 +24,10 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(signOut).toBeVisible();
   expect(await signOut.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await page.getByRole("link", { name: "Manage account" }).click();
+  await expect(page).toHaveURL(/\/account\/manage$/);
+  await expect(page.getByRole("region", { name: "Manage account" })).toBeVisible();
+  await page.goto("/dashboard");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

@@ -101,3 +101,28 @@ func TestLoadAllowsHTTPForEachLoopbackOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadAllowsSameOriginLoopbackAccountPages(t *testing.T) {
+	env := validEnvironment()
+	env["CLERK_SIGN_IN_URL"] = "http://127.0.0.1:4318/sign-in"
+	env["CLERK_USER_PROFILE_URL"] = "http://127.0.0.1:4318/account/manage"
+	cfg, err := loadEnvironment(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SignInURL != env["CLERK_SIGN_IN_URL"] || cfg.UserProfileURL != env["CLERK_USER_PROFILE_URL"] {
+		t.Fatalf("unexpected account URLs: %q, %q", cfg.SignInURL, cfg.UserProfileURL)
+	}
+}
+
+func TestLoadRejectsOtherLoopbackAccountOrigin(t *testing.T) {
+	for _, name := range []string{"CLERK_SIGN_IN_URL", "CLERK_USER_PROFILE_URL"} {
+		t.Run(name, func(t *testing.T) {
+			env := validEnvironment()
+			env[name] = "http://localhost:4318/account"
+			if _, err := loadEnvironment(env); err == nil {
+				t.Fatalf("%s accepted a different loopback origin", name)
+			}
+		})
+	}
+}

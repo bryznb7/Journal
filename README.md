@@ -1,7 +1,7 @@
 # Daybook
 
 Daybook is a small journal app with Clerk authentication and per-user data isolation.
-The first SaaS milestone supports Google OAuth and email verification codes through Clerk's hosted Account Portal.
+The Node/SQLite reference app supports Google OAuth and email verification codes through Clerk's hosted Account Portal. The separate migration stack uses Daybook-hosted Clerk components, described below.
 
 ## Local setup
 
@@ -22,7 +22,7 @@ Open <http://127.0.0.1:4317> after the server starts.
 
 Never deploy a Clerk development instance or commit `.env`. The `.env` file is ignored by Git; `.env.example` is intentionally tracked.
 
-## Clerk production setup
+## Clerk production setup for the Node/SQLite reference app
 
 Use a separate Clerk production instance before exposing Daybook to customers. Repeat the same provider choices (Google and email verification code; no passwords, SMS, or Organizations). In Clerk Dashboard → API keys → Allowed origins, replace the local entry with the exact HTTPS `DAYBOOK_ORIGIN` (scheme, host, and any port; no path). In Clerk Dashboard → Account Portal → Redirects, set the production fallback redirect URLs to that same exact origin. Set `CLERK_SIGN_IN_URL` to the production Account Portal `/sign-in` URL and `CLERK_USER_PROFILE_URL` to its `/user` URL. Keep the publishable key in browser configuration only; keep the secret key server-side.
 
@@ -45,16 +45,16 @@ The Node reference checks remain `npm test` plus `git diff --check`. The migrati
 
 ## Migration stack development and Phase 5 browser checks
 
-The additive migration stack runs separately from the Node reference app. Its Next.js root redirects to the authenticated dashboard and implements Dashboard, Journal, Memories, Thoughts, Wishlist, Settings, Account, and global search. The unchanged browser is served at `/legacy/` as the visual and rollback reference. Go and PostgreSQL own every product API; Clerk supplies frontend identity, while Go alone authorizes same-origin `/api/*` requests.
+The additive migration stack runs separately from the Node reference app. Its Next.js root redirects to the authenticated dashboard and implements Dashboard, Journal, Memories, Thoughts, Wishlist, Settings, Account, and global search. Sign-in, sign-up, and account management use Clerk components at Daybook's own `/sign-in`, `/sign-up`, and `/account/manage` routes. The unchanged browser is served at `/legacy/` as the visual and rollback reference. Go and PostgreSQL own every product API; Clerk supplies frontend identity, while Go alone authorizes same-origin `/api/*` requests.
 
-Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. Then start the isolated stack:
+Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. For this local stack, keep `CLERK_SIGN_IN_URL=http://127.0.0.1:4318/sign-in` and `CLERK_USER_PROFILE_URL=http://127.0.0.1:4318/account/manage`. On a later public HTTPS deployment, change both URLs and `DAYBOOK_ORIGIN` to that same public origin. The separate Node/SQLite `.env` continues using the hosted Account Portal URLs. Then start the isolated stack:
 
 ```powershell
 docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
 docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
 
-Open <http://127.0.0.1:4318> for the Next.js app and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API.
+Open <http://127.0.0.1:4318> for the Next.js app and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API. Sign out and open a deep link in each browser to confirm that `/sign-in` stays on Daybook and returns to that page after authentication; open `/account/manage` to check profile and security controls.
 
 Stop it without removing PostgreSQL data:
 
@@ -83,7 +83,7 @@ npm --prefix apps/web run build
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 ```
 
-The optional Playwright browser suite restores `apps/web/e2e/fixtures/daybook-backup.json` into the signed-in account before each check. Use only a disposable local Clerk account and database. The fixture contains synthetic writing and schema-required local numeric record references, never a Clerk ID or private user content. Save a signed-in Playwright Chromium storage state in a Git-ignored file, such as `apps/web/.auth/test-user.json`; never commit that state or browser output. The suite uses Chromium at desktop 1440×1000 and mobile 390×844, captures Next.js and `/legacy/` route comparisons under ignored `apps/web/test-results/`, and retains failed traces there.
+The optional Playwright browser suite restores `apps/web/e2e/fixtures/daybook-backup.json` into the signed-in account before each check. Use only a disposable local Clerk account and database. The fixture contains synthetic writing and schema-required local numeric record references, never a Clerk ID or private user content. Save a signed-in Playwright Chromium storage state in a Git-ignored file, such as `apps/web/.auth/test-user.json`; never commit that state or browser output. The suite uses Chromium at desktop 1440×1000 and mobile 390×844, checks same-origin signed-out deep links and sign-up, captures Next.js and `/legacy/` route comparisons under ignored `apps/web/test-results/`, and retains failed traces there.
 
 ```powershell
 $env:DAYBOOK_E2E_BASE_URL='http://127.0.0.1:4318'
