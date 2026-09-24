@@ -14,7 +14,7 @@ Daybook is a small multi-user journal web application. An authenticated user can
 - choose appearance settings and a birth date;
 - export and restore their own data.
 
-An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell, dashboard, journal, memories, thoughts, wishlist, settings, global search, and account page, keeps the unchanged legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
+An additive migration stack also exists under `apps/` and `deploy/`. It exposes a Clerk-authenticated Next.js shell, dashboard, journal, memories, thoughts, wishlist, settings, global search, and account page, keeps the legacy browser at `/legacy/` for acceptance and UI reference, and uses Go-owned health, Clerk browser configuration, authentication, and every existing PostgreSQL-backed product API, including backup and restore. The Node/SQLite application described below remains the rollback/reference runtime.
 
 The application is deliberately simple:
 
@@ -39,7 +39,7 @@ The migration-stack acceptance path is separate:
 
 ```text
 /legacy/#/settings, /legacy/#/journal, /legacy/#/thoughts, /legacy/#/wishlist, /legacy/#/dashboard, or /legacy/#/memories
-  -> unchanged public/app.js
+  -> public/app.js
   -> Caddy /auth/config.js and /api/*
   -> Go Clerk token/origin middleware
   -> tenant-scoped pgx/sqlc store
@@ -75,7 +75,7 @@ docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml up --build -d
 ```
 
-The opt-in Playwright suite runs `npm --prefix apps/web run test:e2e` against a signed-in disposable Clerk account on a loopback migration stack. It requires `DAYBOOK_E2E_BASE_URL`, `DAYBOOK_E2E_STORAGE_STATE` pointing to an existing Git-ignored signed-in Chromium state, and `DAYBOOK_E2E_ALLOW_RESTORE=1`; otherwise it aborts before its schema-version-4 synthetic restore. The configuration hides the state path/content in errors. A separate fresh browser context checks that a signed-out deep route reaches hosted sign-in with its `redirect_url` preserved; the actual hosted sign-in return still requires a disposable Clerk login. The desktop and mobile Chromium projects use 1440×1000 and 390×844 viewports, retain failed traces, and store route comparison captures only under ignored `apps/web/test-results/`. Browser and visual/keyboard gates remain unpassed until a disposable authenticated stack runs the checks and its captures are reviewed.
+The opt-in Playwright suite runs `npm --prefix apps/web run test:e2e` against a signed-in disposable Clerk account on a loopback migration stack. It requires `DAYBOOK_E2E_BASE_URL`, `DAYBOOK_E2E_STORAGE_STATE` pointing to an existing Git-ignored signed-in Chromium state, and `DAYBOOK_E2E_ALLOW_RESTORE=1`; otherwise it aborts before its schema-version-4 synthetic restore. The configuration hides the state path/content in errors. Each authenticated case loads the Dashboard first to refresh Clerk's short-lived session before posting its synthetic restore through the browser context. A separate fresh browser context checks that a signed-out deep route reaches hosted sign-in with its `redirect_url` preserved; actual hosted sign-in return uses a disposable Clerk login. The desktop and mobile Chromium projects use 1440×1000 and 390×844 viewports, check horizontal overflow and the Settings birth-date label width, retain failed traces, and store route comparison captures only under ignored `apps/web/test-results/`. Local browser and visual/keyboard evidence is recorded in the Phase 6 readiness report; the public HTTPS route must be checked separately before cutover.
 
 Phase 4 adds the SQLite export and PostgreSQL import checks:
 

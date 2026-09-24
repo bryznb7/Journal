@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import backup from "./fixtures/daybook-backup.json";
 
-test.beforeEach(async ({ request }) => {
-  const response = await request.post("/api/restore", {
+test.beforeEach(async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  const response = await page.request.post("/api/restore", {
     headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! },
     data: backup
   });
@@ -14,7 +16,10 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main-content");
-  await expect(page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
+  const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Dashboard" });
+  if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu" }).click();
+  await expect(dashboardLink).toHaveAttribute("aria-current", "page");
+  if (testInfo.project.name === "mobile") await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Account for / }).click();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(signOut).toBeVisible();
@@ -34,6 +39,7 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await page.keyboard.press("Escape");
   await expect(search).toBeFocused();
   await expect(results).toBeHidden();
+  await search.clear();
   await search.fill("Synthetic");
   await results.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/journal\/2026-09-02$/);
@@ -42,7 +48,7 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
     const menu = page.getByRole("button", { name: "Menu" });
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
-    await page.getByRole("button", { name: "Close navigation" }).click();
+    await page.getByRole("button", { name: "Close navigation" }).click({ position: { x: 380, y: 400 } });
     await expect(menu).toBeFocused();
     await menu.click();
     await page.keyboard.press("Escape");
@@ -302,6 +308,7 @@ test("desktop and mobile route comparison captures", async ({ page }, testInfo) 
       await page.goto(url);
       await expect(page.getByRole("heading", { name: title, level: side === "next" ? 1 : 2, exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${side} ${name} horizontal overflow`).toBe(true);
+      if (name === "settings") expect((await page.locator('label[for="birth-date"]').boundingBox())?.width, `${side} birth-date label width`).toBeGreaterThan(100);
       const path = testInfo.outputPath(`${name}-${side}.png`);
       await page.screenshot({ path, fullPage: true });
       await testInfo.attach(`${name}-${side}`, { path, contentType: "image/png" });

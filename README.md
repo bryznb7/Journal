@@ -92,7 +92,7 @@ $env:DAYBOOK_E2E_ALLOW_RESTORE='1'
 npm --prefix apps/web run test:e2e
 ```
 
-The browser command aborts before restore unless `DAYBOOK_E2E_ALLOW_RESTORE=1` and the base URL is loopback. It also rejects absent, invalid, or non-ignored state files without printing their paths or contents. Browser and visual/keyboard acceptance remain unpassed until this suite runs against a disposable signed-in stack and its captures are reviewed. The separate Phase 4 PostgreSQL tests, two-user Clerk smoke, and two independent empty-target migration rehearsals remain required on their own evidence.
+The browser command aborts before restore unless `DAYBOOK_E2E_ALLOW_RESTORE=1` and the base URL is loopback. It also rejects absent, invalid, or non-ignored state files without printing their paths or contents. Local browser, two-user Clerk, PostgreSQL, and migration-rehearsal results are recorded in `docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md`; public-route verification and production cutover gates remain open.
 
 The Node/SQLite app remains available through `npm start` on <http://127.0.0.1:4317> as the rollback/reference runtime. It continues to use `data/journal.db`; the two stacks do not share product data.
 

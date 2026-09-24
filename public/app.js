@@ -1050,7 +1050,8 @@ export async function renderSettings() {
   modeFieldset.append(modeOptions);
   accentFieldset.append(accentOptions);
   appearanceSection.append(element('h3', { text: 'Appearance' }), element('p', { text: 'Choose the look that feels easiest to write in.' }), modeFieldset, accentFieldset);
-  birthDateForm.append(birthDateLabel, birthDate, element('button', { text: 'Save birth date', className: 'primary', attributes: { type: 'submit' } }));
+  birthDateLabel.append(birthDate);
+  birthDateForm.append(birthDateLabel, element('button', { text: 'Save birth date', className: 'primary', attributes: { type: 'submit' } }));
   lifeSection.append(element('h3', { text: 'Life in weeks' }), element('p', { text: 'Your dashboard fills one dot for every seven days since you were born.' }), birthDateForm);
   app.replaceChildren(heading, intro, appearanceSection, lifeSection, backupSection, typesSection);
   try {
