@@ -1,7 +1,7 @@
 # Daybook
 
 Daybook is a small journal app with Clerk authentication and per-user data isolation.
-The first SaaS milestone supports Google OAuth and email verification codes through Clerk's hosted Account Portal.
+The Node/SQLite reference app supports Google OAuth and email verification codes through Clerk's hosted Account Portal. The separate migration stack uses Daybook-hosted Clerk components, described below.
 
 ## Local setup
 
@@ -22,7 +22,7 @@ Open <http://127.0.0.1:4317> after the server starts.
 
 Never deploy a Clerk development instance or commit `.env`. The `.env` file is ignored by Git; `.env.example` is intentionally tracked.
 
-## Clerk production setup
+## Clerk production setup for the Node/SQLite reference app
 
 Use a separate Clerk production instance before exposing Daybook to customers. Repeat the same provider choices (Google and email verification code; no passwords, SMS, or Organizations). In Clerk Dashboard → API keys → Allowed origins, replace the local entry with the exact HTTPS `DAYBOOK_ORIGIN` (scheme, host, and any port; no path). In Clerk Dashboard → Account Portal → Redirects, set the production fallback redirect URLs to that same exact origin. Set `CLERK_SIGN_IN_URL` to the production Account Portal `/sign-in` URL and `CLERK_USER_PROFILE_URL` to its `/user` URL. Keep the publishable key in browser configuration only; keep the secret key server-side.
 
@@ -45,16 +45,16 @@ The Node reference checks remain `npm test` plus `git diff --check`. The migrati
 
 ## Migration stack development and Phase 5 browser checks
 
-The additive migration stack runs separately from the Node reference app. Its Next.js root redirects to the authenticated dashboard and implements Dashboard, Journal, Memories, Thoughts, Wishlist, Settings, Account, and global search. The unchanged browser is served at `/legacy/` as the visual and rollback reference. Go and PostgreSQL own every product API; Clerk supplies frontend identity, while Go alone authorizes same-origin `/api/*` requests.
+The additive migration stack runs separately from the Node reference app. Its Next.js root redirects to the authenticated dashboard and implements Dashboard, Journal, Memories, Thoughts, Wishlist, Settings, Account, and global search. Sign-in, sign-up, and account management use Clerk components at Daybook's own `/sign-in`, `/sign-up`, and `/account/manage` routes. The unchanged browser is served at `/legacy/` as the visual and rollback reference. Go and PostgreSQL own every product API; Clerk supplies frontend identity, while Go alone authorizes same-origin `/api/*` requests.
 
-Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. Then start the isolated stack:
+Prerequisites: Go 1.27.1+ and Docker Desktop with Compose. Copy `deploy/.env.example` to the ignored `deploy/.env`, replace every Clerk placeholder with development credentials, configure Clerk for the exact origin `http://127.0.0.1:4318`, and keep `DAYBOOK_ORIGIN` set to that value. For this local stack, keep `CLERK_SIGN_IN_URL=http://127.0.0.1:4318/sign-in` and `CLERK_USER_PROFILE_URL=http://127.0.0.1:4318/account/manage`. On a later public HTTPS deployment, change both URLs and `DAYBOOK_ORIGIN` to that same public origin. The separate Node/SQLite `.env` continues using the hosted Account Portal URLs. Then start the isolated stack:
 
 ```powershell
 docker compose --env-file deploy/.env -f deploy/compose.yaml up --build -d
 docker compose --env-file deploy/.env -f deploy/compose.yaml ps
 ```
 
-Open <http://127.0.0.1:4318> for the Next.js app and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API.
+Open <http://127.0.0.1:4318> for the Next.js app and <http://127.0.0.1:4318/legacy/> for the unchanged browser backed entirely by the Go/PostgreSQL API. Sign out and open a deep link in each browser to confirm that `/sign-in` stays on Daybook and returns to that page after authentication; open `/account/manage` to check profile and security controls.
 
 Stop it without removing PostgreSQL data:
 
@@ -83,7 +83,7 @@ npm --prefix apps/web run build
 docker compose --env-file deploy/.env.example -f deploy/compose.yaml config
 ```
 
-The optional Playwright browser suite restores `apps/web/e2e/fixtures/daybook-backup.json` into the signed-in account before each check. Use only a disposable local Clerk account and database. The fixture contains synthetic writing and schema-required local numeric record references, never a Clerk ID or private user content. Save a signed-in Playwright Chromium storage state in a Git-ignored file, such as `apps/web/.auth/test-user.json`; never commit that state or browser output. The suite uses Chromium at desktop 1440×1000 and mobile 390×844, captures Next.js and `/legacy/` route comparisons under ignored `apps/web/test-results/`, and retains failed traces there.
+The optional Playwright browser suite restores `apps/web/e2e/fixtures/daybook-backup.json` into the signed-in account before each check. Use only a disposable local Clerk account and database. The fixture contains synthetic writing and schema-required local numeric record references, never a Clerk ID or private user content. Save a signed-in Playwright Chromium storage state in a Git-ignored file, such as `apps/web/.auth/test-user.json`; never commit that state or browser output. The suite uses Chromium at desktop 1440×1000 and mobile 390×844, checks same-origin signed-out deep links and sign-up, captures Next.js and `/legacy/` route comparisons under ignored `apps/web/test-results/`, and retains failed traces there.
 
 ```powershell
 $env:DAYBOOK_E2E_BASE_URL='http://127.0.0.1:4318'
@@ -92,7 +92,7 @@ $env:DAYBOOK_E2E_ALLOW_RESTORE='1'
 npm --prefix apps/web run test:e2e
 ```
 
-The browser command aborts before restore unless `DAYBOOK_E2E_ALLOW_RESTORE=1` and the base URL is loopback. It also rejects absent, invalid, or non-ignored state files without printing their paths or contents. Browser and visual/keyboard acceptance remain unpassed until this suite runs against a disposable signed-in stack and its captures are reviewed. The separate Phase 4 PostgreSQL tests, two-user Clerk smoke, and two independent empty-target migration rehearsals remain required on their own evidence.
+The browser command aborts before restore unless `DAYBOOK_E2E_ALLOW_RESTORE=1` and the base URL is loopback. It also rejects absent, invalid, or non-ignored state files without printing their paths or contents. Local browser, two-user Clerk, PostgreSQL, and migration-rehearsal results are recorded in `docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md`; public-route verification and production cutover gates remain open.
 
 The Node/SQLite app remains available through `npm start` on <http://127.0.0.1:4317> as the rollback/reference runtime. It continues to use `data/journal.db`; the two stacks do not share product data.
 
@@ -181,7 +181,7 @@ Before cleanup, verify the project name is exactly `daybook-phase4-rehearsal-2`,
 docker compose -p daybook-phase4-rehearsal-2 --env-file deploy/.env.example -f deploy/compose.yaml down -v
 ```
 
-Never use the live `daybook-migration` Compose project for rehearsal cleanup. For each rehearsal, record start/end time or reported `elapsedMilliseconds`, exit status, exact equality of every displayed count and hash, confirmation that the target was independently empty, and the rollback action: discard rehearsal PostgreSQL and retain SQLite. Both records are pending until Docker, PostgreSQL, and an authorized production-like SQLite copy are available; no rehearsal result is claimed by this repository change.
+Never use the live `daybook-migration` Compose project for rehearsal cleanup. For each rehearsal, record start/end time or reported `elapsedMilliseconds`, exit status, exact equality of every displayed count and hash, confirmation that the target was independently empty, and the rollback action: discard rehearsal PostgreSQL and retain SQLite. Two independent rehearsals from a protected SQLite copy passed on September 24, 2026; see the [Phase 6 readiness report](docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md). This is not a production cutover.
 
 ### Phase 4 verification gate
 

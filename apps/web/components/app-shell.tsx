@@ -253,7 +253,9 @@ export function AppShell({
           id="app-sidebar"
           ref={sidebar}
           onBlur={(event) => {
-            if (navOpen && (!event.relatedTarget || !sidebar.current?.contains(event.relatedTarget))) closeNavigation();
+            if (navOpen && (!event.relatedTarget || !sidebar.current?.contains(event.relatedTarget))) {
+              closeNavigation(event.relatedTarget?.classList.contains("nav-backdrop"));
+            }
           }}
         >
           <Link className="brand" href="/dashboard" aria-label="Daybook dashboard" onClick={() => closeNavigation()}>
