@@ -3,7 +3,9 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/mail"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,16 +13,17 @@ import (
 )
 
 type Config struct {
-	Address            string
-	DatabaseURL        string
-	PublishableKey     string
-	SecretKey          string
-	FrontendAPIURL     string
-	SignInURL          string
-	UserProfileURL     string
-	Origin             string
+	Address           string
+	DatabaseURL       string
+	Origin            string
+	SMTPHost          string
+	SMTPPort          int
+	SMTPFrom          string
+	SMTPUsername      string
+	SMTPPassword      string
+	SMTPRequireTLS    bool
 	CompatibilityZone *time.Location
-	ShutdownTimeout    time.Duration
+	ShutdownTimeout   time.Duration
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -28,56 +31,55 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	publishableKey, err := required(getenv, "CLERK_PUBLISHABLE_KEY")
-	if err != nil {
-		return Config{}, err
-	}
-	secretKey, err := required(getenv, "CLERK_SECRET_KEY")
-	if err != nil {
-		return Config{}, err
-	}
-	frontendAPIURL, err := webURL(getenv, "CLERK_FRONTEND_API_URL", false)
-	if err != nil {
-		return Config{}, err
-	}
-	signInURL, err := webURL(getenv, "CLERK_SIGN_IN_URL", true)
-	if err != nil {
-		return Config{}, err
-	}
-	userProfileURL, err := webURL(getenv, "CLERK_USER_PROFILE_URL", true)
-	if err != nil {
-		return Config{}, err
-	}
 	origin, err := webURL(getenv, "DAYBOOK_ORIGIN", true)
 	if err != nil {
 		return Config{}, err
 	}
-	for _, accountURL := range []struct{ name, value string }{
-		{"CLERK_SIGN_IN_URL", signInURL}, {"CLERK_USER_PROFILE_URL", userProfileURL},
-	} {
-		if strings.HasPrefix(accountURL.value, "http://") && !strings.HasPrefix(accountURL.value, origin+"/") {
-			return Config{}, fmt.Errorf("%s must use the Daybook origin for local HTTP", accountURL.name)
-		}
+	smtpHost, err := required(getenv, "SMTP_HOST")
+	if err != nil {
+		return Config{}, err
+	}
+	portString, err := required(getenv, "SMTP_PORT")
+	if err != nil {
+		return Config{}, err
+	}
+	smtpPort, err := strconv.Atoi(portString)
+	if err != nil || smtpPort < 1 || smtpPort > 65535 {
+		return Config{}, errors.New("SMTP_PORT must be 1–65535")
+	}
+	smtpFrom, err := required(getenv, "SMTP_FROM")
+	if err != nil {
+		return Config{}, err
+	}
+	address, err := mail.ParseAddress(smtpFrom)
+	if err != nil || address.Address != smtpFrom {
+		return Config{}, errors.New("SMTP_FROM must be one email address")
+	}
+	smtpUsername := strings.TrimSpace(getenv("SMTP_USERNAME"))
+	smtpPassword := getenv("SMTP_PASSWORD")
+	if (smtpUsername == "") != (smtpPassword == "") {
+		return Config{}, errors.New("SMTP_USERNAME and SMTP_PASSWORD must both be set or both be empty")
 	}
 	compatibilityZone, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
 		return Config{}, fmt.Errorf("load compatibility zone: %w", err)
 	}
-	address := strings.TrimSpace(getenv("DAYBOOK_API_ADDRESS"))
-	if address == "" {
-		address = ":8080"
+	apiAddress := strings.TrimSpace(getenv("DAYBOOK_API_ADDRESS"))
+	if apiAddress == "" {
+		apiAddress = ":8080"
 	}
 	return Config{
-		Address:            address,
-		DatabaseURL:        databaseURL,
-		PublishableKey:     publishableKey,
-		SecretKey:          secretKey,
-		FrontendAPIURL:     frontendAPIURL,
-		SignInURL:          signInURL,
-		UserProfileURL:     userProfileURL,
-		Origin:             origin,
+		Address:           apiAddress,
+		DatabaseURL:       databaseURL,
+		Origin:            origin,
+		SMTPHost:          smtpHost,
+		SMTPPort:          smtpPort,
+		SMTPFrom:          smtpFrom,
+		SMTPUsername:      smtpUsername,
+		SMTPPassword:      smtpPassword,
+		SMTPRequireTLS:    !strings.EqualFold(smtpHost, "mailpit"),
 		CompatibilityZone: compatibilityZone,
-		ShutdownTimeout:    5 * time.Second,
+		ShutdownTimeout:   5 * time.Second,
 	}, nil
 }
 
@@ -95,18 +97,12 @@ func webURL(getenv func(string) string, name string, localHTTP bool) (string, er
 		return "", err
 	}
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.EscapedPath() != "" && parsed.EscapedPath() != "/") {
 		return "", fmt.Errorf("%s must be a valid web URL without credentials, query, or fragment", name)
 	}
 	loopback := parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "::1"
 	if parsed.Scheme != "https" && !(localHTTP && parsed.Scheme == "http" && loopback) {
 		return "", fmt.Errorf("%s must use HTTPS, except for local loopback development", name)
 	}
-	path := parsed.EscapedPath()
-	if path == "/" {
-		path = ""
-	} else {
-		path = strings.TrimSuffix(path, "/")
-	}
-	return parsed.Scheme + "://" + parsed.Host + path, nil
+	return parsed.Scheme + "://" + parsed.Host, nil
 }

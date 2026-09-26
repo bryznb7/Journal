@@ -1,0 +1,152 @@
+package auth
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type captureMail struct{ body string }
+
+func (mail *captureMail) Send(_, _, body string) error { mail.body = body; return nil }
+
+func TestLocalAccountFlow(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("auth-test-%d@example.test", time.Now().UnixNano())
+	newEmail := "new-" + email
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", newEmail) })
+	request := func(method, path string, body any, cookie *http.Cookie, origin string) *httptest.ResponseRecorder {
+		t.Helper()
+		var input io.Reader
+		if body != nil {
+			encoded, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input = bytes.NewReader(encoded)
+		}
+		r := httptest.NewRequest(method, path, input)
+		if body != nil {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	post := func(path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		return request(http.MethodPost, path, body, cookie, "http://127.0.0.1:4318")
+	}
+	if w := post("/api/auth/register", map[string]string{"email": email, "name": "Test User", "password": "first password 123"}, nil); w.Code != 202 {
+		t.Fatalf("register: %d %s", w.Code, w.Body.String())
+	}
+	if w := post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil); w.Code != 403 {
+		t.Fatalf("unverified login: %d", w.Code)
+	}
+	token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+	if len(token) != 2 {
+		t.Fatal("verification token not mailed")
+	}
+	if w := post("/api/auth/verify", map[string]string{"token": token[1]}, nil); w.Code != 204 {
+		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
+	}
+	w := post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil)
+	if w.Code != 200 || len(w.Result().Cookies()) != 1 {
+		t.Fatalf("login: %d %s", w.Code, w.Body.String())
+	}
+	cookie := w.Result().Cookies()[0]
+	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+		t.Fatal("unsafe session cookie")
+	}
+	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 200 {
+		t.Fatalf("account: %d", w.Code)
+	}
+	if w = request(http.MethodPut, "/api/account/name", map[string]string{"name": "New Name"}, cookie, "https://attacker.test"); w.Code != 403 {
+		t.Fatalf("cross-origin change: %d", w.Code)
+	}
+	if w = post("/api/auth/forgot-password", map[string]string{"email": email}, nil); w.Code != 202 {
+		t.Fatalf("forgot: %d", w.Code)
+	}
+	token = regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+	if len(token) != 2 {
+		t.Fatal("reset token not mailed")
+	}
+	if w = post("/api/auth/reset-password", map[string]string{"token": token[1], "password": "second password 456"}, nil); w.Code != 204 {
+		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
+	}
+	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+		t.Fatalf("old session survived reset: %d", w.Code)
+	}
+	if w = post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil); w.Code != 401 {
+		t.Fatalf("old password worked: %d", w.Code)
+	}
+	if w = post("/api/auth/sign-in", map[string]string{"email": email, "password": "second password 456"}, nil); w.Code != 200 {
+		t.Fatalf("new password failed: %d", w.Code)
+	}
+	cookie = w.Result().Cookies()[0]
+	if w = request(http.MethodPut, "/api/account/name", map[string]string{"name": "Updated User"}, cookie, "http://127.0.0.1:4318"); w.Code != 200 {
+		t.Fatalf("name change: %d %s", w.Code, w.Body.String())
+	}
+	if w = request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": "second password 456", "newPassword": "third password 789"}, cookie, "http://127.0.0.1:4318"); w.Code != 204 {
+		t.Fatalf("password change: %d %s", w.Code, w.Body.String())
+	}
+	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+		t.Fatalf("session survived password change: %d", w.Code)
+	}
+	if w = post("/api/auth/sign-in", map[string]string{"email": email, "password": "third password 789"}, nil); w.Code != 200 {
+		t.Fatalf("changed password login: %d %s", w.Code, w.Body.String())
+	}
+	cookie = w.Result().Cookies()[0]
+	if w = request(http.MethodPut, "/api/account/email", map[string]string{"email": newEmail, "currentPassword": "third password 789"}, cookie, "http://127.0.0.1:4318"); w.Code != 202 {
+		t.Fatalf("email change: %d %s", w.Code, w.Body.String())
+	}
+	token = regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+	if len(token) != 2 {
+		t.Fatal("email change token not mailed")
+	}
+	if w = post("/api/auth/verify", map[string]string{"token": token[1], "purpose": "email"}, nil); w.Code != 204 {
+		t.Fatalf("email verify: %d %s", w.Code, w.Body.String())
+	}
+	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+		t.Fatalf("old session survived email change: %d", w.Code)
+	}
+	if w = post("/api/auth/sign-in", map[string]string{"email": newEmail, "password": "third password 789"}, nil); w.Code != 200 {
+		t.Fatalf("new email login: %d %s", w.Code, w.Body.String())
+	}
+	cookie = w.Result().Cookies()[0]
+	if w = request(http.MethodDelete, "/api/account", map[string]string{"password": "third password 789"}, cookie, "http://127.0.0.1:4318"); w.Code != 204 {
+		t.Fatalf("account deletion: %d %s", w.Code, w.Body.String())
+	}
+	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+		t.Fatalf("session survived account deletion: %d", w.Code)
+	}
+}

@@ -1,5 +1,6 @@
 export type AppearanceMode = "light" | "dark" | "system";
 export type AccentColor = "green" | "blue" | "plum" | "terracotta" | "gold";
+export type Account = { id: string; email: string; name: string };
 export type Settings = {
   appearanceMode: AppearanceMode;
   accentColor: AccentColor;

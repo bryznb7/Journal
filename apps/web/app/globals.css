@@ -9,8 +9,6 @@
   --accent-dark: #a0cdb6;
   --accent: var(--accent-light);
   --on-accent: #fffdf8;
-  --daybook-clerk-primary: var(--accent);
-  --daybook-clerk-on-primary: var(--on-accent);
   --shadow: rgb(25 35 30 / .08);
   --backdrop: rgb(15 20 18 / .48);
   --text-muted: #66716b;
@@ -74,10 +72,13 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .auth-brand { display: inline-block; margin-bottom: 3rem; color: var(--accent); font: 600 2rem var(--reading); text-decoration: none; }
 .auth-intro h1 { max-width: 12ch; font-size: clamp(3rem, 6vw, 5.5rem); line-height: 1.02; }
 .auth-intro p { max-width: 32rem; margin-top: 1.5rem; color: var(--text-muted); font-size: clamp(1rem, 1.5vw, 1.2rem); }
-.auth-form, .profile-editor { min-width: 0; }
-.auth-form > *, .profile-editor > * { max-width: 100%; }
-.auth-form .cl-formButtonPrimary, .profile-editor .cl-formButtonPrimary { color: var(--daybook-clerk-on-primary); background: var(--daybook-clerk-primary); border-color: var(--daybook-clerk-primary); }
-.profile-editor { display: flex; justify-content: center; }
+.auth-form { min-width: 0; }
+.daybook-auth-form { width: 100%; max-width: 29rem; padding: clamp(1.25rem, 4vw, 2rem); background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; box-shadow: 0 12px 36px var(--shadow); }
+.daybook-auth-form label, .account-card form label { display: grid; gap: .35rem; font-weight: 700; }
+.daybook-auth-form input, .account-card form input { width: 100%; }
+.daybook-auth-form button { width: 100%; color: var(--on-accent); background: var(--accent); }
+.daybook-auth-form p { margin: .8rem 0 0; color: var(--text-muted); }
+.daybook-auth-form [role="alert"] { color: var(--danger); }
 @media (max-width: 760px) {
   .auth-page { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.5rem; }
   .auth-brand { margin-bottom: 1.5rem; }
@@ -151,6 +152,8 @@ button:disabled:hover { box-shadow: none; }
 .sign-out:hover { color: var(--text); background: var(--surface-subtle); box-shadow: none; }
 
 .account-grid { max-width: 64rem; margin: 1rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.account-card form { display: grid; gap: .75rem; margin: 1rem 0; }
+.account-message { max-width: 64rem; margin: 0 auto; color: var(--accent); }
 .settings-card { max-width: 64rem; margin: 1rem auto 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
 .settings-card h2 { margin-bottom: .5rem; }
 .settings-card > p { color: var(--text-muted); }

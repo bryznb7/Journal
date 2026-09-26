@@ -1,0 +1,138 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+type ApiError = Error & { code?: string };
+
+export async function accountRequest<T = void>(path: string, body: object): Promise<T> {
+  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const result = response.status === 204 || response.status === 202 ? null : await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result?.error?.message ?? "Please try again.") as ApiError;
+    error.code = result?.error?.code;
+    throw error;
+  }
+  return result as T;
+}
+
+function returnTo() {
+  const supplied = new URLSearchParams(location.search).get("redirect_url");
+  if (!supplied) return "/dashboard";
+  try {
+    const target = new URL(supplied, location.origin);
+    return target.origin === location.origin && !["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/verify-email"].some((path) => target.pathname.startsWith(path)) ? target.href : "/dashboard";
+  } catch { return "/dashboard"; }
+}
+
+export function SignInForm() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const [unverified, setUnverified] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setPending(true); setError(""); setUnverified(false);
+    try { await accountRequest("/api/auth/sign-in", { email, password }); location.assign(returnTo()); }
+    catch (failure) { const problem = failure as ApiError; setError(problem.message); setUnverified(problem.code === "email_unverified"); setPending(false); }
+  }
+  async function resend() {
+    setPending(true);
+    try { await accountRequest("/api/auth/resend-verification", { email }); setError("Verification email sent. Check your inbox."); }
+    catch (failure) { setError((failure as Error).message); }
+    finally { setPending(false); }
+  }
+  return <form className="daybook-auth-form" onSubmit={submit}>
+    <h2>Sign in</h2>
+    <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+    <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+    {error && <p role="alert">{error}</p>}
+    <button type="submit" disabled={pending}>Sign in</button>
+    {unverified && <button type="button" disabled={pending} onClick={resend}>Resend verification email</button>}
+    <p><Link href="/forgot-password">Forgot password?</Link></p>
+    <p>New here? <Link href="/sign-up">Create an account</Link></p>
+  </form>;
+}
+
+export function SignUpForm() {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setPending(true); setMessage("");
+    try { await accountRequest("/api/auth/register", { name, email, password }); setMessage("Check your email to verify your account, then sign in."); }
+    catch (failure) { setMessage((failure as Error).message); }
+    finally { setPending(false); }
+  }
+  return <form className="daybook-auth-form" onSubmit={submit}>
+    <h2>Create account</h2>
+    <label>Name<input autoComplete="name" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} /></label>
+    <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+    <label>Password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+    <p>Use at least 12 characters.</p>
+    {message && <p role="status">{message}</p>}
+    <button type="submit" disabled={pending}>Create account</button>
+    <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
+  </form>;
+}
+
+export function ForgotPasswordForm() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setPending(true);
+    try { await accountRequest("/api/auth/forgot-password", { email }); setMessage("If this address has an account, a reset link is in its inbox."); }
+    catch (failure) { setMessage((failure as Error).message); }
+    finally { setPending(false); }
+  }
+  return <form className="daybook-auth-form" onSubmit={submit}>
+    <h2>Reset password</h2>
+    <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+    {message && <p role="status">{message}</p>}
+    <button type="submit" disabled={pending}>Send reset link</button>
+    <p><Link href="/sign-in">Back to sign in</Link></p>
+  </form>;
+}
+
+export function VerifyEmailForm() {
+  const started = useRef(false);
+  const [message, setMessage] = useState("Verifying your email…");
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const values = new URLSearchParams(location.hash.slice(1));
+    const token = values.get("token");
+    const purpose = values.get("purpose") ?? "verify";
+    history.replaceState(null, "", location.pathname);
+    if (!token) { setMessage("This verification link is invalid."); return; }
+    accountRequest("/api/auth/verify", { token, purpose })
+      .then(() => setMessage("Email verified. You can sign in now."))
+      .catch((error: Error) => setMessage(error.message));
+  }, []);
+  return <div className="daybook-auth-form"><h2>Verify email</h2><p role="status">{message}</p><Link href="/sign-in">Sign in</Link></div>;
+}
+
+export function ResetPasswordForm() {
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => { setToken(new URLSearchParams(location.hash.slice(1)).get("token") ?? ""); }, []);
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setPending(true);
+    try { await accountRequest("/api/auth/reset-password", { token, password }); history.replaceState(null, "", location.pathname); setMessage("Password updated. Sign in with your new password."); }
+    catch (failure) { setMessage((failure as Error).message); }
+    finally { setPending(false); }
+  }
+  return <form className="daybook-auth-form" onSubmit={submit}>
+    <h2>Choose a new password</h2>
+    {token === "" && <p role="alert">This reset link is invalid.</p>}
+    <label>New password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+    {message && <p role="status">{message}</p>}
+    <button type="submit" disabled={pending || !token}>Update password</button>
+    <p><Link href="/sign-in">Back to sign in</Link></p>
+  </form>;
+}

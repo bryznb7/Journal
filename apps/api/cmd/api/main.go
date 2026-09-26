@@ -43,14 +43,12 @@ func main() {
 		os.Exit(1)
 	}
 	store := postgres.NewStore(pool)
-	authenticate := auth.New(cfg.SecretKey, cfg.Origin, store.ResolveUser, time.Now, logger)
+	accounts := auth.New(pool, cfg.Origin, auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, time.Now, logger)
 
 	server := &http.Server{
 		Addr: cfg.Address,
 		Handler: httpapi.New(httpapi.Options{
-			Store: store, Authenticate: authenticate,
-			PublishableKey: cfg.PublishableKey, FrontendAPIURL: cfg.FrontendAPIURL,
-			SignInURL: cfg.SignInURL, UserProfileURL: cfg.UserProfileURL,
+			Store: store, Authenticate: accounts.Middleware, RegisterAuth: accounts.Register,
 			Now:    time.Now,
 			Today:  func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
 			Logger: logger,

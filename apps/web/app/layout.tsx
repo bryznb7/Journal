@@ -1,4 +1,3 @@
-import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
@@ -25,12 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     <html lang="en" data-theme="system" data-accent="green" suppressHydrationWarning>
       <body className={`${newsreader.variable} ${jakarta.variable}`}>
         <Script src="/theme-bootstrap.js" strategy="beforeInteractive" />
-        <ClerkProvider
-          publishableKey={process.env.CLERK_PUBLISHABLE_KEY}
-          signInUrl="/sign-in"
-          signUpUrl="/sign-up"
-          appearance={{ variables: { colorPrimary: "var(--daybook-clerk-primary)", colorForeground: "var(--text)", colorBackground: "var(--surface)", fontFamily: "var(--ui)" } }}
-        >{children}</ClerkProvider>
+        {children}
       </body>
     </html>
   );

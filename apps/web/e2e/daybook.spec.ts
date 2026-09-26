@@ -25,8 +25,8 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await expect(signOut).toBeVisible();
   expect(await signOut.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await page.getByRole("link", { name: "Manage account" }).click();
-  await expect(page).toHaveURL(/\/account\/manage$/);
-  await expect(page.getByRole("region", { name: "Manage account" })).toBeVisible();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await page.goto("/dashboard");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Switch to light mode" }).click();
@@ -296,26 +296,24 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page })
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
 });
 
-test("desktop and mobile route comparison captures", async ({ page }, testInfo) => {
+test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const routes = [
-    ["dashboard", "/dashboard", "#/dashboard", "Dashboard"],
-    ["journal", "/journal/2026-09-02", "#/journal/2026-09-02", "Journal"],
-    ["thoughts", "/thoughts", "#/thoughts", "Thoughts"],
-    ["thought-editor", "/thoughts/new", "#/thoughts/new", "New thought"],
-    ["wishlist", "/wishlist", "#/wishlist", "Wishlist"],
-    ["memories", "/memories", "#/memories", "Memories"],
-    ["settings", "/settings", "#/settings", "Settings"],
-    ["account", "/account", "#/account", "Account"]
+    ["dashboard", "/dashboard", "Dashboard"],
+    ["journal", "/journal/2026-09-02", "Journal"],
+    ["thoughts", "/thoughts", "Thoughts"],
+    ["thought-editor", "/thoughts/new", "New thought"],
+    ["wishlist", "/wishlist", "Wishlist"],
+    ["memories", "/memories", "Memories"],
+    ["settings", "/settings", "Settings"],
+    ["account", "/account", "Account"]
   ] as const;
-  for (const [name, next, legacy, title] of routes) {
-    for (const [side, url] of [["next", next], ["legacy", `/legacy/${legacy}`]] as const) {
-      await page.goto(url);
-      await expect(page.getByRole("heading", { name: title, level: side === "next" ? 1 : 2, exact: true })).toBeVisible();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${side} ${name} horizontal overflow`).toBe(true);
-      if (name === "settings") expect((await page.locator('label[for="birth-date"]').boundingBox())?.width, `${side} birth-date label width`).toBeGreaterThan(100);
-      const path = testInfo.outputPath(`${name}-${side}.png`);
-      await page.screenshot({ path, fullPage: true });
-      await testInfo.attach(`${name}-${side}`, { path, contentType: "image/png" });
-    }
+  for (const [name, url, title] of routes) {
+    await page.goto(url);
+    await expect(page.getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} horizontal overflow`).toBe(true);
+    if (name === "settings") expect((await page.locator('label[for="birth-date"]').boundingBox())?.width, `${name} birth-date label width`).toBeGreaterThan(100);
+    const path = testInfo.outputPath(`${name}.png`);
+    await page.screenshot({ path, fullPage: true });
+    await testInfo.attach(name, { path, contentType: "image/png" });
   }
 });

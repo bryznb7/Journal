@@ -1,6 +1,5 @@
 "use client";
 
-import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -16,11 +15,14 @@ import {
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
 import { createSettingsSaver } from "../lib/settings";
 import { createAppearanceUpdate } from "../lib/theme";
-import type { AccentColor, AppearanceMode, Settings } from "../lib/types";
+import type { Account, AccentColor, AppearanceMode, Settings } from "../lib/types";
 import { GlobalSearch } from "./global-search";
 
 export type DaybookContext = {
   userId: string;
+  account: Account;
+  updateAccount(account: Account): void;
+  signOut(): Promise<void>;
   api: ApiClient;
   settings: Settings;
   applySettings(settings: Settings): void;
@@ -54,8 +56,8 @@ export function useDaybook(): DaybookContext {
   return value;
 }
 
-function redirectToSignIn(signInUrl: string) {
-  const target = new URL(signInUrl, location.origin);
+function redirectToSignIn() {
+  const target = new URL("/sign-in", location.origin);
   target.searchParams.set("redirect_url", location.href);
   location.assign(target.href);
 }
@@ -68,18 +70,12 @@ function validSettings(value: Settings): Settings {
   };
 }
 
-export function AppShell({
-  children,
-  signInUrl,
-  userProfileUrl
-}: {
-  children: ReactNode;
-  signInUrl: string;
-  userProfileUrl: string;
-}) {
-  const { isLoaded, isSignedIn, userId } = useAuth();
-  const { user } = useUser();
-  const { signOut } = useClerk();
+export function AppShell({ children }: { children: ReactNode }) {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [isLoaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const isSignedIn = account !== null;
+  const userId = account?.id ?? null;
   const pathname = usePathname();
   const identity = useMemo(createShellIdentity, []);
   const navToggle = useRef<HTMLButtonElement>(null);
@@ -94,6 +90,24 @@ export function AppShell({
   const [settings, setSettings] = useState(defaultSettings);
   const [status, setStatusValue] = useState({ message: "", state: "default" as "default" | "success" | "error" });
   const [currentDate, setCurrentDate] = useState({ dateTime: "", label: "" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) { redirectToSignIn(); return; }
+        if (!response.ok) throw new Error("Account unavailable.");
+        setAccount(await response.json() as Account);
+      })
+      .catch((error: Error) => { if (error.name !== "AbortError") setLoadError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoaded(true); });
+    return () => controller.abort();
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try { await fetch("/api/auth/sign-out", { method: "POST" }); }
+    finally { identity.sync(null); location.assign("/sign-in"); }
+  }, [identity]);
 
   const setStatus = useCallback((message: string, state: "default" | "success" | "error" = "default") => {
     setStatusValue({ message, state });
@@ -114,8 +128,8 @@ export function AppShell({
 
   const api = useMemo(() => createApiClient({
     getUserId: identity.getUserId,
-    onUnauthenticated: () => redirectToSignIn(signInUrl)
-  }), [identity, signInUrl]);
+    onUnauthenticated: redirectToSignIn
+  }), [identity]);
 
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,
@@ -159,11 +173,11 @@ export function AppShell({
       location.reload();
       return;
     }
-    if (!isSignedIn || !userId) {
-      redirectToSignIn(signInUrl);
+    if ((!isSignedIn || !userId) && !loadError) {
+      redirectToSignIn();
       return;
     }
-  }, [identity, isLoaded, isSignedIn, signInUrl, userId]);
+  }, [identity, isLoaded, isSignedIn, loadError, userId]);
 
   useEffect(() => {
     if (!identityValid || !isSignedIn || !userId) return;
@@ -233,15 +247,16 @@ export function AppShell({
     }
   };
 
-  if (!isLoaded || invalidated || !identityValid || !isSignedIn || !userId) {
+  if (loadError) return <main className="configuration-error" role="alert">Unable to load your account. <button type="button" onClick={() => location.reload()}>Retry</button></main>;
+  if (!isLoaded || invalidated || !identityValid || !isSignedIn || !userId || !account) {
     return <p className="opening-status" role="status">Opening Daybook…</p>;
   }
 
-  const name = user?.firstName || user?.fullName?.split(/\s+/)[0] || "there";
-  const email = user?.primaryEmailAddress?.emailAddress ?? "";
+  const name = account.name.split(/\s+/)[0] || "there";
+  const email = account.email;
   const initial = name.slice(0, 1).toUpperCase();
   const nextMode = createAppearanceUpdate(settings, matchMedia("(prefers-color-scheme: dark)").matches)!.next.appearanceMode;
-  const context = { userId, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus };
+  const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus };
 
   return (
     <Daybook.Provider value={context}>
@@ -291,18 +306,18 @@ export function AppShell({
             <div className="account-actions">
               <button className="account-menu-button" type="button" popoverTarget="account-menu" aria-label={`Account for ${name}`}>
                 <span className="topbar-avatar" aria-hidden="true">
-                  {user?.imageUrl ? <img src={user.imageUrl} alt="" /> : <span>{initial}</span>}
+                  <span>{initial}</span>
                 </span>
               </button>
               <div className="account-menu" id="account-menu" popover="auto" ref={accountMenu}>
                 <Link className="account-link" href="/account" onClick={() => accountMenu.current?.hidePopover()}>
                   <span className="menu-avatar" aria-hidden="true">
-                    {user?.imageUrl ? <img src={user.imageUrl} alt="" /> : <span>{initial}</span>}
+                    <span>{initial}</span>
                   </span>
                   <span className="account-copy"><strong>{name}</strong><span className="account-email">{email}</span></span>
                 </Link>
-                <a className="account-link compact" href={userProfileUrl}>Manage account</a>
-                <button className="sign-out" type="button" onClick={() => signOut()}>Sign out</button>
+                <Link className="account-link compact" href="/account">Manage account</Link>
+                <button className="sign-out" type="button" onClick={signOut}>Sign out</button>
               </div>
             </div>
           </header>

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"time"
@@ -29,15 +28,12 @@ type store interface {
 }
 
 type Options struct {
-	Store          store
-	Authenticate   func(http.Handler) http.Handler
-	PublishableKey string
-	FrontendAPIURL string
-	SignInURL      string
-	UserProfileURL string
-	Now            func() time.Time
-	Today          func() string
-	Logger         *slog.Logger
+	Store        store
+	Authenticate func(http.Handler) http.Handler
+	RegisterAuth func(*http.ServeMux)
+	Now          func() time.Time
+	Today        func() string
+	Logger       *slog.Logger
 }
 
 func New(options Options) http.Handler {
@@ -99,19 +95,9 @@ func New(options Options) http.Handler {
 	public.HandleFunc("GET /api/health", func(response http.ResponseWriter, _ *http.Request) {
 		writeJSON(response, http.StatusOK, map[string]bool{"ok": true})
 	})
-	public.HandleFunc("GET /auth/config.js", func(response http.ResponseWriter, _ *http.Request) {
-		body, _ := json.Marshal(struct {
-			PublishableKey string `json:"publishableKey"`
-			FrontendAPIURL string `json:"frontendApiUrl"`
-			SignInURL      string `json:"signInUrl"`
-			UserProfileURL string `json:"userProfileUrl"`
-		}{options.PublishableKey, options.FrontendAPIURL, options.SignInURL, options.UserProfileURL})
-		response.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		response.Header().Set("Cache-Control", "no-store")
-		_, _ = response.Write([]byte("globalThis.daybookAuthConfig=" + string(body) + ";"))
-	})
-	public.Handle("HEAD /auth/config.js", notFound)
-	public.Handle("/auth/config.js", notFound)
+	if options.RegisterAuth != nil {
+		options.RegisterAuth(public)
+	}
 	public.Handle("HEAD /api/health", authenticated)
 	public.Handle("/api/", authenticated)
 	return withSecurityHeaders(public)

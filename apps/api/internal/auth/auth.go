@@ -2,20 +2,54 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
-	"github.com/clerk/clerk-sdk-go/v2"
-	clerkhttp "github.com/clerk/clerk-sdk-go/v2/http"
-	"github.com/clerk/clerk-sdk-go/v2/jwks"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type ResolveUser func(context.Context, string, time.Time) (int64, error)
+const sessionCookie = "daybook_session"
 
 type userIDKey struct{}
+
+type Account struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
+
+type Sender interface {
+	Send(to, subject, body string) error
+}
+
+type Service struct {
+	db       *pgxpool.Pool
+	origin   string
+	mail     Sender
+	now      func() time.Time
+	logger   *slog.Logger
+	mu       sync.Mutex
+	attempts map[string]attempt
+}
+
+type attempt struct {
+	count int
+	until time.Time
+}
+
+func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger) *Service {
+	return &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, attempts: make(map[string]attempt)}
+}
 
 func UserID(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(userIDKey{}).(int64)
@@ -26,54 +60,84 @@ func WithUserID(ctx context.Context, id int64) context.Context {
 	return context.WithValue(ctx, userIDKey{}, id)
 }
 
-func New(secretKey, origin string, resolve ResolveUser, now func() time.Time, logger *slog.Logger) func(http.Handler) http.Handler {
-	return newWithOptions(secretKey, origin, resolve, now, logger)
-}
-
-func newWithOptions(secretKey, origin string, resolve ResolveUser, now func() time.Time, logger *slog.Logger, options ...clerkhttp.AuthorizationOption) func(http.Handler) http.Handler {
-	client := jwks.NewClient(&clerk.ClientConfig{Key: clerk.String(secretKey)})
-	options = append([]clerkhttp.AuthorizationOption{
-		clerkhttp.JWKSClient(client),
-		clerkhttp.AuthorizationJWTExtractor(sessionToken),
-		clerkhttp.AuthorizedPartyMatches(origin),
-		clerkhttp.AuthorizationFailureHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+func (s *Service) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.validOrigin(r) {
+			writeAuthError(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "Request origin is not allowed.")
+			return
+		}
+		_, id, _, err := s.session(r)
+		if err != nil {
+			if !errors.Is(err, pgx.ErrNoRows) {
+				s.logger.ErrorContext(r.Context(), "session lookup", "error", err)
+			}
 			writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
-		})),
-	}, options...)
-	verify := clerkhttp.WithHeaderAuthorization(options...)
-	return func(next http.Handler) http.Handler {
-		return verify(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			claims, ok := clerk.SessionClaimsFromContext(r.Context())
-			if !ok || claims == nil || strings.TrimSpace(claims.Subject) == "" || claims.AuthorizedParty != origin {
-				writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
-				return
-			}
-			switch r.Method {
-			case http.MethodPost, http.MethodPut, http.MethodDelete:
-				if r.Header.Get("Origin") != origin {
-					writeAuthError(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "Request origin is not allowed.")
-					return
-				}
-			}
-			id, err := resolve(r.Context(), claims.Subject, now())
-			if err != nil {
-				logger.ErrorContext(r.Context(), "resolve authenticated user", "error", err)
-				writeAuthError(w, http.StatusInternalServerError, "storage_error", "Unable to access local journal storage.")
-				return
-			}
-			next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
-		}))
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
+	})
+}
+
+func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
+	var zero [32]byte
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return Account{}, 0, zero, pgx.ErrNoRows
+	}
+	token, err := base64.RawURLEncoding.DecodeString(cookie.Value)
+	if err != nil || len(token) != 32 {
+		return Account{}, 0, zero, pgx.ErrNoRows
+	}
+	hash := sha256.Sum256(token)
+	var id int64
+	var account Account
+	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], s.now()).Scan(&id, &account.Email, &account.Name)
+	account.ID = strconv.FormatInt(id, 10)
+	return account, id, hash, err
+}
+
+func (s *Service) validOrigin(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return r.Header.Get("Origin") == s.origin
+	default:
+		return true
 	}
 }
 
-func sessionToken(r *http.Request) string {
-	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok && strings.TrimSpace(token) != "" {
-		return strings.TrimSpace(token)
+func randomToken() (string, [32]byte, error) {
+	var raw [32]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return "", [32]byte{}, err
 	}
-	if cookie, err := r.Cookie("__session"); err == nil {
-		return cookie.Value
+	return base64.RawURLEncoding.EncodeToString(raw[:]), sha256.Sum256(raw[:]), nil
+}
+
+func (s *Service) setCookie(w http.ResponseWriter, token string, expires time.Time) {
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, Expires: expires, MaxAge: int(expires.Sub(s.now()).Seconds())})
+}
+
+func (s *Service) clearCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
+}
+
+func (s *Service) limited(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value := s.attempts[key]
+	if s.now().After(value.until) {
+		value = attempt{until: s.now().Add(15 * time.Minute)}
 	}
-	return ""
+	value.count++
+	s.attempts[key] = value
+	// ponytail: process-local limit; use shared storage if Daybook runs multiple API replicas.
+	return value.count > 10
+}
+
+func (s *Service) clearLimit(key string) {
+	s.mu.Lock()
+	delete(s.attempts, key)
+	s.mu.Unlock()
 }
 
 func writeAuthError(w http.ResponseWriter, status int, code, message string) {

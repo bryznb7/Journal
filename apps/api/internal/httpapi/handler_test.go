@@ -52,16 +52,10 @@ func TestPublicRoutes(t *testing.T) {
 	if health.Code != http.StatusOK || health.Body.String() != "{\"ok\":true}\n" {
 		t.Fatalf("health = %d %q", health.Code, health.Body.String())
 	}
-	config := serve(handler, http.MethodGet, "/auth/config.js", "", "")
-	want := `globalThis.daybookAuthConfig={"publishableKey":"pk_test","frontendApiUrl":"https://clerk.test","signInUrl":"https://accounts.test/sign-in","userProfileUrl":"https://accounts.test/user"};`
-	if config.Code != http.StatusOK || config.Body.String() != want {
-		t.Fatalf("config = %d %q", config.Code, config.Body.String())
-	}
 	if called {
 		t.Fatal("public route invoked authentication")
 	}
 	assertHeaders(t, health, "application/json; charset=utf-8")
-	assertHeaders(t, config, "text/javascript; charset=utf-8")
 }
 
 func TestSettingsRoutes(t *testing.T) {
@@ -165,8 +159,7 @@ func TestHeadDoesNotInheritGetRoutes(t *testing.T) {
 
 func testHandler(store store, authenticate func(http.Handler) http.Handler) http.Handler {
 	return New(Options{
-		Store: store, Authenticate: authenticate, PublishableKey: "pk_test", FrontendAPIURL: "https://clerk.test",
-		SignInURL: "https://accounts.test/sign-in", UserProfileURL: "https://accounts.test/user",
+		Store: store, Authenticate: authenticate,
 		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 }
