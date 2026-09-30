@@ -50,7 +50,7 @@ export function DashboardPage() {
               <strong className="life-weeks-title">Life in weeks</strong>
               <span className="life-weeks-count">{livedWeeks.toLocaleString()} of 5,200 weeks</span>
               <span className="life-weeks-legend">Each dot represents one week.</span>
-              <span className="life-weeks-legend">Mint marks weeks lived. Gold marks this week.</span>
+              <span className="life-weeks-legend">Filled dots mark weeks lived. The outlined dot marks this week.</span>
             </div>
           ) : dashboard ? <Link className="journal-view-link" href="/settings">Add your birth date to see your life in weeks.</Link> : null}
         </div>
