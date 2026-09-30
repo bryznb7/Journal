@@ -7,14 +7,10 @@ import { PageHeading } from "../../components/page-heading";
 import { backupPreview } from "../../lib/backup";
 import { localDateString } from "../../lib/dates";
 import { createTypeRenamer, restoreAndReload } from "../../lib/settings";
-import type { AccentColor, AppearanceMode, Settings, ThoughtType } from "../../lib/types";
+import type { AppearanceMode, Settings, ThoughtType } from "../../lib/types";
 
 const modes: { value: AppearanceMode; label: string }[] = [
   { value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System" }
-];
-const accents: { value: AccentColor; label: string }[] = [
-  { value: "green", label: "Green" }, { value: "blue", label: "Blue" }, { value: "plum", label: "Plum" },
-  { value: "terracotta", label: "Terracotta" }, { value: "gold", label: "Gold" }
 ];
 function countText(counts: { dailyEntries: number; thoughtTypes: number; thoughts: number; wishlistItems: number }) {
   return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
@@ -162,10 +158,6 @@ export function SettingsPage() {
       <fieldset className="settings-control-group" disabled={!settingsReady || settingsLocked || restoring}>
         <legend>Appearance</legend>
         <div className="settings-options">{modes.map(({ value, label }) => <label className="settings-option" key={value}><input type="radio" name="appearance-mode" value={value} checked={settingsReady && settings.appearanceMode === value} onChange={() => change({ appearanceMode: value })} /><span>{label}</span></label>)}</div>
-      </fieldset>
-      <fieldset className="settings-control-group" disabled={!settingsReady || settingsLocked || restoring}>
-        <legend>Accent color</legend>
-        <div className="accent-options">{accents.map(({ value, label }) => <label className="accent-swatch" data-accent-swatch={value} key={value}><input type="radio" name="accent-color" value={value} checked={settingsReady && settings.accentColor === value} onChange={() => change({ accentColor: value })} /><span>{label}</span></label>)}</div>
       </fieldset>
     </section>
 

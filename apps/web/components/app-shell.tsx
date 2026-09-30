@@ -117,11 +117,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     const next = validSettings(value);
     setSettings(next);
     document.documentElement.dataset.theme = next.appearanceMode;
-    document.documentElement.dataset.accent = next.accentColor;
     try {
       localStorage.setItem("daybook:theme", JSON.stringify({
-        appearanceMode: next.appearanceMode,
-        accentColor: next.accentColor
+        appearanceMode: next.appearanceMode
       }));
     } catch {}
   }, []);

@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="en" data-theme="system" data-accent="green" suppressHydrationWarning>
+    <html lang="en" data-theme="system" suppressHydrationWarning>
       <body className={`${newsreader.variable} ${jakarta.variable}`}>
         <Script src="/theme-bootstrap.js" strategy="beforeInteractive" />
         {children}
