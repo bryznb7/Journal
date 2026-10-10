@@ -11,7 +11,15 @@ Daybook is a local journal app. The browser uses Next.js, the API uses Go, and P
 5. Open the local inbox at <http://127.0.0.1:8025/>, open the Daybook verification message, and follow its link.
 6. Sign in at <http://127.0.0.1:4318/sign-in>.
 
-The same inbox receives password reset and email change links. Mailpit captures messages locally; they are not delivered to your real email address. You may use any valid email address for local testing. To send real email instead, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, and `SMTP_PASSWORD` in the ignored `deploy/.env` file. The external server must support STARTTLS. Never commit that file.
+The same inbox receives password reset and email change links. Mailpit captures messages locally; they are not delivered to your real email address. You may use any valid email address for local testing.
+
+### Send real verification email during local development
+
+1. Open the ignored `deploy/.env` file. Replace its five `SMTP_*` values with your email provider's SMTP hostname, STARTTLS port, authorized sender address, username, and password or API key. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
+2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Daybook with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
+3. For an account already created, try signing in with its email and password, then select **Resend verification email** when the unverified message appears. Check the real inbox and spam folder. The resend endpoint gives the same success response even if delivery fails; if nothing arrives, check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100` and the provider's delivery logs.
+
+The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Daybook. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
 
 `start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. Existing Clerk accounts and imported journal data are not linked to new accounts, as requested. New accounts begin with an empty journal.
 
