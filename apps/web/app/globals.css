@@ -258,7 +258,7 @@ button:disabled:hover { box-shadow: none; }
 .row-link:hover { color: var(--text); }
 .row-link:hover .ellipsis { text-decoration: underline; text-underline-offset: 3px; }
 .chip { flex: none; padding: .12rem .55rem; color: var(--t, var(--text-muted)); background: color-mix(in srgb, var(--t, var(--text-muted)) 14%, transparent); border-radius: 99px; font-size: .72rem; font-weight: 600; }
-.progress { flex: none; display: inline-flex; align-items: center; gap: .55rem; color: var(--text-muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
+.progress { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: .55rem; color: var(--text-muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
 .bar { width: 96px; height: 6px; display: inline-block; overflow: hidden; background: var(--heat-0); border-radius: 99px; }
 .bar i { display: block; height: 100%; background: var(--sec, var(--text)); border-radius: 99px; }
 
@@ -383,56 +383,82 @@ button:disabled:hover { box-shadow: none; }
 .journal-onboarding-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
 .journal-load-error { margin-bottom: 1rem; color: var(--danger); }
 
-.memories-timeline, .memory-day { display: grid; gap: 1rem; }
-.memories-timeline { width: min(100%, 52rem); margin-top: 1.5rem; }
-.memory-day { min-width: 0; }
-.memory-day > h2 { margin: 1rem 0 0; color: var(--text-muted); font-size: .9rem; }
-.memory-card { min-width: 0; padding: 1rem 1.1rem; display: grid; gap: .45rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); text-decoration: none; overflow-wrap: anywhere; }
-.memory-card:hover { color: var(--text); border-color: var(--accent); }
-.memory-kind, .memory-card time { color: var(--text-muted); font-size: .75rem; }
-.memory-card p { margin: 0; }
-.memories-controls { width: min(100%, 52rem); min-height: 3rem; margin-top: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.memories-controls button { min-height: 44px; margin-left: auto; }
-.memories-error { margin: 0; color: var(--danger); }
-.memories-empty { padding: 2rem; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; }
-.memories-empty a { display: inline-block; margin: .5rem; }
+/* Page header shared by Memories, Thoughts and Wishlist */
+.badge { width: 46px; height: 46px; flex: none; display: grid; place-items: center; color: var(--sec, var(--text)); background: color-mix(in srgb, var(--sec, var(--text)) 13%, transparent); border-radius: 13px; }
+.badge .w-icon { width: 22px; height: 22px; }
+.filters { margin-bottom: 1.2rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.filters button, .wishlist-tabs button { padding: .45rem .95rem; display: inline-flex; align-items: center; gap: .45rem; background: var(--surface); border: 1px solid var(--border); border-radius: 99px; font-size: .88rem; font-weight: 500; }
+.filters button[aria-pressed="true"], .wishlist-tabs [aria-selected="true"] { color: var(--page); background: var(--text); border-color: var(--text); }
+.swatch { width: 8px; height: 8px; display: inline-block; background: var(--t, var(--text-muted)); border-radius: 50%; }
+.chip-0 { --t: var(--t-1); }
+.chip-1 { --t: var(--t-2); }
+.chip-2 { --t: var(--t-3); }
+.tag { width: fit-content; max-width: 100%; padding: .12rem .6rem; overflow: hidden; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 99px; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.pill { width: fit-content; margin: 0; padding: .18rem .65rem; border-radius: 99px; font-size: .76rem; font-weight: 600; }
+.pill.is-active, .pill.is-upcoming { color: var(--text); background: var(--select); }
+.pill.is-overdue { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.pill.is-complete { color: var(--t-3); background: color-mix(in srgb, var(--t-3) 14%, transparent); }
+.pill.is-dropped { color: var(--text-muted); background: var(--surface-subtle); }
 
-.thought-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, .45fr) auto; align-items: end; gap: .75rem; margin: 1.5rem 0; }
-.thought-toolbar label, .thought-editor label { display: block; margin-bottom: .35rem; font-weight: 700; }
-.thought-toolbar input, .thought-toolbar select { width: 100%; }
-.thought-toolbar .button-link { justify-content: center; }
-.thought-toolbar select, .thought-editor select, .thought-editor textarea { min-height: 44px; padding: .68rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .45rem; font: inherit; }
-.thought-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
-.thought-card, .thought-editor { min-width: 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
-.thought-card { display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.thought-card h3 { margin: .75rem 0 .5rem; }
-.thought-card h3 a { font: 600 1.4rem var(--reading); }
-.thought-badge { align-self: start; padding: .2rem .6rem; color: var(--accent); background: var(--surface-subtle); border-radius: 1rem; font-size: .75rem; }
-.thought-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; margin: 0 0 1.25rem; color: var(--text-muted); }
-.thought-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-top: auto; }
-.thought-card-actions time { color: var(--text-muted); font-size: .75rem; }
-.thought-empty { grid-column: 1 / -1; padding: 2rem; text-align: center; border: 1px dashed var(--border); border-radius: .75rem; }
+/* Memories */
+.timeline { max-width: 860px; margin: 0 auto; }
+.timeline-day { position: relative; padding-bottom: 1.1rem; display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .3rem 2rem; }
+.timeline-day::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(8.5rem + 1rem - 1px); width: 2px; background: var(--border); }
+.timeline-day::after { content: ""; position: absolute; top: 1.45rem; left: calc(8.5rem + 1rem - 6px); width: 8px; height: 8px; background: var(--sec); border: 2px solid var(--page); border-radius: 50%; box-sizing: content-box; }
+.when { padding-top: 1.1rem; color: var(--text-muted); font-size: .86rem; font-weight: 600; text-align: right; }
+.timeline-body { min-width: 0; display: grid; gap: .75rem; }
+.timeline-body h2.label { margin: 0; padding-top: 1.1rem; font-family: var(--ui); }
+.memory:hover { border-color: color-mix(in srgb, var(--sec) 50%, var(--border)); }
+.memory-toggle, .memory-toggle:hover { width: 100%; min-height: 44px; padding: 0; display: grid; gap: .3rem; color: var(--text); background: transparent; border: 0; border-radius: 0; font-weight: 400; text-align: left; }
+.memory-toggle strong { font-weight: 600; }
+.memory-kind, .memory time { color: var(--text-muted); font-size: .75rem; }
+.memory-text { display: -webkit-box; overflow: hidden; font: 1.06rem/1.7 var(--reading); white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.memory-text.is-open { display: block; }
+.memory .link { margin-top: .5rem; display: inline-block; }
+.memories-controls { max-width: 860px; min-height: 3rem; margin: 1rem auto 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.memories-controls button { margin-left: auto; }
+.memories-error { margin: 0; color: var(--danger); }
+.memories-empty { padding: 2rem; text-align: center; }
+
+/* Thoughts */
+.thought-toolbar { margin-bottom: 1rem; }
+.thought-toolbar input { width: min(24rem, 100%); }
+.thought-editor label { display: block; margin-bottom: .35rem; font-weight: 700; }
+.thought-editor select, .thought-editor textarea { min-height: 44px; padding: .68rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.thought-list { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; list-style: none; }
+.thought-card { position: relative; min-height: 170px; display: flex; flex-direction: column; gap: .55rem; overflow-wrap: anywhere; transition: border-color 150ms; }
+.thought-card:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); }
+.thought-card h3 { margin: 0; font: 600 1.05rem/1.35 var(--ui); display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.thought-card h3 a { color: var(--text); text-decoration: none; }
+.thought-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.thought-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.thought-excerpt { margin: 0; display: -webkit-box; overflow: hidden; color: var(--text-muted); font-size: .9rem; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.thought-delete { position: relative; z-index: 1; margin-top: auto; align-self: flex-start; }
+.thought-empty { grid-column: 1 / -1; padding: 2rem; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
+
+/* Wishlist */
+.wishlist-tabs { margin-bottom: 1.2rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.wishlist-list { padding: 0; overflow: hidden; }
+.wishlist-card { padding: 1rem 1.2rem; display: grid; grid-template-columns: minmax(0, 2fr) 7rem 150px minmax(0, 1.2fr) 6.5rem 14rem; align-items: center; gap: .75rem 1.25rem; border-top: 1px solid var(--border); }
+.wishlist-card:first-child { border-top: 0; }
+.wishlist-card-heading { min-width: 0; display: flex; align-items: center; gap: .5rem; }
+.check-control { width: 44px; height: 44px; flex: none; margin: 0; display: grid; place-items: center; }
+.wishlist-text { min-width: 0; }
+.wishlist-text h3 { margin: 0; overflow: hidden; font: 600 1rem var(--ui); text-overflow: ellipsis; white-space: nowrap; }
+.wishlist-notes { margin: 0; overflow: hidden; color: var(--text-muted); font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
+.wishlist-notes:empty { display: none; }
+.wishlist-meta { margin: 0; color: var(--text-muted); font-size: .84rem; }
+.wishlist-meta small { display: block; }
+.wishlist-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.wishlist-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer; }
+.wishlist-card .bar i { background: var(--c-wishlist); }
+.wishlist-dialog textarea, .wishlist-dialog select { min-height: 44px; padding: .68rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.thought-editor { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .thought-editor { display: grid; gap: .4rem; max-width: 64rem; margin-inline: auto; padding: 1.5rem; }
 .thought-editor textarea { min-height: 20rem; font: 1.15rem var(--reading); }
 .thought-editor .editor-footer { min-height: 44px; margin-top: .75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .thought-draft-error { color: var(--danger); }
 .thought-draft-error pre { max-height: 20rem; overflow: auto; padding: .75rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; }
-.wishlist-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0; }
-.wishlist-tabs button { color: var(--text-muted); border-color: transparent; background: transparent; }
-.wishlist-tabs button:hover { color: var(--accent); border-color: var(--border); background: var(--surface); }
-.wishlist-tabs [aria-selected="true"] { color: var(--accent); background: var(--surface); border-color: var(--accent); }
-.wishlist-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: 1rem; }
-.wishlist-card { min-width: 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
-.wishlist-card-heading { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: .25rem .5rem; margin-bottom: 1rem; }
-.wishlist-card-heading h3 { margin: 0; }
-.wishlist-notes { white-space: pre-wrap; }
-.wishlist-notes:empty { display: none; }
-.wishlist-state { margin: .75rem 0 0; color: var(--text-muted); font-size: .8rem; font-weight: 700; }
-.wishlist-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-.wishlist-actions .danger { margin-left: auto; }
-.wishlist-list input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); cursor: pointer; }
-.wishlist-meta, .wishlist-range { display: block; color: var(--text-muted); font-size: .8rem; }
-.wishlist-dialog textarea, .wishlist-dialog select { min-height: 44px; padding: .68rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .45rem; font: inherit; }
 dialog { width: min(32rem, calc(100% - 2rem)); padding: 1.25rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 12px 32px var(--shadow); }
 dialog::backdrop { background: var(--backdrop); }
 .dialog-form { display: grid; gap: .35rem; }
@@ -448,7 +474,12 @@ dialog::backdrop { background: var(--backdrop); }
 .opening-status, .configuration-error { width: min(32rem, calc(100% - 2rem)); margin: 15vh auto; padding: 1.25rem; text-align: center; }
 .configuration-error { color: var(--danger); background: var(--surface); border: 1px solid var(--danger); border-radius: .75rem; }
 
-@media (max-width: 960px) { .thought-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .thought-toolbar .button-link { grid-column: 1 / -1; justify-self: start; } }
+
+@media (max-width: 1100px) {
+  .wishlist-card { display: flex; flex-wrap: wrap; }
+  .wishlist-card-heading { flex: 1 1 100%; }
+  .wishlist-actions { margin-left: auto; }
+}
 
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); }
@@ -463,6 +494,11 @@ dialog::backdrop { background: var(--backdrop); }
   .nav-toggle { display: inline-flex; align-items: center; gap: .45rem; }
   #main-content { min-height: 0; padding: 1.25rem 1rem 2rem; }
   .account-grid { grid-template-columns: 1fr; }
+  .timeline-day { grid-template-columns: minmax(0, 1fr); }
+  .timeline-day::before, .timeline-day::after { display: none; }
+  .when { padding: 0; text-align: left; }
+  .timeline-body h2.label { padding-top: 0; }
+  .thought-toolbar input { width: 100%; }
   .paper { padding: 1.4rem 1.2rem .8rem; }
   .page-bar { position: relative; align-items: flex-start; }
   .pop { position: static; }
@@ -480,11 +516,8 @@ dialog::backdrop { background: var(--backdrop); }
   .type-form { align-items: stretch; flex-direction: column; }
   .type-list li { grid-template-columns: minmax(0, 1fr) auto; }
   .type-list li .danger { grid-column: 2; }
-  .thought-toolbar { grid-template-columns: 1fr; }
-  .thought-toolbar .button-link { width: 100%; }
   .thought-editor { max-width: 100%; padding: .75rem; }
   .thought-editor .editor-footer { flex-wrap: wrap; }
-  .wishlist-card { padding: 1rem; }
   #status { right: .75rem; bottom: .75rem; left: .75rem; text-align: center; }
 }
 

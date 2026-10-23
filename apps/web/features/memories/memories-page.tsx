@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
-import { PageHeading } from "../../components/page-heading";
+import { PageHead } from "../../components/page-head";
 import { localDateString } from "../../lib/dates";
-import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath } from "../../lib/memories";
+import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { MemoryItem, MemoryPage } from "../../lib/types";
 
@@ -17,6 +17,7 @@ export function MemoriesPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const [today, setToday] = useState<string | null>(null);
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
   const timeZone = useRef<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const currentItems = useRef<MemoryItem[]>([]);
@@ -66,28 +67,34 @@ export function MemoriesPage() {
   let itemIndex = 0;
 
   return <>
-    <PageHeading>Memories</PageHeading>
-    <p className="page-intro">Your days and thoughts, kept together.</p>
-    <div ref={timeline} className="memories-timeline" aria-busy={loading}>
+    <PageHead section="memories" title="Memories" sub="Your days and thoughts, kept together." />
+    <div ref={timeline} className="timeline s-memories" aria-busy={loading}>
       {groups.map(({ day, items: dayItems }) => {
         const start = itemIndex;
-        return <section key={start} className="memory-day" aria-labelledby={`memory-day-${start}`}>
-          <h2 id={`memory-day-${start}`} tabIndex={-1}>{memoryDayLabel(day)}</h2>
-          {dayItems.map((item) => {
-            const index = itemIndex++;
-            return <Link key={index} id={`memory-item-${index}`} className={`memory-card memory-${item.kind}`} href={memoryHref(item)}>
-              <span className="memory-kind">{item.kind === "journal" ? "Journal" : item.typeName}</span>
-              <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>
-              <p>{item.excerpt}</p>
-              {item.kind === "thought" && <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}
-            </Link>;
-          })}
+        return <section key={start} className="timeline-day" aria-labelledby={`memory-day-${start}`}>
+          <span className="when">{today ? yearsAgoLabel(day, today) : ""}</span>
+          <div className="timeline-body">
+            <h2 id={`memory-day-${start}`} className="label" tabIndex={-1}>{memoryDayLabel(day)}</h2>
+            {dayItems.map((item) => {
+              const index = itemIndex++;
+              const expanded = open.has(index);
+              return <div key={index} className={`card memory memory-${item.kind}`}>
+                <button id={`memory-item-${index}`} type="button" className="memory-toggle" aria-expanded={expanded} onClick={() => setOpen((current) => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })}>
+                  <span className="memory-kind">{item.kind === "journal" ? "Journal" : item.typeName}</span>
+                  <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>
+                  <span className={expanded ? "memory-text is-open" : "memory-text"}>{item.excerpt}</span>
+                  {item.kind === "thought" && <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}
+                </button>
+                {expanded && <Link className="link" href={memoryHref(item)}>{item.kind === "journal" ? "Open this day in the journal" : "Open this thought"}</Link>}
+              </div>;
+            })}
+          </div>
         </section>;
       })}
-      {loaded && !items.length && !error && today && <section className="memories-empty">
+      {loaded && !items.length && !error && today && <section className="card memories-empty">
         <h2>Your memories will gather here.</h2>
         <p>Write about today or capture a thought to begin.</p>
-        <Link href={`/journal/${today}`}>Write today</Link><Link href="/thoughts/new">Capture a thought</Link>
+        <Link className="button-link" href={`/journal/${today}`}>Write today</Link> <Link className="button-link" href="/thoughts/new">Capture a thought</Link>
       </section>}
     </div>
     <div className="memories-controls">

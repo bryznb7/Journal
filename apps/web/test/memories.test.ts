@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath } from "../lib/memories";
+import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../lib/memories";
 import type { MemoryItem } from "../lib/types";
 
 const journal = (date: string): MemoryItem => ({ kind: "journal", date, occurredOn: date, excerpt: "A day", wordCount: 2 });
@@ -44,4 +44,12 @@ test("a page that continues the current day has no new heading", () => {
 test("a new day begins focus at its heading and an empty page moves none", () => {
   assert.deepEqual(appendMemoryPage([journal("2026-09-07")], [journal("2026-09-06")]).firstNewFocus, { kind: "day", index: 1 });
   assert.equal(appendMemoryPage([journal("2026-09-07")], []).firstNewFocus, null);
+});
+
+test("yearsAgoLabel counts whole years and falls back to the long date", () => {
+  assert.equal(yearsAgoLabel("2026-10-23", "2026-10-23"), "Today");
+  assert.equal(yearsAgoLabel("2025-10-23", "2026-10-23"), "One year ago");
+  assert.equal(yearsAgoLabel("2023-10-23", "2026-10-23"), "3 years ago");
+  assert.equal(yearsAgoLabel("2025-10-24", "2026-10-23"), memoryDayLabel("2025-10-24"));
+  assert.equal(yearsAgoLabel("2024-02-29", "2026-02-28"), "One year ago");
 });

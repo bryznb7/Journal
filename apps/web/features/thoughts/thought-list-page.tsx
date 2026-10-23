@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { PageHeading } from "../../components/page-heading";
+import { PageHead } from "../../components/page-head";
 import { thoughtLabel } from "../../lib/search";
+import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 
 export function createThoughtFilterNavigation(
@@ -74,27 +75,30 @@ export function ThoughtListPage() {
   const submit = (event: FormEvent) => { event.preventDefault(); filters.apply(search, typeId); };
 
   return <>
-    <PageHeading>Thoughts</PageHeading>
-    <p className="page-intro">A place for the ideas that deserve a little room.</p>
-    <form className="thought-toolbar" onSubmit={submit} role="search">
-      <div><label htmlFor="thought-search">Search thoughts</label><input id="thought-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} onBlur={() => filters.blurSearch(search, typeId, query)} /></div>
-      <div><label htmlFor="thought-type-filter">Thought type</label><select id="thought-type-filter" value={typeId} onChange={(event) => filters.apply(search, event.target.value)}>
-        <option value="">All types</option>
-        {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-      </select></div>
+    <PageHead section="thoughts" title="Thoughts" sub="Ideas, questions and things you are grateful for">
       <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>
+    </PageHead>
+    <form className="thought-toolbar" onSubmit={submit} role="search">
+      <label className="visually-hidden" htmlFor="thought-search">Search thoughts</label>
+      <input id="thought-search" type="search" placeholder="Search thoughts" value={search} onChange={(event) => setSearch(event.target.value)} onBlur={() => filters.blurSearch(search, typeId, query)} />
     </form>
+    <div className="filters" role="group" aria-label="Filter by type">
+      <button type="button" aria-pressed={typeId === ""} onClick={() => filters.apply(search, "")}>All</button>
+      {types.map((type) => <button key={type.id} type="button" aria-pressed={typeId === String(type.id)} onClick={() => filters.apply(search, String(type.id))}>
+        <i className={`swatch ${typeChipClass(types, type.id)}`} />{type.name}
+      </button>)}
+    </div>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thoughts</button></div>}
     {!thoughts && !error && <p role="status">Loading thoughts…</p>}
     {thoughts && <ul className="thought-list">
-      {thoughts.map((thought) => <li className="thought-card" key={thought.id}>
-        <span className="thought-badge">{thought.typeName}</span>
+      {thoughts.map((thought) => <li className="card thought-card" key={thought.id}>
+        <div className="thought-top">
+          <span className={`chip ${typeChipClass(types, thought.typeId)}`}>{thought.typeName}</span>
+          <time className="note" dateTime={thought.updatedAt}>{new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
+        </div>
         <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
         <p className="thought-excerpt">{thought.content}</p>
-        <div className="thought-card-actions">
-          <time dateTime={thought.updatedAt}>Updated {new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
-          <button type="button" className="danger" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
-        </div>
+        <button type="button" className="danger thought-delete" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
       </li>)}
       {!thoughts.length && <li className="thought-empty"><p>{query || typeId ? "No thoughts match these filters." : "A little room for your next idea."}</p><Link className="button-link" href="/thoughts/new" {...linkGuard}>New thought</Link></li>}
     </ul>}
