@@ -1,24 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { LifeWeeks, WordBars, YearHeatmap } from "../../components/charts";
+import { icons, sectionIcon, type Section } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
-import { lifeWeeks, localDateString } from "../../lib/dates";
+import { addDays, lastDays, wordsByDate } from "../../lib/activity";
+import { dailyPrompt, lifeWeeks, localDateString } from "../../lib/dates";
+import { memoryDayLabel, memoryHref, memoryRequestPath } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
-import type { Dashboard } from "../../lib/types";
+import type { Dashboard, MemoryItem, MemoryPage, WishlistItem } from "../../lib/types";
 
-const quickActions = [
-  ["New entry", "Start writing", "/journal/", "▧"],
-  ["Add thought", "Capture an idea", "/thoughts/new", "◉"],
-  ["Add to wishlist", "Save for later", "/wishlist?new=1", "♡"],
-  ["Settings", "Customize app", "/settings", "⚙"]
-] as const;
+const longDate = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+// A card title with its section colour mark, so the colour always sits next to a label.
+function CardTitle({ section, children }: { section?: Section; children: ReactNode }) {
+  return <h2 className={`card-title${section ? ` s-${section}` : ""}`}>{section && <span className="mark">{sectionIcon(section)}</span>}{children}</h2>;
+}
 
 export function DashboardPage() {
-  const { api } = useDaybook();
+  const { api, account } = useDaybook();
   const [today, setToday] = useState<string | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [memory, setMemory] = useState<Extract<MemoryItem, { kind: "journal" }> | null>(null);
+  const [goals, setGoals] = useState<WishlistItem[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -26,93 +37,126 @@ export function DashboardPage() {
     const current = localDateString();
     setToday(current);
     const controller = new AbortController();
+    const live = () => !controller.signal.aborted;
     setError("");
     api<Dashboard>(`/api/dashboard?month=${current.slice(0, 7)}`, { signal: controller.signal })
-      .then((value) => { if (!controller.signal.aborted) setDashboard(value); })
+      .then((value) => { if (live()) setDashboard(value); })
       .catch((cause: Error) => {
-        if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to refresh dashboard.");
+        if (live() && cause.name !== "AbortError") setError(cause.message || "Unable to refresh the home page.");
       });
+    // The two side cards are optional: when they fail to load they simply stay empty.
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    api<MemoryPage>(memoryRequestPath(timeZone, null), { signal: controller.signal })
+      .then((page) => { if (live()) setMemory(page.items.find((item): item is Extract<MemoryItem, { kind: "journal" }> => item.kind === "journal") ?? null); })
+      .catch(() => {});
+    api<WishlistItem[]>("/api/wishlist", { signal: controller.signal })
+      .then((items) => { if (live()) setGoals(items.filter((item) => item.state === "active" || item.state === "upcoming" || item.state === "overdue")); })
+      .catch(() => {});
     return () => controller.abort();
   }, [api, attempt]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
-  const livedWeeks = dashboard?.birthDate && today ? lifeWeeks(dashboard.birthDate, today) : null;
-  const monthName = today ? new Date(`${today.slice(0, 7)}-01T00:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "This month";
+  const name = account.name.split(/\s+/)[0] || "there";
+  const heading = <PageHeading className="visually-hidden">Home</PageHeading>;
+
+  if (error || !dashboard || !today) {
+    return (
+      <>
+        {heading}
+        {error && <div className="dashboard-error" role="alert"><p>{error}</p><button type="button" onClick={retry}>Retry</button></div>}
+        {!dashboard && !error && <p role="status" className="dashboard-loading">Loading your home page…</p>}
+      </>
+    );
+  }
+
+  const words = wordsByDate(dashboard.activity);
+  const startedToday = (words.get(today) ?? 0) > 0;
+  const week = lastDays(dashboard.activity, today, 7);
+  const entriesThisYear = dashboard.activity.filter((entry) => entry.date > addDays(today, -365)).length;
+  const month = dashboard.month;
+  const streak = dashboard.streak.count;
+  const recent = lastDays(dashboard.activity, today, 30);
+  const livedWeeks = dashboard.birthDate ? lifeWeeks(dashboard.birthDate, today) : null;
 
   return (
-    <>
-      <section className="life-weeks-hero" aria-labelledby="dashboard-heading">
-        <div className="life-weeks-copy">
-          <PageHeading><span id="dashboard-heading">Dashboard</span></PageHeading>
-          <p>Your day, in context.</p>
-          {livedWeeks !== null ? (
-            <div className="life-weeks-details">
-              <strong className="life-weeks-title">Life in weeks</strong>
-              <span className="life-weeks-count">{livedWeeks.toLocaleString()} of 5,200 weeks</span>
-              <span className="life-weeks-legend">Each dot represents one week.</span>
-              <span className="life-weeks-legend">Filled dots mark weeks lived. The outlined dot marks this week.</span>
-            </div>
-          ) : dashboard ? <Link className="journal-view-link" href="/settings">Add your birth date to see your life in weeks.</Link> : null}
-        </div>
-        {livedWeeks !== null && (
-          <div className="life-weeks-grid" role="img" aria-label={`${livedWeeks} weeks lived`}>
-            {Array.from({ length: 5200 }, (_, position) => {
-              const year = position % 100;
-              const week = Math.floor(position / 100);
-              const index = year * 52 + week;
-              return <span key={position} aria-hidden="true" className={`life-week${index < livedWeeks ? " is-lived" : ""}${index === livedWeeks - 1 ? " is-current" : ""}${year && year % 10 === 0 ? " is-decade" : ""}`} />;
-            })}
+    <div className="home">
+      {heading}
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="sub">{greeting()}, {name}. It&rsquo;s {longDate(today, { weekday: "long", month: "long", day: "numeric" })}.</p>
+          <p className="hero-prompt">{dailyPrompt(today)}</p>
+          <div className="hero-actions">
+            <Link className="button-link primary" href={`/journal/${today}`}>{startedToday ? "Keep writing" : "Start today's entry"}</Link>
+            <Link className="button-link" href="/thoughts/new">Capture a thought</Link>
           </div>
-        )}
-      </section>
-      {error && <div className="dashboard-error" role="alert"><p>{error}</p><button type="button" onClick={retry}>Retry dashboard</button></div>}
-      {!dashboard && !error && <p role="status" className="dashboard-loading">Loading dashboard…</p>}
-      {dashboard && (
-        <div className="dashboard-layout">
-          <aside className="dashboard-summary" aria-label="Writing summary">
-            <section className="journal-streak-card">
-              <h2>Writing streak</h2>
-              <strong className="journal-streak-value">{dashboard.streak.count ? `${dashboard.streak.count} days` : "Start today"}</strong>
-              <p className="journal-streak-copy">{dashboard.streak.count ? "Keep the momentum going!" : "Your next entry starts the rhythm."}</p>
-            </section>
-            <section className="journal-month-card" aria-label="Monthly writing statistics">
-              <h2>{monthName}</h2>
-              <dl className="dashboard-stats">
-                <div><dt>Days written</dt><dd>{dashboard.month.daysWritten}</dd></div>
-                <div><dt>Words written</dt><dd>{dashboard.month.wordsWritten}</dd></div>
-                <div><dt>Month completion</dt><dd>{dashboard.month.completionPercent}%</dd></div>
-              </dl>
-            </section>
-          </aside>
-          <section className="dashboard-main" aria-label="Dashboard actions and thoughts">
-            <section className="dashboard-card dashboard-quick-actions">
-              <h2>Quick actions</h2>
-              {quickActions.map(([label, hint, href, icon]) => <Link key={label} className="journal-quick-action" href={label === "New entry" ? `${href}${today}` : href}>
-                <span className="journal-action-icon" aria-hidden="true">{icon}</span><strong>{label}</strong><small>{hint}</small>
-              </Link>)}
-            </section>
-            <section className="dashboard-card recent-thoughts">
-              <h2>Recent thoughts</h2>
-              {dashboard.recentThoughts.slice(0, 3).map((thought) => <Link key={thought.id} className="journal-recent-thought" href={`/thoughts/${thought.id}`}>
-                <span className="journal-thought-icon" aria-hidden="true">◉</span>
-                <strong>{thoughtLabel(thought)}</strong>
-                <time dateTime={thought.updatedAt}>{new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</time>
-              </Link>)}
-              {!dashboard.recentThoughts.length && <p>Your next idea can start here.</p>}
-              <Link className="journal-view-link" href="/thoughts">View all thoughts</Link>
-            </section>
-          </section>
-          <section className="dashboard-card wishlist-progress">
-            <h2>Wishlist</h2>
-            <dl className="dashboard-wishlist-summary">
-              <div><dt>Active</dt><dd>{dashboard.wishlist.active}</dd></div>
-              <div><dt>Completed</dt><dd>{dashboard.wishlist.completed}</dd></div>
-              <div><dt>Dropped</dt><dd>{dashboard.wishlist.dropped}</dd></div>
-            </dl>
-            <Link className="journal-view-link" href="/wishlist">View wishlist</Link>
-          </section>
         </div>
-      )}
-    </>
+        <div className="week" aria-label="This week">
+          <p className="streak">{icons.flame}<strong>{streak}</strong> {streak === 1 ? "day" : "days"} in a row</p>
+          <ol>
+            {week.map((entry) => (
+              <li key={entry.date}>
+                <Link className={`minipage${entry.words ? " is-written" : ""}${entry.date === today ? " is-today" : ""}`} href={`/journal/${entry.date}`} aria-label={`${longDate(entry.date, { weekday: "long", month: "long", day: "numeric" })}${entry.words ? ", written" : ""}`}><i /><i /><i /></Link>
+                <span aria-hidden="true">{longDate(entry.date, { weekday: "narrow" })}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className="card strip" aria-label="This month">
+        <div><span className="label">Days written</span><strong>{month.daysWritten}<small> of {month.elapsedDays}</small></strong><span className="bar"><i style={{ width: `${month.completionPercent}%` }} /></span></div>
+        <div><span className="label">Words this month</span><strong>{month.wordsWritten.toLocaleString()}</strong><span className="note">{month.daysWritten ? `about ${Math.round(month.wordsWritten / month.daysWritten).toLocaleString()} per entry` : "Nothing written yet"}</span></div>
+        <div><span className="label">Current streak</span><strong>{streak}<small> {streak === 1 ? "day" : "days"}</small></strong><span className="note">{startedToday ? "Written today" : `Write today to make it ${streak + 1}`}</span></div>
+        <div><span className="label">Active goals</span><strong>{dashboard.wishlist.active}</strong><span className="note">{dashboard.wishlist.completed} completed</span></div>
+      </section>
+
+      <section className="card s-journal">
+        <div className="card-head"><CardTitle section="journal">A year of pages</CardTitle><span className="note">{entriesThisYear} {entriesThisYear === 1 ? "entry" : "entries"} in the last 12 months</span></div>
+        <YearHeatmap activity={dashboard.activity} today={today} />
+      </section>
+
+      <div className="two">
+        <section className="card s-journal">
+          <div className="card-head"><CardTitle section="journal">Words per day</CardTitle><span className="note">Last 30 days</span></div>
+          {recent.some((entry) => entry.words > 0) ? <WordBars activity={dashboard.activity} today={today} /> : <p className="note">No entries in the last 30 days</p>}
+        </section>
+        {memory && (
+          <section className="card s-memories">
+            <div className="card-head"><CardTitle section="memories">On this day</CardTitle><Link className="link" href="/memories">All memories</Link></div>
+            <p className="label">{memoryDayLabel(memory.occurredOn)}</p>
+            <blockquote className="quote">{memory.excerpt}</blockquote>
+            <Link className="link" href={memoryHref(memory)}>Open this day in the journal</Link>
+          </section>
+        )}
+      </div>
+
+      <div className="two">
+        <section className="card s-thoughts">
+          <div className="card-head"><CardTitle section="thoughts">Recent thoughts</CardTitle><Link className="link" href="/thoughts">See all</Link></div>
+          {dashboard.recentThoughts.length ? (
+            <ul className="list">
+              {dashboard.recentThoughts.slice(0, 4).map((thought) => (
+                <li key={thought.id}><Link className="row-link" href={`/thoughts/${thought.id}`}><span className="chip">{thought.typeName}</span><span className="ellipsis">{thoughtLabel(thought)}</span></Link></li>
+              ))}
+            </ul>
+          ) : <p className="note">Your next idea can start here.</p>}
+        </section>
+        <section className="card s-wishlist">
+          <div className="card-head"><CardTitle section="wishlist">Goals in progress</CardTitle><Link className="link" href="/wishlist">Open wishlist</Link></div>
+          {goals && goals.length > 0 ? (
+            <ul className="list">
+              {goals.slice(0, 5).map((goal) => (
+                <li key={goal.id}><span className="ellipsis">{goal.title}</span><span className="progress"><span className="bar"><i style={{ width: `${goal.progress}%` }} /></span>{goal.progress}%</span></li>
+              ))}
+            </ul>
+          ) : goals ? <p className="note">No goals in progress yet.</p> : null}
+        </section>
+      </div>
+
+      <section className="card">
+        <div className="card-head"><CardTitle>Life in weeks</CardTitle>{livedWeeks !== null && <span className="note">{livedWeeks.toLocaleString()} of 5,200 weeks lived</span>}</div>
+        {livedWeeks !== null ? <LifeWeeks weeks={livedWeeks} /> : <Link className="link" href="/settings">Add your birth date to see your life in weeks.</Link>}
+      </section>
+    </div>
   );
 }
