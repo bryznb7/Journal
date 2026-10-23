@@ -22,7 +22,8 @@ function fake(schema, mode, key) {
 }
 
 async function runWorkflow(file, args, { mode = 'empty', respond = () => undefined, nested } = {}) {
-  const body = source(file).replace(/^export const meta/m, 'const meta');
+  // Like the real runtime, meta is not visible to the script body: a stray `meta.` reference must throw here too.
+  const body = source(file).replace(/^export const meta/m, 'const __workflowMetadata');
   const script = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'workflow', 'args', 'budget', body);
   const calls = [];
   const agent = async (prompt, options = {}) => {
@@ -62,6 +63,9 @@ test('every workflow declares meta first, named after its file, with every phase
     const declared = [...text.slice(0, text.indexOf('\n}\n')).matchAll(/title: '([^']+)'/g)].map((match) => match[1]);
     const used = [...text.matchAll(/phase(?:\(|: )'([^']+)'/g)].map((match) => match[1]);
     for (const title of used) assert.ok(declared.includes(title), `${file}: phase '${title}' missing from meta.phases`);
+    const body = text.slice(text.indexOf('\n}\n'));
+    assert.doesNotMatch(body, /\bmeta\./, `${file}: the runtime does not expose meta to the script body`);
+    if (body.includes('WORKFLOW')) assert.match(body, new RegExp(`const WORKFLOW = '${file.replace(/\.js$/, '')}'`), `${file}: WORKFLOW must match its name`);
   }
 });
 
