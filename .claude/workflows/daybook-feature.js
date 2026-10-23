@@ -189,10 +189,10 @@ for (const step of steps) {
 
 const touchesWeb = steps.some(s => s.layer.startsWith('web'))
 phase('Verify')
-let verify = await workflow('daybook-verify', { fix: true, build: touchesWeb || (args && args.build) })
+let verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb || (args && args.build) })
 
 phase('Review')
-const review = await workflow('daybook-review', PLAN ? { spec: PLAN } : undefined)
+const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, PLAN ? { spec: PLAN } : undefined)
 const toFix = (review.confirmed || []).filter(f => f.severity !== 'low')
 if (toFix.length) {
   await ask(
@@ -200,7 +200,7 @@ if (toFix.length) {
       toFix.map(f => `- [${f.severity}] ${f.file}:${f.line} ${f.title}\n  scenario: ${f.failureScenario}\n  fix: ${f.fix}`).join('\n'),
     { label: 'fix:review', phase: 'Review' },
   )
-  verify = await workflow('daybook-verify', { fix: true, build: touchesWeb })
+  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb })
 }
 
 phase('Docs')

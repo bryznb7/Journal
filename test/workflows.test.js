@@ -69,6 +69,17 @@ test('every workflow declares meta first, named after its file, with every phase
   }
 });
 
+test('nested workflows load by path, because the name registry can hold a stale copy', () => {
+  for (const file of files) {
+    const text = source(file);
+    assert.doesNotMatch(text, /workflow\(\s*['"`]/, `${file}: call nested workflows with { scriptPath }, not by name`);
+    for (const [, path] of text.matchAll(/workflow\(\{ scriptPath: '([^']+)' \}/g)) {
+      assert.match(path, /^\.claude\/workflows\/daybook-[a-z-]+\.js$/, `${file}: nested scriptPath must be repo-relative`);
+      assert.ok(files.includes(path.split('/').pop()), `${file}: nested workflow ${path} does not exist`);
+    }
+  }
+});
+
 test('the helper blocks copied into each workflow stay identical', () => {
   const block = (text, start, end) => text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)) + end.length);
   const tierBlocks = files.map((file) => block(source(file), 'const tier = label', "const plain = (prompt, opts) => agent(prompt, tiered(opts))\n"));

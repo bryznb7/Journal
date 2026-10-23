@@ -126,7 +126,7 @@ if (FIX && confirmed.length) {
       `Add or update a test on the side you change. Do not commit.\n\n${confirmed.map(m => `- ${m.route}\n  go: ${m.goSide}\n  web: ${m.webSide}`).join('\n')}`,
     { label: 'fix', phase: 'Fix' },
   )
-  verify = await workflow('daybook-verify', { fix: true, build: true })
+  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: true })
 }
 
 return { groups: found.groups.length, raised: results.filter(Boolean).flat().length, confirmed, verify }

@@ -187,10 +187,10 @@ await ask(
 )
 
 phase('Verify')
-const verify = await workflow('daybook-verify', { fix: true })
+const verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true })
 
 phase('Review')
-const review = await workflow('daybook-review')
+const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' })
 
 return {
   bug,
