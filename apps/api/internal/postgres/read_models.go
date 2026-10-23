@@ -32,6 +32,20 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	if err != nil {
 		return readmodels.Dashboard{}, err
 	}
+	todayDate, err := time.Parse(time.DateOnly, today)
+	if err != nil {
+		return readmodels.Dashboard{}, err
+	}
+	yearRows, err := queries.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{
+		UserID: userID, Date: pgtype.Date{Time: todayDate.AddDate(0, 0, -370), Valid: true}, Date_2: pgtype.Date{Time: todayDate.AddDate(0, 0, 1), Valid: true},
+	})
+	if err != nil {
+		return readmodels.Dashboard{}, err
+	}
+	activity := make([]readmodels.JournalRow, len(yearRows))
+	for index, row := range yearRows {
+		activity[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content}
+	}
 	streak, err := s.GetStreak(ctx, userID, today)
 	if err != nil {
 		return readmodels.Dashboard{}, err
@@ -64,7 +78,7 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	if err != nil {
 		return readmodels.Dashboard{}, err
 	}
-	return readmodels.Dashboard{Month: monthSummary, Streak: streak, RecentThoughts: recent, Wishlist: summary, BirthDate: settings.BirthDate}, nil
+	return readmodels.Dashboard{Month: monthSummary, Streak: streak, RecentThoughts: recent, Wishlist: summary, BirthDate: settings.BirthDate, Activity: readmodels.Activity(activity)}, nil
 }
 
 func (s *Store) SearchAll(ctx context.Context, userID int64, query, today string) (readmodels.SearchResult, error) {

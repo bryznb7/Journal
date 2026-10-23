@@ -33,6 +33,17 @@ func TestSummarizeMonthUsesElapsedDaysAndUnicodeWords(t *testing.T) {
 	}
 }
 
+func TestActivityCountsWordsLikeSummarizeMonth(t *testing.T) {
+	got := Activity([]JournalRow{{Date: "2026-09-01", Content: "one two"}, {Date: "2026-09-03", Content: "\ufeffuno  dos tres"}})
+	want := []DayActivity{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Activity = %#v; want %#v", got, want)
+	}
+	if empty := Activity(nil); empty == nil || len(empty) != 0 {
+		t.Fatalf("Activity(nil) = %#v; want non-nil empty", empty)
+	}
+}
+
 func TestSearchAndExcerptAreLiteralBoundedAndCollapsed(t *testing.T) {
 	if pattern, err := SearchPattern(`  %_\  `); err != nil || pattern != `%\%\_\\%` {
 		t.Fatalf("SearchPattern = %q, %v", pattern, err)

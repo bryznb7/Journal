@@ -26,7 +26,7 @@ Verification and email-change links expire after 24 hours; reset links after one
 
 ## Product API and storage
 
-`GET /api/health` is public. The private API includes settings, dated journal entries and month/status/streak views, thoughts and thought types, wishlist, dashboard, global search, memories, backup export, and restore. All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID. `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route. Request and response shapes are defined by route handlers and web types; keep them synchronized.
+`GET /api/health` is public. The private API includes settings, dated journal entries and month/status/streak views, thoughts and thought types, wishlist, dashboard, global search, memories, backup export, and restore. All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID. `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route. `GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first. Request and response shapes are defined by route handlers and web types; keep them synchronized.
 
 Migrations in `apps/api/db/migrations/` are applied in order by Compose before the API starts. Old data is kept as read-only archives under ignored `data/` (and in the separate `daybook-local` volume where one still exists); the app does not use them.
 
