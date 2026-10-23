@@ -144,6 +144,45 @@ for (const [name, file, args, paths, refused] of guardCases) {
   });
 }
 
+// Auto-commit: only verified work from a clean start is committed, on a branch, never pushed.
+const cleanStart = (o) => (o.label === 'clean-check' ? { paths: [] } : undefined);
+const commitCalls = (calls) => calls.filter((call) => call.label === 'commit');
+
+test('feature commits verified work from a clean tree, branching off main and never pushing', async () => {
+  const { calls, out } = await runWorkflow('daybook-feature.js', { request: 'x', retro: false }, { respond: cleanStart });
+  const [commit, ...extra] = commitCalls(calls);
+  assert.equal(extra.length, 0);
+  assert.equal(`${commit.model}/${commit.effort}`, 'sonnet/low');
+  assert.match(commit.prompt, /is main or master, first create and switch to feature\//);
+  assert.match(commit.prompt, /Never push, amend, or pass --no-verify/);
+  assert.match(commit.prompt, /leave only \.claude\/workflow-lessons\.md unstaged/);
+  assert.match(commit.prompt, /Co-Authored-By: Claude Opus 5\.5 <noreply@anthropic\.com>/);
+  assert.equal(typeof out.commit, 'object');
+});
+
+for (const [name, args, nested, reason] of [
+  ['commit: false', { commit: false }, undefined, /commit: false/],
+  ['allowDirty', { allowDirty: true }, undefined, /allowDirty/],
+  ['checks that are not green', {}, { green: false, checks: [], confirmed: [] }, /not green/],
+]) {
+  test(`feature does not commit with ${name}`, async () => {
+    const { calls, out } = await runWorkflow('daybook-feature.js', { request: 'x', retro: false, ...args }, { respond: cleanStart, nested });
+    assert.equal(commitCalls(calls).length, 0);
+    assert.match(out.commit, reason);
+  });
+}
+
+test('bugfix commits on a fix branch, but not while a critical or high finding is open', async () => {
+  const respond = (o) => (o.label === 'clean-check' ? { paths: [] }
+    : o.label === 'triage' ? { difficulty: 'medium', reason: 'r', likelyLayers: [] }
+    : o.label.startsWith('investigate') ? hypothesis : o.label.startsWith('repro') ? reproduced : undefined);
+  const clean = await runWorkflow('daybook-bugfix.js', { bug: 'b', retro: false }, { respond, nested: { green: true, checks: [], confirmed: [] } });
+  assert.match(commitCalls(clean.calls)[0].prompt, /first create and switch to fix\//);
+  const blocked = await runWorkflow('daybook-bugfix.js', { bug: 'b', retro: false }, { respond, nested: { green: true, checks: [], confirmed: [highFinding] } });
+  assert.equal(commitCalls(blocked.calls).length, 0);
+  assert.match(blocked.out.commit, /1 confirmed critical\/high review finding/);
+});
+
 test('clean-tree guard: allowDirty skips the check', async () => {
   const { calls } = await runWorkflow('daybook-feature.js', { request: 'x', allowDirty: true }, { respond: (o) => (o.label === 'clean-check' ? { paths: ['a.go'] } : undefined) });
   assert.ok(!calls.some((call) => call.label === 'clean-check'));

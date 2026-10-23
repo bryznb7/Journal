@@ -1,7 +1,7 @@
 export const meta = {
   name: 'daybook-bugfix',
   description: 'Fix a Daybook bug: triage difficulty, layer investigators sized to it, evidence judge, failing regression test first, root-cause fix, verify, review',
-  whenToUse: 'A bug report or broken behavior. args: "bug description (symptom, steps, expected)" or {bug, difficulty?: "easy"|"medium"|"hard", allowDirty?}. Leaves changes uncommitted. Refuses a dirty tree (except the lessons file) unless allowDirty: true.',
+  whenToUse: 'A bug report or broken behavior. args: "bug description (symptom, steps, expected)" or {bug, difficulty?: "easy"|"medium"|"hard", allowDirty?, commit?}. Commits the verified fix (on a new fix/<slug> branch when on main or master; never pushes); pass commit: false to leave it uncommitted. Refuses a dirty tree (except the lessons file) unless allowDirty: true.',
   phases: [
     { title: 'Preflight', detail: 'refuse to start on uncommitted changes from other work' },
     { title: 'Triage', detail: 'rate the bug easy / medium / hard (skipped when args.difficulty is given)' },
@@ -10,6 +10,7 @@ export const meta = {
     { title: 'Fix', detail: 'root cause in shared code, all callers checked' },
     { title: 'Verify', detail: 'daybook-verify with fixes' },
     { title: 'Review', detail: 'daybook-review on the fix' },
+    { title: 'Commit', detail: 'commit when checks are green and no critical/high finding is open; never on main/master, never pushed' },
     { title: 'Retro', detail: 'record evidence-backed lessons in .claude/workflow-lessons.md (skip with args.retro=false)' },
   ],
 }
@@ -34,11 +35,32 @@ const TIERS = {
   'fix:easy': { model: 'sonnet', effort: 'medium' },
   'fix:medium': { model: 'sonnet', effort: 'high' },
   'fix:hard': { model: 'opus', effort: 'high' },
+  commit: { model: 'sonnet', effort: 'low' },
   retro: { model: 'sonnet', effort: 'low' },
 }
 // Labels carry the difficulty (e.g. "repro:hard:2"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
 const level = d => (LEVELS.includes(d) ? d : 'medium')
+
+// Auto-commit of verified work: a branch is created off main/master, nothing is pushed, hooks are never bypassed.
+const COMMIT_SCHEMA = {
+  type: 'object',
+  properties: {
+    status: { type: 'string', enum: ['committed', 'failed'] },
+    branch: { type: 'string' },
+    sha: { type: 'string', description: 'short hash, or empty when failed' },
+    subject: { type: 'string' },
+    reason: { type: 'string', description: 'hook output or error when failed, else empty' },
+  },
+  required: ['status', 'branch', 'sha', 'subject', 'reason'],
+}
+const commitPrompt = (prefix, context) =>
+  `Commit this run's verified change in the Daybook repo.\n` +
+  `1. List the changes with \`git status --porcelain --untracked-files=all\`. The run started from a clean tree, so they all belong to this run; leave only .claude/workflow-lessons.md unstaged.\n` +
+  `2. If \`git branch --show-current\` is main or master, first create and switch to ${prefix}/<short-kebab-slug-of-the-change>. Otherwise stay on the current branch.\n` +
+  `3. Stage those paths by name with \`git add -- <paths>\`, deletions included.\n` +
+  `4. Write a Conventional Commits message in the style of \`git log -15 --format=%B\`: a subject "<type>: <summary>" under 72 characters, then a body saying what changed, why, and the verification evidence below, ending with the line "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>".\n` +
+  `5. Commit with \`git commit -F <message file in your scratchpad>\`. Never push, amend, or pass --no-verify. If a hook fails, do not bypass it: return status "failed" with the hook output as the reason.\n\n${context}`
 const tier = label => {
   const parts = label.split(':')
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
@@ -192,6 +214,17 @@ const verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js
 phase('Review')
 const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' })
 
+// Bugfix reports review findings without fixing them, so a confirmed critical/high finding blocks the commit.
+phase('Commit')
+const blocking = (review.confirmed || []).filter(f => f.severity === 'critical' || f.severity === 'high')
+const commit = args && args.commit === false ? 'skipped: commit: false'
+  : args && args.allowDirty ? 'skipped: allowDirty, so the tree may hold unrelated work'
+  : !(verify && verify.green) ? 'skipped: checks are not green'
+  : blocking.length ? `skipped: ${blocking.length} confirmed critical/high review finding(s) need attention first`
+  : await ask(commitPrompt('fix', `Bug: ${bug}\nRoot cause: ${cause.rootCause}\nDifficulty: ${difficulty}\n` +
+      `Regression test: ${repro.testFile} :: ${repro.testName}\nChecks: ${(verify.checks || []).map(c => `${c.name} ${c.status}`).join(', ')}`),
+    { label: 'commit', phase: 'Commit', schema: COMMIT_SCHEMA })
+
 return {
   bug,
   status: verify && verify.green ? 'fixed' : 'fixed-but-checks-failing',
@@ -203,6 +236,7 @@ return {
   checks: verify && verify.checks,
   preExisting: verify && verify.preExisting,
   reviewFindings: (review.confirmed || []).map(f => `[${f.severity}] ${f.file}:${f.line} ${f.title}`),
+  commit,
 }
 })()
 if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)

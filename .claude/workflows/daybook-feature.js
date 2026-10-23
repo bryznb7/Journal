@@ -1,7 +1,7 @@
 export const meta = {
   name: 'daybook-feature',
   description: 'Build a Daybook feature end to end: scout layers, design (judge panel if large), implement layer by layer with tests, verify, adversarial review, docs sync',
-  whenToUse: 'Adding or changing product behavior. args: "feature description", {request, build?: boolean}, or {plan: "docs/superpowers/plans/<file>.md"} from daybook-spec. Leaves changes uncommitted. Refuses a dirty tree (except the plan/spec and lessons files) unless allowDirty: true.',
+  whenToUse: 'Adding or changing product behavior. args: "feature description", {request, build?: boolean}, or {plan: "docs/superpowers/plans/<file>.md"} from daybook-spec. Commits the verified change (on a new feature/<slug> branch when on main or master; never pushes); pass commit: false to leave it uncommitted. Refuses a dirty tree (except the plan/spec and lessons files) unless allowDirty: true.',
   phases: [
     { title: 'Preflight', detail: 'refuse to start on uncommitted changes from other work' },
     { title: 'Scout', detail: 'map every layer the feature touches' },
@@ -10,6 +10,7 @@ export const meta = {
     { title: 'Verify', detail: 'daybook-verify with fixes' },
     { title: 'Review', detail: 'daybook-review, then fix confirmed findings' },
     { title: 'Docs', detail: 'sync docs/CODEBASE.md per AGENTS.md' },
+    { title: 'Commit', detail: 'commit when checks are green; never on main/master, never pushed; skipped with commit: false or allowDirty' },
     { title: 'Retro', detail: 'record evidence-backed lessons in .claude/workflow-lessons.md (skip with args.retro=false)' },
   ],
 }
@@ -30,6 +31,7 @@ const TIERS = {
   'escalate:hard': { model: 'opus', effort: 'xhigh' },
   fix: { model: 'sonnet', effort: 'high' },
   docs: { model: 'sonnet', effort: 'low' },
+  commit: { model: 'sonnet', effort: 'low' },
   retro: { model: 'sonnet', effort: 'low' },
 }
 const tier = label => {
@@ -42,6 +44,26 @@ const plain = (prompt, opts) => agent(prompt, tiered(opts))
 // Each step's difficulty goes into its label (e.g. "impl:hard:store"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
 const level = d => (LEVELS.includes(d) ? d : 'medium')
+
+// Auto-commit of verified work: a branch is created off main/master, nothing is pushed, hooks are never bypassed.
+const COMMIT_SCHEMA = {
+  type: 'object',
+  properties: {
+    status: { type: 'string', enum: ['committed', 'failed'] },
+    branch: { type: 'string' },
+    sha: { type: 'string', description: 'short hash, or empty when failed' },
+    subject: { type: 'string' },
+    reason: { type: 'string', description: 'hook output or error when failed, else empty' },
+  },
+  required: ['status', 'branch', 'sha', 'subject', 'reason'],
+}
+const commitPrompt = (prefix, context) =>
+  `Commit this run's verified change in the Daybook repo.\n` +
+  `1. List the changes with \`git status --porcelain --untracked-files=all\`. The run started from a clean tree, so they all belong to this run; leave only .claude/workflow-lessons.md unstaged.\n` +
+  `2. If \`git branch --show-current\` is main or master, first create and switch to ${prefix}/<short-kebab-slug-of-the-change>. Otherwise stay on the current branch.\n` +
+  `3. Stage those paths by name with \`git add -- <paths>\`, deletions included.\n` +
+  `4. Write a Conventional Commits message in the style of \`git log -15 --format=%B\`: a subject "<type>: <summary>" under 72 characters, then a body saying what changed, why, and the verification evidence below, ending with the line "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>".\n` +
+  `5. Commit with \`git commit -F <message file in your scratchpad>\`. Never push, amend, or pass --no-verify. If a hook fails, do not bypass it: return status "failed" with the hook output as the reason.\n\n${context}`
 
 // Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
@@ -210,6 +232,16 @@ const docs = await ask(
   { label: 'docs', phase: 'Docs' },
 )
 
+// The clean-tree guard means every change belongs to this run; allowDirty voids that, so it never auto-commits.
+phase('Commit')
+const commit = args && args.commit === false ? 'skipped: commit: false'
+  : args && args.allowDirty ? 'skipped: allowDirty, so the tree may hold unrelated work'
+  : !(verify && verify.green) ? 'skipped: checks are not green'
+  : await ask(commitPrompt('feature', `Request: ${request}\nSummary: ${plan.summary}${PLAN ? `\nPlan: ${PLAN}` : ''}\n` +
+      `Steps:\n${done.map(d => `- ${d.layer} [${d.difficulty}]: ${d.summary.split('\n')[0]} (${d.testsRun})`).join('\n')}\n` +
+      `Review fixes: ${toFix.map(f => f.title).join('; ') || 'none'}\nChecks: ${(verify.checks || []).map(c => `${c.name} ${c.status}`).join(', ')}`),
+    { label: 'commit', phase: 'Commit', schema: COMMIT_SCHEMA })
+
 return {
   request,
   summary: plan.summary,
@@ -222,6 +254,7 @@ return {
   reviewFixed: toFix.map(f => `${f.file}:${f.line} ${f.title}`),
   reviewLow: (review.confirmed || []).filter(f => f.severity === 'low').map(f => `${f.file}:${f.line} ${f.title}`),
   docs,
+  commit,
 }
 })()
 if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)
