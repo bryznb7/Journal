@@ -82,7 +82,7 @@ const LAYERS = `Daybook layers, in dependency order:
 - web-lib: apps/web/lib (types.ts, api.ts, feature helpers) with tsx tests in apps/web/test
 - web-ui: apps/web/app routes, apps/web/components, apps/web/features
 - e2e: apps/web/e2e Playwright specs (written, not run: they need a live signed-in app)
-Go tests run in Docker: MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -v daybook-gomod:/go/pkg/mod -v daybook-gocache:/root/.cache/go-build -w /src golang:1.27.1-alpine go test ./internal/<pkg>/...
+Go tests (from repo root, real disposable PostgreSQL): PKG=./internal/<pkg>/... bash scripts/test-api.sh
 Web unit tests: npm --prefix apps/web test`
 
 const PLAN_SCHEMA = {

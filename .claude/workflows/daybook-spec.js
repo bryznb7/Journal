@@ -270,7 +270,7 @@ const PLAN_FORMAT = `Match the house format of docs/superpowers/plans/2026-09-10
   - [ ] Implement (key points, reuse named helpers)
   - [ ] Run it and see it pass; run the package's tests
 ### Final Task: verification and documentation (daybook-verify, docs/CODEBASE.md facts to update)
-Go and sqlc run only in Docker: MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -v daybook-gomod:/go/pkg/mod -w /src golang:1.27.1-alpine go test ./internal/<pkg>/...  and  MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 generate`
+Go and sqlc run only in Docker: PKG=./internal/<pkg>/... bash scripts/test-api.sh  (Go tests against a disposable PostgreSQL) and  MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 generate`
 
 let plan = await ask(
   `Write the implementation plan for the Daybook spec at ${spec.path}. Read the spec and the code it names. ` +

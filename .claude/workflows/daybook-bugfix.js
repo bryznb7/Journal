@@ -72,7 +72,7 @@ const result = await (async () => {
 const bug = typeof args === 'string' ? args : args && args.bug
 if (!bug) throw new Error('daybook-bugfix needs args: "bug description"')
 
-const RUN = `Go tests (Docker, from repo root): MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -v daybook-gomod:/go/pkg/mod -v daybook-gocache:/root/.cache/go-build -w /src golang:1.27.1-alpine go test ./internal/<pkg>/... -run <TestName> -v
+const RUN = `Go tests (from repo root, real disposable PostgreSQL): PKG=./internal/<pkg>/... bash scripts/test-api.sh -run <TestName>
 Web unit tests: npm --prefix apps/web test   Root exporter tests: node --test test/migration.test.js`
 
 const HYPOTHESIS_SCHEMA = {
