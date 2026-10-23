@@ -1,0 +1,2 @@
+# Bash fails on CRLF scripts, and core.autocrlf would convert them on Windows checkouts.
+*.sh text eol=lf

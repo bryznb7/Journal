@@ -20,18 +20,9 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	source, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	target, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	other, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	source := newTestUser(t, tx)
+	target := newTestUser(t, tx)
+	other := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
 	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-03", "Later", stamp.Add(time.Hour)); err != nil {
 		t.Fatal(err)
@@ -93,10 +84,7 @@ func TestBackupRestoreRollsBackOnSQLFailure(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	userID, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
 	if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", "Keep", stamp); err != nil {
 		t.Fatal(err)
@@ -116,10 +104,7 @@ func TestConcurrentRestoresCommitOneWholeDocument(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	store := NewStore(pool)
-	userID, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, pool)
 	documents := []BackupDocument{backupDocument("Alpha"), backupDocument("Beta")}
 	documents[1].DailyEntries[0].Date = "2026-09-03"
 	var wait sync.WaitGroup

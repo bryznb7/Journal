@@ -21,10 +21,7 @@ func TestDashboardAggregatesTenantData(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	userID, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, tx)
 	for date, content := range map[string]string{"2026-09-01": "one two", "2026-09-03": "three", "2026-09-04": "future", "2026-09-05": "\u00a0\u2003\ufeff"} {
 		if _, err := store.SaveDailyEntry(ctx, userID, date, content, time.Now().UTC()); err != nil {
 			t.Fatal(err)
@@ -80,14 +77,8 @@ func TestGlobalSearchIsLiteralGroupedCappedAndTenantScoped(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	alice, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
 	for day := 1; day <= 12; day++ {
 		date := fmt.Sprintf("2026-09-%02d", day)
 		stamp := time.Date(2026, 9, day, 10, 0, 0, 0, time.UTC)
@@ -127,14 +118,8 @@ func TestMemoriesPaginateByTenantAndTimeZone(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	alice, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
 	if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-11", "Alice journal", time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}

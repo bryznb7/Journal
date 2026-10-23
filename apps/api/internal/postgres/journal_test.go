@@ -17,14 +17,8 @@ func TestJournalEntriesAreTenantScopedAndDerived(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	alice, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
 
 	created := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
 	first, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", "Alice first", created)
@@ -71,11 +65,7 @@ func TestJournalEntriesAreTenantScopedAndDerived(t *testing.T) {
 func TestConcurrentDailySavesCreateOneRow(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	clerkID := testClerkID(t)
-	userID, err := NewStore(pool).ResolveUser(ctx, clerkID, time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, pool)
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", userID) })
 
 	const workers = 8

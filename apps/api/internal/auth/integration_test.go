@@ -69,6 +69,10 @@ func TestLocalAccountFlow(t *testing.T) {
 	if w := post("/api/auth/register", map[string]string{"email": email, "name": "Test User", "password": "first password 123"}, nil); w.Code != 202 {
 		t.Fatalf("register: %d %s", w.Code, w.Body.String())
 	}
+	var mode, accent string
+	if err := pool.QueryRow(context.Background(), "SELECT s.appearance_mode, s.accent_color FROM app_settings s JOIN users u ON u.id = s.user_id WHERE u.email = $1", email).Scan(&mode, &accent); err != nil || mode != "system" || accent != "green" {
+		t.Fatalf("register default settings: %q %q %v", mode, accent, err)
+	}
 	if w := post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil); w.Code != 403 {
 		t.Fatalf("unverified login: %d", w.Code)
 	}

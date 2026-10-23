@@ -29,13 +29,6 @@ func NewStore(db gen.DBTX) *Store {
 	return &Store{db: db}
 }
 
-func (s *Store) ResolveUser(ctx context.Context, clerkUserID string, createdAt time.Time) (int64, error) {
-	return gen.New(s.db).ResolveUser(ctx, gen.ResolveUserParams{
-		ClerkUserID: clerkUserID,
-		CreatedAt:   pgtype.Timestamptz{Time: createdAt.UTC(), Valid: true},
-	})
-}
-
 func (s *Store) GetSettings(ctx context.Context, userID int64) (Settings, error) {
 	settings, err := gen.New(s.db).GetSettings(ctx, userID)
 	if err != nil {

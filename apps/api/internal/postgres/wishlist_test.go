@@ -19,14 +19,8 @@ func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	alice, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
 	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
 	later, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{
 		Title: "Later", Notes: "", Category: "Uncategorized", StartsOn: "2026-09-03", EndsOn: "2026-09-05",
@@ -64,14 +58,8 @@ func TestConcurrentWishlistUpdateDeleteStaysTenantScoped(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	store := NewStore(pool)
-	alice, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	alice := newTestUser(t, pool)
+	bob := newTestUser(t, pool)
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", []int64{alice, bob})
 	})
@@ -121,10 +109,7 @@ func TestWishlistUpdatesPreserveCreationAndCanonicalizeTerminalTimes(t *testing.
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	userID, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, tx)
 	now := time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC)
 	created, err := store.CreateWishlistItem(ctx, userID, wishlist.Input{
 		Title: "Ship", Category: "Work", StartsOn: "2026-09-01", EndsOn: "2026-09-30",

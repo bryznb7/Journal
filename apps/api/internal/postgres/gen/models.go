@@ -8,6 +8,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccountToken struct {
+	TokenHash    []byte             `json:"token_hash"`
+	UserID       int64              `json:"user_id"`
+	Purpose      string             `json:"purpose"`
+	PendingEmail pgtype.Text        `json:"pending_email"`
+	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+}
+
 type AppSetting struct {
 	UserID         int64       `json:"user_id"`
 	AppearanceMode string      `json:"appearance_mode"`
@@ -21,6 +29,12 @@ type DailyEntry struct {
 	Content   string             `json:"content"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Session struct {
+	TokenHash []byte             `json:"token_hash"`
+	UserID    int64              `json:"user_id"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
 type Thought struct {
@@ -40,9 +54,12 @@ type ThoughtType struct {
 }
 
 type User struct {
-	ID          int64              `json:"id"`
-	ClerkUserID string             `json:"clerk_user_id"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ID              int64              `json:"id"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	Email           pgtype.Text        `json:"email"`
+	DisplayName     pgtype.Text        `json:"display_name"`
+	PasswordHash    pgtype.Text        `json:"password_hash"`
+	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
 }
 
 type WishlistItem struct {
