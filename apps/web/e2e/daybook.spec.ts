@@ -68,14 +68,17 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
 
 test("journal draft recovery and thought create then update", async ({ page }) => {
   await page.goto("/journal/2026-09-02");
+  await page.getByRole("button", { name: /^Sep 2$/ }).click();
   const calendar = page.getByRole("group", { name: "Journal dates for 2026-09" });
   await expect(calendar.getByRole("button", { name: /2026-09-02/ })).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.getByRole("group", { name: "Journal dates for 2026-08" })).toBeVisible();
   await page.getByRole("button", { name: "Next month" }).click();
-  expect(await page.locator(".journal-icon-button, .journal-editor-controls button, .calendar-day").evaluateAll(
+  expect(await page.locator(".page-actions button, .popover button, .calendar-day").evaluateAll(
     (elements) => elements.every((element) => element.getBoundingClientRect().height >= 44)
   )).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(calendar).toBeHidden();
   if (page.viewportSize()?.width === 390) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
@@ -304,7 +307,7 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page })
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const routes = [
     ["dashboard", "/dashboard", "Home"],
-    ["journal", "/journal/2026-09-02", "Journal"],
+    ["journal", "/journal/2026-09-02", "Wednesday, September 2"],
     ["thoughts", "/thoughts", "Thoughts"],
     ["thought-editor", "/thoughts/new", "New thought"],
     ["wishlist", "/wishlist", "Wishlist"],
