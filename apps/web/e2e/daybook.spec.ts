@@ -38,18 +38,19 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
+  const trigger = page.getByRole("button", { name: "Search your Daybook" });
+  await trigger.click();
   const search = page.getByRole("combobox", { name: "Search your Daybook" });
+  const results = page.getByRole("dialog", { name: "Search" });
   await search.fill("Synthetic");
-  const results = page.getByRole("dialog", { name: "Search results" });
-  for (const group of ["Journal", "Thoughts", "Wishlist"]) await expect(results.getByRole("region", { name: group })).toBeVisible();
-  await search.press("ArrowDown");
-  await expect(results.getByRole("link").first()).toBeFocused();
+  for (const group of ["Journal entries", "Thoughts", "Wishlist"]) await expect(results.getByText(group, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(search).toBeFocused();
   await expect(results).toBeHidden();
-  await search.clear();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
   await search.fill("Synthetic");
-  await results.getByRole("link").first().click();
+  await expect(results.getByText("Journal entries", { exact: true })).toBeVisible();
+  await search.press("Enter");
   await expect(page).toHaveURL(/\/journal\/2026-09-02$/);
 
   if (testInfo.project.name === "mobile") {

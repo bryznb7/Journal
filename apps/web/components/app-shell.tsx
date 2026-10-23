@@ -19,6 +19,7 @@ import { readCollapsed, writeCollapsed } from "../lib/sidebar";
 import { createAppearanceChoice } from "../lib/theme";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, logo, sectionIcon, type Section } from "./icons";
+import { SearchPalette } from "./search-palette";
 
 export type DaybookContext = {
   userId: string;
@@ -99,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [todayWritten, setTodayWrittenValue] = useState<boolean | null>(null);
   const [isMac, setMac] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const today = localDateString();
 
   useEffect(() => {
@@ -244,7 +246,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [menuOpen, navOpen]);
 
   const setTodayWritten = useCallback((value: boolean) => setTodayWrittenValue(value), []);
-  const openSearch = useCallback(() => {}, []);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
 
   const toggleCollapsed = () => {
     const next = !collapsed;
@@ -292,6 +305,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const name = account.name.split(/\s+/)[0] || "there";
   const email = account.email;
   const initial = name.slice(0, 1).toUpperCase();
+  const visibleDark = settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, todayWritten, setTodayWritten, openSearch };
 
   return (
@@ -381,6 +395,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <main id="main-content" tabIndex={-1}>{children}</main>
         </div>
       </div>
+      <SearchPalette open={searchOpen} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </Daybook.Provider>
   );
