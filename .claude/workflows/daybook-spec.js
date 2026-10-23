@@ -107,7 +107,7 @@ const ISSUES_SCHEMA = {
 const DOC_SCHEMA = {
   type: 'object',
   properties: {
-    path: { type: 'string' },
+    path: { type: 'string', description: 'repo-relative with forward slashes, e.g. docs/superpowers/specs/2026-10-23-x-design.md' },
     acceptanceIds: { type: 'array', items: { type: 'string', description: 'e.g. AC-1' } },
     openQuestions: { type: 'array', items: { type: 'string', description: 'question + the default chosen' } },
   },
@@ -277,7 +277,7 @@ Go and sqlc run only in Docker: PKG=./internal/<pkg>/... bash scripts/test-api.s
 
 let plan = await ask(
   `Write the implementation plan for the Daybook spec at ${spec.path}. Read the spec and the code it names. ` +
-    `Save it as docs/superpowers/plans/<same date and slug as the spec>.md.\n${PLAN_FORMAT}\n\nEvery acceptance criterion (${spec.acceptanceIds.join(', ')}) must be covered by at least one task's test.`,
+    `Save it as docs/superpowers/plans/<date>-<slug>.md: the spec's file name without the "-design" suffix.\n${PLAN_FORMAT}\n\nEvery acceptance criterion (${spec.acceptanceIds.join(', ')}) must be covered by at least one task's test.`,
   { label: `plan:${d}`, phase: 'Plan', schema: DOC_SCHEMA },
 )
 if (!plan) throw new Error('plan writing failed')

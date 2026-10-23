@@ -110,11 +110,15 @@ test('an unknown agent label throws instead of inheriting session settings', () 
 // Clean-tree guard: the agent only lists paths; the script decides.
 const PLAN = 'docs/superpowers/plans/2026-10-23-tags.md';
 const BACKSLASH_LESSONS = ['.claude', 'workflow-lessons.md'].join(String.fromCharCode(92));
+// daybook-spec reports absolute Windows paths; git status reports repo-relative ones.
+const ABSOLUTE_PLAN = ['C:', 'Users', 'someone', 'Journal', ...PLAN.split('/')].join(String.fromCharCode(92));
 const guardCases = [
   ['feature runs on a clean tree', 'daybook-feature.js', 'add tags', [], false],
   ['feature refuses other uncommitted work', 'daybook-feature.js', 'add tags', ['apps/api/internal/daily/daily.go'], true],
   ['feature plan run allows its plan, spec and lessons', 'daybook-feature.js', { plan: PLAN }, [PLAN, 'docs/superpowers/specs/2026-10-23-tags-design.md', '.claude/workflow-lessons.md'], false],
   ['feature plan run still refuses code changes', 'daybook-feature.js', { plan: PLAN }, [PLAN, 'apps/web/lib/api.ts'], true],
+  ['feature accepts an absolute Windows plan path', 'daybook-feature.js', { plan: ABSOLUTE_PLAN }, [PLAN, 'docs/superpowers/specs/2026-10-23-tags-design.md'], false],
+  ['feature with an absolute plan path still refuses code changes', 'daybook-feature.js', { plan: ABSOLUTE_PLAN }, [PLAN, 'apps/api/a.go'], true],
   ['feature without a plan refuses spec files', 'daybook-feature.js', 'add tags', ['docs/superpowers/specs/a.md'], true],
   ['feature normalizes Windows paths', 'daybook-feature.js', 'add tags', [BACKSLASH_LESSONS], false],
   ['bugfix refuses a plan file', 'daybook-bugfix.js', 'streak off by one', [PLAN], true],

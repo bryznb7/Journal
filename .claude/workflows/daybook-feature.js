@@ -57,7 +57,8 @@ const retro = result => agent(
 )
 
 // Two code-changing runs on one checkout mix their diffs (verify blames the other run's changes); use one git worktree per run.
-const planPath = args && args.plan
+// Accept absolute or backslash plan paths: git status reports repo-relative paths with forward slashes.
+const planPath = args && args.plan && args.plan.replace(/\\/g, '/').replace(/^.*?(?=docs\/superpowers\/plans\/)/, '')
 const allowed = p => p === LESSONS || (planPath && (p === planPath || p.startsWith('docs/superpowers/specs/')))
 if (!(args && args.allowDirty)) {
   phase('Preflight')
@@ -133,7 +134,7 @@ phase('Scout')
 let plan = await ask(
   PLAN
     ? `Read the approved Daybook implementation plan ${PLAN} and the spec it links. Convert its tasks, in the plan's order, into steps: one step per task ` +
-        `(split a task only if it spans layers), task text starting with "Plan Task N:", files and tests copied from the plan, difficulty from the task's **Difficulty:** line (rate it yourself if the line is missing). ` +
+        `(split a task only if it spans layers), task text starting with "Plan Task N:", files and tests copied from the plan, skipping any task whose checkboxes are all ticked ([x]) because it is already done, difficulty from the task's **Difficulty:** line (rate it yourself if the line is missing). ` +
         `acceptance = the spec's AC list; openQuestions = the spec's open questions with their defaults; size = "small" (design is already done).\n${LAYERS}\nDo not edit files.`
     : `Plan this Daybook feature: "${request}"\n\nRead docs/CODEBASE.md and the code of every layer involved. Reuse existing helpers, patterns and route/store conventions. ` +
         `Return the steps needed, one per touched layer, skipping layers that need no change.\n${LAYERS}\nDo not edit files.`,
