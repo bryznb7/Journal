@@ -1,0 +1,115 @@
+export const meta = {
+  name: 'daybook-docs-drift',
+  description: 'Check every fact in docs/CODEBASE.md against source, one agent per section, skeptic-verify each stale claim, optionally rewrite the doc',
+  whenToUse: 'Periodically or after large changes, to enforce the AGENTS.md "documented fact matches code" rule. args: {fix?: boolean, doc?: string}',
+  phases: [
+    { title: 'Sections', detail: 'list the doc sections' },
+    { title: 'Check', detail: 'extract and check each claim per section' },
+    { title: 'Verify', detail: 'skeptic per stale claim' },
+    { title: 'Fix', detail: 'only when args.fix' },
+    { title: 'Retro', detail: 'record evidence-backed lessons in .claude/workflow-lessons.md (skip with args.retro=false)' },
+  ],
+}
+
+// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
+const TIERS = {
+  sections: { model: 'haiku', effort: 'low' },
+  check: { model: 'sonnet', effort: 'medium' },
+  verify: { model: 'sonnet', effort: 'high' },
+  fix: { model: 'sonnet', effort: 'high' },
+  retro: { model: 'sonnet', effort: 'low' },
+}
+const tier = label => {
+  const parts = label.split(':')
+  for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
+  throw new Error(`no model tier for agent "${label}"`)
+}
+const tiered = opts => ({ ...tier(opts.label), ...opts })
+const plain = (prompt, opts) => agent(prompt, tiered(opts))
+
+// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
+const LESSONS = '.claude/workflow-lessons.md'
+const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${meta.name}...].`, tiered(opts))
+const retro = result => agent(
+  `Retro for one run of the ${meta.name} workflow. Run result (JSON, may be truncated):\n${JSON.stringify(result).slice(0, 6000)}\n\n` +
+    `Update ${LESSONS} (create it with a one-line header if missing). Add at most 2 lessons tagged [${meta.name}] or [${meta.name}/<stage>], ONLY when this run's numbers show a costly or repeated problem: ` +
+    `most findings of a lens refuted, a retry loop hitting its cap, a blocked check, coverage gaps, a run ending blocked/not-found/not-reproduced. ` +
+    `Format: "- [tag] <actionable rule for future agents> — evidence: <numbers from this run> (<output of date +%F>)". ` +
+    `If this run contradicts an existing lesson for this workflow, fix or delete it. Merge duplicates. Keep at most 40 lesson lines by dropping the weakest evidence. ` +
+    `Edit no other file. Return one line: what changed, or "no lesson".`,
+  tiered({ label: 'retro', phase: 'Retro' }),
+)
+
+const result = await (async () => {
+const FIX = !!(args && args.fix)
+const DOC = (args && args.doc) || 'docs/CODEBASE.md'
+
+const SECTIONS_SCHEMA = {
+  type: 'object',
+  properties: { sections: { type: 'array', items: { type: 'string', description: 'exact "## " heading text' } } },
+  required: ['sections'],
+}
+
+const CLAIMS_SCHEMA = {
+  type: 'object',
+  properties: {
+    claims: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          quote: { type: 'string', description: 'the sentence or clause from the doc' },
+          status: { type: 'string', enum: ['true', 'stale', 'unverifiable'] },
+          evidence: { type: 'string', description: 'file:line that confirms or contradicts it' },
+          correction: { type: 'string', description: 'what the code actually does, if stale' },
+        },
+        required: ['quote', 'status', 'evidence', 'correction'],
+      },
+    },
+  },
+  required: ['claims'],
+}
+
+const VERDICT_SCHEMA = {
+  type: 'object',
+  properties: { refuted: { type: 'boolean' }, reason: { type: 'string' } },
+  required: ['refuted', 'reason'],
+}
+
+phase('Sections')
+const s = await ask(`Return the exact "## " headings of ${DOC}, in order. Do not edit files.`, { label: 'sections', phase: 'Sections', schema: SECTIONS_SCHEMA })
+if (!s || !s.sections.length) throw new Error(`no sections found in ${DOC}`)
+
+const results = await pipeline(
+  s.sections,
+  section => ask(
+    `Read the "${section}" section of ${DOC} in the Daybook repo. Split it into every checkable claim (names, paths, routes, numbers, defaults, commands, invariants). ` +
+      `Check each one against the source, config and tests — source wins. Mark unverifiable only when no file can settle it (e.g. operator setup). Do not edit files.`,
+    { label: `check:${section}`, phase: 'Check', schema: CLAIMS_SCHEMA },
+  ),
+  (r, section) => parallel((r ? r.claims : []).filter(c => c.status === 'stale').map(c => () =>
+    ask(
+      `Try to REFUTE that this sentence in ${DOC} is stale. Read the cited code and search for other code that might make the doc correct. Default refuted=true if uncertain.\n\n` +
+        `Doc: "${c.quote}"\nClaimed evidence: ${c.evidence}\nClaimed reality: ${c.correction}`,
+      { label: `verify:${section}`, phase: 'Verify', schema: VERDICT_SCHEMA },
+    ).then(v => v && !v.refuted ? { section, ...c } : null))),
+)
+
+const stale = results.filter(Boolean).flat().filter(Boolean)
+const checked = results.filter(Boolean).length
+log(`${checked}/${s.sections.length} sections checked, ${stale.length} stale claim(s) confirmed`)
+
+let fixed = null
+if (FIX && stale.length) {
+  phase('Fix')
+  fixed = await ask(
+    `Update ${DOC} so these verified-stale claims match the code. Keep the doc's terse present-tense style, remove obsolete statements rather than adding history, and change nothing else. ` +
+      `Then run \`npm test\`. Return one line per edit.\n\n${stale.map(c => `- [${c.section}] "${c.quote}"\n  reality: ${c.correction} (${c.evidence})`).join('\n')}`,
+    { label: 'fix', phase: 'Fix' },
+  )
+}
+
+return { sectionsChecked: checked, claimedStale: results.filter(Boolean).flat().length, stale, fixed }
+})()
+if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)
+return result
