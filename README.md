@@ -1,6 +1,6 @@
 # Daybook
 
-Daybook is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit. Clerk is no longer needed.
+Daybook is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
 
 ## Start on Windows
 
@@ -21,7 +21,7 @@ The same inbox receives password reset and email change links. Mailpit captures 
 
 The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Daybook. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
 
-`start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. Existing Clerk accounts and imported journal data are not linked to new accounts, as requested. New accounts begin with an empty journal.
+`start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. New accounts begin with an empty journal.
 
 To stop the new app without deleting data:
 
@@ -35,7 +35,7 @@ The app normally needs no manual setup beyond Docker Desktop. If you need to cha
 
 Use **Account** from the profile menu to change your name, email address, or password, or delete your account. Changing an email address requires a verification link at the new address. Changing or resetting a password signs out existing sessions. Deleting an account also deletes its journal data. Use **Export backup** from Settings first if you want a copy.
 
-The active database lives in Docker's `daybook-self_daybook-postgres` volume. The separate `daybook-local` volume and ignored `data/` files are retained for rollback and do not appear in the new account.
+The active database lives in Docker's `daybook-self_daybook-postgres` volume. The ignored `data/` files (and a separate `daybook-local` volume, where one still exists) are kept as read-only archives; the app does not use them.
 
 ## Full database backup
 
@@ -108,12 +108,11 @@ Each run records its result in `data/backups/backup.log`. To verify a copy, set 
 ## Development checks
 
 ```powershell
-npm install
 npm --prefix apps/web install
 npm test
 npm --prefix apps/web run build
 ```
 
-The Go API uses Go 1.27.1. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the retained SQLite export checks and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
+The Go API uses Go 1.27.1. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the workflow script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
 
-The historical SQLite export tool is `scripts/export-sqlite-migration.mjs`. It remains only for reading an old SQLite backup; the local app does not use SQLite. Historical migration plans under `docs/superpowers/` and `docs/SAAS_MIGRATION_PLAN.md` describe the earlier transition and are not startup instructions.
+Historical migration plans under `docs/superpowers/` and `docs/SAAS_MIGRATION_PLAN.md` describe the earlier transition and are not startup instructions.

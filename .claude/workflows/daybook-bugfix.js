@@ -76,7 +76,7 @@ const bug = typeof args === 'string' ? args : args && args.bug
 if (!bug) throw new Error('daybook-bugfix needs args: "bug description"')
 
 const RUN = `Go tests (from repo root, real disposable PostgreSQL): PKG=./internal/<pkg>/... bash scripts/test-api.sh -run <TestName>
-Web unit tests: npm --prefix apps/web test   Root exporter tests: node --test test/migration.test.js`
+Web unit tests: npm --prefix apps/web test`
 
 const HYPOTHESIS_SCHEMA = {
   type: 'object',

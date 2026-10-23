@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs go vet and every Go test, including the PostgreSQL integration tests, against disposable databases.
-# The databases live in tmpfs on an internal Docker network and are removed on exit.
+# Runs go vet and every Go test, including the PostgreSQL integration tests, against a disposable database.
+# The database lives in tmpfs on an internal Docker network and is removed on exit.
 # Usage from the repository root in Git Bash: bash scripts/test-api.sh [go test flags]
 # Limit packages with PKG, e.g. PKG=./internal/postgres/... bash scripts/test-api.sh -run TestJournal
 set -euo pipefail
@@ -30,13 +30,10 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_test >/dev/null || { echo "test database did not start" >&2; exit 1; }
-docker exec "$name-db" psql -q -h 127.0.0.1 -U daybook -d daybook_test -c 'CREATE DATABASE daybook_migration_test' >/dev/null
 
 url() { echo "postgres://daybook:daybook-test@$name-db:5432/$1?sslmode=disable"; }
-for db in daybook_test daybook_migration_test; do
-  out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
-    -path=/migrations -database "$(url "$db")" up 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
-done
+out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
+  -path=/migrations -database "$(url daybook_test)" up 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
 
 go_opts=()
 go_run() {
@@ -45,7 +42,7 @@ go_run() {
 # Modules download on the default network; the tests then run with no internet access.
 go_run go mod download
 
-go_opts=(--network "$name" -e DAYBOOK_TEST_DATABASE_URL="$(url daybook_test)" -e DAYBOOK_MIGRATION_TEST_DATABASE_URL="$(url daybook_migration_test)")
+go_opts=(--network "$name" -e DAYBOOK_TEST_DATABASE_URL="$(url daybook_test)")
 set +e
 out=$(go_run sh -c 'go vet ./... && go test -count=1 -p 1 -v "$@"' sh "$@" "$packages" 2>&1)
 code=$?
@@ -60,9 +57,9 @@ fi
 passed=$(printf '%s\n' "$out" | grep -c -- '--- PASS' || true)
 skipped=$(printf '%s\n' "$out" | grep -c -- '--- SKIP' || true)
 echo "go tests: $passed passed, $skipped skipped (exit $code)"
-# A database test that skips looks green everywhere; with databases provided it is a failure.
+# A database test that skips looks green everywhere; with a database provided it is a failure.
 if printf '%s\n' "$out" | grep -q 'DATABASE_URL.*not set'; then
-  echo "FAIL: database tests skipped although test databases were provided" >&2
+  echo "FAIL: database tests skipped although a test database was provided" >&2
   exit 1
 fi
 exit "$code"

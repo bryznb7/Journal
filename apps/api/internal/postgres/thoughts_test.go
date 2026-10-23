@@ -20,14 +20,8 @@ func TestThoughtsAreTenantScopedOrderedAndLiteral(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	alice, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
-	bob, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
 
 	work, err := store.CreateThoughtType(ctx, alice, "Work")
 	if err != nil {
@@ -82,10 +76,7 @@ func TestThoughtsAreTenantScopedOrderedAndLiteral(t *testing.T) {
 func TestConcurrentThoughtTypeCreationKeepsOneASCIIKey(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
-	userID, err := NewStore(pool).ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, pool)
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", userID) })
 
 	names := []string{"Work", "work"}
@@ -130,10 +121,7 @@ func TestThoughtSearchUsesStableUpdatedOrder(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
-	userID, err := store.ResolveUser(ctx, testClerkID(t), time.Now().UTC())
-	if err != nil {
-		t.Fatal(err)
-	}
+	userID := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	for index := range 2 {
 		if _, err := store.CreateThought(ctx, userID, thoughts.Input{Content: fmt.Sprintf("match %d", index)}, stamp); err != nil {
