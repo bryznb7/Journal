@@ -35,14 +35,17 @@
 **Covers:** prerequisite for AC-1 (N_before, P_migration, P_resolve) and AC-8 (the dump)
 **Difficulty:** hard (live database; this dump is the only full rollback because 000006's down is broken)
 
-- [ ] In PowerShell from the repo root: `& .\scripts\backup-postgres.ps1 -Destination <existing folder outside the repo>`. Confirm the output `Backup copied and verified: <path>`, and confirm a new `<timestamp> OK <name> <sha256>` line in `data/backups/backup.log`. Record the dump path for Task 1.
-- [ ] Do not continue until that `OK` line exists. Until then, run no `start.cmd`, `npm start` or `docker compose ... up`.
-- [ ] Record baselines for the PR description (Git Bash, repo root):
-  - `bash scripts/test-api.sh` → `go tests: N_before passed` (it exits non-zero today because of the `TestImport*` failures; that is expected)
-  - `PKG=./internal/migration/... bash scripts/test-api.sh` → `P_migration`
-  - `PKG=./internal/postgres/... bash scripts/test-api.sh -run ResolveUser` → `P_resolve` (expect 2)
-  - Expected AC-1 count: `N_before - P_migration - P_resolve`.
-- [ ] Record the current `HEAD` (`git rev-parse --short HEAD`, `016bb9e` at spec time). This is the last commit that still contains the SQLite tooling, for the PR hand-off.
+Done by the operator on 2026-10-23; implementers skip this task.
+
+- [x] In PowerShell from the repo root: `& .\scripts\backup-postgres.ps1 -Destination <existing folder outside the repo>`. Confirm the output `Backup copied and verified: <path>`, and confirm a new `<timestamp> OK <name> <sha256>` line in `data/backups/backup.log`. Record the dump path for Task 1.
+  - Dump: `C:/Users/USER/OneDrive/DaybookBackups/daybook-20261023-121036405.dump` (214 KB). Log: `2026-10-23T20:10:37 OK daybook-20261023-121036405.dump CD0FFAD6FCA667D77147489A54E5872676A8D7F64DDFBA25EAD6362DF1EB0440`.
+- [x] Do not continue until that `OK` line exists. Until then, run no `start.cmd`, `npm start` or `docker compose ... up`.
+- [x] Record baselines for the PR description (Git Bash, repo root):
+  - `bash scripts/test-api.sh` → `go tests: N_before passed` (it exits non-zero today because of the `TestImport*` failures; that is expected) → **N_before = 201**
+  - `PKG=./internal/migration/... bash scripts/test-api.sh` → `P_migration` → **52** (6 `TestImport*` fail, as expected)
+  - `PKG=./internal/postgres/... bash scripts/test-api.sh -run ResolveUser` → `P_resolve` (expect 2) → **2**
+  - Expected AC-1 count: `N_before - P_migration - P_resolve` → **147**.
+- [x] Record the current `HEAD` (`git rev-parse --short HEAD`, `016bb9e` at spec time). This is the last commit that still contains the SQLite tooling, for the PR hand-off. → **`e443935`**
 
 ### Task 1: Migration `000007_drop_clerk_user_id`
 
