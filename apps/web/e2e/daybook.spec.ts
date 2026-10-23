@@ -4,7 +4,7 @@ import backup from "./fixtures/daybook-backup.json";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   const response = await page.request.post("/api/restore", {
     headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! },
     data: backup
@@ -14,22 +14,26 @@ test.beforeEach(async ({ page }) => {
 
 test("shell, search, account, and mobile navigation", async ({ page }, testInfo) => {
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main-content");
-  const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Dashboard" });
+  const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Home" });
   if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu" }).click();
   await expect(dashboardLink).toHaveAttribute("aria-current", "page");
+  const openAccountMenu = async () => {
+    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu" }).click();
+    await page.getByRole("button", { name: /^Account menu for / }).click();
+  };
   if (testInfo.project.name === "mobile") await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Account for / }).click();
+  await openAccountMenu();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(signOut).toBeVisible();
   expect(await signOut.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  await page.getByRole("link", { name: "Manage account" }).click();
+  await page.getByRole("link", { name: "Account settings" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await page.goto("/dashboard");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await openAccountMenu();
+  await page.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -298,7 +302,7 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page })
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const routes = [
-    ["dashboard", "/dashboard", "Dashboard"],
+    ["dashboard", "/dashboard", "Home"],
     ["journal", "/journal/2026-09-02", "Journal"],
     ["thoughts", "/thoughts", "Thoughts"],
     ["thought-editor", "/thoughts/new", "New thought"],

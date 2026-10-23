@@ -1,0 +1,33 @@
+import type { ReactNode } from "react";
+
+export type Section = "home" | "journal" | "memories" | "thoughts" | "wishlist";
+
+const svg = (paths: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="w-icon">{paths}</svg>;
+
+export const icons = {
+  home: svg(<><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></>),
+  journal: svg(<path d="m5 19 3.5-.8L19 7.7a2.1 2.1 0 0 0-3-3L5.5 15.2zM14.5 6.2l3.3 3.3M4 21h16" />),
+  memories: svg(<><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v14H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 6.5v14M8 8h8M8 12h6" /></>),
+  thoughts: svg(<path d="M9 18h6M10 21h4M8.5 15.5C6.3 14.2 5 12 5 9.5a7 7 0 1 1 14 0c0 2.5-1.3 4.7-3.5 6" />),
+  wishlist: svg(<path d="M20.8 4.6a5.2 5.2 0 0 0-7.4 0L12 6l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 20.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4Z" />),
+  search: svg(<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>),
+  sun: svg(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" /></>),
+  moon: svg(<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />),
+  system: svg(<><rect x="3" y="4.5" width="18" height="12" rx="2" /><path d="M8.5 20h7M12 16.5V20" /></>),
+  calendar: svg(<><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>),
+  left: svg(<path d="m14.5 6-6 6 6 6" />),
+  right: svg(<path d="m9.5 6 6 6-6 6" />),
+  plus: svg(<path d="M12 5v14M5 12h14" />),
+  flame: svg(<path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.3 2.4-5.4 3.6-8.3.4 1.9 1.4 3 2.5 3.6C12 7 13 4.6 15 3c-.2 3 3.5 5.6 3.5 10.6 0 4.6-2.8 7.4-6.5 7.4Z" />),
+  menu: svg(<path d="M4 7h16M4 12h16M4 17h16" />),
+  check: svg(<path d="m5 12.5 4.5 4.5L19 7.5" />),
+  panel: svg(<><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15" /></>),
+  close: svg(<path d="m6 6 12 12M18 6 6 18" />),
+  settings: svg(<><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" /></>)
+} satisfies Record<string, ReactNode>;
+
+export const sectionIcon = (section: Section): ReactNode => icons[section];
+
+export const logo = (
+  <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" className="brand-logo"><path d="M24 11C18.5 6.5 11 7 7 10.5v26c5-3.5 12-3.5 17 1 5-4.5 12-4.5 17-1v-26C37 7 29.5 6.5 24 11Zm0 0v26.5" /></svg>
+);
