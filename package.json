@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "start.cmd",
-    "test": "node --test test/migration.test.js && npm --prefix apps/web test"
+    "test": "node --test test/migration.test.js test/workflows.test.js && npm --prefix apps/web test"
   },
   "dependencies": {
     "better-sqlite3": "13.0.3"

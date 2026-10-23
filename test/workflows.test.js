@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+// Runs the .claude/workflows scripts against stub agents: control flow, model tiers and guards, no real agents or tokens.
+const dir = join(import.meta.dirname, '..', '.claude', 'workflows');
+const files = readdirSync(dir).filter((file) => file.endsWith('.js')).sort();
+// Windows checkouts with core.autocrlf get CRLF; the structural checks below match on \n.
+const source = (file) => readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n');
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+
+// Builds a schema-valid answer. empty: first enum, no items; fill: one item, booleans true; deep: steer into rare branches.
+const PREFERRED = ['large', 'stale', 'done', 'fail', 'high'];
+function fake(schema, mode, key) {
+  if (schema.enum) return (mode === 'deep' && schema.enum.find((value) => PREFERRED.includes(value))) || schema.enum[0];
+  if (schema.type === 'object') return Object.fromEntries(Object.entries(schema.properties || {}).map(([k, v]) => [k, fake(v, mode, k)]));
+  if (schema.type === 'array') return mode === 'empty' ? [] : [fake(schema.items, mode)];
+  if (schema.type === 'boolean') return mode === 'deep' ? !['refuted', 'empty'].includes(key) : mode === 'fill';
+  if (schema.type === 'number') return 12;
+  return 'x';
+}
+
+async function runWorkflow(file, args, { mode = 'empty', respond = () => undefined, nested } = {}) {
+  const body = source(file).replace(/^export const meta/m, 'const meta');
+  const script = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'workflow', 'args', 'budget', body);
+  const calls = [];
+  const agent = async (prompt, options = {}) => {
+    calls.push({ prompt, ...options });
+    assert.ok(calls.length <= 200, `${file}: runaway agent loop`);
+    const answer = respond(options);
+    if (answer !== undefined) return answer;
+    return options.schema ? fake(options.schema, mode) : 'ok';
+  };
+  const parallel = (thunks) => Promise.all(thunks.map((thunk) => thunk()));
+  const pipeline = (items, ...stages) => Promise.all(items.map(async (item, index) => {
+    let value = item;
+    for (const stage of stages) value = await stage(value, item, index);
+    return value;
+  }));
+  const workflow = async () => nested || { green: true, checks: [], preExisting: [], confirmed: [] };
+  const out = await script(agent, parallel, pipeline, () => {}, () => {}, workflow, args, { total: null });
+  const tiers = (label) => calls.filter((call) => call.label === label).map((call) => `${call.model}/${call.effort}`);
+  const byPrefix = (prefix) => calls.filter((call) => call.label.startsWith(prefix)).map((call) => `${call.label}=${call.model}/${call.effort}`);
+  return { out, calls, tiers, byPrefix };
+}
+
+const smokeArgs = (retro) => ({
+  allowDirty: true, retro, fix: true, build: true, rounds: 2, request: 'add tags', bug: 'streak off by one',
+  plan: 'docs/superpowers/plans/x.md', spec: 'docs/superpowers/plans/x.md',
+});
+const highFinding = { severity: 'high', file: 'a.go', line: 1, title: 't', failureScenario: 's', fix: 'f' };
+// Empty discovery must stop the run rather than report an all-clear.
+const EMPTY_DISCOVERY_ERRORS = { 'daybook-contract-sync.js': /route discovery failed/, 'daybook-docs-drift.js': /no sections found/ };
+
+test('every workflow declares meta first, named after its file, with every phase it uses', () => {
+  assert.equal(files.length, 9);
+  for (const file of files) {
+    const text = source(file);
+    assert.ok(text.startsWith('export const meta = {'), `${file}: meta must come first`);
+    assert.match(text, new RegExp(`name: '${file.replace(/\.js$/, '')}'`), `${file}: meta.name must match the file`);
+    const declared = [...text.slice(0, text.indexOf('\n}\n')).matchAll(/title: '([^']+)'/g)].map((match) => match[1]);
+    const used = [...text.matchAll(/phase(?:\(|: )'([^']+)'/g)].map((match) => match[1]);
+    for (const title of used) assert.ok(declared.includes(title), `${file}: phase '${title}' missing from meta.phases`);
+  }
+});
+
+test('the helper blocks copied into each workflow stay identical', () => {
+  const block = (text, start, end) => text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)) + end.length);
+  const tierBlocks = files.map((file) => block(source(file), 'const tier = label', "const plain = (prompt, opts) => agent(prompt, tiered(opts))\n"));
+  const lessonFiles = files.filter((file) => file !== 'daybook-retro.js');
+  const lessonBlocks = lessonFiles.map((file) => block(source(file), '// Cross-run learning', "tiered({ label: 'retro', phase: 'Retro' }),\n)\n"));
+  for (const [i, file] of files.entries()) assert.equal(tierBlocks[i], tierBlocks[0], `tier helpers differ between ${files[0]} and ${file}`);
+  for (const [i, file] of lessonFiles.entries()) assert.equal(lessonBlocks[i], lessonBlocks[0], `lessons/retro helpers differ between ${lessonFiles[0]} and ${file}`);
+});
+
+test('every workflow completes in every stub mode with explicit tiers, lessons and retro', async () => {
+  for (const file of files) {
+    for (const mode of ['empty', 'fill', 'deep']) {
+      for (const retro of [true, false]) {
+        const name = `${file} mode=${mode} retro=${retro}`;
+        const nested = mode === 'empty' ? undefined : { green: true, checks: [], preExisting: [], confirmed: [highFinding] };
+        if (mode === 'empty' && EMPTY_DISCOVERY_ERRORS[file]) {
+          await assert.rejects(runWorkflow(file, smokeArgs(retro), { mode }), EMPTY_DISCOVERY_ERRORS[file], name);
+          continue;
+        }
+        const { out, calls } = await runWorkflow(file, smokeArgs(retro), { mode, nested });
+        assert.ok(out && typeof out === 'object', `${name}: returns an object`);
+        for (const call of calls) assert.ok(call.model && call.effort, `${name}: ${call.label} has no explicit model/effort`);
+        if (file === 'daybook-retro.js') continue;
+        for (const call of calls.filter((c) => c.label !== 'retro')) assert.match(call.prompt, /workflow-lessons\.md/, `${name}: ${call.label} skips the lessons file`);
+        assert.equal(calls.at(-1).label === 'retro', retro, `${name}: retro must run last exactly when enabled`);
+        assert.equal('lesson' in out, retro, name);
+      }
+    }
+  }
+});
+
+test('an unknown agent label throws instead of inheriting session settings', () => {
+  const text = source('daybook-verify.js');
+  const tier = new Function(`${text.slice(text.indexOf('const TIERS'), text.indexOf('const tiered'))}return tier;`)();
+  assert.throws(() => tier('mystery'), /no model tier/);
+  assert.deepEqual(tier('fix:hard:round9'), { model: 'opus', effort: 'high' });
+});
+
+// Clean-tree guard: the agent only lists paths; the script decides.
+const PLAN = 'docs/superpowers/plans/2026-10-23-tags.md';
+const BACKSLASH_LESSONS = ['.claude', 'workflow-lessons.md'].join(String.fromCharCode(92));
+const guardCases = [
+  ['feature runs on a clean tree', 'daybook-feature.js', 'add tags', [], false],
+  ['feature refuses other uncommitted work', 'daybook-feature.js', 'add tags', ['apps/api/internal/daily/daily.go'], true],
+  ['feature plan run allows its plan, spec and lessons', 'daybook-feature.js', { plan: PLAN }, [PLAN, 'docs/superpowers/specs/2026-10-23-tags-design.md', '.claude/workflow-lessons.md'], false],
+  ['feature plan run still refuses code changes', 'daybook-feature.js', { plan: PLAN }, [PLAN, 'apps/web/lib/api.ts'], true],
+  ['feature without a plan refuses spec files', 'daybook-feature.js', 'add tags', ['docs/superpowers/specs/a.md'], true],
+  ['feature normalizes Windows paths', 'daybook-feature.js', 'add tags', [BACKSLASH_LESSONS], false],
+  ['bugfix refuses a plan file', 'daybook-bugfix.js', 'streak off by one', [PLAN], true],
+  ['bugfix allows the lessons file', 'daybook-bugfix.js', 'streak off by one', [BACKSLASH_LESSONS], false],
+];
+for (const [name, file, args, paths, refused] of guardCases) {
+  test(`clean-tree guard: ${name}`, async () => {
+    const { out, calls } = await runWorkflow(file, args, { respond: (o) => (o.label === 'clean-check' ? { paths } : undefined) });
+    assert.equal(out.status === 'refused', refused);
+    if (refused) assert.deepEqual(calls.map((call) => call.label), ['clean-check'], 'a refusal runs nothing else, not even retro');
+    assert.equal(`${calls[0].model}/${calls[0].effort}`, 'haiku/low');
+  });
+}
+
+test('clean-tree guard: allowDirty skips the check', async () => {
+  const { calls } = await runWorkflow('daybook-feature.js', { request: 'x', allowDirty: true }, { respond: (o) => (o.label === 'clean-check' ? { paths: ['a.go'] } : undefined) });
+  assert.ok(!calls.some((call) => call.label === 'clean-check'));
+});
+
+// Difficulty routing: the rating goes into the label and selects the tier.
+const quiet = { allowDirty: true, retro: false };
+const done = { status: 'done', summary: 'ok', filesChanged: [], testsRun: '1/1' };
+const blocked = { status: 'blocked', summary: 'stuck', filesChanged: [], testsRun: '' };
+const planWith = (difficulty) => ({ summary: 's', size: 'small', steps: [{ layer: 'store', task: 't', files: ['a.go'], tests: 't', difficulty }], acceptance: [], openQuestions: [] });
+const hypothesis = { found: true, rootCause: 'c', evidence: 'e', confidence: 'high', testPlan: 't' };
+const reproduced = { testFile: 't', testName: 'n', command: 'c', failsForRightReason: true, output: '' };
+const failingWith = (...difficulties) => ({ checks: [{ name: 'go', status: 'fail', failures: difficulties.map((difficulty) => ({ detail: 'x', causedByChange: true, difficulty })) }] });
+
+const featureRun = (difficulty, impl) => runWorkflow('daybook-feature.js', { ...quiet, request: 'x' }, {
+  respond: (o) => (o.label === 'scout' ? planWith(difficulty) : o.label.startsWith('impl') ? impl() : undefined),
+});
+const blockedOnce = () => { let n = 0; return () => (n++ ? done : blocked); };
+
+test('feature step difficulty picks the builder tier', async () => {
+  assert.deepEqual((await featureRun('easy', () => done)).tiers('impl:easy:store'), ['sonnet/medium']);
+  assert.deepEqual((await featureRun('weird', () => done)).tiers('impl:medium:store'), ['sonnet/high']);
+});
+
+test('a blocked feature step escalates exactly one tier', async () => {
+  const medium = await featureRun('medium', blockedOnce());
+  assert.deepEqual(medium.tiers('impl:medium:store'), ['sonnet/high']);
+  assert.deepEqual(medium.tiers('impl:medium:store:escalated'), ['opus/high']);
+  assert.deepEqual(medium.out.escalated, ['store (medium)']);
+  const hard = await featureRun('hard', blockedOnce());
+  assert.deepEqual(hard.tiers('impl:hard:store'), ['opus/high']);
+  assert.deepEqual(hard.tiers('impl:hard:store:escalated'), ['opus/xhigh']);
+  assert.deepEqual((await featureRun('medium', () => done)).out.escalated, []);
+});
+
+test('verify sizes each fix for the hardest failure and escalates the last round', async () => {
+  const verifyRun = (failing) => runWorkflow('daybook-verify.js', { fix: true, retro: false }, { respond: (o) => (o.label.startsWith('check') ? failing : undefined) });
+  const easy = await verifyRun(failingWith('easy'));
+  assert.deepEqual([easy.tiers('fix:easy:round1')[0], easy.tiers('fix:easy:round2')[0]], ['sonnet/medium', 'opus/high']);
+  assert.equal(easy.calls.filter((call) => call.label.startsWith('check')).length, 3, 'the last action is a check');
+  assert.equal(easy.out.escalatedFix, true);
+  const hard = await verifyRun(failingWith('hard'));
+  assert.deepEqual([hard.tiers('fix:hard:round1')[0], hard.tiers('fix:hard:round2')[0]], ['opus/high', 'opus/xhigh']);
+  assert.deepEqual((await verifyRun(failingWith('easy', 'hard'))).tiers('fix:hard:round1'), ['opus/high']);
+});
+
+test('an easy bug investigates only the likely layer on cheap tiers', async () => {
+  const { byPrefix, out } = await runWorkflow('daybook-bugfix.js', { ...quiet, bug: 'b' }, {
+    respond: (o) => (o.label === 'triage' ? { difficulty: 'easy', reason: 'r', likelyLayers: ['web'] }
+      : o.label.startsWith('investigate') ? hypothesis : o.label.startsWith('repro') ? reproduced : undefined),
+  });
+  assert.deepEqual(byPrefix('investigate'), ['investigate:easy:web=sonnet/medium']);
+  assert.deepEqual(byPrefix('repro'), ['repro:easy:1=sonnet/medium']);
+  assert.deepEqual(byPrefix('fix'), ['fix:easy=sonnet/medium']);
+  assert.equal(out.difficulty, 'easy');
+});
+
+test('a bug rated easy that finds nothing is re-rated and investigated everywhere', async () => {
+  const { byPrefix, out } = await runWorkflow('daybook-bugfix.js', { ...quiet, bug: 'b' }, {
+    respond: (o) => (o.label === 'triage' ? { difficulty: 'easy', reason: 'r', likelyLayers: ['web'] }
+      : o.label.startsWith('investigate:easy') ? { ...hypothesis, found: false } : o.label.startsWith('investigate') ? hypothesis : undefined),
+  });
+  assert.equal(byPrefix('investigate:medium').length, 3);
+  assert.ok(byPrefix('investigate:medium').every((entry) => entry.endsWith('sonnet/high')));
+  assert.equal(out.difficulty, 'easy -> medium');
+});
+
+test('a bug given as hard skips triage and uses opus throughout', async () => {
+  const { byPrefix, tiers } = await runWorkflow('daybook-bugfix.js', { ...quiet, bug: 'b', difficulty: 'hard' }, {
+    respond: (o) => (o.label.startsWith('investigate') ? hypothesis : undefined),
+  });
+  assert.equal(byPrefix('triage').length, 0);
+  assert.ok(byPrefix('investigate:hard').every((entry) => entry.endsWith('opus/high')));
+  assert.deepEqual(tiers('judge:hard'), ['opus/xhigh']);
+  assert.deepEqual([1, 2, 3].map((n) => tiers(`repro:hard:${n}`)[0]), ['opus/high', 'opus/high', 'opus/xhigh']);
+  const notFound = await runWorkflow('daybook-bugfix.js', { ...quiet, bug: 'b', difficulty: 'hard' }, {
+    respond: (o) => (o.label.startsWith('investigate') ? { ...hypothesis, found: false } : undefined),
+  });
+  assert.equal(notFound.out.status, 'not-found');
+  assert.equal(notFound.byPrefix('investigate').length, 3, 'hard is the ceiling: no second round');
+});
+
+test('review finder tiers follow diff difficulty and lens; skeptics follow severity', async () => {
+  const expected = { easy: ['sonnet/medium', 'sonnet/medium'], medium: ['opus/medium', 'sonnet/high'], hard: ['opus/high', 'opus/medium'] };
+  for (const [difficulty, want] of Object.entries(expected)) {
+    const { tiers, calls, out } = await runWorkflow('daybook-review.js', { retro: false }, {
+      respond: (o) => (o.label === 'scope' ? { diffCommand: 'git diff', files: ['a.go'], layers: ['api'], empty: false, difficulty }
+        : o.label.endsWith(':tenant') ? { findings: [highFinding] } : o.label.endsWith(':tests') ? { findings: [{ ...highFinding, severity: 'low' }] } : undefined),
+    });
+    assert.deepEqual([tiers(`find:${difficulty}:tenant`)[0], tiers(`find:${difficulty}:correctness`)[0]], want, difficulty);
+    assert.deepEqual(calls.filter((c) => c.label.startsWith('verify:high')).map((c) => `${c.model}/${c.effort}`), ['opus/xhigh', 'opus/xhigh', 'opus/xhigh']);
+    assert.deepEqual(calls.filter((c) => c.label.startsWith('verify:low')).map((c) => `${c.model}/${c.effort}`), ['sonnet/medium']);
+    assert.equal(out.difficulty, difficulty);
+  }
+});
+
+test('spec depth scales with request difficulty', async () => {
+  const specRun = (difficulty) => runWorkflow('daybook-spec.js', { request: 'x', difficulty, retro: false });
+  const easy = await specRun('easy');
+  assert.equal(easy.byPrefix('approach').length + easy.byPrefix('judge').length, 0);
+  assert.deepEqual(easy.byPrefix('critic').sort(), ['critic:easy:security=sonnet/medium', 'critic:easy:testability=sonnet/medium']);
+  assert.deepEqual([easy.tiers('draft:easy')[0], easy.tiers('plan:easy')[0]], ['sonnet/high', 'sonnet/high']);
+  assert.equal(easy.out.approach, 'skipped (easy)');
+  const medium = await specRun('medium');
+  assert.deepEqual([medium.tiers('critic:medium:security')[0], medium.tiers('critic:medium:product')[0]], ['opus/medium', 'sonnet/high']);
+  assert.equal(medium.byPrefix('approach').length, 3);
+  const hard = await specRun('hard');
+  assert.ok(hard.byPrefix('approach').every((entry) => entry.endsWith('opus/medium')));
+  assert.deepEqual([hard.tiers('judge:hard')[0], hard.tiers('draft:hard')[0]], ['opus/xhigh', 'opus/xhigh']);
+  const triaged = await runWorkflow('daybook-spec.js', { request: 'x', retro: false }, { respond: (o) => (o.label === 'triage' ? { difficulty: 'hard', reason: 'r' } : undefined) });
+  assert.deepEqual(triaged.tiers('triage'), ['sonnet/low']);
+  assert.equal(triaged.out.difficulty, 'hard');
+});
+
+test('bug-hunt hunters follow area difficulty', async () => {
+  const areas = { areas: [{ name: 'auth', paths: ['a'], focus: 'f', difficulty: 'hard' }, { name: 'styles', paths: ['s'], focus: 'f', difficulty: 'easy' }] };
+  const { tiers } = await runWorkflow('daybook-bug-hunt.js', { rounds: 1, retro: false }, { respond: (o) => (o.label === 'map' ? areas : undefined) });
+  assert.deepEqual([tiers('hunt:hard:auth:r1')[0], tiers('hunt:easy:styles:r1')[0]], ['opus/medium', 'sonnet/low']);
+});
