@@ -161,13 +161,15 @@ test("same-type rename is single flight and row remains pending until completion
   assert.equal(renamer.pending(), false);
 });
 
-test("settings page disables stale controls and pending rename rows", () => {
+test("settings page disables stale controls and type rows disable while renaming", () => {
   const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
-  assert.match(page, /suspendSettings\(\);\s+setSettingsReady\(false\);\s+setTypes\(null\)/);
-  assert.match(page, /disabled=\{saving \|\| disabled\}/);
-  assert.match(page, /requestAnimationFrame\(\(\) => input\.current\?\.focus\(\)\)/);
+  assert.match(page, /suspendSettings\(\);\s+setSettingsReady\(false\)/);
   assert.match(page, /disabled=\{!settingsReady \|\| settingsLocked \|\| restoring\}/);
   assert.match(page, /\(\) => load\(\)/);
+  assert.doesNotMatch(page, /thought-types/, "thought types are managed from the Thoughts page");
+  const types = readFileSync(new URL("../features/thoughts/thought-types-dialog.tsx", import.meta.url), "utf8");
+  assert.match(types, /disabled=\{saving \|\| disabled\}/);
+  assert.match(types, /requestAnimationFrame\(\(\) => input\.current\?\.focus\(\)\)/);
 });
 
 test("interrupted restore reload recovers on a later Settings mount only once", async () => {
@@ -197,5 +199,5 @@ test("interrupted restore reload recovers on a later Settings mount only once", 
   assert.match(page, /const recovering = settingsWriter\.isSuspended\(\)/);
   assert.match(page, /void load\(controller\.signal\)/);
   assert.match(page, /loadingError && <div role="alert">[\s\S]*?load\(\)[\s\S]*?Retry settings/);
-  assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\), api<ThoughtType\[]>\("\/api\/thought-types", \{ signal \}\)/);
+  assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\)/);
 });

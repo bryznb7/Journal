@@ -113,8 +113,8 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .auth-intro p { max-width: 32rem; margin-top: 1.5rem; color: var(--text-muted); font-size: clamp(1rem, 1.5vw, 1.2rem); }
 .auth-form { min-width: 0; }
 .daybook-auth-form { width: 100%; max-width: 29rem; padding: clamp(1.25rem, 4vw, 2rem); background: var(--surface); border: 1px solid var(--border); border-radius: .9rem; box-shadow: 0 12px 36px var(--shadow); }
-.daybook-auth-form label, .account-card form label { display: grid; gap: .35rem; font-weight: 700; }
-.daybook-auth-form input, .account-card form input { width: 100%; }
+.daybook-auth-form label { display: grid; gap: .35rem; font-weight: 700; }
+.daybook-auth-form input { width: 100%; }
 .daybook-auth-form button { width: 100%; color: var(--on-accent); background: var(--accent); }
 .daybook-auth-form p { margin: .8rem 0 0; color: var(--text-muted); }
 .daybook-auth-form [role="alert"] { color: var(--danger); }
@@ -313,9 +313,36 @@ button:disabled:hover { box-shadow: none; }
 .life i.is-on { background: color-mix(in srgb, var(--text) 38%, transparent); }
 .life i.is-now { background: var(--text); }
 
-.account-grid { max-width: 64rem; margin: 1rem auto 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.account-card form { display: grid; gap: .75rem; margin: 1rem 0; }
-.account-message { max-width: 64rem; margin: 0 auto; color: var(--accent); }
+/* Account: one column of rows; each row's form opens in place. */
+.account-page { max-width: 720px; margin: 0 auto; display: grid; gap: 1.25rem; }
+.account-profile { display: flex; align-items: center; gap: 1rem; }
+.account-profile h1 { margin: 0; }
+.account-profile-text { min-width: 0; flex: 1; }
+.account-avatar { width: 48px; height: 48px; flex: none; display: grid; place-items: center; color: var(--text); background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 50%; font-size: 1.1rem; font-weight: 700; }
+.account-message { margin: 0; padding: .7rem 1rem; color: var(--text); background: var(--surface-subtle); border-radius: var(--radius-sm); }
+.account-list, .account-danger { padding: 0; }
+.account-row + .account-row { border-top: 1px solid var(--border); }
+.account-row-main { min-width: 0; padding: .9rem 1.2rem; display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: center; gap: 1rem; }
+.account-row-label { color: var(--text-muted); font-size: .88rem; font-weight: 600; }
+.account-row-value { font-weight: 500; }
+.account-row-form { padding: 0 1.2rem 1.2rem calc(9rem + 2.2rem); }
+.account-form { display: grid; gap: .8rem; }
+.account-form label { display: grid; gap: .35rem; font-size: .88rem; font-weight: 600; }
+.account-form input { width: 100%; }
+.account-actions { display: flex; justify-content: flex-end; gap: .5rem; }
+.account-danger { border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
+.account-danger .account-row-main { grid-template-columns: minmax(0, 1fr) auto; }
+.account-danger h2 { margin: 0 0 .2rem; color: var(--danger); font: 600 1.05rem/1.3 var(--ui); }
+.account-danger .account-row-form { padding-left: 1.2rem; }
+/* Thought types dialog, opened from the Thoughts page. */
+.page-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.types-dialog { width: min(34rem, calc(100vw - 2rem)); padding: 1.4rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 30px 80px var(--shadow-lg); }
+.types-dialog[open] { display: grid; gap: 1rem; }
+.types-dialog::backdrop { background: var(--backdrop); }
+.types-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.types-dialog-head h2 { margin: 0; font: 600 1.05rem/1.3 var(--ui); }
+.types-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.types-add input { width: 100%; }
 .settings-card { max-width: 64rem; margin: 1rem auto 0; padding: 1.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 4px 12px var(--shadow); }
 .settings-card h2 { margin-bottom: .5rem; }
 .settings-card > p { color: var(--text-muted); }
@@ -331,7 +358,8 @@ button:disabled:hover { box-shadow: none; }
 .type-form label { margin: 0; flex: 1; }
 .type-form input { width: 100%; margin-top: .35rem; }
 .type-list { margin: 0; padding: 0; list-style: none; }
-.type-list li { padding: .65rem 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; border-top: 1px solid var(--border); }
+.type-list li { min-width: 0; padding: .5rem 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: .5rem; border-top: 1px solid var(--border); }
+.type-list input { width: 100%; min-width: 0; }
 
 .dashboard-error { margin: 1rem 0; padding: 1rem; color: var(--danger); background: var(--surface); border: 1px solid var(--danger); border-radius: .75rem; }
 .dashboard-error p { margin-bottom: .5rem; }
@@ -484,7 +512,9 @@ dialog::backdrop { background: var(--backdrop); }
   .nav-backdrop[hidden] { display: none; }
   .nav-toggle { display: inline-flex; align-items: center; gap: .45rem; }
   #main-content { min-height: 0; padding: 1.25rem 1rem 2rem; }
-  .account-grid { grid-template-columns: 1fr; }
+  .account-row-main { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; }
+  .account-row-label { grid-column: 1 / -1; }
+  .account-row-form { padding: 0 1rem 1rem; }
   .timeline-day { grid-template-columns: minmax(0, 1fr); }
   .timeline-day::before, .timeline-day::after { display: none; }
   .when { padding: 0; text-align: left; }
@@ -505,8 +535,8 @@ dialog::backdrop { background: var(--backdrop); }
   .card { padding: 1.1rem; }
   .settings-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .type-form { align-items: stretch; flex-direction: column; }
-  .type-list li { grid-template-columns: minmax(0, 1fr) auto; }
-  .type-list li .danger { grid-column: 2; }
+  .type-list li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .type-list li .danger { grid-column: 3; }
   .thought-editor { max-width: 100%; padding: .75rem; }
   .thought-editor .editor-footer { flex-wrap: wrap; }
   #status { right: .75rem; bottom: .75rem; left: .75rem; text-align: center; }

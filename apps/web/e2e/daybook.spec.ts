@@ -244,7 +244,27 @@ test("memories empty first page offers new writing and no pagination", async ({ 
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
-test("settings rollback, types, backup, and confirmed restore", async ({ page }) => {
+test("thought types are managed from the thoughts page", async ({ page }) => {
+  await page.goto("/thoughts");
+  await page.getByRole("button", { name: "Manage types" }).click();
+  const dialog = page.getByRole("dialog", { name: "Thought types" });
+  await dialog.getByRole("textbox", { name: "New thought type" }).fill("Temporary sample");
+  await dialog.getByRole("button", { name: "Add type" }).click();
+  const type = dialog.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Temporary sample" }) });
+  await expect(type).toBeVisible();
+  await type.getByRole("textbox").fill("Renamed sample");
+  await type.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Thought type Renamed sample" })).toBeVisible();
+  const renamed = dialog.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Renamed sample" }) });
+  await renamed.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete type" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Thought type Renamed sample" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Manage types" })).toBeFocused();
+});
+
+test("settings rollback, backup, and confirmed restore", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   let releaseFailure!: () => void;
@@ -265,18 +285,6 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page })
   releaseFailure();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.unrouteAll();
-
-  await page.getByRole("textbox", { name: "New thought type" }).fill("Temporary sample");
-  await page.getByRole("button", { name: "Add type" }).click();
-  const type = page.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Temporary sample" }) });
-  await expect(type).toBeVisible();
-  await type.getByRole("textbox").fill("Renamed sample");
-  await type.getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByRole("textbox", { name: "Thought type Renamed sample" })).toBeVisible();
-  const renamed = page.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Renamed sample" }) });
-  await renamed.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete type" }).click();
-  await expect(page.getByRole("textbox", { name: "Thought type Renamed sample" })).toHaveCount(0);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export backup" }).click();

@@ -9,6 +9,7 @@ import { PageHead } from "../../components/page-head";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
+import { ThoughtTypesDialog } from "./thought-types-dialog";
 
 export function createThoughtFilterNavigation(
   navigate: (query: string, typeId: string) => void,
@@ -76,7 +77,10 @@ export function ThoughtListPage() {
 
   return <>
     <PageHead section="thoughts" title="Thoughts" sub="Ideas, questions and things you are grateful for">
-      <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>
+      <span className="page-actions">
+        <ThoughtTypesDialog types={types} onTypesChange={setTypes} onClosed={() => setRevision((value) => value + 1)} />
+        <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>
+      </span>
     </PageHead>
     <form className="thought-toolbar" onSubmit={submit} role="search">
       <label className="visually-hidden" htmlFor="thought-search">Search thoughts</label>
