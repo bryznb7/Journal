@@ -104,7 +104,7 @@ test("journal draft recovery and thought create then update", async ({ page }) =
   await expect(editor).toHaveValue("Synthetic recovered draft");
   await page.unrouteAll();
   await page.getByRole("button", { name: "Retry save" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved securely" }).first()).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^\s*Saved\s*$/ }).first()).toBeVisible();
 
   await page.goto("/thoughts/new");
   await page.getByRole("textbox", { name: "Title (optional)" }).fill("New synthetic thought");

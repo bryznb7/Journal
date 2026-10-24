@@ -399,6 +399,8 @@ button:disabled:hover { box-shadow: none; }
 .paper-foot { margin-top: 1rem; min-height: 44px; padding-top: .5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.2rem; color: var(--text-muted); border-top: 1px solid var(--border); font-size: .84rem; }
 .paper-foot .saved { margin-left: auto; display: flex; align-items: center; gap: .3rem; font-weight: 600; }
 .paper-foot .saved .w-icon { width: 15px; height: 15px; }
+.thought-editor .editor-footer .saved { margin-right: auto; display: flex; align-items: center; gap: .3rem; color: var(--text-muted); font-size: .84rem; font-weight: 600; }
+.thought-editor .editor-footer .saved .w-icon { width: 15px; height: 15px; }
 .journal-onboarding { margin-bottom: 1.2rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-subtle); }
 .journal-onboarding h2 { margin: 0 0 .35rem; font: 600 .95rem var(--ui); }
 .journal-onboarding p { margin: 0; color: var(--text-muted); }
