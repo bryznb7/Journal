@@ -1,7 +1,7 @@
 # Daybook redesign: design spec
 
 Status: approved by the owner on 2026-10-23 after seven prototype rounds.
-Visual source of truth: branch `prototype/redesign` at `66802de`, files under `apps/web/features/prototype-redesign/` (`roomy.tsx`, `widgets.tsx`, `prototype.css`). Open it with `git switch prototype/redesign && npm --prefix apps/web run prototype`, then `http://localhost:4400/prototype/redesign`. The prototype uses mock data and no API; this spec says where the real app differs.
+Visual source of truth: tag `archive/prototype-redesign` (commit `66802de`), files under `apps/web/features/prototype-redesign/` (`roomy.tsx`, `widgets.tsx`, `prototype.css`). To run it, recreate a branch from the tag: `git switch -c prototype/redesign archive/prototype-redesign && npm --prefix apps/web run prototype`, then open `http://localhost:4400/prototype/redesign`. Expect small fixes if `main` has moved on. The prototype uses mock data and no API; this spec says where the real app differs.
 
 ## Decisions (one per prototype round)
 
@@ -50,3 +50,11 @@ Type: Newsreader for page titles, the hero prompt and writing; Plus Jakarta Sans
 ## Out of scope
 
 New features beyond the prototype, settings redesign, the public landing page, and auto-collapsing the sidebar while writing.
+
+## Follow-up decisions (2026-10-24)
+
+Prototype: tag `archive/prototype-account-thoughts` (commit `0e0bccd`), variants on `/account?variant=` and `/thoughts?variant=`, reviewed against the mock API.
+
+- Account page: variant A, "Settings list", chosen over tabs (B) and labelled sections (C). One column with a profile header and sign out, rows showing the current name, email and password, one in-place form at a time, and a separate delete card. Chosen because it shows current details at a glance and only one form at a time; showing every form at once was what made the old page feel busy.
+- Thought types: variant A, a "Manage types" dialog on the Thoughts page, chosen over editable filter chips (B) and a fold-out panel (C). Type management moved off Settings. Chosen because it keeps the filter row for filtering only and is the easiest to find.
+- Both are implemented on `main` (`c374a84`). The end-to-end mobile run later found the account page widening past a phone screen, fixed in `afaedda`.
