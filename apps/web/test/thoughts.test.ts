@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createThoughtSave, isThoughtId, parseThoughtDraft } from "../lib/thoughts";
+import { createThoughtSave, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
 import { createThoughtFilterNavigation } from "../features/thoughts/thought-list-page";
 
 test("search blur to the unchanged type selector applies the edited query once", () => {
@@ -78,4 +78,11 @@ test("thought routes and created IDs require positive decimal safe integers", as
   for (const value of ["0", "-1", "+1", "01", "1.0", "1e2", "abc", "9007199254740992"]) assert.equal(isThoughtId(value), false);
   const save = createThoughtSave(async () => ({ id: 0 }), null, () => {});
   await assert.rejects(save('{"typeId":null,"title":null,"content":"First"}'), /Invalid thought ID/);
+});
+
+test("type chip colours cycle through three colours by type order, then fall back to muted", () => {
+  const types = [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }];
+  assert.deepEqual([10, 11, 12, 13, 14].map((id) => typeChipClass(types, id)), ["chip-0", "chip-1", "chip-2", "", "chip-0"]);
+  assert.equal(typeChipClass(types, null), "");
+  assert.equal(typeChipClass(types, 99), "");
 });

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 	"time"
 
@@ -59,6 +60,9 @@ func TestDashboardAggregatesTenantData(t *testing.T) {
 	}
 	if dashboard.Month.DaysWritten != 3 || dashboard.Month.WordsWritten != 4 || dashboard.Month.ElapsedDays != 3 || dashboard.Month.CompletionPercent != 67 {
 		t.Fatalf("month = %#v", dashboard.Month)
+	}
+	if !reflect.DeepEqual(dashboard.Activity, []readmodels.DayActivity{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 1}}) {
+		t.Fatalf("activity = %#v", dashboard.Activity)
 	}
 	if len(dashboard.RecentThoughts) != 3 || dashboard.RecentThoughts[0].ID != created[0].ID || dashboard.RecentThoughts[1].ID != created[4].ID {
 		t.Fatalf("recent = %#v", dashboard.RecentThoughts)

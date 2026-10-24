@@ -63,6 +63,7 @@ type Dashboard struct {
 	RecentThoughts []thoughts.Thought `json:"recentThoughts"`
 	Wishlist       WishlistSummary    `json:"wishlist"`
 	BirthDate      *string            `json:"birthDate"`
+	Activity       []DayActivity      `json:"activity"`
 }
 
 type SearchResult struct {
@@ -123,12 +124,12 @@ func SummarizeMonth(month, today string, entries []JournalRow) (MonthSummary, er
 	summary := MonthSummary{ElapsedDays: elapsedDays}
 	elapsedWritten := 0
 	for _, entry := range entries {
-		fields := strings.Fields(strings.ReplaceAll(entry.Content, "\ufeff", " "))
-		if len(fields) == 0 {
+		words := countWords(entry.Content)
+		if words == 0 {
 			continue
 		}
 		summary.DaysWritten++
-		summary.WordsWritten += len(fields)
+		summary.WordsWritten += words
 		if entry.Date <= today {
 			elapsedWritten++
 		}
@@ -305,4 +306,24 @@ func base64URL(value string) bool {
 func canonicalTimestamp(value string) bool {
 	parsed, err := time.Parse("2006-01-02T15:04:05.000Z", value)
 	return err == nil && parsed.UTC().Format("2006-01-02T15:04:05.000Z") == value
+}
+
+type DayActivity struct {
+	Date  string `json:"date"`
+	Words int    `json:"words"`
+}
+
+func countWords(content string) int {
+	return len(strings.Fields(strings.ReplaceAll(content, "\ufeff", " ")))
+}
+
+// Activity lists the word count of each non-empty entry, keeping input order.
+func Activity(entries []JournalRow) []DayActivity {
+	out := []DayActivity{}
+	for _, entry := range entries {
+		if words := countWords(entry.Content); words > 0 {
+			out = append(out, DayActivity{Date: entry.Date, Words: words})
+		}
+	}
+	return out
 }

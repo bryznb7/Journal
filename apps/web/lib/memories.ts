@@ -31,3 +31,10 @@ export function appendMemoryPage(existing: MemoryItem[], next: MemoryItem[]) {
     firstNewFocus
   };
 }
+
+export function yearsAgoLabel(occurredOn: string, today: string): string {
+  if (occurredOn === today) return "Today";
+  const years = Number(today.slice(0, 4)) - Number(occurredOn.slice(0, 4)) - (today.slice(5) < occurredOn.slice(5) ? 1 : 0);
+  if (years < 1) return memoryDayLabel(occurredOn);
+  return years === 1 ? "One year ago" : `${years} years ago`;
+}

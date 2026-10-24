@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { useDaybook, type DaybookContext } from "../../components/app-shell";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHeading } from "../../components/page-heading";
 import { backupPreview } from "../../lib/backup";
 import { localDateString } from "../../lib/dates";
-import { createTypeRenamer, restoreAndReload } from "../../lib/settings";
-import type { AppearanceMode, Settings, ThoughtType } from "../../lib/types";
+import { restoreAndReload } from "../../lib/settings";
+import type { AppearanceMode, Settings } from "../../lib/types";
 
 const modes: { value: AppearanceMode; label: string }[] = [
   { value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System" }
@@ -16,79 +16,25 @@ function countText(counts: { dailyEntries: number; thoughtTypes: number; thought
   return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
 }
 
-function ThoughtTypeRow({ type, api, setStatus, onSaved, onDelete, track, disabled }: {
-  type: ThoughtType;
-  api: DaybookContext["api"];
-  setStatus: DaybookContext["setStatus"];
-  onSaved(type: ThoughtType): void;
-  onDelete(type: ThoughtType): void;
-  track<T>(request: Promise<T>): Promise<T>;
-  disabled: boolean;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(type.name);
-  const [saving, setSaving] = useState(false);
-  const renamer = useMemo(() => createTypeRenamer((next) => api<ThoughtType>(`/api/thought-types/${type.id}`, {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: next })
-  })), [api, type.id]);
-
-  const rename = async () => {
-    if (disabled || renamer.pending()) return;
-    setSaving(true);
-    await track((async () => {
-      try {
-        const saved = await renamer.rename(name);
-        if (!saved) return;
-        setName(saved.name);
-        onSaved(saved);
-        setStatus("Thought type renamed.", "success");
-      } catch (cause) {
-        setStatus(cause instanceof Error ? cause.message : "Unable to rename thought type.", "error");
-        requestAnimationFrame(() => input.current?.focus());
-      } finally { setSaving(false); }
-    })());
-  };
-
-  return <li>
-    <input ref={input} aria-label={`Thought type ${type.name}`} maxLength={50} value={name} disabled={saving || disabled} onChange={(event) => { if (!renamer.pending() && !disabled) setName(event.target.value); }} />
-    <button type="button" disabled={saving || disabled} onClick={() => { void rename(); }}>Rename</button>
-    <button className="danger" type="button" disabled={saving || disabled} onClick={() => onDelete(type)}>Delete</button>
-  </li>;
-}
-
 export function SettingsPage() {
   const { api, settings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus } = useDaybook();
   const fileRead = useRef(0);
   const restoreFile = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
-  const addInput = useRef<HTMLInputElement>(null);
-  const typeWrites = useRef(new Set<Promise<unknown>>());
   const [settingsReady, setSettingsReady] = useState(false);
-  const [types, setTypes] = useState<ThoughtType[] | null>(null);
-  const [newName, setNewName] = useState("");
   const [loadingError, setLoadingError] = useState("");
   const [selectedBackup, setSelectedBackup] = useState<unknown>(null);
   const [preview, setPreview] = useState("Choose a backup to preview its record counts.");
   const [restoring, setRestoring] = useState(false);
-  const [deleting, setDeleting] = useState<ThoughtType | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
-
-  const trackType = useCallback(<T,>(request: Promise<T>): Promise<T> => {
-    typeWrites.current.add(request);
-    void request.finally(() => typeWrites.current.delete(request)).catch(() => {});
-    return request;
-  }, []);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const revision = ++loadVersion.current;
     const recovering = settingsWriter.isSuspended();
     const version = recovering ? settingsWriter.beginRecovery() : settingsWriter.version();
     let loadedSettings: Settings;
-    let loadedTypes: ThoughtType[];
     try {
-      [loadedSettings, loadedTypes] = await Promise.all([
-        api<Settings>("/api/settings", { signal }), api<ThoughtType[]>("/api/thought-types", { signal })
-      ]);
+      loadedSettings = await api<Settings>("/api/settings", { signal });
     } catch (cause) {
       if (signal?.aborted || revision !== loadVersion.current) return;
       throw cause;
@@ -101,7 +47,6 @@ export function SettingsPage() {
       acceptSettings(loadedSettings, version);
     }
     setSettingsReady(true);
-    setTypes(loadedTypes);
     setLoadingError("");
   }, [acceptSettings, api, resumeSettings, settingsWriter]);
 
@@ -129,20 +74,6 @@ export function SettingsPage() {
       setPreview(countText(counts));
     } catch (cause) {
       if (version === fileRead.current) setPreview(cause instanceof Error ? cause.message : "Backup file is not valid JSON.");
-    }
-  };
-
-  const addType = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!types || settingsWriter.isLocked() || restoring) return;
-    try {
-      const created = await api<ThoughtType>("/api/thought-types", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: newName }) });
-      setTypes((current) => [...(current ?? []), created]);
-      setNewName("");
-      setStatus("Thought type added.", "success");
-    } catch (cause) {
-      setStatus(cause instanceof Error ? cause.message : "Unable to add thought type.", "error");
-      addInput.current?.focus();
     }
   };
 
@@ -177,19 +108,8 @@ export function SettingsPage() {
         <label htmlFor="restore-backup">Restore backup file</label>
         <input ref={restoreFile} id="restore-backup" type="file" accept=".json,application/json" disabled={settingsLocked || restoring} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); }} />
         <p aria-live="polite">{preview}</p>
-        <button className="danger" type="submit" disabled={!selectedBackup || !settingsReady || !types || restoring || settingsLocked}>Restore backup</button>
+        <button className="danger" type="submit" disabled={!selectedBackup || !settingsReady || restoring || settingsLocked}>Restore backup</button>
       </form>
-    </section>
-
-    <section className="settings-card" aria-labelledby="types-heading">
-      <h2 id="types-heading">Thought types</h2>
-      <form className="type-form" onSubmit={(event) => { void trackType(addType(event)); }}>
-        <label htmlFor="new-thought-type">New thought type<input ref={addInput} id="new-thought-type" maxLength={50} value={newName} disabled={!types || settingsLocked || restoring} onChange={(event) => setNewName(event.target.value)} /></label>
-        <button className="primary" type="submit" disabled={!types || settingsLocked || restoring}>Add type</button>
-      </form>
-      <p>Deleting a type does not delete writing; it becomes Uncategorized.</p>
-      {!types && !loadingError && <p role="status">Loading thought types…</p>}
-      {types && <ul className="type-list">{types.map((type) => <ThoughtTypeRow key={type.id} type={type} api={api} setStatus={setStatus} track={trackType} disabled={settingsLocked || restoring} onSaved={(saved) => setTypes((current) => current?.map((item) => item.id === saved.id ? saved : item) ?? [])} onDelete={setDeleting} />)}</ul>}
     </section>
 
     {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
@@ -197,15 +117,11 @@ export function SettingsPage() {
       setRestoring(true);
       try {
         await settingsWriter.idle();
-        await Promise.allSettled([...typeWrites.current]);
         await restoreAndReload(
           () => api("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(selectedBackup) }),
           (counts) => {
             suspendSettings();
             setSettingsReady(false);
-            setTypes(null);
-            setNewName("");
-            setDeleting(null);
             setSelectedBackup(null);
             if (restoreFile.current) restoreFile.current.value = "";
             setPreview("Choose a backup to preview its record counts.");
@@ -219,12 +135,5 @@ export function SettingsPage() {
         throw cause;
       } finally { setRestoring(false); }
     }} />}
-    {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.name}? Its writing will become Uncategorized.`} confirmLabel="Delete type" onClose={() => setDeleting(null)} onConfirm={() => trackType((async () => {
-      if (settingsWriter.isLocked()) return;
-      await api<null>(`/api/thought-types/${deleting.id}`, { method: "DELETE" });
-      setTypes((current) => current?.filter((type) => type.id !== deleting.id) ?? []);
-      setStatus("Thought type deleted.", "success");
-      requestAnimationFrame(() => addInput.current?.focus());
-    })())} />}
   </>;
 }

@@ -10,13 +10,17 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from "react";
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
 import { createSettingsSaver } from "../lib/settings";
-import { createAppearanceUpdate } from "../lib/theme";
-import type { Account, AccentColor, AppearanceMode, Settings } from "../lib/types";
-import { GlobalSearch } from "./global-search";
+import { localDateString } from "../lib/dates";
+import { readCollapsed, writeCollapsed } from "../lib/sidebar";
+import { createAppearanceChoice } from "../lib/theme";
+import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
+import { icons, logo, sectionIcon, type Section } from "./icons";
+import { SearchPalette } from "./search-palette";
 
 export type DaybookContext = {
   userId: string;
@@ -34,6 +38,9 @@ export type DaybookContext = {
   suspendSettings(): void;
   resumeSettings(settings: Settings, ticket: number): boolean;
   setStatus(message: string, state?: "default" | "success" | "error"): void;
+  todayWritten: boolean | null;
+  setTodayWritten(value: boolean): void;
+  openSearch(): void;
 };
 
 const Daybook = createContext<DaybookContext | null>(null);
@@ -41,14 +48,14 @@ const defaultSettings: Settings = { appearanceMode: "system", accentColor: "gree
 const appearanceModes: AppearanceMode[] = ["light", "dark", "system"];
 const accentColors: AccentColor[] = ["green", "blue", "plum", "terracotta", "gold"];
 
-const navigation = [
-  ["Dashboard", "/dashboard", <><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></>],
-  ["Journal", "/journal", <><path d="m5 19 3.5-.8L19 7.7a2.1 2.1 0 0 0-3-3L5.5 15.2zM14.5 6.2l3.3 3.3M4 21h16"/></>],
-  ["Memories", "/memories", <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v14H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 6.5v14M8 8h8M8 12h6"/></>],
-  ["Thoughts", "/thoughts", <><path d="M9 18h6M10 21h4M8.5 15.5C6.3 14.2 5 12 5 9.5a7 7 0 1 1 14 0c0 2.5-1.3 4.7-3.5 6"/></>],
-  ["Wishlist", "/wishlist", <><path d="M20.8 4.6a5.2 5.2 0 0 0-7.4 0L12 6l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 20.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4Z"/></>],
-  ["Settings", "/settings", <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.4 2.4-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5v.2h-3.4v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-2.4-2.4.1-.1A1.7 1.7 0 0 0 6 15a1.7 1.7 0 0 0-1.5-1H4.3v-3.4h.2A1.7 1.7 0 0 0 6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1L8 4.6l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5v-.2h3.4v.2a1.7 1.7 0 0 0 1.9.3l.1-.1L19.8 7l-.1.1A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.5 1h.2V14h-.2a1.7 1.7 0 0 0-1.5 1Z"/></>]
-] as const;
+const navigation: [string, string, Section][] = [
+  ["Home", "/dashboard", "home"],
+  ["Journal", "/journal", "journal"],
+  ["Memories", "/memories", "memories"],
+  ["Thoughts", "/thoughts", "thoughts"],
+  ["Wishlist", "/wishlist", "wishlist"]
+];
+const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
 
 export function useDaybook(): DaybookContext {
   const value = useContext(Daybook);
@@ -81,7 +88,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navToggle = useRef<HTMLButtonElement>(null);
   const firstNavLink = useRef<HTMLAnchorElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  const accountMenu = useRef<HTMLDivElement>(null);
+  const accountWrap = useRef<HTMLDivElement>(null);
+  const accountButton = useRef<HTMLButtonElement>(null);
   const [invalidated, setInvalidated] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
@@ -89,7 +97,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsLocked, setSettingsLocked] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [status, setStatusValue] = useState({ message: "", state: "default" as "default" | "success" | "error" });
-  const [currentDate, setCurrentDate] = useState({ dateTime: "", label: "" });
+  const [collapsed, setCollapsed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [todayWritten, setTodayWrittenValue] = useState<boolean | null>(null);
+  const themeGroup = useRef<HTMLDivElement>(null);
+  const refocusTheme = useRef(false);
+  const [isMac, setMac] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const today = localDateString();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -192,11 +207,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
 
   useEffect(() => {
-    const now = new Date();
-    setCurrentDate({
-      dateTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
-      label: now.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
-    });
+    try { setCollapsed(readCollapsed(localStorage)); } catch {}
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
     const media = matchMedia("(max-width: 760px)");
     const close = () => setNavOpen(false);
     media.addEventListener("change", close);
@@ -204,16 +216,63 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!identityValid || !userId) return;
+    const controller = new AbortController();
+    api<JournalEntry>(`/api/journal/${today}`, { signal: controller.signal })
+      .then((entry) => setTodayWrittenValue(entry.content.trim() !== ""))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [api, identityValid, pathname, today, userId]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const outside = (event: PointerEvent) => {
+      if (!accountWrap.current?.contains(event.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [menuOpen]);
+
+  useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (navOpen) {
+      if (searchOpen) {
+        // The palette closes itself from its input; this covers focus being elsewhere.
+        setSearchOpen(false);
+      } else if (menuOpen) {
+        setMenuOpen(false);
+        accountButton.current?.focus();
+      } else if (navOpen) {
         setNavOpen(false);
         navToggle.current?.focus();
       }
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [navOpen]);
+  }, [menuOpen, navOpen, searchOpen]);
+
+  const setTodayWritten = useCallback((value: boolean) => setTodayWrittenValue(value), []);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        // A native modal makes the page inert, so the palette behind it could not take focus.
+        if (document.querySelector("dialog:modal")) return;
+        setSearchOpen((open) => !open);
+      }
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, []);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    setMenuOpen(false);
+    try { writeCollapsed(localStorage, next); } catch {}
+  };
 
   const toggleNavigation = () => {
     const open = !navOpen;
@@ -226,16 +285,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (restoreFocus) navToggle.current?.focus();
   };
 
-  const changeTheme = async () => {
-    if (identity.getUserId() !== userId || savingTheme || settingsLocked) return;
+  const themeDisabled = savingTheme || !settingsLoaded || settingsLocked;
+  const chooseTheme = async (mode: AppearanceMode) => {
+    if (identity.getUserId() !== userId || themeDisabled) return;
     const previous = settingsWriter.current();
-    const update = createAppearanceUpdate(settingsLoaded ? previous : null, matchMedia("(prefers-color-scheme: dark)").matches);
-    if (!update) return;
+    const choice = createAppearanceChoice(settingsLoaded ? previous : null, mode);
+    if (!choice) return;
     setSavingTheme(true);
     try {
-      await settingsWriter.update({ appearanceMode: update.next.appearanceMode }, async () => {
+      await settingsWriter.update({ appearanceMode: choice.next.appearanceMode }, async () => {
         const saved = await api<Settings>("/api/settings", {
-          method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(update.body)
+          method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(choice.body)
         });
         if (identity.getUserId() === userId) setStatus("Appearance saved.", "success");
         return saved;
@@ -243,6 +303,23 @@ export function AppShell({ children }: { children: ReactNode }) {
     } finally {
       setSavingTheme(false);
     }
+  };
+
+  // Disabling the buttons while saving drops keyboard focus; put it back on the checked option.
+  useEffect(() => {
+    if (savingTheme || !refocusTheme.current) return;
+    refocusTheme.current = false;
+    themeGroup.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus();
+  }, [savingTheme]);
+
+  const moveTheme = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step || themeDisabled || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    const current = themeChoices.findIndex(([mode]) => mode === settings.appearanceMode);
+    const next = themeChoices[(Math.max(current, 0) + step + themeChoices.length) % themeChoices.length][0];
+    refocusTheme.current = true;
+    void chooseTheme(next);
   };
 
   if (loadError) return <main className="configuration-error" role="alert">Unable to load your account. <button type="button" onClick={() => location.reload()}>Retry</button></main>;
@@ -253,13 +330,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const name = account.name.split(/\s+/)[0] || "there";
   const email = account.email;
   const initial = name.slice(0, 1).toUpperCase();
-  const nextMode = createAppearanceUpdate(settings, matchMedia("(prefers-color-scheme: dark)").matches)!.next.appearanceMode;
-  const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus };
+  const visibleDark = settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, todayWritten, setTodayWritten, openSearch };
 
   return (
     <Daybook.Provider value={context}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <div className="app-shell">
+      <div className="app-shell" data-collapsed={collapsed ? "" : undefined}>
+        <header className="mobile-bar">
+          <button ref={navToggle} className="nav-toggle" type="button" aria-controls="app-sidebar" aria-expanded={navOpen} onClick={toggleNavigation}>
+            {icons.menu}<span>Menu</span>
+          </button>
+          <span className="brand-name">Daybook</span>
+          <span className="mobile-actions">
+            <button type="button" className="icon-btn" aria-label="Search your Daybook" onClick={openSearch}>{icons.search}</button>
+            <Link className="icon-btn" href={`/journal/${today}`} aria-label="Write today's entry">{icons.journal}</Link>
+          </span>
+        </header>
         <aside
           className="app-sidebar"
           data-open={navOpen ? "" : undefined}
@@ -271,57 +358,69 @@ export function AppShell({ children }: { children: ReactNode }) {
             }
           }}
         >
-          <Link className="brand" href="/dashboard" aria-label="Daybook dashboard" onClick={() => closeNavigation()}>
-            <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 9C18 4 10 5 6 9v28c5-4 13-4 18 1 5-5 13-5 18-1V9c-4-4-12-5-18 0Zm0 0v29"/></svg>
-            <span>Daybook</span>
+          <div className="side-top">
+            <Link className="brand" href="/dashboard" aria-label="Daybook home" onClick={() => closeNavigation()}>
+              {logo}<span className="brand-name side-hide">Daybook</span>
+            </Link>
+            <button type="button" className="icon-btn flat side-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleCollapsed}>{icons.panel}</button>
+          </div>
+          <Link className="side-item s-journal side-today" href={`/journal/${today}`} title={collapsed ? "Today's entry" : undefined} onClick={() => closeNavigation()}>
+            <span className="side-icon">{icons.plus}{todayWritten === false && <i className="side-dot side-dot-badge" aria-hidden="true" />}</span>
+            <span className="side-label">Today&rsquo;s entry</span>
+            {todayWritten === false && <><span className="visually-hidden">, not written yet</span><i className="side-dot side-dot-inline" aria-hidden="true" /></>}
           </Link>
-          <p className="brand-caption">Write a better tomorrow.</p>
           <nav id="primary-nav" aria-label="Primary navigation">
-            {navigation.map(([label, href, icon], index) => (
+            {navigation.map(([label, href, section], index) => (
               <Link
+                className={`side-item s-${section}`}
                 href={href}
                 key={href}
                 ref={index === 0 ? firstNavLink : undefined}
+                title={collapsed ? label : undefined}
                 aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
                 onClick={() => closeNavigation()}
               >
-                <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
-                <span>{label}</span>
+                <span className="side-icon">{sectionIcon(section)}</span>
+                <span className="side-label">{label}</span>
               </Link>
             ))}
           </nav>
+          <div className="side-account" ref={accountWrap}>
+            {menuOpen && (
+              <div className="side-menu" id="account-menu" role="group" aria-label="Account">
+                <p className="side-menu-head"><strong>{account.name}</strong><small>{email}</small></p>
+                <p className="side-menu-title" id="appearance-label">Appearance</p>
+                <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
+                  {themeChoices.map(([mode, label, icon], index) => (
+                    <button key={mode} type="button" role="radio" tabIndex={index === Math.max(themeChoices.findIndex(([m]) => m === settings.appearanceMode), 0) ? 0 : -1} aria-checked={settings.appearanceMode === mode} disabled={themeDisabled} onClick={() => chooseTheme(mode)}>
+                      {icons[icon]}{label}{settings.appearanceMode === mode && <span className="side-check">{icons.check}</span>}
+                    </button>
+                  ))}
+                </div>
+                <hr />
+                <Link href="/account" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Account settings</Link>
+                <Link href="/settings" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Settings</Link>
+                <button type="button" onClick={signOut}>Sign out</button>
+              </div>
+            )}
+            <button ref={accountButton} className="side-user" type="button" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={() => setMenuOpen(!menuOpen)}>
+              <span className="side-avatar" aria-hidden="true">{initial}</span>
+              <span className="side-name"><strong>{name}</strong><small>{email}</small></span>
+              <span className="side-chevron" aria-hidden="true">{icons.right}</span>
+            </button>
+          </div>
         </aside>
         <button className="nav-backdrop" type="button" aria-label="Close navigation" hidden={!navOpen} onClick={() => closeNavigation(true)} />
         <div className="app-content">
-          <header className="app-topbar">
-            <button ref={navToggle} className="nav-toggle" type="button" aria-controls="app-sidebar" aria-expanded={navOpen} onClick={toggleNavigation}>
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-              <span>Menu</span>
+          <div className="shell-topbar">
+            <button type="button" className="search-field" aria-label="Search your Daybook" onClick={openSearch}>
+              {icons.search}<span>Search your journal</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
-            <GlobalSearch />
-            <button className="topbar-theme" type="button" aria-label={`Switch to ${nextMode} mode`} disabled={savingTheme || !settingsLoaded || settingsLocked} onClick={changeTheme}>{nextMode === "dark" ? "☾" : "☼"}</button>
-            <time className="current-date" dateTime={currentDate.dateTime}>{currentDate.label}</time>
-            <div className="account-actions">
-              <button className="account-menu-button" type="button" popoverTarget="account-menu" aria-label={`Account for ${name}`}>
-                <span className="topbar-avatar" aria-hidden="true">
-                  <span>{initial}</span>
-                </span>
-              </button>
-              <div className="account-menu" id="account-menu" popover="auto" ref={accountMenu}>
-                <Link className="account-link" href="/account" onClick={() => accountMenu.current?.hidePopover()}>
-                  <span className="menu-avatar" aria-hidden="true">
-                    <span>{initial}</span>
-                  </span>
-                  <span className="account-copy"><strong>{name}</strong><span className="account-email">{email}</span></span>
-                </Link>
-                <Link className="account-link compact" href="/account">Manage account</Link>
-                <button className="sign-out" type="button" onClick={signOut}>Sign out</button>
-              </div>
-            </div>
-          </header>
+          </div>
           <main id="main-content" tabIndex={-1}>{children}</main>
         </div>
       </div>
+      <SearchPalette open={searchOpen} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </Daybook.Provider>
   );

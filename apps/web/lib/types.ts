@@ -47,6 +47,7 @@ export type Dashboard = {
   recentThoughts: Thought[];
   wishlist: { active: number; completed: number; dropped: number };
   birthDate: string | null;
+  activity: { date: string; words: number }[];
 };
 
 export type JournalEntry = {

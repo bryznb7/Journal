@@ -43,3 +43,9 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
     }
   };
 }
+
+// Types are user-defined, so chip colours follow the order of the user's types: three colours, then muted.
+export function typeChipClass(types: { id: number }[], typeId: number | null): string {
+  const index = typeId === null ? -1 : types.findIndex((type) => type.id === typeId);
+  return index >= 0 && index % 4 < 3 ? `chip-${index % 4}` : "";
+}

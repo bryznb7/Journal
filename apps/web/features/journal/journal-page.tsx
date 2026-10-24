@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
 import { calendarMonthDays, dailyPrompt, localDateString } from "../../lib/dates";
 import type { JournalEntry } from "../../lib/types";
@@ -23,9 +24,12 @@ export async function applyJournalOnboardingStatus(
 }
 
 export function JournalPage({ date }: { date: string }) {
-  const { api, userId, setStatus } = useDaybook();
+  const { api, userId, setStatus, setTodayWritten } = useDaybook();
   const router = useRouter();
   const monthInput = useRef<HTMLInputElement>(null);
+  const dateButton = useRef<HTMLButtonElement>(null);
+  const picker = useRef<HTMLSpanElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedKeys = useRef(new Set<string>());
   const [today, setToday] = useState<string | null>(null);
@@ -62,6 +66,7 @@ export function JournalPage({ date }: { date: string }) {
         method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: value })
       });
       if (value.trim()) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
+      if (date === localDateString()) setTodayWritten(value.trim() !== "");
       setMarkerRevision((revision) => revision + 1);
     },
     (status) => {
@@ -122,6 +127,19 @@ export function JournalPage({ date }: { date: string }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [saver]);
 
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const outside = (event: PointerEvent) => { if (!picker.current?.contains(event.target as Node)) setPickerOpen(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPickerOpen(false);
+      dateButton.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [pickerOpen]);
+
   const chooseMonth = (value: string) => {
     try { calendarMonthDays(value); setMonthChoice({ date, month: value }); }
     catch { setStatus("Invalid calendar month.", "error"); }
@@ -131,71 +149,77 @@ export function JournalPage({ date }: { date: string }) {
     next.setMonth(next.getMonth() + offset);
     chooseMonth(localDateString(next).slice(0, 7));
   };
-  const previousDay = () => {
-    const previous = new Date(`${date}T12:00:00`);
-    previous.setDate(previous.getDate() - 1);
-    router.push(`/journal/${localDateString(previous)}`);
+  const goToDay = (offset: number) => {
+    const target = new Date(`${date}T12:00:00`);
+    target.setDate(target.getDate() + offset);
+    router.push(`/journal/${localDateString(target)}`);
   };
+  const openDay = (target: string) => { setPickerOpen(false); router.push(`/journal/${target}`); };
   const days = calendarMonthDays(month);
   const marked = new Set(monthDates?.month === month ? monthDates.dates : []);
   const ready = loadedDate === date && !!saver;
+  const yesterday = today ? localDateString(new Date(new Date(`${today}T12:00:00`).getTime() - 864e5)) : "";
+  const subtitle = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" });
+  const recentDates = [...marked].sort().reverse().slice(0, 4);
   const wordCount = ready && content.trim() ? content.trim().split(/\s+/).length : 0;
 
-  return <>
-    <PageHeading key={date}><span className="journal-page-heading">Journal</span></PageHeading>
-    <p className="page-intro journal-page-intro">A quiet place for whatever today holds.</p>
-    <div className="journal-layout">
-      <aside className="journal-left-rail" aria-label="Journal calendar">
-        <section className="journal-calendar-card">
-          <div className="journal-calendar-header">
-            <h2>{new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
-            <div className="journal-calendar-controls">
-              <button type="button" className="journal-icon-button" aria-label="Previous month" onClick={() => shiftMonth(-1)}>‹</button>
-              <button type="button" className="journal-icon-button" aria-label="Next month" onClick={() => shiftMonth(1)}>›</button>
+  return <div className="journal-column">
+    <div className="page-bar s-journal">
+      <div className="page-title">
+    <PageHeading key={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</PageHeading>
+    <p className="sub">{subtitle && `${subtitle}, ${date.slice(0, 4)}`}</p>
+      </div>
+      <div className="page-actions">
+        <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => goToDay(-1)}>{icons.left}</button>
+        <span className="pop" ref={picker}>
+          <button ref={dateButton} type="button" className="ghost" aria-expanded={pickerOpen} aria-controls="journal-picker" onClick={() => setPickerOpen(!pickerOpen)}>
+            {icons.calendar}{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          </button>
+          {pickerOpen && <div className="popover" id="journal-picker" role="group" aria-label="Choose a date">
+            <div className="popover-head">
+              <h2>{new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
+              <div className="popover-nav">
+                <button type="button" className="icon-btn flat" aria-label="Previous month" onClick={() => shiftMonth(-1)}>{icons.left}</button>
+                <button type="button" className="icon-btn flat" aria-label="Next month" onClick={() => shiftMonth(1)}>{icons.right}</button>
+              </div>
             </div>
-          </div>
-          <label className="visually-hidden" htmlFor="journal-month">Calendar month</label>
-          <input ref={monthInput} className="journal-month-input" id="journal-month" type="month" value={month} onChange={(event) => chooseMonth(event.target.value)} />
-          <div className="calendar-weekdays" aria-hidden="true">{["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={index}>{day}</span>)}</div>
-          <div className="calendar-days" role="group" aria-label={`Journal dates for ${month}`}>
-            {Array.from({ length: days[0].weekday }, (_, index) => <span key={`space-${index}`} className="calendar-spacer" aria-hidden="true" />)}
-            {days.map((day) => <button key={day.date} type="button" className={`calendar-day${marked.has(day.date) ? " has-entry" : ""}`} aria-label={`${day.date}${marked.has(day.date) ? ", journal entry" : ""}`} aria-current={day.date === date ? "date" : undefined} onClick={() => router.push(`/journal/${day.date}`)}>{day.day}</button>)}
-          </div>
-        </section>
-      </aside>
-      <section className="writing-surface journal-editor-card" aria-labelledby="journal-prompt">
-        <div className="journal-editor-header">
-          <h2>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })}</h2>
-          <div className="journal-editor-controls">
-            <button type="button" className="journal-icon-button" aria-label="Previous day" onClick={previousDay}>‹</button>
-            <button type="button" onClick={() => router.push(`/journal/${localDateString()}`)}>Today</button>
-            <button type="button" className="journal-icon-button" aria-label="Choose calendar month" onClick={() => { if (monthInput.current?.showPicker) monthInput.current.showPicker(); else monthInput.current?.focus(); }}>⋮</button>
-          </div>
-        </div>
-        {isToday && <div className="journal-guidance">
-          {showOnboarding && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
-            <h3 id="journal-onboarding-heading">Welcome to Daybook</h3>
-            <p>Begin with one honest line. Your journal can grow from there.</p>
-            <div className="journal-onboarding-actions">
-              <button type="button" className="primary" onClick={() => editor.current?.focus()}>Start writing</button>
-              <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
+            <label className="visually-hidden" htmlFor="journal-month">Calendar month</label>
+            <input ref={monthInput} className="journal-month-input" id="journal-month" type="month" value={month} onChange={(event) => chooseMonth(event.target.value)} />
+            <div className="calendar-weekdays" aria-hidden="true">{["S", "M", "T", "W", "T", "F", "S"].map((day, index) => <span key={index}>{day}</span>)}</div>
+            <div className="calendar-days" role="group" aria-label={`Journal dates for ${month}`}>
+              {Array.from({ length: days[0].weekday }, (_, index) => <span key={`space-${index}`} className="calendar-spacer" aria-hidden="true" />)}
+              {days.map((day) => <button key={day.date} type="button" className={`calendar-day${marked.has(day.date) ? " has-entry" : ""}`} aria-label={`${day.date}${marked.has(day.date) ? ", journal entry" : ""}`} aria-current={day.date === date ? "date" : undefined} onClick={() => openDay(day.date)}>{day.day}</button>)}
             </div>
-          </section>}
-          <section className="journal-daily-prompt" aria-labelledby="daily-prompt-heading">
-            <h3 id="daily-prompt-heading">Today’s reflection</h3><p>{dailyPrompt(date)}</p>
-          </section>
-        </div>}
-        {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
-        {!ready && !error && <p role="status">Loading journal…</p>}
-        <label className="journal-editor-prompt" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
-        <textarea ref={editor} id="journal-content" rows={16} value={ready ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); saver?.input(event.target.value); }} />
-        <div className="editor-footer journal-editor-toolbar">
-          <p className="word-count">{wordCount} words</p>
-          <button type="button" className="primary journal-save-button" disabled={!ready} onClick={() => { void saver?.flush(); }}>Save entry</button>
-          {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
-        </div>
-        <p className="journal-editor-note">You don’t have to make it perfect. Just make it yours.</p>
-      </section>
+            {recentDates.length > 0 && <>
+              <p className="label popover-gap">Recent entries</p>
+              {recentDates.map((recent) => <button key={recent} type="button" className="row-button" onClick={() => openDay(recent)}>{new Date(`${recent}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</button>)}
+            </>}
+          </div>}
+        </span>
+        <button type="button" className="icon-btn" aria-label="Next day" disabled={!today || date >= today} onClick={() => goToDay(1)}>{icons.right}</button>
+        {today && date !== today && <button type="button" className="ghost" onClick={() => router.push(`/journal/${today}`)}>Back to today</button>}
+      </div>
     </div>
-  </>;
+    <article className="paper s-journal">
+      {isToday && showOnboarding && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
+        <h2 id="journal-onboarding-heading">Welcome to Daybook</h2>
+        <p>Begin with one honest line. Your journal can grow from there.</p>
+        <div className="journal-onboarding-actions">
+          <button type="button" className="primary" onClick={() => editor.current?.focus()}>Start writing</button>
+          <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
+        </div>
+      </section>}
+      {isToday && <p className="prompt"><span>Today&rsquo;s prompt</span>{dailyPrompt(date)}</p>}
+      {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
+      {!ready && !error && <p role="status" className="note">Loading journal…</p>}
+      <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
+      <textarea ref={editor} id="journal-content" rows={16} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={ready ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); saver?.input(event.target.value); }} />
+      <footer className="paper-foot">
+        <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
+        {wordCount > 0 && <span>{Math.max(1, Math.round(wordCount / 200))} min read</span>}
+        <span className="saved">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : ""}</span>
+        {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
+      </footer>
+    </article>
+  </div>;
 }

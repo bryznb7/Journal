@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { PageHeading } from "../../components/page-heading";
+import { PageHead } from "../../components/page-head";
 import type { WishlistItem } from "../../lib/types";
 import { createWishlistItemWriter, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpsert, type WishlistFilter, type WishlistPayload } from "../../lib/wishlist";
 import { WishlistDialog } from "./wishlist-dialog";
@@ -121,21 +121,21 @@ export function WishlistPage() {
   };
 
   return <>
-    <PageHeading>Wishlist</PageHeading>
-    <p className="page-intro">Keep the things you hope to do close, without turning them into obligations.</p>
-    <button ref={add} type="button" className="primary" onClick={() => setEditing("new")}>Add item</button>
+    <PageHead section="wishlist" title="Wishlist" sub="Things you are working toward">
+      <button ref={add} type="button" className="primary" onClick={() => setEditing("new")}>Add item</button>
+    </PageHead>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry wishlist</button></div>}
     {!items && !error && <p role="status">Loading wishlist…</p>}
     {items && <>
       <div className="wishlist-tabs" role="tablist" aria-label="Wishlist status">
         {tabs.map(({ filter: tab, label }, index) => <button key={tab} id={`wishlist-filter-${tab}`} type="button" role="tab" aria-selected={filter === tab} aria-controls="wishlist-panel" tabIndex={filter === tab ? 0 : -1} onClick={() => selectTab(tab)} onKeyDown={(event) => tabKeyDown(event, index)}>{label} ({items.filter((item) => wishlistMatchesFilter(item, tab)).length})</button>)}
       </div>
-      <section className="wishlist-list" id="wishlist-panel" role="tabpanel" tabIndex={0} aria-labelledby={`wishlist-filter-${filter}`}>
+      <section className="card wishlist-list s-wishlist" id="wishlist-panel" role="tabpanel" tabIndex={0} aria-labelledby={`wishlist-filter-${filter}`}>
         {items.filter((item) => wishlistMatchesFilter(item, filter)).map((item) => {
           const state = item.state === "complete" ? "Completed" : item.state[0].toUpperCase() + item.state.slice(1);
           const dateOptions: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric" };
-          const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(" – ");
-          const achieved = item.completedAt ? ` · Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : "";
+          const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(" to ");
+          const achieved = item.completedAt ? `Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : "";
           const completeKey = `${item.id}:complete`;
           const dropKey = `${item.id}:drop`;
           return <article key={item.id} id={`wishlist-item-${item.id}`} tabIndex={-1} aria-labelledby={`wishlist-heading-${item.id}`} className={`wishlist-card wishlist-${item.state}`}>
@@ -144,10 +144,16 @@ export function WishlistPage() {
               const checked = checkbox.checked;
               try { await update(item, completeKey, { completedAt: checked ? new Date().toISOString() : null, droppedAt: null }); }
               catch { if (checkbox.isConnected) checkbox.checked = !checked; }
-            }} /></label><h3 id={`wishlist-heading-${item.id}`}>{item.title}</h3></div>
-            <p className="wishlist-notes">{item.notes}</p>
-            <p className="wishlist-meta">{dateRange}{achieved}</p>
-            <p className="wishlist-state">{state}</p>
+            }} /></label>
+              <div className="wishlist-text">
+                <h3 id={`wishlist-heading-${item.id}`} title={item.title}>{item.title}</h3>
+                <p className="wishlist-notes">{item.notes}</p>
+              </div>
+            </div>
+            <span className="tag">{item.category}</span>
+            <span className="progress"><span className="bar"><i style={{ width: `${item.progress}%` }} /></span>{item.progress}%</span>
+            <p className="wishlist-meta">{dateRange}{achieved && <small>{achieved}</small>}</p>
+            <p className={`wishlist-state pill is-${item.state}`}>{state}</p>
             <div className="wishlist-actions">
               <button type="button" onClick={() => setEditing(item)}>Edit</button>
               <button type="button" disabled={pending.has(dropKey)} onClick={() => { void update(item, dropKey, { droppedAt: item.droppedAt ? null : new Date().toISOString(), completedAt: null }).catch(() => {}); }}>{item.droppedAt ? "Restore" : "Drop"}</button>

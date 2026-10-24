@@ -4,7 +4,7 @@ import backup from "./fixtures/daybook-backup.json";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   const response = await page.request.post("/api/restore", {
     headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! },
     data: backup
@@ -14,42 +14,47 @@ test.beforeEach(async ({ page }) => {
 
 test("shell, search, account, and mobile navigation", async ({ page }, testInfo) => {
   await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main-content");
-  const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Dashboard" });
-  if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu" }).click();
+  const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Home" });
+  if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(dashboardLink).toHaveAttribute("aria-current", "page");
+  const openAccountMenu = async () => {
+    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("button", { name: /^Account menu for / }).click();
+  };
   if (testInfo.project.name === "mobile") await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Account for / }).click();
+  await openAccountMenu();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(signOut).toBeVisible();
   expect(await signOut.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  await page.getByRole("link", { name: "Manage account" }).click();
+  await page.getByRole("link", { name: "Account settings" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
   await page.goto("/dashboard");
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await openAccountMenu();
+  await page.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
+  const trigger = page.getByRole("button", { name: "Search your Daybook" });
+  await trigger.click();
   const search = page.getByRole("combobox", { name: "Search your Daybook" });
+  const results = page.getByRole("dialog", { name: "Search" });
   await search.fill("Synthetic");
-  const results = page.getByRole("dialog", { name: "Search results" });
-  for (const group of ["Journal", "Thoughts", "Wishlist"]) await expect(results.getByRole("region", { name: group })).toBeVisible();
-  await search.press("ArrowDown");
-  await expect(results.getByRole("link").first()).toBeFocused();
+  for (const group of ["Journal entries", "Thoughts", "Wishlist"]) await expect(results.getByText(group, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(search).toBeFocused();
   await expect(results).toBeHidden();
-  await search.clear();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
   await search.fill("Synthetic");
-  await results.getByRole("link").first().click();
+  await expect(results.getByText("Journal entries", { exact: true })).toBeVisible();
+  await search.press("Enter");
   await expect(page).toHaveURL(/\/journal\/2026-09-02$/);
 
   if (testInfo.project.name === "mobile") {
-    const menu = page.getByRole("button", { name: "Menu" });
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "Close navigation" }).click({ position: { x: 380, y: 400 } });
@@ -63,14 +68,17 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
 
 test("journal draft recovery and thought create then update", async ({ page }) => {
   await page.goto("/journal/2026-09-02");
+  await page.getByRole("button", { name: /^Sep 2$/ }).click();
   const calendar = page.getByRole("group", { name: "Journal dates for 2026-09" });
   await expect(calendar.getByRole("button", { name: /2026-09-02/ })).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.getByRole("group", { name: "Journal dates for 2026-08" })).toBeVisible();
   await page.getByRole("button", { name: "Next month" }).click();
-  expect(await page.locator(".journal-icon-button, .journal-editor-controls button, .calendar-day").evaluateAll(
+  expect(await page.locator(".page-actions button, .popover button, .calendar-day").evaluateAll(
     (elements) => elements.every((element) => element.getBoundingClientRect().height >= 44)
   )).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(calendar).toBeHidden();
   if (page.viewportSize()?.width === 390) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
@@ -231,12 +239,32 @@ test("memories empty first page offers new writing and no pagination", async ({ 
   await page.route("**/api/memories?*", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.goto("/memories");
   await expect(page.getByRole("heading", { name: "Your memories will gather here." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Write today" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Write today", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Capture a thought" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
-test("settings rollback, types, backup, and confirmed restore", async ({ page }) => {
+test("thought types are managed from the thoughts page", async ({ page }) => {
+  await page.goto("/thoughts");
+  await page.getByRole("button", { name: "Manage types" }).click();
+  const dialog = page.getByRole("dialog", { name: "Thought types" });
+  await dialog.getByRole("textbox", { name: "New thought type" }).fill("Temporary sample");
+  await dialog.getByRole("button", { name: "Add type" }).click();
+  const type = dialog.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Temporary sample" }) });
+  await expect(type).toBeVisible();
+  await type.getByRole("textbox").fill("Renamed sample");
+  await type.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Thought type Renamed sample" })).toBeVisible();
+  const renamed = dialog.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Renamed sample" }) });
+  await renamed.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete type" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Thought type Renamed sample" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Manage types" })).toBeFocused();
+});
+
+test("settings rollback, backup, and confirmed restore", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   let releaseFailure!: () => void;
@@ -257,18 +285,6 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page })
   releaseFailure();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.unrouteAll();
-
-  await page.getByRole("textbox", { name: "New thought type" }).fill("Temporary sample");
-  await page.getByRole("button", { name: "Add type" }).click();
-  const type = page.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Temporary sample" }) });
-  await expect(type).toBeVisible();
-  await type.getByRole("textbox").fill("Renamed sample");
-  await type.getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByRole("textbox", { name: "Thought type Renamed sample" })).toBeVisible();
-  const renamed = page.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Renamed sample" }) });
-  await renamed.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete type" }).click();
-  await expect(page.getByRole("textbox", { name: "Thought type Renamed sample" })).toHaveCount(0);
 
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export backup" }).click();
@@ -298,8 +314,8 @@ test("settings rollback, types, backup, and confirmed restore", async ({ page })
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const routes = [
-    ["dashboard", "/dashboard", "Dashboard"],
-    ["journal", "/journal/2026-09-02", "Journal"],
+    ["dashboard", "/dashboard", "Home"],
+    ["journal", "/journal/2026-09-02", "Wednesday, September 2"],
     ["thoughts", "/thoughts", "Thoughts"],
     ["thought-editor", "/thoughts/new", "New thought"],
     ["wishlist", "/wishlist", "Wishlist"],
