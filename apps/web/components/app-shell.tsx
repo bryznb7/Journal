@@ -10,6 +10,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from "react";
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
@@ -99,6 +100,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [todayWritten, setTodayWrittenValue] = useState<boolean | null>(null);
+  const themeGroup = useRef<HTMLDivElement>(null);
+  const refocusTheme = useRef(false);
   const [isMac, setMac] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const today = localDateString();
@@ -233,7 +236,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (menuOpen) {
+      if (searchOpen) {
+        // The palette closes itself from its input; this covers focus being elsewhere.
+        setSearchOpen(false);
+      } else if (menuOpen) {
         setMenuOpen(false);
         accountButton.current?.focus();
       } else if (navOpen) {
@@ -243,7 +249,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [menuOpen, navOpen]);
+  }, [menuOpen, navOpen, searchOpen]);
 
   const setTodayWritten = useCallback((value: boolean) => setTodayWrittenValue(value), []);
   const openSearch = useCallback(() => setSearchOpen(true), []);
@@ -252,6 +258,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     const shortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        // A native modal makes the page inert, so the palette behind it could not take focus.
+        if (document.querySelector("dialog:modal")) return;
         setSearchOpen((open) => !open);
       }
     };
@@ -297,6 +305,23 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   };
 
+  // Disabling the buttons while saving drops keyboard focus; put it back on the checked option.
+  useEffect(() => {
+    if (savingTheme || !refocusTheme.current) return;
+    refocusTheme.current = false;
+    themeGroup.current?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')?.focus();
+  }, [savingTheme]);
+
+  const moveTheme = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step || themeDisabled || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    const current = themeChoices.findIndex(([mode]) => mode === settings.appearanceMode);
+    const next = themeChoices[(Math.max(current, 0) + step + themeChoices.length) % themeChoices.length][0];
+    refocusTheme.current = true;
+    void chooseTheme(next);
+  };
+
   if (loadError) return <main className="configuration-error" role="alert">Unable to load your account. <button type="button" onClick={() => location.reload()}>Retry</button></main>;
   if (!isLoaded || invalidated || !identityValid || !isSignedIn || !userId || !account) {
     return <p className="opening-status" role="status">Opening Daybook…</p>;
@@ -340,9 +365,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button type="button" className="icon-btn flat side-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
           <Link className="side-item s-journal side-today" href={`/journal/${today}`} title={collapsed ? "Today's entry" : undefined} onClick={() => closeNavigation()}>
-            <span className="side-icon">{icons.plus}{todayWritten === false && <i className="side-dot side-dot-badge" />}</span>
+            <span className="side-icon">{icons.plus}{todayWritten === false && <i className="side-dot side-dot-badge" aria-hidden="true" />}</span>
             <span className="side-label">Today&rsquo;s entry</span>
-            {todayWritten === false && <i className="side-dot side-dot-inline" role="img" aria-label="Not written yet" />}
+            {todayWritten === false && <><span className="visually-hidden">, not written yet</span><i className="side-dot side-dot-inline" aria-hidden="true" /></>}
           </Link>
           <nav id="primary-nav" aria-label="Primary navigation">
             {navigation.map(([label, href, section], index) => (
@@ -365,9 +390,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="side-menu" id="account-menu" role="group" aria-label="Account">
                 <p className="side-menu-head"><strong>{account.name}</strong><small>{email}</small></p>
                 <p className="side-menu-title" id="appearance-label">Appearance</p>
-                <div role="radiogroup" aria-labelledby="appearance-label">
-                  {themeChoices.map(([mode, label, icon]) => (
-                    <button key={mode} type="button" role="radio" aria-checked={settings.appearanceMode === mode} disabled={themeDisabled} onClick={() => chooseTheme(mode)}>
+                <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
+                  {themeChoices.map(([mode, label, icon], index) => (
+                    <button key={mode} type="button" role="radio" tabIndex={index === Math.max(themeChoices.findIndex(([m]) => m === settings.appearanceMode), 0) ? 0 : -1} aria-checked={settings.appearanceMode === mode} disabled={themeDisabled} onClick={() => chooseTheme(mode)}>
                       {icons[icon]}{label}{settings.appearanceMode === mode && <span className="side-check">{icons.check}</span>}
                     </button>
                   ))}
@@ -378,7 +403,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button type="button" onClick={signOut}>Sign out</button>
               </div>
             )}
-            <button ref={accountButton} className="side-user" type="button" aria-haspopup="true" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={() => setMenuOpen(!menuOpen)}>
+            <button ref={accountButton} className="side-user" type="button" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={() => setMenuOpen(!menuOpen)}>
               <span className="side-avatar" aria-hidden="true">{initial}</span>
               <span className="side-name"><strong>{name}</strong><small>{email}</small></span>
               <span className="side-chevron" aria-hidden="true">{icons.right}</span>

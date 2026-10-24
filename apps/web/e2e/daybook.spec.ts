@@ -17,10 +17,10 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main-content");
   const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Home" });
-  if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu" }).click();
+  if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(dashboardLink).toHaveAttribute("aria-current", "page");
   const openAccountMenu = async () => {
-    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu" }).click();
+    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("button", { name: /^Account menu for / }).click();
   };
   if (testInfo.project.name === "mobile") await page.keyboard.press("Escape");
@@ -54,7 +54,7 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await expect(page).toHaveURL(/\/journal\/2026-09-02$/);
 
   if (testInfo.project.name === "mobile") {
-    const menu = page.getByRole("button", { name: "Menu" });
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
     await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "Close navigation" }).click({ position: { x: 380, y: 400 } });
@@ -239,7 +239,7 @@ test("memories empty first page offers new writing and no pagination", async ({ 
   await page.route("**/api/memories?*", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
   await page.goto("/memories");
   await expect(page.getByRole("heading", { name: "Your memories will gather here." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Write today" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Write today", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Capture a thought" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });

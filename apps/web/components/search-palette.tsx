@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useDaybook } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
 import { localDateString } from "../lib/dates";
@@ -25,6 +25,9 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const keyMoved = useRef(false);
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; results: SearchResult } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -84,18 +87,44 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
     else if (item.href) router.push(item.href);
   };
 
+  // Keep the highlighted option visible, but only after a keyboard move so hovering never scrolls the list.
+  useEffect(() => {
+    if (!keyMoved.current) return;
+    keyMoved.current = false;
+    if (active === 0) results.current?.scrollTo({ top: 0 }); // reveals the first group heading too
+    else document.getElementById(`palette-${current?.id}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, current?.id]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") { event.preventDefault(); onClose(); }
-    else if (event.key === "Tab") event.preventDefault();
-    else if (event.key === "ArrowDown") { event.preventDefault(); setActive((index) => Math.min(index + 1, items.length - 1)); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); setActive((index) => Math.max(index - 1, 0)); }
+    if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+    if (event.key === "Tab") {
+      // Focus trap: wrap between the first and last control in the window, otherwise let Tab move natively.
+      const controls = dialog.current?.querySelectorAll<HTMLElement>("input, button:not([disabled])");
+      if (!controls?.length) return;
+      const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
+      if (document.activeElement === edge || !dialog.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        controls[event.shiftKey ? controls.length - 1 : 0].focus();
+      }
+      return;
+    }
+    // List navigation belongs to the combobox only; Enter on Retry must press Retry.
+    if (event.target !== input.current) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); keyMoved.current = true; setActive((index) => Math.min(index + 1, items.length - 1)); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); keyMoved.current = true; setActive((index) => Math.max(index - 1, 0)); }
     else if (event.key === "Enter" && current) { event.preventDefault(); choose(current); }
   };
+
+  const groups: { heading: string; items: { item: PaletteItem; index: number }[] }[] = [];
+  items.forEach((item, index) => {
+    if (groups.at(-1)?.heading !== item.group) groups.push({ heading: item.group, items: [] });
+    groups.at(-1)!.items.push({ item, index });
+  });
 
   if (!open) return null;
   return (
     <div className="palette-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} onKeyDown={onKeyDown}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Search">
+      <div ref={dialog} className="palette" role="dialog" aria-modal="true" aria-label="Search">
         <div className="palette-input">
           {icons.search}
           <input
@@ -117,30 +146,33 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
         {failed && (
           <p className="palette-error" role="alert">Search is unavailable. Try again. <button type="button" onClick={() => setRetry((count) => count + 1)}>Retry</button></p>
         )}
-        <ul id="palette-results" role="listbox" aria-label="Results" className="palette-results">
-          {items.map((item, index) => (
-            <Fragment key={item.id}>
-              {(index === 0 || items[index - 1].group !== item.group) && <li role="presentation" className="palette-group">{item.group}</li>}
-              <li
-                role="option"
-                id={`palette-${item.id}`}
-                aria-selected={item === current}
-                className={`palette-result${item.section ? ` s-${item.section}` : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => choose(item)}
-              >
-                <span className="palette-mark">{itemIcon(item, dark)}</span>
-                <span className="palette-text">
-                  <strong>{marked(item.title, trimmed)}</strong>
-                  {item.detail && <small>{marked(item.detail, trimmed)}</small>}
-                </span>
-                {item === current && <kbd>Enter</kbd>}
-              </li>
-            </Fragment>
+        <div ref={results} id="palette-results" role="listbox" aria-label="Results" className="palette-results">
+          {groups.map((group, groupIndex) => (
+            <div key={group.heading} role="group" aria-labelledby={`palette-group-${groupIndex}`}>
+              <div id={`palette-group-${groupIndex}`} className="palette-group">{group.heading}</div>
+              {group.items.map(({ item, index }) => (
+                <div
+                  key={item.id}
+                  role="option"
+                  id={`palette-${item.id}`}
+                  aria-selected={item === current}
+                  className={`palette-result${item.section ? ` s-${item.section}` : ""}`}
+                  onMouseMove={() => { keyMoved.current = false; setActive(index); }}
+                  onClick={() => choose(item)}
+                >
+                  <span className="palette-mark">{itemIcon(item, dark)}</span>
+                  <span className="palette-text">
+                    <strong>{marked(item.title, trimmed)}</strong>
+                    {item.detail && <small>{marked(item.detail, trimmed)}</small>}
+                  </span>
+                  {item === current && <kbd>Enter</kbd>}
+                </div>
+              ))}
+            </div>
           ))}
-          {!items.length && trimmed && found?.query === trimmed && <li className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</li>}
-          {!items.length && trimmed && found?.query !== trimmed && !failed && <li className="palette-empty" role="presentation">Searching…</li>}
-        </ul>
+          {!items.length && trimmed && found?.query === trimmed && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
+          {!items.length && trimmed && found?.query !== trimmed && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
+        </div>
         <p className="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></p>
       </div>
     </div>

@@ -246,7 +246,7 @@ button:disabled:hover { box-shadow: none; }
 .note { margin: 0; color: var(--text-muted); font-size: .84rem; }
 .label { display: block; margin-bottom: .25rem; color: var(--text-muted); font-size: .82rem; font-weight: 500; }
 .sub { margin: 0; color: var(--text-muted); }
-.link { color: var(--text); font-size: .86rem; font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+.link { min-height: 44px; display: inline-flex; align-items: center; color: var(--text); font-size: .86rem; font-weight: 600; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 .link:hover { text-decoration-color: currentColor; }
 .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
 .ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -254,10 +254,10 @@ button:disabled:hover { box-shadow: none; }
 .list { margin: 0; padding: 0; list-style: none; }
 .list li { min-width: 0; min-height: 44px; padding: .4rem 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); }
 .list li:last-child { border-bottom: 0; }
-.row-link { min-width: 0; display: flex; align-items: center; gap: .65rem; color: var(--text); text-decoration: none; }
+.row-link { min-width: 0; min-height: 44px; margin: -.4rem 0; display: flex; align-items: center; gap: .65rem; color: var(--text); text-decoration: none; }
 .row-link:hover { color: var(--text); }
 .row-link:hover .ellipsis { text-decoration: underline; text-underline-offset: 3px; }
-.chip { flex: none; padding: .12rem .55rem; color: var(--t, var(--text-muted)); background: color-mix(in srgb, var(--t, var(--text-muted)) 14%, transparent); border-radius: 99px; font-size: .72rem; font-weight: 600; }
+.chip { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .12rem .55rem; color: var(--t, var(--text-muted)); background: color-mix(in srgb, var(--t, var(--text-muted)) 14%, transparent); border-radius: 99px; font-size: .72rem; font-weight: 600; }
 .progress { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: .55rem; color: var(--text-muted); font-size: .84rem; font-variant-numeric: tabular-nums; }
 .bar { width: 96px; height: 6px; display: inline-block; overflow: hidden; background: var(--heat-0); border-radius: 99px; }
 .bar i { display: block; height: 100%; background: var(--sec, var(--text)); border-radius: 99px; }
@@ -271,13 +271,16 @@ button:disabled:hover { box-shadow: none; }
 .streak { margin: 0; display: flex; align-items: center; gap: .4rem; color: var(--text-muted); }
 .streak strong { color: var(--text); font-size: 1.25rem; }
 .week ol { margin: .85rem 0 0; padding: 0; display: flex; gap: .4rem; list-style: none; }
-.week li { display: flex; flex-direction: column; align-items: center; gap: .3rem; color: var(--text-muted); font-size: .72rem; }
-.minipage { width: 40px; height: 52px; padding: 0 9px; display: flex; flex-direction: column; justify-content: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px 6px 6px 4px; }
+.week li { flex: 1 1 40px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .3rem; color: var(--text-muted); font-size: .72rem; }
+.minipage { width: 40px; max-width: 100%; height: 52px; padding: 0 9px; display: flex; flex-direction: column; justify-content: center; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px 6px 6px 4px; }
 .minipage i { height: 2px; background: var(--border); border-radius: 2px; }
 .minipage.is-written { background: var(--text); border-color: var(--text); }
 .minipage.is-written i { background: color-mix(in srgb, var(--page) 60%, transparent); }
 .minipage.is-today { outline: 2px dashed var(--text); outline-offset: 2px; }
 .minipage:hover { transform: translateY(-2px); }
+/* The sidebar changes the content width, so key the hero layout to its container, not the viewport. */
+#main-content { container-type: inline-size; }
+@container (max-width: 800px) { .hero { grid-template-columns: minmax(0, 1fr); } }
 .strip { padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .strip > div { min-width: 0; padding: 1.2rem 1.4rem; border-left: 1px solid var(--border); }
 .strip > div:first-child { border-left: 0; }
@@ -433,7 +436,7 @@ button:disabled:hover { box-shadow: none; }
 .memory-kind, .memory time { color: var(--text-muted); font-size: .75rem; }
 .memory-text { display: -webkit-box; overflow: hidden; font: 1.06rem/1.7 var(--reading); white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .memory-text.is-open { display: block; }
-.memory .link { margin-top: .5rem; display: inline-block; }
+.memory .link { margin-top: .5rem; }
 .memories-controls { max-width: 860px; min-height: 3rem; margin: 1rem auto 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .memories-controls button { margin-left: auto; }
 .memories-error { margin: 0; color: var(--danger); }
@@ -451,6 +454,8 @@ button:disabled:hover { box-shadow: none; }
 .thought-card h3 a { color: var(--text); text-decoration: none; }
 .thought-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
 .thought-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.thought-top .chip { max-width: 70%; }
+.row-link .chip { max-width: 40%; }
 .thought-excerpt { margin: 0; display: -webkit-box; overflow: hidden; color: var(--text-muted); font-size: .9rem; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .thought-delete { position: relative; z-index: 1; margin-top: auto; align-self: flex-start; }
 .thought-empty { grid-column: 1 / -1; padding: 2rem; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
