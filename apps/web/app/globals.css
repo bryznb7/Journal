@@ -317,7 +317,7 @@ button:disabled:hover { box-shadow: none; }
 .life i.is-now { background: var(--text); }
 
 /* Account: one column of rows; each row's form opens in place. */
-.account-page { max-width: 720px; margin: 0 auto; display: grid; gap: 1.25rem; }
+.account-page { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .account-profile { display: flex; align-items: center; gap: 1rem; }
 .account-profile h1 { margin: 0; }
 .account-profile-text { min-width: 0; flex: 1; }
