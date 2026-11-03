@@ -11,4 +11,5 @@ test("legacy hashes map only supported routes and parameters", () => {
   assert.equal(mapLegacyHash("#/wishlist?item=%5B"), "/wishlist");
   assert.equal(mapLegacyHash("#/journal/not-a-date"), null);
   assert.equal(mapLegacyHash("#/unknown"), null);
+  assert.equal(mapLegacyHash(""), null);
 });

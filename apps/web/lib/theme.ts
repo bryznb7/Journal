@@ -6,3 +6,11 @@ export function createAppearanceChoice(settings: Settings | null, mode: Appearan
   // The API requires accentColor in every settings write.
   return { next, body: { appearanceMode: mode, accentColor: next.accentColor } };
 }
+
+// Signed-out visitors have no settings API; same key and shape as applySettings and theme-bootstrap.js.
+export function savePublicTheme(mode: AppearanceMode) {
+  document.documentElement.dataset.theme = mode;
+  try {
+    localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: mode }));
+  } catch {}
+}
