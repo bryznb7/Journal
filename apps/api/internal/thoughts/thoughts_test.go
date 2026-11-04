@@ -2,9 +2,11 @@ package thoughts
 
 import (
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseTypeNameTrimsAndValidates(t *testing.T) {
@@ -70,5 +72,31 @@ func TestIDsPatternsAndASCIIKeys(t *testing.T) {
 	}
 	if got := ASCIIKey("Work À"); got != "work À" {
 		t.Fatalf("ASCIIKey = %q", got)
+	}
+}
+
+func TestParseCreatedRange(t *testing.T) {
+	if r, err := ParseCreatedRange(url.Values{}); r != nil || err != nil {
+		t.Fatalf("empty = %v, %v", r, err)
+	}
+	r, err := ParseCreatedRange(url.Values{"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-05T05:00:00.5Z"}})
+	wantFrom := time.Date(2026, 11, 4, 5, 0, 0, 0, time.UTC)
+	if err != nil || r == nil || !r.From.Equal(wantFrom) || !r.To.Equal(wantFrom.Add(24*time.Hour+500*time.Millisecond)) {
+		t.Fatalf("valid = %v, %v", r, err)
+	}
+	cases := map[string]url.Values{
+		"only from":        {"from": {"2026-11-04T05:00:00Z"}},
+		"only to":          {"to": {"2026-11-04T05:00:00Z"}},
+		"equal":            {"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-04T05:00:00Z"}},
+		"reversed":         {"from": {"2026-11-05T05:00:00Z"}, "to": {"2026-11-04T05:00:00Z"}},
+		"date only":        {"from": {"2026-11-04"}, "to": {"2026-11-05T05:00:00Z"}},
+		"with q":           {"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-05T05:00:00Z"}, "q": {"x"}},
+		"with typeId":      {"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-05T05:00:00Z"}, "typeId": {"1"}},
+		"only from with q": {"from": {"2026-11-04T05:00:00Z"}, "q": {"x"}},
+	}
+	for name, q := range cases {
+		if r, err := ParseCreatedRange(q); r != nil || err != ErrInvalidRange {
+			t.Fatalf("%s = %v, %v", name, r, err)
+		}
 	}
 }

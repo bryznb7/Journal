@@ -6,6 +6,8 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
+import { TagList } from "../../components/tag-list";
+import { parseTags } from "../../lib/tags";
 import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, type ThoughtDraft } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 import { useAutosave } from "../journal/use-autosave";
@@ -95,6 +97,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       <input id="thought-title" maxLength={200} disabled={!ready} value={ready ? value.title ?? "" : ""} onChange={(event) => change({ ...value, title: event.target.value || null })} />
       <label htmlFor="thought-content">Thought</label>
       <textarea id="thought-content" rows={16} disabled={!ready} value={ready ? value.content : ""} onChange={(event) => change({ ...value, content: event.target.value })} />
+      {ready && parseTags(`${value.title ?? ""} ${value.content}`).length > 0 && <p className="tags-in"><span>Tags in this thought</span><TagList text={`${value.title ?? ""} ${value.content}`} /></p>}
       <div className="editor-footer">
         <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : ""}</span>
         {saveStatus === "Save failed" && corruptDraft === null && <button type="button" disabled={!ready} onClick={() => { void saver?.flush(); }}>Retry save</button>}

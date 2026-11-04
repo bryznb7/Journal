@@ -1,0 +1,84 @@
+[
+  {
+    "text": "# Title",
+    "tags": []
+  },
+  {
+    "text": "issue #12",
+    "tags": []
+  },
+  {
+    "text": "#3",
+    "tags": []
+  },
+  {
+    "text": "x.com/a#b",
+    "tags": []
+  },
+  {
+    "text": "&#39;",
+    "tags": []
+  },
+  {
+    "text": "##x",
+    "tags": []
+  },
+  {
+    "text": "c#",
+    "tags": []
+  },
+  {
+    "text": "é#work",
+    "tags": []
+  },
+  {
+    "text": "#worké",
+    "tags": [
+      "worké"
+    ]
+  },
+  {
+    "text": "(#tag)",
+    "tags": [
+      "tag"
+    ]
+  },
+  {
+    "text": "#fade",
+    "tags": [
+      "fade"
+    ]
+  },
+  {
+    "text": "#Work #work",
+    "tags": [
+      "work"
+    ]
+  },
+  {
+    "text": "#Café",
+    "tags": [
+      "café"
+    ]
+  },
+  {
+    "text": "#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tags": []
+  },
+  {
+    "text": "#work standup",
+    "tags": [
+      "work"
+    ]
+  },
+  {
+    "text": "#work-around",
+    "tags": [
+      "work-around"
+    ]
+  },
+  {
+    "text": "x.com/a#work",
+    "tags": []
+  }
+]

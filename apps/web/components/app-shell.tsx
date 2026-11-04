@@ -40,7 +40,7 @@ export type DaybookContext = {
   setStatus(message: string, state?: "default" | "success" | "error"): void;
   todayWritten: boolean | null;
   setTodayWritten(value: boolean): void;
-  openSearch(): void;
+  openSearch(query?: string): void;
 };
 
 const Daybook = createContext<DaybookContext | null>(null);
@@ -104,6 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const refocusTheme = useRef(false);
   const [isMac, setMac] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [initialQuery, setInitialQuery] = useState("");
   const today = localDateString();
 
   useEffect(() => {
@@ -252,7 +253,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [menuOpen, navOpen, searchOpen]);
 
   const setTodayWritten = useCallback((value: boolean) => setTodayWrittenValue(value), []);
-  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const openSearch = useCallback((query = "") => { setInitialQuery(query); setSearchOpen(true); }, []);
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -343,7 +344,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <span className="brand-name">Daybook</span>
           <span className="mobile-actions">
-            <button type="button" className="icon-btn" aria-label="Search your Daybook" onClick={openSearch}>{icons.search}</button>
+            <button type="button" className="icon-btn" aria-label="Search your Daybook" onClick={() => openSearch()}>{icons.search}</button>
             <Link className="icon-btn" href={`/journal/${today}`} aria-label="Write today's entry">{icons.journal}</Link>
           </span>
         </header>
@@ -413,14 +414,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button className="nav-backdrop" type="button" aria-label="Close navigation" hidden={!navOpen} onClick={() => closeNavigation(true)} />
         <div className="app-content">
           <div className="shell-topbar">
-            <button type="button" className="search-field" aria-label="Search your Daybook" onClick={openSearch}>
+            <button type="button" className="search-field" aria-label="Search your Daybook" onClick={() => openSearch()}>
               {icons.search}<span>Search your journal</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
           <main id="main-content" tabIndex={-1}>{children}</main>
         </div>
       </div>
-      <SearchPalette open={searchOpen} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
+      <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </Daybook.Provider>
   );

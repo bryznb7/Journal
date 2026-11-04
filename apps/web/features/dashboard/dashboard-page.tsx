@@ -8,10 +8,10 @@ import { icons, sectionIcon, type Section } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
 import { addDays, lastDays, wordsByDate } from "../../lib/activity";
 import { dailyPrompt, lifeWeeks, localDateString } from "../../lib/dates";
-import { memoryDayLabel, memoryHref, memoryRequestPath } from "../../lib/memories";
+import { memoryHref, onThisDayLabel, onThisDayPath } from "../../lib/memories";
 import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
 import { thoughtLabel } from "../../lib/search";
-import type { Dashboard, MemoryItem, MemoryPage, WishlistItem } from "../../lib/types";
+import type { Dashboard, MemoryItem, OnThisDay, WishlistItem } from "../../lib/types";
 
 const longDate = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
 
@@ -29,7 +29,8 @@ export function DashboardPage() {
   const { api, account, userId } = useDaybook();
   const [today, setToday] = useState<string | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
-  const [memory, setMemory] = useState<Extract<MemoryItem, { kind: "journal" }> | null>(null);
+  const [memories, setMemories] = useState<MemoryItem[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [goals, setGoals] = useState<WishlistItem[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -48,8 +49,8 @@ export function DashboardPage() {
       });
     // The two side cards are optional: when they fail to load they simply stay empty.
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    api<MemoryPage>(memoryRequestPath(timeZone, null), { signal: controller.signal })
-      .then((page) => { if (live()) setMemory(page.items.find((item): item is Extract<MemoryItem, { kind: "journal" }> => item.kind === "journal") ?? null); })
+    api<OnThisDay>(onThisDayPath(current, timeZone), { signal: controller.signal })
+      .then((page) => { if (live()) setMemories(page.items); })
       .catch(() => {});
     api<WishlistItem[]>("/api/wishlist", { signal: controller.signal })
       .then((items) => { if (live()) setGoals(items.filter((item) => item.state === "active" || item.state === "upcoming" || item.state === "overdue")); })
@@ -107,6 +108,7 @@ export function DashboardPage() {
               </li>
             ))}
           </ol>
+          <Link className="link" href="/week">Review your week</Link>
         </div>
       </section>
 
@@ -118,7 +120,7 @@ export function DashboardPage() {
       </section>
 
       <section className="card s-journal">
-        <div className="card-head"><CardTitle section="journal">A year of pages</CardTitle><span className="note">{entriesThisYear} {entriesThisYear === 1 ? "entry" : "entries"} in the last 12 months</span></div>
+        <div className="card-head"><CardTitle section="journal">A year of pages</CardTitle><span className="note">{entriesThisYear} {entriesThisYear === 1 ? "entry" : "entries"} in the last 12 months</span><Link className="link" href={`/year/${Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0)}`}>Year in review</Link></div>
         <YearHeatmap activity={dashboard.activity} today={today} />
       </section>
 
@@ -127,12 +129,19 @@ export function DashboardPage() {
           <div className="card-head"><CardTitle section="journal">Words per day</CardTitle><span className="note">Last 30 days</span></div>
           {recent.some((entry) => entry.words > 0) ? <WordBars activity={dashboard.activity} today={today} /> : <p className="note">No entries in the last 30 days</p>}
         </section>
-        {memory && (
+        {memories && (
           <section className="card s-memories">
             <div className="card-head"><CardTitle section="memories">On this day</CardTitle><Link className="link" href="/memories">All memories</Link></div>
-            <p className="label">{memoryDayLabel(memory.occurredOn)}</p>
-            <blockquote className="quote">{memory.excerpt}</blockquote>
-            <Link className="link" href={memoryHref(memory)}>Open this day in the journal</Link>
+            {memories.length ? (
+              <>
+                <ul className="list">
+                  {(showAll ? memories : memories.slice(0, 3)).map((item) => (
+                    <li key={memoryHref(item)}><Link className="row-link" href={memoryHref(item)}><span className="chip">{onThisDayLabel(item.occurredOn, today)}</span><span className="ellipsis">{item.kind === "journal" ? item.excerpt : thoughtLabel({ title: item.title, content: item.excerpt })}</span></Link></li>
+                  ))}
+                </ul>
+                {memories.length > 3 && <button type="button" className="link" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? "Show fewer" : `Show all ${memories.length}`}</button>}
+              </>
+            ) : <p className="note">Nothing from this day in earlier years yet.</p>}
           </section>
         )}
       </div>

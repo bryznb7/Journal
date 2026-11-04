@@ -292,6 +292,109 @@ func (q *Queries) ListNextMemoryThoughts(ctx context.Context, arg ListNextMemory
 	return items, nil
 }
 
+const listOnThisDayEntries = `-- name: ListOnThisDayEntries :many
+SELECT date, content
+FROM daily_entries
+WHERE user_id = $1 AND date < $2
+  AND to_char(date, 'MM-DD') = ANY($3::text[])
+  AND btrim(content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279)) <> ''
+ORDER BY date DESC
+LIMIT 21
+`
+
+type ListOnThisDayEntriesParams struct {
+	UserID     int64       `json:"user_id"`
+	BeforeDate pgtype.Date `json:"before_date"`
+	Days       []string    `json:"days"`
+}
+
+type ListOnThisDayEntriesRow struct {
+	Date    pgtype.Date `json:"date"`
+	Content string      `json:"content"`
+}
+
+// shortcut: per-user scan, switch to per-year range ORs if one account passes ~10k rows
+func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEntriesParams) ([]ListOnThisDayEntriesRow, error) {
+	rows, err := q.db.Query(ctx, listOnThisDayEntries, arg.UserID, arg.BeforeDate, arg.Days)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOnThisDayEntriesRow
+	for rows.Next() {
+		var i ListOnThisDayEntriesRow
+		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOnThisDayThoughts = `-- name: ListOnThisDayThoughts :many
+SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at,
+       coalesce(thought_types.name, 'Uncategorized')::text AS type_name
+FROM thoughts
+LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
+WHERE thoughts.user_id = $1
+  AND thoughts.created_at < $2
+  AND to_char(thoughts.created_at AT TIME ZONE $3::text, 'MM-DD') = ANY($4::text[])
+  AND (btrim(coalesce(thoughts.title, ''), E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279)) <> ''
+       OR btrim(thoughts.content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279)) <> '')
+ORDER BY thoughts.created_at DESC, thoughts.id DESC
+LIMIT 21
+`
+
+type ListOnThisDayThoughtsParams struct {
+	UserID   int64              `json:"user_id"`
+	Before   pgtype.Timestamptz `json:"before"`
+	TimeZone string             `json:"time_zone"`
+	Days     []string           `json:"days"`
+}
+
+type ListOnThisDayThoughtsRow struct {
+	ID        int64              `json:"id"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	TypeName  string             `json:"type_name"`
+}
+
+// shortcut: per-user scan, switch to per-year range ORs if one account passes ~10k rows
+func (q *Queries) ListOnThisDayThoughts(ctx context.Context, arg ListOnThisDayThoughtsParams) ([]ListOnThisDayThoughtsRow, error) {
+	rows, err := q.db.Query(ctx, listOnThisDayThoughts,
+		arg.UserID,
+		arg.Before,
+		arg.TimeZone,
+		arg.Days,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOnThisDayThoughtsRow
+	for rows.Next() {
+		var i ListOnThisDayThoughtsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.TypeName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecentThoughts = `-- name: ListRecentThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
        thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
@@ -346,16 +449,30 @@ SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorize
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
-  AND (lower(coalesce(thoughts.title, '')) LIKE $2::text ESCAPE '\'
+  AND ($2::text IS NULL
+       OR lower(coalesce(thoughts.title, '')) LIKE $2::text ESCAPE '\'
        OR lower(thoughts.content) LIKE $2::text ESCAPE '\'
-       OR lower(coalesce(thought_types.name, '')) LIKE $2::text ESCAPE '\')
-ORDER BY thoughts.updated_at DESC, thoughts.id DESC
-LIMIT 10
+       OR lower(coalesce(thought_types.name, '')) LIKE $2::text ESCAPE '\'
+       OR ($3::text IS NOT NULL
+           AND to_tsvector('simple'::regconfig, left(coalesce(thoughts.title, '') || ' ' || thoughts.content, 200000)) @@ to_tsquery('simple'::regconfig, $3::text)))
+  AND ($4::timestamptz IS NULL OR thoughts.created_at >= $4::timestamptz)
+  AND ($5::timestamptz IS NULL OR thoughts.created_at < $5::timestamptz)
+  AND ($6::text IS NULL
+       OR coalesce(thoughts.title, '') ~* $6::text
+       OR thoughts.content ~* $6::text)
+ORDER BY coalesce(ts_rank(to_tsvector('simple'::regconfig, left(coalesce(thoughts.title, '') || ' ' || thoughts.content, 200000)), to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
+         thoughts.updated_at DESC, thoughts.id DESC
+LIMIT $7::int
 `
 
 type SearchAllThoughtsParams struct {
-	UserID  int64  `json:"user_id"`
-	Pattern string `json:"pattern"`
+	UserID      int64              `json:"user_id"`
+	Pattern     pgtype.Text        `json:"pattern"`
+	Tsq         pgtype.Text        `json:"tsq"`
+	CreatedFrom pgtype.Timestamptz `json:"created_from"`
+	CreatedTo   pgtype.Timestamptz `json:"created_to"`
+	TagPattern  pgtype.Text        `json:"tag_pattern"`
+	RowLimit    int32              `json:"row_limit"`
 }
 
 type SearchAllThoughtsRow struct {
@@ -368,8 +485,17 @@ type SearchAllThoughtsRow struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+// shortcut: per-user to_tsvector at query time; add expression GIN indexes on these exact expressions if one account's search passes ~200 ms
 func (q *Queries) SearchAllThoughts(ctx context.Context, arg SearchAllThoughtsParams) ([]SearchAllThoughtsRow, error) {
-	rows, err := q.db.Query(ctx, searchAllThoughts, arg.UserID, arg.Pattern)
+	rows, err := q.db.Query(ctx, searchAllThoughts,
+		arg.UserID,
+		arg.Pattern,
+		arg.Tsq,
+		arg.CreatedFrom,
+		arg.CreatedTo,
+		arg.TagPattern,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -399,14 +525,27 @@ func (q *Queries) SearchAllThoughts(ctx context.Context, arg SearchAllThoughtsPa
 const searchJournal = `-- name: SearchJournal :many
 SELECT date, content, created_at, updated_at
 FROM daily_entries
-WHERE user_id = $1 AND lower(content) LIKE $2::text ESCAPE '\'
-ORDER BY updated_at DESC, date DESC
-LIMIT 10
+WHERE user_id = $1
+  AND ($2::text IS NULL
+       OR lower(content) LIKE $2::text ESCAPE '\'
+       OR ($3::text IS NOT NULL
+           AND to_tsvector('simple'::regconfig, left(content, 200000)) @@ to_tsquery('simple'::regconfig, $3::text)))
+  AND ($4::date IS NULL OR date >= $4::date)
+  AND ($5::date IS NULL OR date <= $5::date)
+  AND ($6::text IS NULL OR content ~* $6::text)
+ORDER BY coalesce(ts_rank(to_tsvector('simple'::regconfig, left(content, 200000)), to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
+         updated_at DESC, date DESC
+LIMIT $7::int
 `
 
 type SearchJournalParams struct {
-	UserID  int64  `json:"user_id"`
-	Pattern string `json:"pattern"`
+	UserID     int64       `json:"user_id"`
+	Pattern    pgtype.Text `json:"pattern"`
+	Tsq        pgtype.Text `json:"tsq"`
+	FromDate   pgtype.Date `json:"from_date"`
+	ToDate     pgtype.Date `json:"to_date"`
+	TagPattern pgtype.Text `json:"tag_pattern"`
+	RowLimit   int32       `json:"row_limit"`
 }
 
 type SearchJournalRow struct {
@@ -416,8 +555,17 @@ type SearchJournalRow struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+// shortcut: per-user to_tsvector at query time; add expression GIN indexes on these exact expressions if one account's search passes ~200 ms
 func (q *Queries) SearchJournal(ctx context.Context, arg SearchJournalParams) ([]SearchJournalRow, error) {
-	rows, err := q.db.Query(ctx, searchJournal, arg.UserID, arg.Pattern)
+	rows, err := q.db.Query(ctx, searchJournal,
+		arg.UserID,
+		arg.Pattern,
+		arg.Tsq,
+		arg.FromDate,
+		arg.ToDate,
+		arg.TagPattern,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -449,12 +597,13 @@ WHERE user_id = $1
        OR lower(notes) LIKE $2::text ESCAPE '\'
        OR lower(category) LIKE $2::text ESCAPE '\')
 ORDER BY updated_at DESC, id DESC
-LIMIT 10
+LIMIT $3::int
 `
 
 type SearchWishlistParams struct {
-	UserID  int64  `json:"user_id"`
-	Pattern string `json:"pattern"`
+	UserID   int64  `json:"user_id"`
+	Pattern  string `json:"pattern"`
+	RowLimit int32  `json:"row_limit"`
 }
 
 type SearchWishlistRow struct {
@@ -472,7 +621,7 @@ type SearchWishlistRow struct {
 }
 
 func (q *Queries) SearchWishlist(ctx context.Context, arg SearchWishlistParams) ([]SearchWishlistRow, error) {
-	rows, err := q.db.Query(ctx, searchWishlist, arg.UserID, arg.Pattern)
+	rows, err := q.db.Query(ctx, searchWishlist, arg.UserID, arg.Pattern, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

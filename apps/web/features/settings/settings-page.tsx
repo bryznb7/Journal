@@ -6,8 +6,9 @@ import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHeading } from "../../components/page-heading";
 import { backupPreview } from "../../lib/backup";
 import { localDateString } from "../../lib/dates";
+import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
-import type { AppearanceMode, Settings } from "../../lib/types";
+import type { AppearanceMode, BackupDocument, Settings } from "../../lib/types";
 
 const modes: { value: AppearanceMode; label: string }[] = [
   { value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System" }
@@ -27,6 +28,9 @@ export function SettingsPage() {
   const [preview, setPreview] = useState("Choose a backup to preview its record counts.");
   const [restoring, setRestoring] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
+  const [markdownDoc, setMarkdownDoc] = useState<BackupDocument | null>(null);
+  const [markdownState, setMarkdownState] = useState<"idle" | "loading" | "error">("idle");
+  const [markdownYear, setMarkdownYear] = useState("");
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const revision = ++loadVersion.current;
@@ -77,6 +81,16 @@ export function SettingsPage() {
     }
   };
 
+  const loadMarkdown = async () => {
+    setMarkdownState("loading");
+    try {
+      setMarkdownDoc(await api<BackupDocument>("/api/backup"));
+      setMarkdownYear("");
+      setMarkdownState("idle");
+    } catch { setMarkdownState("error"); }
+  };
+  const years = markdownDoc ? entryYears(markdownDoc) : [];
+
   return <>
     <PageHeading>Settings</PageHeading>
     <p className="page-intro">Set up your writing space and keep it safely backed up.</p>
@@ -110,6 +124,23 @@ export function SettingsPage() {
         <p aria-live="polite">{preview}</p>
         <button className="danger" type="submit" disabled={!selectedBackup || !settingsReady || restoring || settingsLocked}>Restore backup</button>
       </form>
+    </section>
+
+    <section className="settings-card" aria-labelledby="markdown-heading">
+      <h2 id="markdown-heading">Export as Markdown</h2>
+      <p>Markdown files are readable plain text, like the JSON backup, and cannot be restored. Use Export backup to keep a restorable copy.</p>
+      {!markdownDoc && markdownState !== "loading" && markdownState !== "error" && <button type="button" onClick={() => { void loadMarkdown(); }}>Load entries</button>}
+      {markdownState === "loading" && <p role="status">Loading entries…</p>}
+      {markdownState === "error" && <div role="alert"><p>Unable to load entries.</p><button type="button" onClick={() => { void loadMarkdown(); }}>Retry</button></div>}
+      {markdownDoc && years.length === 0 && <p>No journal entries to export yet.</p>}
+      {markdownDoc && years.length > 0 && <div className="backup-controls">
+        <label htmlFor="markdown-year">Year</label>
+        <select id="markdown-year" value={markdownYear} onChange={(event) => setMarkdownYear(event.currentTarget.value)}>
+          <option value="">All entries</option>
+          {years.map((year) => <option key={year} value={year}>{year}</option>)}
+        </select>
+        <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`daybook-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download Markdown</button>
+      </div>}
     </section>
 
     {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {

@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -20,6 +22,7 @@ var (
 	ErrThoughtTypeMissing = errors.New("Thought type not found.")
 	ErrThoughtMissing     = errors.New("Thought not found.")
 	ErrDuplicateType      = errors.New("A thought type with this name already exists.")
+	ErrInvalidRange       = errors.New("Invalid date range.")
 )
 
 type ThoughtType struct {
@@ -126,4 +129,27 @@ func jsonID(raw json.RawMessage) (int64, error) {
 
 func isNull(raw json.RawMessage) bool {
 	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
+}
+
+// CreatedRange is a half-open [From, To) window on createdAt.
+type CreatedRange struct{ From, To time.Time }
+
+// ParseCreatedRange returns nil, nil when neither from nor to is present.
+func ParseCreatedRange(query url.Values) (*CreatedRange, error) {
+	from, to := query.Get("from"), query.Get("to")
+	if from == "" && to == "" {
+		return nil, nil
+	}
+	if from == "" || to == "" || query.Get("q") != "" || query.Get("typeId") != "" {
+		return nil, ErrInvalidRange
+	}
+	f, err := time.Parse(time.RFC3339Nano, from)
+	if err != nil {
+		return nil, ErrInvalidRange
+	}
+	t, err := time.Parse(time.RFC3339Nano, to)
+	if err != nil || !f.Before(t) {
+		return nil, ErrInvalidRange
+	}
+	return &CreatedRange{From: f, To: t}, nil
 }

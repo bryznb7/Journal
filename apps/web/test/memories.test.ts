@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../lib/memories";
+import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, onThisDayLabel, onThisDayPath, yearsAgoLabel } from "../lib/memories";
 import type { MemoryItem } from "../lib/types";
 
 const journal = (date: string): MemoryItem => ({ kind: "journal", date, occurredOn: date, excerpt: "A day", wordCount: 2 });
@@ -52,4 +52,10 @@ test("yearsAgoLabel counts whole years and falls back to the long date", () => {
   assert.equal(yearsAgoLabel("2023-10-23", "2026-10-23"), "3 years ago");
   assert.equal(yearsAgoLabel("2025-10-24", "2026-10-23"), memoryDayLabel("2025-10-24"));
   assert.equal(yearsAgoLabel("2024-02-29", "2026-02-28"), "One year ago");
+});
+
+test("on this day path and labels use the plain year difference", () => {
+  assert.equal(onThisDayPath("2026-11-04", "Europe/London"), "/api/memories/on-this-day?date=2026-11-04&timeZone=Europe%2FLondon");
+  assert.equal(onThisDayLabel("2024-02-29", "2027-02-28"), "3 years ago");
+  assert.equal(onThisDayLabel("2025-11-04", "2026-11-04"), "One year ago");
 });
