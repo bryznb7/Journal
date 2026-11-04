@@ -574,7 +574,7 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .landing-page-mock { width: min(100%, 760px); margin-left: auto; }
 .landing-caption { width: min(100%, 760px); margin: .8rem 0 0 auto; color: var(--text-muted); font-size: .88rem; }
 .landing-spine { padding-block: 2rem 1rem; }
-.landing-stop { position: relative; min-height: 30rem; padding: 0 0 clamp(3rem, 7vw, 6rem) clamp(1.5rem, 3vw, 2.5rem); display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 5vw, 4.5rem); }
+.landing-stop { position: relative; min-height: 32rem; padding: 0 0 clamp(3rem, 7vw, 6rem) clamp(1.5rem, 3vw, 2.5rem); display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 5vw, 4.5rem); }
 .landing-stop > * { min-width: 0; }
 .landing-stop::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 2px; background: var(--border); }
 .landing-stop::after { content: ""; position: absolute; top: .55rem; left: -8px; width: 12px; height: 12px; background: var(--sec, var(--text)); border: 3px solid var(--page); border-radius: 50%; box-sizing: content-box; }

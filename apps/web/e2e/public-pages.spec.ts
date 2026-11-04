@@ -94,7 +94,9 @@ async function open(browser: Browser, baseURL: string | undefined, viewport: { w
 }
 
 // Runs in the browser: every measurement the shell test compares or asserts.
-function inspectShell(page: Page) {
+async function inspectShell(page: Page) {
+  // Buttons fade colours over 180ms when the toggle hydrates; sampling contrast mid-fade reads about 2.8:1.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
   return page.evaluate(() => {
     const parse = (value: string) => {
       const nums = value.match(/-?\d*\.?\d+(?:e-?\d+)?/g)?.map(Number) ?? [];
@@ -243,15 +245,17 @@ test("phone layout", async ({ browser, baseURL }) => {
     // The label is clipped to a 1px box at phone width, which Playwright still counts as visible.
     const labelWidth = await phone.page.locator(".public-theme-label", { hasText: "Light" }).evaluate((el) => el.getBoundingClientRect().width);
     expect(labelWidth).toBeLessThanOrEqual(2);
-    for (const href of ["/sign-up", "/sign-in"]) {
-      await expect(phone.page.locator(`main a[href="${href}"]`)).toHaveCount(1);
+    // Sign-up is also linked from the card beside the data strip; sign-in only from the hero.
+    for (const [href, total] of [["/sign-up", 2], ["/sign-in", 1]] as const) {
+      await expect(phone.page.locator(`main a[href="${href}"]`)).toHaveCount(total);
       await expect(phone.page.locator(`main .landing-hero-row a[href="${href}"]`)).toHaveCount(1);
       const box = await phone.page.locator(`main .landing-hero-row a[href="${href}"]`).boundingBox();
       expect(box, href).not.toBeNull();
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
     }
-    await expect(phone.page.locator("main > :last-child a")).toHaveCount(0);
+    await expect(phone.page.locator("main > :last-child a")).toHaveCount(1);
+    await expect(phone.page.locator("main > :last-child .landing-cta a")).toHaveAttribute("href", "/sign-up");
     await expect(phone.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
     for (const el of await phone.page.locator(".landing-stop-text").all()) await expect(el).toHaveCSS("position", "static");
   } finally {
@@ -303,12 +307,13 @@ test("stops keep their text sticky while in view", async ({ browser, baseURL }) 
         window.scrollBy(0, 320);
         const pinned = rect(text).top;
         window.scrollBy(0, rect(stop).bottom - 100);
-        return { ...heights, entering, pinned, textBottom: rect(text).bottom };
+        // The last stop cannot scroll to y=100 (too little page below it), so compare with its real bottom.
+        return { ...heights, entering, pinned, textBottom: rect(text).bottom, stopBottom: rect(stop).bottom };
       }, i);
       expect(r.stop, `stop ${i}`).toBeGreaterThanOrEqual(r.text + 160);
       expect(r.entering, `stop ${i}`).toBeGreaterThan(24);
       expect(Math.abs(r.pinned - 24), `stop ${i}`).toBeLessThanOrEqual(1);
-      expect(r.textBottom, `stop ${i}`).toBeLessThanOrEqual(101);
+      expect(r.textBottom, `stop ${i}`).toBeLessThanOrEqual(r.stopBottom + 1);
     }
   } finally {
     await context.close();

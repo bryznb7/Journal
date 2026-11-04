@@ -156,7 +156,7 @@ Layout:
   - `.daybook-auth-form a` gets `display: inline-flex; min-height: 44px; align-items: center`, so every form link reaches 44px with CSS only. The two sentence links ("Create an account", "Sign in") become unbreakable 44px boxes inside their one-line sentences. That is accepted: both sentences are short enough to stay on one line in the card at 360px, and a larger target is better on touch.
   - The form `h2`s stay as they are. The resulting pairs ("Confirm your email." over "Verify email", "Find your way back." over "Reset password") are accepted: the h1 frames the page and the h2 names the card's task.
 - **Landing stops:**
-  - At 760px and up, each `.landing-stop` is `grid-template-columns: minmax(0,22rem) minmax(0,1fr)` with `min-height: 30rem`. `.landing-stop-text` is `position: sticky; top: 1.5rem; align-self: start`. The min-height guarantees at least 160px of sticky travel at 1280 (AC-15).
+  - At 760px and up, each `.landing-stop` is `grid-template-columns: minmax(0,22rem) minmax(0,1fr)` with `min-height: 32rem`. `.landing-stop-text` is `position: sticky; top: 1.5rem; align-self: start`. The min-height guarantees at least 160px of sticky travel at 1280 (AC-15): the tallest text is about 255px and the stop keeps about 90px of bottom padding outside the sticky range, so 512 − 90 − 255 = 167px.
   - The spine is drawn as a 2px `var(--border)` line, with a 12px dot in `var(--sec)` drawn as a pseudo-element. That dot is the only use of section colour outside the tags.
   - Below 760px a stop is one column with `position: static` and no min-height.
   - No ancestor of the spine sets `overflow`, and every grid child has `min-width: 0`.
@@ -233,7 +233,7 @@ The e2e tests live in `apps/web/e2e/public-pages.spec.ts`. The file sets `test.u
   - `stop.height >= text.height + 160`, where `text` is its `.landing-stop-text`.
   - Scroll so the stop's top is at y=200 (`scrollBy(0, stopTop - 200)`); the text top is greater than 24.
   - `scrollBy(0, 320)` (stop top now at −120); the text top is 24 ± 1.
-  - Scroll so the stop's bottom is at y=100; the text bottom is at most 101 (the sticky text has left with its stop).
+  - Scroll toward the stop's bottom (the last stop cannot reach y=100, because too little page is below it); the text bottom is at most the stop's bottom + 1 (the sticky text has left with its stop).
   - At 360 every `.landing-stop-text` has computed `position: static`.
 - AC-16 (e2e):
   - Signed out, `page.goto("/#/journal/2026-09-07")` ends on `/sign-in?` with a `redirect_url` containing `/journal/2026-09-07`.

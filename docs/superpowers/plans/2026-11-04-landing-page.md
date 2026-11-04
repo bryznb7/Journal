@@ -242,7 +242,7 @@
   6. Inside `section.landing-data`, a `div.landing-cta` card beside the data copy (no separate section): `h3` "Start your Daybook.", the primary Create account anchor, and `p` "We’ll email you a link to confirm your address.", all left-aligned.
 - [x] **Append the `.landing-*` CSS** from `prototype.css:74-110`, renamed from `pl-c-*`, with these changes:
   - **Stops:**
-    - `.landing-stop { position: relative; min-height: 30rem; padding: 0 0 clamp(3rem,7vw,6rem) clamp(1.5rem,3vw,2.5rem); display: grid; grid-template-columns: minmax(0,22rem) minmax(0,1fr); gap: … }`
+    - `.landing-stop { position: relative; min-height: 32rem; padding: 0 0 clamp(3rem,7vw,6rem) clamp(1.5rem,3vw,2.5rem); display: grid; grid-template-columns: minmax(0,22rem) minmax(0,1fr); gap: … }`
     - `.landing-stop > * { min-width: 0; }`
     - The `::before` spine is 2px wide in `var(--border)`. The `::after` dot is 12px in `var(--sec, var(--text))`.
     - `.landing-stop-text { position: sticky; top: 1.5rem; align-self: start; }`
@@ -383,7 +383,7 @@
     - `stop.height >= text.height + 160`;
     - `scrollBy(0, stopTop - 200)`: the text top is greater than 24;
     - `scrollBy(0, 320)`: the text top is within 24 ± 1;
-    - scroll until the stop's bottom is at y = 100: the text bottom is at most 101.
+    - scroll toward the stop's bottom (the last stop cannot reach y = 100, because too little page is below it): the text bottom is at most the stop's bottom + 1.
 
     At 360, every `.landing-stop-text` is computed `position: static`.
 - [ ] **Run them** with the same command as Task 7. Fix any CSS gap in `globals.css`, for example the 44px boxes, contrast, or nav fit at 360. Then re-run `npm --prefix apps/web test`.
