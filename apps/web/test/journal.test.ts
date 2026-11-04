@@ -3,6 +3,7 @@ import test from "node:test";
 import { calendarMonthDays, dailyPrompt, isValidDate } from "../lib/dates";
 import { applyJournalOnboardingStatus, journalContentAfterGet } from "../features/journal/journal-page";
 import { createAutosaver } from "../lib/autosave";
+import { readFileSync } from "node:fs";
 
 test("calendar rejects impossible months", () => {
   for (const month of ["2026-00", "2026-13", "2026-9", "2026-09-01", "garbage"]) {
@@ -26,6 +27,11 @@ test("date validation requires an exact real YYYY-MM-DD day", () => {
 
 test("daily prompt follows the legacy date rotation", () => {
   assert.equal(dailyPrompt("2026-09-07"), "What are you carrying with you today?");
+  assert.equal(dailyPrompt("2026-09-07", 0), "What are you carrying with you today?");
+  const shuffled = Array.from({ length: 13 }, (_, i) => dailyPrompt("2026-09-07", i + 1));
+  assert.equal(new Set(shuffled).size, 13);
+  assert.ok(!shuffled.includes(dailyPrompt("2026-09-07", 0)));
+  assert.equal(dailyPrompt("2026-09-07", 14), dailyPrompt("2026-09-07", 0));
 });
 
 test("a stale entry GET cannot replace text after an overlapping PUT succeeds", () => {
@@ -72,4 +78,11 @@ test("current journal status shows an empty journal and hides one with entries",
   assert.equal(visible, true);
   await apply(true);
   assert.equal(visible, false);
+});
+
+test("both prompt pages offer a different prompt and the journal keeps its draft key and today gate", () => {
+  const read = (name: string) => readFileSync(new URL(`../features/${name}`, import.meta.url), "utf8");
+  assert.ok(read("dashboard/dashboard-page.tsx").includes("Different prompt"));
+  const journal = read("journal/journal-page.tsx");
+  for (const s of ["Different prompt", "`daybook:${userId}:journal:${date}`", "isToday &&"]) assert.ok(journal.includes(s), s);
 });

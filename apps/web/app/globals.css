@@ -380,6 +380,8 @@ button:disabled:hover { box-shadow: none; }
 .paper { padding: 2.2rem 2.6rem 1.1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: 0 30px 70px -40px var(--shadow-lg); }
 .prompt { margin: 0 0 1.6rem; padding: .9rem 1.1rem; display: grid; gap: .15rem; background: var(--surface-subtle); border-left: 3px solid var(--sec); border-radius: 4px var(--radius-sm) var(--radius-sm) 4px; font: italic 1.12rem/1.5 var(--reading); }
 .prompt span { color: var(--text-muted); font: 600 .78rem var(--ui); }
+.prompt p { margin: 0; }
+.prompt .ghost { justify-self: start; margin-top: .3rem; font-family: var(--ui); font-style: normal; }
 .paper textarea { width: 100%; min-height: 56vh; padding: 0; display: block; color: var(--text); background: transparent; border: 0; font: 1.18rem/1.9 var(--reading); resize: vertical; }
 .paper textarea:focus-visible { outline: none; }
 .paper textarea::placeholder { color: var(--text-muted); opacity: .7; }
