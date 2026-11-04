@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
 import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, type ThoughtDraft } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
@@ -27,7 +28,8 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
   const save = useMemo(() => createThoughtSave(api, id, (thoughtId) => { createdId.current = thoughtId; }, draftKey), [api, draftKey, id]);
   const saver = useAutosave(draftKey, save, (status) => {
     setSaveStatus(status);
-    setStatus(status, status === "Save failed" ? "error" : status === "Saved securely" ? "success" : "default");
+    // Only a failure pops the toast; saving and saved show inline in the footer.
+    setStatus(status === "Save failed" ? status : "", status === "Save failed" ? "error" : "default");
     if (status === "Saved securely" && createdId.current !== null) {
       const thoughtId = createdId.current;
       createdId.current = null;
@@ -94,6 +96,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       <label htmlFor="thought-content">Thought</label>
       <textarea id="thought-content" rows={16} disabled={!ready} value={ready ? value.content : ""} onChange={(event) => change({ ...value, content: event.target.value })} />
       <div className="editor-footer">
+        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : ""}</span>
         {saveStatus === "Save failed" && corruptDraft === null && <button type="button" disabled={!ready} onClick={() => { void saver?.flush(); }}>Retry save</button>}
         {id !== null && <button type="button" className="danger" disabled={!ready} onClick={() => setDeleting(true)}>Delete thought</button>}
       </div>

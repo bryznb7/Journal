@@ -71,7 +71,8 @@ export function JournalPage({ date }: { date: string }) {
     },
     (status) => {
       setSaveStatus(status);
-      setStatus(status, status === "Save failed" ? "error" : status === "Saved securely" ? "success" : "default");
+      // Only a failure pops the toast; saving and saved show inline in the footer.
+      setStatus(status === "Save failed" ? status : "", status === "Save failed" ? "error" : "default");
     }
   );
 
@@ -217,7 +218,7 @@ export function JournalPage({ date }: { date: string }) {
       <footer className="paper-foot">
         <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
         {wordCount > 0 && <span>{Math.max(1, Math.round(wordCount / 200))} min read</span>}
-        <span className="saved">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : ""}</span>
+        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : ""}</span>
         {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
       </footer>
     </article>
