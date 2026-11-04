@@ -290,3 +290,12 @@ Commands, from the repository root:
   - The public toggle writes only `localStorage["daybook:theme"] = {appearanceMode}` through `savePublicTheme` in `lib/theme.ts`, and the signed-in shell overwrites that key from the account setting at sign-in.
 - **:25:** new accounts must verify by email before they can sign in, so `/` must not be publicised until the five `SMTP_*` values and a non-localhost `DAYBOOK_ORIGIN` are set.
 - **Verification section:** add `apps/web/e2e/public-pages.spec.ts` as the signed-out check for `/` and the auth pages.
+
+## Prototype record (2026-11-04)
+
+Two throwaway prototypes settled the design. Both are frozen as annotated tags, outside the branch list, and none of their code is in `main`.
+
+- Tag `archive/prototype-landing-page` (commit `f20c54c`): three landing layouts A, B and C at `/prototype/landing?variant=`, and the final public-page set at `/prototype/final`. Variant C ("sticky narrative") won and was rebuilt in `apps/web/features/landing/`.
+- Tag `archive/prototype-landing-cta` (commit `f2cff8f`): three structures for the closing call-to-action at `/?variant=A|B|C`. Variant B won over a separate closing band (A) and an empty-journal-page card (C): the "Start your Daybook." card sits beside the data strip, so the page still ends without a second row of sign-in and sign-up buttons.
+
+To run one, recreate a branch from its tag, for example `git switch -c prototype/landing-cta archive/prototype-landing-cta && npm --prefix apps/web run dev`. Expect small fixes if `main` has moved on.
