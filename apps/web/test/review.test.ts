@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { goalsCompletedIn, goalsDue, weekSummary } from "../lib/review";
+import { goalsCompletedIn, goalsDue, weekdayName, weekSummary } from "../lib/review";
 import type { WishlistItem } from "../lib/types";
 
 test("weekSummary covers the last seven days oldest first", () => {
@@ -45,4 +45,10 @@ test("goalsCompletedIn counts only local-year completions", () => {
   const at = (y: number, m: number, d: number) => ({ completedAt: new Date(y, m, d).toISOString() }) as WishlistItem;
   const items = [at(2025, 11, 31), at(2026, 0, 1), at(2025, 0, 1), { completedAt: null } as WishlistItem];
   assert.equal(goalsCompletedIn(items, 2025), 2);
+});
+
+test("weekdayName follows Go time.Weekday, Sunday first", () => {
+  assert.equal(weekdayName(0), "Sunday");
+  assert.equal(weekdayName(1), "Monday");
+  assert.equal(weekdayName(6), "Saturday");
 });

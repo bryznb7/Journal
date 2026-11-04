@@ -21,3 +21,6 @@ export function goalsDue(items: WishlistItem[], today: string): { item: Wishlist
 export function goalsCompletedIn(items: WishlistItem[], year: number) {
   return items.filter((item) => item.completedAt && new Date(item.completedAt).getFullYear() === year).length;
 }
+
+// The API sends Go's time.Weekday: 0 is Sunday.
+export const weekdayName = (n: number) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][n];

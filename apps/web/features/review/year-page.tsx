@@ -4,11 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
-import { goalsCompletedIn } from "../../lib/review";
+import { goalsCompletedIn, weekdayName } from "../../lib/review";
 import type { WishlistItem, YearReview } from "../../lib/types";
 
-// Matches Go's time.Weekday order used by the API: 0 is Monday.
-const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 
 export function YearPage({ year }: { year: number }) {
@@ -51,7 +49,7 @@ export function YearPage({ year }: { year: number }) {
           <div><span className="label">Days written</span><strong>{review.daysWritten}</strong></div>
           <div><span className="label">Total words</span><strong>{review.totalWords.toLocaleString()}</strong></div>
           {review.longestEntry && <div><span className="label">Longest entry</span><strong>{review.longestEntry.words.toLocaleString()}<small> words</small></strong><Link className="note" href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link></div>}
-          {review.busiestWeekday && <div><span className="label">Busiest weekday</span><strong>{weekdays[review.busiestWeekday.weekday]}</strong><span className="note">{review.busiestWeekday.days} days</span></div>}
+          {review.busiestWeekday && <div><span className="label">Busiest weekday</span><strong>{weekdayName(review.busiestWeekday.weekday)}</strong><span className="note">{review.busiestWeekday.days} days</span></div>}
           {review.longestStreak && <div><span className="label">Longest streak</span><strong>{review.longestStreak.count}<small> days</small></strong><span className="note">{dayLabel(review.longestStreak.startsOn)} to {dayLabel(review.longestStreak.endsOn)}</span></div>}
           <div><span className="label">Goals completed</span><strong>{goalsCompletedIn(data.goals, year)}</strong></div>
         </section>
