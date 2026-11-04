@@ -9,6 +9,7 @@ import { PageHeading } from "../../components/page-heading";
 import { addDays, lastDays, wordsByDate } from "../../lib/activity";
 import { dailyPrompt, lifeWeeks, localDateString } from "../../lib/dates";
 import { memoryDayLabel, memoryHref, memoryRequestPath } from "../../lib/memories";
+import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
 import { thoughtLabel } from "../../lib/search";
 import type { Dashboard, MemoryItem, MemoryPage, WishlistItem } from "../../lib/types";
 
@@ -25,13 +26,14 @@ function CardTitle({ section, children }: { section?: Section; children: ReactNo
 }
 
 export function DashboardPage() {
-  const { api, account } = useDaybook();
+  const { api, account, userId } = useDaybook();
   const [today, setToday] = useState<string | null>(null);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [memory, setMemory] = useState<Extract<MemoryItem, { kind: "journal" }> | null>(null);
   const [goals, setGoals] = useState<WishlistItem[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [offset, setOffset] = useState(0);
 
   useEffect(() => {
     const current = localDateString();
@@ -54,6 +56,10 @@ export function DashboardPage() {
       .catch(() => {});
     return () => controller.abort();
   }, [api, attempt]);
+
+  useEffect(() => {
+    if (today) try { setOffset(readPromptOffset(localStorage, userId, today)); } catch {}
+  }, [userId, today]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const name = account.name.split(/\s+/)[0] || "there";
@@ -84,10 +90,11 @@ export function DashboardPage() {
       <section className="hero">
         <div className="hero-copy">
           <p className="sub">{greeting()}, {name}. It&rsquo;s {longDate(today, { weekday: "long", month: "long", day: "numeric" })}.</p>
-          <p className="hero-prompt">{dailyPrompt(today)}</p>
+          <p className="hero-prompt" aria-live="polite">{dailyPrompt(today, offset)}</p>
           <div className="hero-actions">
             <Link className="button-link primary" href={`/journal/${today}`}>{startedToday ? "Keep writing" : "Start today's entry"}</Link>
             <Link className="button-link" href="/thoughts/new">Capture a thought</Link>
+            <button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, today, offset + 1); } catch {} }}>Different prompt</button>
           </div>
         </div>
         <div className="week" aria-label="This week">

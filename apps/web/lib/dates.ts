@@ -39,8 +39,8 @@ const dailyPrompts = [
   "What is one thing you do not want to forget?"
 ];
 
-export function dailyPrompt(date: string): string {
-  const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
+export function dailyPrompt(date: string, offset = 0): string {
+  const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000) + offset;
   return dailyPrompts[((day % dailyPrompts.length) + dailyPrompts.length) % dailyPrompts.length];
 }
 

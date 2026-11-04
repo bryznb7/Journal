@@ -119,6 +119,18 @@ test("journal draft recovery and thought create then update", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Second synthetic version");
 });
 
+test("prompt shuffle carries from dashboard to journal", async ({ page }) => {
+  await page.goto("/dashboard");
+  const prompt = page.locator(".hero-prompt");
+  const before = (await prompt.textContent()) ?? "";
+  const todayHref = await page.locator(".hero-actions a").first().getAttribute("href");
+  await page.getByRole("button", { name: "Different prompt" }).click();
+  await expect(prompt).not.toHaveText(before);
+  const shuffled = (await prompt.textContent()) ?? "";
+  await page.goto(todayHref!);
+  await expect(page.locator(".prompt p")).toHaveText(shuffled);
+});
+
 test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await page.goto("/wishlist?new=1");
   const dialog = page.getByRole("dialog", { name: "New wishlist item" });

@@ -6,6 +6,7 @@ import { useDaybook } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
 import { calendarMonthDays, dailyPrompt, localDateString } from "../../lib/dates";
+import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
 import type { JournalEntry } from "../../lib/types";
 import { useAutosave } from "./use-autosave";
 
@@ -42,8 +43,12 @@ export function JournalPage({ date }: { date: string }) {
   const [attempt, setAttempt] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
+  const [offset, setOffset] = useState(0);
   const month = monthChoice.date === date ? monthChoice.month : date.slice(0, 7);
   const isToday = today === date;
+  useEffect(() => {
+    if (today) try { setOffset(readPromptOffset(localStorage, userId, today)); } catch {}
+  }, [userId, today]);
   const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
   const draftKey = `daybook:${userId}:journal:${date}`;
 
@@ -210,7 +215,7 @@ export function JournalPage({ date }: { date: string }) {
           <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
         </div>
       </section>}
-      {isToday && <p className="prompt"><span>Today&rsquo;s prompt</span>{dailyPrompt(date)}</p>}
+      {isToday && <div className="prompt"><span>Today&rsquo;s prompt</span><p aria-live="polite">{dailyPrompt(date, offset)}</p><button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, date, offset + 1); } catch {} }}>Different prompt</button></div>}
       {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
       {!ready && !error && <p role="status" className="note">Loading journal…</p>}
       <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
