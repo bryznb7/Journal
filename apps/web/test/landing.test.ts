@@ -104,6 +104,7 @@ const COPY = [
   "One year ago", "2 years ago",
   "Days written", "Words this month", "Current streak", "Active goals", "A year of pages", "Words per day",
   "Your data stays yours.", "Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.", "Delete your account with your current password, and everything you wrote goes with it.",
+  "Start your Daybook.", "We’ll email you a link to confirm your address.",
   "Your journal, thoughts, and plans are here when you are.",
 ];
 
@@ -131,9 +132,11 @@ test("public copy comes only from the Copy claims table", () => {
   for (const c of COPY) assert.ok(all.includes(c), `missing: ${c}`);
 });
 
-test("landing page has one set of auth links, in the hero, and no closing call to action", () => {
+test("landing page links to sign-in once and to sign-up twice: the hero and the card beside the data strip", () => {
   const src = readFileSync(new URL("../features/landing/landing-page.tsx", import.meta.url), "utf8");
-  for (const href of ["/sign-up", "/sign-in"]) assert.equal(src.split(`href="${href}"`).length - 1, 1, href);
+  const count = (href: string) => src.split(`href="${href}"`).length - 1;
+  assert.equal(count("/sign-in"), 1);
+  assert.equal(count("/sign-up"), 2);
   assert.ok(!src.includes("landing-final"));
 });
 

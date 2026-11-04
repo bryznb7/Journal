@@ -36,9 +36,16 @@ export function LandingPage() {
         ))}
       </div>
       <section className="landing-data">
-        <h2>Your data stays yours.</h2>
-        <p>Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.</p>
-        <p>Delete your account with your current password, and everything you wrote goes with it.</p>
+        <div className="landing-data-text">
+          <h2>Your data stays yours.</h2>
+          <p>Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.</p>
+          <p>Delete your account with your current password, and everything you wrote goes with it.</p>
+        </div>
+        <div className="landing-cta">
+          <h3>Start your Daybook.</h3>
+          <a className="button-link primary" href="/sign-up">Create account</a>
+          <p>We’ll email you a link to confirm your address.</p>
+        </div>
       </section>
     </PublicShell>
   );

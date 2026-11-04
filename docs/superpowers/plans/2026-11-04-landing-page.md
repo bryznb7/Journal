@@ -239,7 +239,7 @@
 
      Keep the stop data in a local `STOPS` array: `{ key, label, verb, title, body, Mockup }`.
   5. `section.landing-data`: `h2` "Your data stays yours." and the two `p`s.
-  6. `section.landing-final`: `h2` "Start your Daybook.", the primary Create account anchor, and `p` "We’ll email you a link to confirm your address.", all left-aligned.
+  6. Inside `section.landing-data`, a `div.landing-cta` card beside the data copy (no separate section): `h3` "Start your Daybook.", the primary Create account anchor, and `p` "We’ll email you a link to confirm your address.", all left-aligned.
 - [x] **Append the `.landing-*` CSS** from `prototype.css:74-110`, renamed from `pl-c-*`, with these changes:
   - **Stops:**
     - `.landing-stop { position: relative; min-height: 30rem; padding: 0 0 clamp(3rem,7vw,6rem) clamp(1.5rem,3vw,2.5rem); display: grid; grid-template-columns: minmax(0,22rem) minmax(0,1fr); gap: … }`

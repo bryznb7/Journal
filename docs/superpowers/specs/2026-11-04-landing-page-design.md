@@ -145,7 +145,7 @@ Landing order:
    - a `.landing-stop-text` holding the section tag (`span.mark` icon plus its text label), `h2.landing-verb`, the title `p` and the body `p`;
    - then the mockup.
 5. The data strip (`h2` and two `p`).
-6. The final CTA: `h2` "Start your Daybook.", Create account, and the confirmation-email line, all left-aligned.
+6. The final CTA is a card beside the data strip, not a separate section (prototype variant B): `h3` "Start your Daybook.", Create account, and the confirmation-email line, all left-aligned. It stacks under the data copy on a phone.
 7. The shell footer (wordmark, tagline and copyright; no links).
 
 Layout:
