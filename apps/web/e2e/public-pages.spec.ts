@@ -1,0 +1,321 @@
+import { expect, request, test, type Browser, type Page } from "@playwright/test";
+
+// The config's default state is signed in; every check here starts signed out.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+const HERO = "Write a better tomorrow.";
+const AUTH_PAGES = [
+  ["/sign-in", HERO],
+  ["/sign-up", "Start your Daybook."],
+  ["/forgot-password", "Find your way back."],
+  ["/reset-password", "Start again securely."],
+  ["/verify-email", "Confirm your email."]
+] as const;
+
+async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
+  const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
+  try {
+    const response = await api.get("/", { maxRedirects: 0 });
+    return { status: response.status(), body: await response.text(), cacheControl: response.headers()["cache-control"] ?? "" };
+  } finally {
+    await api.dispose();
+  }
+}
+
+test("GET / depends on the session cookie and is never cached", async ({ baseURL }) => {
+  const signedOut = await getRoot(baseURL);
+  expect(signedOut.status).toBe(200);
+  expect(signedOut.body).toContain(HERO);
+  expect(signedOut.body).not.toContain("Opening Daybook");
+  expect(signedOut.cacheControl).toContain("no-store");
+
+  const hinted = await getRoot(baseURL, { cookie: "daybook_session=x" });
+  expect(hinted.status).toBe(200);
+  expect(hinted.body).toContain("Opening Daybook");
+  expect(hinted.body).not.toContain(HERO);
+  expect(hinted.cacheControl).toContain("no-store");
+});
+
+test("legacy hash without a session goes to sign-in with the deep link", async ({ page }) => {
+  await page.goto("/#/journal/2026-09-07");
+  await page.waitForURL(/\/sign-in\?/);
+  expect(new URL(page.url()).searchParams.get("redirect_url")).toContain("/journal/2026-09-07");
+});
+
+test("signed-in visitors keep legacy deep links and reach the dashboard", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+  try {
+    const page = await context.newPage();
+    await page.goto("/#/journal/2026-09-07");
+    await page.waitForURL((url) => url.pathname === "/journal/2026-09-07");
+    await page.goto("/");
+    await page.waitForURL((url) => url.pathname === "/dashboard");
+  } finally {
+    await context.close();
+  }
+});
+
+test("stale cookie on / lands on sign-in without a loop", async ({ context, page, baseURL }) => {
+  await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  await page.goto("/");
+  await page.waitForURL(/\/sign-in\?/);
+  expect(new URL(page.url()).searchParams.get("redirect_url")).toContain("/dashboard");
+  await page.waitForLoadState("networkidle");
+  expect(new URL(page.url()).pathname).toBe("/sign-in");
+  await expect(page.getByRole("heading", { level: 1, name: HERO })).toBeVisible();
+});
+
+test("stale cookie never redirects an auth page", async ({ context, page, baseURL }) => {
+  await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  for (const [route, h1] of AUTH_PAGES) {
+    await page.goto(route);
+    await page.waitForLoadState("networkidle");
+    expect(new URL(page.url()).pathname).toBe(route);
+    await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible();
+  }
+});
+
+const PAGES = [
+  ["/", "Daybook", HERO],
+  ["/sign-in", "Sign in – Daybook", HERO],
+  ["/sign-up", "Create account – Daybook", "Start your Daybook."],
+  ["/forgot-password", "Reset password – Daybook", "Find your way back."],
+  ["/reset-password", "Choose a new password – Daybook", "Start again securely."],
+  ["/verify-email", "Confirm your email – Daybook", "Confirm your email."]
+] as const;
+type Mode = "light" | "dark";
+const DESKTOP = { width: 1280, height: 900 };
+const PHONE = { width: 360, height: 740 };
+
+async function open(browser: Browser, baseURL: string | undefined, viewport: { width: number; height: number }, mode?: Mode, colorScheme?: "dark") {
+  const context = await browser.newContext({ baseURL, viewport, colorScheme, storageState: { cookies: [], origins: [] } });
+  if (mode) await context.addInitScript((m) => localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: m })), mode);
+  return { context, page: await context.newPage() };
+}
+
+// Runs in the browser: every measurement the shell test compares or asserts.
+async function inspectShell(page: Page) {
+  // Buttons fade colours over 180ms when the toggle hydrates; sampling contrast mid-fade reads about 2.8:1.
+  await page.waitForFunction(() => document.getAnimations().length === 0);
+  return page.evaluate(() => {
+    const parse = (value: string) => {
+      const nums = value.match(/-?\d*\.?\d+(?:e-?\d+)?/g)?.map(Number) ?? [];
+      if (value.startsWith("color(srgb")) return { rgb: nums.slice(0, 3).map((n) => n * 255), a: nums[3] ?? 1 };
+      if (value.startsWith("rgb")) return { rgb: nums.slice(0, 3), a: nums[3] ?? 1 };
+      throw new Error(`unsupported colour ${value}`);
+    };
+    const lum = ([r, g, b]: number[]) => {
+      const [x, y, z] = [r, g, b].map((c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+    };
+    const contrast = (el: Element) => {
+      let bg = [255, 255, 255];
+      for (let n: Element | null = el; n; n = n.parentElement) {
+        const c = parse(getComputedStyle(n).backgroundColor);
+        if (c.a > 0) { bg = c.rgb; break; }
+      }
+      const [hi, lo] = [lum(parse(getComputedStyle(el).color).rgb), lum(bg)].sort((a, b) => b - a);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const box = (el: Element) => el.getBoundingClientRect();
+    const visible = (el: Element) => { const r = box(el); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden"; };
+    const q = (s: string) => document.querySelector(s)!;
+    const all = (s: string) => [...document.querySelectorAll(s)];
+    const radios = all("[role=radio]");
+    const checked = radios.filter((r) => r.getAttribute("aria-checked") === "true");
+    const small = all("a, button, input, [role=radio]").filter(visible)
+      .filter((el) => box(el).height < 43.5 || (el.getAttribute("role") === "radio" && box(el).width < 43.5))
+      .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`);
+    // The visually hidden labels at phone width are 1px boxes, so only count labels with a real box.
+    const textEls = [q("h1"), q(".public-lede"), ...all("header nav a").filter(visible), q("footer p"), ...all(".public-theme-label").filter((el) => box(el).width > 2)];
+    const h1 = getComputedStyle(q("h1")), main = getComputedStyle(q("main"));
+    return {
+      title: document.title,
+      theme: document.documentElement.dataset.theme,
+      h1Count: all("h1").length,
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      brand: !!q("header a[href='/']"),
+      toggle: !!q("header [role=radiogroup][aria-label=Appearance]"),
+      footerText: (q("footer") as HTMLElement).innerText,
+      footerInteractive: all("footer a, footer button, footer [role=radio]").length,
+      small,
+      hiddenFocusable: all("[aria-hidden='true'] :is(a,button,input,select,textarea,[tabindex])").length,
+      radioCount: radios.length,
+      checkedCount: checked.length,
+      checkedName: checked[0]?.textContent?.trim(),
+      tabbable: radios.filter((r) => r.getAttribute("tabindex") === "0").map((r) => r.getAttribute("aria-checked")),
+      lowContrast: textEls.map((el) => [el.textContent?.trim().slice(0, 24), contrast(el)] as const).filter(([, c]) => c < 4.5),
+      same: {
+        h1: [h1.fontFamily, h1.fontSize, h1.lineHeight],
+        header: box(q("header")).height,
+        brandLeft: box(q("header a.brand")).left,
+        main: [main.maxWidth, main.paddingLeft],
+        footer: (q("footer") as HTMLElement).innerText
+      }
+    };
+  });
+}
+
+for (const viewport of [DESKTOP, PHONE]) {
+  for (const mode of ["light", "dark"] as const) {
+    test(`public pages share one shell at ${viewport.width}px in ${mode}`, async ({ browser, baseURL }) => {
+      const { context, page } = await open(browser, baseURL, viewport, mode);
+      try {
+        const shared: unknown[] = [];
+        for (const [route, title, h1] of PAGES) {
+          await page.goto(route);
+          await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible();
+          await expect(page.locator("[role=radio][aria-checked=true]")).toHaveText(mode === "light" ? "Light" : "Dark");
+          const r = await inspectShell(page);
+          const at = `${route} ${viewport.width} ${mode}`;
+          expect(r.theme, at).toBe(mode);
+          expect(r.title, at).toBe(title);
+          expect(r.h1Count, at).toBe(1);
+          expect(r.overflow, at).toBeLessThanOrEqual(0);
+          expect(r.brand && r.toggle, at).toBe(true);
+          expect(r.footerText, at).toContain("A private daily journal.");
+          expect(r.footerText, at).toContain("©");
+          expect(r.footerInteractive, at).toBe(0);
+          expect(r.small, at).toEqual([]);
+          expect(r.hiddenFocusable, at).toBe(0);
+          expect(r.radioCount, at).toBe(3);
+          expect(r.checkedCount, at).toBe(1);
+          expect(r.checkedName, at).toBe(mode === "light" ? "Light" : "Dark");
+          expect(r.tabbable, at).toEqual(["true"]);
+          expect(r.lowContrast, at).toEqual([]);
+          shared.push(r.same);
+        }
+        for (const same of shared) expect(same).toEqual(shared[0]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+}
+
+test("unseeded visitors get Auto and the system colour scheme", async ({ browser, baseURL }) => {
+  const bodyBg = async (mode?: Mode, colorScheme?: "dark") => {
+    const { context, page } = await open(browser, baseURL, DESKTOP, mode, colorScheme);
+    try {
+      await page.goto("/sign-in");
+      await expect(page.getByRole("radio", { name: mode === "dark" ? "Dark" : "Auto" })).toHaveAttribute("aria-checked", "true");
+      return await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    } finally {
+      await context.close();
+    }
+  };
+  const seeded = await bodyBg("dark");
+  expect(await bodyBg(undefined, "dark")).toBe(seeded);
+});
+
+test("toggle is local, persistent and keyboard-operable", async ({ browser, baseURL }) => {
+  const { context, page } = await open(browser, baseURL, DESKTOP);
+  try {
+    const urls: string[] = [];
+    page.on("request", (request) => urls.push(request.url()));
+    await page.goto("/sign-in");
+    const radio = (name: string) => page.getByRole("radio", { name });
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+    await radio("Dark").click();
+    expect(await theme()).toBe("dark");
+    await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => localStorage.getItem("daybook:theme"))).toBe('{"appearanceMode":"dark"}');
+    expect(urls.filter((u) => u.includes("/api/"))).toEqual([]);
+    await page.reload();
+    expect(await theme()).toBe("dark");
+    await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
+    await radio("Dark").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(radio("Auto")).toBeFocused();
+    await expect(radio("Auto")).toHaveAttribute("aria-checked", "true");
+    expect(await theme()).toBe("system");
+    await page.keyboard.press("ArrowRight");
+    await expect(radio("Light")).toBeFocused();
+    expect(await theme()).toBe("light");
+  } finally {
+    await context.close();
+  }
+});
+
+test("phone layout", async ({ browser, baseURL }) => {
+  const phone = await open(browser, baseURL, PHONE);
+  try {
+    await phone.page.goto("/");
+    await expect(phone.page.locator(".public-nav-links")).toBeHidden();
+    // The label is clipped to a 1px box at phone width, which Playwright still counts as visible.
+    const labelWidth = await phone.page.locator(".public-theme-label", { hasText: "Light" }).evaluate((el) => el.getBoundingClientRect().width);
+    expect(labelWidth).toBeLessThanOrEqual(2);
+    // Sign-up is also linked from the card beside the data strip; sign-in only from the hero.
+    for (const [href, total] of [["/sign-up", 2], ["/sign-in", 1]] as const) {
+      await expect(phone.page.locator(`main a[href="${href}"]`)).toHaveCount(total);
+      await expect(phone.page.locator(`main .landing-hero-row a[href="${href}"]`)).toHaveCount(1);
+      const box = await phone.page.locator(`main .landing-hero-row a[href="${href}"]`).boundingBox();
+      expect(box, href).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
+    }
+    await expect(phone.page.locator("main > :last-child a")).toHaveCount(1);
+    await expect(phone.page.locator("main > :last-child .landing-cta a")).toHaveAttribute("href", "/sign-up");
+    await expect(phone.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
+    for (const el of await phone.page.locator(".landing-stop-text").all()) await expect(el).toHaveCSS("position", "static");
+  } finally {
+    await phone.context.close();
+  }
+  const narrow = await open(browser, baseURL, { width: 390, height: 844 });
+  try {
+    await narrow.page.goto("/");
+    await expect(narrow.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
+  } finally {
+    await narrow.context.close();
+  }
+  for (const mode of ["light", "dark"] as const) {
+    const { context, page } = await open(browser, baseURL, DESKTOP, mode);
+    try {
+      await page.goto("/");
+      await expect(page.locator(".public-nav-links")).toBeVisible();
+      await expect(page.locator(".public-theme-label", { hasText: "Light" })).toBeVisible();
+      await expect(page.locator(".landing-mock .heat-months").first()).toBeVisible();
+      const offenders = await page.evaluate(() => {
+        const probe = document.createElement("i");
+        document.body.append(probe);
+        const sections = ["journal", "memories", "thoughts", "wishlist"].map((n) => { probe.style.color = `var(--c-${n})`; return getComputedStyle(probe).color; });
+        probe.remove();
+        return [...document.querySelectorAll("main *")]
+          .filter((el) => !el.closest(".landing-mock") && sections.includes(getComputedStyle(el).backgroundColor))
+          .map((el) => el.className || el.tagName);
+      });
+      expect(offenders, mode).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+test("stops keep their text sticky while in view", async ({ browser, baseURL }) => {
+  const { context, page } = await open(browser, baseURL, DESKTOP);
+  try {
+    await page.goto("/");
+    const count = await page.locator(".landing-stop").count();
+    expect(count).toBeGreaterThan(0);
+    for (let i = 0; i < count; i++) {
+      const r = await page.evaluate((i) => {
+        const stop = document.querySelectorAll(".landing-stop")[i], text = stop.querySelector(".landing-stop-text")!;
+        const rect = (el: Element) => el.getBoundingClientRect();
+        const heights = { stop: rect(stop).height, text: rect(text).height };
+        window.scrollBy(0, rect(stop).top - 200);
+        const entering = rect(text).top;
+        window.scrollBy(0, 320);
+        const pinned = rect(text).top;
+        window.scrollBy(0, rect(stop).bottom - 100);
+        // The last stop cannot scroll to y=100 (too little page below it), so compare with its real bottom.
+        return { ...heights, entering, pinned, textBottom: rect(text).bottom, stopBottom: rect(stop).bottom };
+      }, i);
+      expect(r.stop, `stop ${i}`).toBeGreaterThanOrEqual(r.text + 160);
+      expect(r.entering, `stop ${i}`).toBeGreaterThan(24);
+      expect(Math.abs(r.pinned - 24), `stop ${i}`).toBeLessThanOrEqual(1);
+      expect(r.textBottom, `stop ${i}`).toBeLessThanOrEqual(r.stopBottom + 1);
+    }
+  } finally {
+    await context.close();
+  }
+});
