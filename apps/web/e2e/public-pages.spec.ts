@@ -36,6 +36,13 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   expect(hinted.cacheControl).toContain("no-store");
 });
 
+test("the manifest and its icons are served without a session", async ({ request }) => {
+  const response = await request.get("/manifest.webmanifest", { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  const manifest = await response.json();
+  for (const icon of manifest.icons) expect((await request.get(icon.src, { maxRedirects: 0 })).status()).toBe(200);
+});
+
 test("legacy hash without a session goes to sign-in with the deep link", async ({ page }) => {
   await page.goto("/#/journal/2026-09-07");
   await page.waitForURL(/\/sign-in\?/);
