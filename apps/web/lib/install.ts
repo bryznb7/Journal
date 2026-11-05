@@ -6,6 +6,9 @@ export function isIosDevice(userAgent: string, maxTouchPoints: number): boolean 
   return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
 }
 
+// True when the page runs as an installed app: display-mode covers Chrome, Edge and Android, navigator.standalone covers iOS.
+export const isStandaloneApp = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+
 export function installMode(state: { prompt: boolean; ios: boolean; standalone: boolean }): InstallMode {
   if (state.standalone) return "none";
   if (state.prompt) return "prompt";
