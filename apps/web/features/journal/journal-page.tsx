@@ -5,9 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
-import { calendarMonthDays, dailyPrompt, localDateString } from "../../lib/dates";
+import { TagList } from "../../components/tag-list";
+import { parseTags } from "../../lib/tags";
+import Link from "next/link";
+import { calendarMonthDays, dailyPrompt, localDateString, localDayRange } from "../../lib/dates";
 import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
-import type { JournalEntry } from "../../lib/types";
+import { thoughtLabel } from "../../lib/search";
+import { typeChipClass } from "../../lib/thoughts";
+import type { JournalEntry, Thought, ThoughtType } from "../../lib/types";
 import { useAutosave } from "./use-autosave";
 
 export function journalContentAfterGet(loadedDate: string, date: string, content: string, entry: string, draft: string | null): string {
@@ -44,6 +49,9 @@ export function JournalPage({ date }: { date: string }) {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const [offset, setOffset] = useState(0);
+  const [dayThoughts, setDayThoughts] = useState<{ date: string; thoughts: Thought[]; types: ThoughtType[] } | null>(null);
+  const [thoughtsError, setThoughtsError] = useState("");
+  const [thoughtsAttempt, setThoughtsAttempt] = useState(0);
   const month = monthChoice.date === date ? monthChoice.month : date.slice(0, 7);
   const isToday = today === date;
   useEffect(() => {
@@ -101,6 +109,19 @@ export function JournalPage({ date }: { date: string }) {
     });
     return () => controller.abort();
   }, [api, attempt, date, saver, setStatus]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { from, to } = localDayRange(date);
+    setDayThoughts(null);
+    setThoughtsError("");
+    Promise.all([
+      api<Thought[]>(`/api/thoughts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal: controller.signal }),
+      api<ThoughtType[]>("/api/thought-types", { signal: controller.signal })
+    ]).then(([thoughts, types]) => { if (!controller.signal.aborted) setDayThoughts({ date, thoughts, types }); })
+      .catch((cause: Error) => { if (!controller.signal.aborted && cause.name !== "AbortError") setThoughtsError("Unable to load this day's thoughts."); });
+    return () => controller.abort();
+  }, [api, date, thoughtsAttempt]);
 
   useEffect(() => {
     if (!today || date !== today) { setShowOnboarding(false); return; }
@@ -226,6 +247,17 @@ export function JournalPage({ date }: { date: string }) {
         <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : ""}</span>
         {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
       </footer>
+      {ready && parseTags(content).length > 0 && <p className="tags-in"><span>Tags in this entry</span><TagList text={content} /></p>}
     </article>
+    {thoughtsError && <div role="alert" className="journal-load-error"><p>{thoughtsError}</p><button type="button" onClick={() => setThoughtsAttempt((value) => value + 1)}>Retry thoughts</button></div>}
+    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="card s-thoughts" aria-labelledby="day-thoughts-heading">
+      <h2 id="day-thoughts-heading">Thoughts from this day</h2>
+      <ul className="list">
+        {dayThoughts.thoughts.map((thought) => <li key={thought.id}>
+          <Link className="row-link" href={`/thoughts/${thought.id}`}><span className={`chip ${typeChipClass(dayThoughts.types, thought.typeId)}`}>{thought.typeName}</span><span className="ellipsis">{thoughtLabel(thought)}</span></Link>
+          <TagList text={`${thought.title ?? ""} ${thought.content}`} />
+        </li>)}
+      </ul>
+    </section>}
   </div>;
 }

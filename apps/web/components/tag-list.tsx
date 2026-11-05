@@ -1,0 +1,11 @@
+"use client";
+
+import { useDaybook } from "./app-shell";
+import { parseTags } from "../lib/tags";
+
+export function TagList({ text }: { text: string }) {
+  const { openSearch } = useDaybook();
+  const tags = parseTags(text);
+  if (!tags.length) return null;
+  return <span className="tag-list">{tags.map((tag) => <button key={tag} type="button" className="tag" aria-label={`Search for #${tag}`} onClick={() => openSearch(`#${tag}`)}><span className="chip">#{tag}</span></button>)}</span>;
+}

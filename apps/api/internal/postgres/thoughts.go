@@ -198,3 +198,19 @@ func isDuplicateThoughtType(err error) bool {
 	var databaseError *pgconn.PgError
 	return errors.As(err, &databaseError) && databaseError.Code == "23505" && databaseError.ConstraintName == "thought_types_user_ascii_name_unique"
 }
+
+func (s *Store) ListThoughtsCreatedBetween(ctx context.Context, userID int64, from, to time.Time) ([]thoughts.Thought, error) {
+	rows, err := gen.New(s.db).ListThoughtsCreatedBetween(ctx, gen.ListThoughtsCreatedBetweenParams{
+		UserID:      userID,
+		CreatedFrom: pgtype.Timestamptz{Time: from.UTC(), Valid: true},
+		CreatedTo:   pgtype.Timestamptz{Time: to.UTC(), Valid: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	values := make([]thoughts.Thought, len(rows))
+	for index, row := range rows {
+		values[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt)
+	}
+	return values, nil
+}

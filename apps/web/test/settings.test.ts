@@ -201,3 +201,11 @@ test("interrupted restore reload recovers on a later Settings mount only once", 
   assert.match(page, /loadingError && <div role="alert">[\s\S]*?load\(\)[\s\S]*?Retry settings/);
   assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\)/);
 });
+
+test("settings page keeps the JSON backup controls and labels Markdown export as not restorable", () => {
+  const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes('accept=".json,application/json"'));
+  assert.ok(page.includes('href="/api/backup"'));
+  assert.ok(page.includes("cannot be restored"));
+  assert.ok(!page.includes("unencrypted"));
+});

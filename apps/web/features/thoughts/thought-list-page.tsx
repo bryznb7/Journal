@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHead } from "../../components/page-head";
+import { TagList } from "../../components/tag-list";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
@@ -102,6 +103,7 @@ export function ThoughtListPage() {
         </div>
         <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
         <p className="thought-excerpt">{thought.content}</p>
+        <TagList text={`${thought.title ?? ""} ${thought.content}`} />
         <button type="button" className="danger thought-delete" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
       </li>)}
       {!thoughts.length && <li className="thought-empty"><p>{query || typeId ? "No thoughts match these filters." : "A little room for your next idea."}</p><Link className="button-link" href="/thoughts/new" {...linkGuard}>New thought</Link></li>}

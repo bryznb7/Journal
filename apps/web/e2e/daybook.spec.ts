@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import backup from "./fixtures/daybook-backup.json";
+import { localDateString } from "../lib/dates";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
@@ -119,6 +120,87 @@ test("journal draft recovery and thought create then update", async ({ page }) =
   await expect(page.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Second synthetic version");
 });
 
+test("journal day lists that day's thoughts", async ({ page }) => {
+  await page.goto("/thoughts/new");
+  await page.getByRole("textbox", { name: "Title (optional)" }).fill("Day list synthetic thought");
+  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Captured for the day list");
+  await expect(page).toHaveURL(/\/thoughts\/\d+$/);
+  const id = page.url().match(/\/thoughts\/(\d+)$/)![1];
+
+  const today = localDateString();
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterday = localDateString(yesterdayDate);
+  const isDayThoughts = (response: { url(): string }) => response.url().includes("/api/thoughts?from=");
+
+  await page.goto(`/journal/${today}`);
+  await expect(page.getByRole("heading", { name: "Thoughts from this day" })).toBeVisible();
+  await expect(page.locator(`a[href="/thoughts/${id}"]`)).toBeVisible();
+
+  const loaded = page.waitForResponse(isDayThoughts);
+  await page.goto(`/journal/${yesterday}`);
+  await loaded;
+  await expect(page.getByRole("heading", { name: "Thoughts from this day" })).toHaveCount(0);
+
+  await page.route(/\/api\/thoughts\?from=/, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "internal", message: "Synthetic failure." } }) }));
+  await page.goto(`/journal/${today}`);
+  await expect(page.getByRole("alert").filter({ hasText: "Unable to load this day's thoughts." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry thoughts" })).toBeVisible();
+});
+
+test("hashtags open search", async ({ page }) => {
+  await page.goto("/thoughts/new");
+  await page.getByRole("textbox", { name: "Title (optional)" }).fill("Hashtag synthetic thought");
+  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Plan the sprint #work");
+  await expect(page).toHaveURL(/\/thoughts\/\d+$/);
+  await expect(page.getByText("Tags in this thought")).toBeVisible();
+  const saved = page.waitForResponse((response) => /\/api\/thoughts\/\d+$/.test(response.url()) && response.request().method() === "PUT" && response.ok());
+  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Plan the sprint #work now");
+  await saved;
+
+  await page.goto("/thoughts");
+  await page.getByRole("button", { name: "Search for #work" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await expect(dialog.getByRole("combobox", { name: "Search your Daybook" })).toHaveValue("#work");
+  await expect(dialog.getByRole("option", { name: /Hashtag synthetic thought/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Wishlist" })).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Search your Daybook" }).focus();
+  const count = await dialog.locator("input, button:not([disabled])").count();
+  for (let index = 0; index < count; index += 1) await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("combobox", { name: "Search your Daybook" })).toBeFocused();
+});
+
+test("search filters", async ({ page }) => {
+  const urls: URL[] = [];
+  await page.route("**/api/search?*", (route) => {
+    urls.push(new URL(route.request().url()));
+    route.fulfill({ json: { journal: [], thoughts: [], wishlist: [], more: { journal: true, thoughts: false, wishlist: false } } });
+  });
+  await page.goto("/dashboard");
+  const trigger = page.getByRole("button", { name: "Search your Daybook" });
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  const search = page.getByRole("combobox", { name: "Search your Daybook" });
+  await trigger.click();
+  await search.fill("walk");
+  await dialog.getByRole("button", { name: "Thoughts", exact: true }).click();
+  await dialog.getByRole("button", { name: "Past month" }).click();
+  await expect.poll(() => urls.at(-1)?.searchParams.get("section")).toBe("thoughts");
+  expect(urls.at(-1)?.searchParams.get("from")).toBeTruthy();
+  expect(urls.at(-1)?.searchParams.get("timeZone")).toBeTruthy();
+  await dialog.getByRole("button", { name: "All", exact: true }).click();
+  await expect(dialog.getByText("Date and tag filters don't apply to the wishlist.")).toBeVisible();
+  await dialog.getByRole("option", { name: /Show all journal results/ }).click();
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => urls.at(-1)?.searchParams.get("section")).toBe("journal");
+  await expect(dialog.getByText("Showing the first 50 – refine your search.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await trigger.click();
+  urls.length = 0;
+  await search.fill("walk");
+  await expect.poll(() => urls.length).toBeGreaterThan(0);
+  expect([...urls[0].searchParams.keys()]).toEqual(["q"]);
+});
+
 test("prompt shuffle carries from dashboard to journal", async ({ page }) => {
   await page.goto("/dashboard");
   const prompt = page.locator(".hero-prompt");
@@ -232,6 +314,39 @@ test("wishlist edit waits for an earlier quick action and keeps its returned sta
   await expect(page.getByRole("article", { name: "Edited after completion" }).locator(".wishlist-state")).toHaveText("Completed");
 });
 
+test("on this day card", async ({ page }) => {
+  const card = page.locator("section.s-memories");
+  await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items: [] } }));
+  await page.goto("/dashboard");
+  await expect(card.getByRole("heading", { name: "On this day" })).toBeVisible();
+  await expect(card.getByText("Nothing from this day in earlier years yet.")).toBeVisible();
+  await card.getByRole("link", { name: "All memories" }).click();
+  await expect(page).toHaveURL(/\/memories$/);
+
+  const today = localDateString();
+  const past = (years: number) => `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
+  const items = [
+    { kind: "journal", date: past(1), occurredOn: past(1), excerpt: "Synthetic one", wordCount: 2 },
+    { kind: "thought", id: 901, occurredOn: past(2), createdAt: `${past(2)}T10:00:00.000Z`, title: "Synthetic two", typeName: "Sample", excerpt: "Two" },
+    { kind: "journal", date: past(3), occurredOn: past(3), excerpt: "Synthetic three", wordCount: 2 },
+    { kind: "journal", date: past(4), occurredOn: past(4), excerpt: "Synthetic four", wordCount: 2 },
+  ];
+  await page.unroute("**/api/memories/on-this-day*");
+  await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items } }));
+  await page.goto("/dashboard");
+  const rows = card.locator("ul.list li");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0).locator(`a[href="/journal/${past(1)}"]`)).toContainText("One year ago");
+  await expect(rows.nth(1).locator('a[href="/thoughts/901"]')).toContainText("2 years ago");
+  await expect(rows.nth(2).locator(`a[href="/journal/${past(3)}"]`)).toContainText("3 years ago");
+  const more = card.getByRole("button", { name: "Show all 4" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(rows).toHaveCount(4);
+  await expect(rows.nth(3).locator(`a[href="/journal/${past(4)}"]`)).toContainText("4 years ago");
+  await expect(card.getByRole("button", { name: "Show fewer" })).toHaveAttribute("aria-expanded", "true");
+});
+
 test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   let pages = 0;
   await page.route("**/api/memories?*", async (route) => {
@@ -322,6 +437,36 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "Restored 1 daily entries" }).first()).toBeVisible();
   expect(restorePosts).toBe(1);
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+});
+
+test("markdown export downloads the whole journal", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Load entries" }).click();
+  await expect(page.getByLabel("Year")).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download Markdown" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("daybook-journal-all.md");
+  expect((await readFile(await download.path(), "utf8")).startsWith("# Daybook journal")).toBe(true);
+});
+
+test("weekly review", async ({ page }) => {
+  await page.goto("/dashboard");
+  await page.getByRole("link", { name: "Review your week" }).click();
+  await expect(page).toHaveURL(/\/week$/);
+  await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
+  for (const label of ["Days written", "Words", "Thoughts captured", "Goals due or overdue"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+});
+
+test("year in review", async ({ page }) => {
+  const year = new Date().getFullYear();
+  await page.goto(`/year/${year}`);
+  await expect(page.getByRole("heading", { name: `${year} in review` })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next year" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Previous year" }).click();
+  await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
+  await page.goto("/year/abc");
+  await expect(page.getByText("This page could not be found.")).toBeVisible();
 });
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {

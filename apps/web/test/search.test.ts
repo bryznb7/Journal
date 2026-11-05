@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { highlightRange, searchPaletteGroups, searchResultHref, thoughtLabel } from "../lib/search";
+import { highlightRange, searchPaletteGroups, searchRequestPath, searchResultHref, thoughtLabel } from "../lib/search";
 import type { SearchResult, Thought } from "../lib/types";
 
 test("thoughtLabel prefers a nonempty title, then first content line, then fallback", () => {
@@ -17,7 +17,7 @@ test("searchResultHref links each search group to its route", () => {
 
 const ctx = { todayWritten: false, dark: false, today: "2026-10-23" };
 const thought = { id: 7, typeId: null, typeName: "Note", title: "Park plan", content: "Go to the park", createdAt: "", updatedAt: "" } as Thought;
-const hits: SearchResult = { journal: [{ date: "2026-09-02", content: "Walked to the Park today", createdAt: null, updatedAt: null }], thoughts: [thought], wishlist: [] };
+const hits: SearchResult = { journal: [{ date: "2026-09-02", content: "Walked to the Park today", createdAt: null, updatedAt: null }], thoughts: [thought], wishlist: [], more: { journal: false, thoughts: false, wishlist: false } };
 
 test("empty query lists actions, at most three recent entries, then sections", () => {
   const items = searchPaletteGroups("", null, ["2026-10-22", "2026-10-21", "2026-10-20", "2026-10-19"], ctx);
@@ -52,4 +52,48 @@ test("highlightRange finds the first case-insensitive match", () => {
   assert.deepEqual(highlightRange("Walked to the Park", "park"), [14, 18]);
   assert.equal(highlightRange("x", "y"), null);
   assert.equal(highlightRange("x", " "), null);
+});
+
+test("highlightRange matches the earliest word of a multi-word query", () => {
+  assert.deepEqual(highlightRange("Walking in the park", "park walk"), [0, 4]);
+  assert.deepEqual(highlightRange("Walking in the park", "  PARK  "), [15, 19]);
+  assert.deepEqual(highlightRange("a #b", "#"), [2, 3]);
+  assert.equal(highlightRange("Walking", "park"), null);
+});
+
+const rows = (count: number) => Array.from({ length: count }, (_, index) => ({ date: `2026-09-${String(index + 1).padStart(2, "0")}`, content: "park", createdAt: null, updatedAt: null }));
+const journalOf = (items: ReturnType<typeof searchPaletteGroups>) => items.filter((item) => item.group === "Journal entries");
+
+test("All mode keeps 5/4/3 caps and ends a group with a Show all item when more is set or the cap is hit", () => {
+  const more = searchPaletteGroups("park", { ...hits, journal: rows(2), more: { journal: true, thoughts: false, wishlist: false } }, [], ctx);
+  assert.equal(journalOf(more).length, 3);
+  const last = journalOf(more).at(-1);
+  assert.equal(last?.title, "Show all journal results");
+  assert.equal(last?.action, "section");
+  assert.equal(last?.filter, "journal");
+  const capped = journalOf(searchPaletteGroups("park", { ...hits, journal: rows(7) }, [], ctx));
+  assert.equal(capped.length, 6);
+  assert.equal(capped.at(-1)?.title, "Show all journal results");
+  assert.equal(journalOf(searchPaletteGroups("park", { ...hits, journal: rows(5) }, [], ctx)).length, 5);
+});
+
+test("section mode lists up to 50 rows of that group only", () => {
+  const items = searchPaletteGroups("park", { ...hits, journal: rows(30).concat(rows(30).map((row) => ({ ...row, date: row.date.replace("-09-", "-10-") }))) }, [], { ...ctx, section: "journal" });
+  assert.equal(journalOf(items).length, 50);
+  assert.ok(!items.some((item) => item.group === "Thoughts" || item.group === "Wishlist" || item.action === "section"));
+});
+
+test("searchRequestPath sends q, section, then from and timeZone only with from and not for the wishlist", () => {
+  const zone = "Europe/London";
+  assert.equal(searchRequestPath("walk", { section: null, from: null, timeZone: zone }), "/api/search?q=walk");
+  assert.equal(searchRequestPath("walk", { section: "thoughts", from: "2026-10-05", timeZone: zone }), "/api/search?q=walk&section=thoughts&from=2026-10-05&timeZone=Europe%2FLondon");
+  assert.equal(searchRequestPath("walk", { section: "wishlist", from: "2026-10-05", timeZone: zone }), "/api/search?q=walk&section=wishlist");
+  assert.equal(searchRequestPath("a b&c", { section: null, from: "2026-10-05", timeZone: zone }), "/api/search?q=a+b%26c&from=2026-10-05&timeZone=Europe%2FLondon");
+});
+
+test("searchRequestPath sends a leading hashtag as tag and the rest as q", () => {
+  const f = { section: null, from: null, timeZone: "UTC" };
+  assert.equal(searchRequestPath("#work", f), "/api/search?tag=work");
+  assert.equal(searchRequestPath("#work standup", f), "/api/search?tag=work&q=standup");
+  assert.equal(searchRequestPath("#wor", f), "/api/search?tag=wor");
 });

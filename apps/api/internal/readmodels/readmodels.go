@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -25,6 +27,7 @@ var (
 	ErrInvalidSearch   = errors.New("Invalid search.")
 	ErrInvalidTimeZone = errors.New("Invalid time zone.")
 	ErrInvalidCursor   = errors.New("Invalid memories cursor.")
+	ErrInvalidYear     = errors.New("Invalid year.")
 )
 
 type JournalRow struct {
@@ -70,6 +73,13 @@ type SearchResult struct {
 	Journal  []daily.DailyEntry      `json:"journal"`
 	Thoughts []thoughts.Thought      `json:"thoughts"`
 	Wishlist []wishlist.WishlistItem `json:"wishlist"`
+	More     More                    `json:"more"`
+}
+
+type More struct {
+	Journal  bool `json:"journal"`
+	Thoughts bool `json:"thoughts"`
+	Wishlist bool `json:"wishlist"`
 }
 
 type ThoughtPosition struct {
@@ -104,6 +114,40 @@ type MemoryItem struct {
 type MemoryPage struct {
 	Items      []MemoryItem `json:"items"`
 	NextCursor *string      `json:"nextCursor"`
+}
+
+type OnThisDayParams struct {
+	Days       []string
+	BeforeDate time.Time
+	Before     time.Time
+	TimeZone   string
+}
+
+type OnThisDay struct {
+	Items []MemoryItem `json:"items"`
+}
+
+// ParseOnThisDay accepts only IANA "Area/City" names or UTC, so the day boundary is unambiguous.
+func ParseOnThisDay(date, timeZone string) (OnThisDayParams, error) {
+	day, err := daily.Date(date)
+	if err != nil {
+		return OnThisDayParams{}, ErrInvalidDate
+	}
+	zone, err := location(timeZone)
+	if err != nil {
+		return OnThisDayParams{}, err
+	}
+	if timeZone != "UTC" && !strings.Contains(timeZone, "/") {
+		return OnThisDayParams{}, ErrInvalidTimeZone
+	}
+	year, month, dayOfMonth := day.Date()
+	days := []string{day.Format("01-02")}
+	if month == time.February && dayOfMonth == 28 && time.Date(year, 2, 29, 0, 0, 0, 0, time.UTC).Month() != time.February {
+		days = append(days, "02-29")
+	}
+	return OnThisDayParams{
+		Days: days, BeforeDate: day, Before: time.Date(year, month, dayOfMonth, 0, 0, 0, 0, zone), TimeZone: timeZone,
+	}, nil
 }
 
 func SummarizeMonth(month, today string, entries []JournalRow) (MonthSummary, error) {
@@ -162,6 +206,88 @@ func SearchPattern(query string) (string, error) {
 		return "", ErrInvalidSearch
 	}
 	return thoughts.LikePattern(query), nil
+}
+
+type SearchParams struct {
+	Pattern, TSQuery       *string
+	TagPattern             *string
+	Section                string
+	FromDate, ToDate       *time.Time
+	CreatedFrom, CreatedTo *time.Time
+	RowLimit               int32
+	Today                  string
+}
+
+var (
+	searchToken = regexp.MustCompile(`[\p{L}\p{M}\p{N}]+`)
+	searchTag   = regexp.MustCompile(`^\p{L}[\p{L}\p{N}_-]{0,49}$`)
+)
+
+// ParseSearch validates every /api/search parameter; the time zone only shapes CreatedFrom/CreatedTo and never reaches SQL.
+func ParseSearch(query url.Values, today string) (SearchParams, error) {
+	params := SearchParams{Section: query.Get("section"), RowLimit: 11, Today: today}
+	if tag, ok := query["tag"]; ok {
+		if !searchTag.MatchString(tag[0]) {
+			return SearchParams{}, ErrInvalidSearch
+		}
+		// The validated tag holds only letters, digits, _ and -, so it is safe inside the POSIX regex.
+		tagPattern := `(^|[^[:alnum:]_/&#])#` + strings.ToLower(tag[0]) + `($|[^[:alnum:]_-])`
+		params.TagPattern = &tagPattern
+	}
+	if query.Get("q") != "" || params.TagPattern == nil {
+		pattern, err := SearchPattern(query.Get("q"))
+		if err != nil {
+			return SearchParams{}, err
+		}
+		params.Pattern = &pattern
+	}
+	// shortcut: 8 tokens bound the tsquery, raise if people paste long phrases
+	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), 8)
+	if len(tokens) > 0 {
+		tsquery := "'" + strings.Join(tokens, "':* & '") + "':*"
+		params.TSQuery = &tsquery
+	}
+	switch params.Section {
+	case "":
+	case "journal", "thoughts", "wishlist":
+		params.RowLimit = 51
+	default:
+		return SearchParams{}, ErrInvalidSearch
+	}
+	for _, bound := range []struct {
+		value string
+		date  **time.Time
+	}{{query.Get("from"), &params.FromDate}, {query.Get("to"), &params.ToDate}} {
+		if bound.value == "" {
+			continue
+		}
+		day, err := daily.Date(bound.value)
+		if err != nil {
+			return SearchParams{}, ErrInvalidDate
+		}
+		*bound.date = &day
+	}
+	if params.FromDate == nil && params.ToDate == nil {
+		return params, nil
+	}
+	if params.FromDate != nil && params.ToDate != nil && params.FromDate.After(*params.ToDate) {
+		return SearchParams{}, ErrInvalidDate
+	}
+	zone, err := location(query.Get("timeZone"))
+	if err != nil {
+		return SearchParams{}, err
+	}
+	if params.FromDate != nil {
+		year, month, day := params.FromDate.Date()
+		from := time.Date(year, month, day, 0, 0, 0, 0, zone)
+		params.CreatedFrom = &from
+	}
+	if params.ToDate != nil {
+		year, month, day := params.ToDate.Date()
+		to := time.Date(year, month, day+1, 0, 0, 0, 0, zone)
+		params.CreatedTo = &to
+	}
+	return params, nil
 }
 
 func Excerpt(value string) string {
@@ -311,6 +437,83 @@ func canonicalTimestamp(value string) bool {
 type DayActivity struct {
 	Date  string `json:"date"`
 	Words int    `json:"words"`
+}
+
+type YearLongestEntry struct {
+	Date  string `json:"date"`
+	Words int    `json:"words"`
+}
+
+type YearWeekday struct {
+	Weekday int `json:"weekday"`
+	Days    int `json:"days"`
+}
+
+type YearStreak struct {
+	Count    int    `json:"count"`
+	StartsOn string `json:"startsOn"`
+	EndsOn   string `json:"endsOn"`
+}
+
+type YearReview struct {
+	Year           int               `json:"year"`
+	DaysWritten    int               `json:"daysWritten"`
+	TotalWords     int               `json:"totalWords"`
+	LongestEntry   *YearLongestEntry `json:"longestEntry"`
+	BusiestWeekday *YearWeekday      `json:"busiestWeekday"`
+	LongestStreak  *YearStreak       `json:"longestStreak"`
+}
+
+func ParseYear(value string) (int, error) {
+	if len(value) != 4 {
+		return 0, ErrInvalidYear
+	}
+	year := 0
+	for index := 0; index < 4; index++ {
+		if value[index] < '0' || value[index] > '9' {
+			return 0, ErrInvalidYear
+		}
+		year = year*10 + int(value[index]-'0')
+	}
+	return year, nil
+}
+
+// SummarizeYear expects rows in ascending date order, as ListDashboardEntries returns them; ties keep the earliest.
+func SummarizeYear(year int, rows []JournalRow) YearReview {
+	review := YearReview{Year: year}
+	var weekdays [7]int
+	var previous time.Time
+	run := YearStreak{}
+	for _, row := range rows {
+		day, err := daily.Date(row.Date)
+		words := countWords(row.Content)
+		if err != nil || day.Year() != year || words == 0 {
+			continue
+		}
+		review.DaysWritten++
+		review.TotalWords += words
+		if review.LongestEntry == nil || words > review.LongestEntry.Words {
+			review.LongestEntry = &YearLongestEntry{Date: row.Date, Words: words}
+		}
+		weekdays[day.Weekday()]++
+		if run.Count > 0 && day.Equal(previous.AddDate(0, 0, 1)) {
+			run.Count++
+			run.EndsOn = row.Date
+		} else {
+			run = YearStreak{Count: 1, StartsOn: row.Date, EndsOn: row.Date}
+		}
+		previous = day
+		if review.LongestStreak == nil || run.Count > review.LongestStreak.Count {
+			streak := run
+			review.LongestStreak = &streak
+		}
+	}
+	for _, weekday := range []time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday, time.Saturday, time.Sunday} {
+		if days := weekdays[weekday]; days > 0 && (review.BusiestWeekday == nil || days > review.BusiestWeekday.Days) {
+			review.BusiestWeekday = &YearWeekday{Weekday: int(weekday), Days: days}
+		}
+	}
+	return review
 }
 
 func countWords(content string) int {

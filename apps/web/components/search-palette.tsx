@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useDaybook } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
+import { addDays } from "../lib/activity";
 import { localDateString } from "../lib/dates";
-import { highlightRange, searchPaletteGroups, type PaletteItem } from "../lib/search";
+import { tagQuery } from "../lib/tags";
+import { highlightRange, searchPaletteGroups, searchRequestPath, type PaletteItem } from "../lib/search";
 import type { SearchResult } from "../lib/types";
 
 function marked(text: string, query: string): ReactNode {
@@ -20,7 +22,7 @@ function itemIcon(item: PaletteItem, dark: boolean): ReactNode {
   return icons.search;
 }
 
-export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: boolean; dark: boolean; onClose(): void; onToggleTheme(): void }) {
+export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme }: { open: boolean; initialQuery: string; dark: boolean; onClose(): void; onToggleTheme(): void }) {
   const { api, todayWritten } = useDaybook();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -29,12 +31,19 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
   const results = useRef<HTMLDivElement>(null);
   const keyMoved = useRef(false);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ query: string; results: SearchResult } | null>(null);
+  const [found, setFound] = useState<{ path: string; results: SearchResult } | null>(null);
+  const [section, setSection] = useState<NonNullable<PaletteItem["filter"]> | null>(null);
+  const [range, setRange] = useState<"any" | "month" | "year">("any");
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
   const [active, setActive] = useState(0);
   const trimmed = query.trim();
+  const tagged = tagQuery(trimmed) !== null;
+  const today = localDateString();
+  const from = range === "any" ? null : addDays(today, range === "month" ? -30 : -365);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const path = trimmed ? searchRequestPath(trimmed, { section, from, timeZone }) : null;
 
   // The input autofocuses before effects run, so remember the last focused element while the window is closed.
   useEffect(() => {
@@ -46,7 +55,9 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
 
   useEffect(() => {
     if (!open) return;
-    setQuery("");
+    setQuery(initialQuery);
+    setSection(null);
+    setRange("any");
     setFound(null);
     setFailed(false);
     setActive(0);
@@ -63,25 +74,27 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
       controller.abort();
       opener.current?.focus();
     };
-  }, [api, open]);
+  }, [api, initialQuery, open]);
 
   useEffect(() => {
-    if (!open || !trimmed) { setFailed(false); return; }
+    if (!open || !path) { setFailed(false); return; }
     const controller = new AbortController();
     setFailed(false);
     // Each keystroke aborts the previous request, so a slow response can never replace a newer one.
     const timer = setTimeout(() => {
-      api<SearchResult>(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal })
-        .then((results) => { if (!controller.signal.aborted) setFound({ query: trimmed, results }); })
+      api<SearchResult>(path, { signal: controller.signal })
+        .then((results) => { if (!controller.signal.aborted) setFound({ path, results }); })
         .catch((cause: Error) => { if (!controller.signal.aborted && cause.name !== "AbortError") setFailed(true); });
     }, 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [api, open, trimmed, retry]);
+  }, [api, open, path, retry]);
 
-  const items = searchPaletteGroups(query, found?.query === trimmed ? found.results : null, recent, { todayWritten, dark, today: localDateString() });
+  const fresh = found?.path === path;
+  const items = searchPaletteGroups(query, fresh ? found.results : null, recent, { todayWritten, dark, today, section });
   const current = items[Math.min(active, items.length - 1)];
 
   const choose = (item: PaletteItem) => {
+    if (item.action === "section") { setSection(item.filter ?? null); setActive(0); input.current?.focus(); return; }
     onClose();
     if (item.action === "theme") onToggleTheme();
     else if (item.href) router.push(item.href);
@@ -143,6 +156,21 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
           />
           <kbd>Esc</kbd>
         </div>
+        <div className="palette-filters">
+          <div role="group" aria-label="Section" className="palette-filter">
+            <span aria-hidden="true">Section</span>
+            {([[null, "All"], ["journal", "Journal"], ["thoughts", "Thoughts"], ["wishlist", "Wishlist"]] as const).map(([value, label]) => (
+              <button key={label} type="button" aria-pressed={section === value} disabled={tagged && value === "wishlist"} onClick={() => { setSection(value); setActive(0); }}>{label}</button>
+            ))}
+          </div>
+          <div role="group" aria-label="Date" className="palette-filter">
+            <span aria-hidden="true">Date</span>
+            {([["any", "Any time"], ["month", "Past month"], ["year", "Past year"]] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={range === value} disabled={section === "wishlist"} onClick={() => { setRange(value); setActive(0); }}>{label}</button>
+            ))}
+          </div>
+          {!section && (range !== "any" || tagged) && <p className="note">Date and tag filters don&rsquo;t apply to the wishlist.</p>}
+        </div>
         {failed && (
           <p className="palette-error" role="alert">Search is unavailable. Try again. <button type="button" onClick={() => setRetry((count) => count + 1)}>Retry</button></p>
         )}
@@ -170,8 +198,9 @@ export function SearchPalette({ open, dark, onClose, onToggleTheme }: { open: bo
               ))}
             </div>
           ))}
-          {!items.length && trimmed && found?.query === trimmed && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
-          {!items.length && trimmed && found?.query !== trimmed && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
+          {section && fresh && found.results.more?.[section] && <p className="note palette-more">Showing the first 50 – refine your search.</p>}
+          {!items.length && trimmed && fresh && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
+          {!items.length && trimmed && !fresh && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
         </div>
         <p className="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></p>
       </div>

@@ -191,6 +191,61 @@ func (q *Queries) ListThoughtTypes(ctx context.Context, userID int64) ([]ListTho
 	return items, nil
 }
 
+const listThoughtsCreatedBetween = `-- name: ListThoughtsCreatedBetween :many
+SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
+       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+FROM thoughts
+LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
+WHERE thoughts.user_id = $1
+  AND thoughts.created_at >= $2
+  AND thoughts.created_at < $3
+ORDER BY thoughts.created_at, thoughts.id
+`
+
+type ListThoughtsCreatedBetweenParams struct {
+	UserID      int64              `json:"user_id"`
+	CreatedFrom pgtype.Timestamptz `json:"created_from"`
+	CreatedTo   pgtype.Timestamptz `json:"created_to"`
+}
+
+type ListThoughtsCreatedBetweenRow struct {
+	ID        int64              `json:"id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	TypeName  string             `json:"type_name"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListThoughtsCreatedBetween(ctx context.Context, arg ListThoughtsCreatedBetweenParams) ([]ListThoughtsCreatedBetweenRow, error) {
+	rows, err := q.db.Query(ctx, listThoughtsCreatedBetween, arg.UserID, arg.CreatedFrom, arg.CreatedTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListThoughtsCreatedBetweenRow
+	for rows.Next() {
+		var i ListThoughtsCreatedBetweenRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TypeID,
+			&i.TypeName,
+			&i.Title,
+			&i.Content,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renameThoughtType = `-- name: RenameThoughtType :one
 UPDATE thought_types
 SET name = $3

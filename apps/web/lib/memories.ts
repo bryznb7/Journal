@@ -38,3 +38,12 @@ export function yearsAgoLabel(occurredOn: string, today: string): string {
   if (years < 1) return memoryDayLabel(occurredOn);
   return years === 1 ? "One year ago" : `${years} years ago`;
 }
+
+export function onThisDayPath(date: string, timeZone: string): string {
+  return `/api/memories/on-this-day?${new URLSearchParams({ date, timeZone })}`;
+}
+
+export function onThisDayLabel(occurredOn: string, today: string): string {
+  const years = Number(today.slice(0, 4)) - Number(occurredOn.slice(0, 4));
+  return years === 1 ? "One year ago" : `${years} years ago`;
+}

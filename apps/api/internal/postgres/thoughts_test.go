@@ -133,3 +133,44 @@ func TestThoughtSearchUsesStableUpdatedOrder(t *testing.T) {
 		t.Fatalf("results = %#v, %v", results, err)
 	}
 }
+
+func TestThoughtsCreatedBetweenAreHalfOpenOrderedAndTenantScoped(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
+
+	from := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)
+	to := from.Add(24 * time.Hour)
+	create := func(user int64, content string, at time.Time) thoughts.Thought {
+		t.Helper()
+		value, err := store.CreateThought(ctx, user, thoughts.Input{Content: content}, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	if empty, err := store.ListThoughtsCreatedBetween(ctx, alice, from, to); err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("empty = %#v, %v", empty, err)
+	}
+	create(alice, "before", from.Add(-time.Millisecond))
+	atFrom := create(alice, "at from", from)
+	hourB := create(alice, "hour b", from.Add(time.Hour))
+	hourA := create(alice, "hour a", from.Add(time.Hour))
+	create(alice, "at to", to)
+	create(bob, "bob", from.Add(time.Hour))
+
+	got, err := store.ListThoughtsCreatedBetween(ctx, alice, from, to)
+	if err != nil || len(got) != 3 || got[0].ID != atFrom.ID || got[1].ID != hourB.ID || got[2].ID != hourA.ID {
+		t.Fatalf("thoughts = %#v, %v", got, err)
+	}
+	if got[0].TypeName != "Uncategorized" {
+		t.Fatalf("type name = %q", got[0].TypeName)
+	}
+}

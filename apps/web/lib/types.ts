@@ -61,10 +61,24 @@ export type SearchResult = {
   journal: { date: string; content: string; createdAt: string | null; updatedAt: string | null }[];
   thoughts: Thought[];
   wishlist: WishlistItem[];
+  more: { journal: boolean; thoughts: boolean; wishlist: boolean };
 };
 
 export type MemoryItem =
   | { kind: "journal"; date: string; occurredOn: string; excerpt: string; wordCount: number }
   | { kind: "thought"; id: number; occurredOn: string; createdAt: string; title: string | null; typeName: string; excerpt: string };
 
+export type OnThisDay = { items: MemoryItem[] };
+
 export type MemoryPage = { items: MemoryItem[]; nextCursor: string | null };
+
+export type BackupDocument = { schemaVersion: number; dailyEntries: { date: string; content: string }[] };
+
+export type YearReview = {
+  year: number;
+  daysWritten: number;
+  totalWords: number;
+  longestEntry: { date: string; words: number } | null;
+  busiestWeekday: { weekday: number; days: number } | null;
+  longestStreak: { count: number; startsOn: string; endsOn: string } | null;
+};

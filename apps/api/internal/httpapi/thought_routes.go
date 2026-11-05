@@ -20,6 +20,7 @@ type thoughtStore interface {
 	UpdateThought(context.Context, int64, int64, thoughts.Input, time.Time) (thoughts.Thought, error)
 	DeleteThought(context.Context, int64, int64) error
 	SearchThoughts(context.Context, int64, string, *int64) ([]thoughts.Thought, error)
+	ListThoughtsCreatedBetween(context.Context, int64, time.Time, time.Time) ([]thoughts.Thought, error)
 }
 
 func registerThoughtRoutes(mux *http.ServeMux, options Options) {
@@ -39,7 +40,7 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 			writeError(response, apiError{Status: http.StatusConflict, Code: "duplicate_type", Message: err.Error()})
 		case errors.Is(err, thoughts.ErrThoughtTypeMissing), errors.Is(err, thoughts.ErrThoughtMissing):
 			notFound(response)
-		case errors.Is(err, thoughts.ErrInvalidThoughtType), errors.Is(err, thoughts.ErrInvalidThought), errors.Is(err, thoughts.ErrInvalidTitle):
+		case errors.Is(err, thoughts.ErrInvalidThoughtType), errors.Is(err, thoughts.ErrInvalidThought), errors.Is(err, thoughts.ErrInvalidTitle), errors.Is(err, thoughts.ErrInvalidRange):
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()})
 		default:
 			writeStorageError(response, request, options.Logger, err)
@@ -132,6 +133,20 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 	mux.HandleFunc("GET /api/thoughts", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {
+			return
+		}
+		created, err := thoughts.ParseCreatedRange(request.URL.Query())
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		if created != nil {
+			values, err := options.Store.ListThoughtsCreatedBetween(request.Context(), id, created.From, created.To)
+			if err != nil {
+				handleError(response, request, err)
+				return
+			}
+			writeJSON(response, http.StatusOK, values)
 			return
 		}
 		var typeID *int64

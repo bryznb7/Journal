@@ -1,3 +1,4 @@
+import { tagQuery } from "./tags";
 import type { SearchResult, Thought } from "./types";
 
 export function thoughtLabel(thought: Pick<Thought, "title" | "content">): string {
@@ -18,7 +19,8 @@ export type PaletteItem = {
   title: string;
   detail?: string;
   href?: string;
-  action?: "theme";
+  action?: "theme" | "section";
+  filter?: "journal" | "thoughts" | "wishlist";
   section?: "journal" | "memories" | "thoughts" | "wishlist";
 };
 
@@ -43,17 +45,39 @@ function snippet(text: string, query: string): string {
 }
 
 export function highlightRange(text: string, query: string): [start: number, end: number] | null {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return null;
-  const at = text.toLowerCase().indexOf(needle);
-  return at < 0 ? null : [at, at + needle.length];
+  const whole = query.trim().toLowerCase();
+  if (!whole) return null;
+  const tokens = whole.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [whole];
+  const lower = text.toLowerCase();
+  let best: [number, number] | null = null;
+  for (const token of tokens) {
+    const at = lower.indexOf(token);
+    if (at >= 0 && (!best || at < best[0])) best = [at, at + token.length];
+  }
+  return best;
+}
+
+export type SearchFilters = { section: "journal" | "thoughts" | "wishlist" | null; from: string | null; timeZone: string };
+
+// `to` is never sent because the server's default upper bound is open.
+export function searchRequestPath(query: string, filters: SearchFilters): string {
+  const tagged = tagQuery(query);
+  const params = new URLSearchParams();
+  if (tagged) params.set("tag", tagged.tag);
+  if (!tagged || tagged.rest) params.set("q", tagged ? tagged.rest : query);
+  if (filters.section) params.set("section", filters.section);
+  if (filters.from && filters.section !== "wishlist") {
+    params.set("from", filters.from);
+    params.set("timeZone", filters.timeZone);
+  }
+  return `/api/search?${params}`;
 }
 
 export function searchPaletteGroups(
   query: string,
   results: SearchResult | null,
   recentDates: string[],
-  ctx: { todayWritten: boolean | null; dark: boolean; today: string }
+  ctx: { todayWritten: boolean | null; dark: boolean; today: string; section?: PaletteItem["filter"] | null }
 ): PaletteItem[] {
   const needle = query.trim().toLowerCase();
   const actions: PaletteItem[] = [
@@ -66,10 +90,20 @@ export function searchPaletteGroups(
     const recent: PaletteItem[] = recentDates.slice(0, 3).map((date) => ({ id: `r-${date}`, group: "Recent entries", title: dayLabel(date), href: searchResultHref("journal", { date }), section: "journal" }));
     return [...actions, ...recent, ...goTo];
   }
+  const section = ctx.section ?? null;
+  const caps = section ? { journal: 50, thoughts: 50, wishlist: 50 } : { journal: 5, thoughts: 4, wishlist: 3 };
+  const showAll = (group: PaletteItem["group"], filter: NonNullable<PaletteItem["filter"]>, length: number): PaletteItem[] =>
+    !section && (length > caps[filter] || results?.more?.[filter]) ? [{ id: `s-${filter}`, group, title: `Show all ${filter} results`, action: "section", filter }] : [];
+  const journal = results?.journal ?? [];
+  const thoughts = results?.thoughts ?? [];
+  const wishlist = results?.wishlist ?? [];
   const matches: PaletteItem[] = [
-    ...(results?.journal ?? []).slice(0, 5).map((entry): PaletteItem => ({ id: `e-${entry.date}`, group: "Journal entries", title: dayLabel(entry.date), detail: snippet(entry.content, query), href: searchResultHref("journal", entry), section: "journal" })),
-    ...(results?.thoughts ?? []).slice(0, 4).map((item): PaletteItem => ({ id: `t-${item.id}`, group: "Thoughts", title: thoughtLabel(item), detail: item.typeName, href: searchResultHref("thoughts", item), section: "thoughts" })),
-    ...(results?.wishlist ?? []).slice(0, 3).map((item): PaletteItem => ({ id: `w-${item.id}`, group: "Wishlist", title: item.title, detail: `${item.progress}% done`, href: searchResultHref("wishlist", item), section: "wishlist" }))
+    ...(section && section !== "journal" ? [] : journal.slice(0, caps.journal).map((entry): PaletteItem => ({ id: `e-${entry.date}`, group: "Journal entries", title: dayLabel(entry.date), detail: snippet(entry.content, query), href: searchResultHref("journal", entry), section: "journal" }))),
+    ...showAll("Journal entries", "journal", journal.length),
+    ...(section && section !== "thoughts" ? [] : thoughts.slice(0, caps.thoughts).map((item): PaletteItem => ({ id: `t-${item.id}`, group: "Thoughts", title: thoughtLabel(item), detail: item.typeName, href: searchResultHref("thoughts", item), section: "thoughts" }))),
+    ...showAll("Thoughts", "thoughts", thoughts.length),
+    ...(section && section !== "wishlist" ? [] : wishlist.slice(0, caps.wishlist).map((item): PaletteItem => ({ id: `w-${item.id}`, group: "Wishlist", title: item.title, detail: `${item.progress}% done`, href: searchResultHref("wishlist", item), section: "wishlist" }))),
+    ...showAll("Wishlist", "wishlist", wishlist.length)
   ];
   return [...matches, ...[...actions, ...goTo].filter((item) => item.title.toLowerCase().includes(needle))];
 }

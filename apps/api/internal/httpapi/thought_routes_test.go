@@ -22,6 +22,8 @@ type fakeThoughtStore struct {
 	typeID *int64
 	now    time.Time
 	calls  int
+	from   time.Time
+	to     time.Time
 }
 
 func (store *fakeThoughtStore) ListThoughtTypes(_ context.Context, userID int64) ([]thoughts.ThoughtType, error) {
@@ -113,6 +115,11 @@ func (store *fakeThoughtStore) SearchThoughts(_ context.Context, userID int64, q
 	return values, nil
 }
 
+func (store *fakeThoughtStore) ListThoughtsCreatedBetween(_ context.Context, userID int64, from, to time.Time) ([]thoughts.Thought, error) {
+	store.userID, store.calls, store.from, store.to = userID, store.calls+1, from, to
+	return []thoughts.Thought{}, store.err
+}
+
 func (*fakeSettingsStore) ListThoughtTypes(context.Context, int64) ([]thoughts.ThoughtType, error) {
 	return []thoughts.ThoughtType{}, nil
 }
@@ -169,6 +176,42 @@ func TestThoughtRoutesPreserveTheLegacyContract(t *testing.T) {
 	}
 	if response := serve(handler, http.MethodGet, "/api/thoughts/1", "", ""); response.Code != 404 {
 		t.Fatalf("missing thought = %d", response.Code)
+	}
+}
+
+func (*fakeSettingsStore) ListThoughtsCreatedBetween(context.Context, int64, time.Time, time.Time) ([]thoughts.Thought, error) {
+	return []thoughts.Thought{}, nil
+}
+
+func TestThoughtRangeRouteRejectsBadRanges(t *testing.T) {
+	store := &fakeThoughtStore{items: map[int64]thoughts.Thought{}}
+	handler := thoughtTestHandler(store, time.Now())
+	const from, to = "2026-11-04T05:00:00.000Z", "2026-11-05T05:00:00.000Z"
+	want := `{"error":{"code":"invalid_input","message":"Invalid date range."}}` + "\n"
+	for _, path := range []string{
+		"/api/thoughts?from=" + from,
+		"/api/thoughts?from=" + to + "&to=" + from,
+		"/api/thoughts?from=" + from + "&to=" + from,
+		"/api/thoughts?from=2026-11-04&to=" + to,
+		"/api/thoughts?from=" + from + "&to=" + to + "&q=x",
+		"/api/thoughts?from=" + from + "&to=" + to + "&typeId=1",
+	} {
+		if response := serve(handler, http.MethodGet, path, "", ""); response.Code != 400 || response.Body.String() != want {
+			t.Fatalf("%s = %d %q", path, response.Code, response.Body.String())
+		}
+	}
+	if store.calls != 0 {
+		t.Fatalf("store called %d times for bad ranges", store.calls)
+	}
+
+	if response := serve(handler, http.MethodGet, "/api/thoughts?from="+from+"&to="+to, "", ""); response.Code != 200 || response.Body.String() != "[]\n" {
+		t.Fatalf("valid range = %d %q", response.Code, response.Body.String())
+	}
+	if wantFrom, _ := time.Parse(time.RFC3339Nano, from); store.calls != 1 || store.userID != 7 || !store.from.Equal(wantFrom) || !store.to.Equal(wantFrom.Add(24*time.Hour)) {
+		t.Fatalf("store got calls=%d user=%d from=%s to=%s", store.calls, store.userID, store.from, store.to)
+	}
+	if response := serve(handler, http.MethodGet, "/api/thoughts?q=INSENSITIVE&typeId=1e0", "", ""); response.Code != 200 || store.query != "INSENSITIVE" || store.typeID == nil || *store.typeID != 1 {
+		t.Fatalf("search = %d query=%q type=%v", response.Code, store.query, store.typeID)
 	}
 }
 

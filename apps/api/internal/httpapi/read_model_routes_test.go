@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,17 +18,22 @@ import (
 
 type fakeReadModelStore struct {
 	fakeWishlistStore
-	dashboard readmodels.Dashboard
-	search    readmodels.SearchResult
-	memories  readmodels.MemoryPage
-	err       error
-	userID    int64
-	month     string
-	today     string
-	query     string
-	timeZone  string
-	cursor    string
-	calls     int
+	dashboard  readmodels.Dashboard
+	search     readmodels.SearchResult
+	memories   readmodels.MemoryPage
+	onThisDay  readmodels.OnThisDay
+	yearReview readmodels.YearReview
+	err        error
+	userID     int64
+	month      string
+	today      string
+	timeZone   string
+	cursor     string
+	calls      int
+
+	onThisDayParams readmodels.OnThisDayParams
+	searchParams    readmodels.SearchParams
+	year            int
 }
 
 func (store *fakeReadModelStore) GetDashboard(_ context.Context, userID int64, month, today string) (readmodels.Dashboard, error) {
@@ -34,8 +41,8 @@ func (store *fakeReadModelStore) GetDashboard(_ context.Context, userID int64, m
 	return store.dashboard, store.err
 }
 
-func (store *fakeReadModelStore) SearchAll(_ context.Context, userID int64, query, today string) (readmodels.SearchResult, error) {
-	store.userID, store.query, store.today, store.calls = userID, query, today, store.calls+1
+func (store *fakeReadModelStore) SearchAll(_ context.Context, userID int64, params readmodels.SearchParams) (readmodels.SearchResult, error) {
+	store.userID, store.searchParams, store.calls = userID, params, store.calls+1
 	return store.search, store.err
 }
 
@@ -44,10 +51,26 @@ func (store *fakeReadModelStore) ListMemories(_ context.Context, userID int64, t
 	return store.memories, store.err
 }
 
+func (store *fakeReadModelStore) ListOnThisDay(_ context.Context, userID int64, params readmodels.OnThisDayParams) (readmodels.OnThisDay, error) {
+	store.userID, store.onThisDayParams, store.calls = userID, params, store.calls+1
+	return store.onThisDay, store.err
+}
+
+func (store *fakeReadModelStore) GetYearReview(_ context.Context, userID int64, year int) (readmodels.YearReview, error) {
+	store.userID, store.year, store.calls = userID, year, store.calls+1
+	return store.yearReview, store.err
+}
+
+func (*fakeSettingsStore) GetYearReview(context.Context, int64, int) (readmodels.YearReview, error) {
+	return readmodels.YearReview{}, nil
+}
+func (*fakeSettingsStore) ListOnThisDay(context.Context, int64, readmodels.OnThisDayParams) (readmodels.OnThisDay, error) {
+	return readmodels.OnThisDay{Items: []readmodels.MemoryItem{}}, nil
+}
 func (*fakeSettingsStore) GetDashboard(context.Context, int64, string, string) (readmodels.Dashboard, error) {
 	return readmodels.Dashboard{}, nil
 }
-func (*fakeSettingsStore) SearchAll(context.Context, int64, string, string) (readmodels.SearchResult, error) {
+func (*fakeSettingsStore) SearchAll(context.Context, int64, readmodels.SearchParams) (readmodels.SearchResult, error) {
 	return readmodels.SearchResult{Journal: []daily.DailyEntry{}, Thoughts: []thoughts.Thought{}, Wishlist: []wishlist.WishlistItem{}}, nil
 }
 func (*fakeSettingsStore) ListMemories(context.Context, int64, string, string) (readmodels.MemoryPage, error) {
@@ -72,8 +95,9 @@ func TestReadModelRoutesPreserveTheLegacyContract(t *testing.T) {
 		t.Fatalf("dashboard = %d %q store=%#v", dashboard.Code, dashboard.Body.String(), store)
 	}
 	search := serve(handler, http.MethodGet, "/api/search?q=%25_%5C", "", "")
-	if search.Code != 200 || store.query != `%_\` || search.Body.String() != `{"journal":[],"thoughts":[],"wishlist":[]}`+"\n" {
-		t.Fatalf("search = %d %q query=%q", search.Code, search.Body.String(), store.query)
+	wantParams, _ := readmodels.ParseSearch(url.Values{"q": {`%_\`}}, "2026-09-07")
+	if search.Code != 200 || !reflect.DeepEqual(store.searchParams, wantParams) || search.Body.String() != `{"journal":[],"thoughts":[],"wishlist":[],"more":{"journal":false,"thoughts":false,"wishlist":false}}`+"\n" {
+		t.Fatalf("search = %d %q params=%#v", search.Code, search.Body.String(), store.searchParams)
 	}
 	memories := serve(handler, http.MethodGet, "/api/memories?timeZone=Asia%2FTaipei&cursor=abc", "", "")
 	if memories.Code != 200 || store.timeZone != "Asia/Taipei" || store.cursor != "abc" || !strings.Contains(memories.Body.String(), `"kind":"journal"`) {
@@ -113,6 +137,70 @@ func TestReadModelRouteErrorsMatchNode(t *testing.T) {
 	calls := store.calls
 	if response := serve(handler, http.MethodHead, "/api/dashboard?month=2026-09", "", ""); response.Code != 404 || store.calls != calls {
 		t.Fatalf("HEAD = %d calls=%d", response.Code, store.calls)
+	}
+}
+
+func TestOnThisDayRouteValidatesBeforeTheStore(t *testing.T) {
+	store := &fakeReadModelStore{onThisDay: readmodels.OnThisDay{Items: []readmodels.MemoryItem{}}}
+	handler := readModelTestHandler(store)
+	tests := []struct{ name, path, message string }{
+		{"bad date", "/api/memories/on-this-day?date=2026-02-30&timeZone=UTC", "Invalid date"},
+		{"missing date", "/api/memories/on-this-day?timeZone=UTC", "Invalid date"},
+		{"unknown zone", "/api/memories/on-this-day?date=2026-11-04&timeZone=Nowhere%2FZone", "Invalid time zone."},
+		{"Local", "/api/memories/on-this-day?date=2026-11-04&timeZone=Local", "Invalid time zone."},
+		{"CET", "/api/memories/on-this-day?date=2026-11-04&timeZone=CET", "Invalid time zone."},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			response := serve(handler, http.MethodGet, test.path, "", "")
+			want := `{"error":{"code":"invalid_input","message":"` + test.message + `"}}` + "\n"
+			if response.Code != 400 || response.Body.String() != want || store.calls != 0 {
+				t.Fatalf("response = %d %q calls=%d, want %q", response.Code, response.Body.String(), store.calls, want)
+			}
+		})
+	}
+	response := serve(handler, http.MethodGet, "/api/memories/on-this-day?date=2026-11-04&timeZone=Asia%2FTokyo", "", "")
+	if response.Code != 200 || response.Body.String() != `{"items":[]}`+"\n" || store.calls != 1 || store.userID != 7 ||
+		store.onThisDayParams.TimeZone != "Asia/Tokyo" || len(store.onThisDayParams.Days) != 1 || store.onThisDayParams.Days[0] != "11-04" {
+		t.Fatalf("response = %d %q store=%#v", response.Code, response.Body.String(), store)
+	}
+	store.err = errors.New("database details")
+	hidden := serve(handler, http.MethodGet, "/api/memories/on-this-day?date=2026-11-04&timeZone=UTC", "", "")
+	if hidden.Code != 500 || strings.Contains(hidden.Body.String(), "database details") {
+		t.Fatalf("hidden = %d %q", hidden.Code, hidden.Body.String())
+	}
+}
+
+func TestYearReviewRouteValidatesYear(t *testing.T) {
+	store := &fakeReadModelStore{yearReview: readmodels.YearReview{Year: 2999}}
+	handler := readModelTestHandler(store)
+	for _, path := range []string{"/api/review/year/25", "/api/review/year/20x5"} {
+		response := serve(handler, http.MethodGet, path, "", "")
+		want := `{"error":{"code":"invalid_input","message":"Invalid year."}}` + "\n"
+		if response.Code != 400 || response.Body.String() != want || store.calls != 0 {
+			t.Fatalf("%s = %d %q calls=%d, want %q", path, response.Code, response.Body.String(), store.calls, want)
+		}
+	}
+	response := serve(handler, http.MethodGet, "/api/review/year/2999", "", "")
+	if response.Code != 200 || store.calls != 1 || store.year != 2999 || store.userID != 7 || !strings.Contains(response.Body.String(), `"year":2999`) {
+		t.Fatalf("response = %d %q store=%#v", response.Code, response.Body.String(), store)
+	}
+}
+
+func TestSearchRouteValidatesTag(t *testing.T) {
+	store := &fakeReadModelStore{}
+	handler := readModelTestHandler(store)
+	tooLong := strings.Repeat("a", 51)
+	for _, path := range []string{"/api/search", "/api/search?tag=1abc", "/api/search?tag=a%20b", "/api/search?tag=" + tooLong} {
+		response := serve(handler, http.MethodGet, path, "", "")
+		want := `{"error":{"code":"invalid_input","message":"Invalid search."}}` + "\n"
+		if response.Code != 400 || response.Body.String() != want || store.calls != 0 {
+			t.Fatalf("%s = %d %q calls=%d, want %q", path, response.Code, response.Body.String(), store.calls, want)
+		}
+	}
+	response := serve(handler, http.MethodGet, "/api/search?q=standup&tag=Work", "", "")
+	if response.Code != 200 || store.calls != 1 || store.userID != 7 || store.searchParams.TagPattern == nil || store.searchParams.Pattern == nil {
+		t.Fatalf("response = %d %q params=%#v", response.Code, response.Body.String(), store.searchParams)
 	}
 }
 

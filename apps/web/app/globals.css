@@ -191,6 +191,13 @@ a.icon-btn:hover { color: var(--text); background: var(--surface-subtle); }
 .palette-input input:focus-visible { outline: none; }
 .palette-input input::placeholder { color: var(--text-muted); }
 .palette kbd { padding: .05rem .4rem; color: var(--text-muted); background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 5px; font: 500 .72rem var(--ui); }
+.palette-filters { padding: .4rem 1.2rem; display: grid; gap: .3rem; border-bottom: 1px solid var(--border); }
+.palette-filter { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.palette-filter span { width: 3.2rem; color: var(--text-muted); font-size: .75rem; font-weight: 600; }
+.palette-filter button { min-height: 44px; padding: .3rem .85rem; background: var(--surface); border: 1px solid var(--border); border-radius: 99px; font-size: .84rem; font-weight: 500; }
+.palette-filter button[aria-pressed="true"] { color: var(--page); background: var(--text); border-color: var(--text); }
+.palette-filter button:disabled { opacity: .5; cursor: not-allowed; }
+.palette-more { padding: .5rem .7rem; }
 .palette-results { max-height: min(56vh, 460px); margin: 0; padding: .4rem; overflow: auto; list-style: none; }
 .palette-group { padding: .7rem .7rem .3rem; color: var(--text-muted); font-size: .75rem; font-weight: 600; }
 .palette-result { min-height: 44px; padding: .5rem .7rem; display: flex; align-items: center; gap: .75rem; border-radius: var(--radius-sm); cursor: pointer; }
@@ -448,6 +455,10 @@ button:disabled:hover { box-shadow: none; }
 .thought-top .chip { max-width: 70%; }
 .row-link .chip { max-width: 40%; }
 .thought-excerpt { margin: 0; display: -webkit-box; overflow: hidden; color: var(--text-muted); font-size: .9rem; white-space: pre-wrap; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.tag-list { display: flex; flex-wrap: wrap; gap: .2rem .4rem; }
+.tags-in { margin: .5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; color: var(--text-muted); font-size: .84rem; }
+.tag { position: relative; z-index: 1; min-height: 44px; min-width: 44px; padding: 0 .1rem; display: inline-flex; align-items: center; background: none; border: 0; cursor: pointer; }
+.tag:hover .chip { text-decoration: underline; }
 .thought-delete { position: relative; z-index: 1; margin-top: auto; align-self: flex-start; }
 .thought-empty { grid-column: 1 / -1; padding: 2rem; text-align: center; border: 1px dashed var(--border); border-radius: var(--radius); }
 
