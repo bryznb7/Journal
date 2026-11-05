@@ -17,7 +17,7 @@ import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api
 import { createSettingsSaver } from "../lib/settings";
 import { localDateString } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
-import { createAppearanceChoice } from "../lib/theme";
+import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, logo, sectionIcon, type Section } from "./icons";
@@ -134,6 +134,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const next = validSettings(value);
     setSettings(next);
     document.documentElement.dataset.theme = next.appearanceMode;
+    applyThemeColor(next.appearanceMode);
     try {
       localStorage.setItem("daybook:theme", JSON.stringify({
         appearanceMode: next.appearanceMode
