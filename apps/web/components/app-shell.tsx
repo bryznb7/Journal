@@ -18,6 +18,7 @@ import { createSettingsSaver } from "../lib/settings";
 import { localDateString } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
 import { createAppearanceChoice } from "../lib/theme";
+import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, logo, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
@@ -401,6 +402,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <hr />
                 <Link href="/account" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Account settings</Link>
                 <Link href="/settings" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Settings</Link>
+                <InstallButton />
                 <button type="button" onClick={signOut}>Sign out</button>
               </div>
             )}
