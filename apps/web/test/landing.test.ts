@@ -7,7 +7,14 @@ function stubBrowser(t: test.TestContext, setItem: (key: string, value: string) 
   const g = globalThis as Record<string, unknown>;
   const names = ["document", "localStorage"];
   const saved = names.map((n) => Object.getOwnPropertyDescriptor(globalThis, n));
-  const document = { documentElement: { dataset: {} as Record<string, string> } };
+  const metas: { content?: string }[] = [];
+  const document = {
+    documentElement: { dataset: {} as Record<string, string> },
+    metas,
+    getElementById: () => null,
+    createElement: () => ({}) as { content?: string },
+    head: { prepend: (meta: { content?: string }) => { metas.push(meta); } }
+  };
   const define = (name: string, value: unknown) =>
     Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
   define("document", document);
@@ -28,6 +35,7 @@ test("savePublicTheme sets the theme and stores only the appearance mode", (t) =
   });
   savePublicTheme("dark");
   assert.equal(doc.documentElement.dataset.theme, "dark");
+  assert.deepEqual(doc.metas.map((meta) => meta.content), ["#171716"]);
   assert.deepEqual(store, { "daybook:theme": '{"appearanceMode":"dark"}' });
 });
 
