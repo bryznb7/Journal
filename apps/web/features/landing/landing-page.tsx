@@ -1,4 +1,5 @@
 import { icons } from "../../components/icons";
+import { InstallButton } from "../../components/install-button";
 import { HomeMockup, JournalMockup, MemoriesMockup, ThoughtsMockup, WishlistMockup } from "./mockups";
 import { PublicShell } from "./public-shell";
 
@@ -18,6 +19,7 @@ export function LandingPage() {
         <div className="landing-actions">
           <a className="button-link primary" href="/sign-up">Create account</a>
           <a className="button-link" href="/sign-in">Sign in</a>
+          <InstallButton className="button-link" />
         </div>
       </div>
       <div className="landing-page-mock"><JournalMockup /></div>
