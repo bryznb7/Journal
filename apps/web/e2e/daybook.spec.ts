@@ -44,7 +44,7 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   const search = page.getByRole("combobox", { name: "Search your Daybook" });
   const results = page.getByRole("dialog", { name: "Search" });
   await search.fill("Synthetic");
-  for (const group of ["Journal entries", "Thoughts", "Wishlist"]) await expect(results.getByText(group, { exact: true })).toBeVisible();
+  for (const group of ["Journal entries", "Thoughts", "Wishlist"]) await expect(results.getByRole("listbox", { name: "Results" }).getByText(group, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(results).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -188,7 +188,7 @@ test("search filters", async ({ page }) => {
   expect(urls.at(-1)?.searchParams.get("from")).toBeTruthy();
   expect(urls.at(-1)?.searchParams.get("timeZone")).toBeTruthy();
   await dialog.getByRole("button", { name: "All", exact: true }).click();
-  await expect(dialog.getByText("Date and tag filters don't apply to the wishlist.")).toBeVisible();
+  await expect(dialog.getByText("Date and tag filters don’t apply to the wishlist.")).toBeVisible();
   await dialog.getByRole("option", { name: /Show all journal results/ }).click();
   await expect(dialog).toBeVisible();
   await expect.poll(() => urls.at(-1)?.searchParams.get("section")).toBe("journal");
