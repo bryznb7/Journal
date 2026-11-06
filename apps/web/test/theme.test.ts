@@ -5,18 +5,29 @@ import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import type { Settings } from "../lib/types";
 
 test("applyThemeColor keeps one leading theme-color tag for Light or Dark and removes it for Auto", () => {
-  const head: { id: string; name: string; content: string; remove(): void }[] = [];
+  const head: { id: string; name: string; content: string; attrs: Record<string, string>; setAttribute(k: string, v: string): void; remove(): void }[] = [];
   const doc = {
     head: { prepend: (meta: (typeof head)[number]) => { head.unshift(meta); } },
     getElementById: (id: string) => head.find((meta) => meta.id === id) ?? null,
-    createElement: () => ({ id: "", name: "", content: "", remove() { head.splice(head.indexOf(this), 1); } })
+    createElement: () => ({
+      id: "", name: "", content: "", attrs: {} as Record<string, string>,
+      setAttribute(k: string, v: string) { this.attrs[k] = v; },
+      remove() { head.splice(head.indexOf(this), 1); }
+    })
   } as unknown as Document;
   applyThemeColor("dark", doc);
   assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#171716"]]);
+  // React adopts a head meta whose content, name, property, http-equiv and charset match one it renders, then crashes when we remove it.
+  assert.equal(head[0].attrs.property, "daybook-theme-color");
   applyThemeColor("light", doc);
   assert.deepEqual(head.map((meta) => meta.content), ["#f7f7f5"]);
   applyThemeColor("system", doc);
   assert.deepEqual(head, []);
+});
+
+test("the bootstrap script marks its theme-color tag so React cannot adopt it", () => {
+  const bootstrap = readFileSync(new URL("../public/theme-bootstrap.js", import.meta.url), "utf8");
+  assert.match(bootstrap, /meta\.setAttribute\("property", "daybook-theme-color"\)/);
 });
 
 test("title-bar colours match --page, the layout viewport and the bootstrap script", () => {
