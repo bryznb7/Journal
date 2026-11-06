@@ -2,6 +2,8 @@ package config
 
 import (
 	"crypto/rand"
+	"slices"
+	"strings"
 	"testing"
 
 	"daybook/api/internal/push"
@@ -109,6 +111,38 @@ func TestVAPIDConfig(t *testing.T) {
 		set(args[0], args[1], args[2])
 		if _, err := Load(get); err == nil {
 			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+func TestSignupAllowlistConfig(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	config, err := Load(get)
+	if err != nil || config.SignupAllowlist != nil {
+		t.Fatalf("unset allowlist gave %v, %v", config.SignupAllowlist, err)
+	}
+	values["DAYBOOK_SIGNUP_ALLOWLIST"] = ""
+	config, err = Load(get)
+	if err != nil || config.SignupAllowlist != nil {
+		t.Fatalf("empty allowlist gave %v, %v", config.SignupAllowlist, err)
+	}
+	values["DAYBOOK_SIGNUP_ALLOWLIST"] = " Ann@Example.com , bob@example.com "
+	config, err = Load(get)
+	if err != nil || !slices.Equal(config.SignupAllowlist, []string{"ann@example.com", "bob@example.com"}) {
+		t.Fatalf("allowlist = %v, %v", config.SignupAllowlist, err)
+	}
+	const want = "DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses"
+	for _, bad := range []string{"ann@example.com,", "Ann <ann@example.com>", "nope", "  ", strings.Repeat("a", 243) + "@example.com"} {
+		values["DAYBOOK_SIGNUP_ALLOWLIST"] = bad
+		if _, err := Load(get); err == nil || err.Error() != want {
+			t.Fatalf("allowlist %q gave error %v", bad, err)
 		}
 	}
 }

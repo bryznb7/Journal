@@ -1,0 +1,57 @@
+# Production overlay: docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml up -d
+# The default network is IPv4-only, so an AAAA record needs enable_ipv6 on the network first.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  db:
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    logging: *logging
+
+  api:
+    image: daybook-api:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in deploy/.env}
+    restart: unless-stopped
+    logging: *logging
+    depends_on: !override
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DAYBOOK_ORIGIN: ${DAYBOOK_ORIGIN:?set DAYBOOK_ORIGIN in deploy/.env}
+      DAYBOOK_SIGNUP_ALLOWLIST: ${DAYBOOK_SIGNUP_ALLOWLIST:?set DAYBOOK_SIGNUP_ALLOWLIST in deploy/.env}
+
+  web:
+    image: daybook-web:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in deploy/.env}
+    restart: unless-stopped
+    logging: *logging
+
+  proxy:
+    restart: unless-stopped
+    logging: *logging
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      DAYBOOK_SITE_ADDRESS: ${DAYBOOK_ORIGIN:?set DAYBOOK_ORIGIN in deploy/.env}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+
+  mailpit:
+    profiles: [dev-mail]
+    logging: *logging
+
+  sqlc:
+    logging: *logging
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

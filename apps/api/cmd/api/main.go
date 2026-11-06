@@ -55,7 +55,7 @@ func main() {
 		os.Exit(1)
 	}
 	store := postgres.NewStore(pool)
-	accounts := auth.New(pool, cfg.Origin, auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, time.Now, logger, cfg.TrustProxy)
+	accounts := auth.New(pool, cfg.Origin, auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, time.Now, logger, cfg.TrustProxy, cfg.SignupAllowlist)
 	if cfg.VAPIDKey != nil {
 		sender := push.Sender{Client: push.NewClient(), Now: time.Now, PublicKey: cfg.VAPIDPublicKey, Subject: cfg.VAPIDSubject, Key: cfg.VAPIDKey}
 		scheduler := push.Scheduler{Store: store, Send: sender.Send, Now: time.Now, Logger: logger}

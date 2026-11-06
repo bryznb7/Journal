@@ -70,7 +70,7 @@ services:
       start_period: 5s
 
   proxy:
-    image: caddy:2-alpine
+    image: caddy:2.11.7-alpine
     ports:
       - 127.0.0.1:${DAYBOOK_PORT:-4318}:8080
     volumes:

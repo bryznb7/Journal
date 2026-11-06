@@ -32,7 +32,7 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	defer pool.Close()
 	mail := &captureMail{}
-	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false)
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
 	mux := http.NewServeMux()
 	service.Register(mux)
 	email := fmt.Sprintf("auth-test-%d@example.test", time.Now().UnixNano())
@@ -223,5 +223,53 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("session survived account deletion: %d", w.Code)
+	}
+}
+
+func TestRegisterInviteGateIntegration(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	cleanup := func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = 'ann@example.com'") }
+	cleanup()
+	t.Cleanup(cleanup)
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, []string{"ann@example.com"})
+	mux := http.NewServeMux()
+	service.Register(mux)
+	register := func(email string) int {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"email": email, "name": "Invite Test", "password": "long enough password"})
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		r.RemoteAddr = "203.0.113.7:1234"
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := range signupClosedIPMax {
+		if code := register("zed@example.com"); code != 403 {
+			t.Fatalf("unlisted post %d: %d", i+1, code)
+		}
+	}
+	if code := register("zed@example.com"); code != 429 {
+		t.Fatalf("unlisted post after limit: %d", code)
+	}
+	if code := register("ANN@example.com"); code != 202 {
+		t.Fatalf("listed register: %d", code)
+	}
+	var count int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM users WHERE email = 'ann@example.com'").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("ann rows = %d, %v", count, err)
+	}
+	if !regexp.MustCompile(`/verify-email#token=[A-Za-z0-9_-]+`).MatchString(mail.body) {
+		t.Fatalf("verify link not mailed: %q", mail.body)
 	}
 }
