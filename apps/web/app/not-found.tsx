@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { AuthPage } from "../features/account/auth-page";
 
-// The cookie is only a hint, as on `/`. No loading.tsx exists anywhere, so this keeps its HTTP 404 status.
+// The cookie is only a hint, as on `/`. Unknown URLs get HTTP 404; notFound() from the signed-in routes renders this page with status 200 (observed on the live stack).
 export default async function NotFound() {
   const signedIn = (await cookies()).has("daybook_session");
   return <>

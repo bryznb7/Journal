@@ -589,7 +589,7 @@ test("year in review", async ({ page }) => {
   await page.getByRole("link", { name: "Previous year" }).click();
   await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
   await page.goto("/year/abc");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found." })).toBeVisible();
 });
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
