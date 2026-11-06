@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
 import type { ReactNode } from "react";
+import { ServiceWorker } from "../components/service-worker";
 import "./globals.css";
 
 const newsreader = localFont({
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       <body className={`${newsreader.variable} ${jakarta.variable}`}>
         <Script src="/theme-bootstrap.js" strategy="beforeInteractive" />
         {children}
+        <ServiceWorker />
       </body>
     </html>
   );

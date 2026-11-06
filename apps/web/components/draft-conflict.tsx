@@ -1,0 +1,14 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+export function DraftConflict({ text, onKeep, onUse }: { text: string; onKeep: () => void; onUse: () => void }) {
+  const notice = useRef<HTMLDivElement>(null);
+  useEffect(() => { notice.current?.focus(); }, []);
+  return <div role="alert" className="thought-draft-error" tabIndex={-1} ref={notice}>
+    <p>This device has unsaved text from before the latest saved version.</p>
+    <pre>{text}</pre>
+    <button type="button" onClick={onKeep}>Keep saved version</button>
+    <button type="button" onClick={onUse}>{"Use this device's text"}</button>
+  </div>;
+}

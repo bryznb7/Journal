@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createApiClient, createShellIdentity } from "../lib/api";
+import { checkAccount, createApiClient, createShellIdentity } from "../lib/api";
 
 test("API client returns successful JSON", async () => {
   const client = createApiClient({
@@ -97,4 +97,28 @@ test("shell identity getter invalidates requests on switch and sign-out", async 
     assert.equal(identity.sync("user_alice"), false, "invalidated shells stay invalid until reload");
     await assert.rejects(client("/api/settings"), /signed out/i);
   }
+});
+
+test("API client attaches the HTTP status to errors", async () => {
+  const make = (res: Response) => createApiClient({ getUserId: () => "u", onUnauthenticated: () => {}, fetch: async () => res });
+  await assert.rejects(make(new Response("{}", { status: 503 }))("/x"), (e: any) => e.status === 503 && e instanceof Error && e.message === "Request failed.");
+  await assert.rejects(
+    make(Response.json({ error: { message: "No settings." } }, { status: 404 }))("/x"),
+    (e: any) => e.status === 404 && e.message === "No settings."
+  );
+});
+
+test("checkAccount accepts only the shell's user", async () => {
+  const stub = (res: Response | Error) => (async (url: any, init?: any) => {
+    assert.equal(url, "/api/auth/me");
+    assert.equal(init?.cache, "no-store");
+    if (res instanceof Error) throw res;
+    return res;
+  }) as typeof fetch;
+  await checkAccount("7", stub(Response.json({ id: "7" })));
+  const changed = /Your account changed\. Reload to continue\./;
+  await assert.rejects(checkAccount("7", stub(Response.json({ id: "8" }))), changed);
+  await assert.rejects(checkAccount("7", stub(new Response("{}", { status: 401 }))), changed);
+  await assert.rejects(checkAccount("7", stub(new TypeError("Failed to fetch"))), TypeError);
+  await assert.rejects(checkAccount("7", stub(new Response("{}", { status: 503 }))), (e: any) => e.status === 503);
 });

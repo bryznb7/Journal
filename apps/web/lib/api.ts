@@ -40,8 +40,15 @@ export function createApiClient(options: {
     if (options.getUserId() !== userId) throw new Error("Your account changed. Reload to continue.");
     if (!response.ok) {
       if (response.status === 401) await options.onUnauthenticated();
-      throw new Error(body?.error?.message ?? "Request failed.");
+      throw Object.assign(new Error(body?.error?.message ?? "Request failed."), { status: response.status });
     }
     return body as T;
   };
+}
+
+export async function checkAccount(userId: string, request: typeof fetch = globalThis.fetch): Promise<void> {
+  const response = await request("/api/auth/me", { cache: "no-store" });
+  if (response.status === 401) throw new Error("Your account changed. Reload to continue.");
+  if (!response.ok) throw Object.assign(new Error("Request failed."), { status: response.status });
+  if ((await response.json()).id !== userId) throw new Error("Your account changed. Reload to continue.");
 }

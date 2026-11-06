@@ -1,11 +1,15 @@
-export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed";
+export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed" | "Offline" | "Account changed";
 
 const activeWrites = new Map<string, Promise<void>>();
+export const accountChanged = "Your account changed. Reload to continue.";
+const unreachable = (e: unknown) => e instanceof TypeError || [502, 503, 504].includes((e as { status?: number } | null)?.status ?? 0);
 
 export function createAutosaver(options: {
   draftKey: string;
   save(value: string): Promise<void>;
   onStatus(status: AutosaveStatus): void;
+  verify?: () => Promise<void>;
+  base?: () => string;
   delay?: number;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   setTimer?: (callback: () => void, delay: number) => unknown;
@@ -13,25 +17,36 @@ export function createAutosaver(options: {
 }): {
   input(value: string): void;
   flush(): Promise<void>;
+  retry(): void;
   restore(): string | null;
   hasPending(): boolean;
   cancel(): void;
 } {
-  const storage = options.storage ?? sessionStorage;
+  const key = options.draftKey;
+  const baseKey = `${key}:base`;
+  const storage = options.storage ?? localStorage;
+  const verify = options.verify ?? (async () => {});
+  const base = options.base ?? (() => "");
   const setTimer = options.setTimer ?? ((callback: () => void, delay: number) => setTimeout(callback, delay));
   const clearTimer = options.clearTimer ?? ((timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>));
-  let value = storage.getItem(options.draftKey) ?? "";
-  let dirty = storage.getItem(options.draftKey) !== null;
+  let value = storage.getItem(key) ?? "";
+  let dirty = storage.getItem(key) !== null;
+  let stored = dirty;
   let timer: unknown;
   let cancelled = false;
   let inFlight = false;
   let needsSave = false;
+  let offline = false;
+  let failures = 0;
+  let stopped = false;
   const active = () => !cancelled;
   const stopTimer = () => { if (timer !== undefined) clearTimer(timer); timer = undefined; };
+  // Another tab (sign-out, deletion) removed the draft we wrote: drop it rather than resurrect it.
+  const purged = () => dirty && stored && !inFlight && storage.getItem(key) === null;
 
-  async function flush(): Promise<void> {
+  async function attempt(check: boolean): Promise<void> {
     stopTimer();
-    if (!active()) return;
+    if (!active() || (check && purged()) || stopped) return;
     if (!dirty || inFlight) {
       if (inFlight && dirty) needsSave = true;
       return;
@@ -39,29 +54,54 @@ export function createAutosaver(options: {
     const savingValue = value;
     inFlight = true;
     needsSave = false;
-    const previous = activeWrites.get(options.draftKey);
+    const previous = activeWrites.get(key);
     let release!: () => void;
     const turn = new Promise<void>((resolve) => { release = resolve; });
-    activeWrites.set(options.draftKey, turn);
+    activeWrites.set(key, turn);
+    let verifying = false;
     try {
       if (previous) await previous;
       if (!active()) return;
-      options.onStatus("Saving");
+      if (!offline) options.onStatus("Saving");
+      if (check) {
+        verifying = true;
+        await verify();
+        verifying = false;
+      }
+      // No active() check here: an attempt that has its turn finishes even if cancelled meanwhile, as before verify existed.
       await options.save(savingValue);
       if (!active()) return;
-      if (value === savingValue && storage.getItem(options.draftKey) === savingValue) {
-        storage.removeItem(options.draftKey);
+      offline = false;
+      failures = 0;
+      if (value === savingValue && (!stored || storage.getItem(key) === savingValue)) {
+        storage.removeItem(key);
+        storage.removeItem(baseKey);
         dirty = false;
         options.onStatus("Saved securely");
+      } else if (stored && storage.getItem(key) !== null) {
+        try { storage.setItem(baseKey, base()); } catch { /* the draft itself is kept; a stale base only means a conflict prompt */ }
       }
-    } catch {
+    } catch (error) {
       dirty = true;
-      if (active()) options.onStatus("Save failed");
+      if (!active()) return;
+      if (verifying && !unreachable(error) && (error as Error | null)?.message === accountChanged) {
+        stopped = true;
+        stopTimer();
+        options.onStatus("Account changed");
+      } else if (unreachable(error) && stored) {
+        offline = true;
+        failures++;
+        options.onStatus("Offline");
+        timer = setTimer(() => void attempt(true), Math.min(2000 * 2 ** (failures - 1), 60000));
+      } else {
+        options.onStatus("Save failed");
+      }
     } finally {
-      if (activeWrites.get(options.draftKey) === turn) activeWrites.delete(options.draftKey);
+      if (activeWrites.get(key) === turn) activeWrites.delete(key);
       release();
       inFlight = false;
-      if (active() && (needsSave || (dirty && value !== savingValue))) void flush();
+      // While offline the backoff timer owns the next attempt.
+      if (active() && !offline && (needsSave || (dirty && value !== savingValue))) void attempt(false);
     }
   }
 
@@ -70,14 +110,41 @@ export function createAutosaver(options: {
       if (!active()) return;
       value = nextValue;
       dirty = true;
-      storage.setItem(options.draftKey, value);
-      options.onStatus("Saving");
+      try {
+        if (storage.getItem(key) === null) storage.setItem(baseKey, base());
+        storage.setItem(key, value);
+        stored = true;
+      } catch {
+        stored = false;
+      }
+      if (!offline && !stopped) options.onStatus("Saving");
       if (inFlight) needsSave = true;
-      else { stopTimer(); timer = setTimer(() => { void flush(); }, options.delay ?? 700); }
+      else { stopTimer(); timer = setTimer(() => { void attempt(false); }, options.delay ?? 700); }
     },
-    flush,
-    restore: () => active() ? storage.getItem(options.draftKey) : null,
-    hasPending: () => active() && (dirty || inFlight),
+    flush: () => attempt(true),
+    retry() {
+      if (!active() || !offline || inFlight || stopped) return;
+      failures = 0;
+      stopTimer();
+      void attempt(true);
+    },
+    restore: () => active() ? storage.getItem(key) : null,
+    hasPending: () => active() && !purged() && (dirty || inFlight),
     cancel() { cancelled = true; stopTimer(); }
+  };
+}
+
+export function watchReconnect(
+  win: Pick<Window, "addEventListener" | "removeEventListener">,
+  doc: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState">,
+  retry: () => void
+): () => void {
+  const online = () => retry();
+  const visible = () => { if (doc.visibilityState === "visible") retry(); };
+  win.addEventListener("online", online);
+  doc.addEventListener("visibilitychange", visible);
+  return () => {
+    win.removeEventListener("online", online);
+    doc.removeEventListener("visibilitychange", visible);
   };
 }

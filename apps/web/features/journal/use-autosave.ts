@@ -1,19 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createAutosaver, type AutosaveStatus } from "../../lib/autosave";
+import { createAutosaver, watchReconnect, type AutosaveStatus } from "../../lib/autosave";
+import { adoptSessionDraft } from "../../lib/drafts";
 
-export function useAutosave(draftKey: string, save: (value: string) => Promise<void>, onStatus: (status: AutosaveStatus) => void) {
-  const callbacks = useRef({ key: draftKey, save, onStatus });
+type Extra = { base(): string; verify(): Promise<void> };
+
+export function useAutosave(draftKey: string, save: (value: string) => Promise<void>, onStatus: (status: AutosaveStatus) => void, extra: Extra) {
+  const callbacks = useRef({ key: draftKey, save, onStatus, extra });
   const [active, setActive] = useState<{ key: string; saver: ReturnType<typeof createAutosaver> } | null>(null);
-  if (callbacks.current.key !== draftKey) callbacks.current = { key: draftKey, save, onStatus };
-  else { callbacks.current.save = save; callbacks.current.onStatus = onStatus; }
+  if (callbacks.current.key !== draftKey) callbacks.current = { key: draftKey, save, onStatus, extra };
+  else { callbacks.current.save = save; callbacks.current.onStatus = onStatus; callbacks.current.extra = extra; }
 
   useEffect(() => {
     const current = callbacks.current;
-    const saver = createAutosaver({ draftKey, save: (value) => current.save(value), onStatus: (status) => current.onStatus(status) });
+    // Drafts written before the move to localStorage still live in this tab's sessionStorage.
+    try { adoptSessionDraft(draftKey, sessionStorage, localStorage); } catch {}
+    const saver = createAutosaver({
+      draftKey,
+      storage: localStorage,
+      save: (value) => current.save(value),
+      onStatus: (status) => current.onStatus(status),
+      base: () => current.extra.base(),
+      verify: () => current.extra.verify()
+    });
+    const stop = watchReconnect(window, document, () => saver.retry());
     setActive({ key: draftKey, saver });
-    return () => saver.cancel();
+    return () => { stop(); saver.cancel(); };
   }, [draftKey]);
 
   return active?.key === draftKey ? active.saver : null;

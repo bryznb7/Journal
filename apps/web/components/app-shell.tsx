@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -14,10 +15,14 @@ import {
   type ReactNode
 } from "react";
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
+import { pendingDraftLinks, signOutDevice, userDraftKeys } from "../lib/drafts";
+import { forgetThisDevice } from "../lib/push";
 import { createSettingsSaver } from "../lib/settings";
 import { localDateString } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
-import { createAppearanceChoice } from "../lib/theme";
+import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
+import { ConfirmDialog } from "./confirm-dialog";
+import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, logo, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
@@ -105,6 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isMac, setMac] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState("");
+  const [drafts, setDrafts] = useState<{ href: string; label: string }[]>([]);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const today = localDateString();
 
   useEffect(() => {
@@ -120,30 +127,47 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, []);
 
-  const signOut = useCallback(async () => {
-    try { await fetch("/api/auth/sign-out", { method: "POST" }); }
-    finally { identity.sync(null); location.assign("/sign-in"); }
-  }, [identity]);
-
   const setStatus = useCallback((message: string, state: "default" | "success" | "error" = "default") => {
     setStatusValue({ message, state });
-  }, []);
-
-  const applySettings = useCallback((value: Settings) => {
-    const next = validSettings(value);
-    setSettings(next);
-    document.documentElement.dataset.theme = next.appearanceMode;
-    try {
-      localStorage.setItem("daybook:theme", JSON.stringify({
-        appearanceMode: next.appearanceMode
-      }));
-    } catch {}
   }, []);
 
   const api = useMemo(() => createApiClient({
     getUserId: identity.getUserId,
     onUnauthenticated: redirectToSignIn
   }), [identity]);
+
+  // Drafts are removed only after the server confirms the sign-out; a failure keeps the user here.
+  const signOutNow = useCallback(async () => {
+    await signOutDevice(fetch, localStorage, userId!);
+    await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
+    identity.sync(null);
+    location.assign("/sign-in");
+  }, [identity, userId]);
+
+  const signOut =useCallback(async () => {
+    try {
+      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut(true); return; }
+      await signOutNow();
+    } catch (e) { setStatus((e as Error).message, "error"); }
+  }, [setStatus, signOutNow, userId]);
+
+  useEffect(() => {
+    try {
+      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !(pathname === "/journal" && l.href === `/journal/${today}`)) : []);
+    } catch {}
+  }, [pathname, userId, today]);
+
+  const applySettings = useCallback((value: Settings) => {
+    const next = validSettings(value);
+    setSettings(next);
+    document.documentElement.dataset.theme = next.appearanceMode;
+    applyThemeColor(next.appearanceMode);
+    try {
+      localStorage.setItem("daybook:theme", JSON.stringify({
+        appearanceMode: next.appearanceMode
+      }));
+    } catch {}
+  }, []);
 
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,
@@ -401,6 +425,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <hr />
                 <Link href="/account" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Account settings</Link>
                 <Link href="/settings" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Settings</Link>
+                <InstallButton />
                 <button type="button" onClick={signOut}>Sign out</button>
               </div>
             )}
@@ -418,9 +443,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               {icons.search}<span>Search your journal</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
-          <main id="main-content" tabIndex={-1}>{children}</main>
+          <main id="main-content" tabIndex={-1}>
+            {drafts.length > 0 && <p role="status" className="note">Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
+            {children}
+          </main>
         </div>
       </div>
+      {confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
       <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </Daybook.Provider>
