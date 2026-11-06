@@ -112,6 +112,8 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .daybook-auth-form button { width: 100%; color: var(--on-accent); background: var(--accent); }
 .daybook-auth-form p { margin: .8rem 0 0; color: var(--text-muted); }
 .daybook-auth-form [role="alert"] { color: var(--danger); }
+.daybook-auth-form .auth-notice { padding: .85rem 1rem; color: var(--text); background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-sm); font-weight: 600; }
+.daybook-auth-form button.secondary { margin-top: .8rem; color: var(--text); background: var(--surface); }
 
 .app-shell { min-height: 100dvh; display: grid; grid-template-columns: 248px minmax(0, 1fr); transition: grid-template-columns 200ms ease-out; }
 .mobile-bar, .nav-backdrop, .nav-toggle { display: none; }
@@ -393,6 +395,7 @@ button:disabled:hover { box-shadow: none; }
 .paper textarea:focus-visible { outline: none; }
 .paper textarea::placeholder { color: var(--text-muted); opacity: .7; }
 .paper-foot { margin-top: 1rem; min-height: 44px; padding-top: .5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.2rem; color: var(--text-muted); border-top: 1px solid var(--border); font-size: .84rem; }
+.journal-column .paper-foot { position: sticky; bottom: 0; z-index: 1; background: var(--surface); }
 .paper-foot .saved { margin-left: auto; display: flex; align-items: center; gap: .3rem; font-weight: 600; }
 .paper-foot .saved .w-icon { width: 15px; height: 15px; }
 .thought-editor .editor-footer .saved { margin-right: auto; display: flex; align-items: center; gap: .3rem; color: var(--text-muted); font-size: .84rem; font-weight: 600; }

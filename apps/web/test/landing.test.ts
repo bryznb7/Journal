@@ -114,6 +114,7 @@ const COPY = [
   "Your data stays yours.", "Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.", "Delete your account with your current password, and everything you wrote goes with it.",
   "Start your Daybook.", "We’ll email you a link to confirm your address.",
   "Your journal, thoughts, and plans are here when you are.",
+  "Page not found.", "Page not found – Daybook", "Nothing here", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
 ];
 
 // Each {…} expression is replaced by a line break so text on either side stays a separate piece.
@@ -129,6 +130,7 @@ function jsxText(src: string) {
 test("public copy comes only from the Copy claims table", () => {
   const files = ["landing-page", "public-shell", "mockups", "theme-toggle"].map((f) => readFileSync(new URL(`../features/landing/${f}.tsx`, import.meta.url), "utf8"));
   files.push(readFileSync(new URL("../features/account/auth-page.tsx", import.meta.url), "utf8"));
+  files.push(readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8"));
   const all = files.join("\n");
   for (const src of files) {
     assert.ok(!src.includes("&apos;") && !src.includes("&rsquo;"));
@@ -138,6 +140,24 @@ test("public copy comes only from the Copy claims table", () => {
     }
   }
   for (const c of COPY) assert.ok(all.includes(c), `missing: ${c}`);
+});
+
+test("not-found uses the public shell and the cookie hint", () => {
+  const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  assert.ok(!src.includes("use client") && !src.includes("redirect("));
+  for (const s of ["import { AuthPage }", '.has("daybook_session")', 'href="/dashboard"', 'href="/"', "<title>Page not found – Daybook</title>"]) assert.ok(src.includes(s), s);
+});
+
+test("sign-up success replaces the form", () => {
+  const src = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
+  for (const s of ['setPassword("")', "setSentTo(", 'role="status" className="auth-notice"', "It lasts 24 hours."]) assert.ok(src.includes(s), s);
+});
+
+test("verify-email offers resend only for invalid links", () => {
+  const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
+  const start = all.indexOf("export function VerifyEmailForm");
+  const src = all.slice(start, all.indexOf("export function", start + 1));
+  for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'purpose !== "email"', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
 });
 
 test("landing page links to sign-in once and to sign-up twice: the hero and the card beside the data strip", () => {
