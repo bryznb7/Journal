@@ -1,6 +1,11 @@
 package config
 
-import "testing"
+import (
+	"crypto/rand"
+	"testing"
+
+	"daybook/api/internal/push"
+)
 
 func TestLocalAccountConfig(t *testing.T) {
 	values := map[string]string{
@@ -28,5 +33,57 @@ func TestLocalAccountConfig(t *testing.T) {
 	values["DAYBOOK_ORIGIN"] = "http://127.0.0.1:4318/path"
 	if _, err := Load(get); err == nil {
 		t.Fatal("origin with a path accepted")
+	}
+}
+
+func TestVAPIDConfig(t *testing.T) {
+	public, private, err := push.GenerateVAPIDKeys(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherPublic, _, err := push.GenerateVAPIDKeys(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	set := func(pub, priv, subject string) {
+		values["VAPID_PUBLIC_KEY"], values["VAPID_PRIVATE_KEY"], values["VAPID_SUBJECT"] = pub, priv, subject
+	}
+
+	set("", "", "")
+	if config, err := Load(get); err != nil || config.VAPIDKey != nil {
+		t.Fatalf("empty VAPID config = %+v, %v", config, err)
+	}
+	for _, subject := range []string{"mailto:ops@example.test", "https://daybook.example"} {
+		set(" "+public+" ", private, subject)
+		config, err := Load(get)
+		if err != nil || config.VAPIDKey == nil || config.VAPIDPublicKey != public || config.VAPIDSubject != subject {
+			t.Fatalf("VAPID config for %q = %+v, %v", subject, config, err)
+		}
+	}
+	subject := "mailto:ops@example.test"
+	for name, args := range map[string][3]string{
+		"public only":   {public, "", ""},
+		"private only":  {"", private, ""},
+		"subject only":  {"", "", subject},
+		"no subject":    {public, private, ""},
+		"no private":    {public, "", subject},
+		"no public":     {"", private, subject},
+		"other public":  {otherPublic, private, subject},
+		"bare address":  {public, private, "admin@example.com"},
+		"mailto no one": {public, private, "mailto:"},
+		"https no host": {public, private, "https:///path"},
+	} {
+		set(args[0], args[1], args[2])
+		if _, err := Load(get); err == nil {
+			t.Errorf("%s accepted", name)
+		}
 	}
 }

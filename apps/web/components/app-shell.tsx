@@ -16,6 +16,7 @@ import {
 } from "react";
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
 import { pendingDraftLinks, signOutDevice, userDraftKeys } from "../lib/drafts";
+import { forgetThisDevice } from "../lib/push";
 import { createSettingsSaver } from "../lib/settings";
 import { localDateString } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
@@ -130,14 +131,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     setStatusValue({ message, state });
   }, []);
 
+  const api = useMemo(() => createApiClient({
+    getUserId: identity.getUserId,
+    onUnauthenticated: redirectToSignIn
+  }), [identity]);
+
   // Drafts are removed only after the server confirms the sign-out; a failure keeps the user here.
   const signOutNow = useCallback(async () => {
     await signOutDevice(fetch, localStorage, userId!);
+    await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
     location.assign("/sign-in");
   }, [identity, userId]);
 
-  const signOut = useCallback(async () => {
+  const signOut =useCallback(async () => {
     try {
       if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut(true); return; }
       await signOutNow();
@@ -161,11 +168,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       }));
     } catch {}
   }, []);
-
-  const api = useMemo(() => createApiClient({
-    getUserId: identity.getUserId,
-    onUnauthenticated: redirectToSignIn
-  }), [identity]);
 
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,

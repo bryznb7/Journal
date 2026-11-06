@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -13,11 +15,21 @@ import (
 	"daybook/api/internal/auth"
 	"daybook/api/internal/config"
 	"daybook/api/internal/httpapi"
+	"daybook/api/internal/push"
 	"daybook/api/internal/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "vapid-keys" {
+		public, private, err := push.GenerateVAPIDKeys(rand.Reader)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "generate VAPID keys:", err)
+			os.Exit(1)
+		}
+		fmt.Printf("VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\n", public, private)
+		return
+	}
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	cfg, err := config.Load(os.Getenv)
 	if err != nil {
@@ -44,14 +56,22 @@ func main() {
 	}
 	store := postgres.NewStore(pool)
 	accounts := auth.New(pool, cfg.Origin, auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, time.Now, logger)
+	if cfg.VAPIDKey != nil {
+		sender := push.Sender{Client: push.NewClient(), Now: time.Now, PublicKey: cfg.VAPIDPublicKey, Subject: cfg.VAPIDSubject, Key: cfg.VAPIDKey}
+		scheduler := push.Scheduler{Store: store, Send: sender.Send, Now: time.Now, Logger: logger}
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		go scheduler.Run(ctx, ticker.C)
+	}
 
 	server := &http.Server{
 		Addr: cfg.Address,
 		Handler: httpapi.New(httpapi.Options{
 			Store: store, Authenticate: accounts.Middleware, RegisterAuth: accounts.Register,
-			Now:    time.Now,
-			Today:  func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
-			Logger: logger,
+			Now:            time.Now,
+			Today:          func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
+			Logger:         logger,
+			VAPIDPublicKey: cfg.VAPIDPublicKey,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

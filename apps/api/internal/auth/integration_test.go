@@ -73,6 +73,53 @@ func TestLocalAccountFlow(t *testing.T) {
 	if err := pool.QueryRow(context.Background(), "SELECT s.appearance_mode, s.accent_color FROM app_settings s JOIN users u ON u.id = s.user_id WHERE u.email = $1", email).Scan(&mode, &accent); err != nil || mode != "system" || accent != "green" {
 		t.Fatalf("register default settings: %q %q %v", mode, accent, err)
 	}
+	ctx := context.Background()
+	var userID, otherID int64
+	if err := pool.QueryRow(ctx, "SELECT id FROM users WHERE email = $1", email).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx, "INSERT INTO users (created_at) VALUES (now()) RETURNING id").Scan(&otherID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", otherID) })
+	if _, err := pool.Exec(ctx, "INSERT INTO app_settings (user_id) VALUES ($1)", otherID); err != nil {
+		t.Fatal(err)
+	}
+	pushCount := func(id int64) int {
+		t.Helper()
+		var count int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM push_subscriptions WHERE user_id = $1", id).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	otherRows := 0
+	seedPush := func(tag string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, "UPDATE app_settings SET reminder_time = '20:00', reminder_time_zone = 'Europe/London' WHERE user_id = $1", userID); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []int64{userID, otherID} {
+			endpoint := fmt.Sprintf("https://fcm.googleapis.com/fcm/send/%s-%d", tag, time.Now().UnixNano())
+			if _, err := pool.Exec(ctx, "INSERT INTO push_subscriptions (endpoint, user_id) VALUES ($1, $2)", endpoint, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		otherRows++
+	}
+	assertPushRevoked := func(step string) {
+		t.Helper()
+		if got := pushCount(userID); got != 0 {
+			t.Fatalf("%s left %d push subscriptions", step, got)
+		}
+		var reminderSet bool
+		if err := pool.QueryRow(ctx, "SELECT reminder_time IS NOT NULL AND reminder_time_zone IS NOT NULL FROM app_settings WHERE user_id = $1", userID).Scan(&reminderSet); err != nil || !reminderSet {
+			t.Fatalf("%s cleared the reminder time: %v", step, err)
+		}
+		if got := pushCount(otherID); got != otherRows {
+			t.Fatalf("%s touched another user's push subscriptions: %d, want %d", step, got, otherRows)
+		}
+	}
 	if w := post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil); w.Code != 403 {
 		t.Fatalf("unverified login: %d", w.Code)
 	}
@@ -104,9 +151,11 @@ func TestLocalAccountFlow(t *testing.T) {
 	if len(token) != 2 {
 		t.Fatal("reset token not mailed")
 	}
+	seedPush("reset")
 	if w = post("/api/auth/reset-password", map[string]string{"token": token[1], "password": "second password 456"}, nil); w.Code != 204 {
 		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
 	}
+	assertPushRevoked("password reset")
 	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("old session survived reset: %d", w.Code)
 	}
@@ -120,9 +169,11 @@ func TestLocalAccountFlow(t *testing.T) {
 	if w = request(http.MethodPut, "/api/account/name", map[string]string{"name": "Updated User"}, cookie, "http://127.0.0.1:4318"); w.Code != 200 {
 		t.Fatalf("name change: %d %s", w.Code, w.Body.String())
 	}
+	seedPush("password")
 	if w = request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": "second password 456", "newPassword": "third password 789"}, cookie, "http://127.0.0.1:4318"); w.Code != 204 {
 		t.Fatalf("password change: %d %s", w.Code, w.Body.String())
 	}
+	assertPushRevoked("password change")
 	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("session survived password change: %d", w.Code)
 	}
@@ -137,9 +188,11 @@ func TestLocalAccountFlow(t *testing.T) {
 	if len(token) != 2 {
 		t.Fatal("email change token not mailed")
 	}
+	seedPush("email")
 	if w = post("/api/auth/verify", map[string]string{"token": token[1], "purpose": "email"}, nil); w.Code != 204 {
 		t.Fatalf("email verify: %d %s", w.Code, w.Body.String())
 	}
+	assertPushRevoked("email change")
 	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("old session survived email change: %d", w.Code)
 	}

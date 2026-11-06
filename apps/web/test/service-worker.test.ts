@@ -9,9 +9,11 @@ const ORIGIN = "http://127.0.0.1:4318";
 
 type Init = { url: string; method?: string; mode?: string; destination?: string; headers?: Record<string, string> };
 
-function loadWorker({ fetch, cached = {}, keys = [] }: { fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[] } = {}) {
+function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[]; windows?: unknown[] } = {}) {
   const handlers: Record<string, (event: unknown) => void> = {};
-  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], order: [] as string[] };
+  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], order: [] as string[], shown: [] as unknown[][], opened: [] as string[] };
+  const shownMarker = Promise.resolve("shown");
+  const openedMarker = Promise.resolve("opened");
   const caches = {
     open: async () => ({
       addAll: async (paths: string[]) => { log.addAll.push(paths); log.order.push("addAll"); },
@@ -25,9 +27,9 @@ function loadWorker({ fetch, cached = {}, keys = [] }: { fetch?: (request: unkno
   const self = {
     addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler; },
     skipWaiting: async () => { log.order.push("skipWaiting"); },
-    clients: { claim: async () => { log.order.push("claim"); } },
+    clients: { claim: async () => { log.order.push("claim"); }, matchAll: async () => windows, openWindow: (url: string) => { log.opened.push(url); return openedMarker; } },
     location: { origin: ORIGIN },
-    registration: { unregister: async () => true },
+    registration: { unregister: async () => true, showNotification: (...args: unknown[]) => { log.shown.push(args); return shownMarker; } },
   };
   const stub = async (request: unknown) => {
     log.fetch.push(request);
@@ -48,7 +50,20 @@ function loadWorker({ fetch, cached = {}, keys = [] }: { fetch?: (request: unkno
     await Promise.all(waited);
     return { responded: responded && (await responded), hadRespond: responded !== undefined };
   }
-  return { dispatch, log };
+  async function notify(type: "push" | "notificationclick", extra: object = {}) {
+    const waited: unknown[] = [];
+    let closed = 0;
+    handlers[type]({ ...extra, notification: { close: () => { closed++; } }, waitUntil: (p: unknown) => { waited.push(p); } });
+    await Promise.all(waited);
+    return { waited, closed };
+  }
+  return { dispatch, notify, log, shownMarker, openedMarker };
+}
+
+function windowClient(url: string) {
+  const calls = { focus: 0, navigate: 0 };
+  const focused = Promise.resolve("focused");
+  return { url: new URL(url, ORIGIN).href, focus: () => { calls.focus++; return focused; }, navigate: async () => { calls.navigate++; }, calls, focused };
 }
 
 test("AC-1: ignored requests never reach respondWith or cache.put", async () => {
@@ -107,12 +122,12 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v0", "daybook-static-v1", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([["/offline.html", "/icon-192.png"]])); // vm arrays are cross-realm
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v0"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of ["offline.html", "icon-192.png"]) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
@@ -126,4 +141,44 @@ test("AC-5: offline page content", () => {
 test("AC-42: precache-hash matches offline.html and icon-192.png", () => {
   const hash = createHash("sha256").update(read("offline.html")).update(read("icon-192.png")).digest("hex");
   assert.equal(/^\/\/ precache-hash: (\w+)/.exec(read("sw.js").toString())?.[1], hash);
+});
+
+test("AC-19: push shows the fixed notification and ignores data", async () => {
+  const worker = loadWorker({ fetch: async () => new Response("x") });
+  const { waited } = await worker.notify("push", { data: { text: () => "secret entry" } });
+  assert.deepEqual(waited, [worker.shownMarker]);
+  assert.equal(JSON.stringify(worker.log.shown), JSON.stringify([["Daybook", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }]]));
+  assert.equal(worker.log.fetch.length, 0);
+});
+
+test("AC-19: click opens /journal with no window", async () => {
+  const worker = loadWorker();
+  const { waited, closed } = await worker.notify("notificationclick");
+  assert.equal(closed, 1);
+  assert.deepEqual(waited.length, 1);
+  assert.equal(await waited[0], "opened");
+  assert.deepEqual(worker.log.opened, ["/journal"]);
+  assert.equal(worker.log.fetch.length, 0);
+});
+
+test("AC-19: click focuses an open journal window", async () => {
+  const journal = windowClient("/journal/2026-11-05");
+  const worker = loadWorker({ windows: [windowClient("/settings"), journal] });
+  const { waited, closed } = await worker.notify("notificationclick");
+  assert.equal(closed, 1);
+  assert.equal(await waited[0], "focused");
+  assert.deepEqual(journal.calls, { focus: 1, navigate: 0 });
+  assert.deepEqual(worker.log.opened, []);
+  assert.equal(worker.log.fetch.length, 0);
+});
+
+test("AC-19: click opens a new window over a settings window", async () => {
+  const settings = windowClient("/settings");
+  const worker = loadWorker({ windows: [settings] });
+  const { waited, closed } = await worker.notify("notificationclick");
+  assert.equal(closed, 1);
+  assert.equal(await waited[0], "opened");
+  assert.deepEqual(worker.log.opened, ["/journal"]);
+  assert.deepEqual(settings.calls, { focus: 0, navigate: 0 });
+  assert.equal(worker.log.fetch.length, 0);
 });

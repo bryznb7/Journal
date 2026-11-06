@@ -9,6 +9,7 @@ import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
+import { ReminderCard } from "./reminder-card";
 import type { AppearanceMode, BackupDocument, Settings } from "../../lib/types";
 
 const modes: { value: AppearanceMode; label: string }[] = [
@@ -115,6 +116,8 @@ export function SettingsPage() {
         <button className="primary" type="submit" disabled={!settingsReady || settingsLocked || restoring}>Save birth date</button>
       </form>
     </section>
+
+    <ReminderCard restoring={restoring} />
 
     <section className="settings-card" aria-labelledby="backup-heading">
       <h2 id="backup-heading">Backup and restore</h2>

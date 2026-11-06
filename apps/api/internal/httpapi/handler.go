@@ -25,15 +25,17 @@ type store interface {
 	wishlistStore
 	readModelStore
 	backupStore
+	pushStore
 }
 
 type Options struct {
-	Store        store
-	Authenticate func(http.Handler) http.Handler
-	RegisterAuth func(*http.ServeMux)
-	Now          func() time.Time
-	Today        func() string
-	Logger       *slog.Logger
+	Store          store
+	Authenticate   func(http.Handler) http.Handler
+	RegisterAuth   func(*http.ServeMux)
+	Now            func() time.Time
+	Today          func() string
+	Logger         *slog.Logger
+	VAPIDPublicKey string
 }
 
 func New(options Options) http.Handler {
@@ -82,6 +84,7 @@ func New(options Options) http.Handler {
 	registerWishlistRoutes(protected, options)
 	registerReadModelRoutes(protected, options)
 	registerBackupRoutes(protected, options)
+	registerPushRoutes(protected, options)
 	protected.Handle("/", notFound)
 	authenticated := options.Authenticate(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodHead {

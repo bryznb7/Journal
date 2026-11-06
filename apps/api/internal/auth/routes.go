@@ -401,6 +401,9 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 		if _, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
 			return err
 		}
+		if _, err = tx.Exec(ctx, `DELETE FROM push_subscriptions WHERE user_id = $1`, id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit(ctx)
 }

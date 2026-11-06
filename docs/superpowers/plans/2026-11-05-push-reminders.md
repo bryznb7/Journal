@@ -87,10 +87,10 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** easy
 
-- [ ] **Check:** `git ls-files apps/web/public/sw.js apps/web/components/service-worker.tsx apps/web/test/service-worker.test.ts` lists all three. `git grep -n "export .*signOutDevice" apps/web/lib/drafts.ts`, `git grep -n "loadWorker" apps/web/test/service-worker.test.ts` and `git grep -n "const signOutNow" apps/web/components/app-shell.tsx` each print a line. If all pass, skip to Task 1.
-- [ ] **Otherwise merge:** if a branch carries the finished offline-shell work (`git branch --list "feature/offline-shell*"`, or ask the user which one) and its tip passes `npm test`, run `git merge --no-ff <that branch>` into the current branch, then repeat the check.
-- [ ] **Otherwise stop.** Report "push reminders waits for offline-shell (spec Open question 6)" and tell the user to run daybook-feature with `{plan: "docs/superpowers/plans/2026-11-05-offline-shell.md"}` first. Do not start Task 1.
-- [ ] **Run it and see it pass:** the check passes and `npm test` is green, including offline-shell's `service-worker.test.ts` and its `signOutDevice` test (its AC-37).
+- [x] **Check:** `git ls-files apps/web/public/sw.js apps/web/components/service-worker.tsx apps/web/test/service-worker.test.ts` lists all three. `git grep -n "export .*signOutDevice" apps/web/lib/drafts.ts`, `git grep -n "loadWorker" apps/web/test/service-worker.test.ts` and `git grep -n "const signOutNow" apps/web/components/app-shell.tsx` each print a line. If all pass, skip to Task 1.
+- [x] **Otherwise merge:** if a branch carries the finished offline-shell work (`git branch --list "feature/offline-shell*"`, or ask the user which one) and its tip passes `npm test`, run `git merge --no-ff <that branch>` into the current branch, then repeat the check.
+- [x] **Otherwise stop.** Report "push reminders waits for offline-shell (spec Open question 6)" and tell the user to run daybook-feature with `{plan: "docs/superpowers/plans/2026-11-05-offline-shell.md"}` first. Do not start Task 1.
+- [x] **Run it and see it pass:** the check passes and `npm test` is green, including offline-shell's `service-worker.test.ts` and its `signOutDevice` test (its AC-37).
 
 ### Task 1: Migration 000008
 
@@ -103,15 +103,15 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** hard (a migration on existing rows)
 
-- [ ] **Write the failing tests** in `reminders_test.go`, using the rollback pattern:
+- [x] **Write the failing tests** in `reminders_test.go`, using the rollback pattern:
   - `TestReminderMigrationPairConstraint` (AC-1). For a `newTestUser`, raw `SELECT reminder_time, reminder_time_zone, reminder_sent_on FROM app_settings WHERE user_id = $1` gives three NULLs. Then, inside a nested `tx.Begin(ctx)` (a pgx savepoint, so the outer transaction stays usable), `UPDATE app_settings SET reminder_time = '20:00' WHERE user_id = $1` fails with a `*pgconn.PgError` whose `ConstraintName == "app_settings_reminder_pair"`.
   - `TestPushSubscriptionsCascadeOnUserDelete` (AC-13). Insert two `push_subscriptions` rows for user A and one for B, then `DELETE FROM users WHERE id = A`. A's count is 0 and B's is 1.
-- [ ] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'TestReminderMigration|TestPushSubscriptionsCascade'`. It fails because the columns and the table do not exist.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'TestReminderMigration|TestPushSubscriptionsCascade'`. It fails because the columns and the table do not exist.
+- [x] **Implement:**
   - The up migration is the SQL in the spec's Data model, verbatim: three `ADD COLUMN`s, the `app_settings_reminder_pair` CHECK, `push_subscriptions` with `endpoint text PRIMARY KEY CHECK (length(endpoint) <= 1024)`, `user_id … REFERENCES users(id) ON DELETE CASCADE`, `created_at`, and `push_subscriptions_user_id_idx`.
   - The down migration runs `DROP TABLE push_subscriptions;` and then `ALTER TABLE app_settings DROP CONSTRAINT app_settings_reminder_pair, DROP COLUMN reminder_sent_on, DROP COLUMN reminder_time_zone, DROP COLUMN reminder_time;`.
   - No existing row changes, because NULL means off. The registration `INSERT` (`auth/routes.go:190`) stays as it is.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh`. The existing settings and backup tests must stay green, which proves the explicit column lists are untouched.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh`. The existing settings and backup tests must stay green, which proves the explicit column lists are untouched.
 
 ### Task 2: sqlc queries and generated code
 
@@ -123,11 +123,11 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** hard (the cross-tenant claim, time zones)
 
-- [ ] **Write the failing check:** add `reminders.sql` before generating.
-- [ ] **Run it and see it fail:** `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff`. It reports drift, because `gen/reminders.sql.go` is missing.
-- [ ] **Implement** the queries in `reminders.sql`. Every query except the claim is keyed on `user_id = $1`. `UpdateSettings` already mixes `$n` with `sqlc.arg`, so that mix is accepted.
+- [x] **Write the failing check:** add `reminders.sql` before generating.
+- [x] **Run it and see it fail:** `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff`. It reports drift, because `gen/reminders.sql.go` is missing.
+- [x] **Implement** the queries in `reminders.sql`. Every query except the claim is keyed on `user_id = $1`. `UpdateSettings` already mixes `$n` with `sqlc.arg`, so that mix is accepted.
   - `GetReminder :one`: `SELECT s.reminder_time, s.reminder_time_zone, (SELECT count(*) FROM push_subscriptions p WHERE p.user_id = $1) AS devices, EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = $1 AND p.endpoint = sqlc.narg(endpoint)) AS this_device FROM app_settings s WHERE s.user_id = $1;`. A NULL endpoint compares to NULL, so `this_device` is false.
-  - `SetReminder :execrows`: `UPDATE app_settings SET reminder_time = sqlc.arg(reminder_time)::time, reminder_time_zone = sqlc.arg(reminder_time_zone)::text WHERE user_id = $1 AND EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = sqlc.arg(reminder_time_zone)::text);`. It never touches `reminder_sent_on`.
+  - `SetReminder :execrows`: `UPDATE app_settings SET reminder_time = sqlc.arg(reminder_time)::time, reminder_time_zone = sqlc.arg(reminder_time_zone)::text WHERE user_id = $1 AND EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = sqlc.arg(reminder_time_zone)::text);`. It never touches `reminder_sent_on`. The view is schema-qualified because sqlc 1.31.1 rejects the bare name (`relation "pg_timezone_names" does not exist`).
   - `ClearReminder :exec`: sets `reminder_time` and `reminder_time_zone` to NULL. It never touches `reminder_sent_on`.
   - `DeleteUserPushSubscriptions :exec`, `CountOtherPushSubscriptions :one` (`WHERE user_id = $1 AND endpoint <> $2`), `ListPushEndpoints :many` (`SELECT endpoint … WHERE user_id = $1 ORDER BY created_at, endpoint`) and `DeletePushSubscription :exec` (`WHERE user_id = $1 AND endpoint = $2`).
   - `UpsertPushSubscription :exec`: `INSERT INTO push_subscriptions (endpoint, user_id) VALUES ($2, $1) ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id;`. The ownership move is deliberate.
@@ -145,7 +145,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     RETURNING s.user_id;
     ```
   - Then run `generate`.
-- [ ] **Run it and see it pass:** run `diff` again (no output), then `PKG=./internal/postgres/... bash scripts/test-api.sh`. Vet and the build pass.
+- [x] **Run it and see it pass:** run `diff` again (no output), then `PKG=./internal/postgres/... bash scripts/test-api.sh`. Vet and the build pass.
 
 ### Task 3: `readmodels.TimeZone` and `reminder.Parse`
 
@@ -160,7 +160,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests:**
+- [x] **Write the failing tests:**
   - `readmodels_test.go`: `TestTimeZoneRule` checks that `TimeZone("UTC")` and `TimeZone("Asia/Taipei")` succeed, and that `""`, `CET`, `Local`, `Nowhere/Zone` and a 101-byte name return `ErrInvalidTimeZone`. The existing `ParseOnThisDay` tests stay green.
   - `reminder_test.go`: `TestParseAcceptsSpecExamples` and `TestParseRejects`. These are table tests over the exact inputs in AC-2, built from a valid base object (the PUT example with a 65-byte `p256dh` and a 16-byte `auth`, base64url-encoded without padding):
     - It accepts the PUT example, the example without `previousEndpoint`, `https://web.push.apple.com/x` and `https://wns2-par02p.notify.windows.com/w/?token=x`. It checks the returned `postgres.ReminderInput`: `Time`, `TimeZone`, `Endpoint`, and `PreviousEndpoint` nil or set.
@@ -168,8 +168,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `ErrInvalidTimeZone` for `""`, `CET`, `Local` and `Nowhere/Zone`.
     - `ErrUnsupportedPushService` for `http://fcm.googleapis.com/x`, `https://u@fcm.googleapis.com/x`, `https://fcm.googleapis.com:8443/x` and `https://push.apple.com.evil.example/x`.
     - Use `errors.Is`, and check that each error's message is the spec's text.
-- [ ] **Run it and see it fail:** `PKG=./internal/readmodels/... bash scripts/test-api.sh -run TestTimeZoneRule`, then `PKG=./internal/reminder/... bash scripts/test-api.sh`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `PKG=./internal/readmodels/... bash scripts/test-api.sh -run TestTimeZoneRule`, then `PKG=./internal/reminder/... bash scripts/test-api.sh`.
+- [x] **Implement:**
   - `readmodels.TimeZone(value string) (*time.Location, error)` is `location(value)` plus `value != "UTC" && !strings.Contains(value, "/")` → `ErrInvalidTimeZone`. `ParseOnThisDay` calls it in place of its two checks.
   - In `postgres/store.go`: `type ReminderInput struct { Time, TimeZone, Endpoint string; PreviousEndpoint *string }`.
   - `reminder.go`, in the `settings.ParseUpdate` style (exact key sets via `map[string]json.RawMessage` at every level, and `json.Unmarshal` into strings):
@@ -184,7 +184,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `ParseDevice(object) (string, error)`: exactly `{endpoint}`, a string of 1 to 1024 bytes, else `ErrInvalidReminder`. It has no host check, because sign-out may send a stale endpoint.
     - `pushEndpoint(raw)`: `url.Parse` must give `Scheme == "https"`, `User == nil` and `Port() == ""`, and the host must be `fcm.googleapis.com`, `updates.push.services.mozilla.com` or `web.push.apple.com`, or end with `.push.apple.com` or `.notify.windows.com`. Otherwise it returns `ErrUnsupportedPushService`.
     - Check the order so that each AC-2 input gets its listed error: shape, then time, then keys, then zone, then endpoint.
-- [ ] **Run it and see it pass:** run the same commands, then `PKG=./internal/... bash scripts/test-api.sh -run 'TestParse|TestTimeZone|OnThisDay'`.
+- [x] **Run it and see it pass:** run the same commands, then `PKG=./internal/... bash scripts/test-api.sh -run 'TestParse|TestTimeZone|OnThisDay'`.
 
 ### Task 4: VAPID sender and key helpers (`internal/push/push.go`)
 
@@ -196,7 +196,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** in `push_test.go`:
+- [x] **Write the failing tests** in `push_test.go`:
   - `TestSenderPostsEmptyVAPIDRequest` (AC-14):
     - Create a key pair with `GenerateVAPIDKeys(rand.Reader)` and parse it with `ParseKeys`.
     - Point an `httptest.NewServer` at a handler that records the request and answers 201.
@@ -206,8 +206,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
   - `TestSenderDoesNotFollowRedirects`: the server answers 302 with `Location: /elsewhere` and counts hits. The result is `(302, nil)`, with one hit.
   - `TestSendErrorHidesEndpoint`: `Send` to a closed server's URL (start it, take the URL, then close it) returns an error whose `Error()` does not contain that URL. This is the privacy constraint.
   - `TestParseKeysRejectsMismatch`: two generated pairs; `ParseKeys(pub1, priv2)` errors. Also `ParseKeys` rejects a 31-byte private key and a 64-byte public key.
-- [ ] **Run it and see it fail:** `PKG=./internal/push/... bash scripts/test-api.sh`.
-- [ ] **Implement** with stdlib only:
+- [x] **Run it and see it fail:** `PKG=./internal/push/... bash scripts/test-api.sh`.
+- [x] **Implement** with stdlib only:
   - `GenerateVAPIDKeys(random io.Reader) (public, private string, err error)`: `ecdsa.GenerateKey(elliptic.P256(), random)`. The public key is `key.PublicKey.Bytes()` (65 bytes) and the private key is `key.Bytes()` (32 bytes), both `base64.RawURLEncoding`.
   - `ParseKeys(public, private string) (*ecdsa.PrivateKey, error)`: decode both. `ecdsa.ParseRawPrivateKey(elliptic.P256(), priv)`. Then `ecdsa.ParseUncompressedPublicKey(elliptic.P256(), pub)` must succeed, and `bytes.Equal(key.PublicKey.Bytes(), pub)` must hold.
   - `NewClient()` is `&http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}`.
@@ -217,7 +217,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - On a `Client.Do` error, `var urlError *url.Error; if errors.As(err, &urlError) { err = urlError.Err }` and return `0, err`.
     - Close the body and return `resp.StatusCode`.
     - It does no scheme check, so tests can use `httptest` over HTTP.
-- [ ] **Run it and see it pass:** run the same command.
+- [x] **Run it and see it pass:** run the same command.
 
 ### Task 5: Scheduler (`internal/push/scheduler.go`)
 
@@ -262,12 +262,12 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing test** `TestVAPIDConfig` in `config_test.go`. It reuses the `values` and `get` setup from `TestLocalAccountConfig`, with a pair from `push.GenerateVAPIDKeys(rand.Reader)`. It asserts:
+- [x] **Write the failing test** `TestVAPIDConfig` in `config_test.go`. It reuses the `values` and `get` setup from `TestLocalAccountConfig`, with a pair from `push.GenerateVAPIDKeys(rand.Reader)`. It asserts:
   - all three VAPID values empty: no error, `VAPIDKey == nil` (push off);
   - all three set, with the subjects `mailto:ops@example.test` and `https://daybook.example`: no error, `VAPIDKey != nil`, and `VAPIDPublicKey` and `VAPIDSubject` echoed back;
   - an error for each one-of-three and two-of-three combination, for a public key from a second pair, and for the subject `admin@example.com`.
-- [ ] **Run it and see it fail:** `PKG=./internal/config/... bash scripts/test-api.sh`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `PKG=./internal/config/... bash scripts/test-api.sh`.
+- [x] **Implement:**
   - `Config` gains `VAPIDPublicKey`, `VAPIDSubject string` and `VAPIDKey *ecdsa.PrivateKey`.
   - In `Load`, after the SMTP pair check, trim the three values.
     - If some but not all are set, return `errors.New("VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT must all be set or all be empty")`.
@@ -275,7 +275,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
       - `push.ParseKeys(public, private)`; on failure, `errors.New("VAPID_PRIVATE_KEY must match VAPID_PUBLIC_KEY (base64url P-256)")`.
       - The subject must `url.Parse` with `Scheme` `mailto` (non-empty `Opaque`) or `https` (non-empty `Host`).
   - `config` importing `push` is safe, because `push` imports no internal package.
-- [ ] **Run it and see it pass:** run the same command.
+- [x] **Run it and see it pass:** run the same command.
 
 ### Task 7: Reminder store (`internal/postgres/reminders.go`)
 
@@ -287,7 +287,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** hard (tenant scoping, time zones and DST, concurrency)
 
-- [ ] **Write the failing tests** in `reminders_test.go`. Add the helpers `save(t, store, user, time, zone, endpoint, previous *string)`, `claimed(ids []int64, user int64) bool` and `at(zone, "2006-01-02 15:04:05") time.Time`, which builds instants with `time.ParseInLocation`. Endpoints look like `https://fcm.googleapis.com/fcm/send/<test>-<n>`.
+- [x] **Write the failing tests** in `reminders_test.go`. Add the helpers `save(t, store, user, time, zone, endpoint, previous *string)`, `claimed(ids []int64, user int64) bool` and `at(zone, "2006-01-02 15:04:05") time.Time`, which builds instants with `time.ParseInLocation`. Endpoints look like `https://fcm.googleapis.com/fcm/send/<test>-<n>`.
   - AC-1: a new user's `GetReminder(ctx, A, nil)` returns `Reminder{}`: nil time, nil zone, 0 devices and false.
   - AC-5: A saves 5 endpoints. A sixth returns `ErrTooManyDevices`, and A's count stays 5. Re-saving endpoint 3 succeeds. B, with 0 endpoints, can still save.
   - AC-6: A saves E, then B saves E. `count(*) WHERE endpoint = E` is 1, owned by B. `GetReminder(A,&E)` gives `{Devices:0, ThisDevice:false}` and `GetReminder(B,&E)` gives `{Devices:1, ThisDevice:true}`.
@@ -314,8 +314,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - Save a 20:00 Asia/Taipei reminder with one endpoint.
     - Start two goroutines that wait on a `start` channel and then call `ClaimDueReminders(ctx, 20:05 local)`. `close(start)`, then collect both results.
     - Exactly one result contains `user`.
-- [ ] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'Reminder|Push|Claim'`. It fails because the methods do not exist.
-- [ ] **Implement** `reminders.go`:
+- [x] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'Reminder|Push|Claim'`. It fails because the methods do not exist.
+- [x] **Implement** `reminders.go`:
   - `type Reminder struct { Time *string `json:"time"`; TimeZone *string `json:"timeZone"`; Devices int `json:"devices"`; ThisDevice bool `json:"thisDevice"` }`.
   - `ErrTooManyDevices = errors.New("Too many devices. Turn reminders off, then on again on the devices you use.")` and `ErrInvalidTimeZone = errors.New("Invalid time zone.")`.
   - Time conversion: `pgtype.Time{Microseconds: int64(h*60+m) * 60_000_000, Valid: true}` from the `15:04` string, and back with `time.Time{}.Add(time.Duration(us) * time.Microsecond).Format("15:04")`.
@@ -329,7 +329,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     6. Read back with `GetReminder(userID, &Endpoint)` inside the transaction, then `Commit`.
   - `ClearReminder(ctx, userID) error`: one transaction with `DeleteUserPushSubscriptions` and the `ClearReminder` query.
   - `ClaimDueReminders(ctx, now time.Time) ([]int64, error)`, `ListPushEndpoints(ctx, userID) ([]string, error)` and `DeletePushSubscription(ctx, userID, endpoint) error` are thin wrappers. Their signatures match `push.Store`.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh`.
 
 ### Task 8: Session revocation deletes subscriptions
 
@@ -342,19 +342,19 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** hard (auth)
 
-- [ ] **Write the failing test** in `TestLocalAccountFlow`:
+- [x] **Write the failing test** in `TestLocalAccountFlow`:
   - Add a closure `seedPush(tag string)` that:
     - runs `UPDATE app_settings SET reminder_time = '20:00', reminder_time_zone = 'Europe/London'` for the test user (looked up by email);
     - inserts `https://fcm.googleapis.com/fcm/send/<tag>-<nanos>` for that user;
     - inserts one for an `other` user created once with `INSERT INTO users (created_at) VALUES (now()) RETURNING id` and an `app_settings` row, with a `t.Cleanup` delete.
   - Add `assertPushRevoked(step)`: the user's subscription count is 0, the time and zone are still set, and `other` still has its rows.
   - Call `seedPush` just before the reset POST (`:107`), the password PUT (`:123`) and the email verify POST (`:140`), and `assertPushRevoked` right after each.
-- [ ] **Run it and see it fail:** `PKG=./internal/auth/... bash scripts/test-api.sh -run TestLocalAccountFlow`.
-- [ ] **Implement:** after each `DELETE FROM sessions WHERE user_id = $1` in the same `tx`, run `DELETE FROM push_subscriptions WHERE user_id = $1`.
+- [x] **Run it and see it fail:** `PKG=./internal/auth/... bash scripts/test-api.sh -run TestLocalAccountFlow`.
+- [x] **Implement:** after each `DELETE FROM sessions WHERE user_id = $1` in the same `tx`, run `DELETE FROM push_subscriptions WHERE user_id = $1`.
   - In `account.go`, the step name for `internalError` is `"revoke push subscriptions"`.
   - In `routes.go`, put it inside the existing `if purpose != "verify"` block.
   - Leave `app_settings` alone.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/auth/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/auth/... bash scripts/test-api.sh`.
 
 ### Task 9: HTTP routes (`internal/httpapi/push_routes.go`)
 
@@ -367,7 +367,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** in `push_routes_test.go`:
+- [x] **Write the failing tests** in `push_routes_test.go`:
   - Add no-op `GetReminder`, `SaveReminder`, `ClearReminder` and `DeletePushSubscription` methods on `*fakeSettingsStore`, as `backup_routes_test.go:36-42` does for backup, so every existing fake still satisfies `store`.
   - Add `fakePushStore struct { fakeSettingsStore; reminder postgres.Reminder; err error; userID int64; input postgres.ReminderInput; endpoint *string; deleted string; cleared, calls int }`, overriding the four methods to record their arguments.
   - Add `pushTestHandler(store, key string)`, which is `testHandler` plus `VAPIDPublicKey: key`. Add a `validPut` body constant with real-length base64url keys.
@@ -387,8 +387,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `{"endpoint":"E","x":1}` gives 400 "Invalid reminder.", and so do `{}` and a 1025-byte endpoint.
     - A 2049-byte body gives 413.
   - Assert `assertHeaders` on one 200 response.
-- [ ] **Run it and see it fail:** `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'Reminder|Push'`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'Reminder|Push'`.
+- [x] **Implement:**
   - In `handler.go`, add `VAPIDPublicKey string` to `Options`, embed `pushStore` in `store`, and call `registerPushRoutes(protected, options)`.
   - `push_routes.go`:
     - `type pushStore interface { GetReminder(context.Context, int64, *string) (postgres.Reminder, error); SaveReminder(context.Context, int64, postgres.ReminderInput) (postgres.Reminder, error); ClearReminder(context.Context, int64) error; DeletePushSubscription(context.Context, int64, string) error }`.
@@ -404,7 +404,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `POST /api/reminder/device`: `readJSONObject(request, 2048)`, then `reminder.ParseDevice` (`ErrInvalidReminder` is 400 `invalid_input`), then `GetReminder(id, &endpoint)`.
     - `DELETE /api/reminder/device`: the same parsing, then `DeletePushSubscription(id, endpoint)`, then `GetReminder(id, nil)`.
     - The exact-Origin check and the 401 come from `auth.Service.Middleware`; there is nothing new here.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
 
 ### Task 10: Process wiring, Compose and the env example
 
@@ -417,9 +417,9 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing check:** `docker compose -f deploy/compose.yaml run --rm --no-deps --build api vapid-keys` currently exits non-zero (it starts the server and fails on config), instead of printing two lines.
-- [ ] **Run it and see it fail:** run that command.
-- [ ] **Implement:**
+- [x] **Write the failing check:** `docker compose -f deploy/compose.yaml run --rm --no-deps --build api vapid-keys` currently exits non-zero (it starts the server and fails on config), instead of printing two lines.
+- [x] **Run it and see it fail:** run that command.
+- [x] **Implement:**
   - `main.go`, before `config.Load`: `if len(os.Args) > 1 && os.Args[1] == "vapid-keys" { public, private, err := push.GenerateVAPIDKeys(rand.Reader); …; fmt.Printf("VAPID_PUBLIC_KEY=%s\nVAPID_PRIVATE_KEY=%s\n", public, private); return }`.
   - Pass `VAPIDPublicKey: cfg.VAPIDPublicKey` in `httpapi.Options`.
   - After the store is created, and only when `cfg.VAPIDKey != nil`:
@@ -431,7 +431,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `VAPID_SUBJECT` is a `mailto:` or `https:` contact;
     - keep `VAPID_PRIVATE_KEY` only in `deploy/.env`, and keep a copy of the keys with the database backups;
     - after changing the keys, or restoring a dump onto a stack with other keys, run `DELETE FROM push_subscriptions` and save the reminder again on each device.
-- [ ] **Run it and see it pass:** the same command prints the two `VAPID_*=` lines and exits 0. Then `bash scripts/test-api.sh` (all packages; vet covers `main.go`).
+- [x] **Run it and see it pass:** the same command prints the two `VAPID_*=` lines and exits 0. Then `bash scripts/test-api.sh` (all packages; vet covers `main.go`).
 
 ### Task 11: Web type and pure helpers in `lib/push.ts`
 
@@ -444,7 +444,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** in `test/push.test.ts`:
+- [x] **Write the failing tests** in `test/push.test.ts`:
   - `reminderMode picks the first blocking state` (AC-17): a table over `{configured, hasPush, isIos, standalone, permission}`:
     - `not-configured` whenever `configured` is false, even on iOS;
     - `ios-install` for iOS when not standalone, with `hasPush` false;
@@ -465,8 +465,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `zoneNote` is "Save to switch to Asia/Taipei." for a London reminder on a Taipei device, and null when the zones match or the reminder is off.
     - `summary` is "Reminders are on for 2 device(s) at 20:00 in Europe/London." when on, and null when off.
   - `saveAction` (AC-32): `(false,true)` and `(true,true)` give `save`, `(true,false)` gives `turn-off`, and `(false,false)` gives `none`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
+- [x] **Implement:**
   - `types.ts`: `export type Reminder = { time: string | null; timeZone: string | null; devices: number; thisDevice: boolean; publicKey: string | null };`.
   - `lib/push.ts`, with no React and no globals at module level:
     - `ReminderMode` is `"not-configured" | "ios-install" | "unsupported" | "denied" | "ready"`. `reminderMode` checks in the spec's order.
@@ -475,7 +475,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - `base64UrlBytes(value)`: replace `-` and `_`, pad to a multiple of 4, `atob`, then `Uint8Array.from`.
     - `sameKey(buffer, key)`: false for null; otherwise compare lengths and bytes against `base64UrlBytes(key)`.
     - `reminderBody(time, timeZone, json: PushSubscriptionJSON, previousEndpoint?)`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 12: Click orchestration: `saveReminder`, `turnOffReminder`, `forgetThisDevice`
 
@@ -487,7 +487,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** with injected fakes:
+- [x] **Write the failing tests** with injected fakes:
   - `fakeSubscription(endpoint, key)` records `unsubscribe` calls and returns `options.applicationServerKey` and `toJSON()`.
   - `fakeWorker({existing, subscribeRejects})` provides `register`, `ready`, `getRegistration` and `pushManager.{getSubscription, subscribe}`.
   - `fakeApi(responses)` records `[path, method, body]` and resolves or rejects per call.
@@ -509,8 +509,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - With `mock.timers.enable({ apis: ["setTimeout"] })` and an `unsubscribe` that never resolves, `forgetThisDevice(deps, 2000)` settles after `mock.timers.tick(2000)`.
     - With a rejecting DELETE, it still calls `unsubscribe` and resolves.
     - With no registration, it makes no api call and resolves.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
-- [ ] **Implement** in `lib/push.ts`:
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
+- [x] **Implement** in `lib/push.ts`:
   - `localSubscription(serviceWorker?)`: `try { return (await (await serviceWorker?.getRegistration())?.pushManager?.getSubscription()) ?? null } catch { return null }`. It never registers.
   - `saveReminder(deps, {time, timeZone, publicKey})`, following Behavior 1 exactly:
     - The deps are `{ notification, serviceWorker, api, setStatus }`.
@@ -523,7 +523,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
   - `forgetThisDevice(deps: { serviceWorker?, api }, timeoutMs = 2000): Promise<void>`:
     - `Promise.race([work().catch(() => {}), new Promise((r) => setTimeout(r, timeoutMs))])`.
     - `work` calls `localSubscription`. When there is one: `await api(DELETE /api/reminder/device, {endpoint}).catch(() => {})`, then `await sub.unsubscribe()`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 13: Worker `push` and `notificationclick` listeners
 
@@ -537,8 +537,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Depends on:** Task 0. Both files and `loadWorker` come from offline-shell Task 5; this task only modifies them.
 
-- [ ] **Precondition:** `git ls-files apps/web/public/sw.js apps/web/test/service-worker.test.ts` lists both, and `git grep -n "loadWorker" apps/web/test/service-worker.test.ts` prints a line. If not, Task 0 was skipped: stop and go back to it. Do not create either file.
-- [ ] **Write the failing tests:**
+- [x] **Precondition:** `git ls-files apps/web/public/sw.js apps/web/test/service-worker.test.ts` lists both, and `git grep -n "loadWorker" apps/web/test/service-worker.test.ts` prints a line. If not, Task 0 was skipped: stop and go back to it. Do not create either file.
+- [x] **Write the failing tests:**
   - Extend `loadWorker` so that:
     - `self.registration.showNotification` records its arguments and returns a marker promise;
     - `self.clients.matchAll` resolves a configurable `windows` list, and `openWindow` records its URL;
@@ -552,8 +552,8 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - Every click test asserts that `notification.close` was called and that `waitUntil` got the focus or open promise.
     - Neither handler calls the fake `fetch`.
     - Rewrite offline-shell's AC-4 `activate` test: `keys()` returns `daybook-static-v1`, `daybook-static-v2` and `other-cache`, and only `daybook-static-v1` is deleted.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/service-worker.test.ts`.
-- [ ] **Implement** in `sw.js`:
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/service-worker.test.ts`.
+- [x] **Implement** in `sw.js`:
   - Bump to `const CACHE = "daybook-static-v2";`. `// precache-hash` is unchanged, because the precached files did not change.
   - Add:
     ```js
@@ -568,7 +568,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
       }));
     });
     ```
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`. Offline-shell's precache-hash test (its AC-42) stays green.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`. Offline-shell's precache-hash test (its AC-42) stays green.
 
 ### Task 14: The "Daily reminder" card in Settings
 
@@ -581,11 +581,11 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing source-read test** `the reminder card follows Life in weeks`:
+- [x] **Write the failing source-read test** `the reminder card follows Life in weeks`:
   - In `settings-page.tsx`, the index of `<ReminderCard` is greater than the index of `id="life-heading"` and less than the index of `id="backup-heading"`, and the element passes `restoring={restoring}`.
   - `reminder-card.tsx` contains `aria-labelledby="reminder-heading"` and does not contain `createSettingsSaver`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
-- [ ] **Implement** `reminder-card.tsx` (`"use client"`), props `{ restoring: boolean }`:
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
+- [x] **Implement** `reminder-card.tsx` (`"use client"`), props `{ restoring: boolean }`:
   - It takes `api` and `setStatus` from `useDaybook()`. It reads `isIos` and `standalone` with the `useSyncExternalStore(never, …, () => false)` pattern from `install-button.tsx`, reusing `isIosDevice` and `isStandaloneApp` from `lib/install.ts`.
   - Inside the load effect, compute `hasPush = process.env.NODE_ENV === "production" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window`, `permission = "Notification" in window ? Notification.permission : "default"`, and `deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"`.
   - `load()`:
@@ -609,7 +609,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
     - On a non-null result, replace the reminder, re-read `sub` and reset `startTicked`. On failure, keep the state.
     - Focus stays on Save.
   - In `settings-page.tsx`, render `<ReminderCard restoring={restoring} />` between the two sections. Nothing else changes.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npx tsc --noEmit -p apps/web`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npx tsc --noEmit -p apps/web`.
 
 ### Task 15: Sign-out forgets this device
 
@@ -623,19 +623,19 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Depends on:** Task 0 (offline-shell Task 2 adds `signOutDevice` to `lib/drafts.ts`; offline-shell Task 8 adds `signOutNow` and the draft-confirm `ConfirmDialog` to `app-shell.tsx`) and Task 12 (`forgetThisDevice`).
 
-- [ ] **Precondition:** `git grep -n "export .*signOutDevice" apps/web/lib/drafts.ts`, `git grep -n "const signOutNow" apps/web/components/app-shell.tsx` and `git grep -n "onConfirm={signOutNow}" apps/web/components/app-shell.tsx` each print a line. If not, Task 0 was skipped: stop and go back to it. Do not write `signOutNow` or `signOutDevice` here.
-- [ ] **Write the failing source-read test** `sign-out forgets this device before revoking the session`:
+- [x] **Precondition:** `git grep -n "export .*signOutDevice" apps/web/lib/drafts.ts`, `git grep -n "const signOutNow" apps/web/components/app-shell.tsx` and `git grep -n "onConfirm={signOutNow}" apps/web/components/app-shell.tsx` each print a line. If not, Task 0 was skipped: stop and go back to it. Do not write `signOutNow` or `signOutDevice` here.
+- [x] **Write the failing source-read test** `sign-out forgets this device before revoking the session`:
   - `app-shell.tsx` contains `await forgetThisDevice(`.
   - Its index is less than the index of `await signOutDevice(`.
   - Both lie inside the `signOutNow` callback: after `const signOutNow` and before the next `useCallback(` that follows it.
   - The draft-confirm `ConfirmDialog` still has `onConfirm={signOutNow}`, so the forget runs after the confirm.
   - The index of `const api = useMemo(` is less than the index of `const signOutNow` (and of `const signOut`, if offline-shell keeps a separate `signOut`). Without this, the `api` reference in the callback's dependency array is a temporal-dead-zone `ReferenceError` at render.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/push.test.ts`.
+- [x] **Implement:**
   1. Move the `api` declaration up. Today `const signOut = useCallback(…)` is at `app-shell.tsx:124` and `const api = useMemo(() => createApiClient({ getUserId: identity.getUserId, onUnauthenticated: redirectToSignIn }), [identity])` is at `:145`. Offline-shell's `signOutNow` replaces `signOut` in the same place, so it also precedes `api`. Cut the whole `api` block, unchanged, and paste it directly before the first sign-out callback (`signOutNow`, or `signOut` if it comes first). It depends only on `identity` (`:88`) and the module-level `redirectToSignIn` (`:67`), so the move is safe. `settingsWriter` and the other later uses still come after it.
   2. Make the first line of `signOutNow` `await forgetThisDevice({ serviceWorker: "serviceWorker" in navigator ? navigator.serviceWorker : undefined, api });`. The session is still valid then, so `api` works. The helper never rejects and caps at 2 s, so `signOutDevice` always runs.
   3. Add `api` to `signOutNow`'s dependency list. If offline-shell's `signOut` wraps `signOutNow`, its own deps stay as they are.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npx tsc --noEmit -p apps/web`. Offline-shell's sign-out tests (its AC-19 and AC-37) stay green.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npx tsc --noEmit -p apps/web`. Offline-shell's sign-out tests (its AC-19 and AC-37) stay green.
 
 ### Task 16: End-to-end checks on the live stack
 
@@ -646,7 +646,7 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** hard (live stack, browser permission and API stubs)
 
-- [ ] **Write the failing e2e tests:**
+- [x] **Write the failing e2e tests:** (written; not run in the push-reminders workflow, which must not touch the live stack. sw.js skips `/api/`, so no `serviceWorkers: "block"` was needed.)
   - Add `const reminder = (over = {}) => ({ time: null, timeZone: null, devices: 0, thisDevice: false, publicKey: null, ...over })`. The glob `**/api/reminder` does not match `/api/reminder/device`, so the device route is never stubbed by accident. Assert that no device request is made, because no subscription exists.
   - AC-21 (`reminder card states and retry`):
     1. `await context.grantPermissions(["notifications"])` before `page.goto("/settings")`.
@@ -671,9 +671,9 @@ Every spec AC (AC-1 to AC-36) has a covering task:
 
 **Difficulty:** easy
 
-- [ ] **Write the failing test** (AC-20): add `"/api/reminder"`, `"VAPID"` and `"push_subscriptions"` to the key-term list in `test/docs.test.ts`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] **Update `docs/CODEBASE.md`** with the spec's list. Line numbers are those of the current file; offline-shell may shift them.
+- [x] **Write the failing test** (AC-20): add `"/api/reminder"`, `"VAPID"` and `"push_subscriptions"` to the key-term list in `test/docs.test.ts`.
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] **Update `docs/CODEBASE.md`** with the spec's list. Line numbers are those of the current file; offline-shell may shift them.
   - Runtime, `:7`: users can set a daily reminder.
   - `:9`: the three `VAPID_*` values in `deploy/.env.example`, the `vapid-keys` command, and that changing the keys needs `DELETE FROM push_subscriptions` and a save on each device.
   - `:11`: the "Daily reminder" card in Settings, and that sign-out first deletes this device's subscription and unsubscribes it, capped at 2 s.
@@ -688,16 +688,16 @@ Every spec AC (AC-1 to AC-36) has a covering task:
   - `:35`: reminders and subscriptions are excluded from the per-account export and untouched by restore, and the backup schema stays v4. Full `pg_dump` backups include the endpoints and reminder columns. Keep the `deploy/.env` VAPID keys with the backups, or run `DELETE FROM push_subscriptions` after restoring onto a stack with other keys.
   - `:39`: push delivery is checked manually.
   - Remove any statement these changes make false.
-- [ ] **Run it and see it pass:** run the same command.
-- [ ] **daybook-verify:**
+- [x] **Run it and see it pass:** run the same command.
+- [x] **daybook-verify:**
   1. `docker info`. If it fails, report Go and sqlc as blocked.
   2. `npm test`.
   3. `bash scripts/test-api.sh`, with 0 skipped.
   4. `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff`, with no output.
   5. `npm --prefix apps/web run build`.
   6. `migrate down 1` then `up`, with `migrate/migrate:v4.20.1`, against a disposable database. Reuse the network and database pattern from `scripts/test-api.sh`, and check that `\d app_settings` matches 000007 after the down.
-- [ ] **Dependency review:** `git diff main -- apps/api/go.mod apps/api/go.sum apps/web/package.json` prints nothing. `git grep -n "endpoint" apps/api/internal/push` shows no logger call that takes an endpoint.
-- [ ] **Manual checks.** Record each result, or "not run" with the reason, in the commit message:
+- [x] **Dependency review:** `git diff main -- apps/api/go.mod apps/api/go.sum apps/web/package.json` prints nothing. `git grep -n "endpoint" apps/api/internal/push` shows no logger call that takes an endpoint.
+- [x] **Manual checks.** Record each result, or "not run" with the reason, in the commit message: Not run (needs real devices and HTTPS); AC-22, AC-23, AC-24 are all "not run".
   - AC-22 needs an HTTPS `DAYBOOK_ORIGIN` and an Android Chrome installed app. Save a time 2 minutes ahead: one notification with the fixed text arrives, and tapping it opens `/journal/{today}`. The next day, after writing first, nothing arrives.
   - AC-23 needs iOS 16.4 or later. A Safari tab shows the `ios-install` hint. The Home Screen app, after sign-in, subscribes and shows the empty push; this settles Open question 5.
   - AC-24: sign out with reminders on. `psql` shows this device's `push_subscriptions` row deleted right away.

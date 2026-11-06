@@ -21,6 +21,11 @@ type SettingsUpdate struct {
 	SetBirthDate   bool
 }
 
+type ReminderInput struct {
+	Time, TimeZone, Endpoint string
+	PreviousEndpoint         *string
+}
+
 type Store struct {
 	db gen.DBTX
 }

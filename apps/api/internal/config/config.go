@@ -1,6 +1,7 @@
 package config
 
 import (
+	"crypto/ecdsa"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -8,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"daybook/api/internal/push"
 
 	_ "time/tzdata"
 )
@@ -22,6 +25,9 @@ type Config struct {
 	SMTPUsername      string
 	SMTPPassword      string
 	SMTPRequireTLS    bool
+	VAPIDPublicKey    string
+	VAPIDSubject      string
+	VAPIDKey          *ecdsa.PrivateKey
 	CompatibilityZone *time.Location
 	ShutdownTimeout   time.Duration
 }
@@ -60,6 +66,23 @@ func Load(getenv func(string) string) (Config, error) {
 	if (smtpUsername == "") != (smtpPassword == "") {
 		return Config{}, errors.New("SMTP_USERNAME and SMTP_PASSWORD must both be set or both be empty")
 	}
+	vapidPublic := strings.TrimSpace(getenv("VAPID_PUBLIC_KEY"))
+	vapidPrivate := strings.TrimSpace(getenv("VAPID_PRIVATE_KEY"))
+	vapidSubject := strings.TrimSpace(getenv("VAPID_SUBJECT"))
+	var vapidKey *ecdsa.PrivateKey
+	if vapidPublic != "" || vapidPrivate != "" || vapidSubject != "" {
+		if vapidPublic == "" || vapidPrivate == "" || vapidSubject == "" {
+			return Config{}, errors.New("VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT must all be set or all be empty")
+		}
+		vapidKey, err = push.ParseKeys(vapidPublic, vapidPrivate)
+		if err != nil {
+			return Config{}, errors.New("VAPID_PRIVATE_KEY must match VAPID_PUBLIC_KEY (base64url P-256)")
+		}
+		subject, err := url.Parse(vapidSubject)
+		if err != nil || !((subject.Scheme == "mailto" && subject.Opaque != "") || (subject.Scheme == "https" && subject.Host != "")) {
+			return Config{}, errors.New("VAPID_SUBJECT must be a mailto: or https: URL")
+		}
+	}
 	compatibilityZone, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
 		return Config{}, fmt.Errorf("load compatibility zone: %w", err)
@@ -78,6 +101,9 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPUsername:      smtpUsername,
 		SMTPPassword:      smtpPassword,
 		SMTPRequireTLS:    !strings.EqualFold(smtpHost, "mailpit"),
+		VAPIDPublicKey:    vapidPublic,
+		VAPIDSubject:      vapidSubject,
+		VAPIDKey:          vapidKey,
 		CompatibilityZone: compatibilityZone,
 		ShutdownTimeout:   5 * time.Second,
 	}, nil

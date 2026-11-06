@@ -82,3 +82,5 @@ export type YearReview = {
   busiestWeekday: { weekday: number; days: number } | null;
   longestStreak: { count: number; startsOn: string; endsOn: string } | null;
 };
+
+export type Reminder = { time: string | null; timeZone: string | null; devices: number; thisDevice: boolean; publicKey: string | null };

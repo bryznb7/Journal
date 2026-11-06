@@ -283,3 +283,16 @@ func TestMergeMemoriesOrdersKindsAndPaginates(t *testing.T) {
 }
 
 func stringPointer(value string) *string { return &value }
+
+func TestTimeZoneRule(t *testing.T) {
+	for _, zone := range []string{"UTC", "Asia/Taipei"} {
+		if got, err := TimeZone(zone); err != nil || got == nil {
+			t.Fatalf("TimeZone(%q) = %v, %v", zone, got, err)
+		}
+	}
+	for _, zone := range []string{"", "CET", "Local", "Nowhere/Zone", "Europe/" + strings.Repeat("a", 94)} {
+		if _, err := TimeZone(zone); err != ErrInvalidTimeZone {
+			t.Fatalf("TimeZone(%q) error = %v", zone, err)
+		}
+	}
+}

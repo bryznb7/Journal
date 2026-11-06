@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import backup from "./fixtures/daybook-backup.json";
 import { localDateString } from "../lib/dates";
@@ -603,6 +603,79 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
     await page.screenshot({ path, fullPage: true });
     await testInfo.attach(name, { path, contentType: "image/png" });
   }
+});
+
+// sw.js leaves /api/ requests to the network, so page and context routes still see them; no serviceWorkers: "block" needed.
+// The glob "**/api/reminder" does not match "/api/reminder/device", so the device route is never stubbed by accident.
+const reminder = (over = {}) => ({ time: null, timeZone: null, devices: 0, thisDevice: false, publicKey: null, ...over });
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
+const deviceRequests = (on: Page | BrowserContext) => {
+  const seen: string[] = [];
+  on.on("request", (request) => { if (new URL(request.url()).pathname === "/api/reminder/device") seen.push(request.method()); });
+  return seen;
+};
+
+test("reminder card states and retry", async ({ context, page }) => {
+  await context.grantPermissions(["notifications"]);
+  const devices = deviceRequests(page);
+  let answer: { status: number; json: unknown } = { status: 200, json: reminder() };
+  await page.route("**/api/reminder", (route) => route.fulfill(answer));
+  await page.goto("/settings");
+  const card = page.getByRole("region", { name: "Daily reminder" });
+  await expect(card.getByText("Reminders aren't set up on this server yet.")).toBeVisible();
+  const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
+  expect(headings[headings.indexOf("Life in weeks") + 1]).toBe("Daily reminder");
+  await expect(page.getByLabel("Remind me to write")).toHaveCount(0);
+
+  answer = { status: 500, json: { error: { code: "x", message: "x" } } };
+  await page.reload();
+  const retry = card.getByRole("button", { name: "Retry reminder" });
+  await expect(retry).toBeVisible();
+
+  answer = { status: 200, json: reminder({ publicKey: "BKey" }) };
+  await retry.click();
+  await expect(page.getByLabel("Remind me to write")).not.toBeChecked();
+  await expect(page.getByLabel("Reminder time")).toHaveValue("20:00");
+  await expect(card.getByText("Notifications are blocked")).toHaveCount(0);
+  expect(devices).toEqual([]);
+});
+
+test("reminder off switch in non-ready states", async ({ context, page }) => {
+  const methods: string[] = [];
+  const devices = deviceRequests(context);
+  let on = true;
+  await context.route("**/api/reminder", (route) => {
+    const method = route.request().method();
+    methods.push(method);
+    if (method === "DELETE") on = false;
+    return route.fulfill({ json: on ? reminder({ time: "20:00", timeZone: "Europe/London", devices: 2, publicKey: "BKey" }) : reminder({ publicKey: "BKey" }) });
+  });
+  const card = (at: Page) => at.getByRole("region", { name: "Daily reminder" });
+  const summary = "Reminders are on for 2 device(s) at 20:00 in Europe/London.";
+
+  await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied" }));
+  await page.goto("/settings");
+  await expect(card(page).getByText("Notifications are blocked for Daybook.")).toBeVisible();
+  await expect(card(page).getByText(summary)).toBeVisible();
+  await card(page).getByRole("button", { name: "Turn off reminders" }).click();
+  await expect(page.locator("#status")).toContainText("Reminder turned off.");
+  expect(methods).toContain("DELETE");
+  await expect(card(page).getByText(summary)).toHaveCount(0);
+
+  on = true;
+  const noPush = await context.newPage();
+  await noPush.addInitScript(() => { delete (window as { PushManager?: unknown }).PushManager; });
+  await noPush.goto("/settings");
+  await expect(card(noPush).getByText("This browser can't show reminders.")).toBeVisible();
+  await expect(card(noPush).getByText(summary)).toBeVisible();
+  await expect(card(noPush).getByRole("button", { name: "Turn off reminders" })).toBeVisible();
+
+  const iphone = await context.newPage();
+  await iphone.addInitScript((ua) => Object.defineProperty(navigator, "userAgent", { get: () => ua }), IPHONE);
+  await iphone.goto("/settings");
+  await expect(card(iphone).getByText("Add Daybook to your Home Screen (iOS 16.4 or later)")).toBeVisible();
+  await expect(card(iphone).getByRole("button", { name: "Turn off reminders" })).toBeVisible();
+  expect(devices).toEqual([]);
 });
 
 // Keep last: it signs a session out.

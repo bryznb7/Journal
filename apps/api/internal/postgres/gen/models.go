@@ -17,10 +17,13 @@ type AccountToken struct {
 }
 
 type AppSetting struct {
-	UserID         int64       `json:"user_id"`
-	AppearanceMode string      `json:"appearance_mode"`
-	AccentColor    string      `json:"accent_color"`
-	BirthDate      pgtype.Date `json:"birth_date"`
+	UserID           int64       `json:"user_id"`
+	AppearanceMode   string      `json:"appearance_mode"`
+	AccentColor      string      `json:"accent_color"`
+	BirthDate        pgtype.Date `json:"birth_date"`
+	ReminderTime     pgtype.Time `json:"reminder_time"`
+	ReminderTimeZone pgtype.Text `json:"reminder_time_zone"`
+	ReminderSentOn   pgtype.Date `json:"reminder_sent_on"`
 }
 
 type DailyEntry struct {
@@ -29,6 +32,12 @@ type DailyEntry struct {
 	Content   string             `json:"content"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type PushSubscription struct {
+	Endpoint  string             `json:"endpoint"`
+	UserID    int64              `json:"user_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
 type Session struct {

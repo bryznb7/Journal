@@ -133,12 +133,9 @@ func ParseOnThisDay(date, timeZone string) (OnThisDayParams, error) {
 	if err != nil {
 		return OnThisDayParams{}, ErrInvalidDate
 	}
-	zone, err := location(timeZone)
+	zone, err := TimeZone(timeZone)
 	if err != nil {
 		return OnThisDayParams{}, err
-	}
-	if timeZone != "UTC" && !strings.Contains(timeZone, "/") {
-		return OnThisDayParams{}, ErrInvalidTimeZone
 	}
 	year, month, dayOfMonth := day.Date()
 	days := []string{day.Format("01-02")}
@@ -403,6 +400,14 @@ func MergeMemories(entries []JournalRow, thoughtRows []ThoughtRow, timeZone stri
 	}
 	page.NextCursor = &encoded
 	return page, nil
+}
+
+// TimeZone accepts only IANA "Area/City" names or UTC, so a local day boundary is unambiguous.
+func TimeZone(value string) (*time.Location, error) {
+	if value != "UTC" && !strings.Contains(value, "/") {
+		return nil, ErrInvalidTimeZone
+	}
+	return location(value)
 }
 
 func location(value string) (*time.Location, error) {
