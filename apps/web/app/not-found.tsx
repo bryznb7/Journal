@@ -1,0 +1,18 @@
+import { cookies } from "next/headers";
+import { AuthPage } from "../features/account/auth-page";
+
+// The cookie is only a hint, as on `/`. No loading.tsx exists anywhere, so this keeps its HTTP 404 status.
+export default async function NotFound() {
+  const signedIn = (await cookies()).has("daybook_session");
+  return <>
+    <title>Page not found – Daybook</title>
+    <AuthPage title="Page not found.">
+      <div className="daybook-auth-form">
+        <h2>Nothing here</h2>
+        <p>This page doesn’t exist or has moved.</p>
+        <p><a className="button-link" href="/">Back to home</a></p>
+        {signedIn && <p><a className="button-link" href="/dashboard">Go to dashboard</a></p>}
+      </div>
+    </AuthPage>
+  </>;
+}

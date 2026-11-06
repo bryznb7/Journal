@@ -200,6 +200,15 @@ test("stale draft shows a conflict and sends nothing until the user chooses", as
   await expect(editor).toHaveValue("device text");
 });
 
+test("the word count and save status stay in view while writing on a phone", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "checks the phone layout");
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.goto("/journal/2026-09-02");
+  await page.getByRole("textbox", { name: JOURNAL_PROMPT }).fill(Array.from({ length: 8 }, (_, i) => `Synthetic paragraph ${i + 1} about the day.`).join("\n\n"));
+  await expect(savedStatus(page)).toBeInViewport();
+  await expect(page.getByText(/^\d+ words?$/)).toBeInViewport();
+});
+
 test("offline, conflict and unsaved writing notices fit the phone width", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
   await page.goto("/dashboard");

@@ -36,6 +36,51 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   expect(hinted.cacheControl).toContain("no-store");
 });
 
+test("unknown and invalid routes return the branded 404", async ({ baseURL }) => {
+  const get = async (path: string, extraHTTPHeaders?: Record<string, string>) => {
+    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
+    try {
+      const response = await api.get(path, { maxRedirects: 0 });
+      return { status: response.status(), body: await response.text() };
+    } finally {
+      await api.dispose();
+    }
+  };
+  const anonymous = await get("/no-such-page");
+  expect(anonymous.status).toBe(404);
+  expect(anonymous.body).toContain("Page not found.");
+  expect(anonymous.body).toContain('href="/"');
+  expect(anonymous.body).not.toContain('href="/dashboard"');
+
+  const hinted = await get("/no-such-page", { cookie: "daybook_session=x" });
+  expect(hinted.status).toBe(404);
+  expect(hinted.body).toContain('href="/dashboard"');
+
+  const year = await get("/year/abcd");
+  expect(year.status).toBe(404);
+  expect(year.body).toContain("Page not found.");
+});
+
+test("expired verification link offers a new one", async ({ page }) => {
+  const bodies: unknown[] = [];
+  await page.route("**/api/auth/resend-verification", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/verify-email#token=not-a-real-token");
+  await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
+  await page.getByLabel("Email").fill("synthetic@example.test");
+  await page.getByRole("button", { name: "Send a new link" }).click();
+  await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
+  expect(bodies).toEqual([{ email: "synthetic@example.test" }]);
+
+  await page.goto("/verify-email#token=x&purpose=email");
+  await expect(page.getByRole("heading", { level: 1, name: "Confirm your email." })).toBeVisible();
+  // Wait for the failed verify to settle, or the absence check below passes before canResend could ever be set.
+  await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send a new link" })).toHaveCount(0);
+});
+
 test("the manifest and its icons are served without a session", async ({ request }) => {
   const response = await request.get("/manifest.webmanifest", { maxRedirects: 0 });
   expect(response.status()).toBe(200);

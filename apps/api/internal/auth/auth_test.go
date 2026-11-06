@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"strings"
 	"bytes"
 	"log/slog"
 	"net/http"
@@ -53,5 +54,21 @@ func TestMutationOriginAndLimit(t *testing.T) {
 	now = now.Add(16 * time.Minute)
 	if service.limited("login:test") {
 		t.Fatal("limit did not expire")
+	}
+}
+
+func TestSendLinkStatesLifetime(t *testing.T) {
+	mail := &captureMail{}
+	svc := New(nil, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	for purpose, want := range map[string]string{"verify": "expires in 24 hours", "email": "expires in 24 hours", "reset": "expires in 1 hour."} {
+		if err := svc.sendLink("a@example.test", purpose, "tok"); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(mail.body, want) || strings.Contains(mail.body, "soon") {
+			t.Fatalf("%s body = %q, want %q", purpose, mail.body, want)
+		}
+	}
+	if tokenLifetime("reset") != time.Hour || tokenLifetime("verify") != 24*time.Hour || tokenLifetime("email") != 24*time.Hour {
+		t.Fatal("unexpected token lifetimes")
 	}
 }

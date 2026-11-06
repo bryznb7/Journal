@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -107,6 +108,14 @@ func duplicate(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
+// tokenLifetime is how long an emailed link stays valid.
+func tokenLifetime(purpose string) time.Duration {
+	if purpose == "reset" {
+		return time.Hour
+	}
+	return 24 * time.Hour
+}
+
 func (s *Service) sendLink(to, purpose, raw string) error {
 	path, subject, body := "/verify-email", "Verify your Daybook email", "Open this link to verify your Daybook email:\n"
 	if purpose == "reset" {
@@ -119,7 +128,11 @@ func (s *Service) sendLink(to, purpose, raw string) error {
 	if purpose == "email" {
 		link += "&purpose=email"
 	}
-	return s.mail.Send(to, subject, body+link+"\n\nThis link expires soon. If you did not request it, you can ignore this message.")
+	life := "1 hour"
+	if h := int(tokenLifetime(purpose).Hours()); h != 1 {
+		life = fmt.Sprintf("%d hours", h)
+	}
+	return s.mail.Send(to, subject, body+link+"\n\nThis link expires in "+life+". If you did not request it, you can ignore this message.")
 }
 
 func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pendingEmail string) (string, error) {
@@ -127,10 +140,7 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 	if err != nil {
 		return "", err
 	}
-	expiry := s.now().Add(24 * time.Hour)
-	if purpose == "reset" {
-		expiry = s.now().Add(time.Hour)
-	}
+	expiry := s.now().Add(tokenLifetime(purpose))
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return "", err
