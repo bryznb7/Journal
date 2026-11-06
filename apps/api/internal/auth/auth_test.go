@@ -1,11 +1,13 @@
 package auth
 
 import (
-	"strings"
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -34,7 +36,7 @@ func TestPasswordAndToken(t *testing.T) {
 
 func TestMutationOriginAndLimit(t *testing.T) {
 	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
-	service := New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	service := New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false)
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil)
 	if service.validOrigin(request) {
 		t.Fatal("missing mutation origin accepted")
@@ -44,22 +46,22 @@ func TestMutationOriginAndLimit(t *testing.T) {
 		t.Fatal("same origin rejected")
 	}
 	for range 10 {
-		if service.limited("login:test") {
+		if service.limited("login:test", loginPairMax) {
 			t.Fatal("limited too soon")
 		}
 	}
-	if !service.limited("login:test") {
+	if !service.limited("login:test", loginPairMax) {
 		t.Fatal("limit not enforced")
 	}
 	now = now.Add(16 * time.Minute)
-	if service.limited("login:test") {
+	if service.limited("login:test", loginPairMax) {
 		t.Fatal("limit did not expire")
 	}
 }
 
 func TestSendLinkStatesLifetime(t *testing.T) {
 	mail := &captureMail{}
-	svc := New(nil, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	svc := New(nil, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false)
 	for purpose, want := range map[string]string{"verify": "expires in 24 hours", "email": "expires in 24 hours", "reset": "expires in 1 hour."} {
 		if err := svc.sendLink("a@example.test", purpose, "tok"); err != nil {
 			t.Fatal(err)
@@ -70,5 +72,137 @@ func TestSendLinkStatesLifetime(t *testing.T) {
 	}
 	if tokenLifetime("reset") != time.Hour || tokenLifetime("verify") != 24*time.Hour || tokenLifetime("email") != 24*time.Hour {
 		t.Fatal("unexpected token lifetimes")
+	}
+}
+
+func testService(now *time.Time, trustProxy bool) *Service {
+	return New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return *now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), trustProxy)
+}
+
+func TestClientIP(t *testing.T) {
+	now := time.Now()
+	for _, tc := range []struct {
+		name, remote, realIP, forwarded, want string
+		trust                                 bool
+	}{
+		{"untrusted ignores spoofed headers", "203.0.113.5:1234", "1.2.3.4", "1.2.3.4", "203.0.113.5", false},
+		{"trusted X-Real-IP", "172.18.0.2:1234", "198.51.100.7", "", "198.51.100.7", true},
+		{"trusted junk X-Real-IP", "172.18.0.2:1234", "junk", "", "172.18.0.2", true},
+		{"trusted no header", "172.18.0.2:1234", "", "", "172.18.0.2", true},
+		{"trusted ignores X-Forwarded-For", "172.18.0.2:1234", "", "1.2.3.4", "172.18.0.2", true},
+		{"IPv6 grouped by /64", "172.18.0.2:1234", "2001:db8:1:2:3:4:5:6", "", "2001:db8:1:2::", true},
+		{"RemoteAddr without port", "unix-socket", "", "", "unix-socket", false},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil)
+		r.RemoteAddr = tc.remote
+		if tc.realIP != "" {
+			r.Header.Set("X-Real-IP", tc.realIP)
+		}
+		if tc.forwarded != "" {
+			r.Header.Set("X-Forwarded-For", tc.forwarded)
+		}
+		if got := testService(&now, tc.trust).clientIP(r); got != tc.want {
+			t.Errorf("%s: clientIP = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestLimitPrunesExpired(t *testing.T) {
+	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
+	service := testService(&now, false)
+	for i := range 100 {
+		service.limited(fmt.Sprintf("login:%d", i), loginPairMax)
+	}
+	now = now.Add(10 * time.Minute)
+	service.limited("fresh", loginPairMax)
+	now = now.Add(6 * time.Minute)
+	service.limited("new", loginPairMax)
+	if _, ok := service.attempts["fresh"]; len(service.attempts) != 2 || !ok {
+		t.Fatalf("attempts after prune = %d entries, fresh kept %v", len(service.attempts), ok)
+	}
+}
+
+func TestSignInLimitKeys(t *testing.T) {
+	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
+	service := testService(&now, false)
+	for range loginPairMax {
+		if service.signInLimited("victim@example.test", "203.0.113.9") {
+			t.Fatal("pair limited too soon")
+		}
+	}
+	if !service.signInLimited("victim@example.test", "203.0.113.9") {
+		t.Fatal("pair limit not enforced")
+	}
+	if service.signInLimited("victim@example.test", "198.51.100.1") {
+		t.Fatal("stranger locked the owner out")
+	}
+	for i := range loginIPMax {
+		if service.signInLimited(fmt.Sprintf("spray-%d@example.test", i), "203.0.113.10") {
+			t.Fatal("IP limited too soon")
+		}
+	}
+	if !service.signInLimited("spray-last@example.test", "203.0.113.10") {
+		t.Fatal("per-IP limit not enforced")
+	}
+	for i := range loginEmailMax {
+		if service.signInLimited("target@example.test", fmt.Sprintf("192.0.2.%d", i+10)) {
+			t.Fatal("email limited too soon")
+		}
+	}
+	if !service.signInLimited("target@example.test", "192.0.2.200") {
+		t.Fatal("per-email limit not enforced")
+	}
+	// One attacker IP hammering a single email must not fill that email's bucket (short-circuit order).
+	for range loginIPMax {
+		service.signInLimited("owner@example.test", "203.0.113.20")
+	}
+	if service.signInLimited("owner@example.test", "198.51.100.50") {
+		t.Fatal("single attacker IP locked the owner out via the per-email bucket")
+	}
+	service.clearLimit("login:victim@example.test|203.0.113.9")
+	if service.signInLimited("victim@example.test", "203.0.113.9") {
+		t.Fatal("clearLimit did not reset the pair")
+	}
+}
+
+func postJSON(service *Service, path, body string) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	service.Register(mux)
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Header.Set("Origin", "http://127.0.0.1:4318")
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	return w
+}
+
+func TestTokenRoutesRateLimited(t *testing.T) {
+	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
+	service := testService(&now, false)
+	for range tokenIPMax {
+		service.limited("token:192.0.2.1", tokenIPMax)
+	}
+	for path, body := range map[string]string{
+		"/api/auth/verify":         `{"token":"x"}`,
+		"/api/auth/reset-password": `{"token":"x","password":"long enough password"}`,
+	} {
+		w := postJSON(service, path, body)
+		var got struct{ Error struct{ Code string } }
+		if err := json.NewDecoder(w.Body).Decode(&got); err != nil || w.Code != 429 || got.Error.Code != "rate_limited" {
+			t.Fatalf("%s: %d %q %v", path, w.Code, got.Error.Code, err)
+		}
+	}
+}
+
+func TestForgotAndResendLimitedPerIP(t *testing.T) {
+	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
+	service := testService(&now, false)
+	for range mailIPMax {
+		service.limited("mail:192.0.2.1", mailIPMax)
+	}
+	for _, path := range []string{"/api/auth/forgot-password", "/api/auth/resend-verification"} {
+		if w := postJSON(service, path, `{"email":"someone@example.test"}`); w.Code != 202 {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
 	}
 }

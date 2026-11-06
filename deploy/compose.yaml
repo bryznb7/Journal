@@ -43,6 +43,7 @@ services:
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       DATABASE_URL: postgres://${POSTGRES_USER:-daybook}:${POSTGRES_PASSWORD:-daybook-local}@db:5432/${POSTGRES_DB:-daybook}?sslmode=disable
       DAYBOOK_API_ADDRESS: :8080
+      DAYBOOK_TRUST_PROXY: "true"
       DAYBOOK_ORIGIN: ${DAYBOOK_ORIGIN:-http://127.0.0.1:4318}
     depends_on:
       migrate:

@@ -25,6 +25,7 @@ type Config struct {
 	SMTPUsername      string
 	SMTPPassword      string
 	SMTPRequireTLS    bool
+	TrustProxy        bool
 	VAPIDPublicKey    string
 	VAPIDSubject      string
 	VAPIDKey          *ecdsa.PrivateKey
@@ -91,6 +92,13 @@ func Load(getenv func(string) string) (Config, error) {
 	if apiAddress == "" {
 		apiAddress = ":8080"
 	}
+	trustProxy := false
+	if v := strings.TrimSpace(getenv("DAYBOOK_TRUST_PROXY")); v != "" {
+		trustProxy, err = strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, errors.New("DAYBOOK_TRUST_PROXY must be true or false")
+		}
+	}
 	return Config{
 		Address:           apiAddress,
 		DatabaseURL:       databaseURL,
@@ -101,6 +109,7 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPUsername:      smtpUsername,
 		SMTPPassword:      smtpPassword,
 		SMTPRequireTLS:    !strings.EqualFold(smtpHost, "mailpit"),
+		TrustProxy:        trustProxy,
 		VAPIDPublicKey:    vapidPublic,
 		VAPIDSubject:      vapidSubject,
 		VAPIDKey:          vapidKey,
