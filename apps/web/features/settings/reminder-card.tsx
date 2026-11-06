@@ -89,6 +89,14 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
 
   const mode = data && env ? reminderMode({ configured: data.reminder.publicKey !== null, hasPush: env.hasPush, isIos: ios, standalone, permission: env.permission }) : null;
   const state = data && env ? reminderCardState({ reminder: data.reminder, localSubscribed: data.sub !== null, deviceZone: env.deviceZone }) : null;
+  // "Turn off reminders" unmounts with the summary in the blocked and iOS-install views; hand focus to the heading rather than dropping it on <body>.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const hadSummary = useRef(false);
+  const hasSummary = Boolean(state?.summary);
+  useEffect(() => {
+    if (hadSummary.current && !hasSummary && mode !== "ready" && document.activeElement === document.body) heading.current?.focus();
+    hadSummary.current = hasSummary;
+  });
   const blocked: Record<string, string> = {
     "not-configured": "Reminders aren't set up on this server yet.",
     unsupported: "This browser can't show reminders.",
@@ -96,7 +104,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   };
 
   return <section className="settings-card" aria-labelledby="reminder-heading">
-    <h2 id="reminder-heading">Daily reminder</h2>
+    <h2 id="reminder-heading" ref={heading} tabIndex={-1}>Daily reminder</h2>
     <p>One nudge a day to write, sent only when today&apos;s entry is still empty. Your browser&apos;s push service can tell which days a reminder was sent.</p>
     {failed && <div role="alert"><p>Could not load the reminder.</p><button type="button" onClick={() => { void load(); }}>Retry reminder</button></div>}
     {!data && !failed && <p role="status">Loading reminder…</p>}
