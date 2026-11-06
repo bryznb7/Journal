@@ -60,6 +60,8 @@ services:
   web:
     build:
       context: ../apps/web
+    environment:
+      DAYBOOK_CONTACT_EMAIL: ${DAYBOOK_CONTACT_EMAIL:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
       interval: 5s

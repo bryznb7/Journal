@@ -19,6 +19,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
       <div className="public-wrap public-footer-inner">
         <div className="brand"><span aria-hidden="true">{logo}</span><span className="brand-name">Daybook</span></div>
         <p>A private daily journal.</p>
+        <nav aria-label="Legal" className="public-footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
         <p>© {new Date().getFullYear()} Daybook</p>
       </div>
     </footer>
