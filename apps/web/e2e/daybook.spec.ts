@@ -616,7 +616,8 @@ const deviceRequests = (on: Page | BrowserContext) => {
 };
 
 test("reminder card states and retry", async ({ context, page }) => {
-  await context.grantPermissions(["notifications"]);
+  // Headless Chromium reports Notification.permission as "denied" even after grantPermissions, so stub the undecided state the card must treat as ready.
+  await context.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
   const devices = deviceRequests(page);
   let answer: { status: number; json: unknown } = { status: 200, json: reminder() };
   await page.route("**/api/reminder", (route) => route.fulfill(answer));
