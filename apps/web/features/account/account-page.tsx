@@ -3,6 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
+import { userDraftKeys } from "../../lib/drafts";
 
 async function change(path: string, method: string, body: object) {
   const response = await fetch(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -14,7 +15,7 @@ async function change(path: string, method: string, body: object) {
 type Row = "name" | "email" | "password" | "delete";
 
 export function AccountPage() {
-  const { account, updateAccount, signOut } = useDaybook();
+  const { userId, account, updateAccount, signOut } = useDaybook();
   const [open, setOpen] = useState<Row | null>(null);
   const [name, setName] = useState(account.name);
   const [email, setEmail] = useState("");
@@ -99,6 +100,7 @@ export function AccountPage() {
       {open === "delete" && <div className="account-row-form" id="account-delete"><form className="account-form" onSubmit={(event) => submit(event, async () => {
         if (!confirm("Permanently delete your Daybook account and all its data?")) return;
         await change("/api/account", "DELETE", { password: deletePassword });
+        try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
         location.assign("/sign-up");
       })}>
         <label>Current password<input type="password" autoComplete="current-password" required autoFocus value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} /></label>

@@ -1,23 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAutosaver } from "../lib/autosave";
+import { createAutosaver, watchReconnect } from "../lib/autosave";
+import { adoptSessionDraft } from "../lib/drafts";
 
-function setup(save: (value: string) => Promise<void>) {
-  const values = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => { values.set(key, value); },
-    removeItem: (key: string) => { values.delete(key); }
-  };
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+const mapStorage = (values = new Map<string, string>()) => ({
+  values,
+  getItem: (key: string) => values.get(key) ?? null,
+  setItem: (key: string, value: string) => { values.set(key, value); },
+  removeItem: (key: string) => { values.delete(key); }
+});
+
+function setup(save: (value: string) => Promise<void>, extra: { verify?: () => Promise<void>; base?: () => string; storage?: Store } = {}) {
+  const fallback = mapStorage();
+  const values = fallback.values;
   let scheduled: (() => void) | undefined;
+  const delays: number[] = [];
   const statuses: string[] = [];
   const draftKey = "daybook:user_alice:journal:2026-09-07";
   const saver = createAutosaver({
-    draftKey, save, storage, onStatus: (value) => statuses.push(value),
-    setTimer: (callback) => { scheduled = callback; return 1; },
+    draftKey, save, storage: extra.storage ?? fallback, verify: extra.verify, base: extra.base,
+    onStatus: (value) => statuses.push(value),
+    setTimer: (callback, delay) => { scheduled = callback; delays.push(delay); return 1; },
     clearTimer: () => { scheduled = undefined; }
   });
-  return { saver, values, statuses, draftKey, fire: () => scheduled?.() };
+  const fire = async () => { scheduled?.(); await tick(); await tick(); };
+  return { saver, values, statuses, draftKey, delays, fire, scheduled: () => scheduled };
 }
 
 test("input stores the newest value under the identity-scoped draft key", () => {
@@ -125,4 +134,248 @@ test("revisiting the same draft waits for its canceled in-flight write", async (
   assert.deepEqual(started, ["old", "new"]);
   assert.equal(server, "new");
   assert.equal(values.has(draftKey), false);
+});
+
+const accountChanged = () => new Error("Your account changed. Reload to continue.");
+const offlineError = () => new TypeError("Failed to fetch");
+
+for (const [name, failure] of [["TypeError", offlineError], ["503", () => Object.assign(new Error("x"), { status: 503 })]] as const) {
+  test(`unreachable ${name} failures back off from 2 s to 60 s and keep the draft`, async () => {
+    const { saver, values, statuses, delays, draftKey, fire } = setup(async () => { throw failure(); });
+    saver.input("keep");
+    await saver.flush();
+    for (let i = 0; i < 3; i++) await fire();
+    assert.deepEqual(statuses.filter((status) => status !== "Saving"), ["Offline", "Offline", "Offline", "Offline"]);
+    assert.deepEqual(delays.slice(1), [2000, 4000, 8000, 16000]);
+    for (let i = 0; i < 6; i++) await fire();
+    assert.equal(delays.at(-1), 60000);
+    assert.equal(values.get(draftKey), "keep");
+  });
+}
+
+test("server rejections are plain failures with no backoff", async () => {
+  for (const failure of [new Error("Request failed."), Object.assign(new Error("x"), { status: 500 }), new Error("You are signed out.")]) {
+    const { saver, statuses, delays } = setup(async () => { throw failure; });
+    saver.input("keep");
+    const before = delays.length;
+    await saver.flush();
+    assert.equal(statuses.at(-1), "Save failed");
+    assert.equal(delays.length, before);
+  }
+});
+
+test("offline typing shows no Saving, keeps the backoff count and does not re-save at once", async () => {
+  const { saver, statuses, delays, fire } = setup(async () => { throw offlineError(); });
+  saver.input("a");
+  await saver.flush();
+  await fire();
+  const offlineAt = statuses.length;
+  saver.input("x");
+  await fire();
+  assert.equal(statuses.slice(offlineAt).includes("Saving"), false);
+  assert.equal(delays.at(-1), 8000);
+
+  const saves: string[] = [];
+  let reject!: (error: unknown) => void;
+  const pending = new Promise<void>((_, fail) => { reject = fail; });
+  const second = setup(async (value) => { saves.push(value); await pending; });
+  second.saver.input("one");
+  const flushing = second.saver.flush();
+  second.saver.input("two");
+  reject(offlineError());
+  await flushing;
+  await tick();
+  await tick();
+  assert.deepEqual(saves, ["one"]);
+  assert.equal(second.statuses.at(-1), "Offline");
+});
+
+test("retry only acts when offline and idle, and restarts the backoff", async () => {
+  let verifies = 0;
+  let saves = 0;
+  let hold: Promise<void> | undefined;
+  const { saver, delays, fire } = setup(async () => {
+    saves++;
+    if (hold) await hold;
+    throw offlineError();
+  }, { verify: async () => { verifies++; } });
+  saver.input("a");
+  saver.retry();
+  await tick();
+  assert.equal(saves, 0);
+
+  await saver.flush();
+  assert.deepEqual(delays.slice(1), [2000]);
+  let release!: () => void;
+  hold = new Promise<void>((resolve) => { release = resolve; });
+  const firing = fire();
+  await tick();
+  saver.retry();
+  await tick();
+  assert.equal(saves, 2);
+  hold = undefined;
+  release();
+  await firing;
+  await tick();
+  assert.deepEqual(delays.slice(1), [2000, 4000]);
+
+  verifies = 0;
+  saver.retry();
+  await tick();
+  await tick();
+  assert.equal(verifies, 1);
+  assert.equal(saves, 3);
+  assert.equal(delays.at(-1), 2000);
+});
+
+test("a successful save after Offline clears the draft and its base and resets the backoff", async () => {
+  let fail = true;
+  const { saver, values, statuses, delays, draftKey, fire } = setup(async () => { if (fail) throw offlineError(); }, { base: () => "t1" });
+  saver.input("keep");
+  await saver.flush();
+  assert.equal(values.get(`${draftKey}:base`), "t1");
+  fail = false;
+  await fire();
+  assert.equal(statuses.at(-1), "Saved securely");
+  assert.equal(values.has(draftKey), false);
+  assert.equal(values.has(`${draftKey}:base`), false);
+  fail = true;
+  saver.input("more");
+  await saver.flush();
+  assert.equal(delays.at(-1), 2000);
+});
+
+test("cancel during backoff clears the timer and the captured callback does nothing", async () => {
+  let saves = 0;
+  const { saver, scheduled } = setup(async () => { saves++; throw offlineError(); });
+  saver.input("keep");
+  await saver.flush();
+  const captured = scheduled();
+  assert.ok(captured);
+  saver.cancel();
+  assert.equal(scheduled(), undefined);
+  captured();
+  await tick();
+  assert.equal(saves, 1);
+});
+
+test("an account change found by verify stops every later save", async () => {
+  let verifyError: Error | undefined;
+  let saves = 0;
+  const { saver, statuses, delays, fire } = setup(async () => { saves++; throw offlineError(); }, {
+    verify: async () => { if (verifyError) throw verifyError; }
+  });
+  saver.input("x");
+  await saver.flush();
+  const before = delays.length;
+  verifyError = accountChanged();
+  await fire();
+  assert.equal(saves, 1);
+  assert.equal(statuses.at(-1), "Account changed");
+  assert.equal(delays.length, before);
+  saver.input("y");
+  await fire();
+  assert.equal(saves, 1);
+});
+
+test("an unreachable verify goes Offline and backs off; typing never verifies", async () => {
+  let saves = 0;
+  const offline = setup(async () => { saves++; }, { verify: async () => { throw offlineError(); } });
+  offline.saver.input("x");
+  await offline.saver.flush();
+  assert.equal(saves, 0);
+  assert.equal(offline.statuses.at(-1), "Offline");
+  assert.equal(offline.delays.at(-1), 2000);
+
+  let verifies = 0;
+  const typing = setup(async () => { saves++; }, { verify: async () => { verifies++; } });
+  typing.saver.input("x");
+  await typing.fire();
+  assert.equal(verifies, 0);
+  assert.equal(saves, 1);
+});
+
+test("an adopted session draft is pending and flushes", async () => {
+  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  const session = mapStorage(new Map([[draftKey, "adopted"]]));
+  const local = mapStorage();
+  adoptSessionDraft(draftKey, session, local);
+  const saves: string[] = [];
+  const { saver } = setup(async (value) => { saves.push(value); }, { storage: local });
+  assert.equal(saver.hasPending(), true);
+  await saver.flush();
+  assert.deepEqual(saves, ["adopted"]);
+});
+
+test("a draft removed from storage is no longer pending and never saved", async () => {
+  let saves = 0;
+  const { saver, values, draftKey, fire } = setup(async () => { saves++; throw offlineError(); });
+  saver.input("x");
+  await saver.flush();
+  values.delete(draftKey);
+  assert.equal(saver.hasPending(), false);
+  await fire();
+  saver.retry();
+  await tick();
+  assert.equal(saves, 1);
+});
+
+test("a full storage does not break typing, but an unreachable save is then a plain failure", async () => {
+  const saves: string[] = [];
+  const full = {
+    getItem: () => null,
+    setItem: () => { throw new DOMException("full", "QuotaExceededError"); },
+    removeItem: () => {}
+  };
+  const { saver, statuses, fire } = setup(async (value) => { saves.push(value); throw offlineError(); }, { storage: full });
+  assert.doesNotThrow(() => saver.input("x"));
+  await fire();
+  assert.deepEqual(saves, ["x"]);
+  assert.equal(statuses.at(-1), "Save failed");
+});
+
+test("the base is written with the first draft and refreshed when a save leaves a newer draft", async () => {
+  let base = "t1";
+  let release!: () => void;
+  const first = new Promise<void>((resolve) => { release = resolve; });
+  const { saver, values, draftKey } = setup(async (value) => {
+    if (value === "a") await first;
+    else await new Promise(() => {});
+  }, { base: () => base });
+  saver.input("a");
+  assert.equal(values.get(`${draftKey}:base`), "t1");
+  base = "t2";
+  const pending = saver.flush();
+  saver.input("b");
+  assert.equal(values.get(`${draftKey}:base`), "t1");
+  base = "t3";
+  release();
+  await pending;
+  assert.equal(values.get(draftKey), "b");
+  assert.equal(values.get(`${draftKey}:base`), "t3");
+});
+
+test("watchReconnect retries on online and visible, and cleans up", () => {
+  const target = () => {
+    const listeners = new Map<string, EventListener>();
+    return {
+      listeners,
+      visibilityState: "visible" as DocumentVisibilityState,
+      addEventListener: (type: string, listener: EventListener) => { listeners.set(type, listener); },
+      removeEventListener: (type: string, listener: EventListener) => { if (listeners.get(type) === listener) listeners.delete(type); }
+    };
+  };
+  const win = target();
+  const doc = target();
+  let retries = 0;
+  const stop = watchReconnect(win as never, doc as never, () => { retries++; });
+  win.listeners.get("online")?.(new Event("online"));
+  doc.listeners.get("visibilitychange")?.(new Event("visibilitychange"));
+  assert.equal(retries, 2);
+  doc.visibilityState = "hidden";
+  doc.listeners.get("visibilitychange")?.(new Event("visibilitychange"));
+  assert.equal(retries, 2);
+  stop();
+  assert.equal(win.listeners.size, 0);
+  assert.equal(doc.listeners.size, 0);
 });

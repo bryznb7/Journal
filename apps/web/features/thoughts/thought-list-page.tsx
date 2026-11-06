@@ -7,6 +7,7 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHead } from "../../components/page-head";
 import { TagList } from "../../components/tag-list";
+import { removeDraft } from "../../lib/drafts";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
@@ -34,7 +35,7 @@ export function createThoughtFilterNavigation(
 }
 
 export function ThoughtListPage() {
-  const { api } = useDaybook();
+  const { api, userId } = useDaybook();
   const router = useRouter();
   const searchParams = useSearchParams();
   const query = searchParams.get("q") ?? "";
@@ -110,6 +111,7 @@ export function ThoughtListPage() {
     </ul>}
     {deleting && <ConfirmDialog title="Please confirm" description="Delete this thought? This cannot be undone." confirmLabel="Delete thought" onClose={() => setDeleting(null)} onConfirm={async () => {
       await api<null>(`/api/thoughts/${deleting.id}`, { method: "DELETE" });
+      try { removeDraft(localStorage, `daybook:${userId}:thought:${deleting.id}`); } catch {}
       setRevision((value) => value + 1);
     }} />}
   </>;

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can't reach Daybook</title>
+<style>
+:root { color-scheme: light; --page: #f7f7f5; --surface: #fff; --border: #e5e5e1; --text: #1c1c1a; }
+[data-theme="dark"] { color-scheme: dark; --page: #171716; --surface: #1f1f1e; --border: #34342f; --text: #ededea; }
+@media (prefers-color-scheme: dark) { [data-theme="system"] { color-scheme: dark; --page: #171716; --surface: #1f1f1e; --border: #34342f; --text: #ededea; } }
+body { margin: 0; color: var(--text); background: var(--page); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+.opening-status { width: min(32rem, 100% - 2rem); margin: 15vh auto; padding: 1.25rem; text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-sizing: border-box; }
+h1 { margin: .75rem 0 .5rem; font-size: 1.5rem; line-height: 1.15; }
+p { margin: 0 0 1rem; }
+button { min-height: 44px; padding: 0 1.25rem; font: inherit; color: var(--page); background: var(--text); border: 0; border-radius: .5rem; cursor: pointer; }
+</style>
+<script>
+try { const t = JSON.parse(localStorage.getItem("daybook:theme") ?? "null"); if (["light", "dark", "system"].includes(t?.appearanceMode)) document.documentElement.dataset.theme = t.appearanceMode; } catch {}
+</script>
+</head>
+<body>
+<div class="opening-status">
+<img src="/icon-192.png" alt="" width="48" height="48">
+<main role="alert">
+<h1>Can't reach Daybook</h1>
+<p>Check your connection and try again. Anything you typed is still on this device, and Daybook will list it when it opens.</p>
+<button type="button">Try again</button>
+</main>
+</div>
+<script>
+const reload = () => location.reload();
+document.querySelector("button").addEventListener("click", reload);
+window.addEventListener("online", reload);
+</script>
+</body>
+</html>

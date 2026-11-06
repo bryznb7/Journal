@@ -72,7 +72,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** easy
 
-- [ ] **Write the failing tests** in `test/api.test.ts`:
+- [x] **Write the failing tests** in `test/api.test.ts`:
   - `API client attaches the HTTP status to errors`: a 503 response rejects with an `Error` whose `status === 503` and whose message is still `"Request failed."`. A 404 with `{error:{message:"No settings."}}` keeps its message and has `status === 404`.
   - `checkAccount accepts only the shell's user` (AC-31) asserts each outcome:
     - `checkAccount("7", fetchStub)` resolves for `Response.json({ id: "7" })`;
@@ -80,11 +80,11 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - it rejects with a `TypeError` when the stub throws `new TypeError("Failed to fetch")`;
     - it rejects with an error whose `status === 503` for a 503.
     - The stub also asserts that it was called with `"/api/auth/me"` and `cache: "no-store"`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/api.test.ts`. It fails because `checkAccount` is not exported and the errors carry no `status`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/api.test.ts`. It fails because `checkAccount` is not exported and the errors carry no `status`.
+- [x] **Implement:**
   - In `createApiClient`, replace the final throw with `throw Object.assign(new Error(body?.error?.message ?? "Request failed."), { status: response.status });`. Leave the rest of the client alone.
   - Add `export async function checkAccount(userId: string, request: typeof fetch = globalThis.fetch): Promise<void>`. It calls `request("/api/auth/me", { cache: "no-store" })`, so a fetch `TypeError` propagates as is. On a 401 it throws `new Error("Your account changed. Reload to continue.")`. Any other non-ok response throws `Object.assign(new Error("Request failed."), { status })`. A 200 whose `(await response.json()).id !== userId` also throws the account-changed error.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 2: `lib/drafts.ts` key helpers
 
@@ -96,7 +96,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** in `test/drafts.test.ts`, using a small Map-backed storage helper `memoryStorage(entries)` that implements `getItem`, `setItem`, `removeItem`, `key(i)` and `length`:
+- [x] **Write the failing tests** in `test/drafts.test.ts`, using a small Map-backed storage helper `memoryStorage(entries)` that implements `getItem`, `setItem`, `removeItem`, `key(i)` and `length`:
   - `adoptSessionDraft copies, dedupes and never clobbers` (AC-13) covers three cases:
     - `to` is empty: the value is copied and removed from `from`;
     - both hold the same value: `from` is removed;
@@ -112,8 +112,8 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - With a fetch that rejects with a `TypeError`, or answers 500, it rejects with `"Could not sign out. Check your connection and try again."` and every key stays.
     - With 200, 204 or 401, it resolves. User 7's draft keys are gone, and `daybook:theme` and `daybook:8:journal:2026-11-05` remain.
     - The stub asserts `POST /api/auth/sign-out`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/drafts.test.ts`. It fails because the module does not exist.
-- [ ] **Implement** `lib/drafts.ts`, with no React and no globals so it stays testable:
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/drafts.test.ts`. It fails because the module does not exist.
+- [x] **Implement** `lib/drafts.ts`, with no React and no globals so it stays testable:
   - `type KeyStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">`.
   - `userDraftKeys(storage, userId)`: loop `storage.key(i)` for `i < storage.length`. Keep a key that starts with `daybook:${userId}:journal:` or `daybook:${userId}:thought:`. The trailing colon after the section is what excludes `journal-onboarding-dismissed`.
   - `pendingDraftLinks(keys, userId)`: skip keys ending in `:base` or `:created`.
@@ -125,7 +125,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
   - `signOutDevice(request: typeof fetch, storage, userId)`: POST `/api/auth/sign-out`.
     - If the fetch throws, or the response is neither ok nor 401, throw the sign-out message.
     - Otherwise `for (const key of userDraftKeys(storage, userId)) storage.removeItem(key)`. Collect the keys first, then remove them, because removal shifts `key(i)`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 3: Autosave backoff, account check, reconnect, base and purge
 
@@ -137,7 +137,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** hard (autosave)
 
-- [ ] **Write the failing tests** in `test/autosave.test.ts`:
+- [x] **Write the failing tests** in `test/autosave.test.ts`:
   - Extend `setup(save, extra?)` so that:
     - `setTimer` records `{ callback, delay }` in a `delays` array and keeps the latest callback;
     - `extra` passes `verify`, `base` and a throwing storage through;
@@ -168,8 +168,8 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
       - The first `input()` writes `${draftKey}:base` from `base()`; a later `input()` with a different `base()` leaves it alone.
       - A save that succeeds while a newer value is stored rewrites `:base` from the current `base()`.
     - AC-41: `watchReconnect(win, doc, retry)` with fake event targets calls `retry` on `online` and on `visibilitychange` with `visibilityState === "visible"`, not when it is `"hidden"`. Its cleanup removes both listeners.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/autosave.test.ts`. The new tests fail because there is no `Offline`, `retry`, `verify`, `base` or `watchReconnect`.
-- [ ] **Implement** in `lib/autosave.ts`, keeping the `activeWrites` serialisation, the exact-value clear and the injection points:
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/autosave.test.ts`. The new tests fail because there is no `Offline`, `retry`, `verify`, `base` or `watchReconnect`.
+- [x] **Implement** in `lib/autosave.ts`, keeping the `activeWrites` serialisation, the exact-value clear and the injection points:
   - `AutosaveStatus` adds `"Offline"`. The options add `verify?: () => Promise<void>` (default: resolve), `base?: () => string` (default: `""`), and `storage` defaults to `localStorage`. The returned object adds `retry(): void`.
   - Add state: `offline`, `failures`, `stopped` (the account changed), and `stored` (the last `setItem` succeeded; true at creation when a draft exists).
   - `const unreachable = (e: unknown) => e instanceof TypeError || [502, 503, 504].includes((e as { status?: number })?.status ?? 0);`
@@ -196,7 +196,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
   - `retry()`: return unless `active() && offline && !inFlight && !stopped`. Otherwise reset `failures = 0`, stop the timer and call `void attempt(true)`.
   - `cancel()`: unchanged. The callbacks check `active()`, so a captured timer is a no-op.
   - `export function watchReconnect(win: Pick<Window, "addEventListener" | "removeEventListener">, doc: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState">, retry: () => void): () => void`. It adds `online` to `win` and `visibilitychange` to `doc` (`if (doc.visibilityState === "visible") retry()`), and returns a cleanup that removes both.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 4: New thoughts persist their created id and never auto-retry a sent POST
 
@@ -208,7 +208,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** hard (duplicate creates across kills)
 
-- [ ] **Write the failing tests** in `test/thoughts.test.ts`, using a Map-backed `storage` and the key `daybook:7:thought:new`:
+- [x] **Write the failing tests** in `test/thoughts.test.ts`, using a Map-backed `storage` and the key `daybook:7:thought:new`:
   - AC-15: stub `navigator` with `Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true, writable: true })` and restore it in `t.after`. With no stored created id, the save rejects with a `TypeError`, the request stub is never called, and `daybook:7:thought:new:created` is absent.
   - AC-16:
     - A POST whose request rejects with a `TypeError`, or with `Object.assign(new Error("x"), { status: 503 })`, rejects with an `Error` whose message is `"Save failed."`, that is not a `TypeError`, and that has `status === undefined`. The `:created` key holds `"sending"`.
@@ -219,8 +219,8 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - A successful POST answered `{ id: 17 }` stores `"17"`.
     - `forgetThoughtCreate(draftKey, storage)` removes the key.
   - Update `revisiting a new draft after its POST completes updates the created thought` so it passes the shared Map storage. The in-memory map is gone.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/thoughts.test.ts`.
-- [ ] **Implement** in `lib/thoughts.ts`:
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/thoughts.test.ts`.
+- [x] **Implement** in `lib/thoughts.ts`:
   - Delete `createdDrafts`.
   - Change the signature to `createThoughtSave(request, initialId, onCreated, draftKey?, storage?: Pick<Storage,"getItem"|"setItem"|"removeItem">)`. Read the storage lazily as `storage ?? localStorage`, and only when `draftKey` is set, so the existing tests without a key never touch `localStorage`. The created key is `${draftKey}:created`.
   - Before a POST, read the key. If `isThoughtId(stored)`, set `id = Number(stored)` and call `onCreated(id)`, which turns the request into a PUT.
@@ -233,7 +233,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - On success, validate the id (keep the `"Invalid thought ID."` check) and `setItem(createdKey, String(id))`.
   - A PUT keeps its errors untouched, so it stays auto-retryable.
   - Change the signature to `forgetThoughtCreate(draftKey, storage = localStorage)`. It removes `${draftKey}:created`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 5: Service worker and offline page
 
@@ -247,7 +247,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** in `test/service-worker.test.ts`:
+- [x] **Write the failing tests** in `test/service-worker.test.ts`:
   - Add a helper `loadWorker({ fetch, cached })`:
     - It reads `public/sw.js` (path from `new URL("../public/sw.js", import.meta.url)`) and runs it with `vm.runInNewContext` in a sandbox.
     - The sandbox has `URL` and `Response`, and a `self` with `addEventListener`, `skipWaiting`, `clients.claim`, `location.origin = "http://127.0.0.1:4318"` and `registration.unregister`.
@@ -269,8 +269,8 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
       - Each precached path exists under `public/`.
     - AC-5: `offline.html` contains `Can't reach Daybook`, `role="alert"`, `Try again`, `daybook:theme` and `addEventListener("online"`, and does not contain `/api/`.
     - AC-42: `createHash("sha256")` over `readFileSync(offline.html)` and then `readFileSync(icon-192.png)` equals the hex value after `// precache-hash: ` in `sw.js`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/service-worker.test.ts`. It fails because the files are missing.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/service-worker.test.ts`. It fails because the files are missing.
+- [x] **Implement:**
   - `public/offline.html`:
     - Static, `lang="en"`, `<title>Can't reach Daybook</title>`, with the viewport meta.
     - Inline CSS copies `--page`, `--surface`, `--border` and `--text` from `globals.css` for `:root`, `[data-theme="dark"]`, and `@media (prefers-color-scheme: dark) { [data-theme="system"] { … } }`. It uses the system font stack and the `.opening-status` box: centred, `margin: 15vh auto`, `width: min(32rem, 100% - 2rem)`.
@@ -310,7 +310,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     node -e "const c=require('crypto').createHash('sha256');for(const f of ['apps/web/public/offline.html','apps/web/public/icon-192.png'])c.update(require('fs').readFileSync(f));console.log(c.digest('hex'))"
     ```
   - Add the `.gitattributes` line, then run `git add --renormalize apps/web/public/offline.html`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 6: Register the worker
 
@@ -324,18 +324,18 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** easy
 
-- [ ] **Write the failing test** in `test/offline-shell.test.ts`, with a `read(path)` helper using `readFileSync(new URL(`../${path}`, import.meta.url), "utf8")`.
+- [x] **Write the failing test** in `test/offline-shell.test.ts`, with a `read(path)` helper using `readFileSync(new URL(`../${path}`, import.meta.url), "utf8")`.
   - `the worker is registered in production only` (AC-6) checks four things:
     - `components/service-worker.tsx` contains `navigator.serviceWorker.register("/sw.js")`;
     - it contains `process.env.NODE_ENV === "production"`;
     - `app/layout.tsx` contains `<ServiceWorker />`;
     - `app/manifest.ts` does not contain `No service worker`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/offline-shell.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/offline-shell.test.ts`.
+- [x] **Implement:**
   - `service-worker.tsx` is a `"use client"` component that returns `null`. Its `useEffect` does `if (process.env.NODE_ENV === "production" && window.isSecureContext && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});`, leaving the default `updateViaCache` (see the spec's evidence).
   - Render `<ServiceWorker />` in `app/layout.tsx` after `{children}`.
   - Replace the manifest comment with: "public/sw.js serves only an offline page; nothing private or app code is cached."
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`. The existing `manifest.test.ts` stays green.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`. The existing `manifest.test.ts` stays green.
 
 ### Task 7: Editors: wiring, the Offline label, resume or conflict, and the created id
 
@@ -350,11 +350,11 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** hard (autosave, draft restore)
 
-- [ ] **Write the failing source-read tests** in `test/offline-shell.test.ts`:
+- [x] **Write the failing source-read tests** in `test/offline-shell.test.ts`:
   - AC-17: both `journal-page.tsx` and `thought-editor-page.tsx` contain `Can't reach Daybook. Kept on this device, will retry`. No `setStatus(` line in either file mentions `Offline`; match `/setStatus\([^\n]*Offline/` and assert it does not match.
   - AC-18: in `use-autosave.ts`, the index of `adoptSessionDraft(draftKey, sessionStorage, localStorage)` is greater than the index of `useEffect(` and less than the index of `createAutosaver(`. The file contains `watchReconnect(`, and the effect's return calls the cleanup that `watchReconnect` returned.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/offline-shell.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/offline-shell.test.ts`.
+- [x] **Implement:**
   - `use-autosave.ts`: add a fourth parameter, `extra: { base(): string; verify(): Promise<void> }`, kept in the same `callbacks` ref. The effect then:
     1. Calls `try { adoptSessionDraft(draftKey, sessionStorage, localStorage); } catch {}`.
     2. Creates the saver with `storage: localStorage`, `base: () => current.extra.base()` and `verify: () => current.extra.verify()`.
@@ -389,7 +389,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - `ready` also requires `conflict === null`.
     - The two buttons behave as on the journal page. "Use" calls `setValue(conflict.draft)`.
     - Add the `Offline` footer text in the same place.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`. `test/journal.test.ts` (`journalContentAfterGet`) must stay green. Then run `npx tsc --noEmit -p apps/web` to catch the hook signature change.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`. `test/journal.test.ts` (`journalContentAfterGet`) must stay green. Then run `npx tsc --noEmit -p apps/web` to catch the hook signature change.
 
 ### Task 8: Shell notice, confirmed sign-out, and draft cleanup on delete and restore
 
@@ -405,7 +405,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** hard (sign-out / auth)
 
-- [ ] **Write the failing source-read tests** in `test/offline-shell.test.ts`:
+- [x] **Write the failing source-read tests** in `test/offline-shell.test.ts`:
   - AC-19:
     - `app-shell.tsx` contains `confirmLabel="Sign out and delete unsaved writing"`, `signOutDevice(`, `Unsaved writing on this device:` and `pendingDraftLinks(`.
     - It does not match `/finally\s*\{[^}]*location\.assign\("\/sign-in"\)/`.
@@ -413,8 +413,8 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
   - AC-39:
     - In both `thought-editor-page.tsx` and `thought-list-page.tsx`, `removeDraft(` appears after `method: "DELETE"`.
     - `settings-page.tsx` contains `userDraftKeys(` after `onRestored`'s `(counts) =>`, and contains `unsaved writing on this device will be deleted`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/offline-shell.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/offline-shell.test.ts`.
+- [x] **Implement:**
   - `app-shell.tsx`:
     - Notice:
       - Add `const [drafts, setDrafts] = useState<{ href: string; label: string }[]>([])`.
@@ -435,7 +435,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - Take `userId` from `useDaybook()`. At the start of the `(counts) =>` `onRestored` callback, add `for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key);`.
     - Change the dialog description to "Restore this backup? Current data will be replaced, and unsaved writing on this device will be deleted."
     - Check `e2e/daybook.spec.ts` for the old text. The grep found none.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npx tsc --noEmit -p apps/web`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npx tsc --noEmit -p apps/web`.
 
 ### Task 9: End-to-end checks on the live stack
 
@@ -447,7 +447,7 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** hard (live stack, timers, worker in Playwright)
 
-- [ ] **Write the failing e2e tests.** Read the user id with `(await (await page.request.get("/api/auth/me")).json()).id` and build keys from it. Use the synthetic backup date `2026-09-02`, which has a saved entry.
+- [x] **Write the failing e2e tests.** Read the user id with `(await (await page.request.get("/api/auth/me")).json()).id` and build keys from it. Use the synthetic backup date `2026-09-02`, which has a saved entry.
   - AC-22 replaces the `route.abort()` half of `journal draft recovery and thought create then update`. A dropped connection is now `Offline` with no Retry.
     - Run `context.route("**/api/journal/2026-09-02", …)` and answer PUTs with `route.fulfill({ status: 500, json: {} })`.
     - Type, and expect "Not saved".
@@ -505,9 +505,9 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
 
 **Difficulty:** easy
 
-- [ ] **Write the failing test** in `test/docs.test.ts` (AC-20): add `"service worker"`, `"offline.html"` and `"Can't reach Daybook. Kept on this device, will retry"` to the key-term list, and add `assert.ok(!doc.includes("There is no service worker"))`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] **Update `docs/CODEBASE.md`** as the spec's "Verification and documentation" section lists:
+- [x] **Write the failing test** in `test/docs.test.ts` (AC-20): add `"service worker"`, `"offline.html"` and `"Can't reach Daybook. Kept on this device, will retry"` to the key-term list, and add `assert.ok(!doc.includes("There is no service worker"))`.
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] **Update `docs/CODEBASE.md`** as the spec's "Verification and documentation" section lists:
   - Line 15 (PWA paragraph): replace "There is no service worker, so the installed app is online-only" with the facts below.
     - `public/sw.js` has scope `/`. `components/service-worker.tsx` registers it in production and only in a secure context.
     - It precaches `/offline.html` and `/icon-192.png`, serves the offline page for navigations that fail or get 502–504, and caches nothing else.
@@ -524,9 +524,9 @@ Nothing changes in the Go API, SQL, migrations (the latest stays `000007`), the 
     - Sign-out asks first, removes drafts only after it succeeds, and stays put when it fails. Account deletion, thought deletion and restore remove drafts.
     - Journal saves from two open devices are last-write-wins.
   - Verification paragraph: name `test/service-worker.test.ts` and the manual offline check, and the e2e env `DAYBOOK_E2E_EMAIL` / `DAYBOOK_E2E_PASSWORD` for the sign-out test.
-- [ ] **Run it and see it pass:** run the same command.
-- [ ] **daybook-verify:** run `npm test` and `npm --prefix apps/web run build` (AC-21). Go and sqlc are unchanged; probe `docker info` first, and report them as unverified rather than failed if Docker is down.
-- [ ] **AC-28 review:**
+- [x] **Run it and see it pass:** run the same command.
+- [x] **daybook-verify:** run `npm test` and `npm --prefix apps/web run build` (AC-21). Go and sqlc are unchanged; probe `docker info` first, and report them as unverified rather than failed if Docker is down.
+- [x] **AC-28 review:**
   - `git diff main -- apps/api deploy apps/web/next.config.ts apps/web/package.json` must print nothing.
   - `git diff main -- apps/web/lib/api.ts` shows only the `status` assignment and `checkAccount`.
 - [ ] **Manual check** on the rebuilt image. Record the results in the commit message or change notes.

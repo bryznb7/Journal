@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const read = (name: string) => readFileSync(new URL(`../public/${name}`, import.meta.url));
+const ORIGIN = "http://127.0.0.1:4318";
+
+type Init = { url: string; method?: string; mode?: string; destination?: string; headers?: Record<string, string> };
+
+function loadWorker({ fetch, cached = {}, keys = [] }: { fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[] } = {}) {
+  const handlers: Record<string, (event: unknown) => void> = {};
+  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], order: [] as string[] };
+  const caches = {
+    open: async () => ({
+      addAll: async (paths: string[]) => { log.addAll.push(paths); log.order.push("addAll"); },
+      match: async (path: string) => cached[path],
+      put: async (...args: unknown[]) => { log.put.push(args); },
+    }),
+    match: async (path: string) => { log.match.push(path); return cached[path]; },
+    keys: async () => keys,
+    delete: async (key: string) => { log.deleted.push(key); return true; },
+  };
+  const self = {
+    addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler; },
+    skipWaiting: async () => { log.order.push("skipWaiting"); },
+    clients: { claim: async () => { log.order.push("claim"); } },
+    location: { origin: ORIGIN },
+    registration: { unregister: async () => true },
+  };
+  const stub = async (request: unknown) => {
+    log.fetch.push(request);
+    if (!fetch) throw new TypeError("Failed to fetch");
+    return fetch(request);
+  };
+  vm.runInNewContext(read("sw.js").toString(), { self, caches, fetch: stub, URL, Response, Promise });
+
+  async function dispatch(type: string, init?: Init) {
+    let responded: Promise<unknown> | undefined;
+    const waited: Promise<unknown>[] = [];
+    const event = {
+      request: init && { url: new URL(init.url, ORIGIN).href, method: init.method ?? "GET", mode: init.mode ?? "no-cors", destination: init.destination ?? "", headers: new Headers(init.headers) },
+      respondWith: (p: Promise<unknown>) => { responded = p; },
+      waitUntil: (p: Promise<unknown>) => { waited.push(p); },
+    };
+    handlers[type](event);
+    await Promise.all(waited);
+    return { responded: responded && (await responded), hadRespond: responded !== undefined };
+  }
+  return { dispatch, log };
+}
+
+test("AC-1: ignored requests never reach respondWith or cache.put", async () => {
+  const worker = loadWorker({ fetch: async () => new Response("x") });
+  const ignored: Init[] = [
+    { url: "/api/journal/2026-11-05", method: "POST" },
+    { url: "/x", method: "PUT" },
+    { url: "https://other.example/a.js" },
+    { url: "/api/auth/me" },
+    { url: "/journal/2026-11-05?_rsc=abc", headers: { RSC: "1" } },
+    { url: "/manifest.webmanifest" },
+    { url: "/_next/static/chunks/a.js", destination: "script" },
+  ];
+  for (const init of ignored) assert.equal((await worker.dispatch("fetch", init)).hadRespond, false, init.url);
+  assert.equal(worker.log.put.length, 0);
+});
+
+test("AC-2: failed or 502-504 navigations get the offline page, others pass through", async () => {
+  const page = new Response("offline");
+  for (const outcome of ["reject", 502, 503, 504]) {
+    const worker = loadWorker({
+      cached: { "/offline.html": page },
+      fetch: async () => {
+        if (outcome === "reject") throw new TypeError("Failed to fetch");
+        return new Response("", { status: outcome as number });
+      },
+    });
+    const result = await worker.dispatch("fetch", { url: "/dashboard", mode: "navigate" });
+    assert.equal(result.responded, page, String(outcome));
+  }
+  for (const status of [200, 500]) {
+    const response = new Response("", { status });
+    const worker = loadWorker({ cached: { "/offline.html": page }, fetch: async () => response });
+    const result = await worker.dispatch("fetch", { url: "/dashboard", mode: "navigate" });
+    assert.equal(result.responded, response, String(status));
+    assert.equal(worker.log.put.length, 0);
+  }
+});
+
+test("AC-3: the icon is served cache-first and never written", async () => {
+  const icon = new Response("png");
+  const hit = loadWorker({ cached: { "/icon-192.png": icon }, fetch: async () => new Response("net") });
+  assert.equal((await hit.dispatch("fetch", { url: "/icon-192.png", destination: "image" })).responded, icon);
+  assert.equal(hit.log.fetch.length, 0);
+
+  const net = new Response("net");
+  const miss = loadWorker({ fetch: async () => net });
+  assert.equal((await miss.dispatch("fetch", { url: "/icon-192.png", destination: "image" })).responded, net);
+  assert.equal(miss.log.fetch.length, 1);
+  assert.equal(miss.log.put.length, 0);
+
+  const nav = loadWorker({ fetch: async () => new Response("x") });
+  await nav.dispatch("fetch", { url: "/_next/static/x.js", mode: "navigate" });
+  await nav.dispatch("fetch", { url: "/icon-192.png", mode: "navigate" });
+  assert.equal(nav.log.put.length, 0);
+});
+
+test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
+  const worker = loadWorker({ keys: ["daybook-static-v0", "daybook-static-v1", "other-cache"] });
+  await worker.dispatch("install");
+  assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([["/offline.html", "/icon-192.png"]])); // vm arrays are cross-realm
+  assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
+  await worker.dispatch("activate");
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v0"]);
+  assert.equal(worker.log.order.at(-1), "claim");
+  for (const path of ["offline.html", "icon-192.png"]) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
+});
+
+test("AC-5: offline page content", () => {
+  const html = read("offline.html").toString();
+  for (const text of ["Can't reach Daybook", 'role="alert"', "Try again", "daybook:theme", 'addEventListener("online"']) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes("/api/"));
+});
+
+test("AC-42: precache-hash matches offline.html and icon-192.png", () => {
+  const hash = createHash("sha256").update(read("offline.html")).update(read("icon-192.png")).digest("hex");
+  assert.equal(/^\/\/ precache-hash: (\w+)/.exec(read("sw.js").toString())?.[1], hash);
+});
