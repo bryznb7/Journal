@@ -9,8 +9,11 @@ const AUTH_PAGES = [
   ["/sign-up", "Start your Daybook."],
   ["/forgot-password", "Find your way back."],
   ["/reset-password", "Start again securely."],
-  ["/verify-email", "Confirm your email."]
+  ["/verify-email", "Confirm your email."],
+  ["/privacy", "Privacy Policy"],
+  ["/terms", "Terms of Service"]
 ] as const;
+const LEGAL_UPDATED = "Last updated 6 November 2026";
 
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
   const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
@@ -175,13 +178,46 @@ test("stale cookie never redirects an auth page", async ({ context, page, baseUR
   }
 });
 
+test("legal pages render and show the contact or its fallback", async ({ baseURL }) => {
+  // The runner's env says nothing about the server's, so the mailto branch is opt-in: set this to the address the server under test was given.
+  const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
+  for (const [route, h1] of [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service"]] as const) {
+    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+    try {
+      const response = await api.get(route, { maxRedirects: 0 });
+      const body = await response.text();
+      expect(response.status(), route).toBe(200);
+      expect(body, route).toContain(h1);
+      expect(body, route).toContain(LEGAL_UPDATED);
+      if (email) expect(body, route).toContain(`href="mailto:${email}"`);
+      else {
+        expect(body, route).toContain("Contact details have not been set up for this installation yet.");
+        expect(body, route).not.toContain('href="mailto:');
+      }
+    } finally {
+      await api.dispose();
+    }
+  }
+});
+
+test("sign-up notes the terms without a checkbox", async ({ page }) => {
+  await page.goto("/sign-up");
+  const form = page.locator("form");
+  await expect(form).toContainText("By creating an account you agree to the Terms and the Privacy Policy.");
+  await expect(form.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", "/terms");
+  await expect(form.getByRole("link", { name: "Privacy Policy", exact: true })).toHaveAttribute("href", "/privacy");
+  await expect(page.locator("form input[type=checkbox]")).toHaveCount(0);
+});
+
 const PAGES = [
   ["/", "Daybook", HERO],
   ["/sign-in", "Sign in – Daybook", HERO],
   ["/sign-up", "Create account – Daybook", "Start your Daybook."],
   ["/forgot-password", "Reset password – Daybook", "Find your way back."],
   ["/reset-password", "Choose a new password – Daybook", "Start again securely."],
-  ["/verify-email", "Confirm your email – Daybook", "Confirm your email."]
+  ["/verify-email", "Confirm your email – Daybook", "Confirm your email."],
+  ["/privacy", "Privacy Policy – Daybook", "Privacy Policy"],
+  ["/terms", "Terms of Service – Daybook", "Terms of Service"]
 ] as const;
 type Mode = "light" | "dark";
 const DESKTOP = { width: 1280, height: 900 };
@@ -238,6 +274,7 @@ async function inspectShell(page: Page) {
       toggle: !!q("header [role=radiogroup][aria-label=Appearance]"),
       footerText: (q("footer") as HTMLElement).innerText,
       footerInteractive: all("footer a, footer button, footer [role=radio]").length,
+      footerLinks: all("footer a").map((a) => a.getAttribute("href")),
       small,
       hiddenFocusable: all("[aria-hidden='true'] :is(a,button,input,select,textarea,[tabindex])").length,
       radioCount: radios.length,
@@ -275,7 +312,8 @@ for (const viewport of [DESKTOP, PHONE]) {
           expect(r.brand && r.toggle, at).toBe(true);
           expect(r.footerText, at).toContain("A private daily journal.");
           expect(r.footerText, at).toContain("©");
-          expect(r.footerInteractive, at).toBe(0);
+          expect(r.footerInteractive, at).toBe(2);
+          expect(r.footerLinks, at).toEqual(["/privacy", "/terms"]);
           expect(r.small, at).toEqual([]);
           expect(r.hiddenFocusable, at).toBe(0);
           expect(r.radioCount, at).toBe(3);

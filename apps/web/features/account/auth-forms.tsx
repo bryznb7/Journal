@@ -91,6 +91,7 @@ export function SignUpForm() {
     <p>Use at least 12 characters.</p>
     {message && <p role="alert">{message}</p>}
     <button type="submit" disabled={pending}>Create account</button>
+    <p>By creating an account you agree to the <Link href="/terms">Terms</Link> and the <Link href="/privacy">Privacy Policy</Link>.</p>
     <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
   </form>;
 }

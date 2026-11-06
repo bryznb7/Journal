@@ -575,6 +575,10 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .public-footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; padding-block: 1.5rem 2.5rem; }
 .public-footer .brand { flex: none; }
 .public-footer p { margin: 0; color: var(--text-muted); font-size: .88rem; }
+.public-footer-links { display: flex; gap: 1rem; }
+.public-footer-links a, .public-legal a { display: inline-flex; min-height: 44px; align-items: center; color: var(--text); }
+.public-legal { max-width: 42rem; padding-block: clamp(2rem, 6vw, 4rem); }
+.public-legal h2 { margin-top: 2rem; }
 @media (max-width: 760px) {
   .public-auth { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .public-h1 { font-size: clamp(2.7rem, 11vw, 4rem); }
