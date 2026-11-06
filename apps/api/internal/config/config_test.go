@@ -36,6 +36,31 @@ func TestLocalAccountConfig(t *testing.T) {
 	}
 }
 
+func TestTrustProxyConfig(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	for _, c := range []struct {
+		value string
+		want  bool
+	}{{"", false}, {"true", true}, {"false", false}} {
+		values["DAYBOOK_TRUST_PROXY"] = c.value
+		config, err := Load(get)
+		if err != nil || config.TrustProxy != c.want {
+			t.Fatalf("DAYBOOK_TRUST_PROXY=%q gave %v, %v", c.value, config.TrustProxy, err)
+		}
+	}
+	values["DAYBOOK_TRUST_PROXY"] = "yes"
+	if _, err := Load(get); err == nil {
+		t.Fatal("invalid DAYBOOK_TRUST_PROXY accepted")
+	}
+}
+
 func TestVAPIDConfig(t *testing.T) {
 	public, private, err := push.GenerateVAPIDKeys(rand.Reader)
 	if err != nil {

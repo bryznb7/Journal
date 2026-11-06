@@ -32,14 +32,14 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	defer pool.Close()
 	mail := &captureMail{}
-	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false)
 	mux := http.NewServeMux()
 	service.Register(mux)
 	email := fmt.Sprintf("auth-test-%d@example.test", time.Now().UnixNano())
 	newEmail := "new-" + email
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", newEmail) })
-	request := func(method, path string, body any, cookie *http.Cookie, origin string) *httptest.ResponseRecorder {
+	request := func(method, path string, body any, cookie *http.Cookie, origin string, remoteAddr ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		var input io.Reader
 		if body != nil {
@@ -59,12 +59,18 @@ func TestLocalAccountFlow(t *testing.T) {
 		if cookie != nil {
 			r.AddCookie(cookie)
 		}
+		if len(remoteAddr) > 0 {
+			r.RemoteAddr = remoteAddr[0]
+		}
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		return w
 	}
 	post := func(path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
 		return request(http.MethodPost, path, body, cookie, "http://127.0.0.1:4318")
+	}
+	postFrom := func(remoteAddr, path string, body any) *httptest.ResponseRecorder {
+		return request(http.MethodPost, path, body, nil, "http://127.0.0.1:4318", remoteAddr)
 	}
 	if w := post("/api/auth/register", map[string]string{"email": email, "name": "Test User", "password": "first password 123"}, nil); w.Code != 202 {
 		t.Fatalf("register: %d %s", w.Code, w.Body.String())
@@ -129,6 +135,18 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	if w := post("/api/auth/verify", map[string]string{"token": token[1]}, nil); w.Code != 204 {
 		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
+	}
+	// Not the default 192.0.2.1: the attacker's email|IP pair stays locked for the rest of the flow.
+	for range loginPairMax {
+		if w := postFrom("198.51.100.1:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "wrong password 000"}); w.Code != 401 {
+			t.Fatalf("bad password: %d", w.Code)
+		}
+	}
+	if w := postFrom("198.51.100.1:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "wrong password 000"}); w.Code != 429 {
+		t.Fatalf("brute force not limited: %d", w.Code)
+	}
+	if w := postFrom("198.51.100.2:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}); w.Code != 200 {
+		t.Fatalf("owner locked out by another IP: %d %s", w.Code, w.Body.String())
 	}
 	w := post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil)
 	if w.Code != 200 || len(w.Result().Cookies()) != 1 {

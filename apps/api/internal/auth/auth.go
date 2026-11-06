@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,6 +20,18 @@ import (
 )
 
 const sessionCookie = "daybook_session"
+
+// Attempts allowed per key in each 15-minute window.
+const (
+	registerIPMax = 10
+	loginIPMax    = 50
+	loginPairMax  = 10
+	loginEmailMax = 50
+	mailIPMax     = 20
+	mailEmailMax  = 10
+	tokenIPMax    = 20
+	manageMax     = 10
+)
 
 type userIDKey struct{}
 
@@ -33,13 +46,15 @@ type Sender interface {
 }
 
 type Service struct {
-	db       *pgxpool.Pool
-	origin   string
-	mail     Sender
-	now      func() time.Time
-	logger   *slog.Logger
-	mu       sync.Mutex
-	attempts map[string]attempt
+	db         *pgxpool.Pool
+	origin     string
+	mail       Sender
+	now        func() time.Time
+	logger     *slog.Logger
+	trustProxy bool
+	mu         sync.Mutex
+	attempts   map[string]attempt
+	nextPrune  time.Time
 }
 
 type attempt struct {
@@ -47,8 +62,8 @@ type attempt struct {
 	until time.Time
 }
 
-func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger) *Service {
-	return &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, attempts: make(map[string]attempt)}
+func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool) *Service {
+	return &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
 }
 
 func UserID(ctx context.Context) (int64, bool) {
@@ -121,17 +136,51 @@ func (s *Service) clearCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
-func (s *Service) limited(key string) bool {
+// clientIP is the visitor's address, with IPv6 grouped by /64 so one host cannot rotate addresses.
+func (s *Service) clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	// X-Real-IP is trusted only because Caddy overwrites it with {client_ip} (deploy/Caddyfile).
+	if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); s.trustProxy && net.ParseIP(real) != nil {
+		host = real
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return host
+	}
+	if ip.To4() != nil {
+		return ip.String()
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String()
+}
+
+func (s *Service) limited(key string, max int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	now := s.now()
+	if now.After(s.nextPrune) {
+		for k, v := range s.attempts {
+			if now.After(v.until) {
+				delete(s.attempts, k)
+			}
+		}
+		s.nextPrune = now.Add(time.Minute)
+	}
 	value := s.attempts[key]
-	if s.now().After(value.until) {
-		value = attempt{until: s.now().Add(15 * time.Minute)}
+	if now.After(value.until) {
+		value = attempt{until: now.Add(15 * time.Minute)}
 	}
 	value.count++
 	s.attempts[key] = value
 	// ponytail: process-local limit; use shared storage if Daybook runs multiple API replicas.
-	return value.count > 10
+	return value.count > max
+}
+
+// signInLimited short-circuits, so a locked email|IP pair does not burn the per-email cap.
+func (s *Service) signInLimited(email, ip string) bool {
+	return s.limited("login-ip:"+ip, loginIPMax) || s.limited("login:"+email+"|"+ip, loginPairMax) || s.limited("login-email:"+email, loginEmailMax)
 }
 
 func (s *Service) clearLimit(key string) {

@@ -43,7 +43,7 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if s.limited("manage:" + strconv.FormatInt(id, 10)) {
+	if s.limited("manage:"+strconv.FormatInt(id, 10), manageMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
@@ -99,7 +99,7 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if s.limited("manage:" + strconv.FormatInt(id, 10)) {
+	if s.limited("manage:"+strconv.FormatInt(id, 10), manageMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
@@ -140,7 +140,7 @@ func (s *Service) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if s.limited("manage:" + strconv.FormatInt(id, 10)) {
+	if s.limited("manage:"+strconv.FormatInt(id, 10), manageMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
