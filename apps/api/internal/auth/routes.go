@@ -167,6 +167,16 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email, name, and password of at least 12 characters.")
 		return
 	}
+	if s.allowlist != nil {
+		if _, ok := s.allowlist[email]; !ok {
+			if s.limited("signup-closed:"+s.clientIP(r), signupClosedIPMax) {
+				writeAuthError(w, 429, "rate_limited", "Try again later.")
+				return
+			}
+			writeAuthError(w, 403, "signup_closed", "Daybook is invite-only right now. Ask the person who runs it to add your email, then try again.")
+			return
+		}
+	}
 	if s.limited("register:"+s.clientIP(r), registerIPMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return

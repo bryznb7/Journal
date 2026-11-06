@@ -31,6 +31,8 @@ const (
 	mailEmailMax  = 10
 	tokenIPMax    = 20
 	manageMax     = 10
+	// Refused sign-ups only; separate from register so strangers never spend an invitee's budget.
+	signupClosedIPMax = 30
 )
 
 type userIDKey struct{}
@@ -52,6 +54,7 @@ type Service struct {
 	now        func() time.Time
 	logger     *slog.Logger
 	trustProxy bool
+	allowlist  map[string]struct{}
 	mu         sync.Mutex
 	attempts   map[string]attempt
 	nextPrune  time.Time
@@ -62,8 +65,15 @@ type attempt struct {
 	until time.Time
 }
 
-func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool) *Service {
-	return &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
+func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool, allowlist []string) *Service {
+	service := &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
+	if len(allowlist) > 0 {
+		service.allowlist = make(map[string]struct{}, len(allowlist))
+		for _, email := range allowlist {
+			service.allowlist[email] = struct{}{}
+		}
+	}
+	return service
 }
 
 func UserID(ctx context.Context) (int64, bool) {

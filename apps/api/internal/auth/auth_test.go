@@ -36,7 +36,7 @@ func TestPasswordAndToken(t *testing.T) {
 
 func TestMutationOriginAndLimit(t *testing.T) {
 	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
-	service := New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false)
+	service := New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false, nil)
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil)
 	if service.validOrigin(request) {
 		t.Fatal("missing mutation origin accepted")
@@ -61,7 +61,7 @@ func TestMutationOriginAndLimit(t *testing.T) {
 
 func TestSendLinkStatesLifetime(t *testing.T) {
 	mail := &captureMail{}
-	svc := New(nil, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false)
+	svc := New(nil, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false, nil)
 	for purpose, want := range map[string]string{"verify": "expires in 24 hours", "email": "expires in 24 hours", "reset": "expires in 1 hour."} {
 		if err := svc.sendLink("a@example.test", purpose, "tok"); err != nil {
 			t.Fatal(err)
@@ -76,7 +76,7 @@ func TestSendLinkStatesLifetime(t *testing.T) {
 }
 
 func testService(now *time.Time, trustProxy bool) *Service {
-	return New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return *now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), trustProxy)
+	return New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return *now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), trustProxy, nil)
 }
 
 func TestClientIP(t *testing.T) {
@@ -204,5 +204,50 @@ func TestForgotAndResendLimitedPerIP(t *testing.T) {
 		if w := postJSON(service, path, `{"email":"someone@example.test"}`); w.Code != 202 {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
 		}
+	}
+}
+
+const signupClosedMessage = "Daybook is invite-only right now. Ask the person who runs it to add your email, then try again."
+
+func inviteService(now time.Time) *Service {
+	return New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), true, []string{"ann@example.com"})
+}
+
+func postRegisterFrom(service *Service, ip, password string) (*httptest.ResponseRecorder, string, string) {
+	mux := http.NewServeMux()
+	service.Register(mux)
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{"email":"zed@example.com","name":"Zed","password":"`+password+`"}`))
+	r.Header.Set("Origin", "http://127.0.0.1:4318")
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Real-IP", ip)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	var got struct {
+		Error struct{ Code, Message string }
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &got)
+	return w, got.Error.Code, got.Error.Message
+}
+
+func TestRegisterInviteGate(t *testing.T) {
+	service := inviteService(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC))
+	for i := range signupClosedIPMax {
+		w, code, message := postRegisterFrom(service, "198.51.100.1", "long enough password")
+		if w.Code != 403 || code != "signup_closed" || message != signupClosedMessage || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("post %d: %d %q %q %q", i+1, w.Code, code, message, w.Header().Get("Cache-Control"))
+		}
+	}
+	if w, code, _ := postRegisterFrom(service, "198.51.100.1", "long enough password"); w.Code != 429 || code != "rate_limited" {
+		t.Fatalf("post 31: %d %q", w.Code, code)
+	}
+	if w, code, _ := postRegisterFrom(service, "198.51.100.2", "long enough password"); w.Code != 403 || code != "signup_closed" {
+		t.Fatalf("other IP: %d %q", w.Code, code)
+	}
+}
+
+func TestRegisterValidatesBeforeInviteGate(t *testing.T) {
+	service := inviteService(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC))
+	if w, code, _ := postRegisterFrom(service, "198.51.100.1", "short"); w.Code != 400 || code != "invalid_input" {
+		t.Fatalf("short password: %d %q", w.Code, code)
 	}
 }

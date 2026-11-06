@@ -58,15 +58,15 @@
 
 **Difficulty:** medium
 
-- [ ] Write the failing test `TestSignupAllowlistConfig`. Use the same `values` map and `get` closure as `TestTrustProxyConfig`. It asserts:
+- [x] Write the failing test `TestSignupAllowlistConfig`. Use the same `values` map and `get` closure as `TestTrustProxyConfig`. It asserts:
   - Unset, and `""`, both give `config.SignupAllowlist == nil` with no error (AC-1).
   - `" Ann@Example.com , bob@example.com "` gives `[]string{"ann@example.com", "bob@example.com"}` (`reflect.DeepEqual` or `slices.Equal`) (AC-2).
   - Each of `"ann@example.com,"`, `"Ann <ann@example.com>"`, `"nope"`, `"  "` and `strings.Repeat("a", 243) + "@example.com"` (255 characters) makes `Load` return an error whose `Error()` is exactly `DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses` (AC-3).
-- [ ] Run it and see it fail: `PKG=./internal/config/... bash scripts/test-api.sh -run TestSignupAllowlistConfig` (build error: there is no `SignupAllowlist` field).
-- [ ] Implement:
+- [x] Run it and see it fail: `PKG=./internal/config/... bash scripts/test-api.sh -run TestSignupAllowlistConfig` (build error: there is no `SignupAllowlist` field).
+- [x] Implement:
   - Read `raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST")` without trimming the whole value first, so that `"  "` is not empty and becomes an error. When `raw != ""`, split on `,`. For each part, `v := strings.ToLower(strings.TrimSpace(part))`. Reject it when `v == ""`, `len(v) > 254`, `strings.ContainsAny(v, "\r\n")`, or `mail.ParseAddress(v)` fails or its `.Address != v`. This is the same rule as `auth.validEmail` (`routes.go:76-86`) and the `SMTP_FROM` check at :61-64. Return `errors.New("DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses")`.
   - Leave the slice nil when the variable is unset or `""`. Duplicates are kept; they are harmless.
-- [ ] Run it and see it pass, then run the package: `PKG=./internal/config/... bash scripts/test-api.sh`.
+- [x] Run it and see it pass, then run the package: `PKG=./internal/config/... bash scripts/test-api.sh`.
 
 ### Task 2: Invite gate in `POST /api/auth/register`
 
@@ -81,7 +81,7 @@
 
 **Difficulty:** hard (auth, rate limits, check order)
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `TestRegisterInviteGate` in `auth_test.go` (nil pool, nil mail, fixed `now`). Build `svc := New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, logger, true, []string{"ann@example.com"})`. Register it on a `ServeMux` as `postJSON` does. Add a small local helper that posts `{"email":"zed@example.com","name":"Zed","password":"long enough password"}` with `Origin`, `Content-Type: application/json` and `X-Real-IP`. It asserts (AC-4):
     - 30 posts with `X-Real-IP: 198.51.100.1` each return 403 with `error.code == "signup_closed"`, the exact message, and `Cache-Control: no-store`.
     - The 31st returns 429 `rate_limited`.
@@ -93,8 +93,8 @@
     - Then `ANN@example.com` from the same address returns 202.
     - `SELECT email FROM users WHERE email = 'ann@example.com'` finds exactly one row, and `captureMail.body` contains a verify link.
     - `TestLocalAccountFlow` (allowlist `nil`) still passes unchanged; that is the "existing register tests" half of AC-6.
-- [ ] Run them and see them fail: `PKG=./internal/auth/... bash scripts/test-api.sh -run 'TestRegister'` (build error: too many arguments to `New`).
-- [ ] Implement:
+- [x] Run them and see them fail: `PKG=./internal/auth/... bash scripts/test-api.sh -run 'TestRegister'` (build error: too many arguments to `New`).
+- [x] Implement:
   - `New(..., trustProxy bool, allowlist []string)` builds `map[string]struct{}` from the slice, and leaves it nil for an empty slice. Update all five callers: tests pass `nil` (`testService` passes `nil` too), and `main.go` passes `cfg.SignupAllowlist`.
   - In `register`, right after the `invalid_input` check (:166-169) and before `s.limited("register:"...)` (:170):
     ```go
@@ -111,7 +111,7 @@
     ```
     `email` is already normalised by `validEmail`. `writeAuthError` already sets `Cache-Control: no-store`. Only refusals touch the `signup-closed:` bucket, so a listed address never spends it and strangers never spend `register:`.
   - Do not touch sign-in, verify, resend, forgot, reset, the account routes or `GET /api/health`.
-- [ ] Run them and see them pass, then run the packages: `PKG=./internal/auth/... bash scripts/test-api.sh`, and `PKG=./cmd/... bash scripts/test-api.sh` (it compiles `main.go`).
+- [x] Run them and see them pass, then run the packages: `PKG=./internal/auth/... bash scripts/test-api.sh`, and `PKG=./cmd/... bash scripts/test-api.sh` (it compiles `main.go`).
 
 ### Task 3: Caddyfile site address, HSTS and a pinned Caddy image
 
@@ -123,13 +123,13 @@
 
 **Difficulty:** medium
 
-- [ ] Write the failing check: `grep -c 'DAYBOOK_SITE_ADDRESS' deploy/Caddyfile; grep -c 'Strict-Transport-Security "max-age=31536000"' deploy/Caddyfile; grep -c 'caddy:2-alpine' deploy/compose.yaml`. Expected after the change: `1`, `1`, `0`.
-- [ ] Run it and see it fail: it prints `0`, `0`, `1` today.
-- [ ] Implement:
+- [x] Write the failing check: `grep -c 'DAYBOOK_SITE_ADDRESS' deploy/Caddyfile; grep -c 'Strict-Transport-Security "max-age=31536000"' deploy/Caddyfile; grep -c 'caddy:2-alpine' deploy/compose.yaml`. Expected after the change: `1`, `1`, `0`.
+- [x] Run it and see it fail: it prints `0`, `0`, `1` today.
+- [x] Implement:
   - Find the pin with `docker image inspect caddy:2-alpine --format '{{range .Config.Env}}{{println .}}{{end}}' | grep CADDY_VERSION`, using the image that is already local (run `docker pull caddy:2-alpine` only if it is missing). Write `image: caddy:<x.y.z>-alpine` without the `v`, and confirm with `docker image inspect caddy:<x.y.z>-alpine`.
   - Change line 1 to `{$DAYBOOK_SITE_ADDRESS::8080} {`. With the variable unset, Caddy serves `:8080`, so dev and `start.cmd` are unchanged.
   - Add `Strict-Transport-Security "max-age=31536000"` to the existing `header` block, with no `includeSubDomains` and no `preload`. Keep the `trusted_proxies` comment and the `X-Real-IP` block exactly as they are.
-- [ ] Run it and see it pass. Run the grep check, then AC-9:
+- [x] Run it and see it pass. Run the grep check, then AC-9:
   - `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/deploy:/etc/caddy" caddy:<pin> caddy validate --config /etc/caddy/Caddyfile`
   - `MSYS_NO_PATHCONV=1 docker run --rm -e DAYBOOK_SITE_ADDRESS=https://daybook.example.test -v "$(pwd -W)/deploy:/etc/caddy" caddy:<pin> caddy validate --config /etc/caddy/Caddyfile`
   - Both print `Valid configuration`. Then run `docker compose -f deploy/compose.yaml config -q`.
@@ -144,7 +144,7 @@
 
 **Difficulty:** medium
 
-- [ ] Write the failing check. Save the shared assertion as a shell function in the session; do not commit it as a file. It never prints the config:
+- [x] Write the failing check. Save the shared assertion as a shell function in the session; do not commit it as a file. It never prints the config:
   ```bash
   export DAYBOOK_VERSION=test DAYBOOK_ORIGIN=https://daybook.example.test DAYBOOK_SIGNUP_ALLOWLIST=a@example.com
   docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config --format json | node -e '
@@ -173,8 +173,8 @@
   a.deepEqual(s.proxy.ports.map(p=>`${p.host_ip}:${p.published}:${p.target}`),["127.0.0.1:4318:8080"]); console.log("AC-7 ok");'
   ```
   The `4318` assumes the local `deploy/.env` keeps `DAYBOOK_PORT=4318` or leaves it unset.
-- [ ] Run it and see it fail: the overlay check fails with "no such file" for `compose.prod.yaml`, and AC-7 passes already.
-- [ ] Implement `deploy/compose.prod.yaml`:
+- [x] Run it and see it fail: the overlay check fails with "no such file" for `compose.prod.yaml`, and AC-7 passes already.
+- [x] Implement `deploy/compose.prod.yaml`:
   - Top level: `x-logging: &logging` holding `driver: json-file` and `options: {max-size: 10m, max-file: "3"}`.
   - `logging: *logging` on db, migrate, api, web, proxy, mailpit and sqlc.
   - `restart: unless-stopped` on db, api, web and proxy only. migrate is a one-shot.
@@ -192,13 +192,13 @@
   - Top-level `volumes: {caddy_data: {}, caddy_config: {}}`.
   - One comment line: the default network stays IPv4-only, and AAAA needs `enable_ipv6` (spec Open questions).
   - Every `:?` message names `deploy/.env`.
-- [ ] Implement `deploy/.env.example`. Append `DAYBOOK_SIGNUP_ALLOWLIST=` (a comment says: comma-separated invitee emails, empty means open sign-up, production requires it) and `DAYBOOK_VERSION=` (a comment says: production image tag, `git rev-parse --short=12 HEAD`, read only by `compose.prod.yaml`). Add a "Production (compose.prod.yaml)" comment block:
+- [x] Implement `deploy/.env.example`. Append `DAYBOOK_SIGNUP_ALLOWLIST=` (a comment says: comma-separated invitee emails, empty means open sign-up, production requires it) and `DAYBOOK_VERSION=` (a comment says: production image tag, `git rev-parse --short=12 HEAD`, read only by `compose.prod.yaml`). Add a "Production (compose.prod.yaml)" comment block:
   - `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin.
   - SMTP on port 587.
   - `POSTGRES_PASSWORD=$(openssl rand -hex 24)`, set before the first `up`.
   - New VAPID keys.
   - `chmod 600`, with a copy kept only in a password manager.
-- [ ] Run it and see it pass: the AC-8 check prints `AC-8 ok`, both negative `config -q` runs fail, the profile check prints `mailpit`, the AC-7 check prints `AC-7 ok`, and `docker compose -f deploy/compose.yaml config -q` passes.
+- [x] Run it and see it pass: the AC-8 check prints `AC-8 ok`, both negative `config -q` runs fail, the profile check prints `mailpit`, the AC-7 check prints `AC-7 ok`, and `docker compose -f deploy/compose.yaml config -q` passes.
 
 ### Task 5: `scripts/db-counts.sql` and `scripts/backup-postgres.sh`
 
@@ -210,7 +210,7 @@
 
 **Difficulty:** hard (backup format, a consistent snapshot, failure trap)
 
-- [ ] Write the failing test, the AC-10 run, in Git Bash at the repository root. The `daybook-self` project is never named:
+- [x] Write the failing test, the AC-10 run, in Git Bash at the repository root. The `daybook-self` project is never named:
   ```bash
   export COMPOSE_PROJECT_NAME=daybook-backup-test DAYBOOK_VERSION=test DAYBOOK_ORIGIN=https://daybook.example.test DAYBOOK_SIGNUP_ALLOWLIST=a@example.com
   docker compose -f deploy/compose.yaml up -d db migrate && t=$(mktemp -d)
@@ -223,8 +223,8 @@
   docker compose -f deploy/compose.yaml down -v; rm -rf "$t"; unset COMPOSE_PROJECT_NAME
   ```
   Also run `bash -n scripts/backup-postgres.sh`. Line 2 of the counts file is the first `user|` line; the loop guarantees one exists. Edit any one number if it is not there.
-- [ ] Run it and see it fail: `bash: scripts/backup-postgres.sh: No such file or directory`.
-- [ ] Implement `scripts/db-counts.sql`. It is read-only, prints no emails, and its output is exactly the spec's format under `psql -At` (default `|` separator, booleans as `t`/`f`):
+- [x] Run it and see it fail: `bash: scripts/backup-postgres.sh: No such file or directory`.
+- [x] Implement `scripts/db-counts.sql`. It is read-only, prints no emails, and its output is exactly the spec's format under `psql -At` (default `|` separator, booleans as `t`/`f`):
   ```sql
   SELECT 'migration', version, dirty FROM schema_migrations;
   SELECT 'user', u.id, u.email_verified_at IS NOT NULL,
@@ -238,7 +238,7 @@
   SELECT 'global', 'account_tokens', count(*) FROM account_tokens;
   SELECT 'global', 'push_subscriptions', count(*) FROM push_subscriptions;
   ```
-- [ ] Implement `scripts/backup-postgres.sh`. Model the structure on `scripts/test-api.sh`: `cd "$(dirname "$0")/.."`, `export MSYS_NO_PATHCONV=1`, and a `trap … EXIT`. Key points:
+- [x] Implement `scripts/backup-postgres.sh`. Model the structure on `scripts/test-api.sh`: `cd "$(dirname "$0")/.."`, `export MSYS_NO_PATHCONV=1`, and a `trap … EXIT`. Key points:
   - `set -eu`, `umask 077`. `dc() { docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }`. Compose reads `deploy/.env` because the first file is in `deploy/`, and `COMPOSE_PROJECT_NAME` overrides `name:`.
   - **Mode parsing.** No argument is normal mode. `--dump-only <dir>` requires an existing dir. `--check <dump>` requires the file and `<dump>.counts`. Anything else prints usage and exits 2.
   - **The snapshot dump** (step 1, shared by normal mode and `--dump-only`). Run one `psql` session as a coprocess, so the exported snapshot stays open while `pg_dump` runs and the counts come from the same snapshot:
@@ -273,7 +273,7 @@
     - `docker exec -i "$c" psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql`.
     - `diff <(tr -d '\r' < "$dump.counts") <(tr -d '\r' < "$got")`. Print `counts match` and exit 0, or print the diff and exit 1.
   - The script never names `daybook-self-db-1` and never starts a stopped database. The Windows `.ps1` stays unchanged.
-- [ ] Run it and see it pass: the AC-10 block prints `dump exit 0`, `counts match`, `check exit 0`, then a diff and `check exit 1`. Afterwards, `docker volume ls | grep daybook-backup-test` prints nothing, and `docker ps -a | grep daybook-check` prints nothing. Normal mode (restic, ping, prune and disk) is checked by the owner on the VPS as AC-11 and AC-19. Do not fake restic locally.
+- [x] Run it and see it pass: the AC-10 block prints `dump exit 0`, `counts match`, `check exit 0`, then a diff and `check exit 1`. Afterwards, `docker volume ls | grep daybook-backup-test` prints nothing, and `docker ps -a | grep daybook-check` prints nothing. Normal mode (restic, ping, prune and disk) is checked by the owner on the VPS as AC-11 and AC-19. Do not fake restic locally.
 
 ### Task 6: README "Production server" runbook and the phase 6 note
 
@@ -286,9 +286,9 @@
 
 **Difficulty:** easy
 
-- [ ] Write the failing test `README holds the production runbook` in `docs.test.ts`. It reads `../../../README.md` and asserts that the README includes each of `## Production server`, `compose.prod.yaml`, `DAYBOOK_SIGNUP_ALLOWLIST`, `backup-postgres.sh --check`, `db-counts.sql`, `docker volume rm daybook-self_daybook-postgres`, `signup_closed`, `AC-13` and `AC-24`. It also asserts that the phase 6 report's first line is `Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md`.
-- [ ] Run it and see it fail: `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] Implement. Write the spec's Behavior section into the README, adapted to second person and keeping every command byte-for-byte. Keep it in the spec's order:
+- [x] Write the failing test `README holds the production runbook` in `docs.test.ts`. It reads `../../../README.md` and asserts that the README includes each of `## Production server`, `compose.prod.yaml`, `DAYBOOK_SIGNUP_ALLOWLIST`, `backup-postgres.sh --check`, `db-counts.sql`, `docker volume rm daybook-self_daybook-postgres`, `signup_closed`, `AC-13` and `AC-24`. It also asserts that the phase 6 report's first line is `Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md`.
+- [x] Run it and see it fail: `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] Implement. Write the spec's Behavior section into the README, adapted to second person and keeping every command byte-for-byte. Keep it in the spec's order:
   - The `dc` definition and the warning never to paste `dc config`.
   - Launch O1-O6.
   - **Go/no-go gates**, a checklist: pre-migration AC-11, AC-13 to AC-15, AC-17 to AC-20, AC-22 and AC-23; post-migration AC-16, AC-21 and AC-24. Each gate is one line with its exact command or check from the spec's Acceptance criteria.
@@ -296,7 +296,7 @@
   - Deploy, Rollback, Restore production, Nightly backup (what the script does, plus the crontab line), Restore drill, Operations, Rotation (including Invite someone), and the Edge cases that operators act on.
 
   Point the existing "Daily backups" section to the new one for servers; the Windows content stays. Add the superseded line to the phase 6 report.
-- [ ] Run it and see it pass: `cd apps/web && npx tsx --test test/docs.test.ts`, then `npm test`.
+- [x] Run it and see it pass: `cd apps/web && npx tsx --test test/docs.test.ts`, then `npm test`.
 
 ### Task 7: Owner launch gates (manual, not run by an agent)
 
@@ -320,9 +320,9 @@
 
 **Difficulty:** easy
 
-- [ ] Write the failing test. Extend the existing `CODEBASE.md documents each feature's key terms` list with `DAYBOOK_SIGNUP_ALLOWLIST`, `signup_closed`, `signup-closed:`, `compose.prod.yaml`, `DAYBOOK_SITE_ADDRESS`, `backup-postgres.sh` and `db-counts.sql`. Add `assert.ok(!doc.includes("local multi-user"))`.
-- [ ] Run it and see it fail: `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] Update `docs/CODEBASE.md`. First grep every occurrence of `local multi-user`, `:8080`, `8025`, `Task Scheduler`, `no automatic retention` and `register 10 per IP`, and fix each hit, not only the first (workflow lesson). Then:
+- [x] Write the failing test. Extend the existing `CODEBASE.md documents each feature's key terms` list with `DAYBOOK_SIGNUP_ALLOWLIST`, `signup_closed`, `signup-closed:`, `compose.prod.yaml`, `DAYBOOK_SITE_ADDRESS`, `backup-postgres.sh` and `db-counts.sql`. Add `assert.ok(!doc.includes("local multi-user"))`.
+- [x] Run it and see it fail: `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] Update `docs/CODEBASE.md`. First grep every occurrence of `local multi-user`, `:8080`, `8025`, `Task Scheduler`, `no automatic retention` and `register 10 per IP`, and fix each hit, not only the first (workflow lesson). Then:
   - **Runtime, line 7:** "local multi-user" becomes "self-hosted multi-user".
   - **Runtime, line 9:**
     - The Caddy site address is `{$DAYBOOK_SITE_ADDRESS::8080}` (plain `:8080` when unset), and the header block includes HSTS (one year, no includeSubDomains).
@@ -338,7 +338,7 @@
     - Describe `db-counts.sql`: read-only, its line format, and no emails.
     - "Backups have no automatic retention" now applies to the `.ps1` only.
   - **Verification, line 39:** add the overlay `config -q` command with the three variables (and with an empty allowlist, which must fail), the two `caddy validate` commands, `bash -n scripts/backup-postgres.sh`, and the AC-10 run against project `daybook-backup-test`.
-- [ ] Run it and see it pass, then run `daybook-verify` (`{build: false}`) or each check by hand:
+- [x] Run it and see it pass, then run `daybook-verify` (`{build: false}`) or each check by hand:
   - `docker info`
   - `bash scripts/test-api.sh` (AC-1 to AC-6; `go vet` clean, 0 skipped)
   - the sqlc `diff` (prints nothing)
@@ -348,4 +348,4 @@
   - both `caddy validate` runs
   - `bash -n scripts/backup-postgres.sh` and the AC-10 block
   - `git diff main --stat` lists only the files named in this plan
-- [ ] Compare the whole diff with `docs/CODEBASE.md` once more (AGENTS.md): every changed fact is documented, and no documented fact contradicts the code. Commit, but do not push.
+- [x] Compare the whole diff with `docs/CODEBASE.md` once more (AGENTS.md): every changed fact is documented, and no documented fact contradicts the code. Commit, but do not push.
