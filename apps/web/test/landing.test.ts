@@ -12,7 +12,7 @@ function stubBrowser(t: test.TestContext, setItem: (key: string, value: string) 
     documentElement: { dataset: {} as Record<string, string> },
     metas,
     getElementById: () => null,
-    createElement: () => ({}) as { content?: string },
+    createElement: () => ({ setAttribute() {} }) as { content?: string; setAttribute(): void },
     head: { prepend: (meta: { content?: string }) => { metas.push(meta); } }
   };
   const define = (name: string, value: unknown) =>
