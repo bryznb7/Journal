@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// No service worker: browsers install from the manifest alone, so the app stays online-only.
+// public/sw.js serves only an offline page; nothing private or app code is cached.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",

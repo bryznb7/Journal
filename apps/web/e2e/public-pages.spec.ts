@@ -43,6 +43,54 @@ test("the manifest and its icons are served without a session", async ({ request
   for (const icon of manifest.icons) expect((await request.get(icon.src, { maxRedirects: 0 })).status()).toBe(200);
 });
 
+test("the service worker script is served as JavaScript", async ({ request }) => {
+  const response = await request.get("/sw.js", { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toContain("javascript");
+});
+
+test("an offline navigation shows the offline page and Try again comes back", async ({ browser, baseURL }) => {
+  const { context, page } = await open(browser, baseURL, DESKTOP);
+  try {
+    await page.goto("/sign-in");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await context.setOffline(true);
+    await page.goto("/sign-in");
+    await expect(page.getByRole("heading", { level: 1, name: "Can't reach Daybook" })).toBeVisible();
+    // offline.html also reloads on `online`; drop that listener so the click is what brings the page back.
+    await page.evaluate("window.removeEventListener('online', reload)");
+    await context.setOffline(false);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: HERO })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("the worker caches only the offline page and its icon", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+  try {
+    const page = await context.newPage();
+    await page.goto("/dashboard");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    // Visit again once the worker controls the page, so its fetch handler sees these navigations.
+    for (const path of ["/dashboard", "/journal"]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+    }
+    const cached = await page.evaluate(async () => {
+      const paths: string[] = [];
+      for (const name of (await caches.keys()).filter((key) => key.startsWith("daybook-"))) {
+        for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname);
+      }
+      return paths.sort();
+    });
+    expect(cached).toEqual(["/icon-192.png", "/offline.html"]);
+  } finally {
+    await context.close();
+  }
+});
+
 test("legacy hash without a session goes to sign-in with the deep link", async ({ page }) => {
   await page.goto("/#/journal/2026-09-07");
   await page.waitForURL(/\/sign-in\?/);

@@ -1,7 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import backup from "./fixtures/daybook-backup.json";
 import { localDateString } from "../lib/dates";
+
+const JOURNAL_PROMPT = "What’s on your mind today?";
+const OFFLINE = "Can't reach Daybook. Kept on this device, will retry";
+const CONFLICT = "This device has unsaved text from before the latest saved version.";
+const STALE_BASE = "2000-01-01T00:00:00Z";
+const userIdOf = async (page: Page): Promise<string> => (await (await page.request.get("/api/auth/me")).json()).id;
+const seed = (page: Page, entries: Record<string, string>) => page.evaluate((e) => { for (const [k, v] of Object.entries(e)) localStorage.setItem(k, v); }, entries);
+const savedStatus = (page: Page) => page.getByRole("status").filter({ hasText: /^\s*Saved\s*$/ }).first();
+const fits = async (page: Page, at: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at} horizontal overflow`).toBe(true);
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
@@ -67,7 +76,7 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   }
 });
 
-test("journal draft recovery and thought create then update", async ({ page }) => {
+test("journal draft recovery and thought create then update", async ({ context, page }) => {
   await page.goto("/journal/2026-09-02");
   await page.getByRole("button", { name: /^Sep 2$/ }).click();
   const calendar = page.getByRole("group", { name: "Journal dates for 2026-09" });
@@ -84,12 +93,14 @@ test("journal draft recovery and thought create then update", async ({ page }) =
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 
+  // A server error is a plain failure: "Not saved" and a manual retry. A dropped connection is covered by the offline test.
   let writes = 0;
-  await page.route("**/api/journal/2026-09-02", async (route) => {
-    if (route.request().method() === "PUT") { writes++; await route.abort(); }
+  await context.route("**/api/journal/2026-09-02", async (route) => {
+    if (route.request().method() === "PUT") { writes++; await route.fulfill({ status: 500, json: {} }); }
     else await route.continue();
   });
-  const editor = page.getByRole("textbox", { name: "What’s on your mind today?" });
+  const notSaved = (on: Page) => on.getByRole("status").filter({ hasText: "Not saved" }).first();
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await editor.fill("Synthetic recovered draft");
   expect(await page.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
@@ -98,26 +109,129 @@ test("journal draft recovery and thought create then update", async ({ page }) =
   })).toBe(true);
   await page.waitForTimeout(300);
   expect(writes).toBe(0);
-  await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
+  await expect(notSaved(page)).toBeVisible();
   expect(writes).toBe(1);
-  page.on("dialog", (dialog) => void dialog.accept());
-  await page.reload();
-  await expect(editor).toHaveValue("Synthetic recovered draft");
-  await page.unrouteAll();
-  await page.getByRole("button", { name: "Retry save" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^\s*Saved\s*$/ }).first()).toBeVisible();
+  // A new page has an empty sessionStorage, so the draft can only come back from localStorage.
+  await page.close();
+  const reopened = await context.newPage();
+  await reopened.goto("/journal/2026-09-02");
+  await expect(reopened.getByRole("textbox", { name: JOURNAL_PROMPT })).toHaveValue("Synthetic recovered draft");
+  await expect(notSaved(reopened)).toBeVisible();
+  expect(writes).toBe(2);
+  await context.unrouteAll();
+  await reopened.getByRole("button", { name: "Retry save" }).click();
+  await expect(savedStatus(reopened)).toBeVisible();
+
+  await reopened.goto("/thoughts/new");
+  await reopened.getByRole("textbox", { name: "Title (optional)" }).fill("New synthetic thought");
+  await reopened.getByRole("textbox", { name: "Thought", exact: true }).fill("First synthetic version");
+  await expect(reopened).toHaveURL(/\/thoughts\/\d+$/);
+  const createdURL = reopened.url();
+  const updated = reopened.waitForResponse((response) => /\/api\/thoughts\/\d+$/.test(response.url()) && response.request().method() === "PUT" && response.ok());
+  await reopened.getByRole("textbox", { name: "Thought", exact: true }).fill("Second synthetic version");
+  await updated;
+  await expect(reopened).toHaveURL(createdURL);
+  await reopened.reload();
+  await expect(reopened.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Second synthetic version");
+});
+
+test("a reload after an uncertain new-thought POST sends no second POST", async ({ page }) => {
+  const key = `daybook:${await userIdOf(page)}:thought:new`;
+  await page.goto("/thoughts/new");
+  await seed(page, { [key]: JSON.stringify({ typeId: null, title: null, content: "Synthetic uncertain thought" }), [`${key}:created`]: "sending" });
+  let posts = 0;
+  await page.route("**/api/thoughts", (route) => { if (route.request().method() === "POST") posts++; return route.continue(); });
+  await page.goto("/thoughts/new");
+  await expect(page.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Synthetic uncertain thought");
+  await expect(page.getByRole("status").filter({ hasText: "Not saved" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(posts).toBe(0);
+});
+
+test("offline autosave retries on reconnect", async ({ context, page }) => {
+  await page.goto("/journal/2026-09-02");
+  const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  await expect(editor).toBeEnabled();
+  await page.clock.install();
+  // Paused time means only the `online` event, never the 2 s backoff timer, can bring the save back.
+  await page.clock.pauseAt(Date.now() + 1000);
+  await context.setOffline(true);
+  await editor.fill("Synthetic offline draft");
+  await page.clock.runFor(700);
+  await expect(page.getByRole("status").filter({ hasText: OFFLINE })).toBeVisible();
+  await expect(page.locator("#status")).toHaveText("");
+  await context.setOffline(false);
+  await expect(savedStatus(page)).toBeVisible();
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBeNull();
+});
+
+test("stale draft shows a conflict and sends nothing until the user chooses", async ({ page }) => {
+  await page.goto("/dashboard");
+  const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
+  const stale = { [key]: "device text", [`${key}:base`]: STALE_BASE };
+  const puts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && new URL(request.url()).pathname === "/api/journal/2026-09-02") puts.push(request.postData() ?? "");
+  });
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  const conflict = page.getByRole("alert").filter({ hasText: CONFLICT });
+  const keys = () => page.evaluate((k) => [localStorage.getItem(k), localStorage.getItem(`${k}:base`)], key);
+
+  await seed(page, stale);
+  await page.goto("/journal/2026-09-02");
+  await expect(conflict).toContainText("device text");
+  await expect(editor).toBeDisabled();
+  await expect(editor).toHaveValue(backup.dailyEntries[0].content);
+  expect(puts).toEqual([]);
+  await conflict.getByRole("button", { name: "Keep saved version" }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect(editor).toBeEnabled();
+  expect(await keys()).toEqual([null, null]);
+  expect(puts).toEqual([]);
+
+  await page.goto("/dashboard");
+  await seed(page, stale);
+  await page.goto("/journal/2026-09-02");
+  await conflict.getByRole("button", { name: "Use this device's text" }).click();
+  await expect(savedStatus(page)).toBeVisible();
+  expect(puts.map((body) => JSON.parse(body).content)).toEqual(["device text"]);
+  await expect(editor).toHaveValue("device text");
+});
+
+test("offline, conflict and unsaved writing notices fit the phone width", async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
+  await page.goto("/dashboard");
+  const prefix = `daybook:${await userIdOf(page)}:journal:`;
+  // The 2026-09-01 draft is never opened, so the shell lists it on every other page.
+  await seed(page, { [`${prefix}2026-09-01`]: "Synthetic earlier draft", [`${prefix}2026-09-02`]: "device text", [`${prefix}2026-09-02:base`]: STALE_BASE });
+  const shellNotice = page.getByRole("status").filter({ hasText: "Unsaved writing on this device:" });
+  const offlineLabel = page.getByRole("status").filter({ hasText: OFFLINE });
+
+  await page.goto("/journal/2026-09-02");
+  const conflict = page.getByRole("alert").filter({ hasText: CONFLICT });
+  await expect(conflict).toBeVisible();
+  await expect(shellNotice).toBeVisible();
+  await fits(page, "journal conflict");
+  await conflict.getByRole("button", { name: "Use this device's text" }).click();
+  await expect(savedStatus(page)).toBeVisible();
+  await context.setOffline(true);
+  await page.getByRole("textbox", { name: JOURNAL_PROMPT }).fill("Synthetic offline phone draft");
+  await expect(offlineLabel).toBeVisible();
+  await expect(shellNotice).toBeVisible();
+  await fits(page, "journal offline");
+  await context.setOffline(false);
+  await expect(savedStatus(page)).toBeVisible();
 
   await page.goto("/thoughts/new");
-  await page.getByRole("textbox", { name: "Title (optional)" }).fill("New synthetic thought");
-  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("First synthetic version");
-  await expect(page).toHaveURL(/\/thoughts\/\d+$/);
-  const createdURL = page.url();
-  const updated = page.waitForResponse((response) => /\/api\/thoughts\/\d+$/.test(response.url()) && response.request().method() === "PUT" && response.ok());
-  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Second synthetic version");
-  await updated;
-  await expect(page).toHaveURL(createdURL);
-  await page.reload();
-  await expect(page.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Second synthetic version");
+  await expect(shellNotice).toBeVisible();
+  await fits(page, "new thought");
+  await context.setOffline(true);
+  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Synthetic offline phone thought");
+  await expect(offlineLabel).toBeVisible();
+  await expect(shellNotice).toBeVisible();
+  await fits(page, "new thought offline");
 });
 
 test("journal day lists that day's thoughts", async ({ page }) => {
@@ -488,5 +602,46 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
     const path = testInfo.outputPath(`${name}.png`);
     await page.screenshot({ path, fullPage: true });
     await testInfo.attach(name, { path, contentType: "image/png" });
+  }
+});
+
+// Keep last: it signs a session out.
+test("sign-out confirms and deletes only after success", async ({ browser, baseURL }, testInfo) => {
+  const email = process.env.DAYBOOK_E2E_EMAIL;
+  const password = process.env.DAYBOOK_E2E_PASSWORD;
+  test.skip(!email || !password, "needs the throwaway account's credentials");
+  // Sign-out revokes the session it runs in, so this test signs in a session of its own.
+  const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
+  try {
+    const signedIn = await context.request.post("/api/auth/sign-in", { headers: { origin: new URL(baseURL!).origin }, data: { email, password } });
+    expect(signedIn.ok(), `Sign-in failed with HTTP ${signedIn.status()}`).toBeTruthy();
+    const page = await context.newPage();
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
+    await seed(page, { [key]: "Synthetic unsaved writing", "daybook:theme": JSON.stringify({ appearanceMode: "dark" }) });
+    const stored = () => page.evaluate((k) => ({ draft: localStorage.getItem(k), theme: localStorage.getItem("daybook:theme") !== null }), key);
+    const signOut = async () => {
+      if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
+      await page.getByRole("button", { name: /^Account menu for / }).click();
+      await page.getByRole("button", { name: "Sign out" }).click();
+    };
+    const dialog = page.getByRole("dialog", { name: "Please confirm" });
+
+    await signOut();
+    await expect(dialog).toContainText("This device has unsaved writing. Signing out deletes it from this device.");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    expect(await stored()).toEqual({ draft: "Synthetic unsaved writing", theme: true });
+
+    // A reload starts from a closed menu on both projects.
+    await page.reload();
+    await signOut();
+    await dialog.getByRole("button", { name: "Sign out and delete unsaved writing" }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    expect(await stored()).toEqual({ draft: null, theme: true });
+  } finally {
+    await context.close();
   }
 });

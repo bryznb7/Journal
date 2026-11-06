@@ -5,6 +5,7 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHeading } from "../../components/page-heading";
 import { backupPreview } from "../../lib/backup";
+import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
@@ -18,7 +19,7 @@ function countText(counts: { dailyEntries: number; thoughtTypes: number; thought
 }
 
 export function SettingsPage() {
-  const { api, settings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus } = useDaybook();
+  const { api, userId, settings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus } = useDaybook();
   const fileRead = useRef(0);
   const restoreFile = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
@@ -143,7 +144,7 @@ export function SettingsPage() {
       </div>}
     </section>
 
-    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
       lockSettings();
       setRestoring(true);
       try {
@@ -151,6 +152,7 @@ export function SettingsPage() {
         await restoreAndReload(
           () => api("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(selectedBackup) }),
           (counts) => {
+            try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
             suspendSettings();
             setSettingsReady(false);
             setSelectedBackup(null);
