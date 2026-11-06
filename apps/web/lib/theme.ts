@@ -21,6 +21,8 @@ export function applyThemeColor(mode: AppearanceMode, doc: Document = document) 
   meta.id = "daybook-theme-color";
   meta.name = "theme-color";
   meta.content = mode === "dark" ? PAGE_DARK : PAGE_LIGHT;
+  // React adopts any head meta whose content, name, property, http-equiv and charset match one it renders, and crashes on the next navigation once we remove it. Browsers ignore this property.
+  meta.setAttribute("property", "daybook-theme-color");
   doc.head.prepend(meta);
 }
 
