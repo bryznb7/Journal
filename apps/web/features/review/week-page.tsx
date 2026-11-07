@@ -6,11 +6,11 @@ import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
 import { addDays } from "../../lib/activity";
 import { localDateString, localDayRange } from "../../lib/dates";
-import { goalsDue, weekSummary } from "../../lib/review";
+import { MOOD_LABELS, goalsDue, weekSummary } from "../../lib/review";
 import { thoughtLabel } from "../../lib/search";
-import type { Dashboard, Thought, WishlistItem } from "../../lib/types";
+import type { Dashboard, MoodCheckin, Thought, WishlistItem } from "../../lib/types";
 
-type Week = { today: string; dashboard: Dashboard; thoughts: Thought[]; goals: WishlistItem[] };
+type Week = { today: string; dashboard: Dashboard; thoughts: Thought[]; goals: WishlistItem[]; moods: MoodCheckin[] };
 
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
@@ -29,8 +29,10 @@ export function WeekPage() {
       api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal }),
       api<Thought[]>(`/api/thoughts?from=${localDayRange(addDays(today, -6)).from}&to=${localDayRange(today).to}`, { signal }),
       api<WishlistItem[]>("/api/wishlist", { signal }),
+      // Mood is optional: a failed read must not hide the week.
+      api<MoodCheckin[]>(`/api/mood?from=${addDays(today, -6)}&to=${today}`, { signal }).catch(() => []),
     ])
-      .then(([dashboard, thoughts, goals]) => { if (!signal.aborted) setWeek({ today, dashboard, thoughts, goals }); })
+      .then(([dashboard, thoughts, goals, moods]) => { if (!signal.aborted) setWeek({ today, dashboard, thoughts, goals, moods }); })
       .catch((cause: Error) => { if (!signal.aborted && cause.name !== "AbortError") setError(true); });
     return () => controller.abort();
   }, [api, attempt]);
@@ -41,6 +43,7 @@ export function WeekPage() {
 
   const { days, daysWritten, totalWords } = weekSummary(week.dashboard.activity, week.today);
   const due = goalsDue(week.goals, week.today);
+  const moodOf = new Map(week.moods.map((row) => [row.date, row.mood]));
 
   return (
     <>
@@ -55,9 +58,11 @@ export function WeekPage() {
       <section className="card s-journal">
         <div className="card-head"><h2 className="card-title">Journal</h2></div>
         <ul className="list">
-          {days.map((day) => (
-            <li key={day.date}><Link className="row-link" href={`/journal/${day.date}`}><span className="ellipsis">{dayLabel(day.date)}</span><span className="note">{day.words ? `${day.words.toLocaleString()} words` : "Not written"}</span></Link></li>
-          ))}
+          {days.map((day) => {
+            const words = day.words ? `${day.words.toLocaleString()} words` : "Not written";
+            const mood = moodOf.get(day.date);
+            return <li key={day.date}><Link className="row-link" href={`/journal/${day.date}`}><span className="ellipsis">{dayLabel(day.date)}</span><span className="note">{mood ? `${MOOD_LABELS[mood - 1]} · ${words}` : words}</span></Link></li>;
+          })}
         </ul>
       </section>
 

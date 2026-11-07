@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"daybook/api/internal/postgres"
 )
 
 const validBackup = `{
@@ -17,12 +19,24 @@ const validBackup = `{
   "wishlistItems":[{"id":1,"title":"Ship","notes":"","timeframe":"custom","category":"Work","progress":10,"startsOn":"2026-09-02","endsOn":"2026-09-03","completedAt":null,"droppedAt":null,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"}]
 }`
 
+const validMoods = `"moods":[{"date":"2026-09-02","mood":4,"updatedAt":"2026-09-02T09:00:00.000Z"}]`
+
+var validBackupV5 = strings.Replace(strings.Replace(validBackup, `"schemaVersion":4`, `"schemaVersion":5`, 1), `"wishlistItems":[`, validMoods+`,"wishlistItems":[`, 1)
+
 func TestParseAcceptsCurrentAndLegacyBackups(t *testing.T) {
+	current, err := Parse(object(t, validBackupV5), "2026-09-22")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.SchemaVersion != 5 || len(current.Moods) != 1 || current.Moods[0] != (postgres.BackupMood{Date: "2026-09-02", Mood: 4, UpdatedAt: "2026-09-02T09:00:00.000Z"}) {
+		t.Fatalf("current = %#v", current)
+	}
+
 	document, err := Parse(object(t, validBackup), "2026-09-22")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 4 || document.Settings.BirthDate == nil || len(document.Thoughts) != 1 || document.Thoughts[0].TypeID == nil {
+	if document.SchemaVersion != 4 || document.Settings.BirthDate == nil || len(document.Thoughts) != 1 || document.Thoughts[0].TypeID == nil || document.Moods == nil || len(document.Moods) != 0 {
 		t.Fatalf("document = %#v", document)
 	}
 
@@ -36,7 +50,7 @@ func TestParseAcceptsCurrentAndLegacyBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	item := legacy.WishlistItems[0]
-	if legacy.Settings.AppearanceMode != "system" || legacy.Settings.AccentColor != "green" || item.Timeframe != "custom" || item.Category != "Uncategorized" || item.Progress != 100 || item.DroppedAt != nil {
+	if legacy.Settings.AppearanceMode != "system" || legacy.Settings.AccentColor != "green" || item.Timeframe != "custom" || item.Category != "Uncategorized" || item.Progress != 100 || item.DroppedAt != nil || legacy.Moods == nil || len(legacy.Moods) != 0 {
 		t.Fatalf("legacy = %#v", legacy)
 	}
 
@@ -45,15 +59,48 @@ func TestParseAcceptsCurrentAndLegacyBackups(t *testing.T) {
 		if version == 2 {
 			value = strings.Replace(value, `,"birthDate":"2000-01-02"`, "", 1)
 		}
-		if _, err := Parse(object(t, value), "2026-09-22"); err != nil {
+		parsed, err := Parse(object(t, value), "2026-09-22")
+		if err != nil {
 			t.Fatalf("version %d: %v", version, err)
 		}
+		if parsed.Moods == nil || len(parsed.Moods) != 0 {
+			t.Fatalf("version %d moods = %#v", version, parsed.Moods)
+		}
+	}
+}
+
+func TestParseMoodErrors(t *testing.T) {
+	mood := func(item string) string {
+		return strings.Replace(validBackupV5, validMoods, `"moods":[`+item+`]`, 1)
+	}
+	tests := []struct {
+		name, value, message string
+	}{
+		{"v4 with moods", strings.Replace(validBackup, `"wishlistItems":[`, `"moods":[],"wishlistItems":[`, 1), "Unsupported backup schema."},
+		{"v5 without moods", strings.Replace(validBackupV5, validMoods+`,`, "", 1), "Unsupported backup schema."},
+		{"v6", strings.Replace(validBackupV5, `"schemaVersion":5`, `"schemaVersion":6`, 1), "Unsupported backup schema."},
+		{"extra key", mood(`{"date":"2026-09-02","mood":4,"updatedAt":"2026-09-02T09:00:00.000Z","note":"x"}`), "Backup contains an invalid mood."},
+		{"mood 0", mood(`{"date":"2026-09-02","mood":0,"updatedAt":"2026-09-02T09:00:00.000Z"}`), "Backup contains an invalid mood."},
+		{"mood 6", mood(`{"date":"2026-09-02","mood":6,"updatedAt":"2026-09-02T09:00:00.000Z"}`), "Backup contains an invalid mood."},
+		{"fractional mood", mood(`{"date":"2026-09-02","mood":3.5,"updatedAt":"2026-09-02T09:00:00.000Z"}`), "Backup contains an invalid mood."},
+		{"string mood", mood(`{"date":"2026-09-02","mood":"4","updatedAt":"2026-09-02T09:00:00.000Z"}`), "Backup contains an invalid mood."},
+		{"bad date", mood(`{"date":"2026-02-30","mood":4,"updatedAt":"2026-09-02T09:00:00.000Z"}`), "Backup contains an invalid mood."},
+		{"timestamp without millis", mood(`{"date":"2026-09-02","mood":4,"updatedAt":"2026-09-02T09:00:00Z"}`), "Backup contains an invalid mood."},
+		{"duplicate date", mood(`{"date":"2026-09-02","mood":4,"updatedAt":"2026-09-02T09:00:00.000Z"},{"date":"2026-09-02","mood":2,"updatedAt":"2026-09-02T10:00:00.000Z"}`), "Backup contains duplicate moods."},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Parse(object(t, test.value), "2026-09-22")
+			if !errors.Is(err, ErrInvalidBackup) || err.Error() != test.message {
+				t.Fatalf("error = %v, want %q", err, test.message)
+			}
+		})
 	}
 }
 
 func TestParseRejectsMalformedBackupsBeforeStorage(t *testing.T) {
 	tests := map[string]string{
-		"unsupported":       strings.Replace(validBackup, `"schemaVersion":4`, `"schemaVersion":5`, 1),
+		"unsupported":       strings.Replace(validBackup, `"schemaVersion":4`, `"schemaVersion":6`, 1),
 		"extra top key":     strings.Replace(validBackup, `"schemaVersion":4`, `"schemaVersion":4,"extra":true`, 1),
 		"wrong arrays":      strings.Replace(validBackup, `"dailyEntries":[`, `"dailyEntries":null,"ignored":[`, 1),
 		"bad exported time": strings.Replace(validBackup, `2026-09-02T12:00:00.000Z`, `2026-09-02T12:00:00Z`, 1),

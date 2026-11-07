@@ -5,10 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"regexp"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"daybook/api/internal/daily"
 	"daybook/api/internal/thoughts"
 	"daybook/api/internal/wishlist"
 )
@@ -53,7 +56,7 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 4 || document.ExportedAt != "2026-09-02T12:00:00.000Z" || len(document.DailyEntries) != 2 || document.DailyEntries[0].Date != "2026-09-02" {
+	if document.SchemaVersion != 5 || document.ExportedAt != "2026-09-02T12:00:00.000Z" || len(document.DailyEntries) != 2 || document.DailyEntries[0].Date != "2026-09-02" {
 		t.Fatalf("document = %#v", document)
 	}
 	originalTypeID := document.ThoughtTypes[0].ID
@@ -74,6 +77,82 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	kept, err := store.GetDailyEntry(ctx, other, "2026-09-04")
 	if err != nil || kept.Content != "Keep" {
 		t.Fatalf("other tenant = %#v, %v", kept, err)
+	}
+}
+
+func TestBackupMoodsRoundTripAndStayTenantScoped(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	source := newTestUser(t, tx)
+	target := newTestUser(t, tx)
+	other := newTestUser(t, tx)
+	empty := newTestUser(t, tx)
+	fixedNow := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
+	for _, set := range []struct {
+		userID int64
+		date   string
+		mood   int
+	}{{source, "2026-11-09", 4}, {source, "2026-11-08", 2}, {target, "2026-01-01", 5}, {other, "2026-11-08", 3}} {
+		if _, err := store.SetMood(ctx, set.userID, set.date, set.mood); err != nil {
+			t.Fatal(err)
+		}
+	}
+	export := func(userID int64) BackupDocument {
+		t.Helper()
+		document, err := store.ExportBackup(ctx, userID, fixedNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return document
+	}
+	list := func(userID int64, from, to string) []daily.Mood {
+		t.Helper()
+		moods, err := store.ListMoods(ctx, userID, from, to)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return moods
+	}
+
+	document := export(source)
+	stamp := regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$`)
+	if document.SchemaVersion != 5 || len(document.Moods) != 2 {
+		t.Fatalf("source export = %#v", document)
+	}
+	for index, want := range []BackupMood{{Date: "2026-11-08", Mood: 2}, {Date: "2026-11-09", Mood: 4}} {
+		got := document.Moods[index]
+		if got.Date != want.Date || got.Mood != want.Mood || !stamp.MatchString(got.UpdatedAt) {
+			t.Fatalf("moods[%d] = %#v, want %v with a millisecond UTC stamp", index, got, want)
+		}
+	}
+
+	none := export(empty)
+	if encoded, err := json.Marshal(none); none.Moods == nil || len(none.Moods) != 0 || err != nil || !strings.Contains(string(encoded), `"moods":[]`) {
+		t.Fatalf("empty export moods = %#v, %s (%v)", none.Moods, encoded, err)
+	}
+
+	counts, err := store.RestoreBackup(ctx, target, document)
+	if err != nil || counts.Moods != 2 {
+		t.Fatalf("counts = %#v, %v", counts, err)
+	}
+	if got := export(target).Moods; !reflect.DeepEqual(got, document.Moods) {
+		t.Fatalf("re-export moods = %#v, want %#v", got, document.Moods)
+	}
+	if got := list(target, "2026-01-01", "2026-01-01"); len(got) != 0 {
+		t.Fatalf("target 2026-01-01 survived restore: %v", got)
+	}
+
+	v4 := document
+	v4.SchemaVersion, v4.Moods = 4, []BackupMood{}
+	counts, err = store.RestoreBackup(ctx, target, v4)
+	if err != nil || counts.Moods != 0 {
+		t.Fatalf("v4 counts = %#v, %v", counts, err)
+	}
+	if got := list(target, "2026-01-01", "2026-12-31"); len(got) != 0 {
+		t.Fatalf("target moods after v4 restore = %v, want none", got)
+	}
+
+	if got, want := list(other, "2026-11-08", "2026-11-08"), []daily.Mood{{Date: "2026-11-08", Mood: 3}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("other moods = %v, want %v", got, want)
 	}
 }
 

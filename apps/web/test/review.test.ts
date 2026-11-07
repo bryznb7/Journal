@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { goalsCompletedIn, goalsDue, weekdayName, weekSummary } from "../lib/review";
+import { goalsCompletedIn, goalsDue, MOOD_LABELS, moodByMonth, moodByWeekday, weekdayName, weekSummary } from "../lib/review";
 import type { WishlistItem } from "../lib/types";
 
 test("weekSummary covers the last seven days oldest first", () => {
@@ -45,6 +45,30 @@ test("goalsCompletedIn counts only local-year completions", () => {
   const at = (y: number, m: number, d: number) => ({ completedAt: new Date(y, m, d).toISOString() }) as WishlistItem;
   const items = [at(2025, 11, 31), at(2026, 0, 1), at(2025, 0, 1), { completedAt: null } as WishlistItem];
   assert.equal(goalsCompletedIn(items, 2025), 2);
+});
+
+test("moodByWeekday orders Monday first and buckets by UTC weekday", () => {
+  const days = moodByWeekday([{ date: "2026-11-08", mood: 2 }, { date: "2026-11-09", mood: 4 }]);
+  assert.equal(days.length, 7);
+  assert.deepEqual(days[0], { name: "Monday", short: "Mon", average: 4, days: 1 });
+  assert.deepEqual(days[6], { name: "Sunday", short: "Sun", average: 2, days: 1 });
+  for (const day of days.slice(1, 6)) assert.deepEqual([day.average, day.days], [null, 0]);
+});
+
+test("moodByMonth averages to one decimal with fixed English names", () => {
+  const months = moodByMonth([{ date: "2026-11-01", mood: 3 }, { date: "2026-11-02", mood: 4 }, { date: "2026-11-30", mood: 4 }]);
+  assert.equal(months.length, 12);
+  assert.deepEqual(months[10], { name: "November", short: "Nov", average: 3.7, days: 3 });
+  assert.equal(months[0].name, "January");
+});
+
+test("mood helpers return null averages for no rows", () => {
+  assert.ok(moodByWeekday([]).every((day) => day.average === null));
+  assert.ok(moodByMonth([]).every((month) => month.average === null));
+});
+
+test("MOOD_LABELS runs from Rough to Great", () => {
+  assert.deepEqual(MOOD_LABELS, ["Rough", "Low", "Okay", "Good", "Great"]);
 });
 
 test("weekdayName follows Go time.Weekday, Sunday first", () => {

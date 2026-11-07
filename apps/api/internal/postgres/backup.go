@@ -21,6 +21,13 @@ type BackupDocument struct {
 	ThoughtTypes  []BackupThoughtType  `json:"thoughtTypes"`
 	Thoughts      []BackupThought      `json:"thoughts"`
 	WishlistItems []BackupWishlistItem `json:"wishlistItems"`
+	Moods         []BackupMood         `json:"moods"`
+}
+
+type BackupMood struct {
+	Date      string `json:"date"`
+	Mood      int    `json:"mood"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 type BackupDailyEntry struct {
@@ -64,6 +71,7 @@ type BackupCounts struct {
 	ThoughtTypes  int `json:"thoughtTypes"`
 	Thoughts      int `json:"thoughts"`
 	WishlistItems int `json:"wishlistItems"`
+	Moods         int `json:"moods"`
 }
 
 type transactionStarter interface {
@@ -95,10 +103,20 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 	if err != nil {
 		return BackupDocument{}, err
 	}
+	moodRows, err := queries.BackupMoods(ctx, userID)
+	if err != nil {
+		return BackupDocument{}, err
+	}
 	document := BackupDocument{
-		SchemaVersion: 4, ExportedAt: now.UTC().Format("2006-01-02T15:04:05.000Z"), Settings: settings,
+		SchemaVersion: 5, ExportedAt: now.UTC().Format("2006-01-02T15:04:05.000Z"), Settings: settings,
 		DailyEntries: make([]BackupDailyEntry, len(dailyRows)), ThoughtTypes: make([]BackupThoughtType, len(typeRows)),
 		Thoughts: make([]BackupThought, len(thoughtRows)), WishlistItems: make([]BackupWishlistItem, len(wishlistRows)),
+		Moods: make([]BackupMood, len(moodRows)),
+	}
+	for index, row := range moodRows {
+		document.Moods[index] = BackupMood{
+			Date: row.Date.Time.Format(time.DateOnly), Mood: int(row.Mood), UpdatedAt: *timestampString(row.UpdatedAt),
+		}
 	}
 	for index, row := range dailyRows {
 		document.DailyEntries[index] = BackupDailyEntry{
@@ -142,6 +160,7 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 	}
 	for _, clear := range []func(context.Context, int64) error{
 		queries.ClearBackupThoughts, queries.ClearBackupWishlistItems, queries.ClearBackupThoughtTypes, queries.ClearBackupDailyEntries,
+		queries.ClearBackupMoods,
 	} {
 		if err := clear(ctx, userID); err != nil {
 			return BackupCounts{}, err
@@ -228,6 +247,25 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 			return BackupCounts{}, err
 		}
 	}
+	for _, item := range document.Moods {
+		date, err := daily.Date(item.Date)
+		if err != nil {
+			return BackupCounts{}, err
+		}
+		// Range check before the int16 conversion so an out-of-range value cannot wrap into 1-5.
+		if item.Mood < 1 || item.Mood > 5 {
+			return BackupCounts{}, daily.ErrInvalidMood
+		}
+		updatedAt, err := backupTimestamp(item.UpdatedAt)
+		if err != nil {
+			return BackupCounts{}, err
+		}
+		if err := queries.RestoreMood(ctx, gen.RestoreMoodParams{
+			UserID: userID, Date: pgtype.Date{Time: date, Valid: true}, Mood: int16(item.Mood), UpdatedAt: updatedAt,
+		}); err != nil {
+			return BackupCounts{}, err
+		}
+	}
 	birthDate, err := dateFromString(document.Settings.BirthDate)
 	if err != nil {
 		return BackupCounts{}, err
@@ -242,7 +280,7 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 	}
 	return BackupCounts{
 		DailyEntries: len(document.DailyEntries), ThoughtTypes: len(document.ThoughtTypes),
-		Thoughts: len(document.Thoughts), WishlistItems: len(document.WishlistItems),
+		Thoughts: len(document.Thoughts), WishlistItems: len(document.WishlistItems), Moods: len(document.Moods),
 	}, nil
 }
 

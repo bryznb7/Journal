@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { MoodBars } from "../../components/charts";
 import { PageHead } from "../../components/page-head";
-import { goalsCompletedIn, weekdayName } from "../../lib/review";
-import type { WishlistItem, YearReview } from "../../lib/types";
+import { goalsCompletedIn, moodByMonth, moodByWeekday, weekdayName } from "../../lib/review";
+import type { MoodCheckin, WishlistItem, YearReview } from "../../lib/types";
 
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 
 export function YearPage({ year }: { year: number }) {
   const { api } = useDaybook();
-  const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[] } | null>(null);
+  const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[]; moods: MoodCheckin[] } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -23,8 +24,10 @@ export function YearPage({ year }: { year: number }) {
     Promise.all([
       api<YearReview>(`/api/review/year/${year}`, { signal }),
       api<WishlistItem[]>("/api/wishlist", { signal }),
+      // Mood is optional: a failed read must not hide the review.
+      api<MoodCheckin[]>(`/api/mood?from=${year}-01-01&to=${year}-12-31`, { signal }).catch(() => []),
     ])
-      .then(([review, goals]) => { if (!signal.aborted) setData({ review, goals }); })
+      .then(([review, goals, moods]) => { if (!signal.aborted) setData({ review, goals, moods }); })
       .catch((cause: Error) => { if (!signal.aborted && cause.name !== "AbortError") setError(true); });
     return () => controller.abort();
   }, [api, year, attempt]);
@@ -54,6 +57,13 @@ export function YearPage({ year }: { year: number }) {
           <div><span className="label">Goals completed</span><strong>{goalsCompletedIn(data.goals, year)}</strong></div>
         </section>
       )}
+      {data.moods.length > 0 && <section className="card">
+        <div className="card-head"><h2 className="card-title">Mood</h2><span className="note">{data.moods.length} {data.moods.length === 1 ? "day" : "days"} rated</span></div>
+        <span className="label">By weekday</span>
+        <MoodBars label="Average mood by weekday" items={moodByWeekday(data.moods)} />
+        <span className="label">By month</span>
+        <MoodBars label="Average mood by month" items={moodByMonth(data.moods)} />
+      </section>}
     </>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { icons } from "../../components/icons";
+import { MoodPicker } from "../../components/mood-picker";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { parseTags } from "../../lib/tags";
@@ -294,6 +295,7 @@ export function JournalPage({ date }: { date: string }) {
           <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
         </div>
       </section>}
+      <MoodPicker key={date} date={date} />
       {isToday && <div className="prompt"><span>Today&rsquo;s prompt</span><p aria-live="polite">{dailyPrompt(date, offset)}</p><button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, date, offset + 1); } catch {} }}>Different prompt</button></div>}
       {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
       {!ready && !error && conflict === null && <p role="status" className="note">Loading journal…</p>}

@@ -91,16 +91,16 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (migration, a CHECK and an FK cascade)
 
-- [ ] **Write the failing test** `TestMoodCheckinsCheckAndCascade` in `mood_test.go`. Use `journalTx(t)` (`journal_test.go:323`) and raw SQL only, because the queries arrive in Task 2.
+- [x] **Write the failing test** `TestMoodCheckinsCheckAndCascade` in `mood_test.go`. Use `journalTx(t)` (`journal_test.go:323`) and raw SQL only, because the queries arrive in Task 2.
   - Inside a nested `tx.Begin(ctx)` (a savepoint), `INSERT INTO mood_checkins (user_id, date, mood) VALUES ($1, '2026-11-08', $2)` with mood 0 fails with a `*pgconn.PgError` whose `Code == "23514"` (check violation). Roll back the savepoint, then do the same with 6.
   - Alice and Bob each insert mood 3 for `2026-11-08`. Those inserts succeed (AC-1).
   - `DELETE FROM users WHERE id = $1` (Alice) leaves `SELECT count(*) FROM mood_checkins WHERE user_id = $1` at 0 for Alice and 1 for Bob (AC-4).
-- [ ] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run TestMoodCheckinsCheckAndCascade`. It fails with `relation "mood_checkins" does not exist`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run TestMoodCheckinsCheckAndCascade`. It fails with `relation "mood_checkins" does not exist`.
+- [x] **Implement:**
   - The up migration is the spec's Data model SQL verbatim. It needs no extra index, because the primary key serves the list, the upsert and the cascade.
   - The down migration is `DROP TABLE mood_checkins;`.
   - `scripts/test-api.sh` already runs `up`, `down 1` and `up`, so it needs no change.
-- [ ] **Run it and see it pass:** run the same command. The migrate step prints no error for `down 1` and `up` with `000010`. Then run `PKG=./internal/postgres/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command. The migrate step prints no error for `down 1` and `up` with `000010`. Then run `PKG=./internal/postgres/... bash scripts/test-api.sh`.
 
 ### Task 2: sqlc queries and generated code
 
@@ -113,14 +113,14 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (tenant scoping)
 
-- [ ] **Write the failing check:** add the queries below before generating.
-- [ ] **Run it and see it fail:** `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff`. It reports drift.
-- [ ] **Implement.** Every statement filters on `user_id`.
+- [x] **Write the failing check:** add the queries below before generating.
+- [x] **Run it and see it fail:** `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff`. It reports drift.
+- [x] **Implement.** Every statement filters on `user_id`.
   - In `mood.sql`, add the spec's `UpsertMood :one`, `DeleteMood :exec` and `ListMoods :many` verbatim. `ListMoods` uses `sqlc.arg(user_id)`, `sqlc.arg(from_date)` and `sqlc.arg(to_date)`, so the params are `UserID`, `FromDate` and `ToDate`, as in `read_models.sql:26`. If sqlc cannot infer the `BETWEEN` argument types, cast them as `sqlc.arg(from_date)::date`, without changing the meaning.
   - In `backup.sql`, add `BackupMoods :many` (`SELECT date, mood, updated_at … WHERE user_id = $1 ORDER BY date`), `ClearBackupMoods :exec` and `RestoreMood :exec` (`updated_at` comes from `$4`, never `now()`).
   - `mood` is `smallint`, so the generated field is `int16`.
   - Then run `generate`.
-- [ ] **Run it and see it pass:** run `diff` again (no output), then `PKG=./internal/postgres/... bash scripts/test-api.sh`. Vet and the build pass.
+- [x] **Run it and see it pass:** run `diff` again (no output), then `PKG=./internal/postgres/... bash scripts/test-api.sh`. Vet and the build pass.
 
 ### Task 3: Domain types and validators in `daily`
 
@@ -132,7 +132,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing tests** in `daily_test.go`:
+- [x] **Write the failing tests** in `daily_test.go`:
   - `TestParseMood` (table-driven, `map[string]json.RawMessage` built with `json.Unmarshal`):
     - `{"mood":1}` gives 1, and `{"mood":5}` gives 5.
     - Each of `{"mood":0}`, `{"mood":6}`, `{"mood":3.5}`, `{"mood":4.0}`, `{"mood":"4"}`, `{"mood":null}`, `{"mood":true}`, `{}` and `{"mood":4,"energy":2}` returns `ErrInvalidMood`, whose message is exactly "Mood must be a whole number from 1 to 5.".
@@ -141,14 +141,14 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - `("2026-01-01","2027-01-06")` (371 inclusive days) gives nil, and `("2026-01-01","2027-01-07")` (372) gives `ErrInvalidDateRange` with message "Invalid date range.".
     - `("2026-11-08","2026-11-07")` gives `ErrInvalidDateRange`.
     - `("","2026-11-07")`, `("2026-02-30","2026-03-01")` and `("2026-11-01","")` give `ErrInvalidDate`.
-- [ ] **Run it and see it fail:** `PKG=./internal/daily/... bash scripts/test-api.sh -run 'TestParseMood|TestMoodRange'`. It fails to compile.
-- [ ] **Implement** next to `Content` (`daily.go:50`):
+- [x] **Run it and see it fail:** `PKG=./internal/daily/... bash scripts/test-api.sh -run 'TestParseMood|TestMoodRange'`. It fails to compile.
+- [x] **Implement** next to `Content` (`daily.go:50`):
   - `ErrInvalidMood = errors.New("Mood must be a whole number from 1 to 5.")` and `ErrInvalidDateRange = errors.New("Invalid date range.")` go in the existing `var` block.
   - `const MaxMoodDays = 371 // the year heatmap's worst case (lib/activity.ts heatmapDays)`.
   - `type Mood struct { Date string `json:"date"`; Mood int `json:"mood"` }`.
   - `ParseMood(object) (int, error)`: return `ErrInvalidMood` when `len(object) != 1`, when the `mood` key is missing, when `json.Unmarshal` into an `int` fails (this rejects strings, fractions and `4.0`), or when the value is outside 1 to 5 (`null` leaves 0, so the range check rejects it).
   - `MoodRange(from, to string) error`: run `Date` on both, which returns `ErrInvalidDate`. Return `ErrInvalidDateRange` when `to.Before(from)` or when `int(to.Sub(from)/(24*time.Hour))+1 > MaxMoodDays`. Both are UTC dates, so there is no DST drift.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/daily/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/daily/... bash scripts/test-api.sh`.
 
 ### Task 4: Mood store
 
@@ -160,7 +160,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (tenant scoping, the shared user lock)
 
-- [ ] **Write the failing tests** in `mood_test.go`, using `journalTx`:
+- [x] **Write the failing tests** in `mood_test.go`, using `journalTx`:
   - `TestMoodsAreTenantScoped` (AC-2):
     - Alice sets `2026-11-08` to 2. Bob sets `2026-11-08` to 4, `2026-11-01` to 3 and `2026-12-01` to 5.
     - `ListMoods(bob, "2026-11-01", "2026-11-30")` equals `[]daily.Mood{{"2026-11-01",3},{"2026-11-08",4}}`, ordered by date, inclusive of both ends, and without Alice's row or December.
@@ -171,8 +171,8 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - `SetMood(alice, "2026-11-08", 2)` then `SetMood(alice, "2026-11-08", 5)` returns `{2026-11-08 5}`, and there is exactly 1 raw row holding 5.
     - For a user with no entries, `SELECT count(*) FROM daily_entries WHERE user_id = $1` is 0, `HasJournalEntries` is false, and `GetStreak(…, "2026-11-08")` has `Count == 0`.
     - `SaveDailyEntry(alice, "2026-11-08", "text", nil, false, t0)`, then `SaveDailyEntry(…, "", nil, false, t0+1m)`: `ListMoods(alice, "2026-11-08", "2026-11-08")` still returns mood 5.
-- [ ] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'TestMoodsAreTenantScoped|TestMoodIsIndependentOfEntries'`. It fails to compile: the methods do not exist.
-- [ ] **Implement** `mood.go`:
+- [x] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'TestMoodsAreTenantScoped|TestMoodIsIndependentOfEntries'`. It fails to compile: the methods do not exist.
+- [x] **Implement** `mood.go`:
   - `SetMood(ctx, userID int64, value string, mood int) (daily.Mood, error)`:
     1. Validate with `daily.Date`, and return `daily.ErrInvalidMood` outside 1 to 5.
     2. Open the `DeleteJournalVersions` transaction shape (`journal.go:131-153`): `s.db.(transactionStarter)`, `Begin`, a deferred `Rollback`, then `LockBackupUser`.
@@ -181,7 +181,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
   - `DeleteMood(ctx, userID int64, value string) error`: the same shape around `DeleteMood`.
   - Both may share one small unexported `s.underUserLock(ctx, userID, func(*gen.Queries) error) error` helper in `mood.go`. Do not refactor the existing journal and backup callers.
   - `ListMoods(ctx, userID int64, from, to string) ([]daily.Mood, error)`: validate both dates with `daily.Date` (the handler already checked the span), query, and build `make([]daily.Mood, len(rows))`, so it is never nil.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh`.
 
 ### Task 5: Backup export and restore carry moods (schema v5)
 
@@ -195,7 +195,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (backup format, tenant scoping)
 
-- [ ] **Write the failing tests:**
+- [x] **Write the failing tests:**
   - `TestBackupMoodsRoundTripAndStayTenantScoped` in `backup_test.go`, using `journalTx`:
     - Create `source`, `target`, `other` and `empty`. `source` sets `2026-11-09` to 4, then `2026-11-08` to 2. `target` sets `2026-01-01` to 5. `other` sets `2026-11-08` to 3.
     - `ExportBackup(source, fixedNow)` has `SchemaVersion == 5`. Its `Moods` dates are `["2026-11-08","2026-11-09"]` with moods `[2,4]`, and each `UpdatedAt` matches `^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$`.
@@ -205,13 +205,13 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - `ListMoods(other, "2026-11-08", "2026-11-08")` still returns `[{2026-11-08 3}]` after both restores.
   - Change the pins: `backup_test.go:56` and `reminders_test.go:369` expect `SchemaVersion` 5.
   - In `backup_routes_test.go`, the fake counts at `:50` add `Moods: 5`, and the `:63` body becomes `{"dailyEntries":1,"thoughtTypes":2,"thoughts":3,"wishlistItems":4,"moods":5}`.
-- [ ] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'TestBackupMoods|TestBackupRestoreIsTenantScoped|TestReminder'`. It fails to compile on `Moods`.
-- [ ] **Implement** in `postgres/backup.go`:
+- [x] **Run it and see it fail:** `PKG=./internal/postgres/... bash scripts/test-api.sh -run 'TestBackupMoods|TestBackupRestoreIsTenantScoped|TestReminder'`. It fails to compile on `Moods`.
+- [x] **Implement** in `postgres/backup.go`:
   - `BackupDocument` gains `Moods []BackupMood `json:"moods"`` as its last field. Add `type BackupMood struct { Date string `json:"date"`; Mood int `json:"mood"`; UpdatedAt string `json:"updatedAt"` }`.
   - `BackupCounts` gains `Moods int `json:"moods"``.
   - `ExportBackup` calls `queries.BackupMoods`, writes `SchemaVersion: 5`, and fills `Moods: make([]BackupMood, len(moodRows))` with `UpdatedAt: *timestampString(row.UpdatedAt)`.
   - `RestoreBackup` appends `queries.ClearBackupMoods` to the clear list at `:144`. After the wishlist loop, it runs `daily.Date` and `backupTimestamp` on each item, then `queries.RestoreMood` with the session's `userID`. It returns `Moods: len(document.Moods)`. A nil `Moods` restores none.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh` and `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/postgres/... bash scripts/test-api.sh` and `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
 
 ### Task 6: `backup.Parse` accepts v5 and pins the route contract
 
@@ -224,7 +224,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (backup format)
 
-- [ ] **Write the failing tests:**
+- [x] **Write the failing tests:**
   - In `backup_test.go`, define `validBackupV5`. Replace `"schemaVersion":4` in `validBackup` with 5, and `"wishlistItems":[` with `"moods":[{"date":"2026-09-02","mood":4,"updatedAt":"2026-09-02T09:00:00.000Z"}],"wishlistItems":[`. `validBackup` stays v4.
   - Extend `TestParseAcceptsCurrentAndLegacyBackups`:
     - `validBackupV5` parses with `SchemaVersion == 5` and `Moods == [{2026-09-02 4 2026-09-02T09:00:00.000Z}]`.
@@ -239,13 +239,13 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - The "unsupported" case at `:80` uses `"schemaVersion":6`.
     - `minimalBackupJSON` (`:138`) stays v4 as the old-file case: its restore still asserts `store.restored.SchemaVersion == 4` and also `len(store.restored.Moods) == 0`.
     - Add `minimalBackupV5JSON` (the same, with `"schemaVersion":5` and `"moods":[]`). POSTing it gives 200 with `store.restored.SchemaVersion == 5`.
-- [ ] **Run it and see it fail:** `PKG=./internal/backup/... bash scripts/test-api.sh -run 'TestParse'` and `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestBackup'`.
-- [ ] **Implement** in `Parse`:
+- [x] **Run it and see it fail:** `PKG=./internal/backup/... bash scripts/test-api.sh -run 'TestParse'` and `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestBackup'`.
+- [x] **Implement** in `Parse`:
   - After the `settings` append, `if version >= 5 { topKeys = append(topKeys, "moods") }`. The guard becomes `version < 1 || version > 5`. `exactKeys` then rejects v4 with `moods` and v5 without it.
   - Set `document.Moods = make([]postgres.BackupMood, 0)`. When `version >= 5`, run `array(object["moods"])`, then for each item `objectValue(raw, "Backup contains an invalid mood.", "date", "mood", "updatedAt")`.
   - Then call `date`, `integer` and `timestamp`. Map any of their errors, or a mood outside 1 to 5, to `invalid("Backup contains an invalid mood.")`, because `date`/`timestamp` return their own generic messages (`backup.go:346-367`).
   - Track a `moodDates` map. A repeat gives `invalid("Backup contains duplicate moods.")`.
-- [ ] **Run it and see it pass:** run both commands, then `PKG=./internal/backup/... bash scripts/test-api.sh` and `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
+- [x] **Run it and see it pass:** run both commands, then `PKG=./internal/backup/... bash scripts/test-api.sh` and `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
 
 ### Task 7: Mood HTTP routes
 
@@ -258,7 +258,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** medium (it reuses the auth middleware and origin check; there is no new auth logic)
 
-- [ ] **Write the failing tests** in `mood_routes_test.go`:
+- [x] **Write the failing tests** in `mood_routes_test.go`:
   - `fakeMoodStore` embeds `fakeSettingsStore`, as `fakeJournalStore` does (`journal_routes_test.go:16`). It has `calls`, `userID`, `from`, `to`, `date`, `mood`, `moods []daily.Mood` and `err`, and each method records its arguments and increments `calls`.
   - Add no-op `ListMoods` (returning `[]daily.Mood{}`), `SetMood` and `DeleteMood` on `*fakeSettingsStore`, so every other fake still satisfies `store`.
   - `TestMoodPut` (AC-5), with `testAuth`, which 403s a PUT without `https://daybook.test`:
@@ -276,15 +276,15 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - An empty store gives `[]\n`.
     - On a fresh store: a missing `from`, `from=2026-02-30` and a missing `to` give `invalid_date`. `from=2026-11-08&to=2026-11-07` and `from=2026-01-01&to=2027-01-07` give exactly `{"error":{"code":"invalid_date_range","message":"Invalid date range."}}\n`. The 401 handler gives 401. `calls == 0`.
     - `from=2026-01-01&to=2027-01-06` gives 200.
-- [ ] **Run it and see it fail:** `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestMood'`. It fails to compile.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestMood'`. It fails to compile.
+- [x] **Implement:**
   - `type moodStore interface { ListMoods(context.Context, int64, string, string) ([]daily.Mood, error); SetMood(context.Context, int64, string, int) (daily.Mood, error); DeleteMood(context.Context, int64, string) error }`, embedded in `store`.
   - `registerMoodRoutes(mux, options)` copies the `userID` closure and `handleError` from `registerJournalRoutes` (`journal_routes.go:23-40`), adding `daily.ErrInvalidMood` (`invalid_mood`) and `daily.ErrInvalidDateRange` (`invalid_date_range`).
   - `GET /api/mood`: `userID`, then `daily.MoodRange(q.Get("from"), q.Get("to"))`, then `ListMoods`, then `writeJSON(200)`.
   - `PUT /api/mood/{date}`: `userID`, then `daily.Date(path)`, then `readJSONObject(request, maxBodyBytes)` (which keeps the 2 MiB cap), then `daily.ParseMood`, then `SetMood`, then `writeJSON(200)`.
   - `DELETE /api/mood/{date}`: `userID`, then `daily.Date`, then `DeleteMood`, then `response.WriteHeader(http.StatusNoContent)`.
   - In `handler.go`, call `registerMoodRoutes(protected, options)` right after `registerJournalRoutes`.
-- [ ] **Run it and see it pass:** run the same command, then `PKG=./internal/httpapi/... bash scripts/test-api.sh`, then the full `bash scripts/test-api.sh` once, so `cmd/api` (`*postgres.Store` as `store`) compiles.
+- [x] **Run it and see it pass:** run the same command, then `PKG=./internal/httpapi/... bash scripts/test-api.sh`, then the full `bash scripts/test-api.sh` once, so `cmd/api` (`*postgres.Store` as `store`) compiles.
 
 ### Task 8: Web types, review helpers, backup preview and `countText`
 
@@ -299,7 +299,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (dates: the weekday must not shift with the local time zone)
 
-- [ ] **Write the failing tests:**
+- [x] **Write the failing tests:**
   - `review.test.ts` (AC-11):
     - `moodByWeekday([{date:"2026-11-08",mood:2},{date:"2026-11-09",mood:4}])` has 7 items. Item 0 is `{name:"Monday", short:"Mon", average:4, days:1}`, item 6 is `{name:"Sunday", short:"Sun", average:2, days:1}`, and items 1 to 5 have `average: null, days: 0`.
     - `moodByMonth` of three November rows with moods 3, 4 and 4 gives item 10 `{name:"November", short:"Nov", average:3.7, days:3}`, and item 0 is named "January".
@@ -309,8 +309,8 @@ Every spec AC (AC-1 to AC-20) has a covering task:
   - `backup.test.ts` (AC-13):
     - `backupPreview({...four arrays, moods:[{},{}]})` returns `moods: 2`. Without `moods` it returns `moods: 0`. The existing four-array throws still hold. Update the existing `deepEqual` to include `moods: 0`.
     - Import `countText` from `../features/settings/settings-page`. `countText({dailyEntries:1, thoughtTypes:1, thoughts:2, wishlistItems:3, moods:0})` equals "1 daily entries, 1 thought types, 2 thoughts, 3 wishlist items, 0 moods.".
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/review.test.ts test/backup.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/review.test.ts test/backup.test.ts`.
+- [x] **Implement:**
   - In `types.ts`, add `export type MoodCheckin = { date: string; mood: number }` and `moods: number` on `RestoreCounts`.
   - In `review.ts`:
     - `export const MOOD_LABELS = ["Rough", "Low", "Okay", "Good", "Great"]`.
@@ -319,7 +319,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - `moodByMonth` buckets by `Number(date.slice(5, 7)) - 1` and uses a fixed English month array, like `weekdayName`, so output does not depend on locale.
   - In `backup.ts`, add `moods: Array.isArray(backup.moods) ? backup.moods.length : 0`. The four-array requirement and its message stay unchanged.
   - `export function countText(counts: RestoreCounts)` appends `, ${counts.moods} moods.`. It feeds both the preview and the "Restored …" status (`:164`).
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 9: `createMoodWriter`, `MoodPicker` and picker CSS
 
@@ -332,16 +332,16 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (ordered optimistic writes with rollback, like autosave)
 
-- [ ] **Confirm with the user** the labels, the Clear button and the placements (Global Constraints). Without an answer, continue with the spec defaults.
-- [ ] **Write the failing tests** in `test/mood.test.ts`, importing `createMoodWriter` from `../components/mood-picker`. Use manual deferreds (`let resolve; new Promise(r => resolve = r)`) for `send` and `verify`, and record every `send(m)`, every `onValue(m)`, every `onError(msg)` and the `verify` call count. AC-12:
+- [x] **Confirm with the user** the labels, the Clear button and the placements (Global Constraints). Without an answer, continue with the spec defaults.
+- [x] **Write the failing tests** in `test/mood.test.ts`, importing `createMoodWriter` from `../components/mood-picker`. Use manual deferreds (`let resolve; new Promise(r => resolve = r)`) for `send` and `verify`, and record every `send(m)`, every `onValue(m)`, every `onError(msg)` and the `verify` call count. AC-12:
   - **Order:** `set(3)`, then `set(5)`. Release both in order. `send` saw `[3, 5]`, the last `onValue` is 5, and `onError` was never called.
   - **Superseded failure is silent:** `set(3)`, then `set(5)`. Reject 3, then resolve 5. The last `onValue` is 5, `onValue` never received `null` after the taps, and `onError` was never called.
   - **Last write fails:** `load(2)`, then `set(4)`, rejected. The last `onValue` is 2, and `onError` was called once with "Couldn't save mood.".
   - **Clear:** `set(null)` calls `send(null)`.
   - **Late load dropped:** `set(5)`, then `load(3)`, then reject 5. The last `onValue` is `null`, and `onValue` never received 3.
   - **Account change:** `set(3)` (held), then `set(5)`. `verify` count is 0 while 3 is in flight. Resolve 3; `verify` is called once and rejects with `new Error("Your account changed. Reload to continue.")`. `send` saw only `[3]`, the last `onValue` is 3 (the confirmed value), and `onError` got exactly that message. A later `set(4)` sends nothing.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/mood.test.ts`. It fails because the module does not exist.
-- [ ] **Implement** `components/mood-picker.tsx` (`"use client"`):
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/mood.test.ts`. It fails because the module does not exist.
+- [x] **Implement** `components/mood-picker.tsx` (`"use client"`):
   - `createMoodWriter({ send, verify, onValue, onError })` keeps `confirmed = null`, `touched = false`, `pending = 0`, `stopped = false` and a promise `tail`:
     - `load(m)`: `if (touched) return; confirmed = m; onValue(m)`.
     - `set(m)`:
@@ -368,7 +368,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - `.mood button { min-height: 44px; }`
     - `.mood button[aria-pressed="true"] { color: var(--text); background: var(--select); font-weight: 600; }`
     - `.mood-clear` reuses the existing `.ghost` declarations: add the selector to that rule rather than copying it.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 10: `MoodBars` chart
 
@@ -381,18 +381,18 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** easy (follows `WordBars`)
 
-- [ ] **Write the failing test** (AC-19) in `mood.test.ts`. Render `renderToStaticMarkup(createElement(MoodBars, { label: "Average mood by weekday", items: [{ name: "Monday", short: "Mon", average: 4, days: 2 }, { name: "Tuesday", short: "Tue", average: null, days: 0 }] }))`. The HTML contains:
+- [x] **Write the failing test** (AC-19) in `mood.test.ts`. Render `renderToStaticMarkup(createElement(MoodBars, { label: "Average mood by weekday", items: [{ name: "Monday", short: "Mon", average: 4, days: 2 }, { name: "Tuesday", short: "Tue", average: null, days: 0 }] }))`. The HTML contains:
   - `aria-label="Average mood by weekday: Monday 4.0, Tuesday no ratings"`
   - `title="Monday: average 4.0 (Good) over 2 days"` and `title="Tuesday: no ratings"`
   - `height:80%` and `height:0%`
   - the visible text `>4.0<` and `>–<`, and "1 Rough · 5 Great"
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/mood.test.ts`.
-- [ ] **Implement** `MoodBars({ label, items })` from the `WordBars` pattern (`charts.tsx:33-46`):
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/mood.test.ts`.
+- [x] **Implement** `MoodBars({ label, items })` from the `WordBars` pattern (`charts.tsx:33-46`):
   - `<figure className="bars-figure">` holds a `<div className="bars" role="img" aria-label=…>` with one `<i>` per item: `title` per the spec, using `MOOD_LABELS[Math.round(average) - 1]` and `average.toFixed(1)`, and `style={{ height: `${(average ?? 0) / 5 * 100}%` }}`.
   - Then `<figcaption className="bars-labels" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>` with one `<span>{short}<b>{average === null ? "–" : average.toFixed(1)}</b></span>` per item.
   - Then `<p className="note">1 Rough · 5 Great</p>`.
   - The CSS is `.bars-labels { display: grid; text-align: center; font-size: .75rem; color: var(--text-muted); } .bars-labels b { display: block; color: var(--text); }`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 11: Place the picker and read moods on the week and year pages
 
@@ -407,18 +407,18 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** medium
 
-- [ ] **Write the failing test** (source-level, the `test/journal.test.ts` `readFileSync` pattern):
+- [x] **Write the failing test** (source-level, the `test/journal.test.ts` `readFileSync` pattern):
   - `journal-page.tsx` contains `<MoodPicker key={date} date={date} />`, and its index is after `journal-onboarding` and before `className="prompt"`.
   - `dashboard-page.tsx` contains `<MoodPicker key={today} date={today} />` after `hero-actions`.
   - `week-page.tsx` and `year-page.tsx` each contain `/api/mood?from=` and `.catch(() => [])`.
   - In `year-page.tsx`, the Mood card (`>Mood</h2>`) comes after the line holding `No entries in {year}.`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/mood.test.ts`.
-- [ ] **Implement:**
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/mood.test.ts`.
+- [x] **Implement:**
   - **Journal:** render `<MoodPicker key={date} date={date} />` on every date. The page is not remounted per date, so `key` drops the old writer and aborts the old GET. Do not touch the editor, saver, drafts or `base`.
   - **Dashboard:** render `<MoodPicker key={today} date={today} />` after the `.hero-actions` div. `today` is already recomputed on every load, including Retry. Nothing in the hero waits for the picker.
   - **Week:** add `api<MoodCheckin[]>(`/api/mood?from=${addDays(today, -6)}&to=${today}`, { signal }).catch(() => [])` as the fourth promise, and store `moods` on `Week`. Build `const moodOf = new Map(week.moods.map((row) => [row.date, row.mood]))`. The note becomes `${label} · ${words}` when the day has a mood, where `label = MOOD_LABELS[m - 1]` and `words` is the existing text (`"{n} words"` or `"Not written"`). It is unchanged otherwise. The strip counts do not change.
   - **Year:** add `api<MoodCheckin[]>(`/api/mood?from=${year}-01-01&to=${year}-12-31`, { signal }).catch(() => [])` and keep `moods` in `data`. After the ternary, render `data.moods.length > 0 &&` the spec's card: `section.card`, then `.card-head` with `h2.card-title` "Mood" and `span.note` "{n} day rated" or "{n} days rated". Then `<span className="label">By weekday</span><MoodBars label="Average mood by weekday" items={moodByWeekday(data.moods)} />`, and the same for "By month" with `moodByMonth`.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npm --prefix apps/web run build`.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test` and `npm --prefix apps/web run build`.
 
 ### Task 12: Privacy copy and `LEGAL_COPY`
 
@@ -430,13 +430,13 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** easy
 
-- [ ] **Write the failing test:** in `LEGAL_COPY`:
+- [x] **Write the failing test:** in `LEGAL_COPY`:
   - Add "Your daily mood ratings, if you set them." and "Clear a day’s mood with the Clear button next to it.". `landing.test.ts` rejects straight apostrophes in legal JSX text, so write "day’s" (U+2019) in both the test and the page.
   - Replace "It is not end-to-end encrypted, so the operator, with access to the server, could technically read your entries." with "…could technically read your entries and mood ratings.".
   - Replace "Export a JSON backup or Markdown. Exports do not include version history." with "Export a JSON backup, which includes your mood ratings, or Markdown. Exports do not include version history.".
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/landing.test.ts`. It reports the missing copy.
-- [ ] **Implement:** add the "What we collect" `<li>` after the journal-entries item. Change the `:28` paragraph and the first "Your choices" item, and add the Clear item after "Delete the version history of a journal day.". Keep each sentence on one JSX line. "Last updated" stays "7 November 2026" unless the build lands later. If it does, change `features/legal/legal-page.tsx:5`, `LEGAL_COPY` and `e2e/public-pages.spec.ts:16` together.
-- [ ] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/landing.test.ts`. It reports the missing copy.
+- [x] **Implement:** add the "What we collect" `<li>` after the journal-entries item. Change the `:28` paragraph and the first "Your choices" item, and add the Clear item after "Delete the version history of a journal day.". Keep each sentence on one JSX line. "Last updated" stays "7 November 2026" unless the build lands later. If it does, change `features/legal/legal-page.tsx:5`, `LEGAL_COPY` and `e2e/public-pages.spec.ts:16` together.
+- [x] **Run it and see it pass:** run the same command, then `npm --prefix apps/web test`.
 
 ### Task 13: End-to-end checks on the live stack
 
@@ -447,7 +447,7 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** hard (live stack, routed failures, the mobile project)
 
-- [ ] **Write the failing e2e tests.** The `beforeEach` restore posts the v4 fixture, which clears moods, and the fixture has only `2026-09-02`. Add these helpers:
+- [x] **Write the failing e2e tests.** The `beforeEach` restore posts the v4 fixture, which clears moods, and the fixture has only `2026-09-02`. Add these helpers:
   - `const moodGroup = (page: Page) => page.getByRole("group", { name: "Mood" })`
   - `const moodButton = (page, name) => moodGroup(page).getByRole("button", { name, exact: true })`
   - `const putMood = (page, date, mood) => page.request.put(`/api/mood/${date}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { mood } })`, which must be ok.
@@ -496,9 +496,9 @@ Every spec AC (AC-1 to AC-20) has a covering task:
 
 **Difficulty:** easy
 
-- [ ] **Write the failing test** (AC-13): add `"/api/mood"` and `"mood_checkins"` to the key-term list in `test/docs.test.ts`, and add `assert.ok(!doc.includes("the backup schema stays v4"))`.
-- [ ] **Run it and see it fail:** `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] **Update `docs/CODEBASE.md`.** Grep every occurrence of each changed fact first (workflow lesson), and leave historical specs alone.
+- [x] **Write the failing test** (AC-13): add `"/api/mood"` and `"mood_checkins"` to the key-term list in `test/docs.test.ts`, and add `assert.ok(!doc.includes("the backup schema stays v4"))`.
+- [x] **Run it and see it fail:** `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] **Update `docs/CODEBASE.md`.** Grep every occurrence of each changed fact first (workflow lesson), and leave historical specs alone.
   - `:7`: users can also set a one-tap daily mood.
   - `:11`:
     - The journal paper and the dashboard hero carry `MoodPicker` (`components/mood-picker.tsx`).
@@ -511,17 +511,17 @@ Every spec AC (AC-1 to AC-20) has a covering task:
     - The export is schema v5 with `moods`, and restore accepts v1 to v5 and always replaces moods. Remove "the backup schema stays v4".
     - `db-counts.sql` prints seven per-user counts, including `journal_versions` and `mood_checkins`.
   - Remove any statement these changes make false.
-- [ ] **Other docs and ops:**
+- [x] **Other docs and ops:**
   - In `scripts/db-counts.sql`, add `(SELECT count(*) FROM mood_checkins x WHERE x.user_id = u.id)` after the `journal_versions` count, and change the header to `<7 table counts>`.
   - In `README.md` Rollback › "With migrations", name `000010`'s down (it drops `mood_checkins`, which holds user data) as unsafe. Note that N=2 when `000009` and `000010` ship in one release, and that both downs then count as unsafe.
-- [ ] **Run it and see it pass:** `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] **daybook-verify:**
+- [x] **Run it and see it pass:** `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] **daybook-verify:**
   1. `docker info`. If it fails, report Go and sqlc as blocked.
   2. `npm test`.
   3. `bash scripts/test-api.sh`, with 0 skipped and the `down 1`/`up` step green over `000010` (AC-1).
   4. `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff`, with no output.
   5. `npm --prefix apps/web run build`.
-- [ ] **Dependency and scope review:**
+- [x] **Dependency and scope review:**
   - `git diff main -- apps/api/go.mod apps/api/go.sum apps/web/package.json` prints nothing.
   - `git diff -- apps/api/internal/readmodels apps/api/db/queries/read_models.sql apps/web/lib/markdown-export.ts apps/web/test/styles.test.ts` prints nothing (no dashboard, year-review or Markdown change, and no new token).
   - `git grep -n "mood_checkins" apps/api/db/queries` shows every statement filtering on `user_id`.

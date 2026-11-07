@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { LifeWeeks, WordBars, YearHeatmap } from "../../components/charts";
 import { icons, sectionIcon, type Section } from "../../components/icons";
+import { MoodPicker } from "../../components/mood-picker";
 import { PageHeading } from "../../components/page-heading";
 import { addDays, lastDays, wordsByDate } from "../../lib/activity";
 import { dailyPrompt, lifeWeeks, localDateString } from "../../lib/dates";
@@ -97,6 +98,7 @@ export function DashboardPage() {
             <Link className="button-link" href="/thoughts/new">Capture a thought</Link>
             <button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, today, offset + 1); } catch {} }}>Different prompt</button>
           </div>
+          <MoodPicker key={today} date={today} />
         </div>
         <div className="week" aria-label="This week">
           <p className="streak">{icons.flame}<strong>{streak}</strong> {streak === 1 ? "day" : "days"} in a row</p>

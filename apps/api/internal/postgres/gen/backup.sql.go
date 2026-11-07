@@ -50,6 +50,39 @@ func (q *Queries) BackupDailyEntries(ctx context.Context, userID int64) ([]Backu
 	return items, nil
 }
 
+const backupMoods = `-- name: BackupMoods :many
+SELECT date, mood, updated_at
+FROM mood_checkins
+WHERE user_id = $1
+ORDER BY date
+`
+
+type BackupMoodsRow struct {
+	Date      pgtype.Date        `json:"date"`
+	Mood      int16              `json:"mood"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) BackupMoods(ctx context.Context, userID int64) ([]BackupMoodsRow, error) {
+	rows, err := q.db.Query(ctx, backupMoods, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BackupMoodsRow
+	for rows.Next() {
+		var i BackupMoodsRow
+		if err := rows.Scan(&i.Date, &i.Mood, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const backupThoughtTypes = `-- name: BackupThoughtTypes :many
 SELECT id, name
 FROM thought_types
@@ -190,6 +223,15 @@ func (q *Queries) ClearBackupDailyEntries(ctx context.Context, userID int64) err
 	return err
 }
 
+const clearBackupMoods = `-- name: ClearBackupMoods :exec
+DELETE FROM mood_checkins WHERE user_id = $1
+`
+
+func (q *Queries) ClearBackupMoods(ctx context.Context, userID int64) error {
+	_, err := q.db.Exec(ctx, clearBackupMoods, userID)
+	return err
+}
+
 const clearBackupThoughtTypes = `-- name: ClearBackupThoughtTypes :exec
 DELETE FROM thought_types WHERE user_id = $1
 `
@@ -250,6 +292,28 @@ func (q *Queries) RestoreDailyEntry(ctx context.Context, arg RestoreDailyEntryPa
 		arg.Date,
 		arg.Content,
 		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
+const restoreMood = `-- name: RestoreMood :exec
+INSERT INTO mood_checkins (user_id, date, mood, updated_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type RestoreMoodParams struct {
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Mood      int16              `json:"mood"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) RestoreMood(ctx context.Context, arg RestoreMoodParams) error {
+	_, err := q.db.Exec(ctx, restoreMood,
+		arg.UserID,
+		arg.Date,
+		arg.Mood,
 		arg.UpdatedAt,
 	)
 	return err

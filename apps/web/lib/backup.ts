@@ -10,6 +10,7 @@ export function backupPreview(value: unknown): RestoreCounts {
     dailyEntries: (backup.dailyEntries as unknown[]).length,
     thoughtTypes: (backup.thoughtTypes as unknown[]).length,
     thoughts: (backup.thoughts as unknown[]).length,
-    wishlistItems: (backup.wishlistItems as unknown[]).length
+    wishlistItems: (backup.wishlistItems as unknown[]).length,
+    moods: Array.isArray(backup.moods) ? backup.moods.length : 0
   };
 }

@@ -366,7 +366,7 @@ func TestBackupLeavesReminderAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 4 || strings.Contains(string(encoded), "reminder") || strings.Contains(string(encoded), "endpoint") {
+	if document.SchemaVersion != 5 || strings.Contains(string(encoded), "reminder") || strings.Contains(string(encoded), "endpoint") {
 		t.Fatalf("export = %s", encoded)
 	}
 	if _, err := store.RestoreBackup(ctx, alice, document); err != nil {

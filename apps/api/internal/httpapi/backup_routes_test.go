@@ -44,14 +44,14 @@ func (*fakeSettingsStore) RestoreBackup(context.Context, int64, postgres.BackupD
 func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	store := &fakeBackupStore{
 		document: postgres.BackupDocument{
-			SchemaVersion: 4, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
-			DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{},
+			SchemaVersion: 5, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
+			DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}, Moods: []postgres.BackupMood{},
 		},
-		counts: postgres.BackupCounts{DailyEntries: 1, ThoughtTypes: 2, Thoughts: 3, WishlistItems: 4},
+		counts: postgres.BackupCounts{DailyEntries: 1, ThoughtTypes: 2, Thoughts: 3, WishlistItems: 4, Moods: 5},
 	}
 	handler := backupTestHandler(store)
 	download := serve(handler, http.MethodGet, "/api/backup", "", "")
-	if download.Code != 200 || !strings.HasPrefix(download.Body.String(), "{\n  \"schemaVersion\": 4,") || !strings.HasSuffix(download.Body.String(), "\n") {
+	if download.Code != 200 || !strings.HasPrefix(download.Body.String(), "{\n  \"schemaVersion\": 5,") || !strings.HasSuffix(download.Body.String(), "\n") {
 		t.Fatalf("download = %d %q", download.Code, download.Body.String())
 	}
 	if got := download.Header().Get("Content-Disposition"); got != `attachment; filename="daybook-2026-09-22.json"` {
@@ -60,8 +60,13 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	assertHeaders(t, download, "application/json; charset=utf-8")
 
 	restore := serve(handler, http.MethodPost, "/api/restore", minimalBackupJSON, "https://daybook.test")
-	if restore.Code != 200 || restore.Body.String() != `{"dailyEntries":1,"thoughtTypes":2,"thoughts":3,"wishlistItems":4}`+"\n" || store.userID != 7 || store.restored.SchemaVersion != 4 {
+	if restore.Code != 200 || restore.Body.String() != `{"dailyEntries":1,"thoughtTypes":2,"thoughts":3,"wishlistItems":4,"moods":5}`+"\n" || store.userID != 7 || store.restored.SchemaVersion != 4 || len(store.restored.Moods) != 0 {
 		t.Fatalf("restore = %d %q store=%#v", restore.Code, restore.Body.String(), store)
+	}
+
+	restoreV5 := serve(handler, http.MethodPost, "/api/restore", minimalBackupV5JSON, "https://daybook.test")
+	if restoreV5.Code != 200 || store.restored.SchemaVersion != 5 || len(store.restored.Moods) != 0 {
+		t.Fatalf("v5 restore = %d %q store=%#v", restoreV5.Code, restoreV5.Body.String(), store)
 	}
 }
 
@@ -77,7 +82,7 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 	}{
 		{"content type", `{}`, "invalid_content_type", "Requests must use application/json.", 400},
 		{"invalid json", `{`, "invalid_json", "Request body must be valid JSON object.", 400},
-		{"invalid backup", strings.Replace(minimalBackupJSON, `"schemaVersion":4`, `"schemaVersion":5`, 1), "invalid_backup", "Unsupported backup schema.", 400},
+		{"invalid backup", strings.Replace(minimalBackupJSON, `"schemaVersion":4`, `"schemaVersion":6`, 1), "invalid_backup", "Unsupported backup schema.", 400},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -136,3 +141,5 @@ func backupTestHandler(store *fakeBackupStore) http.Handler {
 }
 
 const minimalBackupJSON = `{"schemaVersion":4,"exportedAt":"2026-09-02T12:00:00.000Z","settings":{"appearanceMode":"system","accentColor":"green","birthDate":null},"dailyEntries":[],"thoughtTypes":[],"thoughts":[],"wishlistItems":[]}`
+
+const minimalBackupV5JSON = `{"schemaVersion":5,"exportedAt":"2026-09-02T12:00:00.000Z","settings":{"appearanceMode":"system","accentColor":"green","birthDate":null},"dailyEntries":[],"thoughtTypes":[],"thoughts":[],"wishlistItems":[],"moods":[]}`

@@ -128,7 +128,7 @@ test("successful restore with failed reload locks stale controls; retry never re
   const saver = createSettingsSaver({ initial, save: async (next) => next, apply: () => {}, onError: () => {} });
   const errors: string[] = [];
   await restoreAndReload(
-    async () => { posts++; return { dailyEntries: 1, thoughtTypes: 2, thoughts: 3, wishlistItems: 4 }; },
+    async () => { posts++; return { dailyEntries: 1, thoughtTypes: 2, thoughts: 3, wishlistItems: 4, moods: 5 }; },
     () => { saver.suspend(); staleControls = false; },
     async () => { reloads++; throw new Error("reload failed"); },
     (error) => errors.push(error.message)

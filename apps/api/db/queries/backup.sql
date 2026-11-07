@@ -23,6 +23,12 @@ FROM wishlist_items
 WHERE user_id = $1
 ORDER BY id;
 
+-- name: BackupMoods :many
+SELECT date, mood, updated_at
+FROM mood_checkins
+WHERE user_id = $1
+ORDER BY date;
+
 -- name: LockBackupUser :one
 SELECT id
 FROM users
@@ -40,6 +46,9 @@ DELETE FROM thought_types WHERE user_id = $1;
 
 -- name: ClearBackupDailyEntries :exec
 DELETE FROM daily_entries WHERE user_id = $1;
+
+-- name: ClearBackupMoods :exec
+DELETE FROM mood_checkins WHERE user_id = $1;
 
 -- name: RestoreDailyEntry :exec
 INSERT INTO daily_entries (user_id, date, content, created_at, updated_at)
@@ -60,6 +69,10 @@ INSERT INTO wishlist_items (
     completed_at, dropped_at, created_at, updated_at
 )
 VALUES ($1, $2, $3, 'custom', $4, $5, $6, $7, $8, $9, $10, $11);
+
+-- name: RestoreMood :exec
+INSERT INTO mood_checkins (user_id, date, mood, updated_at)
+VALUES ($1, $2, $3, $4);
 
 -- name: RestoreSettings :exec
 UPDATE app_settings

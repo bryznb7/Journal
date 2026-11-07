@@ -10,7 +10,17 @@ import (
 var (
 	ErrInvalidDate  = errors.New("Date must be a real YYYY-MM-DD value.")
 	ErrInvalidEntry = errors.New("Content must be text.")
+
+	ErrInvalidMood      = errors.New("Mood must be a whole number from 1 to 5.")
+	ErrInvalidDateRange = errors.New("Invalid date range.")
 )
+
+const MaxMoodDays = 371 // the year heatmap's worst case (lib/activity.ts heatmapDays)
+
+type Mood struct {
+	Date string `json:"date"`
+	Mood int    `json:"mood"`
+}
 
 type DailyEntry struct {
 	Date      string  `json:"date"`
@@ -57,6 +67,31 @@ func Content(object map[string]json.RawMessage) (string, error) {
 		return "", ErrInvalidEntry
 	}
 	return content, nil
+}
+
+// ParseMood accepts exactly {"mood": n} with n a JSON integer from 1 to 5; null decodes to 0 and fails the range check.
+func ParseMood(object map[string]json.RawMessage) (int, error) {
+	var mood int
+	if len(object) != 1 || json.Unmarshal(object["mood"], &mood) != nil || mood < 1 || mood > 5 {
+		return 0, ErrInvalidMood
+	}
+	return mood, nil
+}
+
+// MoodRange validates an inclusive from..to date range of at most MaxMoodDays days.
+func MoodRange(from, to string) error {
+	start, err := Date(from)
+	if err != nil {
+		return err
+	}
+	end, err := Date(to)
+	if err != nil {
+		return err
+	}
+	if end.Before(start) || int(end.Sub(start)/(24*time.Hour))+1 > MaxMoodDays {
+		return ErrInvalidDateRange
+	}
+	return nil
 }
 
 // SaveOptions reads the optional "base" (string) and "snapshot" (bool) keys; missing or null means absent.

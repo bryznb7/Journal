@@ -12,7 +12,10 @@ export type RestoreCounts = {
   thoughtTypes: number;
   thoughts: number;
   wishlistItems: number;
+  moods: number;
 };
+
+export type MoodCheckin = { date: string; mood: number };
 
 export type Thought = {
   id: number;

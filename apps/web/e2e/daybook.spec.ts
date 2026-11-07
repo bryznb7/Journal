@@ -11,6 +11,12 @@ const userIdOf = async (page: Page): Promise<string> => (await (await page.reque
 const seed = (page: Page, entries: Record<string, string>) => page.evaluate((e) => { for (const [k, v] of Object.entries(e)) localStorage.setItem(k, v); }, entries);
 const savedStatus = (page: Page) => page.getByRole("status").filter({ hasText: /^\s*Saved\s*$/ }).first();
 const fits = async (page: Page, at: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at} horizontal overflow`).toBe(true);
+const moodGroup = (page: Page) => page.getByRole("group", { name: "Mood", exact: true });
+const moodButton = (page: Page, name: string) => moodGroup(page).getByRole("button", { name, exact: true });
+const putMood = async (page: Page, date: string, mood: number) => {
+  const response = await page.request.put(`/api/mood/${date}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { mood } });
+  expect(response.ok(), `Mood save failed with HTTP ${response.status()}`).toBeTruthy();
+};
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
@@ -616,6 +622,7 @@ test("thought types are managed from the thoughts page", async ({ page }) => {
 });
 
 test("settings rollback, backup, and confirmed restore", async ({ page }) => {
+  await putMood(page, "2026-09-03", 4);
   await page.goto("/settings");
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   let releaseFailure!: () => void;
@@ -641,7 +648,8 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
   await page.getByRole("link", { name: "Export backup" }).click();
   const download = await downloadPromise;
   const exported = JSON.parse(await readFile(await download.path(), "utf8"));
-  expect(exported.schemaVersion).toBe(4);
+  expect(exported.schemaVersion).toBe(5);
+  expect(exported.moods).toContainEqual(expect.objectContaining({ date: "2026-09-03", mood: 4 }));
   for (const key of ["dailyEntries", "thoughtTypes", "thoughts", "wishlistItems"] as const) {
     expect(exported[key]).toHaveLength(backup[key].length);
   }
@@ -651,7 +659,7 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
     await route.continue();
   });
   await page.getByLabel("Restore backup file").setInputFiles({ name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  await expect(page.getByText("1 daily entries, 1 thought types, 2 thoughts, 3 wishlist items.")).toBeVisible();
+  await expect(page.getByText("1 daily entries, 1 thought types, 2 thoughts, 3 wishlist items, 0 moods.")).toBeVisible();
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
@@ -691,6 +699,125 @@ test("year in review", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
   await page.goto("/year/abc");
   await expect(page.getByRole("heading", { level: 1, name: "Page not found." })).toBeVisible();
+});
+
+// The beforeEach restore posts a v4 fixture, which clears every mood.
+const moodFailure = { status: 500, json: { error: { code: "x", message: "x" } } };
+const moodLoaded = (page: Page, date: string) => page.waitForResponse((r) => r.url().includes(`/api/mood?from=${date}&to=${date}`));
+
+test("mood is set, kept and cleared from the journal", async ({ page }) => {
+  let journalPuts = 0;
+  let moodRequests = 0;
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().includes("/api/journal/")) journalPuts++;
+    if (request.url().includes("/api/mood/")) moodRequests++;
+  });
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  let loaded = moodLoaded(page, "2026-09-05");
+  await page.goto("/journal/2026-09-05");
+  await expect(editor).toBeEnabled();
+  await loaded;
+  const text = await editor.inputValue();
+  expect(text).toBe("");
+
+  const put = page.waitForResponse((r) => r.url().endsWith("/api/mood/2026-09-05") && r.request().method() === "PUT");
+  await moodButton(page, "Good").click();
+  expect((await put).request().postDataJSON()).toEqual({ mood: 4 });
+  await expect(moodButton(page, "Good")).toHaveAttribute("aria-pressed", "true");
+  expect(journalPuts).toBe(0);
+
+  await page.reload();
+  await expect(moodButton(page, "Good")).toHaveAttribute("aria-pressed", "true");
+  await expect(editor).toHaveValue(text);
+
+  const before = moodRequests;
+  await moodButton(page, "Good").click();
+  await page.waitForTimeout(500);
+  expect(moodRequests).toBe(before);
+  await expect(moodButton(page, "Good")).toHaveAttribute("aria-pressed", "true");
+
+  const cleared = page.waitForResponse((r) => r.url().endsWith("/api/mood/2026-09-05") && r.request().method() === "DELETE");
+  await moodButton(page, "Clear").click();
+  await cleared;
+  loaded = moodLoaded(page, "2026-09-05");
+  await page.reload();
+  await loaded;
+  await expect(moodGroup(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(moodButton(page, "Clear")).toHaveCount(0);
+});
+
+test("today's mood shows on the dashboard and week", async ({ page }) => {
+  const today = localDateString();
+  const daysWritten = page.getByRole("region", { name: "This week" }).locator("div").filter({ hasText: "Days written" }).locator("strong");
+  await page.goto("/week");
+  await expect(daysWritten).toBeVisible();
+  const written = await daysWritten.textContent();
+
+  await putMood(page, today, 4);
+  await page.goto("/dashboard");
+  await expect(moodButton(page, "Good")).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/week");
+  await expect(page.locator(`a[href="/journal/${today}"] .note`)).toHaveText(/^Good · /);
+  await expect(daysWritten).toHaveText(written!);
+});
+
+test("year mood card", async ({ page }) => {
+  const today = localDateString();
+  const day = new Date(`${today}T00:00:00Z`);
+  const weekday = day.toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+  const month = day.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+  await putMood(page, today, 4);
+  await page.goto(`/year/${today.slice(0, 4)}`);
+  const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "Mood", exact: true }) });
+  await expect(card.getByText("1 day rated")).toBeVisible();
+  await expect(card.getByText("By weekday", { exact: true })).toBeVisible();
+  await expect(card.getByText("By month", { exact: true })).toBeVisible();
+  for (const [name, label] of [[/^Average mood by weekday/, weekday], [/^Average mood by month/, month]] as const) {
+    await expect(card.getByRole("img", { name })).toBeVisible();
+    await expect(card.locator("figure").filter({ has: page.getByRole("img", { name }) }).locator(".bars-labels span").filter({ hasText: label })).toContainText("4.0");
+  }
+});
+
+test("mood save failure rolls back", async ({ page }) => {
+  await page.route("**/api/mood/**", (r) => r.request().method() === "PUT" ? r.fulfill(moodFailure) : r.continue());
+  const loaded = moodLoaded(page, "2026-09-05");
+  await page.goto("/journal/2026-09-05");
+  await loaded;
+  await moodButton(page, "Great").click();
+  await expect(page.locator("#status")).toContainText("Couldn't save mood.");
+  await expect(moodGroup(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+});
+
+test("mood picker fits the phone width", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
+  const today = localDateString();
+  const loaded = moodLoaded(page, today);
+  await page.goto(`/journal/${today}`);
+  await loaded;
+  const put = page.waitForResponse((r) => r.url().endsWith(`/api/mood/${today}`) && r.request().method() === "PUT");
+  await moodButton(page, "Good").click();
+  await put;
+  await expect(moodButton(page, "Clear")).toBeVisible();
+  await fits(page, "journal mood picker");
+
+  await page.goto("/dashboard");
+  await expect(moodButton(page, "Good")).toHaveAttribute("aria-pressed", "true");
+  await expect(moodButton(page, "Clear")).toBeVisible();
+  await fits(page, "dashboard mood picker");
+});
+
+test("mood-only year and failed mood load", async ({ page }) => {
+  const year = new Date().getFullYear() - 1;
+  const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: "Mood", exact: true }) });
+  await putMood(page, `${year}-06-01`, 4);
+  await page.goto(`/year/${year}`);
+  await expect(page.getByText(`No entries in ${year}.`)).toBeVisible();
+  await expect(card.getByText("1 day rated")).toBeVisible();
+
+  await page.route("**/api/mood?**", (r) => r.fulfill(moodFailure));
+  await page.reload();
+  await expect(page.getByText(`No entries in ${year}.`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mood", exact: true })).toHaveCount(0);
 });
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {

@@ -43,6 +43,13 @@ type JournalVersion struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type MoodCheckin struct {
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Mood      int16              `json:"mood"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type PushSubscription struct {
 	Endpoint  string             `json:"endpoint"`
 	UserID    int64              `json:"user_id"`

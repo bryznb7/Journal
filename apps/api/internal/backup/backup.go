@@ -30,7 +30,10 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 	if !legacy {
 		topKeys = append(topKeys, "settings")
 	}
-	if !exactKeys(object, topKeys...) || version < 1 || version > 4 {
+	if version >= 5 {
+		topKeys = append(topKeys, "moods")
+	}
+	if !exactKeys(object, topKeys...) || version < 1 || version > 5 {
 		return postgres.BackupDocument{}, invalid("Unsupported backup schema.")
 	}
 	exportedAt, err := timestamp(object["exportedAt"])
@@ -61,6 +64,31 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 		SchemaVersion: version, ExportedAt: exportedAt, Settings: settings,
 		DailyEntries: make([]postgres.BackupDailyEntry, 0, len(dailyValues)), ThoughtTypes: make([]postgres.BackupThoughtType, 0, len(typeValues)),
 		Thoughts: make([]postgres.BackupThought, 0, len(thoughtValues)), WishlistItems: make([]postgres.BackupWishlistItem, 0, len(wishlistValues)),
+		Moods: make([]postgres.BackupMood, 0),
+	}
+	if version >= 5 {
+		moodValues, err := array(object["moods"])
+		if err != nil {
+			return postgres.BackupDocument{}, err
+		}
+		moodDates := map[string]bool{}
+		for _, raw := range moodValues {
+			item, err := objectValue(raw, "Backup contains an invalid mood.", "date", "mood", "updatedAt")
+			if err != nil {
+				return postgres.BackupDocument{}, err
+			}
+			date, dateErr := date(item["date"])
+			mood, ok := integer(item["mood"])
+			updatedAt, timeErr := timestamp(item["updatedAt"])
+			if dateErr != nil || !ok || mood < 1 || mood > 5 || timeErr != nil {
+				return postgres.BackupDocument{}, invalid("Backup contains an invalid mood.")
+			}
+			if moodDates[date] {
+				return postgres.BackupDocument{}, invalid("Backup contains duplicate moods.")
+			}
+			moodDates[date] = true
+			document.Moods = append(document.Moods, postgres.BackupMood{Date: date, Mood: mood, UpdatedAt: updatedAt})
+		}
 	}
 	dates := map[string]bool{}
 	for _, raw := range dailyValues {

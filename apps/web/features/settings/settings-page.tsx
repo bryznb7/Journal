@@ -10,13 +10,13 @@ import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
 import { ReminderCard } from "./reminder-card";
-import type { AppearanceMode, BackupDocument, Settings } from "../../lib/types";
+import type { AppearanceMode, BackupDocument, RestoreCounts, Settings } from "../../lib/types";
 
 const modes: { value: AppearanceMode; label: string }[] = [
   { value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System" }
 ];
-function countText(counts: { dailyEntries: number; thoughtTypes: number; thoughts: number; wishlistItems: number }) {
-  return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
+export function countText(counts: RestoreCounts) {
+  return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items, ${counts.moods} moods.`;
 }
 
 export function SettingsPage() {

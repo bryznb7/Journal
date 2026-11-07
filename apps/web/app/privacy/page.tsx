@@ -15,6 +15,7 @@ export default async function PrivacyPage() {
       <li>Your email address and display name.</li>
       <li>Your password, stored only as an Argon2 hash.</li>
       <li>Your journal entries, thoughts, the thought types you create and your wishlist items.</li>
+      <li>Your daily mood ratings, if you set them.</li>
       <li>Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.</li>
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
       <li>For reminders, a push address for each device you turn them on for.</li>
@@ -25,7 +26,7 @@ export default async function PrivacyPage() {
     <p>We use it to run your account and show your own writing back to you. Nothing is sold or used for advertising.</p>
     <h2>Where it is stored</h2>
     <p>Your data is kept in a PostgreSQL database run by the operator of this service, the individual who runs it.</p>
-    <p>It is not end-to-end encrypted, so the operator, with access to the server, could technically read your entries.</p>
+    <p>It is not end-to-end encrypted, so the operator, with access to the server, could technically read your entries and mood ratings.</p>
     <p>Operator backups may keep deleted data until they are replaced.</p>
     <h2>Cookies and local storage</h2>
     <p>{PRODUCT_NAME} sets one cookie, a session cookie that keeps you signed in. It is HttpOnly, so page scripts cannot read it, and it is Secure when the site is served over HTTPS.</p>
@@ -39,8 +40,9 @@ export default async function PrivacyPage() {
     </ul>
     <h2>Your choices</h2>
     <ul>
-      <li>Export a JSON backup or Markdown. Exports do not include version history.</li>
+      <li>Export a JSON backup, which includes your mood ratings, or Markdown. Exports do not include version history.</li>
       <li>Delete the version history of a journal day.</li>
+      <li>Clear a day’s mood with the Clear button next to it.</li>
       <li>Restore a backup.</li>
       <li>Change your name, email or password.</li>
       <li>Turn off reminders.</li>

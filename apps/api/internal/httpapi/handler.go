@@ -21,6 +21,7 @@ type settingsStore interface {
 type store interface {
 	settingsStore
 	journalStore
+	moodStore
 	thoughtStore
 	wishlistStore
 	readModelStore
@@ -80,6 +81,7 @@ func New(options Options) http.Handler {
 		writeJSON(response, http.StatusOK, value)
 	})
 	registerJournalRoutes(protected, options)
+	registerMoodRoutes(protected, options)
 	registerThoughtRoutes(protected, options)
 	registerWishlistRoutes(protected, options)
 	registerReadModelRoutes(protected, options)

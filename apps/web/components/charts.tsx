@@ -1,5 +1,6 @@
 import { averageWritten, heatLevel, heatmapDays, lastDays } from "../lib/activity";
 import type { Dashboard } from "../lib/types";
+import { MOOD_LABELS } from "../lib/review";
 
 type Activity = Dashboard["activity"];
 
@@ -50,5 +51,22 @@ export function LifeWeeks({ weeks }: { weeks: number }) {
     <div className="life" role="img" aria-label={`${weeks.toLocaleString()} of 5,200 weeks lived`}>
       {Array.from({ length: 5200 }, (_, index) => <i key={index} className={index < weeks ? "is-on" : index === weeks ? "is-now" : undefined} />)}
     </div>
+  );
+}
+
+type MoodItem = { name: string; short: string; average: number | null; days: number };
+
+export function MoodBars({ label, items }: { label: string; items: MoodItem[] }) {
+  const summary = items.map((item) => `${item.name} ${item.average === null ? "no ratings" : item.average.toFixed(1)}`).join(", ");
+  return (
+    <figure className="bars-figure">
+      <div className="bars" role="img" aria-label={`${label}: ${summary}`}>
+        {items.map((item) => <i key={item.name} title={item.average === null ? `${item.name}: no ratings` : `${item.name}: average ${item.average.toFixed(1)} (${MOOD_LABELS[Math.round(item.average) - 1]}) over ${item.days} ${item.days === 1 ? "day" : "days"}`} style={{ height: `${(item.average ?? 0) / 5 * 100}%` }} />)}
+      </div>
+      <figcaption className="bars-labels" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
+        {items.map((item) => <span key={item.name}>{item.short}<b>{item.average === null ? "–" : item.average.toFixed(1)}</b></span>)}
+      </figcaption>
+      <p className="note">1 Rough · 5 Great</p>
+    </figure>
   );
 }
