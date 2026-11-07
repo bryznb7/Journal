@@ -147,7 +147,7 @@ export function SettingsPage() {
       </div>}
     </section>
 
-    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
       lockSettings();
       setRestoring(true);
       try {

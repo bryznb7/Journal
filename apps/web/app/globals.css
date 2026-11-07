@@ -488,6 +488,11 @@ button:disabled:hover { box-shadow: none; }
 .thought-editor .editor-footer { min-height: 44px; margin-top: .75rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .thought-draft-error { color: var(--danger); }
 .thought-draft-error pre { max-height: 20rem; overflow: auto; padding: .75rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; }
+.version-list pre { max-height: 20rem; overflow: auto; padding: .75rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; }
+.version-list li { flex-wrap: wrap; justify-content: flex-start; gap: .5rem; }
+.version-list li p, .version-list pre { flex-basis: 100%; min-width: 0; margin: 0; }
+.other-device-note { margin-top: .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.other-device-note p { flex-basis: 100%; margin: 0; }
 dialog { width: min(32rem, calc(100% - 2rem)); padding: 1.25rem; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .75rem; box-shadow: 0 12px 32px var(--shadow); }
 dialog::backdrop { background: var(--backdrop); }
 .dialog-form { display: grid; gap: .35rem; }

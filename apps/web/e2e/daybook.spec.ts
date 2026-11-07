@@ -194,10 +194,111 @@ test("stale draft shows a conflict and sends nothing until the user chooses", as
   await page.goto("/dashboard");
   await seed(page, stale);
   await page.goto("/journal/2026-09-02");
+  await expect(conflict).toContainText("The saved version will stay in Version history.");
   await conflict.getByRole("button", { name: "Use this device's text" }).click();
   await expect(savedStatus(page)).toBeVisible();
   expect(puts.map((body) => JSON.parse(body).content)).toEqual(["device text"]);
+  expect(JSON.parse(puts[0]).snapshot).toBe(true);
   await expect(editor).toHaveValue("device text");
+});
+
+// The beforeEach restore clears version history, and the fixture has no 2026-09-05 to 09-07 rows.
+const otherDeviceNote = (page: Page) => page.getByRole("status").filter({ hasText: "This day was also edited on another device or tab." });
+const historyDialog = (page: Page) => page.getByRole("dialog", { name: "Version history" });
+const otherDevice = async (page: Page, date: string) => {
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  await page.goto(`/journal/${date}`);
+  await editor.fill("Synthetic first version");
+  await expect(savedStatus(page)).toBeVisible();
+  const response = await page.request.put(`/api/journal/${date}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { content: "Synthetic other device", base: "" } });
+  expect(response.ok(), `Other-device save failed with HTTP ${response.status()}`).toBeTruthy();
+  await editor.fill("Synthetic this device");
+  await expect(otherDeviceNote(page)).toBeVisible();
+};
+
+test("version history lists, restores and reopens", async ({ page }) => {
+  await otherDevice(page, "2026-09-05");
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  const dialog = historyDialog(page);
+  await otherDeviceNote(page).getByRole("button", { name: "View" }).click();
+  await expect(dialog.locator("pre")).toHaveText(["Synthetic other device", "Synthetic first version"]);
+  await dialog.getByRole("listitem").filter({ hasText: "Synthetic other device" }).getByRole("button", { name: /^Restore version/ }).click();
+  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore", exact: true }).click();
+  // The dialog closes only after the restore save settles.
+  await expect(dialog).toBeHidden();
+  await expect(editor).toHaveValue("Synthetic other device");
+  await expect(savedStatus(page)).toBeVisible();
+  await expect(editor).toBeFocused();
+  await page.getByRole("button", { name: "Version history", exact: true }).click();
+  await expect(dialog.locator("pre").first()).toHaveText("Synthetic this device");
+});
+
+test("load the other text and dismiss", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  await otherDevice(page, "2026-09-06");
+  await otherDeviceNote(page).getByRole("button", { name: "Load the other text" }).click();
+  await expect(editor).toHaveValue("Synthetic other device");
+  await expect(otherDeviceNote(page)).toBeHidden();
+  await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
+
+  await otherDevice(page, "2026-09-07");
+  await otherDeviceNote(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(otherDeviceNote(page)).toBeHidden();
+  await expect(editor).toHaveValue("Synthetic this device");
+});
+
+test("version history fits the phone width", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
+  await otherDevice(page, "2026-09-05");
+  await fits(page, "other-device note");
+  await otherDeviceNote(page).getByRole("button", { name: "View" }).click();
+  await expect(historyDialog(page).locator("pre")).toHaveCount(2);
+  await fits(page, "version history dialog");
+});
+
+test("restore waits for a saved day and load errors offer retry", async ({ page }) => {
+  await otherDevice(page, "2026-09-05");
+  const dialog = historyDialog(page);
+  await page.route("**/api/journal/2026-09-05", (route) => route.request().method() === "PUT"
+    ? route.fulfill({ status: 500, json: { error: { code: "x", message: "x" } } })
+    : route.continue());
+  await page.getByRole("textbox", { name: JOURNAL_PROMPT }).fill("Synthetic pending");
+  await expect(page.getByRole("status").filter({ hasText: "Not saved" }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Version history", exact: true }).click();
+  const restores = dialog.getByRole("button", { name: /^Restore version/ });
+  await expect(restores).toHaveCount(2);
+  for (const restore of await restores.all()) await expect(restore).toBeDisabled();
+  await expect(dialog.getByText("Restore is available once this day's text is saved.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.route("**/api/journal/versions/**", (route) => route.fulfill({ status: 500, json: { error: { code: "x", message: "x" } } }));
+  await page.getByRole("button", { name: "Version history", exact: true }).click();
+  const failed = dialog.getByRole("alert").filter({ hasText: "Unable to load versions." });
+  await expect(failed).toBeVisible();
+  await page.unroute("**/api/journal/versions/**");
+  await failed.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.locator("pre")).toHaveCount(2);
+});
+
+test("copy and delete history", async ({ context, page }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await otherDevice(page, "2026-09-05");
+  const dialog = historyDialog(page);
+  const empty = dialog.getByText("No earlier versions yet.");
+  await page.getByRole("button", { name: "Version history", exact: true }).click();
+  await dialog.getByRole("button", { name: /^Copy version 1 of 2/ }).click();
+  await expect(dialog.getByText("Copied.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Synthetic other device");
+
+  await dialog.getByRole("button", { name: "Delete history for this day" }).click();
+  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete history", exact: true }).click();
+  await expect(empty).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "Version history", exact: true }).click();
+  await expect(empty).toBeVisible();
 });
 
 test("the word count and save status stay in view while writing on a phone", async ({ page }, testInfo) => {

@@ -121,11 +121,12 @@ const PAGE_COPY = [
 
 // Legal pages: every sentence is a piece of JSX text, kept on one line in the source.
 const LEGAL_COPY = [
-  "Privacy", "Terms", "Privacy Policy", "Terms of Service", "Last updated 6 November 2026", "Contact",
+  "Privacy", "Terms", "Privacy Policy", "Terms of Service", "Last updated 7 November 2026", "Contact",
   "Questions or requests about your data or these terms go to", "Contact details have not been set up for this installation yet.",
   "This service is run by an individual, not a company. This page explains what", "stores about you and who else can see it.",
   "What we collect", "Your email address and display name.", "Your password, stored only as an Argon2 hash.",
   "Your journal entries, thoughts, the thought types you create and your wishlist items.",
+  "Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.",
   "Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.",
   "For reminders, a push address for each device you turn them on for.", "Sign-in sessions, stored only as a hash and lasting 30 days.",
   "A new email address you asked for, kept until you confirm it or the link expires.",
@@ -139,7 +140,7 @@ const LEGAL_COPY = [
   "Who else sees it", "The operator’s email provider delivers verification, reset and email-change messages, so it handles your address and those messages.",
   "Your browser’s push service, run by Google, Mozilla, Apple or Microsoft depending on your browser, learns that a reminder was sent to a device identifier on a given day. It never receives what you wrote.",
   "To slow password guessing, the server keeps your IP address and the email typed into sign-in and recovery forms in memory for up to 15 minutes. They are not saved.",
-  "Your choices", "Export a JSON backup or Markdown.", "Restore a backup.", "Change your name, email or password.", "Turn off reminders.",
+  "Your choices", "Export a JSON backup or Markdown. Exports do not include version history.", "Delete the version history of a journal day.", "Restore a backup.", "Change your name, email or password.", "Turn off reminders.",
   "Delete your account with your current password, which deletes your data.",
   "Security", "Passwords and sign-in tokens are stored only as hashes. Email links work once and expire. Traffic is encrypted with HTTPS when the operator sets it up.",
   "Children", "This service is not intended for children. If a child has made an account, use the contact below and it will be removed.",

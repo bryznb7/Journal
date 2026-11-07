@@ -35,3 +35,36 @@ WHERE user_id = $1
   AND date <= $2
   AND btrim(content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279)) <> ''
 ORDER BY date DESC;
+
+-- name: InsertJournalVersion :exec
+INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
+VALUES ($1, $2, $3, $4, $5);
+
+-- name: LatestJournalVersionCreatedAt :one
+SELECT created_at
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT 1;
+
+-- name: PruneJournalVersions :exec
+DELETE FROM journal_versions AS pruned
+WHERE pruned.user_id = $1 AND pruned.date = $2
+  AND pruned.id NOT IN (
+      SELECT kept.id
+      FROM journal_versions kept
+      WHERE kept.user_id = $1 AND kept.date = $2
+      ORDER BY kept.id DESC
+      LIMIT $3
+  );
+
+-- name: ListJournalVersions :many
+SELECT content, saved_at
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT $3;
+
+-- name: DeleteJournalVersions :exec
+DELETE FROM journal_versions
+WHERE user_id = $1 AND date = $2;

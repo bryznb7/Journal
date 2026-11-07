@@ -55,7 +55,10 @@ export type JournalEntry = {
   content: string;
   createdAt: string | null;
   updatedAt: string | null;
+  otherDevice?: boolean;
 };
+
+export type JournalVersion = { content: string; savedAt: string };
 
 export type SearchResult = {
   journal: { date: string; content: string; createdAt: string | null; updatedAt: string | null }[];

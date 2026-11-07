@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PublicShell } from "../landing/public-shell";
 
 // Plain-language draft; have it reviewed for the owner's jurisdiction before a public launch.
-const LEGAL_UPDATED = "Last updated 6 November 2026";
+const LEGAL_UPDATED = "Last updated 7 November 2026";
 
 export function LegalPage({ title, email, children }: { title: string; email: string | null; children?: ReactNode }) {
   return <PublicShell>

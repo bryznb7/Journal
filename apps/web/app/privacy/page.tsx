@@ -15,6 +15,7 @@ export default async function PrivacyPage() {
       <li>Your email address and display name.</li>
       <li>Your password, stored only as an Argon2 hash.</li>
       <li>Your journal entries, thoughts, the thought types you create and your wishlist items.</li>
+      <li>Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.</li>
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
       <li>For reminders, a push address for each device you turn them on for.</li>
       <li>Sign-in sessions, stored only as a hash and lasting 30 days.</li>
@@ -38,7 +39,8 @@ export default async function PrivacyPage() {
     </ul>
     <h2>Your choices</h2>
     <ul>
-      <li>Export a JSON backup or Markdown.</li>
+      <li>Export a JSON backup or Markdown. Exports do not include version history.</li>
+      <li>Delete the version history of a journal day.</li>
       <li>Restore a backup.</li>
       <li>Change your name, email or password.</li>
       <li>Turn off reminders.</li>

@@ -12,7 +12,9 @@ import (
 
 type journalStore interface {
 	GetDailyEntry(context.Context, int64, string) (daily.DailyEntry, error)
-	SaveDailyEntry(context.Context, int64, string, string, time.Time) (daily.DailyEntry, error)
+	SaveDailyEntry(context.Context, int64, string, string, *string, bool, time.Time) (daily.DailyEntry, error)
+	ListJournalVersions(context.Context, int64, string) ([]daily.JournalVersion, error)
+	DeleteJournalVersions(context.Context, int64, string) error
 	HasJournalEntries(context.Context, int64) (bool, error)
 	ListJournalMonth(context.Context, int64, string) ([]string, error)
 	GetStreak(context.Context, int64, string) (daily.Streak, error)
@@ -78,6 +80,40 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 		}
 		writeJSON(response, http.StatusOK, value)
 	})
+	// shortcut: inlines up to 20 full texts; HTML escaping can grow one response to ~240 MiB and parallel GETs multiply it; return previews plus per-version GETs before opening sign-up beyond the invite list
+	mux.HandleFunc("GET /api/journal/versions/{date}", func(response http.ResponseWriter, request *http.Request) {
+		id, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		date := request.PathValue("date")
+		if _, err := daily.Date(date); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		value, err := options.Store.ListJournalVersions(request.Context(), id, date)
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, value)
+	})
+	mux.HandleFunc("DELETE /api/journal/versions/{date}", func(response http.ResponseWriter, request *http.Request) {
+		id, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		date := request.PathValue("date")
+		if _, err := daily.Date(date); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		if err := options.Store.DeleteJournalVersions(request.Context(), id, date); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		response.WriteHeader(http.StatusNoContent)
+	})
 	mux.HandleFunc("GET /api/journal/{date}", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {
@@ -110,12 +146,17 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 			handleError(response, request, err)
 			return
 		}
+		base, snapshot, err := daily.SaveOptions(object)
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
 		date := request.PathValue("date")
 		if _, err := daily.Date(date); err != nil {
 			handleError(response, request, err)
 			return
 		}
-		value, err := options.Store.SaveDailyEntry(request.Context(), id, date, content, options.Now())
+		value, err := options.Store.SaveDailyEntry(request.Context(), id, date, content, base, snapshot, options.Now())
 		if err != nil {
 			handleError(response, request, err)
 			return

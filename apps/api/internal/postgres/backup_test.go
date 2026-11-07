@@ -1,7 +1,9 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"reflect"
 	"sync"
 	"testing"
@@ -24,10 +26,10 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	target := newTestUser(t, tx)
 	other := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-03", "Later", stamp.Add(time.Hour)); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-03", "Later", nil, false, stamp.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-02", "Earlier", stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-02", "Earlier", nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	typeValue, err := store.CreateThoughtType(ctx, source, "Work")
@@ -44,7 +46,7 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if _, err := store.UpdateSettings(ctx, source, SettingsUpdate{AppearanceMode: "dark", AccentColor: "blue", BirthDate: &birthDate, SetBirthDate: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, other, "2026-09-04", "Keep", stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, other, "2026-09-04", "Keep", nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	document, err := store.ExportBackup(ctx, source, time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC))
@@ -75,6 +77,55 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	}
 }
 
+func TestBackupRestoreClearsOnlyTargetVersions(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	source := newTestUser(t, tx)
+	target := newTestUser(t, tx)
+	other := newTestUser(t, tx)
+	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
+	const insert = "INSERT INTO journal_versions (user_id, date, content, saved_at, created_at) VALUES ($1, '2026-09-02', 'old', now(), now())"
+	for _, userID := range []int64{source, target, other} {
+		if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-02", "Today", nil, false, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, userID := range []int64{target, target, other} {
+		if _, err := tx.Exec(ctx, insert, userID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exported := func() (BackupDocument, []byte) {
+		t.Helper()
+		document, err := store.ExportBackup(ctx, source, stamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded, err := json.Marshal(document)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return document, encoded
+	}
+	document, before := exported()
+	for range 2 {
+		if _, err := tx.Exec(ctx, insert, source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, after := exported(); !bytes.Equal(before, after) {
+		t.Fatalf("export changed with versions:\n%s\n%s", before, after)
+	}
+	if _, err := store.RestoreBackup(ctx, target, document); err != nil {
+		t.Fatal(err)
+	}
+	if got := versions(t, tx, target, "2026-09-02"); len(got) != 0 {
+		t.Fatalf("target versions after restore = %q, want none", got)
+	}
+	if got := versions(t, tx, other, "2026-09-02"); len(got) != 1 {
+		t.Fatalf("other versions after restore = %q, want 1", got)
+	}
+}
+
 func TestBackupRestoreRollsBackOnSQLFailure(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
@@ -86,7 +137,7 @@ func TestBackupRestoreRollsBackOnSQLFailure(t *testing.T) {
 	store := NewStore(tx)
 	userID := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", "Keep", stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", "Keep", nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	document := backupDocument("Replacement")

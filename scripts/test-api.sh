@@ -32,8 +32,11 @@ done
 docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_test >/dev/null || { echo "test database did not start" >&2; exit 1; }
 
 url() { echo "postgres://daybook:daybook-test@$name-db:5432/$1?sslmode=disable"; }
-out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
-  -path=/migrations -database "$(url daybook_test)" up 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+# up, then down 1 and up again, so the newest down migration is checked too. A bare down prompts.
+for step in up "down 1" up; do
+  out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
+    -path=/migrations -database "$(url daybook_test)" $step 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+done
 
 go_opts=()
 go_run() {

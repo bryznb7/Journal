@@ -50,7 +50,7 @@ test("legal pages take the product name from brand.ts and read the contact addre
 
 test("the legal frame links the contact address and falls back", () => {
   const src = read("features/legal/legal-page.tsx");
-  for (const s of ["mailto:", "Contact details have not been set up for this installation yet.", "Last updated 6 November 2026", "PublicShell"]) assert.ok(src.includes(s), s);
+  for (const s of ["mailto:", "Contact details have not been set up for this installation yet.", "Last updated 7 November 2026", "PublicShell"]) assert.ok(src.includes(s), s);
 });
 
 test("the privacy page says what it must plainly", () => {

@@ -13,7 +13,7 @@ const AUTH_PAGES = [
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"]
 ] as const;
-const LEGAL_UPDATED = "Last updated 6 November 2026";
+const LEGAL_UPDATED = "Last updated 7 November 2026";
 
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
   const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });

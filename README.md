@@ -191,7 +191,7 @@ This reads the owner's live data, so ask before running it.
 3. **Database only, on an empty volume:** run `dc down` and `docker volume rm daybook-self_daybook-postgres` to drop the pre-migration data (never `dc down -v`, which also deletes `caddy_data` and forces a new certificate). Then run `dc up -d db`. Do not start migrate, because pg_restore with `--exit-on-error` would fail on the existing tables.
 4. **Restore:** run `dc exec -T db pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl < data/backups/<dump>`.
 5. **Clear old-origin state:** run `dc exec -T db psql -U daybook -d daybook -c 'DELETE FROM sessions; DELETE FROM account_tokens; DELETE FROM push_subscriptions;'`. These rows belong to the old origin and keys.
-6. **Compare counts:** run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > data/backups/prod-counts.txt`, then `diff <(tr -d '\r' < data/backups/local-counts.txt | grep -v '^global|') <(grep -v '^global|' data/backups/prod-counts.txt)`. It must print nothing; the first line must be `migration|8|f`; the only `user|` line must be your id; and the three `global|` lines in `prod-counts.txt` must be `0`. On any difference, stop and start again from step 3 (no one has written anything yet).
+6. **Compare counts:** run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > data/backups/prod-counts.txt`, then `diff <(tr -d '\r' < data/backups/local-counts.txt | grep -v '^global|') <(grep -v '^global|' data/backups/prod-counts.txt)`. It must print nothing; the first line must equal the first line of `local-counts.txt`; the only `user|` line must be your id; and the three `global|` lines in `prod-counts.txt` must be `0`. On any difference, stop and start again from step 3 (no one has written anything yet).
 7. **Start the stack:** run `dc up -d --build`. Migrate is a no-op.
 8. **Owner checks:**
    - Sign in. The account is already verified.
@@ -223,7 +223,7 @@ Downtime is usually under a minute. During it, navigations show `offline.html` a
 ### Rollback
 
 - **No migration in the release:** `git checkout <prev>`, set `DAYBOOK_VERSION=<prev>`, then `dc up -d --no-build`. Keep the last three tags, and remove older ones with `docker image rm daybook-api:<old> daybook-web:<old>`.
-- **With migrations:** N is the number of migrations in the release (current version minus the pre-deploy version from Deploy step 1). Rollback by `down` is unsafe when any of those down files contains `DROP TABLE` or `DROP COLUMN` (for example `000008`'s down drops `push_subscriptions` and three `app_settings` columns), or when it reaches `000006`, whose down is broken. Unsafe: check out `<prev>` and follow "Restore production" with the Deploy step 1 dump; writes made since the deploy are lost. Safe: while the new checkout still holds the down files, run `POSTGRES_PASSWORD=$(grep '^POSTGRES_PASSWORD=' deploy/.env | cut -d= -f2-)` (keeps the value out of shell history), then `dc run --rm migrate -path=/migrations -database "postgres://daybook:$POSTGRES_PASSWORD@db:5432/daybook?sslmode=disable" down N`, then follow the step above. Never run a bare `down`.
+- **With migrations:** N is the number of migrations in the release (current version minus the pre-deploy version from Deploy step 1). Rollback by `down` is unsafe when any of those down files contains `DROP TABLE` or `DROP COLUMN` (for example `000008`'s down drops `push_subscriptions` and three `app_settings` columns), except a down that only drops a table added in the same release and holding only derived data, which is safe (`000009`'s `journal_versions`), or when it reaches `000006`, whose down is broken. Unsafe: check out `<prev>` and follow "Restore production" with the Deploy step 1 dump; writes made since the deploy are lost. Safe: while the new checkout still holds the down files, run `POSTGRES_PASSWORD=$(grep '^POSTGRES_PASSWORD=' deploy/.env | cut -d= -f2-)` (keeps the value out of shell history), then `dc run --rm migrate -path=/migrations -database "postgres://daybook:$POSTGRES_PASSWORD@db:5432/daybook?sslmode=disable" down N`, then follow the step above. Never run a bare `down`.
 
 ### Restore production
 
@@ -231,8 +231,8 @@ Use for an unsafe rollback, a damaged database or a lost VPS.
 
 1. Lost VPS only: build a new server with O1-O3, using `deploy/.env` and `~/.restic-password` from your password manager (same `POSTGRES_PASSWORD` and VAPID keys), point DNS at the new IP, and do not start the stack.
 2. Get the dump: from `data/backups/`, or `d=$(mktemp -d)`, `restic restore <snapshot> --target "$d"`.
-3. Run `scripts/backup-postgres.sh --check <dump>`; it must print `counts match`.
-4. Check out the sha whose migrations match the dump's `migration|` line, and set `DAYBOOK_VERSION` to it.
+3. Check out the sha whose migrations match the dump's `migration|` line, and set `DAYBOOK_VERSION` to it.
+4. Run `scripts/backup-postgres.sh --check <dump>`; it must print `counts match`.
 5. Run `dc down` (never `-v`), `docker volume rm daybook-self_daybook-postgres`, then `dc up -d db`.
 6. Run migration steps 4 and 6 (pg_restore, then diff `db-counts.sql` output against `<dump>.counts`, `global|` lines included). Skip step 5: on a same-origin restore, sessions, tokens and push subscriptions stay valid, so users stay signed in.
 7. Run `dc up -d --build`, check `/api/health`, and `rm -rf "$d"` if used.
@@ -266,7 +266,7 @@ The crontab line is in launch step O6:
 4. Runs `db-counts.sql` on the restored copy and diffs the result with `<dump>.counts`.
 5. Prints `counts match` or the diff, removes the container, and exits 0 or 1.
 
-Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest --target "$d"`, `--check` the restored file, then `rm -rf "$d"`.
+Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest --target "$d"`, `--check` the restored file, then `rm -rf "$d"`. A dump older than the checkout's migrations is checked from a checkout at a matching sha (for example `git worktree add ../daybook-check <sha>`), because `--check` compares counts using that checkout's `db-counts.sql`.
 
 ### Operations
 
