@@ -23,6 +23,12 @@ type fakeJournalStore struct {
 	now        time.Time
 	userID     int64
 	calls      int
+
+	base        *string
+	snapshot    bool
+	otherDevice bool
+	versions    []daily.JournalVersion
+	deletedDate string
 }
 
 func (store *fakeJournalStore) GetDailyEntry(_ context.Context, userID int64, date string) (daily.DailyEntry, error) {
@@ -36,13 +42,14 @@ func (store *fakeJournalStore) GetDailyEntry(_ context.Context, userID int64, da
 	return daily.DailyEntry{Date: date, Content: ""}, nil
 }
 
-func (store *fakeJournalStore) SaveDailyEntry(_ context.Context, userID int64, date, content string, now time.Time) (daily.DailyEntry, error) {
+func (store *fakeJournalStore) SaveDailyEntry(_ context.Context, userID int64, date, content string, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
 	store.userID, store.calls, store.now = userID, store.calls+1, now
+	store.base, store.snapshot = base, snapshot
 	if store.err != nil {
 		return daily.DailyEntry{}, store.err
 	}
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
-	store.entry = daily.DailyEntry{Date: date, Content: content, CreatedAt: &stamp, UpdatedAt: &stamp}
+	store.entry = daily.DailyEntry{Date: date, Content: content, CreatedAt: &stamp, UpdatedAt: &stamp, OtherDevice: store.otherDevice}
 	store.hasEntries = strings.TrimSpace(content) != ""
 	return store.entry, nil
 }
@@ -62,13 +69,27 @@ func (store *fakeJournalStore) GetStreak(_ context.Context, userID int64, _ stri
 	return store.streak, store.err
 }
 
+func (store *fakeJournalStore) ListJournalVersions(_ context.Context, userID int64, _ string) ([]daily.JournalVersion, error) {
+	store.userID, store.calls = userID, store.calls+1
+	return store.versions, store.err
+}
+
+func (store *fakeJournalStore) DeleteJournalVersions(_ context.Context, userID int64, date string) error {
+	store.userID, store.calls, store.deletedDate = userID, store.calls+1, date
+	return store.err
+}
+
 func (*fakeSettingsStore) GetDailyEntry(_ context.Context, _ int64, date string) (daily.DailyEntry, error) {
 	return daily.DailyEntry{Date: date, Content: ""}, nil
 }
-func (*fakeSettingsStore) SaveDailyEntry(_ context.Context, _ int64, date, content string, _ time.Time) (daily.DailyEntry, error) {
+func (*fakeSettingsStore) SaveDailyEntry(_ context.Context, _ int64, date, content string, _ *string, _ bool, _ time.Time) (daily.DailyEntry, error) {
 	return daily.DailyEntry{Date: date, Content: content}, nil
 }
-func (*fakeSettingsStore) HasJournalEntries(context.Context, int64) (bool, error) { return false, nil }
+func (*fakeSettingsStore) ListJournalVersions(context.Context, int64, string) ([]daily.JournalVersion, error) {
+	return []daily.JournalVersion{}, nil
+}
+func (*fakeSettingsStore) DeleteJournalVersions(context.Context, int64, string) error { return nil }
+func (*fakeSettingsStore) HasJournalEntries(context.Context, int64) (bool, error)     { return false, nil }
 func (*fakeSettingsStore) ListJournalMonth(context.Context, int64, string) ([]string, error) {
 	return []string{}, nil
 }
@@ -114,6 +135,8 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 		{"date", http.MethodGet, "/api/journal/2026-02-30", "", "", 400, "invalid_date", "Date must be a real YYYY-MM-DD value."},
 		{"month", http.MethodGet, "/api/journal/month/2026-13", "", "", 400, "invalid_date", "Date must be a real YYYY-MM-DD value."},
 		{"content", http.MethodPut, "/api/journal/2026-09-02", `{"content":null}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
+		{"base type", http.MethodPut, "/api/journal/2026-09-02", `{"base":5,"content":"x"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
+		{"snapshot type", http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","snapshot":"yes"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
 		{"content type", http.MethodPut, "/api/journal/2026-09-02", `{}`, "https://daybook.test", 400, "invalid_content_type", "Requests must use application/json."},
 		{"invalid json", http.MethodPut, "/api/journal/2026-09-02", `{`, "https://daybook.test", 400, "invalid_json", "Request body must be valid JSON object."},
 	}
@@ -134,6 +157,81 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversize status = %d", response.Code)
+	}
+}
+
+func TestJournalPutPassesSaveOptions(t *testing.T) {
+	store := &fakeJournalStore{}
+	handler := journalTestHandler(store, time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC))
+	response := serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","base":"b","snapshot":true}`, "https://daybook.test")
+	if response.Code != 200 || store.base == nil || *store.base != "b" || !store.snapshot || strings.Contains(response.Body.String(), "otherDevice") {
+		t.Fatalf("passed = %d base=%v snapshot=%v body=%q", response.Code, store.base, store.snapshot, response.Body.String())
+	}
+	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","base":null,"snapshot":null}`, "https://daybook.test")
+	if response.Code != 200 || store.base != nil || store.snapshot {
+		t.Fatalf("nulls = %d base=%v snapshot=%v", response.Code, store.base, store.snapshot)
+	}
+	store.otherDevice = true
+	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"x"}`, "https://daybook.test")
+	if response.Code != 200 || !strings.Contains(response.Body.String(), `"otherDevice":true`) {
+		t.Fatalf("other device = %d %q", response.Code, response.Body.String())
+	}
+}
+
+func TestJournalVersionRoutes(t *testing.T) {
+	const invalidDate = `{"error":{"code":"invalid_date","message":"Date must be a real YYYY-MM-DD value."}}` + "\n"
+	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
+	store := &fakeJournalStore{versions: []daily.JournalVersion{}} // the real store never returns nil
+	handler := journalTestHandler(store, time.Now())
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-02-30", "", ""); response.Code != 400 || response.Body.String() != invalidDate {
+		t.Fatalf("bad date = %d %q", response.Code, response.Body.String())
+	}
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07", "", ""); response.Code != 200 || response.Body.String() != "[]\n" {
+		t.Fatalf("empty = %d %q", response.Code, response.Body.String())
+	}
+	store.userID = 0
+	store.versions = []daily.JournalVersion{{Content: "earlier", SavedAt: "2026-11-07T08:01:44.512Z"}}
+	response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07", "", "")
+	if response.Code != 200 || response.Body.String() != `[{"content":"earlier","savedAt":"2026-11-07T08:01:44.512Z"}]`+"\n" || store.userID != 7 {
+		t.Fatalf("list = %d %q user=%d", response.Code, response.Body.String(), store.userID)
+	}
+	assertHeaders(t, response, "application/json; charset=utf-8")
+
+	denied := &fakeJournalStore{}
+	unauthenticated := New(Options{
+		Store: denied, Today: func() string { return "2026-09-02" }, Now: time.Now, Logger: logger,
+		Authenticate: func(http.Handler) http.Handler {
+			return http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
+				writeError(response, apiError{Status: 401, Code: "UNAUTHENTICATED", Message: "Sign in required."})
+			})
+		},
+	})
+	if response := serve(unauthenticated, http.MethodGet, "/api/journal/versions/2026-11-07", "", ""); response.Code != 401 || denied.calls != 0 {
+		t.Fatalf("unauthenticated = %d calls=%d", response.Code, denied.calls)
+	}
+
+	deleteStore := &fakeJournalStore{}
+	deleteHandler := New(Options{
+		Store: deleteStore, Today: func() string { return "2026-09-02" }, Now: time.Now, Logger: logger,
+		Authenticate: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+				if request.Method == http.MethodDelete && request.Header.Get("Origin") != "https://daybook.test" {
+					writeError(response, apiError{Status: 403, Code: "FORBIDDEN_ORIGIN", Message: "Request origin is not allowed."})
+					return
+				}
+				testAuth(next).ServeHTTP(response, request)
+			})
+		},
+	})
+	if response := serve(deleteHandler, http.MethodDelete, "/api/journal/versions/2026-09-02", "", ""); response.Code != 403 || !strings.Contains(response.Body.String(), "FORBIDDEN_ORIGIN") || deleteStore.calls != 0 {
+		t.Fatalf("no origin = %d %q calls=%d", response.Code, response.Body.String(), deleteStore.calls)
+	}
+	if response := serve(deleteHandler, http.MethodDelete, "/api/journal/versions/2026-02-30", "", "https://daybook.test"); response.Code != 400 || response.Body.String() != invalidDate {
+		t.Fatalf("delete bad date = %d %q", response.Code, response.Body.String())
+	}
+	response = serve(deleteHandler, http.MethodDelete, "/api/journal/versions/2026-09-02", "", "https://daybook.test")
+	if response.Code != 204 || response.Body.Len() != 0 || deleteStore.userID != 7 || deleteStore.deletedDate != "2026-09-02" {
+		t.Fatalf("delete = %d %q user=%d date=%q", response.Code, response.Body.String(), deleteStore.userID, deleteStore.deletedDate)
 	}
 }
 

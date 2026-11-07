@@ -1,3 +1,5 @@
+Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md
+
 # Daybook Phase 6 readiness — 2026-09-24
 
 This is a pre-cutover gate report, not evidence that production traffic or writes have moved. The existing Node/SQLite installation remains unchanged. Full private import artifacts are ignored under `data/` and are not included here.

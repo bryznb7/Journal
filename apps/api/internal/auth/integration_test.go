@@ -32,14 +32,14 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	defer pool.Close()
 	mail := &captureMail{}
-	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
 	mux := http.NewServeMux()
 	service.Register(mux)
 	email := fmt.Sprintf("auth-test-%d@example.test", time.Now().UnixNano())
 	newEmail := "new-" + email
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", newEmail) })
-	request := func(method, path string, body any, cookie *http.Cookie, origin string) *httptest.ResponseRecorder {
+	request := func(method, path string, body any, cookie *http.Cookie, origin string, remoteAddr ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		var input io.Reader
 		if body != nil {
@@ -59,12 +59,18 @@ func TestLocalAccountFlow(t *testing.T) {
 		if cookie != nil {
 			r.AddCookie(cookie)
 		}
+		if len(remoteAddr) > 0 {
+			r.RemoteAddr = remoteAddr[0]
+		}
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		return w
 	}
 	post := func(path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
 		return request(http.MethodPost, path, body, cookie, "http://127.0.0.1:4318")
+	}
+	postFrom := func(remoteAddr, path string, body any) *httptest.ResponseRecorder {
+		return request(http.MethodPost, path, body, nil, "http://127.0.0.1:4318", remoteAddr)
 	}
 	if w := post("/api/auth/register", map[string]string{"email": email, "name": "Test User", "password": "first password 123"}, nil); w.Code != 202 {
 		t.Fatalf("register: %d %s", w.Code, w.Body.String())
@@ -129,6 +135,18 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	if w := post("/api/auth/verify", map[string]string{"token": token[1]}, nil); w.Code != 204 {
 		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
+	}
+	// Not the default 192.0.2.1: the attacker's email|IP pair stays locked for the rest of the flow.
+	for range loginPairMax {
+		if w := postFrom("198.51.100.1:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "wrong password 000"}); w.Code != 401 {
+			t.Fatalf("bad password: %d", w.Code)
+		}
+	}
+	if w := postFrom("198.51.100.1:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "wrong password 000"}); w.Code != 429 {
+		t.Fatalf("brute force not limited: %d", w.Code)
+	}
+	if w := postFrom("198.51.100.2:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}); w.Code != 200 {
+		t.Fatalf("owner locked out by another IP: %d %s", w.Code, w.Body.String())
 	}
 	w := post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil)
 	if w.Code != 200 || len(w.Result().Cookies()) != 1 {
@@ -205,5 +223,53 @@ func TestLocalAccountFlow(t *testing.T) {
 	}
 	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("session survived account deletion: %d", w.Code)
+	}
+}
+
+func TestRegisterInviteGateIntegration(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	cleanup := func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = 'ann@example.com'") }
+	cleanup()
+	t.Cleanup(cleanup)
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, []string{"ann@example.com"})
+	mux := http.NewServeMux()
+	service.Register(mux)
+	register := func(email string) int {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"email": email, "name": "Invite Test", "password": "long enough password"})
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		r.RemoteAddr = "203.0.113.7:1234"
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := range signupClosedIPMax {
+		if code := register("zed@example.com"); code != 403 {
+			t.Fatalf("unlisted post %d: %d", i+1, code)
+		}
+	}
+	if code := register("zed@example.com"); code != 429 {
+		t.Fatalf("unlisted post after limit: %d", code)
+	}
+	if code := register("ANN@example.com"); code != 202 {
+		t.Fatalf("listed register: %d", code)
+	}
+	var count int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM users WHERE email = 'ann@example.com'").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("ann rows = %d, %v", count, err)
+	}
+	if !regexp.MustCompile(`/verify-email#token=[A-Za-z0-9_-]+`).MatchString(mail.body) {
+		t.Fatalf("verify link not mailed: %q", mail.body)
 	}
 }

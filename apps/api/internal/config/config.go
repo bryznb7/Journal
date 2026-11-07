@@ -25,6 +25,8 @@ type Config struct {
 	SMTPUsername      string
 	SMTPPassword      string
 	SMTPRequireTLS    bool
+	TrustProxy        bool
+	SignupAllowlist   []string
 	VAPIDPublicKey    string
 	VAPIDSubject      string
 	VAPIDKey          *ecdsa.PrivateKey
@@ -91,6 +93,25 @@ func Load(getenv func(string) string) (Config, error) {
 	if apiAddress == "" {
 		apiAddress = ":8080"
 	}
+	trustProxy := false
+	if v := strings.TrimSpace(getenv("DAYBOOK_TRUST_PROXY")); v != "" {
+		trustProxy, err = strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, errors.New("DAYBOOK_TRUST_PROXY must be true or false")
+		}
+	}
+	var signupAllowlist []string
+	// Not trimmed first, so a whitespace-only value is an error rather than "unset".
+	if raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST"); raw != "" {
+		for _, part := range strings.Split(raw, ",") {
+			v := strings.ToLower(strings.TrimSpace(part))
+			address, err := mail.ParseAddress(v)
+			if v == "" || len(v) > 254 || strings.ContainsAny(v, "\r\n") || err != nil || address.Address != v {
+				return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses")
+			}
+			signupAllowlist = append(signupAllowlist, v)
+		}
+	}
 	return Config{
 		Address:           apiAddress,
 		DatabaseURL:       databaseURL,
@@ -101,6 +122,8 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPUsername:      smtpUsername,
 		SMTPPassword:      smtpPassword,
 		SMTPRequireTLS:    !strings.EqualFold(smtpHost, "mailpit"),
+		TrustProxy:        trustProxy,
+		SignupAllowlist:   signupAllowlist,
 		VAPIDPublicKey:    vapidPublic,
 		VAPIDSubject:      vapidSubject,
 		VAPIDKey:          vapidKey,

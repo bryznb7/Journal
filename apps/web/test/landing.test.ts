@@ -79,6 +79,8 @@ const authFiles = [
   ["app/forgot-password/page.tsx", "Reset password – Daybook"],
   ["app/reset-password/page.tsx", "Choose a new password – Daybook"],
   ["app/verify-email/page.tsx", "Confirm your email – Daybook"],
+  ["app/privacy/page.tsx", "Privacy Policy – ${PRODUCT_NAME}"],
+  ["app/terms/page.tsx", "Terms of Service – ${PRODUCT_NAME}"],
 ];
 
 test("auth pages never read the cookie and each sets its title", () => {
@@ -99,7 +101,7 @@ test("phones hide the mockup month labels", () => {
   assert.match(css, /@media \(max-width: 480px\)\s*\{[^@]*\.landing-mock \.heat-months\s*\{\s*display:\s*none/);
 });
 
-const COPY = [
+const PAGE_COPY = [
   "Daybook", "Sign in", "Create account", "A private daily journal.", "©",
   "Light", "Dark", "Auto",
   "Write a better tomorrow.",
@@ -114,6 +116,44 @@ const COPY = [
   "Your data stays yours.", "Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.", "Delete your account with your current password, and everything you wrote goes with it.",
   "Start your Daybook.", "We’ll email you a link to confirm your address.",
   "Your journal, thoughts, and plans are here when you are.",
+  "Page not found.", "Page not found – Daybook", "Nothing here", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
+];
+
+// Legal pages: every sentence is a piece of JSX text, kept on one line in the source.
+const LEGAL_COPY = [
+  "Privacy", "Terms", "Privacy Policy", "Terms of Service", "Last updated 7 November 2026", "Contact",
+  "Questions or requests about your data or these terms go to", "Contact details have not been set up for this installation yet.",
+  "This service is run by an individual, not a company. This page explains what", "stores about you and who else can see it.",
+  "What we collect", "Your email address and display name.", "Your password, stored only as an Argon2 hash.",
+  "Your journal entries, thoughts, the thought types you create and your wishlist items.",
+  "Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.",
+  "Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.",
+  "For reminders, a push address for each device you turn them on for.", "Sign-in sessions, stored only as a hash and lasting 30 days.",
+  "A new email address you asked for, kept until you confirm it or the link expires.",
+  "Why we collect it", "We use it to run your account and show your own writing back to you. Nothing is sold or used for advertising.",
+  "Where it is stored", "Your data is kept in a PostgreSQL database run by the operator of this service, the individual who runs it.",
+  "It is not end-to-end encrypted, so the operator, with access to the server, could technically read your entries.",
+  "Operator backups may keep deleted data until they are replaced.",
+  "Cookies and local storage", "sets one cookie, a session cookie that keeps you signed in. It is HttpOnly, so page scripts cannot read it, and it is Secure when the site is served over HTTPS.",
+  "Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage.",
+  "There are no analytics, advertising or tracking scripts, and no third-party fonts or embeds.",
+  "Who else sees it", "The operator’s email provider delivers verification, reset and email-change messages, so it handles your address and those messages.",
+  "Your browser’s push service, run by Google, Mozilla, Apple or Microsoft depending on your browser, learns that a reminder was sent to a device identifier on a given day. It never receives what you wrote.",
+  "To slow password guessing, the server keeps your IP address and the email typed into sign-in and recovery forms in memory for up to 15 minutes. They are not saved.",
+  "Your choices", "Export a JSON backup or Markdown. Exports do not include version history.", "Delete the version history of a journal day.", "Restore a backup.", "Change your name, email or password.", "Turn off reminders.",
+  "Delete your account with your current password, which deletes your data.",
+  "Security", "Passwords and sign-in tokens are stored only as hashes. Email links work once and expire. Traffic is encrypted with HTTPS when the operator sets it up.",
+  "Children", "This service is not intended for children. If a child has made an account, use the contact below and it will be removed.",
+  "Changes to this policy", "When this policy changes, the date above changes. Significant changes are shown here.",
+  "Using the service", "is a free personal journal run by an individual. By using it you agree to these terms.",
+  "How your data is handled is explained in the",
+  "Your account", "Give an accurate email address and keep your password safe. You are responsible for what happens on your account.",
+  "Your content", "You own what you write. The operator only stores and processes it to run the service.",
+  "Acceptable use", "Do not use the service for illegal content.", "Do not attack or overload the service.", "Do not try to access anyone else’s account.",
+  "Availability and changes", "The service may change or stop. Export your data regularly so you always have your own copy.",
+  "No warranty", "The service is provided as is. As far as the law allows, the operator’s liability for any loss from using it is limited.",
+  "Ending your account", "You can delete your account at any time. The operator may close accounts that break these terms.",
+  "Changes to these terms", "When these terms change, the date above changes.",
 ];
 
 // Each {…} expression is replaced by a line break so text on either side stays a separate piece.
@@ -129,6 +169,9 @@ function jsxText(src: string) {
 test("public copy comes only from the Copy claims table", () => {
   const files = ["landing-page", "public-shell", "mockups", "theme-toggle"].map((f) => readFileSync(new URL(`../features/landing/${f}.tsx`, import.meta.url), "utf8"));
   files.push(readFileSync(new URL("../features/account/auth-page.tsx", import.meta.url), "utf8"));
+  files.push(readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8"));
+  for (const f of ["features/legal/legal-page.tsx", "app/privacy/page.tsx", "app/terms/page.tsx"]) files.push(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
+  const COPY = [...PAGE_COPY, ...LEGAL_COPY];
   const all = files.join("\n");
   for (const src of files) {
     assert.ok(!src.includes("&apos;") && !src.includes("&rsquo;"));
@@ -138,6 +181,24 @@ test("public copy comes only from the Copy claims table", () => {
     }
   }
   for (const c of COPY) assert.ok(all.includes(c), `missing: ${c}`);
+});
+
+test("not-found uses the public shell and the cookie hint", () => {
+  const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  assert.ok(!src.includes("use client") && !src.includes("redirect("));
+  for (const s of ["import { AuthPage }", '.has("daybook_session")', 'href="/dashboard"', 'href="/"', "<title>Page not found – Daybook</title>"]) assert.ok(src.includes(s), s);
+});
+
+test("sign-up success replaces the form", () => {
+  const src = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
+  for (const s of ['setPassword("")', "setSentTo(", 'role="status" className="auth-notice"', "It lasts 24 hours."]) assert.ok(src.includes(s), s);
+});
+
+test("verify-email offers resend only for invalid links", () => {
+  const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
+  const start = all.indexOf("export function VerifyEmailForm");
+  const src = all.slice(start, all.indexOf("export function", start + 1));
+  for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'purpose !== "email"', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
 });
 
 test("landing page links to sign-in once and to sign-up twice: the hero and the card beside the data strip", () => {

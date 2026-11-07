@@ -17,6 +17,13 @@ type DailyEntry struct {
 	Content   string  `json:"content"`
 	CreatedAt *string `json:"createdAt"`
 	UpdatedAt *string `json:"updatedAt"`
+	// OtherDevice is set only on a save response when another writer replaced the base.
+	OtherDevice bool `json:"otherDevice,omitempty"`
+}
+
+type JournalVersion struct {
+	Content string `json:"content"`
+	SavedAt string `json:"savedAt"`
 }
 
 type Streak struct {
@@ -50,6 +57,25 @@ func Content(object map[string]json.RawMessage) (string, error) {
 		return "", ErrInvalidEntry
 	}
 	return content, nil
+}
+
+// SaveOptions reads the optional "base" (string) and "snapshot" (bool) keys; missing or null means absent.
+func SaveOptions(object map[string]json.RawMessage) (*string, bool, error) {
+	var base *string
+	var snapshot bool
+	if raw := bytes.TrimSpace(object["base"]); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+		var value string
+		if json.Unmarshal(raw, &value) != nil {
+			return nil, false, ErrInvalidEntry
+		}
+		base = &value
+	}
+	if raw := bytes.TrimSpace(object["snapshot"]); len(raw) > 0 && !bytes.Equal(raw, []byte("null")) {
+		if json.Unmarshal(raw, &snapshot) != nil {
+			return nil, false, ErrInvalidEntry
+		}
+	}
+	return base, snapshot, nil
 }
 
 func CalculateStreak(dates []string, today string) Streak {

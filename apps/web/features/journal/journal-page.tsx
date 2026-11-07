@@ -16,11 +16,35 @@ import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
-import type { JournalEntry, Thought, ThoughtType } from "../../lib/types";
+import type { JournalEntry, JournalVersion, Thought, ThoughtType } from "../../lib/types";
 import { useAutosave } from "./use-autosave";
+import { VersionHistoryDialog } from "./version-history-dialog";
 
 export function journalContentAfterGet(loadedDate: string, date: string, content: string, entry: string, draft: string | null): string {
   return loadedDate === date ? content : draft ?? entry;
+}
+
+// The flag is read before the request and cleared only after a save that carried it, so a request set mid-save still reaches the next one.
+export async function putJournalEntry(
+  put: (body: { content: string; base: string; snapshot: boolean }) => Promise<JournalEntry>,
+  value: string,
+  base: { current: string },
+  forceSnapshot: { current: boolean },
+  // False once the user has moved to another day, whose own load owns base.
+  isCurrent: () => boolean = () => true
+): Promise<JournalEntry> {
+  const snap = forceSnapshot.current;
+  const saved = await put({ content: value, base: base.current, snapshot: snap });
+  if (isCurrent()) base.current = saved.updatedAt ?? "";
+  if (snap) forceSnapshot.current = false;
+  return saved;
+}
+
+export const countWords = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
+
+export function resumeJournalDraft(forceSnapshot: { current: boolean }, saver: { flush(): Promise<void> }) {
+  forceSnapshot.current = true;
+  return saver.flush();
 }
 
 export async function applyJournalOnboardingStatus(
@@ -53,7 +77,13 @@ export function JournalPage({ date }: { date: string }) {
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const base = useRef("");
+  const dateRef = useRef(date);
+  const forceSnapshot = useRef(false);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyButton = useRef<HTMLButtonElement>(null);
+  // text: null while the replaced text loads, false when that fetch failed.
+  const [otherDevice, setOtherDevice] = useState<{ date: string; text: string | null | false } | null>(null);
   const [offset, setOffset] = useState(0);
   const [dayThoughts, setDayThoughts] = useState<{ date: string; thoughts: Thought[]; types: ThoughtType[] } | null>(null);
   const [thoughtsError, setThoughtsError] = useState("");
@@ -81,10 +111,14 @@ export function JournalPage({ date }: { date: string }) {
   const saver = useAutosave(
     draftKey,
     async (value) => {
-      const saved = await api<JournalEntry>(`/api/journal/${date}`, {
-        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ content: value })
-      });
-      base.current = saved.updatedAt ?? "";
+      const saved = await putJournalEntry((body) => api<JournalEntry>(`/api/journal/${date}`, {
+        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+      }), value, base, forceSnapshot, () => dateRef.current === date);
+      if (saved.otherDevice) {
+        setOtherDevice({ date, text: null });
+        const keep = (text: string | false) => setOtherDevice((current) => current?.date === date ? { date, text } : current);
+        api<JournalVersion[]>(`/api/journal/versions/${date}`).then((list) => keep(list[0]?.content ?? false), () => keep(false));
+      }
       if (value.trim()) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
       if (date === localDateString()) setTodayWritten(value.trim() !== "");
       setMarkerRevision((revision) => revision + 1);
@@ -98,12 +132,15 @@ export function JournalPage({ date }: { date: string }) {
   );
 
   useEffect(() => {
+    forceSnapshot.current = false;
+    dateRef.current = date;
     if (!saver) return;
     const controller = new AbortController();
     setError("");
     setLoadedDate("");
     setSaveStatus("");
     setConflict(null);
+    setOtherDevice(null);
     api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
       if (controller.signal.aborted) return;
       base.current = entry.updatedAt ?? "";
@@ -112,7 +149,7 @@ export function JournalPage({ date }: { date: string }) {
       const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt) === "resume";
       setContent((current) => journalContentAfterGet(loadedDate, date, current, entry.content, resume ? draft : null));
       setLoadedDate(date);
-      if (resume) void saver.flush();
+      if (resume) void resumeJournalDraft(forceSnapshot, saver);
       else if (draft !== null) setConflict(draft);
     }).catch((cause: Error) => {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
@@ -198,7 +235,17 @@ export function JournalPage({ date }: { date: string }) {
   const yesterday = today ? localDateString(new Date(new Date(`${today}T12:00:00`).getTime() - 864e5)) : "";
   const subtitle = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" });
   const recentDates = [...marked].sort().reverse().slice(0, 4);
-  const wordCount = ready && content.trim() ? content.trim().split(/\s+/).length : 0;
+  const wordCount = ready ? countWords(content) : 0;
+  const canRestore = saveStatus === "" || saveStatus === "Saved securely";
+  // Restore and "Load the other text" go through the normal autosaver; the snapshot keeps the replaced text as a version.
+  const restoreText = async (text: string) => {
+    if (!saver) return;
+    forceSnapshot.current = true;
+    setContent(text);
+    saver.input(text);
+    await saver.flush();
+  };
+  const closeHistory = () => { setHistoryOpen(false); historyButton.current?.focus(); };
 
   return <div className="journal-column">
     <div className="page-bar s-journal">
@@ -235,6 +282,7 @@ export function JournalPage({ date }: { date: string }) {
         </span>
         <button type="button" className="icon-btn" aria-label="Next day" disabled={!today || date >= today} onClick={() => goToDay(1)}>{icons.right}</button>
         {today && date !== today && <button type="button" className="ghost" onClick={() => router.push(`/journal/${today}`)}>Back to today</button>}
+        <button ref={historyButton} type="button" className="ghost" aria-haspopup="dialog" disabled={!ready} onClick={() => setHistoryOpen(true)}>Version history</button>
       </div>
     </div>
     <article className="paper s-journal">
@@ -256,6 +304,7 @@ export function JournalPage({ date }: { date: string }) {
           // Recording the current base keeps a later kill from showing the same conflict again.
           localStorage.setItem(`${draftKey}:base`, base.current);
           setConflict(null);
+          forceSnapshot.current = true;
           void saver?.flush();
         }} />}
       <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
@@ -266,8 +315,24 @@ export function JournalPage({ date }: { date: string }) {
         <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Daybook. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : ""}</span>
         {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
       </footer>
+      {otherDevice?.date === date && <div role="status" className="note other-device-note">
+        <p>This day was also edited on another device or tab. The text it replaced is in Version history.</p>
+        {otherDevice.text !== false && <button type="button" className="primary" disabled={otherDevice.text === null || !canRestore} onClick={async () => {
+          if (typeof otherDevice.text !== "string") return;
+          await restoreText(otherDevice.text);
+          setOtherDevice(null);
+          requestAnimationFrame(() => editor.current?.focus());
+        }}>Load the other text</button>}
+        <button type="button" onClick={() => setHistoryOpen(true)}>View</button>
+        <button type="button" onClick={() => setOtherDevice(null)}>Dismiss</button>
+      </div>}
       {ready && parseTags(content).length > 0 && <p className="tags-in"><span>Tags in this entry</span><TagList text={content} /></p>}
     </article>
+    {historyOpen && <VersionHistoryDialog api={api} date={date} canRestore={canRestore} onClose={closeHistory} onRestore={async (text) => {
+      await restoreText(text);
+      setHistoryOpen(false);
+      requestAnimationFrame(() => editor.current?.focus());
+    }} />}
     {thoughtsError && <div role="alert" className="journal-load-error"><p>{thoughtsError}</p><button type="button" onClick={() => setThoughtsAttempt((value) => value + 1)}>Retry thoughts</button></div>}
     {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="card s-thoughts" aria-labelledby="day-thoughts-heading">
       <h2 id="day-thoughts-heading">Thoughts from this day</h2>

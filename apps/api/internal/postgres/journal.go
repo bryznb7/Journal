@@ -3,12 +3,19 @@ package postgres
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
+	"unicode"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+)
+
+const (
+	maxJournalVersions     = 20
+	journalVersionInterval = 10 * time.Minute
 )
 
 func (s *Store) GetDailyEntry(ctx context.Context, userID int64, value string) (daily.DailyEntry, error) {
@@ -26,7 +33,9 @@ func (s *Store) GetDailyEntry(ctx context.Context, userID int64, value string) (
 	return journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt), nil
 }
 
-func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content string, now time.Time) (daily.DailyEntry, error) {
+// SaveDailyEntry saves the day and, under the version rules, copies the text it replaces.
+// base is the updatedAt the client last saw; snapshot forces a copy.
+func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content string, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
 	date, err := daily.Date(value)
 	if err != nil {
 		return daily.DailyEntry{}, err
@@ -34,14 +43,117 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	if now.IsZero() {
 		return daily.DailyEntry{}, daily.ErrInvalidEntry
 	}
-	row, err := gen.New(s.db).SaveDailyEntry(ctx, gen.SaveDailyEntryParams{
-		UserID: userID, Date: pgtype.Date{Time: date, Valid: true}, Content: content,
-		CreatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+	starter, ok := s.db.(transactionStarter)
+	if !ok {
+		return daily.DailyEntry{}, errTransactionsUnavailable
+	}
+	tx, err := starter.Begin(ctx)
+	if err != nil {
+		return daily.DailyEntry{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := gen.New(tx)
+	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
+		return daily.DailyEntry{}, err
+	}
+	day := pgtype.Date{Time: date, Valid: true}
+	old, err := queries.GetDailyEntry(ctx, gen.GetDailyEntryParams{UserID: userID, Date: day})
+	exists := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return daily.DailyEntry{}, err
+	}
+	now = now.UTC()
+	if exists && old.UpdatedAt.Time.After(now) {
+		now = old.UpdatedAt.Time // never move updated_at backwards
+	}
+	copied, other := false, false
+	if exists && trimEntry(old.Content) != "" && old.Content != content {
+		other = base != nil && *base != *timestampString(old.UpdatedAt)
+		kept := trimEntry(content)
+		due := other || snapshot || kept == "" || len(kept) < len(trimEntry(old.Content))/2
+		if !due {
+			ref, err := queries.LatestJournalVersionCreatedAt(ctx, gen.LatestJournalVersionCreatedAtParams{UserID: userID, Date: day})
+			if errors.Is(err, pgx.ErrNoRows) {
+				ref, err = old.CreatedAt, nil
+			}
+			if err != nil {
+				return daily.DailyEntry{}, err
+			}
+			due = now.Sub(ref.Time) >= journalVersionInterval
+		}
+		if due {
+			if err := queries.InsertJournalVersion(ctx, gen.InsertJournalVersionParams{
+				UserID: userID, Date: day, Content: old.Content, SavedAt: old.UpdatedAt,
+				CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			}); err != nil {
+				return daily.DailyEntry{}, err
+			}
+			if err := queries.PruneJournalVersions(ctx, gen.PruneJournalVersionsParams{UserID: userID, Date: day, Limit: maxJournalVersions}); err != nil {
+				return daily.DailyEntry{}, err
+			}
+			copied = true
+		}
+	}
+	row, err := queries.SaveDailyEntry(ctx, gen.SaveDailyEntryParams{
+		UserID: userID, Date: day, Content: content,
+		CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 	})
 	if err != nil {
 		return daily.DailyEntry{}, err
 	}
-	return journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt), nil
+	if err := tx.Commit(ctx); err != nil {
+		return daily.DailyEntry{}, err
+	}
+	entry := journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt)
+	entry.OtherDevice = copied && other
+	return entry, nil
+}
+
+// ListJournalVersions returns the day's earlier versions, newest first; never nil, so it encodes as [].
+func (s *Store) ListJournalVersions(ctx context.Context, userID int64, value string) ([]daily.JournalVersion, error) {
+	date, err := daily.Date(value)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := gen.New(s.db).ListJournalVersions(ctx, gen.ListJournalVersionsParams{UserID: userID, Date: pgtype.Date{Time: date, Valid: true}, Limit: maxJournalVersions})
+	if err != nil {
+		return nil, err
+	}
+	values := make([]daily.JournalVersion, len(rows))
+	for index, row := range rows {
+		values[index] = daily.JournalVersion{Content: row.Content, SavedAt: *timestampString(row.SavedAt)}
+	}
+	return values, nil
+}
+
+// DeleteJournalVersions erases one day's history under the user lock, so it cannot interleave with a save or restore.
+func (s *Store) DeleteJournalVersions(ctx context.Context, userID int64, value string) error {
+	date, err := daily.Date(value)
+	if err != nil {
+		return err
+	}
+	starter, ok := s.db.(transactionStarter)
+	if !ok {
+		return errTransactionsUnavailable
+	}
+	tx, err := starter.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := gen.New(tx)
+	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
+		return err
+	}
+	if err := queries.DeleteJournalVersions(ctx, gen.DeleteJournalVersionsParams{UserID: userID, Date: pgtype.Date{Time: date, Valid: true}}); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// trimEntry matches the SQL btrim set: Unicode spaces plus the byte order mark, which unicode.IsSpace omits.
+func trimEntry(content string) string {
+	return strings.TrimFunc(content, func(r rune) bool { return unicode.IsSpace(r) || r == 0xFEFF })
 }
 
 func (s *Store) HasJournalEntries(ctx context.Context, userID int64) (bool, error) {

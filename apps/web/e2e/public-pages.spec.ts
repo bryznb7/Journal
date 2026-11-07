@@ -9,8 +9,11 @@ const AUTH_PAGES = [
   ["/sign-up", "Start your Daybook."],
   ["/forgot-password", "Find your way back."],
   ["/reset-password", "Start again securely."],
-  ["/verify-email", "Confirm your email."]
+  ["/verify-email", "Confirm your email."],
+  ["/privacy", "Privacy Policy"],
+  ["/terms", "Terms of Service"]
 ] as const;
+const LEGAL_UPDATED = "Last updated 7 November 2026";
 
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
   const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
@@ -34,6 +37,52 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   expect(hinted.body).toContain("Opening Daybook");
   expect(hinted.body).not.toContain(HERO);
   expect(hinted.cacheControl).toContain("no-store");
+});
+
+test("unknown and invalid routes return the branded 404", async ({ baseURL }) => {
+  const get = async (path: string, extraHTTPHeaders?: Record<string, string>) => {
+    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
+    try {
+      const response = await api.get(path, { maxRedirects: 0 });
+      return { status: response.status(), body: await response.text() };
+    } finally {
+      await api.dispose();
+    }
+  };
+  const anonymous = await get("/no-such-page");
+  expect(anonymous.status).toBe(404);
+  expect(anonymous.body).toContain("Page not found.");
+  expect(anonymous.body).toContain('href="/"');
+  expect(anonymous.body).not.toContain('href="/dashboard"');
+
+  const hinted = await get("/no-such-page", { cookie: "daybook_session=x" });
+  expect(hinted.status).toBe(404);
+  expect(hinted.body).toContain('href="/dashboard"');
+
+  // notFound() inside the signed-in shell streams, so the status is 200; the branded page still renders.
+  const year = await get("/year/abcd");
+  expect(year.body).toContain("Page not found.");
+});
+
+test("expired verification link offers a new one", async ({ page }) => {
+  const bodies: unknown[] = [];
+  await page.route("**/api/auth/resend-verification", async (route) => {
+    bodies.push(route.request().postDataJSON());
+    await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
+  });
+  await page.goto("/verify-email#token=not-a-real-token");
+  await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
+  await page.getByLabel("Email").fill("synthetic@example.test");
+  await page.getByRole("button", { name: "Send a new link" }).click();
+  await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
+  expect(bodies).toEqual([{ email: "synthetic@example.test" }]);
+
+  await page.goto("about:blank"); // a hash-only goto would not reload, and the first run's message would stay
+  await page.goto("/verify-email#token=x&purpose=email");
+  await expect(page.getByRole("heading", { level: 1, name: "Confirm your email." })).toBeVisible();
+  // Wait for the failed verify to settle, or the absence check below passes before canResend could ever be set.
+  await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send a new link" })).toHaveCount(0);
 });
 
 test("the manifest and its icons are served without a session", async ({ request }) => {
@@ -130,13 +179,46 @@ test("stale cookie never redirects an auth page", async ({ context, page, baseUR
   }
 });
 
+test("legal pages render and show the contact or its fallback", async ({ baseURL }) => {
+  // The runner's env says nothing about the server's, so the mailto branch is opt-in: set this to the address the server under test was given.
+  const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
+  for (const [route, h1] of [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service"]] as const) {
+    const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+    try {
+      const response = await api.get(route, { maxRedirects: 0 });
+      const body = await response.text();
+      expect(response.status(), route).toBe(200);
+      expect(body, route).toContain(h1);
+      expect(body, route).toContain(LEGAL_UPDATED);
+      if (email) expect(body, route).toContain(`href="mailto:${email}"`);
+      else {
+        expect(body, route).toContain("Contact details have not been set up for this installation yet.");
+        expect(body, route).not.toContain('href="mailto:');
+      }
+    } finally {
+      await api.dispose();
+    }
+  }
+});
+
+test("sign-up notes the terms without a checkbox", async ({ page }) => {
+  await page.goto("/sign-up");
+  const form = page.locator("form");
+  await expect(form).toContainText("By creating an account you agree to the Terms and the Privacy Policy.");
+  await expect(form.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", "/terms");
+  await expect(form.getByRole("link", { name: "Privacy Policy", exact: true })).toHaveAttribute("href", "/privacy");
+  await expect(page.locator("form input[type=checkbox]")).toHaveCount(0);
+});
+
 const PAGES = [
   ["/", "Daybook", HERO],
   ["/sign-in", "Sign in – Daybook", HERO],
   ["/sign-up", "Create account – Daybook", "Start your Daybook."],
   ["/forgot-password", "Reset password – Daybook", "Find your way back."],
   ["/reset-password", "Choose a new password – Daybook", "Start again securely."],
-  ["/verify-email", "Confirm your email – Daybook", "Confirm your email."]
+  ["/verify-email", "Confirm your email – Daybook", "Confirm your email."],
+  ["/privacy", "Privacy Policy – Daybook", "Privacy Policy"],
+  ["/terms", "Terms of Service – Daybook", "Terms of Service"]
 ] as const;
 type Mode = "light" | "dark";
 const DESKTOP = { width: 1280, height: 900 };
@@ -193,6 +275,7 @@ async function inspectShell(page: Page) {
       toggle: !!q("header [role=radiogroup][aria-label=Appearance]"),
       footerText: (q("footer") as HTMLElement).innerText,
       footerInteractive: all("footer a, footer button, footer [role=radio]").length,
+      footerLinks: all("footer a").map((a) => a.getAttribute("href")),
       small,
       hiddenFocusable: all("[aria-hidden='true'] :is(a,button,input,select,textarea,[tabindex])").length,
       radioCount: radios.length,
@@ -230,7 +313,8 @@ for (const viewport of [DESKTOP, PHONE]) {
           expect(r.brand && r.toggle, at).toBe(true);
           expect(r.footerText, at).toContain("A private daily journal.");
           expect(r.footerText, at).toContain("©");
-          expect(r.footerInteractive, at).toBe(0);
+          expect(r.footerInteractive, at).toBe(2);
+          expect(r.footerLinks, at).toEqual(["/privacy", "/terms"]);
           expect(r.small, at).toEqual([]);
           expect(r.hiddenFocusable, at).toBe(0);
           expect(r.radioCount, at).toBe(3);

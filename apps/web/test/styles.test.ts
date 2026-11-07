@@ -46,3 +46,10 @@ test("section colours and heat ramp match the spec in light and dark", () => {
   }
   assert.doesNotMatch(css, /plum|#73506d/i);
 });
+
+test("journal footer sticks above the keyboard and the sign-up notice is styled", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.journal-column \.paper-foot\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0/);
+  assert.ok(css.includes(".daybook-auth-form .auth-notice"));
+  assert.ok(readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8").includes('interactiveWidget: "resizes-content"'));
+});

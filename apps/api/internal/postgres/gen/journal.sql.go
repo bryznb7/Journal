@@ -11,6 +11,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteJournalVersions = `-- name: DeleteJournalVersions :exec
+DELETE FROM journal_versions
+WHERE user_id = $1 AND date = $2
+`
+
+type DeleteJournalVersionsParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+}
+
+func (q *Queries) DeleteJournalVersions(ctx context.Context, arg DeleteJournalVersionsParams) error {
+	_, err := q.db.Exec(ctx, deleteJournalVersions, arg.UserID, arg.Date)
+	return err
+}
+
 const getDailyEntry = `-- name: GetDailyEntry :one
 SELECT date, content, created_at, updated_at
 FROM daily_entries
@@ -57,6 +72,50 @@ func (q *Queries) HasJournalEntries(ctx context.Context, userID int64) (bool, er
 	return exists, err
 }
 
+const insertJournalVersion = `-- name: InsertJournalVersion :exec
+INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertJournalVersionParams struct {
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Content   string             `json:"content"`
+	SavedAt   pgtype.Timestamptz `json:"saved_at"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) InsertJournalVersion(ctx context.Context, arg InsertJournalVersionParams) error {
+	_, err := q.db.Exec(ctx, insertJournalVersion,
+		arg.UserID,
+		arg.Date,
+		arg.Content,
+		arg.SavedAt,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const latestJournalVersionCreatedAt = `-- name: LatestJournalVersionCreatedAt :one
+SELECT created_at
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT 1
+`
+
+type LatestJournalVersionCreatedAtParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+}
+
+func (q *Queries) LatestJournalVersionCreatedAt(ctx context.Context, arg LatestJournalVersionCreatedAtParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, latestJournalVersionCreatedAt, arg.UserID, arg.Date)
+	var created_at pgtype.Timestamptz
+	err := row.Scan(&created_at)
+	return created_at, err
+}
+
 const listJournalMonth = `-- name: ListJournalMonth :many
 SELECT date
 FROM daily_entries
@@ -86,6 +145,45 @@ func (q *Queries) ListJournalMonth(ctx context.Context, arg ListJournalMonthPara
 			return nil, err
 		}
 		items = append(items, date)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJournalVersions = `-- name: ListJournalVersions :many
+SELECT content, saved_at
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT $3
+`
+
+type ListJournalVersionsParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	Limit  int32       `json:"limit"`
+}
+
+type ListJournalVersionsRow struct {
+	Content string             `json:"content"`
+	SavedAt pgtype.Timestamptz `json:"saved_at"`
+}
+
+func (q *Queries) ListJournalVersions(ctx context.Context, arg ListJournalVersionsParams) ([]ListJournalVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listJournalVersions, arg.UserID, arg.Date, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJournalVersionsRow
+	for rows.Next() {
+		var i ListJournalVersionsRow
+		if err := rows.Scan(&i.Content, &i.SavedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -125,6 +223,29 @@ func (q *Queries) ListStreakEntries(ctx context.Context, arg ListStreakEntriesPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const pruneJournalVersions = `-- name: PruneJournalVersions :exec
+DELETE FROM journal_versions AS pruned
+WHERE pruned.user_id = $1 AND pruned.date = $2
+  AND pruned.id NOT IN (
+      SELECT kept.id
+      FROM journal_versions kept
+      WHERE kept.user_id = $1 AND kept.date = $2
+      ORDER BY kept.id DESC
+      LIMIT $3
+  )
+`
+
+type PruneJournalVersionsParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	Limit  int32       `json:"limit"`
+}
+
+func (q *Queries) PruneJournalVersions(ctx context.Context, arg PruneJournalVersionsParams) error {
+	_, err := q.db.Exec(ctx, pruneJournalVersions, arg.UserID, arg.Date, arg.Limit)
+	return err
 }
 
 const saveDailyEntry = `-- name: SaveDailyEntry :one

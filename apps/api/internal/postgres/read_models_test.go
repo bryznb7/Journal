@@ -29,7 +29,7 @@ func TestDashboardAggregatesTenantData(t *testing.T) {
 	store := NewStore(tx)
 	userID := newTestUser(t, tx)
 	for date, content := range map[string]string{"2026-09-01": "one two", "2026-09-03": "three", "2026-09-04": "future", "2026-09-05": "\u00a0\u2003\ufeff"} {
-		if _, err := store.SaveDailyEntry(ctx, userID, date, content, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, userID, date, content, nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -95,7 +95,7 @@ func TestGlobalSearchIsLiteralGroupedCappedAndTenantScoped(t *testing.T) {
 		if day == 1 {
 			content = `Matching %_\ entry`
 		}
-		if _, err := store.SaveDailyEntry(ctx, alice, date, content, stamp); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, content, nil, false, stamp); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "Matching thought"}, stamp); err != nil {
@@ -105,7 +105,7 @@ func TestGlobalSearchIsLiteralGroupedCappedAndTenantScoped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.SaveDailyEntry(ctx, bob, "2026-09-12", "Matching private", time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, bob, "2026-09-12", "Matching private", nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	literal := searchFor(t, store, alice, "q="+url.QueryEscape(`%_\`))
@@ -162,14 +162,14 @@ func TestRankedSearchFindsPrefixAndSubstringMatches(t *testing.T) {
 	// Oldest first, so updated_at alone would put the single matches ahead of the ranked ones.
 	for index, content := range []string{"walk walk walk", "a park bench", "Walking to work", "one walk", "skatepark tricks", chinese, "see example.com", "ran 3.5 km"} {
 		stamp := time.Date(2026, 10, index+1, 10, 0, 0, 0, time.UTC)
-		if _, err := store.SaveDailyEntry(ctx, alice, stamp.Format(time.DateOnly), content, stamp); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, stamp.Format(time.DateOnly), content, nil, false, stamp); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := store.CreateThought(ctx, alice, thoughts.Input{Title: stringPointerPG("Walking notes"), Content: "x"}, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, bob, "2026-10-20", "walk with bob", time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, bob, "2026-10-20", "walk with bob", nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.CreateThought(ctx, bob, thoughts.Input{Content: "bob walk"}, time.Now().UTC()); err != nil {
@@ -211,7 +211,7 @@ func TestSearchSectionLimitsAndMoreFlags(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	for day := 1; day <= 12; day++ {
-		if _, err := store.SaveDailyEntry(ctx, alice, fmt.Sprintf("2026-10-%02d", day), "sectioned entry", time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, fmt.Sprintf("2026-10-%02d", day), "sectioned entry", nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -246,7 +246,7 @@ func TestSearchDateFiltersUseTimeZone(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	for date, content := range map[string]string{"2026-10-31": "trip before", "2026-11-03": "trip inside", "2026-11-04": "trip after"} {
-		if _, err := store.SaveDailyEntry(ctx, alice, date, content, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, content, nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -287,7 +287,7 @@ func TestSearchLargeEntrySavesSearchesAndRoundTrips(t *testing.T) {
 		fmt.Fprintf(&builder, "w%06x ", index)
 	}
 	content := builder.String()
-	if _, err := store.SaveDailyEntry(ctx, alice, "2026-11-01", content, time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, alice, "2026-11-01", content, nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	// w000000 is the first token; w02e630 starts at character 1,520,000, past the 200,000 indexed.
@@ -330,7 +330,7 @@ func TestTagSearchMatchesParseTagsFixture(t *testing.T) {
 	bob := newTestUser(t, tx)
 	save := func(userID int64, date, content string) {
 		t.Helper()
-		if _, err := store.SaveDailyEntry(ctx, userID, date, content, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, userID, date, content, nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := store.CreateThought(ctx, userID, thoughts.Input{Content: content}, time.Now().UTC()); err != nil {
@@ -404,13 +404,13 @@ func TestMemoriesPaginateByTenantAndTimeZone(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	bob := newTestUser(t, tx)
-	if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-11", "Alice journal", time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-11", "Alice journal", nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-12", "\t\n\u00a0\u2003\ufeff", time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-12", "\t\n\u00a0\u2003\ufeff", nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, bob, "2026-09-12", "Bob only", time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, bob, "2026-09-12", "Bob only", nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	for index := range 21 {
@@ -465,11 +465,11 @@ func TestOnThisDayMatchesEarlierYearsByTenant(t *testing.T) {
 	alice := newTestUser(t, tx)
 	bob := newTestUser(t, tx)
 	for date, content := range map[string]string{"2026-11-04": "Today", "2025-11-05": "Next day", "2025-11-04": "Last year", "2024-11-04": "Two years", "2023-11-04": "\t" + string(rune(0xa0)) + string(rune(0xfeff)) + " "} {
-		if _, err := store.SaveDailyEntry(ctx, alice, date, content, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, content, nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.SaveDailyEntry(ctx, bob, "2025-11-04", "Bob only", time.Now().UTC()); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, bob, "2025-11-04", "Bob only", nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.CreateThought(ctx, bob, thoughts.Input{Content: "Bob thought"}, time.Date(2025, 11, 4, 12, 0, 0, 0, time.UTC)); err != nil {
@@ -497,7 +497,7 @@ func TestOnThisDayFeb29Rule(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	for _, date := range []string{"2024-02-29", "2026-02-28", "2027-02-28"} {
-		if _, err := store.SaveDailyEntry(ctx, alice, date, "Entry "+date, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, "Entry "+date, nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -547,7 +547,7 @@ func TestOnThisDayCapsAtTwentyNewest(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	for year := 2001; year <= 2025; year++ {
-		if _, err := store.SaveDailyEntry(ctx, alice, fmt.Sprintf("%d-11-04", year), "Entry", time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, fmt.Sprintf("%d-11-04", year), "Entry", nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -588,7 +588,7 @@ func TestYearReviewIsTenantScoped(t *testing.T) {
 		{alice, "2024-12-31", "last year"}, {alice, "2025-01-01", "one two"}, {alice, "2025-01-02", "three"}, {alice, "2025-01-04", "four five six seven"}, {alice, "2025-01-05", " "}, {alice, "2026-01-01", "next year"},
 		{bob, "2025-01-01", "bob writes many many words here"}, {bob, "2025-06-01", "bob again"},
 	} {
-		if _, err := store.SaveDailyEntry(ctx, entry.user, entry.date, entry.content, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, entry.user, entry.date, entry.content, nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}

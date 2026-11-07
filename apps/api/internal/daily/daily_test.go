@@ -2,7 +2,9 @@ package daily
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,6 +49,58 @@ func TestContentRequiresAStringAndIgnoresExtraKeys(t *testing.T) {
 		if _, err := Content(object); err == nil {
 			t.Fatalf("Content(%s) succeeded", object["content"])
 		}
+	}
+}
+
+func TestSaveOptions(t *testing.T) {
+	str := func(s string) *string { return &s }
+	raw := func(pairs ...string) map[string]json.RawMessage {
+		object := map[string]json.RawMessage{}
+		for i := 0; i < len(pairs); i += 2 {
+			object[pairs[i]] = json.RawMessage(pairs[i+1])
+		}
+		return object
+	}
+	tests := []struct {
+		name        string
+		object      map[string]json.RawMessage
+		base        *string
+		snapshot    bool
+		wantInvalid bool
+	}{
+		{name: "empty", object: raw()},
+		{name: "nulls", object: raw("base", "null", "snapshot", "null")},
+		{name: "empty base and snapshot", object: raw("base", `""`, "snapshot", "true"), base: str(""), snapshot: true},
+		{name: "timestamp base", object: raw("base", `"2026-11-07T09:15:02.123Z"`), base: str("2026-11-07T09:15:02.123Z")},
+		{name: "numeric base", object: raw("base", "5"), wantInvalid: true},
+		{name: "boolean base", object: raw("base", "true"), wantInvalid: true},
+		{name: "string snapshot", object: raw("snapshot", `"yes"`), wantInvalid: true},
+		{name: "numeric snapshot", object: raw("snapshot", "1"), wantInvalid: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			base, snapshot, err := SaveOptions(test.object)
+			if test.wantInvalid {
+				if !errors.Is(err, ErrInvalidEntry) {
+					t.Fatalf("SaveOptions err = %v, want ErrInvalidEntry", err)
+				}
+				return
+			}
+			if err != nil || snapshot != test.snapshot || !reflect.DeepEqual(base, test.base) {
+				t.Fatalf("SaveOptions = %v, %v, %v", base, snapshot, err)
+			}
+		})
+	}
+}
+
+func TestDailyEntryOmitsOtherDevice(t *testing.T) {
+	plain, err := json.Marshal(DailyEntry{Date: "2026-09-02"})
+	if err != nil || strings.Contains(string(plain), "otherDevice") {
+		t.Fatalf("plain entry = %s, %v", plain, err)
+	}
+	flagged, err := json.Marshal(DailyEntry{Date: "2026-09-02", OtherDevice: true})
+	if err != nil || !strings.HasSuffix(string(flagged), `,"otherDevice":true}`) {
+		t.Fatalf("flagged entry = %s, %v", flagged, err)
 	}
 }
 

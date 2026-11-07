@@ -6,8 +6,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -107,6 +107,14 @@ func duplicate(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
+// tokenLifetime is how long an emailed link stays valid.
+func tokenLifetime(purpose string) time.Duration {
+	if purpose == "reset" {
+		return time.Hour
+	}
+	return 24 * time.Hour
+}
+
 func (s *Service) sendLink(to, purpose, raw string) error {
 	path, subject, body := "/verify-email", "Verify your Daybook email", "Open this link to verify your Daybook email:\n"
 	if purpose == "reset" {
@@ -119,7 +127,11 @@ func (s *Service) sendLink(to, purpose, raw string) error {
 	if purpose == "email" {
 		link += "&purpose=email"
 	}
-	return s.mail.Send(to, subject, body+link+"\n\nThis link expires soon. If you did not request it, you can ignore this message.")
+	life := "1 hour"
+	if h := int(tokenLifetime(purpose).Hours()); h != 1 {
+		life = fmt.Sprintf("%d hours", h)
+	}
+	return s.mail.Send(to, subject, body+link+"\n\nThis link expires in "+life+". If you did not request it, you can ignore this message.")
 }
 
 func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pendingEmail string) (string, error) {
@@ -127,10 +139,7 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 	if err != nil {
 		return "", err
 	}
-	expiry := s.now().Add(24 * time.Hour)
-	if purpose == "reset" {
-		expiry = s.now().Add(time.Hour)
-	}
+	expiry := s.now().Add(tokenLifetime(purpose))
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return "", err
@@ -158,11 +167,17 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email, name, and password of at least 12 characters.")
 		return
 	}
-	remoteIP, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		remoteIP = r.RemoteAddr
+	if s.allowlist != nil {
+		if _, ok := s.allowlist[email]; !ok {
+			if s.limited("signup-closed:"+s.clientIP(r), signupClosedIPMax) {
+				writeAuthError(w, 429, "rate_limited", "Try again later.")
+				return
+			}
+			writeAuthError(w, 403, "signup_closed", "Daybook is invite-only right now. Ask the person who runs it to add your email, then try again.")
+			return
+		}
 	}
-	if s.limited("register:" + remoteIP) {
+	if s.limited("register:"+s.clientIP(r), registerIPMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
@@ -219,6 +234,10 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Invalid verification link.")
 		return
 	}
+	if s.limited("token:"+s.clientIP(r), tokenIPMax) {
+		writeAuthError(w, 429, "rate_limited", "Try again later.")
+		return
+	}
 	if err := s.consumeToken(r.Context(), input.Token, input.Purpose, ""); err != nil {
 		s.tokenError(w, r, err)
 		return
@@ -236,7 +255,7 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email.")
 		return
 	}
-	if !s.limited("verify:" + email) {
+	if !s.limited("mail:"+s.clientIP(r), mailIPMax) && !s.limited("verify:"+email, mailEmailMax) {
 		var id int64
 		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NULL`, email).Scan(&id); err == nil {
 			if raw, err := s.issueToken(r.Context(), id, "verify", ""); err == nil {
@@ -259,8 +278,8 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
 		return
 	}
-	key := "login:" + email
-	if s.limited(key) {
+	ip := s.clientIP(r)
+	if s.signInLimited(email, ip) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
@@ -285,7 +304,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 403, "email_unverified", "Verify your email before signing in.")
 		return
 	}
-	s.clearLimit(key)
+	s.clearLimit("login:" + email + "|" + ip)
 	raw, digest, err := randomToken()
 	if err != nil {
 		s.internalError(w, r, "new session", err)
@@ -310,7 +329,7 @@ func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email.")
 		return
 	}
-	if !s.limited("reset:" + email) {
+	if !s.limited("mail:"+s.clientIP(r), mailIPMax) && !s.limited("reset:"+email, mailEmailMax) {
 		var id int64
 		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NOT NULL`, email).Scan(&id); err == nil {
 			if raw, err := s.issueToken(r.Context(), id, "reset", ""); err == nil {
@@ -330,6 +349,10 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if !validPassword(input.Password) {
 		writeAuthError(w, 400, "invalid_input", "Password must be at least 12 characters.")
+		return
+	}
+	if s.limited("token:"+s.clientIP(r), tokenIPMax) {
+		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
 	hash, err := hashPassword(input.Password)

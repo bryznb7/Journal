@@ -293,10 +293,10 @@ func TestClaimDueRemindersSkipsWrittenDaysAndRepeats(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := time.Date(2026, 11, 5, 1, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, b, "2026-11-05", "  \n　", stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, b, "2026-11-05", "  \n　", nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, c, "2026-11-05", "Hi", stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, c, "2026-11-05", "Hi", nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	first := time.Date(2026, 11, 5, 12, 5, 0, 0, time.UTC)

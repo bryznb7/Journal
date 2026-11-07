@@ -103,7 +103,197 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 3 -Re
 Register-ScheduledTask -TaskName 'Daybook Daily Backup' -Action $action -Trigger $trigger -Principal $principal -Settings $settings
 ```
 
-Each run records its result in `data/backups/backup.log`. To verify a copy, set `$backup` in the restore-check commands above to the file in the second location. Copies are not deleted automatically.
+Each run records its result in `data/backups/backup.log`. To verify a copy, set `$backup` in the restore-check commands above to the file in the second location. Copies are not deleted automatically. On a Linux server, use `scripts/backup-postgres.sh` and the Production server section below instead.
+
+## Production server
+
+This runbook moves Daybook to one small Linux VPS on a real HTTPS domain, with invite-only sign-up and a nightly off-server backup. The design is `docs/superpowers/specs/2026-11-06-private-production-launch-design.md`. The Windows sections above are for your own PC.
+
+In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml`, run in `~/daybook`. Never paste full `dc config` output anywhere: it prints every secret in `deploy/.env`.
+
+### Launch, in order
+
+1. **O1: domain and DNS.** Buy the VPS and the domain. Add an A record for one host, `daybook.<domain>`, and no AAAA record (IPv6 stays off: Docker's IPv4-only network would merge every IPv6 visitor into one rate-limit bucket). Make it DNS-only, with no CDN proxy, and TTL 300. `dig +short <host>` must return the VPS IP before step 5; until it does, ACME validation fails and Let's Encrypt rate-limits the retries.
+2. **O2: harden the server.**
+   - Run `adduser daybook` and `usermod -aG sudo,docker daybook`. The docker group is root-equivalent, which is accepted for a single operator.
+   - Set up SSH keys. Add `/etc/ssh/sshd_config.d/10-daybook.conf` with `PasswordAuthentication no`, `KbdInteractiveAuthentication no` and `PermitRootLogin no`. Run `systemctl reload ssh` only after a second key-based session works.
+   - Firewall: `ufw default deny incoming`, `ufw allow 22/tcp`, `ufw allow 80/tcp`, `ufw allow 443`, `ufw enable`.
+   - Run `timedatectl set-timezone Etc/UTC`, so cron and log times are UTC.
+   - Install `unattended-upgrades`, `restic` and `jq` with apt, then run `dpkg-reconfigure -plow unattended-upgrades`.
+   - Add swap if the VPS has 1 GB RAM (it needs 2 GB RAM, or 1 GB plus a 2 GB swap file, because the images are built on the box).
+   - Install Docker Engine from Docker's apt repository (Compose 2.24.4 or later).
+   - ufw does not filter ports that Docker publishes, so only `proxy` may publish ports.
+3. **O3: code and config.**
+   - Clone the repo with a read-only deploy key into `~/daybook`, then run `git checkout <sha>`.
+   - Run `cp deploy/.env.example deploy/.env && chmod 600 deploy/.env`.
+   - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
+   - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
+   - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
+   - Set `DAYBOOK_VERSION=$(git rev-parse --short=12 HEAD)`.
+   - Set the five `SMTP_*` values, with port 587.
+   - Generate new VAPID keys with `docker compose -f deploy/compose.yaml run --rm --no-deps api vapid-keys`, and set `VAPID_SUBJECT=mailto:<contact>`.
+   - Set `DAYBOOK_CONTACT_EMAIL`.
+   - Store a copy of the file in your password manager.
+4. **O4: mail records.** Create the SMTP account. Add the provider's SPF TXT and DKIM records, and `_dmarc.<domain>` TXT `v=DMARC1; p=none; rua=mailto:<owner>`. Change it to `p=quarantine` after two clean weeks.
+5. **Start empty.** Run `dc up -d --build`. Caddy gets its certificate on its own; check `dc logs proxy`. Nothing in this database is kept.
+6. **O5: monitors.**
+   - An HTTP check on `https://<host>/api/health`, expecting 200 and `{"ok":true}`, every 5 minutes.
+   - A backup heartbeat with a 1-day period and 2 hours of grace.
+   - A disk alert at 85% of `/`, if the provider offers one (the nightly script also checks).
+   - All alert you.
+7. **O6: backups.**
+   - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
+   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
+   - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
+   - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`. The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
+8. **Pre-migration gates:** AC-11, AC-13 to AC-15, AC-17 to AC-20, AC-22 and AC-23. AC-20 includes the "Restore production" rehearsal.
+9. **O7: data migration** (below), then AC-16, AC-21 and AC-24.
+
+### Go/no-go gates
+
+An unpassed gate is a no-go. Pre-migration:
+
+- [ ] AC-11: run `scripts/backup-postgres.sh` four ways. It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK daybook-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump. With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists. With `DAYBOOK_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1. With `DAYBOOK_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
+- [ ] AC-13: `dc config | grep -c daybook-local` prints `0`.
+- [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .DAYBOOK_ORIGIN, .DAYBOOK_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address.
+- [ ] AC-13: `dc config --images` shows `daybook-api` and `daybook-web` tagged with `git rev-parse --short=12 HEAD`.
+- [ ] AC-14: `sudo ss -tlnup` shows no listener on a non-loopback address other than sshd 22/tcp, docker-proxy 80/tcp, 443/tcp and 443/udp, and the DHCP client 68/udp.
+- [ ] AC-14: from outside, `nmap -Pn <host>` shows only 22, 80 and 443, `nmap -sU -p 5432,8025,1025 <host>` shows none open, and `dc ps` lists no mailpit.
+- [ ] AC-14: from address A, run the AC-17 command 31 times: 403 thirty times, then 429. One POST from a different public address B (a phone on mobile data) still gives 403.
+- [ ] AC-15: `curl -sI https://<host>/` shows a valid certificate and `strict-transport-security: max-age=31536000`, and `curl -sI http://<host>/` returns 308 to https.
+- [ ] AC-17: `curl -s -X POST -H 'Origin: https://<host>' -H 'Content-Type: application/json' -d '{"email":"not-invited@example.com","name":"Probe","password":"probe-password-123"}' https://<host>/api/auth/register` returns 403 with `"code":"signup_closed"`.
+- [ ] AC-18: for a throwaway mailbox listed temporarily (see Invite someone), the verification, reset and email-change mails reach the inbox, not spam. Each shows `spf=pass dkim=pass dmarc=pass`, and its link opens on `https://<host>`. Afterwards delete the account and unlist the address.
+- [ ] AC-19: a manual `scripts/backup-postgres.sh` run exits 0, its last `backup.log` line is the `OK` line for its dump, `restic snapshots` shows a snapshot, and the heartbeat records a success.
+- [ ] AC-20: a dump restored with `restic restore` into a `mktemp -d` directory passes `scripts/backup-postgres.sh --check <dump>` (prints `counts match`); a delete of a specific object version with the server's bucket key is refused; and "Restore production" is rehearsed once on the pre-migration stack from that snapshot, ending with `curl -fsS https://<host>/api/health` returning 200.
+- [ ] AC-22: roll back to the previous sha and forward again with `dc up -d --no-build` (see Rollback), and `curl -fsS https://<host>/api/health` returns 200 after each step.
+- [ ] AC-23: `dc stop proxy` triggers the uptime alert within 10 minutes, and `dc start proxy` clears it.
+
+Post-migration:
+
+- [ ] AC-16: on a real phone on mobile data, sign in, save an entry, reload and still see it. Then install the PWA, save the reminder, and the reminder arrives.
+- [ ] AC-21: data-migration step 6 matches `local-counts.txt` (before and after counts equal, only your `user|` line), with zero sessions, tokens and push rows. The local app was stopped before the dump, and after the pass the PC's scheduled backup task is disabled and its stack stopped.
+- [ ] AC-24: `deploy/.env` and the restic password are in your password manager, `stat -c %a ~/.restic-password ~/.daybook-backup.env` prints `600` twice, and `curl -s https://<host>/privacy` contains `mailto:`.
+
+### Data migration (O7)
+
+This reads the owner's live data, so ask before running it.
+
+0. **Freeze the PC (PowerShell, repo root):**
+   - On every device, open recent journal days and thoughts. None may show "Kept on this device" or "Not saved" with "Retry save". Drafts left in a browser stay on the `127.0.0.1:4318` origin and never reach the new host.
+   - Set `$docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe"` (as in the Full database backup section).
+   - Run `& $docker compose -p daybook-self -f deploy\compose.yaml stop proxy web api`. Only db keeps running, so nothing can write.
+   - List users without emails: `& $docker exec daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT id, email_verified_at IS NOT NULL FROM users ORDER BY id"'`. It must list only your id (find it with `SELECT id FROM users WHERE lower(email) = lower('<owner email>')`). Remove any leftover test account with `DELETE FROM users WHERE id = <id>`, which cascades.
+1. **Dump and counts (Windows):**
+   - Counts before: `Get-Content scripts\db-counts.sql | & $docker exec -i daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' | Set-Content -Encoding ascii <outside-repo>\local-counts.txt`.
+   - Run `scripts\backup-postgres.ps1 -Destination <folder>` and check that an `OK` line was written.
+   - Repeat the counts into `local-counts-after.txt`; `Compare-Object (Get-Content <a>) (Get-Content <b>)` must print nothing.
+2. **Copy:** `ssh <host> 'mkdir -p ~/daybook/data/backups && chmod 700 ~/daybook/data/backups'`, then `scp` the dump and `local-counts.txt` (ids and numbers only) there, and `chmod 600` both. The dump never goes through git or any third party.
+3. **Database only, on an empty volume:** run `dc down` and `docker volume rm daybook-self_daybook-postgres` to drop the pre-migration data (never `dc down -v`, which also deletes `caddy_data` and forces a new certificate). Then run `dc up -d db`. Do not start migrate, because pg_restore with `--exit-on-error` would fail on the existing tables.
+4. **Restore:** run `dc exec -T db pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl < data/backups/<dump>`.
+5. **Clear old-origin state:** run `dc exec -T db psql -U daybook -d daybook -c 'DELETE FROM sessions; DELETE FROM account_tokens; DELETE FROM push_subscriptions;'`. These rows belong to the old origin and keys.
+6. **Compare counts:** run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > data/backups/prod-counts.txt`, then `diff <(tr -d '\r' < data/backups/local-counts.txt | grep -v '^global|') <(grep -v '^global|' data/backups/prod-counts.txt)`. It must print nothing; the first line must equal the first line of `local-counts.txt`; the only `user|` line must be your id; and the three `global|` lines in `prod-counts.txt` must be `0`. On any difference, stop and start again from step 3 (no one has written anything yet).
+7. **Start the stack:** run `dc up -d --build`. Migrate is a no-op.
+8. **Owner checks:**
+   - Sign in. The account is already verified.
+   - Install the PWA and save the reminder again on each device.
+   - If the account email is not a real mailbox, change it in Account.
+9. **Retire the PC copy, after AC-21 passes:**
+   - Disable the daily backup task in Task Scheduler. Left on, it restarts the old db and keeps logging `OK` for stale data.
+   - Run `& $docker compose -p daybook-self -f deploy\compose.yaml stop`. Keep the volume cold as the rollback copy, and do not run `start.cmd` again: it would bring the old copy back at `127.0.0.1:4318`.
+   - After the first nightly server backup is `OK`, delete the `-Destination` copy of the migration dump and both `local-counts*.txt` on the PC, and `local-counts.txt` and `prod-counts.txt` on the server. The server's copy of the dump is pruned by the nightly `daybook-*.dump*` pattern.
+10. **Fallback** (step 0 still applies first):
+    - Sign up in production (your email is on the allowlist).
+    - Use Settings > Export backup locally, then Restore in production.
+    - Compare the four counts the restore reports, then delete the exported JSON from the PC.
+    - Reminders are not carried over.
+    - The SQLite files under `data/` stay cold on the PC.
+
+### Deploy
+
+1. Run `scripts/backup-postgres.sh`. It must exit 0, and `tail -1 data/backups/backup.log` must be the `OK` line for this dump. Note the first line of its `.counts` (`migration|<v>|f`) as the pre-deploy version.
+2. Run `git fetch && git checkout <sha>`.
+3. Set `DAYBOOK_VERSION` in `deploy/.env` to `git rev-parse --short=12 HEAD`. It lives in `.env`, never on the command line, so a later `dc up -d api` cannot quietly run an older image.
+4. If the release adds a migration that the previous api image cannot run against (anything not additive: a dropped or renamed table or column, a new NOT NULL without a default), run `dc build`, `dc stop api web`, then `dc up -d`, accepting the longer downtime. Otherwise run `dc up -d --build`: images build while the old containers keep serving, then migrate runs while the old api still serves, and api and web are recreated. Write migrations as additive by default, and drop old columns in a later release.
+5. If the db image changed, run the stored-zone check from `docs/CODEBASE.md` with `dc exec -T db psql -U daybook -d daybook -c '<UPDATE>'`.
+6. Run `curl -fsS https://<host>/api/health`, then sign in and save an entry.
+7. Run `docker builder prune -f` (dangling build cache only).
+
+Downtime is usually under a minute. During it, navigations show `offline.html` and journal saves show "Kept on this device, will retry".
+
+### Rollback
+
+- **No migration in the release:** `git checkout <prev>`, set `DAYBOOK_VERSION=<prev>`, then `dc up -d --no-build`. Keep the last three tags, and remove older ones with `docker image rm daybook-api:<old> daybook-web:<old>`.
+- **With migrations:** N is the number of migrations in the release (current version minus the pre-deploy version from Deploy step 1). Rollback by `down` is unsafe when any of those down files contains `DROP TABLE` or `DROP COLUMN` (for example `000008`'s down drops `push_subscriptions` and three `app_settings` columns), except a down that only drops a table added in the same release and holding only derived data, which is safe (`000009`'s `journal_versions`), or when it reaches `000006`, whose down is broken. Unsafe: check out `<prev>` and follow "Restore production" with the Deploy step 1 dump; writes made since the deploy are lost. Safe: while the new checkout still holds the down files, run `POSTGRES_PASSWORD=$(grep '^POSTGRES_PASSWORD=' deploy/.env | cut -d= -f2-)` (keeps the value out of shell history), then `dc run --rm migrate -path=/migrations -database "postgres://daybook:$POSTGRES_PASSWORD@db:5432/daybook?sslmode=disable" down N`, then follow the step above. Never run a bare `down`.
+
+### Restore production
+
+Use for an unsafe rollback, a damaged database or a lost VPS.
+
+1. Lost VPS only: build a new server with O1-O3, using `deploy/.env` and `~/.restic-password` from your password manager (same `POSTGRES_PASSWORD` and VAPID keys), point DNS at the new IP, and do not start the stack.
+2. Get the dump: from `data/backups/`, or `d=$(mktemp -d)`, `restic restore <snapshot> --target "$d"`.
+3. Check out the sha whose migrations match the dump's `migration|` line, and set `DAYBOOK_VERSION` to it.
+4. Run `scripts/backup-postgres.sh --check <dump>`; it must print `counts match`.
+5. Run `dc down` (never `-v`), `docker volume rm daybook-self_daybook-postgres`, then `dc up -d db`.
+6. Run migration steps 4 and 6 (pg_restore, then diff `db-counts.sql` output against `<dump>.counts`, `global|` lines included). Skip step 5: on a same-origin restore, sessions, tokens and push subscriptions stay valid, so users stay signed in.
+7. Run `dc up -d --build`, check `/api/health`, and `rm -rf "$d"` if used.
+
+### Nightly backup
+
+`scripts/backup-postgres.sh` uses `set -eu`, umask 077 and an EXIT trap: any non-zero exit, including an unbound variable, appends `<UTC time> FAILED <reason>` to `data/backups/backup.log`, pings `<url>/fail` and exits 1. Times use `date -u +%FT%TZ`. A run does the following:
+
+1. Dump and counts from one snapshot: one `psql` session opens `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY` and runs `SELECT pg_export_snapshot()`; `dc exec -T db pg_dump -Fc --snapshot=<id>` writes `daybook-<UTC yyyyMMdd-HHmmss>.dump.partial`; `db-counts.sql` then runs in the same transaction into `<dump>.counts.partial`, which commits. Both are renamed on success.
+2. Runs `restic backup <dump> <dump>.counts`, then `restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune`. Every dump has a new path, so restic's default grouping would never forget anything.
+3. Deletes local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS`, only now that the copy succeeded: `find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +$KEEP -delete`. It never touches `backup.log` or other files.
+4. Fails when `/` is more than `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85) used.
+5. Appends `<UTC time> OK <dump> <sha256>`, as the last line of a good run.
+6. Pings `DAYBOOK_BACKUP_PING_URL`.
+
+The crontab line is in launch step O6:
+
+```sh
+30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
+```
+
+`--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping. Because `/api/health` never touches the database, the daily ping is also the check that the database is alive.
+
+### Restore drill
+
+`scripts/backup-postgres.sh --check <dump>` does the following:
+
+1. Starts the db image, read from the `postgres:` line of `docker compose -f deploy/compose.yaml config --images`, with `--network none`.
+2. Waits for `pg_isready -h 127.0.0.1` (the entrypoint's temporary init server answers only on the socket).
+3. Streams the dump over stdin: `docker exec -i <c> pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl < <dump>`.
+4. Runs `db-counts.sql` on the restored copy and diffs the result with `<dump>.counts`.
+5. Prints `counts match` or the diff, removes the container, and exits 0 or 1.
+
+Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest --target "$d"`, `--check` the restored file, then `rm -rf "$d"`. A dump older than the checkout's migrations is checked from a checkout at a matching sha (for example `git worktree add ../daybook-check <sha>`), because `--check` compares counts using that checkout's `db-counts.sql`.
+
+### Operations
+
+- **Logs:** `dc logs --since 1h api web` for errors; `dc logs proxy` for certificates.
+- **Disk alert:** run `docker builder prune -f`, remove image tags older than the last three, then check `df -h /`.
+- **Monthly:** run the restore drill; check for new Caddy and postgres patch tags, bump the pins in a normal commit, and deploy it with `dc build --pull` in place of Deploy step 4's build, which also picks up Go and Node base-image fixes. After a postgres bump, Deploy step 5 applies.
+
+### Rotation
+
+- **SMTP:** edit `.env`, then `dc up -d api`.
+- **DB password:** run `dc exec db psql -U daybook -d daybook` and, inside it, `\password daybook`; edit `.env`, then `dc up -d`. This recreates db, migrate and api, and keeps the volume.
+- **VAPID:** generate new keys and run `DELETE FROM push_subscriptions`. Everyone then saves their reminder again.
+- **Sessions:** `DELETE FROM sessions`.
+- **Invite someone:**
+  1. Add the email to `.env`, then `dc up -d api` (a few seconds of API restart).
+  2. Send the invitee the `https://<host>` URL and the exact address that was listed. Matching is exact after lower-casing, so an alias or another address gets `signup_closed`. Ask them to register right away, and never to click a verification mail they did not trigger.
+  3. If their first try says "This email already has an account", they sign in with the password they just chose. If it offers "Resend verification email", they press it (the earlier mail failed after the account was created). If it says the password is wrong, someone else registered the address: you run `DELETE FROM users WHERE lower(email) = lower('<addr>') AND email_verified_at IS NULL` and the invitee registers again.
+  4. The same applies to the AC-18 throwaway mailbox.
+
+### Edge cases
+
+- **Empty allowlist:** unset or `""` means open, so dev, `scripts/test-api.sh` and e2e behave as today. A whitespace-only value is a startup error. Production refuses to start with it unset or empty because of the `:?` guard.
+- **Duplicates:** a repeated allowlist entry is harmless. A listed address that already has an account still gets 409. A restore into a non-empty database stops at the first conflict.
+- **Bad entries:** an empty entry (`a@x.com,`), a display-name form, a whitespace-only value, or an address over 254 characters is a startup error.
+- **Time zones:** dump names and log times are UTC, and cron runs in server UTC. The API's "today" stays Asia/Taipei whatever the host's time zone, so an invitee outside UTC+8 sees streaks and the dashboard's "today" switch on the Taipei day.
+- **Deleted items:** removing an email from the allowlist does not delete that account. Use account deletion or `DELETE FROM users WHERE id = <id>`, which cascades. Deleted content survives in restic for up to 8 weeks, which `/privacy` already discloses.
+- **Concurrent tabs:** open tabs keep their drafts through a deploy. An invited user may change their email to an unlisted one, because the gate covers creation only.
 
 ## Development checks
 
