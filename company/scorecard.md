@@ -4,6 +4,7 @@ One row per cycle. Reverted and Overruled are filled in when the owner reverts a
 
 | Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |
 |---|---|---|---|---|---|---|
+| 2026-11-13 | 1 (daybook-bug-hunt, report only, capped) | n/a (no code task) | 0 | | | 4.03m weighted of 10m (default) |
 
 ## Rates
 
