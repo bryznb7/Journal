@@ -1,8 +1,8 @@
-| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | review follow-up: dedupe by sent time + migration 000010, committed f8f2d04; open medium: zone change to later offset skips that day; wf_37c86641-160 | 2026-11-13 |
+| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | in progress | launching daybook-bugfix (review follow-up) | 2026-11-13 || reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | review follow-up: dedupe by sent time + migration 000010, committed f8f2d04; open medium: zone change to later offset skips that day; wf_37c86641-160 | 2026-11-13 |
 
 Written only by the daybook-company CEO. State, never a source of work.
 
-Cycle cap: (none)
+Cycle cap: 10m (default)
 Cycle spent: 0
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
