@@ -17,18 +17,20 @@ export const meta = {
 
 // The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-feature'
+// Nested verify/review runs skip their own retro too when the caller (e.g. the daybook-company CEO) owns the lessons file.
+const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
 // Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   'clean-check': { model: 'haiku', effort: 'low' },
   scout: { model: 'opus', effort: 'high' },
   design: { model: 'sonnet', effort: 'high' },
-  judge: { model: 'opus', effort: 'xhigh' },
+  judge: { model: 'opus', effort: 'high' },
   'impl:easy': { model: 'sonnet', effort: 'medium' },
   'impl:medium': { model: 'sonnet', effort: 'high' },
   'impl:hard': { model: 'opus', effort: 'high' },
   escalate: { model: 'opus', effort: 'high' },
-  'escalate:hard': { model: 'opus', effort: 'xhigh' },
+  'escalate:hard': { model: 'opus', effort: 'high' },
   fix: { model: 'sonnet', effort: 'high' },
   docs: { model: 'sonnet', effort: 'low' },
   commit: { model: 'sonnet', effort: 'low' },
@@ -211,10 +213,10 @@ for (const step of steps) {
 
 const touchesWeb = steps.some(s => s.layer.startsWith('web'))
 phase('Verify')
-let verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb || (args && args.build) })
+let verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb || (args && args.build), ...nestedRetro })
 
 phase('Review')
-const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, PLAN ? { spec: PLAN } : undefined)
+const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, { ...(PLAN ? { spec: PLAN } : {}), ...nestedRetro })
 const toFix = (review.confirmed || []).filter(f => f.severity !== 'low')
 if (toFix.length) {
   await ask(
@@ -222,7 +224,7 @@ if (toFix.length) {
       toFix.map(f => `- [${f.severity}] ${f.file}:${f.line} ${f.title}\n  scenario: ${f.failureScenario}\n  fix: ${f.fix}`).join('\n'),
     { label: 'fix:review', phase: 'Review' },
   )
-  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb })
+  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb, ...nestedRetro })
 }
 
 phase('Docs')

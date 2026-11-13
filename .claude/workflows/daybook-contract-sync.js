@@ -13,12 +13,14 @@ export const meta = {
 
 // The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-contract-sync'
+// Nested verify/review runs skip their own retro too when the caller (e.g. the daybook-company CEO) owns the lessons file.
+const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
 // Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   discover: { model: 'haiku', effort: 'low' },
   compare: { model: 'sonnet', effort: 'medium' },
-  verify: { model: 'opus', effort: 'xhigh' },
+  verify: { model: 'opus', effort: 'high' },
   fix: { model: 'sonnet', effort: 'high' },
   retro: { model: 'sonnet', effort: 'low' },
 }
@@ -126,7 +128,7 @@ if (FIX && confirmed.length) {
       `Add or update a test on the side you change. Do not commit.\n\n${confirmed.map(m => `- ${m.route}\n  go: ${m.goSide}\n  web: ${m.webSide}`).join('\n')}`,
     { label: 'fix', phase: 'Fix' },
   )
-  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: true })
+  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: true, ...nestedRetro })
 }
 
 return { groups: found.groups.length, raised: results.filter(Boolean).flat().length, confirmed, verify }

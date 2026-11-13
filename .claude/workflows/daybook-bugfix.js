@@ -17,6 +17,8 @@ export const meta = {
 
 // The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-bugfix'
+// Nested verify/review runs skip their own retro too when the caller (e.g. the daybook-company CEO) owns the lessons file.
+const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
 // Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
@@ -26,12 +28,12 @@ const TIERS = {
   'investigate:medium': { model: 'sonnet', effort: 'high' },
   'investigate:hard': { model: 'opus', effort: 'high' },
   judge: { model: 'opus', effort: 'high' },
-  'judge:hard': { model: 'opus', effort: 'xhigh' },
+  'judge:hard': { model: 'opus', effort: 'high' },
   'repro:easy': { model: 'sonnet', effort: 'medium' },
   'repro:medium': { model: 'sonnet', effort: 'high' },
   'repro:hard': { model: 'opus', effort: 'high' },
   escalate: { model: 'opus', effort: 'high' },
-  'escalate:hard': { model: 'opus', effort: 'xhigh' },
+  'escalate:hard': { model: 'opus', effort: 'high' },
   'fix:easy': { model: 'sonnet', effort: 'medium' },
   'fix:medium': { model: 'sonnet', effort: 'high' },
   'fix:hard': { model: 'opus', effort: 'high' },
@@ -209,10 +211,10 @@ await ask(
 )
 
 phase('Verify')
-const verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true })
+const verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, ...nestedRetro })
 
 phase('Review')
-const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' })
+const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, nestedRetro)
 
 // Bugfix reports review findings without fixing them, so a confirmed critical/high finding blocks the commit.
 phase('Commit')

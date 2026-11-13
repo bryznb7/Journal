@@ -39,11 +39,15 @@ async function runWorkflow(file, args, { mode = 'empty', respond = () => undefin
     for (const stage of stages) value = await stage(value, item, index);
     return value;
   }));
-  const workflow = async () => nested || { green: true, checks: [], preExisting: [], confirmed: [] };
+  const nestedCalls = [];
+  const workflow = async (ref, nestedArgs) => {
+    nestedCalls.push({ path: ref.scriptPath, args: nestedArgs });
+    return nested || { green: true, checks: [], preExisting: [], confirmed: [] };
+  };
   const out = await script(agent, parallel, pipeline, () => {}, () => {}, workflow, args, { total: null });
   const tiers = (label) => calls.filter((call) => call.label === label).map((call) => `${call.model}/${call.effort}`);
   const byPrefix = (prefix) => calls.filter((call) => call.label.startsWith(prefix)).map((call) => `${call.label}=${call.model}/${call.effort}`);
-  return { out, calls, tiers, byPrefix };
+  return { out, calls, nestedCalls, tiers, byPrefix };
 }
 
 const smokeArgs = (retro) => ({
@@ -207,14 +211,14 @@ test('feature step difficulty picks the builder tier', async () => {
   assert.deepEqual((await featureRun('weird', () => done)).tiers('impl:medium:store'), ['sonnet/high']);
 });
 
-test('a blocked feature step escalates exactly one tier', async () => {
+test('a blocked feature step escalates one tier, capped at opus/high', async () => {
   const medium = await featureRun('medium', blockedOnce());
   assert.deepEqual(medium.tiers('impl:medium:store'), ['sonnet/high']);
   assert.deepEqual(medium.tiers('impl:medium:store:escalated'), ['opus/high']);
   assert.deepEqual(medium.out.escalated, ['store (medium)']);
   const hard = await featureRun('hard', blockedOnce());
   assert.deepEqual(hard.tiers('impl:hard:store'), ['opus/high']);
-  assert.deepEqual(hard.tiers('impl:hard:store:escalated'), ['opus/xhigh']);
+  assert.deepEqual(hard.tiers('impl:hard:store:escalated'), ['opus/high']);
   assert.deepEqual((await featureRun('medium', () => done)).out.escalated, []);
 });
 
@@ -225,7 +229,7 @@ test('verify sizes each fix for the hardest failure and escalates the last round
   assert.equal(easy.calls.filter((call) => call.label.startsWith('check')).length, 3, 'the last action is a check');
   assert.equal(easy.out.escalatedFix, true);
   const hard = await verifyRun(failingWith('hard'));
-  assert.deepEqual([hard.tiers('fix:hard:round1')[0], hard.tiers('fix:hard:round2')[0]], ['opus/high', 'opus/xhigh']);
+  assert.deepEqual([hard.tiers('fix:hard:round1')[0], hard.tiers('fix:hard:round2')[0]], ['opus/high', 'opus/high']);
   assert.deepEqual((await verifyRun(failingWith('easy', 'hard'))).tiers('fix:hard:round1'), ['opus/high']);
 });
 
@@ -256,8 +260,8 @@ test('a bug given as hard skips triage and uses opus throughout', async () => {
   });
   assert.equal(byPrefix('triage').length, 0);
   assert.ok(byPrefix('investigate:hard').every((entry) => entry.endsWith('opus/high')));
-  assert.deepEqual(tiers('judge:hard'), ['opus/xhigh']);
-  assert.deepEqual([1, 2, 3].map((n) => tiers(`repro:hard:${n}`)[0]), ['opus/high', 'opus/high', 'opus/xhigh']);
+  assert.deepEqual(tiers('judge:hard'), ['opus/high']);
+  assert.deepEqual([1, 2, 3].map((n) => tiers(`repro:hard:${n}`)[0]), ['opus/high', 'opus/high', 'opus/high']);
   const notFound = await runWorkflow('daybook-bugfix.js', { ...quiet, bug: 'b', difficulty: 'hard' }, {
     respond: (o) => (o.label.startsWith('investigate') ? { ...hypothesis, found: false } : undefined),
   });
@@ -273,7 +277,7 @@ test('review finder tiers follow diff difficulty and lens; skeptics follow sever
         : o.label.endsWith(':tenant') ? { findings: [highFinding] } : o.label.endsWith(':tests') ? { findings: [{ ...highFinding, severity: 'low' }] } : undefined),
     });
     assert.deepEqual([tiers(`find:${difficulty}:tenant`)[0], tiers(`find:${difficulty}:correctness`)[0]], want, difficulty);
-    assert.deepEqual(calls.filter((c) => c.label.startsWith('verify:high')).map((c) => `${c.model}/${c.effort}`), ['opus/xhigh', 'opus/xhigh', 'opus/xhigh']);
+    assert.deepEqual(calls.filter((c) => c.label.startsWith('verify:high')).map((c) => `${c.model}/${c.effort}`), ['opus/high', 'opus/high', 'opus/high']);
     assert.deepEqual(calls.filter((c) => c.label.startsWith('verify:low')).map((c) => `${c.model}/${c.effort}`), ['sonnet/medium']);
     assert.equal(out.difficulty, difficulty);
   }
@@ -291,7 +295,7 @@ test('spec depth scales with request difficulty', async () => {
   assert.equal(medium.byPrefix('approach').length, 3);
   const hard = await specRun('hard');
   assert.ok(hard.byPrefix('approach').every((entry) => entry.endsWith('opus/medium')));
-  assert.deepEqual([hard.tiers('judge:hard')[0], hard.tiers('draft:hard')[0]], ['opus/xhigh', 'opus/xhigh']);
+  assert.deepEqual([hard.tiers('judge:hard')[0], hard.tiers('draft:hard')[0]], ['opus/high', 'opus/high']);
   const triaged = await runWorkflow('daybook-spec.js', { request: 'x', retro: false }, { respond: (o) => (o.label === 'triage' ? { difficulty: 'hard', reason: 'r' } : undefined) });
   assert.deepEqual(triaged.tiers('triage'), ['sonnet/low']);
   assert.equal(triaged.out.difficulty, 'hard');
@@ -301,4 +305,27 @@ test('bug-hunt hunters follow area difficulty', async () => {
   const areas = { areas: [{ name: 'auth', paths: ['a'], focus: 'f', difficulty: 'hard' }, { name: 'styles', paths: ['s'], focus: 'f', difficulty: 'easy' }] };
   const { tiers } = await runWorkflow('daybook-bug-hunt.js', { rounds: 1, retro: false }, { respond: (o) => (o.label === 'map' ? areas : undefined) });
   assert.deepEqual([tiers('hunt:hard:auth:r1')[0], tiers('hunt:easy:styles:r1')[0]], ['opus/medium', 'sonnet/low']);
+});
+
+test('retro: false reaches every nested workflow run, and nested runs keep their default otherwise', async () => {
+  const runs = [
+    ['daybook-feature.js', { request: 'x' }, 'fill'],
+    ['daybook-bugfix.js', { bug: 'b' }, 'fill'],
+    // deep mode leaves a mismatch unrefuted, so contract-sync reaches its fix-then-verify path.
+    ['daybook-contract-sync.js', { fix: true }, 'deep'],
+  ];
+  for (const [file, base, mode] of runs) {
+    const off = await runWorkflow(file, { ...base, allowDirty: true, retro: false }, { mode });
+    assert.ok(off.nestedCalls.length > 0, `${file}: expected nested runs`);
+    for (const call of off.nestedCalls) assert.equal(call.args?.retro, false, `${file} -> ${call.path}`);
+    const on = await runWorkflow(file, { ...base, allowDirty: true }, { mode });
+    for (const call of on.nestedCalls) assert.notEqual(call.args?.retro, false, `${file} -> ${call.path}`);
+  }
+});
+
+test('no workflow tier runs above high effort (owner cap: Opus high, never Fable)', () => {
+  for (const file of files) {
+    assert.doesNotMatch(source(file), /effort:\s*'(xhigh|max)'/, `${file} has a tier above high`);
+    assert.doesNotMatch(source(file), /model:\s*'fable'/i, `${file} uses Fable`);
+  }
 });
