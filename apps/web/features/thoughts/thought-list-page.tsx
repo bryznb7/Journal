@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { PageHead } from "../../components/page-head";
+import { sectionIcon } from "../../components/icons";
 import { TagList } from "../../components/tag-list";
 import { removeDraft } from "../../lib/drafts";
 import { thoughtLabel } from "../../lib/search";
@@ -78,7 +79,7 @@ export function ThoughtListPage() {
   const submit = (event: FormEvent) => { event.preventDefault(); filters.apply(search, typeId); };
 
   return <>
-    <PageHead section="thoughts" title="Thoughts" sub="Ideas, questions and things you are grateful for">
+    <PageHead icon={sectionIcon("thoughts")} title="Thoughts" sub="Ideas, questions and things you are grateful for">
       <span className="page-actions">
         <ThoughtTypesDialog types={types} onTypesChange={setTypes} onClosed={() => setRevision((value) => value + 1)} />
         <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>

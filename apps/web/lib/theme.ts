@@ -7,8 +7,8 @@ export function createAppearanceChoice(settings: Settings | null, mode: Appearan
   return { next, body: { appearanceMode: mode, accentColor: next.accentColor } };
 }
 
-const PAGE_LIGHT = "#f7f7f5";
-const PAGE_DARK = "#171716";
+const PAGE_LIGHT = "#f7f5f0";
+const PAGE_DARK = "#161616";
 
 // The two theme-color tags in layout.tsx follow the OS scheme. For an explicit Light or Dark choice, put our own tag in
 // front of them so the browser or app title bar follows the in-app Appearance instead (the first matching tag wins);

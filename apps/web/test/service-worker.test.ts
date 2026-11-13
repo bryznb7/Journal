@@ -122,14 +122,18 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([["/offline.html", "/icon-192.png"]])); // vm arrays are cross-realm
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of ["offline.html", "icon-192.png"]) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
+});
+
+test("cache name is daybook-static-v3", () => {
+  assert.match(read("sw.js").toString(), /const CACHE = "daybook-static-v3"/);
 });
 
 test("AC-5: offline page content", () => {

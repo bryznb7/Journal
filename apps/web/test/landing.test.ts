@@ -35,7 +35,7 @@ test("savePublicTheme sets the theme and stores only the appearance mode", (t) =
   });
   savePublicTheme("dark");
   assert.equal(doc.documentElement.dataset.theme, "dark");
-  assert.deepEqual(doc.metas.map((meta) => meta.content), ["#171716"]);
+  assert.deepEqual(doc.metas.map((meta) => meta.content), ["#161616"]);
   assert.deepEqual(store, { "daybook:theme": '{"appearanceMode":"dark"}' });
 });
 
@@ -112,7 +112,10 @@ const PAGE_COPY = [
   "Memories", "Remember.", "See what you wrote on this day in past years.", "Each day, Daybook gathers what you wrote on the same date in earlier years into one timeline.",
   "Home", "Look back.", "See your whole year at a glance.", "A heatmap of the days you wrote, bars for how much you wrote, and your current streak.",
   "One year ago", "2 years ago",
-  "Days written", "Words this month", "Current streak", "Active goals", "A year of pages", "Words per day",
+  "Days written", "Writing streak", "Words, last 14 days", "Typical entry", "Entries this year", "Goals in progress", "A year of pages", "Words per day",
+  "Tuesday, November 3", "Good evening, Sam", "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.", "Keep writing",
+  "Up 18% on the week before", "You write most on Sundays", "Every one is a page you can reread", "This month · 100%",
+  "On track", "Behind", "Completed",
   "Your data stays yours.", "Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.", "Delete your account with your current password, and everything you wrote goes with it.",
   "Start your Daybook.", "We’ll email you a link to confirm your address.",
   "Your journal, thoughts, and plans are here when you are.",
@@ -181,6 +184,24 @@ test("public copy comes only from the Copy claims table", () => {
     }
   }
   for (const c of COPY) assert.ok(all.includes(c), `missing: ${c}`);
+});
+
+test("auth forms have exactly one primary submit each", () => {
+  const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
+  const forms = all.split(/^export (?:async )?function /m).slice(1).filter((f) => f.includes('className="daybook-auth-form"'));
+  assert.equal(forms.length, 5);
+  for (const form of forms) {
+    const primaries = [...form.matchAll(/<button[^>]*className="primary"[^>]*>/g)].map((m) => m[0]);
+    assert.equal(primaries.length, 1, form.slice(0, 30));
+    assert.ok(primaries[0].includes('type="submit"'), form.slice(0, 30));
+    assert.equal((form.match(/className="primary"/g) ?? []).length, 1, form.slice(0, 30));
+  }
+});
+
+test("landing previews carry no section class and use the status pill", () => {
+  const src = mockups();
+  assert.ok(!/s-[a-z]+/.test(src) && !src.includes("PROTOTYPE") && !src.includes("dx-pill"));
+  assert.ok(src.includes("StatusPill"));
 });
 
 test("not-found uses the public shell and the cookie hint", () => {

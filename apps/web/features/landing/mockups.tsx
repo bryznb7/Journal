@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { WordBars, YearHeatmap } from "../../components/charts";
 import { icons } from "../../components/icons";
+import { StatusPill } from "../../components/status-pill";
 import { addDays } from "../../lib/activity";
 import type { Dashboard } from "../../lib/types";
 
@@ -29,16 +30,16 @@ const SAMPLE_THOUGHTS = [
 ];
 
 const SAMPLE_WISHES = [
-  { title: "Visit the coast in spring", pct: 100 },
-  { title: "Finish the pottery course", pct: 40 },
-  { title: "Run a 10k", pct: 70 }
-];
+  { title: "Visit the coast in spring", pct: 100, status: { label: "Completed", tone: "ok" } },
+  { title: "Finish the pottery course", pct: 40, status: { label: "Behind", tone: "warn" } },
+  { title: "Run a 10k", pct: 70, status: { label: "On track", tone: "ok" } }
+] as const;
 
 const SAMPLE_HOME_STATS = [
-  { label: "Days written", value: "3", unit: " of 3", bar: 100 },
-  { label: "Words this month", value: "1,240", note: "about 413 per entry" },
-  { label: "Current streak", value: "12", unit: " days", note: "Written today" },
-  { label: "Active goals", value: "2", note: "1 completed" }
+  { label: "Days written", value: "3", unit: " of 3", note: "This month · 100%", bar: 100 },
+  { label: "Words, last 14 days", value: "1,240", note: "Up 18% on the week before" },
+  { label: "Typical entry", value: "413", unit: " words", note: "You write most on Sundays" },
+  { label: "Entries this year", value: "212", note: "Every one is a page you can reread" }
 ];
 
 const Frame = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
@@ -50,9 +51,9 @@ const Frame = ({ children, className = "" }: { children: ReactNode; className?: 
 
 export function JournalMockup() {
   return (
-    <Frame className="s-journal">
+    <Frame>
       <div className="paper">
-        <div className="prompt"><span>Today’s prompt</span>{SAMPLE_PROMPT}</div>
+        <div className="prompt-card"><p className="dx-label">Today’s prompt</p><p className="prompt-text">{SAMPLE_PROMPT}</p></div>
         <p className="landing-paper-text">{SAMPLE_BODY}</p>
         <div className="paper-foot"><span>{SAMPLE_WORDS} words</span><span className="saved">{icons.check}Saved</span></div>
       </div>
@@ -62,7 +63,7 @@ export function JournalMockup() {
 
 export function MemoriesMockup() {
   return (
-    <Frame className="s-memories">
+    <Frame>
       <div className="landing-memories">
         {SAMPLE_MEMORIES.map(({ when, text }) => (
           <div key={when} className="timeline-day">
@@ -77,7 +78,7 @@ export function MemoriesMockup() {
 
 export function ThoughtsMockup() {
   return (
-    <Frame className="s-thoughts">
+    <Frame>
       <div className="landing-thought-filters">{SAMPLE_THOUGHTS.map(({ chip, type }) => <span key={type} className={`chip ${chip}`}>{type}</span>)}</div>
       <div className="landing-thought-list">
         {SAMPLE_THOUGHTS.map(({ chip, type, title, excerpt, date }) => (
@@ -94,13 +95,14 @@ export function ThoughtsMockup() {
 
 export function WishlistMockup() {
   return (
-    <Frame className="s-wishlist">
+    <Frame>
       <div className="card landing-wish">
-        {SAMPLE_WISHES.map(({ title, pct }) => (
+        {SAMPLE_WISHES.map(({ title, pct, status }) => (
           <div key={title} className="landing-wish-row">
             <span className={`landing-check${pct === 100 ? " is-done" : ""}`}>{pct === 100 && icons.check}</span>
             <span className="ellipsis">{title}</span>
             <span className="progress"><span className="bar"><i style={{ width: `${pct}%` }} /></span>{`${pct}%`}</span>
+            <StatusPill status={status} />
           </div>
         ))}
       </div>
@@ -108,21 +110,56 @@ export function WishlistMockup() {
   );
 }
 
+// Mirrors Home layout D; all of its sample text lives in SAMPLE_HOME.
+const SAMPLE_HOME = {
+  date: "Tuesday, November 3", greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
+  action: "Keep writing", streakLabel: "Writing streak", streak: "12", streakUnit: "days",
+  week: [true, true, false, true, true, true, true]
+};
+
 export function HomeMockup() {
   return (
-    <Frame className="s-home">
-      <div className="card strip">
+    <Frame className="landing-home">
+      <div className="landing-home-top">
+        <div className="landing-home-today">
+          <p className="dx-eyebrow">{SAMPLE_HOME.date}</p>
+          <p className="dx-h2">{SAMPLE_HOME.greeting}</p>
+          <p className="dx-note">{SAMPLE_HOME.summary}</p>
+          <div className="dx-prompt">
+            <p className="dx-label">Today’s prompt</p>
+            <p className="dx-prompt-text">{SAMPLE_PROMPT}</p>
+            <div className="dx-actions"><span className="button-link primary">{SAMPLE_HOME.action}</span></div>
+          </div>
+        </div>
+        <div className="dx-card landing-home-streak">
+          <p className="dx-label">{SAMPLE_HOME.streakLabel}</p>
+          <p className="dx-big"><span className="dx-flame">{icons.flame}</span><span>{SAMPLE_HOME.streak}</span><small>{SAMPLE_HOME.streakUnit}</small></p>
+          <ol className="dx-week">{SAMPLE_HOME.week.map((on, i) => <li key={i}><span className={`dx-day${on ? " is-written" : ""}`}><span className="dx-day-dot">{on ? icons.check : null}</span></span></li>)}</ol>
+        </div>
+      </div>
+      <div className="dx-card dx-kpis">
         {SAMPLE_HOME_STATS.map(({ label, value, unit, note, bar }) => (
-          <div key={label}>
-            <span className="label">{label}</span>
-            <strong>{value}{unit && <small>{unit}</small>}</strong>
-            {note && <span className="note">{note}</span>}
-            {bar !== undefined && <span className="bar"><i style={{ width: `${bar}%` }} /></span>}
+          <div key={label} className="dx-stat">
+            <p className="dx-label">{label}</p>
+            <p className="dx-value">{value}{unit && <small>{unit}</small>}</p>
+            {bar !== undefined && <div className="dx-meter"><i style={{ width: `${bar}%` }} /></div>}
+            {note && <p className="dx-note">{note}</p>}
           </div>
         ))}
       </div>
-      <div className="card"><p className="card-title"><span className="mark">{icons.journal}</span>A year of pages</p><YearHeatmap activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
-      <div className="card"><p className="card-title"><span className="mark">{icons.calendar}</span>Words per day</p><WordBars activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
+      <div className="dx-card"><p className="dx-h3">A year of pages</p><YearHeatmap activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
+      <div className="dx-card"><p className="dx-h3">Words per day</p><WordBars activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
+      <div className="dx-card">
+        <p className="dx-h3">Goals in progress</p>
+        <ul className="dx-list">
+          {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => (
+            <li key={title} className="dx-goal">
+              <div className="dx-goal-top"><span className="dx-row"><span className="dx-ellipsis">{title}</span></span><StatusPill status={status} /></div>
+              <div className="dx-meter"><i style={{ width: `${pct}%` }} /></div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </Frame>
   );
 }

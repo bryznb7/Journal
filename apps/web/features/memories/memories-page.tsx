@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
+import { sectionIcon } from "../../components/icons";
 import { localDateString } from "../../lib/dates";
 import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
@@ -67,8 +68,8 @@ export function MemoriesPage() {
   let itemIndex = 0;
 
   return <>
-    <PageHead section="memories" title="Memories" sub="Your days and thoughts, kept together." />
-    <div ref={timeline} className="timeline s-memories" aria-busy={loading}>
+    <PageHead icon={sectionIcon("memories")} title="Memories" sub="Your days and thoughts, kept together." />
+    <div ref={timeline} className="timeline" aria-busy={loading}>
       {groups.map(({ day, items: dayItems }) => {
         const start = itemIndex;
         return <section key={start} className="timeline-day" aria-labelledby={`memory-day-${start}`}>

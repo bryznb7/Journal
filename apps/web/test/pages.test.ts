@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const count = (source: string, needle: RegExp) => (source.match(needle) ?? []).length;
+const primary = /className="(?:button-link )?primary"/g;
+
+test("wishlist cards use goalStatus pills", () => {
+  const src = read("features/wishlist/wishlist-page.tsx");
+  assert.match(src, /import \{[^}]*\bgoalStatus\b[^}]*\} from "..\/..\/lib\/wishlist"/);
+  assert.match(src, /import \{ StatusPill \}/);
+  assert.match(src, /<StatusPill status=\{goalStatus\(item, today\)\} \/>/);
+  assert.match(src, /<article [^>]*className=\{`card wishlist-card /);
+  assert.match(src, /<section className="wishlist-list"/);
+  assert.ok(!src.includes("item.state[0].toUpperCase()"));
+  assert.ok(src.includes('className="wishlist-state"'));
+});
+
+test("journal prompt matches the dashboard prompt card", () => {
+  const src = read("features/journal/journal-page.tsx");
+  assert.match(src, /<section className="prompt-card" aria-label="Today’s prompt">/);
+  assert.match(src, /<p className="prompt-text" aria-live="polite">/);
+  assert.match(src, /readPromptOffset\([^)]*userId/);
+  assert.match(src, /writePromptOffset\(localStorage, userId, date, offset \+ 1\)/);
+  assert.ok(!src.includes('className="prompt"'));
+});
+
+test("one primary per page outside dialogs", () => {
+  assert.equal(count(read("features/dashboard/home-view.tsx"), primary), 1);
+  assert.equal(count(read("features/wishlist/wishlist-page.tsx"), primary), 1);
+  assert.equal(count(read("features/thoughts/thought-list-page.tsx"), primary), 1);
+  const journal = read("features/journal/journal-page.tsx");
+  assert.equal(count(journal, primary), 2);
+  // Start writing hides whenever the restore button (otherDevice.text !== false) is showing.
+  assert.match(journal, /isToday && showOnboarding && !restorePending &&/);
+  assert.match(journal, /const restorePending = otherDevice\?\.date === date && otherDevice\.text !== false;/);
+  assert.match(journal, /\{otherDevice\.text !== false && <button type="button" className="primary"/);
+});
+
+test("destructive confirm uses --bad", () => {
+  assert.match(read("app/globals.css"), /^\.danger \{[^}]*var\(--bad\)/m);
+  assert.ok(read("components/confirm-dialog.tsx").includes('className="danger"'));
+});
