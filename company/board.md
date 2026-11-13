@@ -3,7 +3,7 @@
 Written only by the daybook-company CEO. State, never a source of work.
 
 Cycle cap: 24m (owner)
-Cycle spent: 19752768
+Cycle spent: 20902227
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 
@@ -23,4 +23,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | reminder-sent-before-delivery | Engineering | fix/reminder-sent-before-delivery | done | confirmed real; green, committed c24ad32; open medium review: permanent 4xx not tested, cancelled-ctx release untested; wf_4b611987-8aa | 2026-11-13 |
 | reminder-midnight-window | Engineering | fix/reminder-midnight-window | done | confirmed real; green, committed 66d48e4; open medium review: after-midnight reminder says 'today' but is for yesterday; no double-send test; wf_4fa6a6aa-de0 | 2026-11-13 |
 | reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | confirmed real; green, committed fec9155; open medium review: off/on resends same day, CODEBASE.md 'at most once per day' now stale; wf_b883a8e2-8dd | 2026-11-13 |
-| restore-utf16-length | Engineering | fix/restore-utf16-length | in progress | launching daybook-bugfix | 2026-11-13 |
+| restore-utf16-length | Engineering | fix/restore-utf16-length | done | confirmed real; green, committed 04748ae; wf_be5a27c7-876 | 2026-11-13 |
