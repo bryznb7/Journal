@@ -1,9 +1,9 @@
-| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | blocked | renumber 000010->000011 capped 15/15; uncommitted on branch (rename + CODEBASE line + new migrations_test.go); review high unverified = merge-order risk; wf_f1bcd445-4fd | 2026-11-13 |
+| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | renumbered to 000011, committed 8e2bb5d at owner request (capped run, test file dropped); merge after fix/memories-cursor-precision | 2026-11-13 |
 
 Written only by the daybook-company CEO. State, never a source of work.
 
-Cycle cap: 10m (default)
-Cycle spent: 1191185
+Cycle cap: (none)
+Cycle spent: 0
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 
