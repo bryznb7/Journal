@@ -115,7 +115,7 @@ The finder and verifier agents of `daybook-review` (`find:*`, `verify:*`) and `d
 
 ## Acceptance run (2026-11-13)
 
-Report-only `daybook-docs-drift` with `{maxAgents: 3, retro: false}` (run `wf_741f2889-ba0`): **the cap held.** The runtime counted 3 agents, the 3 that followed were never started, and the result carried `capped: {limit: 3, used: 3, skipped: 3, stoppedAt: "Check"}`. Measured spend: 503,697 weighted (168k per agent, above the 150k starting rate). One gap showed: a claim one checker marked stale lost its verifier to the cap, and the result listed `stale: []` without saying a claim went unverified. A capped review or contract-sync would drop an unverified finding the same way.
+Report-only `daybook-docs-drift` with `{maxAgents: 3, retro: false}` (run `wf_741f2889-ba0`): **the cap held.** The runtime counted 3 agents, the 3 that followed were never started, and the result carried `capped: {limit: 3, used: 3, skipped: 3, stoppedAt: "Check"}`. Measured spend: 503,697 weighted (168k per agent, above the 150k starting rate). One gap showed: a claim one checker marked stale lost its verifier to the cap, and the result listed `stale: []` without saying a claim went unverified. A capped review or contract-sync would have dropped an unverified finding the same way. Fixed: such items are now returned under `unverified`, and feature and bugfix do not commit past an unverified critical or high finding.
 
 ## Constraints
 
