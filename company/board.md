@@ -3,7 +3,7 @@
 Written only by the daybook-company CEO. State, never a source of work.
 
 Cycle cap: 24m (owner)
-Cycle spent: 12813758
+Cycle spent: 14224675
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 
@@ -19,4 +19,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | wishlist-state-zone | Engineering | fix/wishlist-state-zone | done | green, committed ab346d7; open medium review: route test can't tell Today() from Now(); wf_2b769aa1-717 | 2026-11-13 |
 | clear-reminder-lock | Engineering | fix/clear-reminder-lock | done | green, committed 66ebbcb; wf_029d28b4-893 | 2026-11-13 |
 | down-migration-000006 | Engineering | fix/down-migration-000006 | done | green, committed c9cae54; OPEN medium review: rollback past 000006 now succeeds and wipes local-account credentials instead of aborting - do not merge without owner review; wf_9947040a-bb1 | 2026-11-13 |
-| blank-entry-nel | Engineering | fix/blank-entry-nel | in progress | launching daybook-bugfix | 2026-11-13 |
+| blank-entry-nel | Engineering | fix/blank-entry-nel | done | green, committed 65fcc23; open medium review: test covers 4 of 10 changed queries; wf_8b1b5ab0-ae1 | 2026-11-13 |
