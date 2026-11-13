@@ -6,3 +6,4 @@ Why the CEO chose each task and department. One row per task, written before lau
 |---|---|---|---|---|
 | 2026-11-13 | bug-hunt-2026-11-13 | QA (daybook-bug-hunt) | Owner asked to fix one bug but had none in mind; chose "Run a bug hunt first" so a finding can become the bugfix. Report only, maxAgents 40, estimate 3.0m | serial |
 | 2026-11-13 | auth-unverified-squatter | Engineering (daybook-bugfix) | Owner: "fix all of them" (bug hunt wf_da0df4ef-e3f, item 1/16): Unverified squatter account blocks the real owner and gets taken over when the owner verifies it. maxAgents 25 | serial |
+| 2026-11-13 | password-change-revokes-tokens | Engineering (daybook-bugfix) | Owner: "fix all of them" (bug hunt wf_da0df4ef-e3f, item 2/16): Password change/reset does not revoke outstanding email-change or reset tokens. maxAgents 25 | serial |

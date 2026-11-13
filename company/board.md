@@ -11,3 +11,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 |---|---|---|---|---|---|
 | bug-hunt-2026-11-13 | QA | (current branch, report only) | done | capped 40/40 at Judge: 10 confirmed, 6 unjudged, 18 agents skipped; run wf_da0df4ef-e3f | 2026-11-13 |
 | auth-unverified-squatter | Engineering | fix/auth-unverified-squatter | blocked | parked as wip commit 2728ce3 (not green; open high review finding: last registrant's password wins); needs a redesign; wf_97e2310b-736 | 2026-11-13 |
+| password-change-revokes-tokens | Engineering | fix/password-change-revokes-tokens | in progress | launching daybook-bugfix | 2026-11-13 |
