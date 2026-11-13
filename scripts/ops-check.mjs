@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+// Operations' outside-in check of production: the public health endpoint, response time and the HTTPS certificate.
+// It sends no cookies or credentials and reads only the health response. `--counts <file>` validates pasted
+// scripts/db-counts.sql output and prints totals only, never the pasted lines.
+// Usage: node scripts/ops-check.mjs https://<host>   |   node scripts/ops-check.mjs --counts <file>
+import { readFileSync } from 'node:fs';
+import { request } from 'node:https';
+import { pathToFileURL } from 'node:url';
+
+export const LIMITS = { slowMs: 1500, certDays: 14, timeoutMs: 10000, tries: 3 };
+
+// An https origin only: no path, query, fragment or credentials.
+export function parseOrigin(url) {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && u.pathname === '/' && !u.search && !u.hash && !u.username && !u.password ? u : null;
+  } catch {
+    return null;
+  }
+}
+
+function healthGet(origin, { ca, timeoutMs }) {
+  return new Promise((resolve) => {
+    const start = performance.now();
+    // agent: false gives every try its own TLS handshake, so the certificate is always read and verified.
+    const req = request(new URL('/api/health', origin), { method: 'GET', ca, agent: false, timeout: timeoutMs, headers: { accept: 'application/json' } }, (res) => {
+      const peer = res.socket.getPeerCertificate();
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { if (body.length < 1024) body += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode, body, ms: Math.round(performance.now() - start), peer }));
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'TIMEOUT' })));
+    req.on('error', (e) => resolve({ error: e.code || e.message }));
+    req.end();
+  });
+}
+
+export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
+  const origin = parseOrigin(url);
+  if (!origin) throw new Error(`not an https origin: ${url}`);
+  const tries = [];
+  for (let i = 0; i < LIMITS.tries; i++) {
+    const t = await healthGet(origin, { ca, timeoutMs });
+    tries.push(t);
+    if (t.error) break;
+  }
+  const first = tries[0];
+  const result = { url: origin.origin, health: { status: null, ok: false }, latencyMs: null, cert: null };
+  if (first.error) {
+    result.error = first.error;
+  } else {
+    let ok = false;
+    try { ok = JSON.parse(first.body).ok === true; } catch { /* not JSON: unhealthy */ }
+    result.health = { status: first.status, ok: first.status === 200 && ok };
+    const ms = tries.filter((t) => !t.error).map((t) => t.ms).sort((a, b) => a - b);
+    result.latencyMs = { min: ms[0], median: ms[Math.floor(ms.length / 2)], max: ms.at(-1) };
+    if (first.peer && first.peer.valid_to) {
+      result.cert = {
+        validTo: new Date(first.peer.valid_to).toISOString(),
+        daysLeft: Math.floor((Date.parse(first.peer.valid_to) - Date.now()) / 86400000),
+        issuer: (first.peer.issuer && (first.peer.issuer.CN || first.peer.issuer.O)) || 'unknown',
+      };
+    }
+  }
+  result.problems = problemsFor(result);
+  return result;
+}
+
+export function problemsFor(r) {
+  const problems = [];
+  if (!r.health.ok) problems.push(r.health.status === null ? `health: unreachable (${r.error || 'no response'})` : `health: status ${r.health.status}, not {"ok":true}`);
+  if (r.latencyMs && r.latencyMs.median > LIMITS.slowMs) problems.push(`slow: median latency ${r.latencyMs.median} ms is over ${LIMITS.slowMs} ms`);
+  if (!r.cert) problems.push(`cert: not verified${r.error ? ` (${r.error})` : ''}`);
+  else if (r.cert.daysLeft < LIMITS.certDays) problems.push(`cert: expires in ${r.cert.daysLeft} days`);
+  return problems;
+}
+
+// The documented output of scripts/db-counts.sql (psql -At); anything else is rejected unread.
+const COUNT_LINE = [/^migration\|\d+\|[tf]$/, /^user\|\d+\|[tf](\|\d+){6}$/, /^global\|(sessions|account_tokens|push_subscriptions)\|\d+$/];
+const USER_TABLES = ['daily_entries', 'thought_types', 'thoughts', 'wishlist_items', 'app_settings', 'journal_versions'];
+
+export function checkCounts(text) {
+  const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const badLines = lines.filter((l) => !COUNT_LINE.some((re) => re.test(l))).length;
+  const migrations = lines.filter((l) => l.startsWith('migration|'));
+  if (badLines || migrations.length !== 1) return { ok: false, badLines };
+  const [, version, dirty] = migrations[0].split('|');
+  const totals = Object.fromEntries([...USER_TABLES, 'sessions', 'account_tokens', 'push_subscriptions'].map((t) => [t, 0]));
+  let users = 0, verifiedUsers = 0;
+  for (const line of lines) {
+    const f = line.split('|');
+    if (f[0] === 'user') {
+      users++;
+      if (f[2] === 't') verifiedUsers++;
+      USER_TABLES.forEach((t, i) => { totals[t] += Number(f[3 + i]); });
+    } else if (f[0] === 'global') {
+      totals[f[1]] += Number(f[2]);
+    }
+  }
+  return { ok: true, migration: { version: Number(version), dirty: dirty === 't' }, users, verifiedUsers, totals };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [arg, file] = process.argv.slice(2);
+  const usage = (msg) => { console.error(msg); process.exit(2); };
+  if (arg === '--counts') {
+    if (!file) usage('usage: node scripts/ops-check.mjs --counts <file with pasted db-counts.sql output>');
+    let text;
+    try { text = readFileSync(file, 'utf8'); } catch { usage(`cannot read ${file}`); }
+    const r = checkCounts(text);
+    console.log(JSON.stringify(r, null, 2));
+    process.exitCode = r.ok ? 0 : 1;
+  } else {
+    if (!arg || !parseOrigin(arg)) usage('usage: node scripts/ops-check.mjs https://<host>   (an https origin, no path)');
+    // shortcut: OPS_CHECK_CA replaces the system roots and exists for the local test server; never set it for production.
+    const ca = process.env.OPS_CHECK_CA ? readFileSync(process.env.OPS_CHECK_CA) : undefined;
+    const r = await checkUrl(arg, { ca });
+    console.log(JSON.stringify(r, null, 2));
+    process.exitCode = r.problems.length ? 1 : 0;
+  }
+}
