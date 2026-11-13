@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
+import { sectionIcon } from "../../components/icons";
 import { addDays } from "../../lib/activity";
 import { localDateString, localDayRange } from "../../lib/dates";
 import { goalsDue, weekSummary } from "../../lib/review";
@@ -35,7 +36,7 @@ export function WeekPage() {
     return () => controller.abort();
   }, [api, attempt]);
 
-  const head = <PageHead section="home" title="Your week" sub="The last seven days at a glance." />;
+  const head = <PageHead icon={sectionIcon("home")} title="Your week" sub="The last seven days at a glance." />;
   if (error) return <>{head}<div className="dashboard-error" role="alert"><p>Unable to load your week.</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div></>;
   if (!week) return <>{head}<p role="status" className="dashboard-loading">Loading your week…</p></>;
 
@@ -52,7 +53,7 @@ export function WeekPage() {
         <div><span className="label">Goals due or overdue</span><strong>{due.length}</strong></div>
       </section>
 
-      <section className="card s-journal">
+      <section className="card">
         <div className="card-head"><h2 className="card-title">Journal</h2></div>
         <ul className="list">
           {days.map((day) => (
@@ -62,7 +63,7 @@ export function WeekPage() {
       </section>
 
       <div className="two">
-        <section className="card s-thoughts">
+        <section className="card">
           <div className="card-head"><h2 className="card-title">Thoughts</h2><span className="note">{week.thoughts.length} this week</span></div>
           {week.thoughts.length ? (
             <ul className="list">
@@ -72,7 +73,7 @@ export function WeekPage() {
             </ul>
           ) : <p className="note">No thoughts captured this week.</p>}
         </section>
-        <section className="card s-wishlist">
+        <section className="card">
           <div className="card-head"><h2 className="card-title">Goals due or overdue</h2><Link className="link" href="/wishlist">Open wishlist</Link></div>
           {due.length ? (
             <ul className="list">

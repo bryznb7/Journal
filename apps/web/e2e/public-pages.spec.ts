@@ -414,16 +414,10 @@ test("phone layout", async ({ browser, baseURL }) => {
       await expect(page.locator(".public-nav-links")).toBeVisible();
       await expect(page.locator(".public-theme-label", { hasText: "Light" })).toBeVisible();
       await expect(page.locator(".landing-mock .heat-months").first()).toBeVisible();
-      const offenders = await page.evaluate(() => {
-        const probe = document.createElement("i");
-        document.body.append(probe);
-        const sections = ["journal", "memories", "thoughts", "wishlist"].map((n) => { probe.style.color = `var(--c-${n})`; return getComputedStyle(probe).color; });
-        probe.remove();
-        return [...document.querySelectorAll("main *")]
-          .filter((el) => !el.closest(".landing-mock") && sections.includes(getComputedStyle(el).backgroundColor))
-          .map((el) => el.className || el.tagName);
-      });
-      expect(offenders, mode).toEqual([]);
+      // Section colours are retired: none of their tokens may resolve on the page.
+      const leftover = await page.evaluate(() => ["journal", "memories", "thoughts", "wishlist"]
+        .filter((n) => getComputedStyle(document.documentElement).getPropertyValue(`--c-${n}`).trim() !== ""));
+      expect(leftover, mode).toEqual([]);
     } finally {
       await context.close();
     }
@@ -456,5 +450,32 @@ test("stops keep their text sticky while in view", async ({ browser, baseURL }) 
     }
   } finally {
     await context.close();
+  }
+});
+
+test("auth pages have one primary and the landing logs no errors", async ({ browser, baseURL }) => {
+  const { context, page } = await open(browser, baseURL, DESKTOP);
+  try {
+    for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"]) {
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect(page.locator("button.primary:visible"), `${path} primaries`).toHaveCount(1);
+    }
+  } finally {
+    await context.close();
+  }
+  for (const mode of ["light", "dark"] as const) {
+    const landing = await open(browser, baseURL, DESKTOP, mode);
+    try {
+      const errors: string[] = [];
+      landing.page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+      landing.page.on("pageerror", (error) => errors.push(error.message));
+      await landing.page.goto("/");
+      await expect(landing.page.locator("h1").first()).toBeVisible();
+      await landing.page.waitForLoadState("networkidle");
+      expect(errors, `${mode} landing errors`).toEqual([]);
+    } finally {
+      await landing.context.close();
+    }
   }
 });

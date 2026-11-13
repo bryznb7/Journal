@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { PageHeading } from "../../components/page-heading";
+import { icons } from "../../components/icons";
+import { PageHead } from "../../components/page-head";
 import { backupPreview } from "../../lib/backup";
 import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
@@ -94,8 +95,7 @@ export function SettingsPage() {
   const years = markdownDoc ? entryYears(markdownDoc) : [];
 
   return <>
-    <PageHeading>Settings</PageHeading>
-    <p className="page-intro">Set up your writing space and keep it safely backed up.</p>
+    <PageHead icon={icons.settings} title="Settings" sub="Set up your writing space and keep it safely backed up." />
     {loadingError && <div role="alert"><p>{loadingError}</p><button type="button" onClick={() => { void load().catch((error: Error) => setLoadingError(error.message)); }}>Retry settings</button></div>}
     {!settingsReady && !loadingError && <p role="status">Loading settings…</p>}
 

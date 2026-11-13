@@ -167,7 +167,7 @@ test("current journal status shows an empty journal and hides one with entries",
 
 test("both prompt pages offer a different prompt and the journal keeps its draft key and today gate", () => {
   const read = (name: string) => readFileSync(new URL(`../features/${name}`, import.meta.url), "utf8");
-  assert.ok(read("dashboard/dashboard-page.tsx").includes("Different prompt"));
+  assert.ok(read("dashboard/home-view.tsx").includes("Different prompt"));
   const journal = read("journal/journal-page.tsx");
   for (const s of ["Different prompt", "`daybook:${userId}:journal:${date}`", "isToday &&"]) assert.ok(journal.includes(s), s);
 });

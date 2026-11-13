@@ -47,7 +47,7 @@ export function SignInForm() {
     <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
     <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     {error && <p role="alert">{error}</p>}
-    <button type="submit" disabled={pending}>Sign in</button>
+    <button type="submit" className="primary" disabled={pending}>Sign in</button>
     {unverified && <button type="button" disabled={pending} onClick={resend}>Resend verification email</button>}
     <p><Link href="/forgot-password">Forgot password?</Link></p>
     <p>New here? <Link href="/sign-up">Create an account</Link></p>
@@ -90,7 +90,7 @@ export function SignUpForm() {
     <label>Password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     <p>Use at least 12 characters.</p>
     {message && <p role="alert">{message}</p>}
-    <button type="submit" disabled={pending}>Create account</button>
+    <button type="submit" className="primary" disabled={pending}>Create account</button>
     <p>By creating an account you agree to the <Link href="/terms">Terms</Link> and the <Link href="/privacy">Privacy Policy</Link>.</p>
     <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
   </form>;
@@ -110,7 +110,7 @@ export function ForgotPasswordForm() {
     <h2>Reset password</h2>
     <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
     {message && <p role="status">{message}</p>}
-    <button type="submit" disabled={pending}>Send reset link</button>
+    <button type="submit" className="primary" disabled={pending}>Send reset link</button>
     <p><Link href="/sign-in">Back to sign in</Link></p>
   </form>;
 }
@@ -148,7 +148,7 @@ export function VerifyEmailForm() {
       <p>Enter your email to get a new link.</p>
       <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
       {problem && <p role="alert">{problem}</p>}
-      <button type="submit" disabled={pending}>Send a new link</button>
+      <button type="submit" className="primary" disabled={pending}>Send a new link</button>
     </form>}
     <p><Link href="/sign-in">Sign in</Link></p>
   </div>;
@@ -171,7 +171,7 @@ export function ResetPasswordForm() {
     {token === "" && <p role="alert">This reset link is invalid.</p>}
     <label>New password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     {message && <p role="status">{message}</p>}
-    <button type="submit" disabled={pending || !token}>Update password</button>
+    <button type="submit" className="primary" disabled={pending || !token}>Update password</button>
     <p><Link href="/sign-in">Back to sign in</Link></p>
   </form>;
 }
