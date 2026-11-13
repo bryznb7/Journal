@@ -90,6 +90,39 @@ func TestParseUsesSQLiteASCIIOnlyTypeUniqueness(t *testing.T) {
 	}
 }
 
+// The services and Postgres char_length count code points, so a backup must too.
+func TestParseCountsCodePointsLikeServices(t *testing.T) {
+	emoji := func(count int) string { return strings.Repeat("\U0001F600", count) }
+	fields := []struct {
+		name, old, prefix string
+		limit             int
+	}{
+		{"type name", `"name":"Work"`, `"name":"`, 50},
+		{"thought title", `"title":"Plan"`, `"title":"`, 200},
+		{"wishlist title", `"title":"Ship"`, `"title":"`, 200},
+		{"wishlist category", `"category":"Work"`, `"category":"`, 50},
+	}
+	value := validBackup
+	for _, field := range fields {
+		value = strings.Replace(value, field.old, field.prefix+emoji(field.limit)+`"`, 1)
+	}
+	document, err := Parse(object(t, value), "2026-09-22")
+	if err != nil {
+		t.Fatalf("emoji at each limit rejected: %v", err)
+	}
+	if document.ThoughtTypes[0].Name != emoji(50) || *document.Thoughts[0].Title != emoji(200) || document.WishlistItems[0].Title != emoji(200) || document.WishlistItems[0].Category != emoji(50) {
+		t.Fatalf("document = %#v", document)
+	}
+	for _, field := range fields {
+		t.Run(field.name, func(t *testing.T) {
+			over := strings.Replace(validBackup, field.old, field.prefix+emoji(field.limit+1)+`"`, 1)
+			if _, err := Parse(object(t, over), "2026-09-22"); !errors.Is(err, ErrInvalidBackup) {
+				t.Fatalf("over-limit error = %v", err)
+			}
+		})
+	}
+}
+
 func TestParsePreservesBackupErrorMessages(t *testing.T) {
 	tests := []struct {
 		name, value, message string

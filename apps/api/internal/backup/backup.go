@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/postgres"
@@ -329,7 +329,7 @@ func stringValue(raw json.RawMessage) (string, bool) {
 
 func text(raw json.RawMessage, limit int) (string, error) {
 	value, ok := stringValue(raw)
-	if !ok || utf16Length(value) > limit {
+	if !ok || utf8.RuneCountInString(value) > limit {
 		return "", invalid("Backup contains invalid text.")
 	}
 	return value, nil
@@ -386,14 +386,6 @@ func presetEnd(timeframe, startsOn string) string {
 	default:
 		return ""
 	}
-}
-
-func utf16Length(value string) int {
-	length := 0
-	for _, character := range value {
-		length += utf16.RuneLen(character)
-	}
-	return length
 }
 
 func trim(value string) string {
