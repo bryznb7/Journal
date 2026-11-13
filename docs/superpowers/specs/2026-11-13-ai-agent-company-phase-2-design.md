@@ -108,6 +108,11 @@ The finder and verifier agents of `daybook-review` (`find:*`, `verify:*`) and `d
 - **Confirm before relying on it (plan's first parallel task):** two sessions running at once on disjoint files, each committing on its own branch; that a `+Nk` target in the brief applies in the child session (if not, the child is bounded by `maxAgents` alone, and the spec says so); and that the child can run Workflow from its brief.
 - Read-only runs do not count toward the cap of 2.
 
+## Probe results (2026-11-13)
+
+- **Explore (run `wf_b1a68714-25f`): pass.** With `agentType: 'Explore'`, `model: 'haiku'`, every assistant message ran on Haiku, the agent returned the exact last line of `docs/CODEBASE.md`, and it had no Edit or Write. It does have Bash, PowerShell and MCP tools that can write (GitHub, docs, session tools), which the rulebook states. Cost: 96,358 weighted.
+- **Parallel sessions: pass, with one limit.** Two `start_session` sessions (`use_worktree: true`) each committed on their own worktree branch (`claude/gracious-hertz-78009c`, `claude/quirky-lederberg-bd793b`) within the same two seconds, and each ran Workflow from its brief. A `+20k` at the start of the brief did **not** set the child's turn target (`budget.total` was `null` in both). So a parallel task is bounded by its `maxAgents` alone, plus the CEO's estimate before launch; the skill says so.
+
 ## Constraints
 
 - Never Fable; Opus at most `high`; Sonnet or Haiku for mechanical stages.
