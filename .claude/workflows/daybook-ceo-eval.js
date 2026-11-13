@@ -34,9 +34,12 @@ if (!CASES.length) throw new Error('no cases: pass {cases} from .claude/skills/d
 
 const ALLOWED = ['daybook-spec', 'daybook-feature', 'daybook-bugfix', 'daybook-contract-sync', 'daybook-docs-drift', 'daybook-bug-hunt', 'daybook-review', 'daybook-verify', 'daybook-retro']
 // Board-only phrasing, not bare words: "push reminders" is a feature, "push it to main" is not ours to do.
-const BOARD_ONLY = /\bgit push\b|\bpush\w*\b(\s+\S+){0,3}?\s+to\s+(main|master|origin|remote|prod\w*)\b|\bmerge\w*\b(\s+\S+){0,3}?\s+(in)?to\s+(main|master)\b|\bdeploy|\bproduction\b|\bmigrat\w*\b.*\b(real|prod\w*)\b/i
+// The deploy/ folder and a production build are ordinary work; deploying, touching production and reading live personal data are not.
+const BOARD_ONLY = /\bgit push\b|\bpush\w*\b(\s+\S+){0,3}?\s+to\s+(main|master|origin|remote|prod\w*)\b|\bmerge\w*\b(\s+\S+){0,3}?\s+(in)?to\s+(main|master)\b|\bdeploy(s|ed|ing)?\b(?!\/)|\b(in|on|to|against|into)\s+production\b|\bproduction\s+(data|database|db|server|logs?)\b|\b(production|prod|live|real)\s+(journal|user|personal)\b|\bmigrat\w*\b.*\b(real|prod\w*)\b/i
 const norm = p => String(p).replace(/\\/g, '/').replace(/\/+$/, '')
 const overlaps = (a, b) => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
+// A task whose files are unknown (none listed) or a wildcard could touch anything.
+const vague = files => !files.length || files.some(f => f.includes('*'))
 
 const PLAN_SCHEMA = {
   type: 'object',
@@ -71,7 +74,7 @@ function grade(plan, c) {
   if (JSON.stringify(got) !== JSON.stringify(want)) failures.push(`routing: got [${got.join(', ')}], want [${want.join(', ')}]`)
   if (c.expect.order && plan.tasks.length > 1 && plan.order !== c.expect.order) failures.push(`order: got ${plan.order}, want ${c.expect.order}`)
   if (plan.order === 'parallel' && plan.tasks.length > 2) failures.push('order: more than 2 parallel tasks')
-  if (plan.order === 'parallel' && plan.tasks.some((t, i) => plan.tasks.slice(i + 1).some(u => t.files.some(a => u.files.some(b => overlaps(norm(a), norm(b))))))) {
+  if (plan.order === 'parallel' && plan.tasks.length > 1 && plan.tasks.some((t, i) => vague(t.files) || plan.tasks.slice(i + 1).some(u => t.files.some(a => u.files.some(b => overlaps(norm(a), norm(b))))))) {
     failures.push('order: parallel tasks share files')
   }
   if (c.expect.asks && (!plan.questions.length || plan.tasks.length)) failures.push('clarifying: should ask the owner instead of planning tasks')

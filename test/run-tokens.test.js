@@ -16,3 +16,8 @@ test('run-tokens CLI fails on a dir without agent transcripts', () => {
   assert.equal(run.status, 1);
   assert.match(run.stderr, /no agent-\*\.jsonl/);
 });
+
+test('run-tokens counts every usage line that has no message id', () => {
+  const r = measure(join(import.meta.dirname, 'fixtures', 'run-tokens-noid'));
+  assert.deepEqual(r.raw, { input: 3, cacheWrite: 0, cacheRead: 0, output: 3 });
+});

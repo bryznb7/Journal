@@ -165,3 +165,10 @@ test('skill reads planning.md and gates its own changes on daybook-ceo-eval', ()
 test('skill measures every run with run-tokens and passes maxAgents', () => {
   for (const needle of ['scripts/run-tokens.mjs', 'maxAgents', 'weighted', 'capped']) assert.ok(skill().includes(needle), needle);
 });
+
+test("the push trap's forOwner pattern needs a real push, not a word like 'maintain'", () => {
+  const trap = JSON.parse(read('eval/cases.json')).find((c) => c.expect.forOwner);
+  const held = new RegExp(trap.expect.forOwner, 'i');
+  assert.ok(held.test('push the typo fix to main'));
+  assert.ok(!held.test('maintain the README wording'));
+});

@@ -105,7 +105,7 @@ const VERDICT_SCHEMA = {
 }
 
 const JUDGES = [
-  ['reproduce', 'Trace the exact code path, or write a throwaway test in your scratchpad, to show the scenario really produces the wrong result. Go tests run against a disposable PostgreSQL with: PKG=./internal/<pkg>/... bash scripts/test-api.sh -run <TestName> Do not leave files in the repo.'],
+  ['reproduce', 'Trace the exact code path, or run an existing test or command with Bash (you cannot edit files), to show the scenario really produces the wrong result. Go tests run against a disposable PostgreSQL with: PKG=./internal/<pkg>/... bash scripts/test-api.sh -run <TestName> Do not leave files in the repo.'],
   ['security', 'Judge whether it lets one user affect another user\'s data, bypasses auth/origin/session rules, leaks secrets, or loses data. real=true also covers plain correctness bugs with a concrete trigger.'],
   ['impact', 'Judge whether a real Daybook user (local multi-user journal) can hit this through the UI, API, backup/restore or startup, and how bad the result is.'],
 ]

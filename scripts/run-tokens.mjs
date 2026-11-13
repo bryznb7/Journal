@@ -17,8 +17,11 @@ export function measure(dir) {
       let entry;
       try { entry = JSON.parse(line); } catch { continue; }
       const message = entry && entry.message;
-      if (!message || !message.usage || seen.has(message.id)) continue;
-      seen.add(message.id);
+      if (!message || !message.usage) continue;
+      if (message.id) {
+        if (seen.has(message.id)) continue;
+        seen.add(message.id);
+      }
       raw.input += message.usage.input_tokens || 0;
       raw.cacheWrite += message.usage.cache_creation_input_tokens || 0;
       raw.cacheRead += message.usage.cache_read_input_tokens || 0;
