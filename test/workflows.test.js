@@ -33,16 +33,21 @@ async function runWorkflow(file, args, { mode = 'empty', respond = () => undefin
     if (answer !== undefined) return answer;
     return options.schema ? fake(options.schema, mode) : 'ok';
   };
-  const parallel = (thunks) => Promise.all(thunks.map((thunk) => thunk()));
+  // Like the runtime, a thunk or stage that throws resolves to null instead of rejecting the call.
+  const parallel = (thunks) => Promise.all(thunks.map((thunk) => Promise.resolve().then(thunk).catch(() => null)));
   const pipeline = (items, ...stages) => Promise.all(items.map(async (item, index) => {
     let value = item;
-    for (const stage of stages) value = await stage(value, item, index);
-    return value;
+    try {
+      for (const stage of stages) value = await stage(value, item, index);
+      return value;
+    } catch {
+      return null;
+    }
   }));
   const nestedCalls = [];
   const workflow = async (ref, nestedArgs) => {
     nestedCalls.push({ path: ref.scriptPath, args: nestedArgs });
-    return nested || { green: true, checks: [], preExisting: [], confirmed: [] };
+    return nested || { green: true, checks: [], preExisting: [], confirmed: [], agentsUsed: 3 };
   };
   const out = await script(agent, parallel, pipeline, () => {}, () => {}, workflow, args, { total: null });
   const tiers = (label) => calls.filter((call) => call.label === label).map((call) => `${call.model}/${call.effort}`);
@@ -88,7 +93,7 @@ test('the helper blocks copied into each workflow stay identical', () => {
   const block = (text, start, end) => text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)) + end.length);
   const tierBlocks = files.map((file) => block(source(file), 'const tier = label', "const plain = (prompt, opts) => agent(prompt, tiered(opts))\n"));
   const lessonFiles = files.filter((file) => file !== 'daybook-retro.js');
-  const lessonBlocks = lessonFiles.map((file) => block(source(file), '// Cross-run learning', "tiered({ label: 'retro', phase: 'Retro' }),\n)\n"));
+  const lessonBlocks = lessonFiles.map((file) => block(source(file), '// Cross-run learning', "{ ...tier('retro'), label: 'retro', phase: 'Retro' },\n)\n"));
   for (const [i, file] of files.entries()) assert.equal(tierBlocks[i], tierBlocks[0], `tier helpers differ between ${files[0]} and ${file}`);
   for (const [i, file] of lessonFiles.entries()) assert.equal(lessonBlocks[i], lessonBlocks[0], `lessons/retro helpers differ between ${lessonFiles[0]} and ${file}`);
 });
@@ -117,7 +122,7 @@ test('every workflow completes in every stub mode with explicit tiers, lessons a
 
 test('an unknown agent label throws instead of inheriting session settings', () => {
   const text = source('daybook-verify.js');
-  const tier = new Function(`${text.slice(text.indexOf('const TIERS'), text.indexOf('const tiered'))}return tier;`)();
+  const tier = new Function(`${text.slice(text.indexOf('const TIERS'), text.indexOf('// Agent cap'))}return tier;`)();
   assert.throws(() => tier('mystery'), /no model tier/);
   assert.deepEqual(tier('fix:hard:round9'), { model: 'opus', effort: 'high' });
 });
@@ -321,6 +326,48 @@ test('retro: false reaches every nested workflow run, and nested runs keep their
     const on = await runWorkflow(file, { ...base, allowDirty: true }, { mode });
     for (const call of on.nestedCalls) assert.notEqual(call.args?.retro, false, `${file} -> ${call.path}`);
   }
+});
+
+test('maxAgents stops a run and says so', async () => {
+  for (const file of files) {
+    const { out, calls } = await runWorkflow(file, { ...smokeArgs(false), maxAgents: 1 }, { mode: 'deep' });
+    assert.ok(calls.length <= 1, `${file}: started ${calls.length} agents under maxAgents 1`);
+    assert.equal(out.capped?.limit, 1, `${file}: capped.limit`);
+    assert.ok(out.capped.skipped > 0, `${file}: capped.skipped`);
+    assert.equal(out.agentsUsed, calls.length, `${file}: agentsUsed`);
+  }
+});
+
+test('maxAgents: 0 starts no agent', async () => {
+  for (const file of files) {
+    const { out, calls } = await runWorkflow(file, { ...smokeArgs(false), maxAgents: 0 }, { mode: 'fill' });
+    assert.equal(calls.length, 0, file);
+    assert.equal(out.capped?.used, 0, file);
+  }
+});
+
+test('without maxAgents nothing is capped and every agent is counted', async () => {
+  for (const file of files) {
+    const { out, calls, nestedCalls } = await runWorkflow(file, smokeArgs(false), { mode: 'fill' });
+    assert.equal(out.capped, undefined, file);
+    assert.equal(out.agentsUsed, calls.length + 3 * nestedCalls.length, `${file}: agentsUsed counts own agents plus nested runs'`);
+    for (const call of nestedCalls) assert.equal(call.args?.maxAgents, undefined, `${file} -> ${call.path}`);
+  }
+});
+
+test('nested runs get the remaining allowance', async () => {
+  for (const [file, base] of [['daybook-feature.js', { request: 'x' }], ['daybook-bugfix.js', { bug: 'b' }]]) {
+    const { nestedCalls } = await runWorkflow(file, { ...base, allowDirty: true, retro: false, maxAgents: 50 }, { mode: 'fill' });
+    assert.ok(nestedCalls.length > 0, file);
+    for (const call of nestedCalls) assert.ok(Number.isInteger(call.args.maxAgents) && call.args.maxAgents < 50, `${file} -> ${call.path}: ${call.args.maxAgents}`);
+  }
+});
+
+test('retro does not count toward the cap and is skipped when the run was capped', async () => {
+  const free = await runWorkflow('daybook-verify.js', smokeArgs(true), { mode: 'fill' });
+  assert.equal(free.out.agentsUsed, free.calls.length - 1);
+  const capped = await runWorkflow('daybook-verify.js', { ...smokeArgs(true), maxAgents: 1 }, { mode: 'fill' });
+  assert.ok(!capped.calls.some((call) => call.label === 'retro'));
 });
 
 test('no workflow tier runs above high effort (owner cap: Opus high, never Fable)', () => {
