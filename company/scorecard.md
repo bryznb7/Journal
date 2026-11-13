@@ -7,6 +7,7 @@ One row per cycle. Reverted and Overruled are filled in when the owner reverts a
 | 2026-11-13 | 1 (daybook-bug-hunt, report only, capped) | n/a (no code task) | 0 | | | 4.03m weighted of 10m (default) |
 | 2026-11-13 fix-all | 16 (daybook-bugfix) | 14 of 16 | 2 (auth-unverified-squatter, http-body-timeouts) | | | 23.10m weighted of 24m (owner) |
 | 2026-11-13 timeouts-rerun | 1 (daybook-bugfix rerun) | 1 of 1 | 0 | | | 1.23m weighted of 10m (default) |
+| 2026-11-13 review-followups | 2 (daybook-bugfix on 9, 13) | 2 of 2 | 0 | | | 3.46m weighted of 10m (default) |
 
 ## Rates
 
