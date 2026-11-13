@@ -174,3 +174,33 @@ func TestThoughtsCreatedBetweenAreHalfOpenOrderedAndTenantScoped(t *testing.T) {
 		t.Fatalf("type name = %q", got[0].TypeName)
 	}
 }
+
+func TestRenameThoughtTypeMissingOrForeignIsNotDuplicate(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
+
+	work, err := store.CreateThoughtType(ctx, alice, "Work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateThoughtType(ctx, alice, "Home"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RenameThoughtType(ctx, alice, 999999, "x"); !errors.Is(err, thoughts.ErrThoughtTypeMissing) {
+		t.Fatalf("missing rename error = %v", err)
+	}
+	if _, err := store.RenameThoughtType(ctx, bob, work.ID, "x"); !errors.Is(err, thoughts.ErrThoughtTypeMissing) {
+		t.Fatalf("foreign rename error = %v", err)
+	}
+	if _, err := store.RenameThoughtType(ctx, alice, work.ID, "home"); !errors.Is(err, thoughts.ErrDuplicateType) {
+		t.Fatalf("duplicate rename error = %v", err)
+	}
+}

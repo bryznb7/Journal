@@ -26,7 +26,8 @@ func (s *Store) ListThoughtTypes(ctx context.Context, userID int64) ([]thoughts.
 
 func (s *Store) CreateThoughtType(ctx context.Context, userID int64, name string) (thoughts.ThoughtType, error) {
 	row, err := gen.New(s.db).CreateThoughtType(ctx, gen.CreateThoughtTypeParams{UserID: userID, Name: name})
-	if isDuplicateThoughtType(err) {
+	// ON CONFLICT DO NOTHING RETURNING yields no rows on a name conflict.
+	if errors.Is(err, pgx.ErrNoRows) || isDuplicateThoughtType(err) {
 		return thoughts.ThoughtType{}, thoughts.ErrDuplicateType
 	}
 	if err != nil {
@@ -192,9 +193,6 @@ func textPointer(value pgtype.Text) *string {
 }
 
 func isDuplicateThoughtType(err error) bool {
-	if errors.Is(err, pgx.ErrNoRows) {
-		return true
-	}
 	var databaseError *pgconn.PgError
 	return errors.As(err, &databaseError) && databaseError.Code == "23505" && databaseError.ConstraintName == "thought_types_user_ascii_name_unique"
 }
