@@ -50,21 +50,21 @@ SET user_id = EXCLUDED.user_id;
 
 -- name: ClaimDueReminders :many
 -- The only cross-tenant statement: the scheduler claims each due account once per local day and reminder time.
+-- The reminder's day is (local time - reminder_time)::date, so a window that crosses local midnight stays on the day it started.
 -- shortcut: only the last claimed time is kept, so moving back to an earlier time still inside its window resends; store a set of times per day if that matters.
 UPDATE app_settings s
-SET reminder_sent_on = (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date,
+SET reminder_sent_on = ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date,
     reminder_sent_time = s.reminder_time
 WHERE s.reminder_time IS NOT NULL
-  AND (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::time >= s.reminder_time
-  AND (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::time - s.reminder_time < interval '1 hour'
-  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+  AND ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::time < interval '1 hour'
+  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
            AND s.reminder_sent_time IS NOT DISTINCT FROM s.reminder_time)
   AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
   AND NOT EXISTS (
       SELECT 1
       FROM daily_entries e
       WHERE e.user_id = s.user_id
-        AND e.date = (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+        AND e.date = ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
         AND btrim(e.content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
   )
 RETURNING s.user_id;
@@ -74,4 +74,4 @@ RETURNING s.user_id;
 UPDATE app_settings
 SET reminder_sent_on = NULL
 WHERE user_id = $1
-  AND reminder_sent_on = (sqlc.arg(now)::timestamptz AT TIME ZONE reminder_time_zone)::date;
+  AND reminder_sent_on = ((sqlc.arg(now)::timestamptz AT TIME ZONE reminder_time_zone) - reminder_sent_time::interval)::date;

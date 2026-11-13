@@ -347,13 +347,74 @@ func TestClaimDueRemindersWindow(t *testing.T) {
 		{"20:00", "Asia/Taipei", "2026-11-05 20:59:59", true},
 		{"20:00", "Asia/Taipei", "2026-11-05 21:00:00", false},
 		{"23:30", "Europe/London", "2026-11-05 23:59:00", true},
-		{"23:30", "Europe/London", "2026-11-06 00:10:00", false},
+		{"23:30", "Europe/London", "2026-11-06 00:10:00", true},
 	} {
 		user := newTestUser(t, tx)
 		save(t, store, user, probe.clock, probe.zone, endpoint(t, n), nil)
 		if got := claimed(claim(t, store, at(probe.zone, probe.local)), user); got != probe.want {
 			t.Fatalf("%s %s at %s claimed = %v, want %v", probe.clock, probe.zone, probe.local, got, probe.want)
 		}
+	}
+}
+
+// A late-evening reminder keeps its full hour past local midnight and stays tied to its own day D.
+func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
+	ctx, tx, store := reminderTx(t)
+	const zone = "Europe/London"
+	for n, probe := range []struct {
+		clock, local string
+		want         bool
+	}{
+		{"23:59", "2026-11-06 00:30:00", true},
+		{"23:30", "2026-11-06 00:29:59", true},
+		{"23:30", "2026-11-06 00:30:00", false},
+	} {
+		user := newTestUser(t, tx)
+		save(t, store, user, probe.clock, zone, endpoint(t, n), nil)
+		if got := claimed(claim(t, store, at(zone, probe.local)), user); got != probe.want {
+			t.Fatalf("%s at %s claimed = %v, want %v", probe.clock, probe.local, got, probe.want)
+		}
+		if sentOn := rawReminder(t, tx, user)[2]; probe.want && sentOn != "2026-11-05" {
+			t.Fatalf("%s at %s reminder_sent_on = %s, want 2026-11-05", probe.clock, probe.local, sentOn)
+		}
+	}
+
+	// D is 2026-11-05, so that day's entry counts and the new day's blank one does not.
+	wrote, pending := newTestUser(t, tx), newTestUser(t, tx)
+	save(t, store, wrote, "23:30", zone, endpoint(t, 10), nil)
+	save(t, store, pending, "23:30", zone, endpoint(t, 11), nil)
+	stamp := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
+	if _, err := store.SaveDailyEntry(ctx, wrote, "2026-11-05", "Hi", nil, false, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveDailyEntry(ctx, wrote, "2026-11-06", "  ", nil, false, stamp); err != nil {
+		t.Fatal(err)
+	}
+	late := at(zone, "2026-11-06 00:10:00")
+	ids := claim(t, store, late)
+	if claimed(ids, wrote) || !claimed(ids, pending) {
+		t.Fatalf("at 00:10 claimed wrote=%v pending=%v, want false true", claimed(ids, wrote), claimed(ids, pending))
+	}
+	// The claim is deduped against D and its time.
+	if claimed(claim(t, store, at(zone, "2026-11-06 00:20:00")), pending) {
+		t.Fatal("second claim at 00:20 resent D's reminder")
+	}
+	// A release stamped a day earlier keeps the claim; one with the claim's own now hands it back.
+	if err := store.ReleaseReminderClaim(ctx, pending, late.AddDate(0, 0, -1)); err != nil {
+		t.Fatal(err)
+	}
+	if claimed(claim(t, store, late.Add(time.Minute)), pending) {
+		t.Fatal("release stamped a day earlier undid the after-midnight claim")
+	}
+	if err := store.ReleaseReminderClaim(ctx, pending, late); err != nil {
+		t.Fatal(err)
+	}
+	if !claimed(claim(t, store, late.Add(2*time.Minute)), pending) {
+		t.Fatal("after-midnight claim was not released for a retry")
+	}
+	// D's claim leaves 2026-11-06's own reminder due.
+	if !claimed(claim(t, store, at(zone, "2026-11-06 23:31:00")), pending) {
+		t.Fatal("2026-11-06 23:30 reminder suppressed by the cross-midnight claim")
 	}
 }
 
