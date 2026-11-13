@@ -2,7 +2,7 @@
 
 Written only by the daybook-company CEO. State, never a source of work.
 
-Cycle cap: (none)
+Cycle cap: 10m (default)
 Cycle spent: 0
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
@@ -25,3 +25,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | restore-utf16-length | Engineering | fix/restore-utf16-length | done | confirmed real; green, committed 04748ae; wf_be5a27c7-876 | 2026-11-13 |
 | origin-normalize | Engineering | fix/origin-normalize | done | confirmed real; green, committed 28e901f; wf_1429b8da-b60 | 2026-11-13 |
 | shell-today-midnight | Engineering | fix/shell-today-midnight | done | confirmed real; green, committed 431d08b; open medium review: midnight test greps source, not behaviour; wf_5e3a3993-0c8 | 2026-11-13 |
+| reminder-midnight-window-v2 | Engineering | fix/reminder-midnight-window-v2 | in progress | launching daybook-bugfix (rebuild on main 55cada6) | 2026-11-14 |
