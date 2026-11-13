@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestReminderMigrationPairConstraint(t *testing.T) {
@@ -489,5 +491,70 @@ func TestConcurrentClaimsClaimOnce(t *testing.T) {
 	}
 	if hits != 1 {
 		t.Fatalf("user claimed by %d concurrent claims, want 1", hits)
+	}
+}
+
+// Commits on purpose: ClearReminder must wait for a SaveReminder still in flight on another connection.
+func TestClearReminderWaitsForConcurrentSave(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	store := NewStore(pool)
+	alice := newTestUser(t, pool)
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", alice) })
+	device := endpoint(t, 1)
+
+	// Tx A is SaveReminder stopped just before commit.
+	txA, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = txA.Rollback(ctx) }()
+	var pidA int32
+	if err := txA.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pidA); err != nil {
+		t.Fatal(err)
+	}
+	queries := gen.New(txA)
+	if _, err := queries.LockBackupUser(ctx, alice); err != nil {
+		t.Fatal(err)
+	}
+	if err := queries.UpsertPushSubscription(ctx, gen.UpsertPushSubscriptionParams{UserID: alice, Endpoint: device}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := queries.SetReminder(ctx, gen.SetReminderParams{UserID: alice, ReminderTime: pgtype.Time{Microseconds: 21 * 3600 * 1_000_000, Valid: true}, ReminderTimeZone: "UTC"}); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- store.ClearReminder(ctx, alice) }()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var blocked int
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))", pidA).Scan(&blocked); err != nil {
+			t.Fatal(err)
+		}
+		if blocked > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("ClearReminder never waited on the in-flight save")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := txA.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	endpoints, err := store.ListPushEndpoints(ctx, alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(endpoints) != 0 {
+		t.Fatalf("endpoints after clear = %v, want none", endpoints)
+	}
+	if got := get(t, store, alice, &device); !sameReminder(got, Reminder{}) {
+		t.Fatalf("reminder after clear = %+v, want off with no devices", got)
 	}
 }

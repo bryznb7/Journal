@@ -90,6 +90,10 @@ func (s *Store) ClearReminder(ctx context.Context, userID int64) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := gen.New(tx)
+	// Wait behind a concurrent SaveReminder so the DELETE sees its new endpoint.
+	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
+		return err
+	}
 	if err := queries.DeleteUserPushSubscriptions(ctx, userID); err != nil {
 		return err
 	}
