@@ -77,7 +77,7 @@ func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.
 	}
 	id, err := gen.New(s.db).CreateThought(ctx, gen.CreateThoughtParams{
 		UserID: userID, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
-		CreatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+		CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true}, // API timestamps and memory cursors are millisecond precision
 	})
 	if err != nil {
 		return thoughts.Thought{}, err
