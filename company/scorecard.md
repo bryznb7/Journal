@@ -4,3 +4,4 @@ One row per cycle. Reverted and Overruled are filled in when the owner reverts a
 
 | Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |
 |---|---|---|---|---|---|---|
+| 2026-11-13 docs-drift | 1 | 1 | 0 | 0 | 0 | 471,607 (subagent total; turn target +150k, cap 300k: both exceeded) |
