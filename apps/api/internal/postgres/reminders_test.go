@@ -316,6 +316,27 @@ func TestClaimDueRemindersSkipsWrittenDaysAndRepeats(t *testing.T) {
 	}
 }
 
+func TestReleaseReminderClaimAllowsRetryOnlyForThatUserAndDay(t *testing.T) {
+	ctx, tx, store := reminderTx(t)
+	a, b := newTestUser(t, tx), newTestUser(t, tx)
+	save(t, store, a, "20:00", "Asia/Taipei", endpoint(t, 1), nil)
+	save(t, store, b, "20:00", "Asia/Taipei", endpoint(t, 2), nil)
+	first := time.Date(2026, 11, 5, 12, 5, 0, 0, time.UTC)
+	if got := claimedAmong(claim(t, store, first), a, b); !slices.Equal(got, []int64{a, b}) {
+		t.Fatalf("first claim = %v, want both", got)
+	}
+	// A release stamped with another local day must not undo today's claim.
+	if err := store.ReleaseReminderClaim(ctx, a, first.AddDate(0, 0, -1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ReleaseReminderClaim(ctx, b, first); err != nil {
+		t.Fatal(err)
+	}
+	if got := claimedAmong(claim(t, store, first.Add(time.Minute)), a, b); !slices.Equal(got, []int64{b}) {
+		t.Fatalf("claim after release = %v, want only b=%d (a=%d)", got, b, a)
+	}
+}
+
 func TestClaimDueRemindersWindow(t *testing.T) {
 	_, tx, store := reminderTx(t)
 	for n, probe := range []struct {

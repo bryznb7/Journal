@@ -68,3 +68,10 @@ WHERE s.reminder_time IS NOT NULL
         AND btrim(e.content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
   )
 RETURNING s.user_id;
+
+-- name: ReleaseReminderClaim :exec
+-- Hands a claim back after no device accepted, so a later tick in the window retries; the date guard keeps a newer day's claim.
+UPDATE app_settings
+SET reminder_sent_on = NULL
+WHERE user_id = $1
+  AND reminder_sent_on = (sqlc.arg(now)::timestamptz AT TIME ZONE reminder_time_zone)::date;

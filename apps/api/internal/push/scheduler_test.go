@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,7 +22,9 @@ type fakeStore struct {
 	claims    atomic.Int32
 	ids       []int64
 	endpoints []string
+	listErr   error
 	deleted   []deletion
+	released  []int64
 }
 
 func (f *fakeStore) ClaimDueReminders(context.Context, time.Time) ([]int64, error) {
@@ -30,7 +33,13 @@ func (f *fakeStore) ClaimDueReminders(context.Context, time.Time) ([]int64, erro
 }
 
 func (f *fakeStore) ListPushEndpoints(context.Context, int64) ([]string, error) {
-	return f.endpoints, nil
+	return f.endpoints, f.listErr
+}
+
+// ReleaseReminderClaim hands a claim back so a later tick in the window can retry that user.
+func (f *fakeStore) ReleaseReminderClaim(_ context.Context, userID int64, _ time.Time) error {
+	f.released = append(f.released, userID)
+	return nil
 }
 
 func (f *fakeStore) DeletePushSubscription(_ context.Context, userID int64, endpoint string) error {
@@ -81,6 +90,54 @@ func TestRunOnceDeletesOnlyGoneEndpoints(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), `"timeout":true`) {
 		t.Fatalf("log lacks timeout: %s", logs.String())
+	}
+}
+
+func TestRunOnceReleasesClaimWhenNoDeviceAccepts(t *testing.T) {
+	type answer struct {
+		status int
+		err    error
+	}
+	cases := []struct {
+		name         string
+		listErr      error
+		answers      []answer
+		wantReleased bool
+	}{
+		{name: "only device answers 503", answers: []answer{{503, nil}}, wantReleased: true},
+		{name: "only device answers 429", answers: []answer{{429, nil}}, wantReleased: true},
+		{name: "only device times out", answers: []answer{{0, context.DeadlineExceeded}}, wantReleased: true},
+		{name: "endpoint list fails", listErr: errors.New("boom"), wantReleased: true},
+		{name: "one device accepted", answers: []answer{{201, nil}, {503, nil}}, wantReleased: false},
+		{name: "every device gone", answers: []answer{{410, nil}}, wantReleased: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			byEndpoint := map[string]answer{}
+			var endpoints []string
+			for i, a := range tc.answers {
+				endpoint := "https://push.example/e" + strconv.Itoa(i)
+				endpoints = append(endpoints, endpoint)
+				byEndpoint[endpoint] = a
+			}
+			store := &fakeStore{ids: []int64{7}, endpoints: endpoints, listErr: tc.listErr}
+			scheduler := Scheduler{
+				Store: store,
+				Send: func(_ context.Context, endpoint string) (int, error) {
+					a := byEndpoint[endpoint]
+					return a.status, a.err
+				},
+				Now:    time.Now,
+				Logger: slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+			}
+
+			scheduler.RunOnce(context.Background())
+
+			released := len(store.released) == 1 && store.released[0] == 7
+			if released != tc.wantReleased || len(store.released) > 1 {
+				t.Fatalf("released = %v, want user 7 released: %v (a kept claim blocks every retry that local day)", store.released, tc.wantReleased)
+			}
+		})
 	}
 }
 
