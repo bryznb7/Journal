@@ -79,6 +79,10 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "revoke push subscriptions", err)
 		return
 	}
+	if _, err = tx.Exec(r.Context(), revokeAccountTokens, id); err != nil {
+		s.internalError(w, r, "revoke account tokens", err)
+		return
+	}
 	if err = tx.Commit(r.Context()); err != nil {
 		s.internalError(w, r, "commit password change", err)
 		return

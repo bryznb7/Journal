@@ -273,3 +273,114 @@ func TestRegisterInviteGateIntegration(t *testing.T) {
 		t.Fatalf("verify link not mailed: %q", mail.body)
 	}
 }
+
+func TestCredentialChangeRevokesTokens(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("auth-revoke-%d@example.test", time.Now().UnixNano())
+	var userID int64
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID) })
+	request := func(method, path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(method, path, bytes.NewReader(encoded))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	mailed := func(what string) string {
+		t.Helper()
+		token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+		if len(token) != 2 {
+			t.Fatalf("%s token not mailed", what)
+		}
+		mail.body = ""
+		return token[1]
+	}
+	password := "first password 123"
+	signIn := func() *http.Cookie {
+		t.Helper()
+		w := request(http.MethodPost, "/api/auth/sign-in", map[string]string{"email": email, "password": password}, nil)
+		if w.Code != 200 {
+			t.Fatalf("sign-in: %d %s", w.Code, w.Body.String())
+		}
+		return w.Result().Cookies()[0]
+	}
+	requestEmailChange := func(to string) string {
+		t.Helper()
+		if w := request(http.MethodPut, "/api/account/email", map[string]string{"email": to, "currentPassword": password}, signIn()); w.Code != 202 {
+			t.Fatalf("email change: %d %s", w.Code, w.Body.String())
+		}
+		return mailed("email change")
+	}
+	requestReset := func() string {
+		t.Helper()
+		if w := request(http.MethodPost, "/api/auth/forgot-password", map[string]string{"email": email}, nil); w.Code != 202 {
+			t.Fatalf("forgot: %d", w.Code)
+		}
+		return mailed("reset")
+	}
+	expectRejected := func(step, path string, body map[string]string) {
+		t.Helper()
+		if w := request(http.MethodPost, path, body, nil); w.Code != 400 {
+			t.Fatalf("%s: stale token accepted: %d %s", step, w.Code, w.Body.String())
+		}
+	}
+	if w := request(http.MethodPost, "/api/auth/register", map[string]string{"email": email, "name": "Revoke User", "password": password}, nil); w.Code != 202 {
+		t.Fatalf("register: %d %s", w.Code, w.Body.String())
+	}
+	if err := pool.QueryRow(context.Background(), "SELECT id FROM users WHERE email = $1", email).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": mailed("verification")}, nil); w.Code != 204 {
+		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
+	}
+
+	// 1) A password change must revoke a pending email-change token.
+	attacker := "attacker-" + email
+	emailToken := requestEmailChange(attacker)
+	if w := request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": password, "newPassword": "second password 456"}, signIn()); w.Code != 204 {
+		t.Fatalf("password change: %d %s", w.Code, w.Body.String())
+	}
+	password = "second password 456"
+	expectRejected("email token after password change", "/api/auth/verify", map[string]string{"token": emailToken, "purpose": "email"})
+	var current string
+	if err := pool.QueryRow(context.Background(), "SELECT email FROM users WHERE id = $1", userID).Scan(&current); err != nil || current != email {
+		t.Fatalf("email changed after password change: %q %v", current, err)
+	}
+
+	// 2) A confirmed email change must revoke a reset token mailed to the old address.
+	resetToken := requestReset()
+	newEmail := "new-" + email
+	if w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": requestEmailChange(newEmail), "purpose": "email"}, nil); w.Code != 204 {
+		t.Fatalf("email verify: %d %s", w.Code, w.Body.String())
+	}
+	email = newEmail
+	expectRejected("reset token after email change", "/api/auth/reset-password", map[string]string{"token": resetToken, "password": "attacker password 000"})
+
+	// 3) A password reset must revoke a pending email-change token.
+	emailToken = requestEmailChange("attacker2-" + email)
+	if w := request(http.MethodPost, "/api/auth/reset-password", map[string]string{"token": requestReset(), "password": "third password 789"}, nil); w.Code != 204 {
+		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
+	}
+	expectRejected("email token after reset", "/api/auth/verify", map[string]string{"token": emailToken, "purpose": "email"})
+}
