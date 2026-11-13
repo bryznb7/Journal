@@ -19,6 +19,15 @@ The owner's message is the only source of new work. Parse three things from it:
 
 A message with no request (e.g. `status`) just reports the board.
 
+## Bootstrap and resume
+
+Do this first, every time:
+
+1. If `.worktrees/company-notebook` exists, use it.
+2. Else, if the branch exists (`git rev-parse --verify company/notebook` succeeds), run `git worktree add .worktrees/company-notebook company/notebook`. Never create a second branch.
+3. Else run `git worktree add .worktrees/company-notebook -b company/notebook main`, copy `board.md`, `decisions.md` and `scorecard.md` from this skill's `notebook/` folder into `.worktrees/company-notebook/company/`, and commit there: `git -C .worktrees/company-notebook add company && git -C .worktrees/company-notebook commit -m "chore(company): open notebook"`.
+4. Read `company/board.md`. If a task is `in progress` or `waiting for owner`, say so before anything else and resume it from its "Step reached". Check its branch and `git log` to see what already happened. Never start the same task twice.
+
 ## 2. Pre-cycle checks
 
 Run all of these before anything launches. On any failure, say which check failed and stop. **No budget, no launch.**

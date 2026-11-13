@@ -60,3 +60,29 @@ test('rulebook model rule: never Fable, Opus at most high', () => {
   assert.match(rulebook(), /never fable/i);
   assert.match(rulebook(), /opus at no more than high/i);
 });
+
+const HEADERS = {
+  'notebook/board.md': '| Task | Department | Branch | Status | Step reached | Updated |',
+  'notebook/decisions.md': '| Date | Task | Department | Why | Serial/parallel |',
+  'notebook/scorecard.md': '| Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |',
+};
+
+test('notebook templates carry the fixed header rows', () => {
+  for (const [file, header] of Object.entries(HEADERS)) assert.ok(read(file).split('\n').includes(header), `${file}: ${header}`);
+});
+
+test('board template has the budget lines and the four statuses', () => {
+  const board = read('notebook/board.md');
+  for (const needle of ['Cycle cap:', 'Cycle spent:', 'in progress', 'waiting for owner', 'blocked', 'done']) assert.ok(board.includes(needle), needle);
+});
+
+test('skill bootstraps the notebook worktree from an existing branch or a new one off main', () => {
+  for (const command of ['git worktree add .worktrees/company-notebook company/notebook', 'git worktree add .worktrees/company-notebook -b company/notebook main', 'git rev-parse --verify company/notebook']) assert.ok(skill().includes(command), command);
+});
+
+test('skill resumes an open task instead of starting it twice', () => {
+  assert.match(skill(), /## Bootstrap and resume/);
+  assert.match(skill(), /in progress/);
+  assert.match(skill(), /resume/i);
+  assert.match(skill(), /never start the same task twice/i);
+});
