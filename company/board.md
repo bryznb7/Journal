@@ -16,3 +16,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | http-body-timeouts | Engineering | fix/http-body-timeouts | blocked | not-found: investigators all named main.go:79 but layer scope excluded cmd/api; nothing changed; wf_c11d5abf-32a | 2026-11-13 |
 | memories-cursor-precision | Engineering | fix/memories-cursor-precision | done | green, committed e99c961 (adds a data migration truncating thoughts.created_at to ms); wf_20838adb-839 | 2026-11-13 |
 | rename-thought-type-404 | Engineering | fix/rename-thought-type-404 | done | green, committed 679271c; wf_d2250b4a-d4c | 2026-11-13 |
+| wishlist-state-zone | Engineering | fix/wishlist-state-zone | in progress | launching daybook-bugfix | 2026-11-13 |
