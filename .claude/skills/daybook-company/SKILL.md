@@ -44,7 +44,7 @@ Do this first, every time:
 Run all of these before anything launches. On any failure, say which check failed and stop. **No budget, no launch.**
 
 1. A turn target is present, and the cycle has a cycle cap (from this message, or from `board.md` when a cycle is already open).
-2. `Cycle spent` in `board.md`, plus your estimate for this turn, fits the cycle cap. If it doesn't, ask the owner to raise the cap or narrow the request.
+2. `Cycle spent` in `board.md`, plus your estimate for this turn, fits the cycle cap. Count **total** tokens (each Workflow run's reported `subagent_tokens`), not output tokens: the turn target only limits output tokens, and a report-only docs-drift run alone costs about 500k. If it doesn't fit, ask the owner to raise the cap or narrow the request.
 3. `git status --porcelain` prints nothing in the work checkout.
 4. `docker info` succeeds for every task that runs `daybook-verify`. That includes every code-changing task, since `daybook-feature`, `daybook-bugfix` and `daybook-contract-sync {fix: true}` call it, and an explicit verify. Without Docker, verify's Go and sqlc checks are blocked and the run can't go green. If it fails, tell the owner to start Docker Desktop.
 5. The notebook is ready (Bootstrap and resume).

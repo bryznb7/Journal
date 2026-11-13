@@ -96,6 +96,12 @@ A hard token target covers one turn, but a cycle spans several turns (spec, the 
 - **Second layer:** each department launch is given an agent cap through its args.
 - **Report:** every cycle report states tokens spent this turn and in the cycle so far.
 
+**Phase 1 acceptance finding (2026-11-13).** The turn target does not cap total cost. A report-only `daybook-docs-drift` run (5 agents) spent **471,607 total tokens** against `+150k` and `cap 300k`, and nothing stopped it. The workflow budget counts output tokens only, while most of a run's cost is input (agents reading code). Until phase 2 fixes this:
+
+- The cycle cap is checked against **total** tokens, using the usage figure each Workflow run reports (`subagent_tokens`), not against the turn target.
+- The CEO estimates **before** launch from past runs. A docs-drift run is about 500k. If the estimate exceeds the remaining cap, the CEO asks instead of launching.
+- **Phase 2 item:** a real total-token ceiling, e.g. per-department agent caps plus cheaper tiers for read-only sections, and a check whether the turn target can apply to total rather than output tokens.
+
 ## Parallel work
 
 - Steps within one task are always sequential (spec, build, check, report).
