@@ -11,7 +11,11 @@ WHERE s.user_id = $1;
 
 -- name: SetReminder :execrows
 UPDATE app_settings
-SET reminder_time = sqlc.arg(reminder_time)::time,
+SET reminder_sent_on = CASE
+        WHEN reminder_time IS DISTINCT FROM sqlc.arg(reminder_time)::time OR reminder_time_zone IS DISTINCT FROM sqlc.arg(reminder_time_zone)::text THEN NULL
+        ELSE reminder_sent_on
+    END,
+    reminder_time = sqlc.arg(reminder_time)::time,
     reminder_time_zone = sqlc.arg(reminder_time_zone)::text
 WHERE user_id = $1
   AND EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = sqlc.arg(reminder_time_zone)::text);
@@ -19,7 +23,8 @@ WHERE user_id = $1
 -- name: ClearReminder :exec
 UPDATE app_settings
 SET reminder_time = NULL,
-    reminder_time_zone = NULL
+    reminder_time_zone = NULL,
+    reminder_sent_on = NULL
 WHERE user_id = $1;
 
 -- name: DeleteUserPushSubscriptions :exec

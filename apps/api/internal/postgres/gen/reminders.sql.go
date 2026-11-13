@@ -53,7 +53,8 @@ func (q *Queries) ClaimDueReminders(ctx context.Context, now pgtype.Timestamptz)
 const clearReminder = `-- name: ClearReminder :exec
 UPDATE app_settings
 SET reminder_time = NULL,
-    reminder_time_zone = NULL
+    reminder_time_zone = NULL,
+    reminder_sent_on = NULL
 WHERE user_id = $1
 `
 
@@ -170,7 +171,11 @@ func (q *Queries) ListPushEndpoints(ctx context.Context, userID int64) ([]string
 
 const setReminder = `-- name: SetReminder :execrows
 UPDATE app_settings
-SET reminder_time = $2::time,
+SET reminder_sent_on = CASE
+        WHEN reminder_time IS DISTINCT FROM $2::time OR reminder_time_zone IS DISTINCT FROM $3::text THEN NULL
+        ELSE reminder_sent_on
+    END,
+    reminder_time = $2::time,
     reminder_time_zone = $3::text
 WHERE user_id = $1
   AND EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = $3::text)

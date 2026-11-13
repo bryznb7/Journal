@@ -404,31 +404,51 @@ func TestSaveReminderReplacesPreviousEndpoint(t *testing.T) {
 	}
 }
 
-func TestReminderChangesDoNotResendSameDay(t *testing.T) {
-	ctx, tx, store := reminderTx(t)
-	alice := newTestUser(t, tx)
-	device := endpoint(t, 1)
-	save(t, store, alice, "20:00", "Asia/Taipei", device, nil)
-	if !claimed(claim(t, store, at("Asia/Taipei", "2026-11-05 20:05:00")), alice) {
-		t.Fatal("alice not claimed at 20:05")
-	}
-	if sentOn := rawReminder(t, tx, alice)[2]; sentOn != "2026-11-05" {
-		t.Fatalf("reminder_sent_on = %s", sentOn)
-	}
-	save(t, store, alice, "20:30", "Asia/Taipei", device, nil)
-	if claimed(claim(t, store, at("Asia/Taipei", "2026-11-05 20:35:00")), alice) {
-		t.Fatal("claimed again after moving the time")
-	}
-	if err := store.ClearReminder(ctx, alice); err != nil {
-		t.Fatal(err)
-	}
-	save(t, store, alice, "20:40", "Asia/Taipei", device, nil)
-	if claimed(claim(t, store, at("Asia/Taipei", "2026-11-05 20:45:00")), alice) {
-		t.Fatal("claimed again after off and on")
-	}
-	if sentOn := rawReminder(t, tx, alice)[2]; sentOn != "2026-11-05" {
-		t.Fatalf("reminder_sent_on changed to %s", sentOn)
-	}
+// A sent reminder must not swallow the next one: changing the time, or turning
+// reminders off and on, re-arms today; saving the same time again does not.
+func TestReminderRearmAfterChange(t *testing.T) {
+	const zone = "Asia/Taipei"
+	t.Run("moved to a later time", func(t *testing.T) {
+		_, tx, store := reminderTx(t)
+		alice := newTestUser(t, tx)
+		device := endpoint(t, 1)
+		save(t, store, alice, "08:00", zone, device, nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
+			t.Fatal("alice not claimed at 08:05")
+		}
+		save(t, store, alice, "21:00", zone, device, nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
+			t.Fatal("not claimed at 21:05 after moving the sent 08:00 reminder to 21:00")
+		}
+	})
+	t.Run("turned off and on", func(t *testing.T) {
+		ctx, tx, store := reminderTx(t)
+		alice := newTestUser(t, tx)
+		device := endpoint(t, 1)
+		save(t, store, alice, "08:00", zone, device, nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
+			t.Fatal("alice not claimed at 08:05")
+		}
+		if err := store.ClearReminder(ctx, alice); err != nil {
+			t.Fatal(err)
+		}
+		save(t, store, alice, "21:00", zone, device, nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
+			t.Fatal("not claimed at 21:05 after turning off and on with 21:00")
+		}
+	})
+	t.Run("same time saved again", func(t *testing.T) {
+		_, tx, store := reminderTx(t)
+		alice := newTestUser(t, tx)
+		save(t, store, alice, "21:00", zone, endpoint(t, 1), nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
+			t.Fatal("alice not claimed at 21:05")
+		}
+		save(t, store, alice, "21:00", zone, endpoint(t, 2), nil)
+		if claimed(claim(t, store, at(zone, "2026-11-05 21:10:00")), alice) {
+			t.Fatal("claimed again after saving the same time on a second device")
+		}
+	})
 }
 
 func TestReminderDeviceIsTenantScoped(t *testing.T) {
