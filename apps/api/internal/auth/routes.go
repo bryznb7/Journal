@@ -387,6 +387,9 @@ func (s *Service) me(w http.ResponseWriter, r *http.Request) {
 
 var errInvalidToken = errors.New("invalid or expired token")
 
+// revokeAccountTokens drops pending reset and email-change tokens after a credential change, so one issued earlier cannot be used.
+const revokeAccountTokens = `DELETE FROM account_tokens WHERE user_id = $1 AND purpose <> 'verify'`
+
 func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash string) error {
 	digest, ok := tokenDigest(raw)
 	if !ok {
@@ -425,6 +428,9 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 			return err
 		}
 		if _, err = tx.Exec(ctx, `DELETE FROM push_subscriptions WHERE user_id = $1`, id); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, revokeAccountTokens, id); err != nil {
 			return err
 		}
 	}
