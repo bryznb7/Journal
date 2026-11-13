@@ -113,7 +113,7 @@ const PAGE_COPY = [
   "Home", "Look back.", "See your whole year at a glance.", "A heatmap of the days you wrote, bars for how much you wrote, and your current streak.",
   "One year ago", "2 years ago",
   "Days written", "Writing streak", "Words, last 14 days", "Typical entry", "Entries this year", "Goals in progress", "A year of pages", "Words per day",
-  "Tuesday, November 3", "Good evening, Sam", "You wrote on 5 of the last 7 days, 1,240 words in all.", "Keep writing",
+  "Tuesday, November 3", "Good evening, Sam", "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.", "Keep writing",
   "Up 18% on the week before", "You write most on Sundays", "Every one is a page you can reread", "This month · 100%",
   "On track", "Behind", "Completed",
   "Your data stays yours.", "Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.", "Delete your account with your current password, and everything you wrote goes with it.",

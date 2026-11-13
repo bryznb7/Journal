@@ -96,3 +96,24 @@ test("long titles", () => {
   const html = render({ goals: [goal(1, { title })] });
   assert.match(html, new RegExp(`<a[^>]*href="/wishlist"[^>]*>(?:<span[^>]*>)?${title}<`));
 });
+
+test("On this day shows a thought memory by its title and links to it", () => {
+  const thoughtMemory: MemoryItem = { kind: "thought", id: 901, occurredOn: "2025-01-05", createdAt: "2025-01-05T09:00:00.000Z", title: "Thought title", typeName: "Idea", excerpt: "bare excerpt" };
+  const html = render({ memories: [thoughtMemory] });
+  assert.ok(html.includes('href="/thoughts/901"'));
+  assert.ok(html.includes("Thought title"));
+  assert.ok(!html.includes("bare excerpt"));
+});
+
+test("Typical entry names the clear best weekday", () => {
+  // 2027-01-06 and 2026-12-30 are Wednesdays; every other weekday has at most one entry.
+  const busy = [row("2026-12-28", 80), row("2026-12-30", 90), row("2027-01-01", 70), row("2027-01-06", 60)];
+  const html = renderToStaticMarkup(createElement(HomeView, { m: model({ today: "2027-01-06", dashboard: dashboard({ activity: busy }) }) }));
+  assert.ok(html.includes("You write most on Wednesdays"));
+});
+
+test("day marks announce localised, pluralised word counts", () => {
+  const html = render({ dashboard: dashboard({ activity: [row("2027-01-04", 1), row("2027-01-05", 1234)] }) });
+  assert.ok(html.includes(", 1 word\""));
+  assert.ok(html.includes(", 1,234 words\""));
+});

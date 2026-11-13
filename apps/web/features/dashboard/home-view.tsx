@@ -39,7 +39,7 @@ function WeekDays({ today, week }: { today: string; week: { date: string; words:
       {week.map((day) => (
         <li key={day.date}>
           <Link href={`/journal/${day.date}`} className={`dx-day${day.words ? " is-written" : ""}${day.date === today ? " is-today" : ""}`}
-            aria-label={`${dayLabel(day.date, { weekday: "long", month: "long", day: "numeric" })}${day.words ? `, ${day.words} words` : ", not written"}`}>
+            aria-label={`${dayLabel(day.date, { weekday: "long", month: "long", day: "numeric" })}${day.words ? `, ${day.words.toLocaleString()} ${day.words === 1 ? "word" : "words"}` : ", not written"}`}>
             <span className="dx-day-name">{dayLabel(day.date, { weekday: "short" })}</span>
             <span className="dx-day-dot" aria-hidden="true">{day.words ? icons.check : null}</span>
           </Link>

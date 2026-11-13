@@ -4,6 +4,7 @@ import { createWishlistItemWriter, goalStatus, goalsInProgress, wishlistMatchesF
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StatusPill } from "../components/status-pill";
+import { icons } from "../components/icons";
 import type { WishlistItem } from "../lib/types";
 
 const item: WishlistItem = {
@@ -118,4 +119,14 @@ test("StatusPill renders visible text and its tone", () => {
   assert.match(html, /pill status is-warn/);
   assert.match(html, /<svg/);
   assert.match(html, /Behind/);
+});
+
+test("StatusPill picks an icon per tone and label", () => {
+  const pill = (label: string, tone: "ok" | "neutral" | "bad") => renderToStaticMarkup(createElement(StatusPill, { status: { label, tone } }));
+  const icon = (key: keyof typeof icons) => renderToStaticMarkup(icons[key]);
+  assert.ok(pill("Dropped", "neutral").includes(icon("close")));
+  assert.ok(pill("Starts Nov 20", "neutral").includes(icon("calendar")));
+  assert.ok(pill("On track", "ok").includes(icon("check")));
+  assert.ok(pill("Overdue", "bad").includes(icon("alert")));
+  assert.notEqual(pill("Dropped", "neutral"), pill("Starts Nov 20", "neutral").replace("Starts Nov 20", "Dropped"));
 });

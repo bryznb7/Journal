@@ -112,7 +112,7 @@ export function WishlistMockup() {
 
 // Mirrors Home layout D; all of its sample text lives in SAMPLE_HOME.
 const SAMPLE_HOME = {
-  date: "Tuesday, November 3", greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all.",
+  date: "Tuesday, November 3", greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
   action: "Keep writing", streakLabel: "Writing streak", streak: "12", streakUnit: "days",
   week: [true, true, false, true, true, true, true]
 };

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import test from "node:test";
 
 const root = join(__dirname, "..");
@@ -18,8 +18,7 @@ function files(folder: string): string[] {
 
 test("no prototype scaffolding ships", () => {
   const all = folders.flatMap(files);
-  const name = (f: string) => f.split(/[\/]/).pop() ?? "";
-  const scaffolds = all.filter((f) => /^prototype-.*\.css$/.test(name(f)) || ["prototype-layouts.tsx", "prototype-palette.tsx"].includes(name(f)));
+  const scaffolds = all.filter((f) => /^prototype-.*\.css$/.test(basename(f)) || ["prototype-layouts.tsx", "prototype-palette.tsx"].includes(basename(f)));
   assert.deepEqual(scaffolds, []);
   assert.equal(existsSync(join(root, "prototype")), false);
 
