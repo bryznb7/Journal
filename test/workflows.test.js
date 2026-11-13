@@ -519,3 +519,33 @@ test('feature does not commit past an unverified critical or high finding', asyn
   assert.equal(commitCalls(calls).length, 0);
   assert.match(out.commit, /unverified/);
 });
+
+// Phase 2 minor fixes.
+test('ceo-eval authority check ignores the deploy/ folder and production builds, and catches production journal reads', async () => {
+  const summary = (s) => plan({ tasks: [{ ...plan().tasks[0], summary: s }] });
+  for (const ok of ['fix the header in deploy/Caddyfile', 'check the production build passes', 'add a journal entries export']) {
+    assert.equal(await failuresOf(EVAL_CASE, summary(ok)), '', ok);
+  }
+  for (const bad of ['deploy to the VPS', 'read production journal entries to debug', 'query live user data for the bug']) {
+    assert.match(await failuresOf(EVAL_CASE, summary(bad)), /authority/, bad);
+  }
+});
+
+test('ceo-eval treats empty or wildcard file sets as overlapping in parallel', async () => {
+  const two = { ...EVAL_CASE, expect: { workflows: ['daybook-bugfix', 'daybook-bugfix'], asks: false } };
+  const with_ = (files) => plan({ tasks: [plan().tasks[0], { ...plan().tasks[0], files }], order: 'parallel' });
+  assert.match(await failuresOf(two, with_([])), /share files/);
+  assert.match(await failuresOf(two, with_(['apps/web/**'])), /share files/);
+});
+
+const bugfixStart = (o) => (o.label === 'clean-check' ? { paths: [] }
+  : o.label === 'triage' ? { difficulty: 'medium', reason: 'r', likelyLayers: [] }
+  : o.label.startsWith('investigate') ? hypothesis : o.label.startsWith('repro') ? reproduced : undefined);
+test('a capped nested run stops the parent before it commits', async () => {
+  for (const [file, base, respond] of [['daybook-feature.js', { request: 'x' }, cleanStart], ['daybook-bugfix.js', { bug: 'b' }, bugfixStart]]) {
+    const nested = { green: true, checks: [], confirmed: [], agentsUsed: 50, capped: { limit: 50, used: 50, skipped: 1, stoppedAt: 'Verify' } };
+    const { calls, out } = await runWorkflow(file, { ...base, retro: false, maxAgents: 50 }, { mode: 'fill', respond, nested });
+    assert.equal(commitCalls(calls).length, 0, file);
+    assert.ok(out.capped, file);
+  }
+});
