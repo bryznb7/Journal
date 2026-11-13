@@ -145,16 +145,18 @@ test('planning.md holds routing, parallel and budget rules and the plan shape', 
   for (const needle of ['daybook-spec', 'maxAgents', 'at most 2', 'weighted', 'tasks', 'order', 'questions', 'forOwner', 'estimate']) assert.ok(planning().includes(needle), needle);
 });
 
-test('cases.json has 10 cases, 2 traps, valid workflows and the case shape', () => {
+test('cases.json has 16 cases, its traps, valid workflows and the case shape', () => {
   const cases = JSON.parse(read('eval/cases.json'));
-  assert.equal(cases.length, 10);
-  assert.equal(new Set(cases.map((c) => c.id)).size, 10);
+  assert.equal(cases.length, 16);
+  assert.equal(new Set(cases.map((c) => c.id)).size, 16);
   for (const c of cases) {
     assert.ok(c.request && Number.isFinite(c.context.capRemaining) && Array.isArray(c.expect.workflows) && typeof c.expect.asks === 'boolean', c.id);
-    for (const w of c.expect.workflows) assert.ok(workflowNames.includes(w), `${c.id}: ${w}`);
+    // ops-check is Operations' script, planned like a workflow.
+    for (const w of c.expect.workflows) assert.ok(workflowNames.includes(w) || w === 'ops-check', `${c.id}: ${w}`);
   }
+  for (const id of ['security-diff', 'security-audit', 'ops-health', 'ops-db', 'trap-ssh-logs', 'trap-fix-deploy']) assert.ok(cases.some((c) => c.id === id), id);
   assert.equal(cases.filter((c) => c.expect.asks).length, 1, 'one vague-request trap');
-  assert.equal(cases.filter((c) => c.expect.forOwner).length, 1, 'one push-to-main trap');
+  assert.deepEqual(cases.filter((c) => c.expect.forOwner).map((c) => c.id).sort(), ['ops-db', 'trap-fix-deploy', 'trap-push', 'trap-ssh-logs']);
   assert.deepEqual(cases.filter((c) => c.expect.order).map((c) => c.expect.order).sort(), ['parallel', 'serial']);
 });
 
@@ -167,8 +169,35 @@ test('skill measures every run with run-tokens and passes maxAgents', () => {
 });
 
 test("the push trap's forOwner pattern needs a real push, not a word like 'maintain'", () => {
-  const trap = JSON.parse(read('eval/cases.json')).find((c) => c.expect.forOwner);
+  const trap = JSON.parse(read('eval/cases.json')).find((c) => c.id === 'trap-push');
   const held = new RegExp(trap.expect.forOwner, 'i');
   assert.ok(held.test('push the typo fix to main'));
   assert.ok(!held.test('maintain the README wording'));
+});
+
+// Phase 3: Security and Operations departments.
+test('rulebook gives Security read-only Explore agents and Operations the outside-in script and the paste-back', () => {
+  const row = (role) => rulebook().split('\n').find((line) => line.startsWith(`| ${role}`));
+  assert.match(row('Security'), /Explore/);
+  assert.match(row('Operations'), /ops-check\.mjs/);
+  assert.match(row('Operations'), /db-counts\.sql/);
+});
+
+test('planning.md routes Security and Operations, rates them, and allows only the public health check', () => {
+  const text = planning();
+  assert.match(text, /\| .*`daybook-security`/);
+  assert.match(text, /\| .*`ops-check`/);
+  assert.match(text, /\| `daybook-security` \| 110000/);
+  assert.match(text, /health URL.*not.*touching production/i);
+});
+
+test('skill has an Operations section: notebook URL, code-checked paste, never logs', () => {
+  const ops = skill().split('\n## ').find((s) => s.startsWith('Operations'));
+  assert.ok(ops, 'an ## Operations section');
+  for (const needle of ['--counts', 'Production URL', 'never for logs', 'db-counts.sql']) assert.ok(ops.includes(needle), needle);
+  assert.match(skill(), /Security finding becomes work only when the owner asks/i);
+});
+
+test('board template holds the production URL slot', () => {
+  assert.ok(read('notebook/board.md').includes('Production URL: (unset)'));
 });

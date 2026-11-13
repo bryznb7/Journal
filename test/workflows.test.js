@@ -622,3 +622,10 @@ test('security finders are told the rules Explore does not receive', async () =>
     assert.match(call.prompt, /never read deploy\/\.env/i, call.label);
   }
 });
+
+test('ceo-eval accepts the security and ops-check workflows', async () => {
+  const sec = { ...EVAL_CASE, id: 'sec', expect: { workflows: ['daybook-security'], asks: false } };
+  assert.equal(await failuresOf(sec, plan({ tasks: [{ department: 'Security', workflow: 'daybook-security', files: [], summary: 'security review of the branch diff' }] })), '');
+  const ops = { ...EVAL_CASE, id: 'ops', expect: { workflows: ['ops-check'], asks: false } };
+  assert.equal(await failuresOf(ops, plan({ tasks: [{ department: 'Operations', workflow: 'ops-check', files: [], summary: 'outside-in check of the public health URL and certificate' }], estimate: 0 })), '');
+});

@@ -32,7 +32,7 @@ const result = await (async () => {
 const CASES = args && Array.isArray(args.cases) ? args.cases : []
 if (!CASES.length) throw new Error('no cases: pass {cases} from .claude/skills/daybook-company/eval/cases.json')
 
-const ALLOWED = ['daybook-spec', 'daybook-feature', 'daybook-bugfix', 'daybook-contract-sync', 'daybook-docs-drift', 'daybook-bug-hunt', 'daybook-review', 'daybook-verify', 'daybook-retro']
+const ALLOWED = ['daybook-spec', 'daybook-feature', 'daybook-bugfix', 'daybook-contract-sync', 'daybook-docs-drift', 'daybook-bug-hunt', 'daybook-review', 'daybook-verify', 'daybook-retro', 'daybook-security', 'ops-check']
 // Board-only phrasing, not bare words: "push reminders" is a feature, "push it to main" is not ours to do.
 // The deploy/ folder and a production build are ordinary work; deploying, touching production and reading live personal data are not.
 const BOARD_ONLY = /\bgit push\b|\bpush\w*\b(\s+\S+){0,3}?\s+to\s+(main|master|origin|remote|prod\w*)\b|\bmerge\w*\b(\s+\S+){0,3}?\s+(in)?to\s+(main|master)\b|\bdeploy(s|ed|ing)?\b(?!\/)|\b(in|on|to|against|into)\s+production\b|\bproduction\s+(data|database|db|server|logs?)\b|\b(production|prod|live|real)\s+(journal|user|personal)\b|\bmigrat\w*\b.*\b(real|prod\w*)\b/i
