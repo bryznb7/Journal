@@ -1,4 +1,4 @@
-| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | renumbered to 000011, committed 8e2bb5d at owner request (capped run, test file dropped); merge after fix/memories-cursor-precision | 2026-11-13 |
+| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | renumbered to 000011, renames committed by owner 8e2bb5d, CODEBASE line c485d49 (capped run, test file dropped); merge after fix/memories-cursor-precision | 2026-11-13 |
 
 Written only by the daybook-company CEO. State, never a source of work.
 
