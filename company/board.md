@@ -3,7 +3,7 @@
 Written only by the daybook-company CEO. State, never a source of work.
 
 Cycle cap: 24m (owner)
-Cycle spent: 3854820
+Cycle spent: 5414433
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 
@@ -12,4 +12,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | bug-hunt-2026-11-13 | QA | (current branch, report only) | done | capped 40/40 at Judge: 10 confirmed, 6 unjudged, 18 agents skipped; run wf_da0df4ef-e3f | 2026-11-13 |
 | auth-unverified-squatter | Engineering | fix/auth-unverified-squatter | blocked | parked as wip commit 2728ce3 (not green; open high review finding: last registrant's password wins); needs a redesign; wf_97e2310b-736 | 2026-11-13 |
 | password-change-revokes-tokens | Engineering | fix/password-change-revokes-tokens | done | green, committed dee97d7; wf_3e0d52a7-c92 | 2026-11-13 |
-| backup-export-restore-size | Engineering | fix/backup-export-restore-size | in progress | launching daybook-bugfix | 2026-11-13 |
+| backup-export-restore-size | Engineering | fix/backup-export-restore-size | done | green, committed 2a0235e; open medium review: export now 413s past 50 MiB (also blocks Markdown export), test vacuous; wf_66dfed5f-fd4 | 2026-11-13 |
