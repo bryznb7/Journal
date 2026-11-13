@@ -181,6 +181,7 @@ test('rulebook gives Security read-only Explore agents and Operations the outsid
   assert.match(row('Security'), /Explore/);
   assert.match(row('Operations'), /ops-check\.mjs/);
   assert.match(row('Operations'), /db-counts\.sql/);
+  assert.match(rulebook(), /one outside look at production.*`ops-check`.*unauthenticated `GET` of the public health URL/i);
 });
 
 test('planning.md routes Security and Operations, rates them, and allows only the public health check', () => {

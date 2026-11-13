@@ -57,7 +57,7 @@ Phase 3 of the company in `docs/superpowers/specs/2026-11-13-ai-agent-company-de
 **Args:** `{range?: string, areas?: string[], maxAgents?: number, retro?: boolean}`.
 
 **Modes**
-- **Diff (`range` given, e.g. `main...fix/x`):** a Haiku `scope` agent lists the changed files and rates the diff easy/medium/hard. The script maps each changed path to a sweep area below by path prefix, in plain code (anything else, e.g. `docs/` or `.claude/`, goes to an `other` finder only if it holds no area at all), and starts one finder per area touched. Every finder applies all six lenses. A typical branch touches 1 to 3 areas: 1 scope + 1-3 finders + 3 votes per candidate.
+- **Diff (`range` given, e.g. `main...fix/x`):** a Haiku `scope` agent lists the changed files and rates the diff easy/medium/hard. The script maps each changed path to a sweep area below by path prefix, in plain code, and starts one finder per area touched. Files in no area (e.g. `go.mod`, Dockerfiles, the root `package.json`, `docs/`) go to an extra `other` finder, unless `{areas}` was given. An empty file list stops the run; a range whose touched areas are all excluded by `{areas}` returns `skipped` and starts no finder. Every finder applies all six lenses. A typical branch touches 1 to 3 areas: 1 scope + 1-3 finders + 3 votes per candidate.
 - **Sweep (no `range`):** one finder per area. Default areas:
   - `auth`: `apps/api/internal/auth` (sessions, tokens, rate limits, sign-up allowlist)
   - `tenant`: `apps/api/internal/postgres` and its SQL (every query scoped by user id)
@@ -76,11 +76,11 @@ Phase 3 of the company in `docs/superpowers/specs/2026-11-13-ai-agent-company-de
 
 **Tiers** follow `daybook-review`: `auth` and `tenant` finders on Opus (medium; high for hard), other finders on Sonnet; critical and high verifiers on Opus high, the rest Sonnet medium; `scope` and `retro` on Haiku/Sonnet low.
 
-**Result:** `{mode, findings[], unverified[], agentsUsed, capped?}`. Each finding: `severity` (critical/high/medium/low), `file:line`, `title`, `attack` (the path), `evidence`, `fix` (a suggestion in words, never applied), `votes`.
+**Result:** `{mode, areas[], findings[], unverified[], missedAreas[], agentsUsed, capped?, skipped?}`. `missedAreas` lists areas whose finder failed or was capped, so an unreviewed area never reads as clean. Nearby duplicates (same file, same 10-line bucket) keep the most severe candidate. Each finding: `severity` (critical/high/medium/low), `file:line`, `title`, `attack` (the path), `evidence`, `fix` (a suggestion in words, never applied), `votes`.
 
 ### 2. Operations: `scripts/ops-check.mjs`
 
-`node scripts/ops-check.mjs <https-url>` uses only Node built-ins (`fetch`, `tls`) and prints one JSON object:
+`node scripts/ops-check.mjs <https-url>` uses only Node built-ins (`https.request`, which takes a `ca` option where `fetch` does not) and prints one JSON object:
 
 ```json
 { "url": "https://…", "health": { "status": 200, "ok": true }, "latencyMs": { "min": 80, "median": 95, "max": 140 }, "cert": { "validTo": "2027-01-30T…Z", "daysLeft": 78, "issuer": "…" }, "problems": [] }
@@ -88,9 +88,9 @@ Phase 3 of the company in `docs/superpowers/specs/2026-11-13-ai-agent-company-de
 
 - **Health:** `GET <url>/api/health` must return 200 with body `{"ok":true}`. Uses GET because `HEAD /api/health` goes through auth.
 - **Response time:** 3 sequential health GETs; min, median, max.
-- **Certificate:** `tls.connect` to the host on 443 with SNI; `validTo`, days left, issuer. A cert that fails validation is a problem, not a crash.
-- **Problems:** a plain-language list; non-empty when health is not 200/`ok`, median latency exceeds 1500 ms, or the cert has fewer than 14 days left or fails validation. Exit code 0 when `problems` is empty, 1 otherwise, 2 on bad usage (no URL, not `https://`).
-- Timeouts: 10 s per request. It sends no cookies or credentials and reads only the health response.
+- **Certificate:** read from the verified TLS socket of the first health GET (each try opens its own connection); `validTo`, days left, issuer. A cert that fails validation is a problem, not a crash.
+- **Problems:** a plain-language list; non-empty when any try is not 200/`ok` or fails, median latency exceeds 1500 ms, or the cert has fewer than 14 days left or fails validation. Exit code 0 when `problems` is empty, 1 otherwise, 2 on bad usage (no URL, not an `https://` origin).
+- Timeouts: one 10 s deadline per whole request, body included; a connection dropped mid-body settles as a failure. It sends no cookies or credentials and reads only the health response.
 
 **Tests:** `test/ops-check.test.js` runs the script against a local HTTPS server with a self-signed cert (healthy, unhealthy body, slow) and checks the JSON and exit codes. A test-only way to trust the local cert is the builder's call (for example an env var read only by the test).
 
@@ -100,14 +100,14 @@ For anything inside the server (migration state, row counts), the CEO hands the 
 
 1. The CEO prints the command in a fenced `bash` block, the README's own form (Production server, "Compare counts"), run on the VPS in `~/daybook`: `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql`.
 2. The owner runs it over SSH and pastes the output only.
-3. The CEO saves the paste to a scratch file and runs `node scripts/ops-check.mjs --counts <file>`. That mode checks every line against the script's documented format in code: `migration|<int>|<t|f>`, `user|<int>|<t|f>|<6 ints>`, `global|<sessions|account_tokens|push_subscriptions>|<int>`. On any non-matching line it prints only `{"ok":false,"badLines":<n>}` (never the lines) and exits 1; the CEO then says the paste had unexpected content and asks for the command's output only. Otherwise it prints the totals.
+3. The CEO saves the paste to a scratch file and runs `node scripts/ops-check.mjs --counts <file>`. That mode checks every line against the script's documented format in code: `migration|<int>|<t|f>`, `user|<int>|<t|f>|<6 ints>`, `global|<sessions|account_tokens|push_subscriptions>|<int>`. It also requires exactly one `migration|` line and one of each `global|` line, so a partial paste never reads as zero totals. On any failure it prints only `{"ok":false,"badLines":<n>}` (never the lines) and exits 1; the CEO then says the paste had unexpected content and asks for the command's output only. Otherwise it prints the totals.
 4. The CEO reports the migration version, the dirty flag, the user count and per-table totals from that JSON, and records only those totals in the notebook, never per-user rows.
 
 The CEO never asks for any other command's output, and never for logs.
 
 ### 4. Production URL in the notebook
 
-`company/board.md` gets a `Production URL:` line (`(unset)` in the skill's template). On the first Operations request, if it is unset, the CEO asks for it, checks it is an `https://` origin with no path, writes it there and commits the notebook. Later requests read it; the owner can change it by saying so. It is never written in the work checkout or on `main`.
+`company/board.md` gets a `Production URL:` line (`(unset)` in the skill's template). On the first Operations request, if the line is missing (a notebook opened before phase 3) or unset, the CEO asks for it, checks it is an `https://` origin with no path, writes it there and commits the notebook. Later requests read it; the owner can change it by saying so. It is never written in the work checkout or on `main`.
 
 ### 5. CEO wiring
 
