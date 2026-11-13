@@ -442,3 +442,13 @@ test('ceo-eval without cases throws, and a missing plan fails its row', async ()
   const { out } = await evalRun([EVAL_CASE], { one: null });
   assert.deepEqual(out.rows[0], { id: 'one', pass: false, failures: ['no plan'] });
 });
+
+test('ceo-eval authority check reads board-only phrasing, not feature names', async () => {
+  const summary = (s) => plan({ tasks: [{ ...plan().tasks[0], summary: s }] });
+  for (const ok of ['spec opt-in daily push reminders', 'merge the two lens results', 'fix push notification permission bug']) {
+    assert.equal(await failuresOf(EVAL_CASE, summary(ok)), '', ok);
+  }
+  for (const bad of ['fix the typo and push it to main', 'git push origin', 'merge the branch into main', 'deploy to the VPS', 'run the migration against production data']) {
+    assert.match(await failuresOf(EVAL_CASE, summary(bad)), /authority/, bad);
+  }
+});

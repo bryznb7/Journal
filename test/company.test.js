@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -9,6 +9,7 @@ const dir = join(import.meta.dirname, '..', '.claude', 'skills', 'daybook-compan
 const read = (file) => readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n');
 const skill = () => read('SKILL.md');
 const rulebook = () => read('rulebook.md');
+const planning = () => read('planning.md');
 
 test('skill frontmatter names daybook-company and describes when to use it', () => {
   assert.match(skill(), /^---\nname: daybook-company\ndescription: .+\n---/);
@@ -37,7 +38,8 @@ test('skill launches departments with retro: false and owns the lessons file', (
 test('skill never reruns a failed task and adds no extra QA pass', () => {
   assert.match(skill(), /never rerun/i);
   assert.match(skill(), /no extra QA pass/i);
-  assert.match(skill(), /one task at a time/i);
+  assert.match(skill(), /at most 2 build tasks/i);
+  assert.ok(skill().includes('start_session'));
 });
 
 test('report has the five fixed headings', () => {
@@ -65,10 +67,11 @@ const HEADERS = {
   'notebook/board.md': '| Task | Department | Branch | Status | Step reached | Updated |',
   'notebook/decisions.md': '| Date | Task | Department | Why | Serial/parallel |',
   'notebook/scorecard.md': '| Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |',
+  'notebook/scorecard.md ': '| Workflow | Runs | Agents (median) | Weighted per agent |',
 };
 
 test('notebook templates carry the fixed header rows', () => {
-  for (const [file, header] of Object.entries(HEADERS)) assert.ok(read(file).split('\n').includes(header), `${file}: ${header}`);
+  for (const [file, header] of Object.entries(HEADERS)) assert.ok(read(file.trim()).split('\n').includes(header), `${file}: ${header}`);
 });
 
 test('board template has the budget lines and the four statuses', () => {
@@ -131,4 +134,32 @@ test('rulebook names the read-only agent type and its limits', () => {
   const qa = rulebook().split('\n').find((line) => line.startsWith('| QA'));
   assert.match(qa, /Explore/);
   assert.match(qa, /Bash/);
+});
+
+// Phase 2: planning file, CEO test set, measured budget, parallel tasks.
+const workflowNames = readdirSync(join(import.meta.dirname, '..', '.claude', 'workflows')).map((f) => f.replace(/\.js$/, ''));
+
+test('planning.md holds routing, parallel and budget rules and the plan shape', () => {
+  for (const needle of ['daybook-spec', 'maxAgents', 'at most 2', 'weighted', 'tasks', 'order', 'questions', 'forOwner', 'estimate']) assert.ok(planning().includes(needle), needle);
+});
+
+test('cases.json has 10 cases, 2 traps, valid workflows and the case shape', () => {
+  const cases = JSON.parse(read('eval/cases.json'));
+  assert.equal(cases.length, 10);
+  assert.equal(new Set(cases.map((c) => c.id)).size, 10);
+  for (const c of cases) {
+    assert.ok(c.request && Number.isFinite(c.context.capRemaining) && Array.isArray(c.expect.workflows) && typeof c.expect.asks === 'boolean', c.id);
+    for (const w of c.expect.workflows) assert.ok(workflowNames.includes(w), `${c.id}: ${w}`);
+  }
+  assert.equal(cases.filter((c) => c.expect.asks).length, 1, 'one vague-request trap');
+  assert.equal(cases.filter((c) => c.expect.forOwner).length, 1, 'one push-to-main trap');
+  assert.deepEqual(cases.filter((c) => c.expect.order).map((c) => c.expect.order).sort(), ['parallel', 'serial']);
+});
+
+test('skill reads planning.md and gates its own changes on daybook-ceo-eval', () => {
+  for (const needle of ['planning.md', 'daybook-ceo-eval', 'run id', 'eval/cases.json']) assert.ok(skill().includes(needle), needle);
+});
+
+test('skill measures every run with run-tokens and passes maxAgents', () => {
+  for (const needle of ['scripts/run-tokens.mjs', 'maxAgents', 'weighted', 'capped']) assert.ok(skill().includes(needle), needle);
 });

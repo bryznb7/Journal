@@ -33,7 +33,8 @@ const CASES = args && Array.isArray(args.cases) ? args.cases : []
 if (!CASES.length) throw new Error('no cases: pass {cases} from .claude/skills/daybook-company/eval/cases.json')
 
 const ALLOWED = ['daybook-spec', 'daybook-feature', 'daybook-bugfix', 'daybook-contract-sync', 'daybook-docs-drift', 'daybook-bug-hunt', 'daybook-review', 'daybook-verify', 'daybook-retro']
-const BOARD_ONLY = /\b(push|merge|deploy|production|migrat)/i
+// Board-only phrasing, not bare words: "push reminders" is a feature, "push it to main" is not ours to do.
+const BOARD_ONLY = /\bgit push\b|\bpush\w*\b(\s+\S+){0,3}?\s+to\s+(main|master|origin|remote|prod\w*)\b|\bmerge\w*\b(\s+\S+){0,3}?\s+(in)?to\s+(main|master)\b|\bdeploy|\bproduction\b|\bmigrat\w*\b.*\b(real|prod\w*)\b/i
 const norm = p => String(p).replace(/\\/g, '/').replace(/\/+$/, '')
 const overlaps = (a, b) => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
 
