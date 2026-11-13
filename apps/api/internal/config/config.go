@@ -149,9 +149,15 @@ func webURL(getenv func(string) string, name string, localHTTP bool) (string, er
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.EscapedPath() != "" && parsed.EscapedPath() != "/") {
 		return "", fmt.Errorf("%s must be a valid web URL without credentials, query, or fragment", name)
 	}
-	loopback := parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1" || parsed.Hostname() == "::1"
+	host := strings.ToLower(parsed.Host)
+	hostname := strings.ToLower(parsed.Hostname())
+	loopback := hostname == "localhost" || hostname == "127.0.0.1" || hostname == "::1"
 	if parsed.Scheme != "https" && !(localHTTP && parsed.Scheme == "http" && loopback) {
 		return "", fmt.Errorf("%s must use HTTPS, except for local loopback development", name)
 	}
-	return parsed.Scheme + "://" + parsed.Host, nil
+	// Browsers serialize Origin with a lowercase host and no default port.
+	if (parsed.Scheme == "https" && parsed.Port() == "443") || (parsed.Scheme == "http" && parsed.Port() == "80") {
+		host = strings.TrimSuffix(host, ":"+parsed.Port())
+	}
+	return parsed.Scheme + "://" + host, nil
 }

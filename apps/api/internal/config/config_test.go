@@ -146,3 +146,24 @@ func TestSignupAllowlistConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL": "postgres://daybook:secret@db/daybook",
+		"SMTP_HOST":    "mailpit",
+		"SMTP_PORT":    "1025",
+		"SMTP_FROM":    "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	for _, c := range []struct{ value, want string }{
+		{"https://Daybook.Example.com:443", "https://daybook.example.com"},
+		{"http://localhost:80", "http://localhost"},
+		{"https://x.com:8443", "https://x.com:8443"},
+	} {
+		values["DAYBOOK_ORIGIN"] = c.value
+		config, err := Load(get)
+		if err != nil || config.Origin != c.want {
+			t.Fatalf("DAYBOOK_ORIGIN=%q gave %q, %v; want %q", c.value, config.Origin, err, c.want)
+		}
+	}
+}
