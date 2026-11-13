@@ -113,6 +113,10 @@ The finder and verifier agents of `daybook-review` (`find:*`, `verify:*`) and `d
 - **Explore (run `wf_b1a68714-25f`): pass.** With `agentType: 'Explore'`, `model: 'haiku'`, every assistant message ran on Haiku, the agent returned the exact last line of `docs/CODEBASE.md`, and it had no Edit or Write. It does have Bash, PowerShell and MCP tools that can write (GitHub, docs, session tools), which the rulebook states. Cost: 96,358 weighted.
 - **Parallel sessions: pass, with one limit.** Two `start_session` sessions (`use_worktree: true`) each committed on their own worktree branch (`claude/gracious-hertz-78009c`, `claude/quirky-lederberg-bd793b`) within the same two seconds, and each ran Workflow from its brief. A `+20k` at the start of the brief did **not** set the child's turn target (`budget.total` was `null` in both). So a parallel task is bounded by its `maxAgents` alone, plus the CEO's estimate before launch; the skill says so.
 
+## Acceptance run (2026-11-13)
+
+Report-only `daybook-docs-drift` with `{maxAgents: 3, retro: false}` (run `wf_741f2889-ba0`): **the cap held.** The runtime counted 3 agents, the 3 that followed were never started, and the result carried `capped: {limit: 3, used: 3, skipped: 3, stoppedAt: "Check"}`. Measured spend: 503,697 weighted (168k per agent, above the 150k starting rate). One gap showed: a claim one checker marked stale lost its verifier to the cap, and the result listed `stale: []` without saying a claim went unverified. A capped review or contract-sync would drop an unverified finding the same way.
+
 ## Constraints
 
 - Never Fable; Opus at most `high`; Sonnet or Haiku for mechanical stages.
