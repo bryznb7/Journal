@@ -154,7 +154,9 @@ const results = await pipeline(
       )).then(votes => {
         const v = votes.filter(Boolean)
         const upheld = v.filter(x => !x.refuted).length
-        return { ...f, lens: key, upheld, votes: v.length, survives: v.length > 0 && upheld * 2 > v.length }
+        // A missing vote (agent cap or a dead agent) leaves the finding unverified rather than deciding it on fewer skeptics.
+        const unverified = v.length < n
+        return { ...f, lens: key, upheld, votes: v.length, unverified, survives: !unverified && upheld * 2 > n }
       })
     })),
 )
@@ -162,9 +164,10 @@ const results = await pipeline(
 const all = results.filter(Boolean).flat().filter(Boolean)
 const rank = { critical: 0, high: 1, medium: 2, low: 3 }
 const confirmed = all.filter(f => f.survives).sort((a, b) => rank[a.severity] - rank[b.severity])
-log(`${confirmed.length} confirmed, ${all.length - confirmed.length} refuted`)
+const unverified = all.filter(f => f.unverified)
+log(`${confirmed.length} confirmed, ${all.length - confirmed.length - unverified.length} refuted, ${unverified.length} unverified`)
 const lensStats = Object.fromEntries(lenses.map(([k]) => [k, `${confirmed.filter(f => f.lens === k).length} confirmed / ${all.filter(f => f.lens === k).length} raised`]))
-return { diffCommand: scope.diffCommand, difficulty: diffLevel, layers: scope.layers, lensStats, confirmed, refuted: all.filter(f => !f.survives).map(f => `${f.file}:${f.line} ${f.title}`) }
+return { diffCommand: scope.diffCommand, difficulty: diffLevel, layers: scope.layers, lensStats, confirmed, refuted: all.filter(f => !f.survives && !f.unverified).map(f => `${f.file}:${f.line} ${f.title}`), unverified }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
 if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
 if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)

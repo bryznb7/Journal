@@ -479,3 +479,43 @@ test('a capped bug-hunt never reports a dry sweep and lists what went unjudged',
   const full = await runWorkflow('daybook-bug-hunt.js', { retro: false }, { mode: 'fill' });
   assert.deepEqual(full.out.unjudged, []);
 });
+
+// A verifier that never ran (agent cap, or the agent died) leaves its item unverified: listed, never silently dropped.
+const noVerdict = (o) => (o.label.startsWith('verify') ? null : undefined);
+
+test('docs-drift lists a stale claim whose verifier never ran as unverified', async () => {
+  const { out } = await runWorkflow('daybook-docs-drift.js', { retro: false }, { mode: 'deep', respond: noVerdict });
+  assert.deepEqual(out.stale, []);
+  assert.ok(out.unverified.length > 0);
+  const capped = await runWorkflow('daybook-docs-drift.js', { retro: false, maxAgents: 2 }, { mode: 'deep' });
+  assert.ok(capped.out.capped);
+  assert.ok(capped.out.unverified.length > 0, 'a capped verify leaves the claim unverified');
+});
+
+test('contract-sync lists a mismatch whose verifier never ran as unverified', async () => {
+  const { out } = await runWorkflow('daybook-contract-sync.js', { retro: false }, { mode: 'deep', respond: noVerdict });
+  assert.deepEqual(out.confirmed, []);
+  assert.ok(out.unverified.length > 0);
+});
+
+test('review lists a finding missing any skeptic vote as unverified, not refuted', async () => {
+  const { out } = await runWorkflow('daybook-review.js', { retro: false }, { mode: 'deep', respond: noVerdict });
+  assert.deepEqual(out.confirmed, []);
+  assert.deepEqual(out.refuted, []);
+  assert.ok(out.unverified.length > 0);
+});
+
+test('bugfix does not commit past an unverified critical or high finding', async () => {
+  const respond = (o) => (o.label === 'clean-check' ? { paths: [] }
+    : o.label === 'triage' ? { difficulty: 'medium', reason: 'r', likelyLayers: [] }
+    : o.label.startsWith('investigate') ? hypothesis : o.label.startsWith('repro') ? reproduced : undefined);
+  const { calls, out } = await runWorkflow('daybook-bugfix.js', { bug: 'b', retro: false }, { respond, nested: { green: true, checks: [], confirmed: [], unverified: [highFinding] } });
+  assert.equal(commitCalls(calls).length, 0);
+  assert.match(out.commit, /unverified/);
+});
+
+test('feature does not commit past an unverified critical or high finding', async () => {
+  const { calls, out } = await runWorkflow('daybook-feature.js', { request: 'x', retro: false }, { respond: cleanStart, nested: { green: true, checks: [], confirmed: [], unverified: [highFinding] } });
+  assert.equal(commitCalls(calls).length, 0);
+  assert.match(out.commit, /unverified/);
+});

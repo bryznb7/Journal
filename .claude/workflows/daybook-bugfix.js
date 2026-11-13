@@ -228,10 +228,12 @@ const review = counted(await workflow({ scriptPath: '.claude/workflows/daybook-r
 // Bugfix reports review findings without fixing them, so a confirmed critical/high finding blocks the commit.
 phase('Commit')
 const blocking = (review.confirmed || []).filter(f => f.severity === 'critical' || f.severity === 'high')
+const unverifiedSevere = ((review && review.unverified) || []).filter(f => f.severity === 'critical' || f.severity === 'high')
 const commit = args && args.commit === false ? 'skipped: commit: false'
   : args && args.allowDirty ? 'skipped: allowDirty, so the tree may hold unrelated work'
   : !(verify && verify.green) ? 'skipped: checks are not green'
   : blocking.length ? `skipped: ${blocking.length} confirmed critical/high review finding(s) need attention first`
+  : unverifiedSevere.length ? `skipped: ${unverifiedSevere.length} unverified critical/high review finding(s) need a human check first`
   : await ask(commitPrompt('fix', `Bug: ${bug}\nRoot cause: ${cause.rootCause}\nDifficulty: ${difficulty}\n` +
       `Regression test: ${repro.testFile} :: ${repro.testName}\nChecks: ${(verify.checks || []).map(c => `${c.name} ${c.status}`).join(', ')}`),
     { label: 'commit', phase: 'Commit', schema: COMMIT_SCHEMA })

@@ -100,16 +100,20 @@ const results = await pipeline(
     { label: `check:${section}`, phase: 'Check', schema: CLAIMS_SCHEMA },
   ),
   (r, section) => parallel((r ? r.claims : []).filter(c => c.status === 'stale').map(c => () =>
-    ask(
+    // Any failure to get a verdict (agent cap, dead agent) counts as no verdict, so the claim stays listed.
+    Promise.resolve().then(() => ask(
       `Try to REFUTE that this sentence in ${DOC} is stale. Read the cited code and search for other code that might make the doc correct. Default refuted=true if uncertain.\n\n` +
         `Doc: "${c.quote}"\nClaimed evidence: ${c.evidence}\nClaimed reality: ${c.correction}`,
       { label: `verify:${section}`, phase: 'Verify', schema: VERDICT_SCHEMA },
-    ).then(v => v && !v.refuted ? { section, ...c } : null))),
+    )).catch(() => null).then(v => !v ? { section, ...c, unverified: true } : !v.refuted ? { section, ...c } : null))),
 )
 
-const stale = results.filter(Boolean).flat().filter(Boolean)
+const kept = results.filter(Boolean).flat().filter(Boolean)
+const stale = kept.filter(c => !c.unverified)
+// A verifier that never ran (agent cap or a dead agent) leaves its claim unverified, never silently dropped.
+const unverified = kept.filter(c => c.unverified).map(({ unverified: _, ...c }) => c)
 const checked = results.filter(Boolean).length
-log(`${checked}/${s.sections.length} sections checked, ${stale.length} stale claim(s) confirmed`)
+log(`${checked}/${s.sections.length} sections checked, ${stale.length} stale claim(s) confirmed${unverified.length ? `, ${unverified.length} unverified` : ''}`)
 
 let fixed = null
 if (FIX && stale.length) {
@@ -121,7 +125,7 @@ if (FIX && stale.length) {
   )
 }
 
-return { sectionsChecked: checked, claimedStale: results.filter(Boolean).flat().length, stale, fixed }
+return { sectionsChecked: checked, claimedStale: results.filter(Boolean).flat().length, stale, unverified, fixed }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
 if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
 if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)

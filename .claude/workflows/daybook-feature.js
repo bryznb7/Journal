@@ -245,9 +245,11 @@ const docs = await ask(
 
 // The clean-tree guard means every change belongs to this run; allowDirty voids that, so it never auto-commits.
 phase('Commit')
+const unverifiedSevere = ((review && review.unverified) || []).filter(f => f.severity === 'critical' || f.severity === 'high')
 const commit = args && args.commit === false ? 'skipped: commit: false'
   : args && args.allowDirty ? 'skipped: allowDirty, so the tree may hold unrelated work'
   : !(verify && verify.green) ? 'skipped: checks are not green'
+  : unverifiedSevere.length ? `skipped: ${unverifiedSevere.length} unverified critical/high review finding(s) need a human check first`
   : await ask(commitPrompt('feature', `Request: ${request}\nSummary: ${plan.summary}${PLAN ? `\nPlan: ${PLAN}` : ''}\n` +
       `Steps:\n${done.map(d => `- ${d.layer} [${d.difficulty}]: ${d.summary.split('\n')[0]} (${d.testsRun})`).join('\n')}\n` +
       `Review fixes: ${toFix.map(f => f.title).join('; ') || 'none'}\nChecks: ${(verify.checks || []).map(c => `${c.name} ${c.status}`).join(', ')}`),
