@@ -2,7 +2,7 @@
 
 Written only by the daybook-company CEO. State, never a source of work.
 
-Cycle cap: (none)
+Cycle cap: 24m (owner)
 Cycle spent: 0
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
