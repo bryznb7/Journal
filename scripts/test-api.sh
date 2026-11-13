@@ -32,11 +32,24 @@ done
 docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_test >/dev/null || { echo "test database did not start" >&2; exit 1; }
 
 url() { echo "postgres://daybook:daybook-test@$name-db:5432/$1?sslmode=disable"; }
+migrate() { # migrate <database> <migrate args...>
+  docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
+    -path=/migrations -database "$(url "$1")" "${@:2}" 2>&1
+}
+psql_in() { docker exec "$name-db" psql -v ON_ERROR_STOP=1 -q -U daybook -d "$@"; }
 # up, then down 1 and up again, so the newest down migration is checked too. A bare down prompts.
 for step in up "down 1" up; do
-  out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
-    -path=/migrations -database "$(url daybook_test)" $step 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+  out=$(migrate daybook_test $step) || { printf '%s\n' "$out" >&2; exit 1; }
 done
+
+# Roll back to 5 with a local account present: the empty database above never runs older down files against rows.
+psql_in daybook_test -c 'CREATE DATABASE daybook_rollback'
+out=$(migrate daybook_rollback up) || { printf '%s\n' "$out" >&2; exit 1; }
+psql_in daybook_rollback -c "INSERT INTO users (created_at, email, display_name) VALUES (now(), 'r@example.test', 'R')"
+out=$(migrate daybook_rollback goto 5) || { printf 'FAIL: rollback to 5 with a local account:\n%s\n' "$out" >&2; exit 1; }
+version=$(migrate daybook_rollback version)
+[ "$version" = 5 ] || { echo "FAIL: after rollback to 5, migrate version is '$version'" >&2; exit 1; }
+out=$(migrate daybook_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
 
 go_opts=()
 go_run() {
