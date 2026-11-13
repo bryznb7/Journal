@@ -15,11 +15,13 @@ test('skill frontmatter names daybook-company and describes when to use it', () 
   assert.match(skill(), /^---\nname: daybook-company\ndescription: .+\n---/);
 });
 
-test('skill refuses to launch without a turn target and a cycle cap', () => {
+test('every cycle has a budget: the owner may state a cap, otherwise the 10m default, announced in the report', () => {
   const text = skill();
-  assert.match(text, /\+\d+[km]/);
   assert.match(text, /cycle cap/i);
-  assert.match(text, /no budget, no launch/i);
+  assert.match(text, /default cycle cap is `10m`/i);
+  assert.match(text, /turn target is optional/i);
+  assert.match(text, /never launch without a cycle cap/i);
+  assert.match(text, /\(default\)/);
 });
 
 test('skill runs the pre-cycle checks: budget, clean tree, docker info', () => {

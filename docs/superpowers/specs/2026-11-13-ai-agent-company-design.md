@@ -90,9 +90,9 @@ CEO (skill) ── reads Rulebook ── writes Company notebook ── runs day
 
 A hard token target covers one turn, but a cycle spans several turns (spec, the owner's answers, build, approval). So there are two limits:
 
-- **Turn ceiling (hard):** every owner message that launches work includes a token target such as `+300k`. Workflow runs share that turn's pool (`budget.spent()` counts the main loop and every workflow), and `agent()` calls throw once it is spent. The CEO cannot set this itself; it comes through the same door as the work.
-- **Cycle cap (checked by the CEO):** the first message of a cycle also states a cycle cap. The CEO records it in `board.md` with the running total of tokens spent, adds each turn's spend at the end of the turn, and refuses to launch anything whose estimate would push the total past the cap. It asks the owner instead.
-- **No budget, no launch:** the pre-cycle check stops and asks if a launching message has no turn target, or if the cycle has no cap.
+- **Turn target (optional):** the owner may add a token target such as `+300k`; it hard-stops output tokens for that turn's workflows (`budget.spent()` counts the main loop and every workflow). It counts output only and does not reach parallel sessions, so since phase 2 it is optional and the CEO never asks for one.
+- **Cycle cap (checked by the CEO):** the owner may state one in the first message of a cycle (`cap Nm`, weighted tokens); otherwise it is `10m` by default, recorded in `board.md` as `10m (default)` and announced to the owner. The CEO adds each run's measured spend to the running total and refuses to launch anything whose estimate would push the total past the cap; it asks the owner instead.
+- **Never without a cap:** every cycle has a cap, the owner's or the default, so nothing launches unbounded.
 - **Second layer:** each department launch is given an agent cap through its args.
 - **Report:** every cycle report states tokens spent this turn and in the cycle so far.
 
@@ -168,7 +168,7 @@ Each phase works on its own before the next starts. Removing the company after p
 - **Notebook:** branch `company/notebook`, folder `company/`, permanent worktree `.worktrees/company-notebook`.
 - **`daybook-retro`** is run only by the CEO.
 
-**Decided by the owner:** a two-level budget (hard per-turn target plus a CEO-checked cycle cap); stop after spec for open questions and never build on defaults; lower all `xhigh` stages to `high` in phase 1.
+**Decided by the owner:** a two-level budget (hard per-turn target plus a CEO-checked cycle cap), later simplified (2026-11-13) to an optional turn target and a `10m` default cycle cap so routine requests need no numbers; stop after spec for open questions and never build on defaults; lower all `xhigh` stages to `high` in phase 1.
 
 ## Left to the builder
 

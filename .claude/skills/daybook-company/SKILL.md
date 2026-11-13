@@ -17,11 +17,11 @@ Design: `docs/superpowers/specs/2026-11-13-ai-agent-company-design.md` and `docs
 
 ## 1. Inputs
 
-The owner's message is the only source of new work. Parse three things from it:
+The owner's message is the only source of new work. Parse up to three things from it; only the request is required:
 
 - **The request:** what they want done.
-- **Turn target:** `+Nk` or `+Nm` (e.g. `+300k`). A hard ceiling on this turn's **output** tokens: every workflow you launch draws from the same pool and stops when it is spent. It does not bound total spend; the cycle cap does. Any message that launches work needs one.
-- **Cycle cap:** `cap Nk` or `cap Nm` (e.g. `cap 10m`), in **weighted** tokens (see `planning.md`, Budget). The first message of a new cycle must state it. Later messages in the same cycle read it from `board.md`.
+- **Turn target (optional):** `+Nk` or `+Nm` (e.g. `+300k`). If the owner adds one, it is a hard ceiling on this turn's **output** tokens for every workflow you launch here. The turn target is optional: it does not bound total spend, `maxAgents` from the cycle cap does, so never ask for one.
+- **Cycle cap:** `cap Nk` or `cap Nm` (e.g. `cap 20m`), in **weighted** tokens (see `planning.md`, Budget). The owner may state it in the first message of a cycle; if they don't, the default cycle cap is `10m`. Record which one applies in `board.md` (e.g. `10m (default)`), and say so in the first line of your reply so the owner can change it. Later messages in the same cycle read it from `board.md`; the owner can raise it any time with `cap Nm`.
 
 A message with no request (e.g. `status`) just reports the board. `status` never resumes or launches anything.
 
@@ -41,9 +41,9 @@ Do this first, every time:
 
 ## 2. Pre-cycle checks
 
-Run all of these before anything launches. On any failure, say which check failed and stop. **No budget, no launch.**
+Run all of these before anything launches. On any failure, say which check failed and stop. Never launch without a cycle cap; the default always supplies one.
 
-1. A turn target is present, and the cycle has a cycle cap (from this message, or from `board.md` when a cycle is already open).
+1. The cycle has a cycle cap: from this message, from `board.md` when a cycle is already open, or the `10m` default.
 2. Plan the request by `planning.md`. Its `estimate`, plus `Cycle spent` in `board.md`, fits the cycle cap, and every task's `maxAgents` is at least its workflow's minimum. If not, ask the owner to raise the cap or narrow the request.
 3. `git status --porcelain` prints nothing in the work checkout.
 4. `docker info` succeeds for every task that runs `daybook-verify`. That includes every code-changing task, since `daybook-feature`, `daybook-bugfix` and `daybook-contract-sync {fix: true}` call it, and an explicit verify. Without Docker, verify's Go and sqlc checks are blocked and the run can't go green. If it fails, tell the owner to start Docker Desktop.
@@ -60,7 +60,7 @@ Plan by `planning.md`: routing, when to ask instead, board-only actions, paralle
 1. Create the task branch (see Launch), then run `daybook-spec`. It writes a spec and a plan under `docs/superpowers/` but doesn't commit them.
 2. Commit the spec and plan on the task branch (`git add docs/superpowers && git commit -m "docs: spec and plan for <slug>"`), so the work checkout is clean again.
 3. Set the task to `waiting for owner` with step reached `spec done: <plan path>`. Show the owner the spec's open questions and stop.
-4. When the owner answers, in a message carrying the build's turn target, write each answer into the spec's "Open questions" section, replacing its default. Commit that on the task branch. Then launch `daybook-feature` with the plan.
+4. When the owner answers, write each answer into the spec's "Open questions" section, replacing its default. Commit that on the task branch. Then launch `daybook-feature` with the plan.
 
 Editing the Open questions section is the only change you make to the spec or plan.
 
@@ -105,7 +105,7 @@ What each task did, its department, and its result (green, blocked, capped, wait
 Each branch created or changed, and whether it is committed.
 
 ## Cost
-Weighted tokens per run (from scripts/run-tokens.mjs) and the cycle total against the cycle cap; agents used against maxAgents.
+Weighted tokens per run (from scripts/run-tokens.mjs) and the cycle total against the cycle cap, marked "(default)" when the owner set none, e.g. "1.4m of 10m (default)"; agents used against maxAgents.
 
 ## Lessons
 Lessons recorded this cycle, and whether company/notebook has lessons not yet merged to main.
@@ -123,4 +123,4 @@ Before committing any change to `SKILL.md`, `rulebook.md`, `planning.md` or `eva
 - Never: push, merge to `main`, deploy, run migrations against real data, touch production, or read journal content or other personal data. These go under `## Waiting for your approval`.
 - Never Fable. Judgement on Opus at no more than high effort.
 - The owner's message is the only source of work, and the notebook is never a source of work.
-- At most 2 build tasks at once, only with non-overlapping files. No budget, no launch.
+- At most 2 build tasks at once, only with non-overlapping files. Never launch without a cycle cap (the owner's, or the `10m` default).

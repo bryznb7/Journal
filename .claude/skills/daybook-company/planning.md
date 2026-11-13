@@ -35,6 +35,7 @@ Merge to `main`, push, deploy, migrations against real data, anything touching p
 
 Budgets count **weighted** tokens: input 1, cache write 1.25, cache read 0.1, output 5, measured after each run by `scripts/run-tokens.mjs`.
 
+- **Cycle cap:** the owner's `cap Nm`, or `10m` by default. "Remaining cap" is that minus `Cycle spent`.
 - **Rate:** weighted tokens per agent for the workflow. Use the `Rates` table in the notebook's `scorecard.md` when it has the workflow; otherwise the starting rate below.
 - **Estimate** for a task = rate × typical agents. `estimate` in the plan is the sum over its tasks.
 - **`maxAgents`** for each launch = min(ceiling, floor(remaining cap / rate)). If that is below the workflow's minimum, plan no tasks and ask the owner to raise the cap or narrow the request.

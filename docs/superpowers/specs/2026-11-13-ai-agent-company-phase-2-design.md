@@ -59,7 +59,7 @@ The cycle cap counts **cumulative tokens weighted by price** (owner's decision),
 | Cache read | 0.1 |
 | Output | 5 |
 
-`cap 2m` therefore means 2M weighted tokens. The `+Nk` turn target stays as it is (a hard output-token stop for the turn, required to launch).
+`cap 2m` therefore means 2M weighted tokens. The `+Nk` turn target is optional (a hard output-token stop for the turn when given). When the owner states no cap, the cycle cap defaults to `10m`, recorded and announced (owner's decision, 2026-11-13).
 
 ### 2. Three layers
 
