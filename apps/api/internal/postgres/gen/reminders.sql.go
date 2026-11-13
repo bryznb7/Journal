@@ -13,11 +13,13 @@ import (
 
 const claimDueReminders = `-- name: ClaimDueReminders :many
 UPDATE app_settings s
-SET reminder_sent_on = ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+SET reminder_sent_on = ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date,
+    reminder_sent_time = s.reminder_time
 WHERE s.reminder_time IS NOT NULL
   AND ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::time >= s.reminder_time
   AND ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::time - s.reminder_time < interval '1 hour'
-  AND s.reminder_sent_on IS DISTINCT FROM ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+           AND s.reminder_sent_time IS NOT DISTINCT FROM s.reminder_time)
   AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
   AND NOT EXISTS (
       SELECT 1
@@ -29,7 +31,8 @@ WHERE s.reminder_time IS NOT NULL
 RETURNING s.user_id
 `
 
-// The only cross-tenant statement: the scheduler claims each due account once per local day.
+// The only cross-tenant statement: the scheduler claims each due account once per local day and reminder time.
+// shortcut: only the last claimed time is kept, so moving back to an earlier time still inside its window resends; store a set of times per day if that matters.
 func (q *Queries) ClaimDueReminders(ctx context.Context, now pgtype.Timestamptz) ([]int64, error) {
 	rows, err := q.db.Query(ctx, claimDueReminders, now)
 	if err != nil {
