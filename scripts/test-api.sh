@@ -45,8 +45,19 @@ done
 # Roll back to 5 with a local account present: the empty database above never runs older down files against rows.
 psql_in daybook_test -c 'CREATE DATABASE daybook_rollback'
 out=$(migrate daybook_rollback up) || { printf '%s\n' "$out" >&2; exit 1; }
-psql_in daybook_rollback -c "INSERT INTO users (created_at, email, display_name) VALUES (now(), 'r@example.test', 'R')"
-out=$(migrate daybook_rollback goto 5) || { printf 'FAIL: rollback to 5 with a local account:\n%s\n' "$out" >&2; exit 1; }
+psql_in daybook_rollback -c "INSERT INTO users (created_at, email, display_name, password_hash) VALUES (now(), 'r@example.test', 'R', 'hash-r')"
+# Rolling back past 000006 must be refused while a local account exists, since it would drop their credentials.
+if out=$(migrate daybook_rollback goto 5); then echo "FAIL: rollback to 5 succeeded with a local account" >&2; exit 1; fi
+printf '%s\n' "$out" | grep -q 'delete their credentials' || { printf 'FAIL: refusal lacks the credentials message:\n%s\n' "$out" >&2; exit 1; }
+kept=$(psql_in daybook_rollback -At -c "SELECT email || '/' || password_hash FROM users")
+[ "$kept" = 'r@example.test/hash-r' ] || { echo "FAIL: refused rollback changed the local account: '$kept'" >&2; exit 1; }
+psql_in daybook_rollback -c 'SELECT 1 FROM sessions, account_tokens' >/dev/null || { echo "FAIL: refused rollback dropped sessions or account_tokens" >&2; exit 1; }
+# Without local accounts the rollback succeeds and restores NOT NULL. 000007.down already ran, so the schema is at 6; clear the dirty flag.
+psql_in daybook_rollback -c 'TRUNCATE users CASCADE'
+out=$(migrate daybook_rollback force 6) || { printf '%s\n' "$out" >&2; exit 1; }
+out=$(migrate daybook_rollback goto 5) || { printf 'FAIL: rollback to 5 without local accounts:\n%s\n' "$out" >&2; exit 1; }
+nullable=$(psql_in daybook_rollback -At -c "SELECT is_nullable FROM information_schema.columns WHERE table_name='users' AND column_name='clerk_user_id'")
+[ "$nullable" = NO ] || { echo "FAIL: clerk_user_id nullable after rollback to 5: '$nullable'" >&2; exit 1; }
 version=$(migrate daybook_rollback version)
 [ "$version" = 5 ] || { echo "FAIL: after rollback to 5, migrate version is '$version'" >&2; exit 1; }
 out=$(migrate daybook_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
