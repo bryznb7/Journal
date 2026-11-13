@@ -629,3 +629,33 @@ test('ceo-eval accepts the security and ops-check workflows', async () => {
   const ops = { ...EVAL_CASE, id: 'ops', expect: { workflows: ['ops-check'], asks: false } };
   assert.equal(await failuresOf(ops, plan({ tasks: [{ department: 'Operations', workflow: 'ops-check', files: [], summary: 'outside-in check of the public health URL and certificate' }], estimate: 0 })), '');
 });
+
+// Security review fixes: no silent all-clear, no lost severity, no unreviewed files.
+test('security diff with no changed files stops instead of reporting an all-clear', async () => {
+  await assert.rejects(securityRun({ range: 'main...typo' }, { scopeFiles: [] }), /no changed files/);
+});
+
+test('security diff sends files outside every area to the other finder too', async () => {
+  const { calls } = await securityRun({ range: 'main...x' }, { scopeFiles: ['apps/api/internal/auth/x.go', 'apps/api/go.mod'] });
+  assert.deepEqual(finders(calls), ['find:easy:auth', 'find:easy:other']);
+  assert.match(calls.find((c) => c.label === 'find:easy:other').prompt, /apps\/api\/go\.mod/);
+  assert.doesNotMatch(calls.find((c) => c.label === 'find:easy:other').prompt, /auth\/x\.go/);
+});
+
+test('security diff whose areas filter excludes every touched area reviews nothing and says so', async () => {
+  const { out, calls } = await securityRun({ range: 'main...x', areas: ['web'] }, { scopeFiles: ['apps/api/internal/auth/x.go'] });
+  assert.deepEqual(finders(calls), []);
+  assert.match(out.skipped, /no requested area/);
+});
+
+test('security reports an area whose finder died as missed', async () => {
+  const { out } = await runWorkflow('daybook-security.js', { retro: false, areas: ['auth', 'web'] }, { respond: (o) => (o.label === 'find:hard:auth' ? null : undefined) });
+  assert.deepEqual(out.missedAreas, ['auth']);
+});
+
+test('security dedupe keeps the most severe of two nearby candidates', async () => {
+  const two = { candidates: [{ ...candidate('critical').candidates[0], line: 41 }, { ...candidate('low').candidates[0], line: 47 }] };
+  const { calls } = await runWorkflow('daybook-security.js', { retro: false, areas: ['auth'] }, { respond: (o) => (o.label === 'find:hard:auth' ? two : o.label.startsWith('vote:') ? { real: true, severity: 'critical', reason: 'r' } : undefined) });
+  const voted = [...new Set(calls.filter((c) => c.label.startsWith('vote:')).map((c) => c.label.split(':')[1]))];
+  assert.deepEqual(voted, ['critical']);
+});

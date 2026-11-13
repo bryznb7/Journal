@@ -119,6 +119,7 @@ const VOTES = [
   ['mitigated', 'Look for what already blocks it elsewhere (middleware, query scoping, validation, headers, Caddy config). real=true only if nothing does.'],
 ]
 
+const inArea = (f, a) => a.paths.some(p => f === p || f.startsWith(`${p}/`))
 let areas = AREAS.filter(a => !ONLY || ONLY.includes(a.name))
 let changed = null
 if (RANGE) {
@@ -129,28 +130,42 @@ if (RANGE) {
   )
   if (!scope) throw new Error('scope failed')
   changed = scope.files.map(f => f.replace(/\\/g, '/'))
-  const inArea = (f, a) => a.paths.some(p => f === p || f.startsWith(`${p}/`))
+  // Empty discovery stops the run rather than reporting an all-clear.
+  if (!changed.length) throw new Error(`no changed files in ${RANGE}`)
   const touched = areas.filter(a => changed.some(f => inArea(f, a))).map(a => ({ ...a, difficulty: scope.difficulty }))
+  // Files in no area (go.mod, Dockerfiles, root package.json, docs) still get a finder, so a dependency bump is never skipped.
   const rest = changed.filter(f => !AREAS.some(a => inArea(f, a)))
-  areas = touched.length ? touched : [{ ...OTHER, difficulty: scope.difficulty, paths: rest }]
+  const other = rest.length && !ONLY ? [{ ...OTHER, difficulty: scope.difficulty, paths: rest }] : []
+  areas = [...touched, ...other]
+  if (!areas.length) {
+    log(`no requested area (${ONLY.join(', ')}) is touched by ${RANGE}`)
+    return { mode: 'diff', areas: [], findings: [], unverified: [], missedAreas: [], skipped: 'no requested area is touched by the range' }
+  }
 }
 log(`${RANGE ? `diff ${RANGE}` : 'sweep'}: ${areas.map(a => a.name).join(', ')}`)
 
 phase('Find')
-const found = (await parallel(areas.map(a => () => ask(
+const results = await parallel(areas.map(a => () => ask(
   `Security review of Daybook, a self-hosted multi-user journal (Go API, Next.js web, PostgreSQL). Area: ${a.name}. Focus: ${a.focus}.\n` +
-    (changed ? `Review the change in ${RANGE} to these files, and the code they touch:\n${changed.filter(f => a.name === 'other' || a.paths.some(p => f.startsWith(p))).join('\n')}\n` : `Paths: ${a.paths.join(', ')}\n`) +
+    (changed ? `Review the change in ${RANGE} to these files, and the code they touch:\n${changed.filter(f => inArea(f, a)).join('\n')}\n` : `Paths: ${a.paths.join(', ')}\n`) +
     `Apply every lens: ${LENSES}\nReport real, exploitable weaknesses with a concrete attack, not style or hardening wishes. An empty list is fine.\n${RULES}`,
   { label: `find:${a.difficulty}:${a.name}`, phase: 'Find', schema: CANDIDATES_SCHEMA, agentType: 'Explore' },
-)))).filter(Boolean).flatMap(r => r.candidates)
+)))
+// A finder that died or was capped leaves its area unreviewed: say so, never report it as clean.
+const missedAreas = areas.filter((a, i) => !results[i]).map(a => a.name)
+if (missedAreas.length) log(`not reviewed (finder failed or capped): ${missedAreas.join(', ')}`)
+const found = results.filter(Boolean).flatMap(r => r.candidates)
 
-// Fuzzy key: same file, lines within the same 10-line bucket count as the same finding.
+// Fuzzy key: same file, lines within the same 10-line bucket count as the same finding; the most severe one is kept.
+const order = ['critical', 'high', 'medium', 'low']
+const rank = s => (order.includes(s) ? order.indexOf(s) : order.length)
 const key = c => `${c.file.replace(/\\/g, '/')}:${Math.floor(c.line / 10)}`
-const unique = [...new Map(found.map(c => [key(c), c])).values()]
+const byKey = new Map()
+for (const c of found) { const k = key(c), seen = byKey.get(k); if (!seen || rank(c.severity) < rank(seen.severity)) byKey.set(k, c) }
+const unique = [...byKey.values()]
 log(`${unique.length} candidate(s)`)
 
 phase('Vote')
-const order = ['critical', 'high', 'medium', 'low']
 const findings = [], unverified = []
 await parallel(unique.map(c => async () => {
   const sev = order.includes(c.severity) ? c.severity : 'medium'
@@ -167,7 +182,7 @@ await parallel(unique.map(c => async () => {
 }))
 
 if (agentsSkipped) log(`agent cap reached: ${unverified.length} candidate(s) not fully voted on; the review is incomplete`)
-return { mode: RANGE ? 'diff' : 'sweep', areas: areas.map(a => a.name), findings: findings.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)), unverified }
+return { mode: RANGE ? 'diff' : 'sweep', areas: areas.map(a => a.name), findings: findings.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)), unverified, missedAreas }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
 if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
 if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)

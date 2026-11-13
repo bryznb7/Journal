@@ -22,19 +22,29 @@ export function parseOrigin(url) {
 function healthGet(origin, { ca, timeoutMs }) {
   return new Promise((resolve) => {
     const start = performance.now();
+    let timedOut = false;
+    // One deadline for the whole request, body included; a trickling or endless body cannot hold the check open.
+    const timer = setTimeout(() => { timedOut = true; req.destroy(); }, timeoutMs);
+    const done = (value) => { clearTimeout(timer); resolve(value); };
     // agent: false gives every try its own TLS handshake, so the certificate is always read and verified.
-    const req = request(new URL('/api/health', origin), { method: 'GET', ca, agent: false, timeout: timeoutMs, headers: { accept: 'application/json' } }, (res) => {
+    const req = request(new URL('/api/health', origin), { method: 'GET', ca, agent: false, headers: { accept: 'application/json' } }, (res) => {
       const peer = res.socket.getPeerCertificate();
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk) => { if (body.length < 1024) body += chunk; });
-      res.on('end', () => resolve({ status: res.statusCode, body, ms: Math.round(performance.now() - start), peer }));
+      res.on('end', () => done({ status: res.statusCode, body, ms: Math.round(performance.now() - start), peer }));
+      // A connection dropped mid-body never emits 'end'; settle instead of hanging.
+      res.on('close', () => { if (!res.complete) done({ error: timedOut ? 'TIMEOUT' : 'ECONNRESET' }); });
     });
-    req.on('timeout', () => req.destroy(Object.assign(new Error('timeout'), { code: 'TIMEOUT' })));
-    req.on('error', (e) => resolve({ error: e.code || e.message }));
+    req.on('error', (e) => done({ error: timedOut ? 'TIMEOUT' : e.code || e.message }));
     req.end();
   });
 }
+
+const healthy = (t) => {
+  if (t.error || t.status !== 200) return false;
+  try { return JSON.parse(t.body).ok === true; } catch { return false; }
+};
 
 export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
   const origin = parseOrigin(url);
@@ -50,9 +60,10 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
   if (first.error) {
     result.error = first.error;
   } else {
-    let ok = false;
-    try { ok = JSON.parse(first.body).ok === true; } catch { /* not JSON: unhealthy */ }
-    result.health = { status: first.status, ok: first.status === 200 && ok };
+    // Every try must be healthy; a later failure or bad status is reported, not hidden behind try 1.
+    const bad = tries.find((t) => !healthy(t));
+    if (bad && bad.error) result.error = bad.error;
+    result.health = { status: bad && !bad.error ? bad.status : first.status, ok: !bad };
     const ms = tries.filter((t) => !t.error).map((t) => t.ms).sort((a, b) => a - b);
     result.latencyMs = { min: ms[0], median: ms[Math.floor(ms.length / 2)], max: ms.at(-1) };
     if (first.peer && first.peer.valid_to) {
@@ -69,7 +80,11 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
 
 export function problemsFor(r) {
   const problems = [];
-  if (!r.health.ok) problems.push(r.health.status === null ? `health: unreachable (${r.error || 'no response'})` : `health: status ${r.health.status}, not {"ok":true}`);
+  if (!r.health.ok) {
+    problems.push(r.health.status === null ? `health: unreachable (${r.error || 'no response'})`
+      : r.error ? `health: a later try failed (${r.error})`
+      : `health: status ${r.health.status}, not {"ok":true}`);
+  }
   if (r.latencyMs && r.latencyMs.median > LIMITS.slowMs) problems.push(`slow: median latency ${r.latencyMs.median} ms is over ${LIMITS.slowMs} ms`);
   if (!r.cert) problems.push(`cert: not verified${r.error ? ` (${r.error})` : ''}`);
   else if (r.cert.daysLeft < LIMITS.certDays) problems.push(`cert: expires in ${r.cert.daysLeft} days`);
@@ -84,7 +99,9 @@ export function checkCounts(text) {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const badLines = lines.filter((l) => !COUNT_LINE.some((re) => re.test(l))).length;
   const migrations = lines.filter((l) => l.startsWith('migration|'));
-  if (badLines || migrations.length !== 1) return { ok: false, badLines };
+  // A partial paste must not turn into zero totals: one migration line and each global line exactly once.
+  const globalsOnce = ['sessions', 'account_tokens', 'push_subscriptions'].every((g) => lines.filter((l) => l.startsWith(`global|${g}|`)).length === 1);
+  if (badLines || migrations.length !== 1 || !globalsOnce) return { ok: false, badLines };
   const [, version, dirty] = migrations[0].split('|');
   const totals = Object.fromEntries([...USER_TABLES, 'sessions', 'account_tokens', 'push_subscriptions'].map((t) => [t, 0]));
   let users = 0, verifiedUsers = 0;

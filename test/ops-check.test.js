@@ -15,6 +15,7 @@ const ca = readFileSync(join(fixtures, 'cert.pem'));
 // A local HTTPS server with a self-signed localhost cert; `health` sets the answer.
 async function serve(health) {
   const server = createServer({ key: readFileSync(join(fixtures, 'key.pem')), cert: ca }, (req, res) => {
+    if (typeof health === 'function') return health(req, res);
     if (req.method === 'GET' && req.url === '/api/health') {
       res.writeHead(health.status, { 'content-type': 'application/json' });
       res.end(health.body);
@@ -126,4 +127,40 @@ test('counts rejects a stray line and never echoes it', () => {
 test('counts rejects an empty paste and a missing migration line', () => {
   assert.equal(checkCounts('').ok, false);
   assert.equal(checkCounts(PASTE.replace(/^migration.*\n/, '')).ok, false);
+});
+
+// Review fixes: every try counts, and no response shape can hang the check.
+test('a connection dropped mid-body is a problem, not a hang', async () => {
+  const s = await serve((req, res) => { res.writeHead(200, { 'content-length': '100' }); res.write('{"ok"'); setTimeout(() => req.socket.destroy(), 20); });
+  try {
+    const r = await checkUrl(s.url, { ca, timeoutMs: 3000 });
+    assert.equal(r.health.ok, false);
+    assert.ok(r.problems.length > 0);
+  } finally { await s.close(); }
+});
+
+test('a later failing try is a problem, not hidden behind try 1', async () => {
+  let n = 0;
+  const s = await serve((req, res) => { n++; res.writeHead(n === 2 ? 503 : 200); res.end(n === 2 ? '{"ok":false}' : '{"ok":true}'); });
+  try {
+    const r = await checkUrl(s.url, { ca });
+    assert.deepEqual(r.health, { status: 503, ok: false });
+    assert.match(r.problems.join(), /health/);
+  } finally { await s.close(); }
+});
+
+test('a trickling body hits the overall deadline', async () => {
+  const s = await serve((req, res) => { res.writeHead(200); const t = setInterval(() => res.write(' '), 100); res.on('close', () => clearInterval(t)); });
+  try {
+    const started = Date.now();
+    const r = await checkUrl(s.url, { ca, timeoutMs: 800 });
+    assert.ok(Date.now() - started < 3000, 'settled near the deadline');
+    assert.equal(r.health.ok, false);
+    assert.match(r.problems.join(), /TIMEOUT/);
+  } finally { await s.close(); }
+});
+
+test('counts rejects a paste missing a global line', () => {
+  assert.equal(checkCounts(PASTE.replace(/^global\|sessions.*\n/m, '')).ok, false);
+  assert.equal(checkCounts(`${PASTE}global|sessions|3\n`).ok, false);
 });
