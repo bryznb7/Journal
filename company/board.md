@@ -22,7 +22,6 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | blank-entry-nel | Engineering | fix/blank-entry-nel | done | green, committed 65fcc23; open medium review: test covers 4 of 10 changed queries; wf_8b1b5ab0-ae1 | 2026-11-13 |
 | reminder-sent-before-delivery | Engineering | fix/reminder-sent-before-delivery | done | confirmed real; green, committed c24ad32; open medium review: permanent 4xx not tested, cancelled-ctx release untested; wf_4b611987-8aa | 2026-11-13 |
 | reminder-midnight-window | Engineering | fix/reminder-midnight-window | done | confirmed real; green, committed 66d48e4; open medium review: after-midnight reminder says 'today' but is for yesterday; no double-send test; wf_4fa6a6aa-de0 | 2026-11-13 |
-| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | confirmed real; green, committed fec9155; open medium review: off/on resends same day, CODEBASE.md 'at most once per day' now stale; wf_b883a8e2-8dd | 2026-11-13 |
 | restore-utf16-length | Engineering | fix/restore-utf16-length | done | confirmed real; green, committed 04748ae; wf_be5a27c7-876 | 2026-11-13 |
 | origin-normalize | Engineering | fix/origin-normalize | done | confirmed real; green, committed 28e901f; wf_1429b8da-b60 | 2026-11-13 |
 | shell-today-midnight | Engineering | fix/shell-today-midnight | done | confirmed real; green, committed 431d08b; open medium review: midnight test greps source, not behaviour; wf_5e3a3993-0c8 | 2026-11-13 |
