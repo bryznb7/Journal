@@ -24,6 +24,7 @@ type AppSetting struct {
 	ReminderTime     pgtype.Time `json:"reminder_time"`
 	ReminderTimeZone pgtype.Text `json:"reminder_time_zone"`
 	ReminderSentOn   pgtype.Date `json:"reminder_sent_on"`
+	ReminderSentTime pgtype.Time `json:"reminder_sent_time"`
 }
 
 type DailyEntry struct {

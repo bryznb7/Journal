@@ -11,11 +11,7 @@ WHERE s.user_id = $1;
 
 -- name: SetReminder :execrows
 UPDATE app_settings
-SET reminder_sent_on = CASE
-        WHEN reminder_time IS DISTINCT FROM sqlc.arg(reminder_time)::time OR reminder_time_zone IS DISTINCT FROM sqlc.arg(reminder_time_zone)::text THEN NULL
-        ELSE reminder_sent_on
-    END,
-    reminder_time = sqlc.arg(reminder_time)::time,
+SET reminder_time = sqlc.arg(reminder_time)::time,
     reminder_time_zone = sqlc.arg(reminder_time_zone)::text
 WHERE user_id = $1
   AND EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = sqlc.arg(reminder_time_zone)::text);
@@ -23,8 +19,7 @@ WHERE user_id = $1
 -- name: ClearReminder :exec
 UPDATE app_settings
 SET reminder_time = NULL,
-    reminder_time_zone = NULL,
-    reminder_sent_on = NULL
+    reminder_time_zone = NULL
 WHERE user_id = $1;
 
 -- name: DeleteUserPushSubscriptions :exec
@@ -54,13 +49,16 @@ ON CONFLICT (endpoint) DO UPDATE
 SET user_id = EXCLUDED.user_id;
 
 -- name: ClaimDueReminders :many
--- The only cross-tenant statement: the scheduler claims each due account once per local day.
+-- The only cross-tenant statement: the scheduler claims each due account once per local day and reminder time.
+-- shortcut: only the last claimed time is kept, so moving back to an earlier time still inside its window resends; store a set of times per day if that matters.
 UPDATE app_settings s
-SET reminder_sent_on = (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+SET reminder_sent_on = (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date,
+    reminder_sent_time = s.reminder_time
 WHERE s.reminder_time IS NOT NULL
   AND (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::time >= s.reminder_time
   AND (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::time - s.reminder_time < interval '1 hour'
-  AND s.reminder_sent_on IS DISTINCT FROM (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+           AND s.reminder_sent_time IS NOT DISTINCT FROM s.reminder_time)
   AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
   AND NOT EXISTS (
       SELECT 1

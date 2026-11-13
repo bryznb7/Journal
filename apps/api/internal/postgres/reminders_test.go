@@ -404,8 +404,9 @@ func TestSaveReminderReplacesPreviousEndpoint(t *testing.T) {
 	}
 }
 
-// A sent reminder must not swallow the next one: changing the time, or turning
-// reminders off and on, re-arms today; saving the same time again does not.
+// A sent reminder must not swallow the next one: changing the time re-arms
+// today; saving the same time again, turning reminders off and on at the same
+// time, or saving the same time from a device in another zone does not.
 func TestReminderRearmAfterChange(t *testing.T) {
 	const zone = "Asia/Taipei"
 	t.Run("moved to a later time", func(t *testing.T) {
@@ -447,6 +448,35 @@ func TestReminderRearmAfterChange(t *testing.T) {
 		save(t, store, alice, "21:00", zone, endpoint(t, 2), nil)
 		if claimed(claim(t, store, at(zone, "2026-11-05 21:10:00")), alice) {
 			t.Fatal("claimed again after saving the same time on a second device")
+		}
+	})
+	t.Run("off and on at the same time does not resend", func(t *testing.T) {
+		ctx, tx, store := reminderTx(t)
+		alice := newTestUser(t, tx)
+		device := endpoint(t, 1)
+		save(t, store, alice, "08:00", zone, device, nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
+			t.Fatal("alice not claimed at 08:05")
+		}
+		if err := store.ClearReminder(ctx, alice); err != nil {
+			t.Fatal(err)
+		}
+		save(t, store, alice, "08:00", zone, device, nil)
+		if claimed(claim(t, store, at(zone, "2026-11-05 08:10:00")), alice) {
+			t.Fatal("claimed again at 08:10 after turning off and on with the same 08:00")
+		}
+	})
+	t.Run("zone-only change from another device does not duplicate", func(t *testing.T) {
+		_, tx, store := reminderTx(t)
+		alice := newTestUser(t, tx)
+		save(t, store, alice, "08:00", zone, endpoint(t, 1), nil)
+		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
+			t.Fatal("alice not claimed at 08:05")
+		}
+		// Asia/Shanghai shares Taipei's +08 offset, so the local day and window match.
+		save(t, store, alice, "08:00", "Asia/Shanghai", endpoint(t, 2), nil)
+		if claimed(claim(t, store, at("Asia/Shanghai", "2026-11-05 08:10:00")), alice) {
+			t.Fatal("claimed again after a second device saved the same 08:00 in Asia/Shanghai")
 		}
 	})
 }

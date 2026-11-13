@@ -13,11 +13,13 @@ import (
 
 const claimDueReminders = `-- name: ClaimDueReminders :many
 UPDATE app_settings s
-SET reminder_sent_on = ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+SET reminder_sent_on = ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date,
+    reminder_sent_time = s.reminder_time
 WHERE s.reminder_time IS NOT NULL
   AND ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::time >= s.reminder_time
   AND ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::time - s.reminder_time < interval '1 hour'
-  AND s.reminder_sent_on IS DISTINCT FROM ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM ($1::timestamptz AT TIME ZONE s.reminder_time_zone)::date
+           AND s.reminder_sent_time IS NOT DISTINCT FROM s.reminder_time)
   AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
   AND NOT EXISTS (
       SELECT 1
@@ -29,7 +31,8 @@ WHERE s.reminder_time IS NOT NULL
 RETURNING s.user_id
 `
 
-// The only cross-tenant statement: the scheduler claims each due account once per local day.
+// The only cross-tenant statement: the scheduler claims each due account once per local day and reminder time.
+// shortcut: only the last claimed time is kept, so moving back to an earlier time still inside its window resends; store a set of times per day if that matters.
 func (q *Queries) ClaimDueReminders(ctx context.Context, now pgtype.Timestamptz) ([]int64, error) {
 	rows, err := q.db.Query(ctx, claimDueReminders, now)
 	if err != nil {
@@ -53,8 +56,7 @@ func (q *Queries) ClaimDueReminders(ctx context.Context, now pgtype.Timestamptz)
 const clearReminder = `-- name: ClearReminder :exec
 UPDATE app_settings
 SET reminder_time = NULL,
-    reminder_time_zone = NULL,
-    reminder_sent_on = NULL
+    reminder_time_zone = NULL
 WHERE user_id = $1
 `
 
@@ -171,11 +173,7 @@ func (q *Queries) ListPushEndpoints(ctx context.Context, userID int64) ([]string
 
 const setReminder = `-- name: SetReminder :execrows
 UPDATE app_settings
-SET reminder_sent_on = CASE
-        WHEN reminder_time IS DISTINCT FROM $2::time OR reminder_time_zone IS DISTINCT FROM $3::text THEN NULL
-        ELSE reminder_sent_on
-    END,
-    reminder_time = $2::time,
+SET reminder_time = $2::time,
     reminder_time_zone = $3::text
 WHERE user_id = $1
   AND EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = $3::text)
