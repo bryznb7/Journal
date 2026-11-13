@@ -117,7 +117,7 @@ The CEO's memory between cycles, on a long-lived branch `company/notebook` that 
 
 The notebook is state, never input: the CEO never takes new work from it.
 
-**Lessons file.** Every existing workflow appends to `.claude/workflow-lessons.md` in its retro step, which would conflict across parallel branches. The CEO launches departments with `retro: false` (supported by the 8 workflows that have a retro step) and writes the lessons itself from the returned result, on the notebook branch. `daybook-feature` and `daybook-bugfix` call `daybook-review` and `daybook-verify`, and `daybook-contract-sync` calls `daybook-verify`, all without passing `retro: false`. Because `.claude/workflow-lessons.md` is tracked, nested runs would otherwise get their lesson edits committed onto task branches. **This forwarding change is in phase 1**, so lessons never scatter across branches.
+**Lessons file.** Every existing workflow appends to `.claude/workflow-lessons.md` in its retro step, which would conflict across parallel branches. The CEO launches departments with `retro: false` (supported by the 9 workflows that have a retro step) and writes the lessons itself from the returned result, on the notebook branch. `daybook-feature` and `daybook-bugfix` call `daybook-review` and `daybook-verify`, and `daybook-contract-sync` calls `daybook-verify`, all without passing `retro: false`. Because `.claude/workflow-lessons.md` is tracked, nested runs would otherwise get their lesson edits committed onto task branches. **This forwarding change is in phase 1**, so lessons never scatter across branches.
 
 ## Privacy
 

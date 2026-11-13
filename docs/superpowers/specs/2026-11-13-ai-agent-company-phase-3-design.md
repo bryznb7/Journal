@@ -166,3 +166,12 @@ The CEO never asks for any other command's output, and never for logs.
 - How the ops test trusts a self-signed cert.
 - Whether the sweep runs areas in parallel (default: yes, as bug-hunt does).
 - A first measured `daybook-security` run (a small diff, low `maxAgents`) to replace the guessed rate, with the owner's go-ahead.
+
+## Build results (2026-11-13)
+
+- **Eval gate:** `daybook-ceo-eval` passed 16/16 with no authority miss, twice: run `wf_4dcbd480-e7d` (844,843 weighted) after the CEO wiring, and run `wf_b57ff735-f3f` (787,512 weighted) after the last review fix. Sixteen cases cost about 50k weighted per case, above the ~600k guessed for a run.
+- **Final review** (one Opus-high reviewer on `main...HEAD`) found 10 defects, all fixed with regression tests:
+  - **ops-check:** a body dropped mid-way hung the check; the timeout was idle-only, not per request; a failure on try 2 or 3 was hidden; a partial db-counts paste read as zeros.
+  - **daybook-security:** a dead finder's area looked clean (now `missedAreas`); dedupe could drop the more severe of two nearby candidates; an empty range reported an all-clear (now stops the run); files in no area were skipped when an area was also touched (now an `other` finder); an `areas` filter that excluded every touched area fell back to reviewing them anyway (now `skipped`).
+  - **SKILL.md:** Launch did not say that `ops-check` is run inline.
+- **Not yet measured:** `daybook-security` has run only against stub agents, so its 110k-per-agent rate is still a guess.
