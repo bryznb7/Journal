@@ -9,7 +9,7 @@ Design: `docs/superpowers/specs/2026-11-13-ai-agent-company-design.md`.
 | Role | May do alone | Never | Tool limit |
 |---|---|---|---|
 | Board (owner) | Merge to `main`, push, deploy, run migrations against real data, touch production | | |
-| CEO | Plan, launch departments, write the notebook branch | Edit product code, push, merge | Main session; no product-code edits by rule |
+| CEO | Plan, launch departments, write the notebook branch, commit spec/plan files on a task branch, write the owner's answers into a spec's Open questions | Edit product code, push, merge | Main session; no product-code edits by rule |
 | Product | Write specs and plans | Change code | Write limited to `docs/superpowers/` by rule |
 | Engineering | Edit and commit on its own branch | Push, merge to `main`, touch production | Full tools, inside its own branch |
 | QA | Run tests, review, report | Edit code (except `daybook-verify` fix rounds on the task's own branch) | Full tools today; phase 2 gives review and bug-hunt agents a read-only agent type |

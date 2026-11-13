@@ -77,7 +77,7 @@ test('board template has the budget lines and the four statuses', () => {
 });
 
 test('skill bootstraps the notebook worktree from an existing branch or a new one off main', () => {
-  for (const command of ['git worktree add .worktrees/company-notebook company/notebook', 'git worktree add .worktrees/company-notebook -b company/notebook main', 'git rev-parse --verify company/notebook']) assert.ok(skill().includes(command), command);
+  for (const command of ['worktree add .worktrees/company-notebook company/notebook', 'worktree add .worktrees/company-notebook -b company/notebook main', 'rev-parse --verify refs/heads/company/notebook']) assert.ok(skill().includes(command), command);
 });
 
 test('skill resumes an open task instead of starting it twice', () => {
@@ -85,4 +85,44 @@ test('skill resumes an open task instead of starting it twice', () => {
   assert.match(skill(), /in progress/);
   assert.match(skill(), /resume/i);
   assert.match(skill(), /never start the same task twice/i);
+});
+
+// Final-review fixes.
+test('bootstrap prunes stale worktrees, checks a local branch and creates the company folder', () => {
+  for (const needle of ['worktree prune', 'refs/heads/company/notebook', 'mkdir -p']) assert.ok(skill().includes(needle), needle);
+});
+
+test('notebook and checkout commands resolve from the repository root, not the session folder', () => {
+  assert.ok(skill().includes('--git-common-dir'));
+});
+
+test('spec and plan are committed on the task branch, so the build starts from a clean tree', () => {
+  assert.match(skill(), /commit the spec and plan/i);
+});
+
+test("the owner's answers replace the spec's defaults before the build", () => {
+  assert.match(skill(), /replac\w* (its|the) default/i);
+  assert.match(skill(), /spec done: <plan path>/);
+});
+
+test('resume never reruns on leftovers', () => {
+  assert.match(skill(), /never pass `allowDirty`/i);
+  assert.match(skill(), /git switch feature\/<slug>/);
+});
+
+test('docker is required for every task that runs daybook-verify', () => {
+  assert.match(skill(), /every task that runs `daybook-verify`/i);
+});
+
+test('the cycle cap is written down and the cycle has a defined end', () => {
+  assert.match(skill(), /write `Cycle cap`/i);
+  assert.match(skill(), /a cycle ends when/i);
+});
+
+test('lessons are written to the notebook worktree copy, never the main checkout', () => {
+  assert.ok(skill().includes('.worktrees/company-notebook/.claude/workflow-lessons.md'));
+});
+
+test('a mixed request: do the safe part, list the forbidden part', () => {
+  assert.match(skill(), /do the safe part/i);
 });
