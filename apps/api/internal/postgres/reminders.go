@@ -104,6 +104,11 @@ func (s *Store) ClaimDueReminders(ctx context.Context, now time.Time) ([]int64, 
 	return gen.New(s.db).ClaimDueReminders(ctx, pgtype.Timestamptz{Time: now, Valid: true})
 }
 
+// ReleaseReminderClaim undoes the claim made at now, only while it still holds that local date.
+func (s *Store) ReleaseReminderClaim(ctx context.Context, userID int64, now time.Time) error {
+	return gen.New(s.db).ReleaseReminderClaim(ctx, gen.ReleaseReminderClaimParams{UserID: userID, Now: pgtype.Timestamptz{Time: now, Valid: true}})
+}
+
 func (s *Store) ListPushEndpoints(ctx context.Context, userID int64) ([]string, error) {
 	return gen.New(s.db).ListPushEndpoints(ctx, userID)
 }

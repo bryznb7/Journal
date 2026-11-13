@@ -168,6 +168,24 @@ func (q *Queries) ListPushEndpoints(ctx context.Context, userID int64) ([]string
 	return items, nil
 }
 
+const releaseReminderClaim = `-- name: ReleaseReminderClaim :exec
+UPDATE app_settings
+SET reminder_sent_on = NULL
+WHERE user_id = $1
+  AND reminder_sent_on = ($2::timestamptz AT TIME ZONE reminder_time_zone)::date
+`
+
+type ReleaseReminderClaimParams struct {
+	UserID int64              `json:"user_id"`
+	Now    pgtype.Timestamptz `json:"now"`
+}
+
+// Hands a claim back after no device accepted, so a later tick in the window retries; the date guard keeps a newer day's claim.
+func (q *Queries) ReleaseReminderClaim(ctx context.Context, arg ReleaseReminderClaimParams) error {
+	_, err := q.db.Exec(ctx, releaseReminderClaim, arg.UserID, arg.Now)
+	return err
+}
+
 const setReminder = `-- name: SetReminder :execrows
 UPDATE app_settings
 SET reminder_time = $2::time,
