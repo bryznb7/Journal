@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import test from 'node:test';
+import { briefing, parseMergeSubjects, parseTables, readNotebook, render } from '../scripts/company-dashboard.mjs';
+
+const root = join(import.meta.dirname, '..');
+
+const board = `| stray-row | Engineering | fix/stray | done | left above the header | 2026-01-01 |
+
+Written only by the daybook-company CEO.
+
+| Task | Department | Branch | Status | Step reached | Updated |
+|---|---|---|---|---|---|
+| clean-fix | Engineering | \`fix/clean-fix\` | done | green, committed abc123; wf_aaa | 2026-01-02 |
+| noted-fix | Engineering | fix/noted-fix | done | green, committed def456; open medium review: test misses the edge case; wf_bbb | 2026-01-02 |
+| held-fix | Engineering | fix/held-fix | done | green; OPEN medium review: wipes data - do not merge without owner review; wf_ccc | 2026-01-03 |
+| parked-fix | Engineering | fix/parked-fix | blocked | parked as wip; needs a redesign; wf_ddd | 2026-01-03 |
+| sweep | QA | (current branch) | done | 3 confirmed | 2026-01-01 |
+| <b>busy</b> | Engineering | fix/busy | in progress | investigating | 2026-01-04 |
+`;
+const scorecard = `| Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |
+|---|---|---|---|---|---|---|
+| c1 | 1 (bug hunt) | n/a | 0 | | | 2.00m weighted of 10m (default) |
+| c2 | 4 (bugfix) | 3 of 4 | 1 | | | 6.00m weighted of 12m (owner) |
+
+| Workflow | Runs | Agents (median) | Weighted per agent |
+|---|---|---|---|
+| daybook-bugfix | 4 | 18 | 84451 |
+`;
+const decisions = `| Date | Task | Department | Why | Serial/parallel |
+|---|---|---|---|---|
+| 2026-01-02 | held-fix | Engineering (daybook-bugfix) | Owner: "fix all" (bug hunt wf_x, item 2/4): Rolling back erases sign-in data. maxAgents 25 | serial |
+`;
+
+test('parseTables keeps a stray row above the header out of the real table', () => {
+  const tables = parseTables(board);
+  assert.equal(tables.length, 2);
+  assert.deepEqual(tables[0].rows, []);
+  assert.equal(tables[1].rows[0].Branch, 'fix/clean-fix', 'backticks are stripped');
+  assert.equal(tables[1].rows.length, 6);
+});
+
+test('readNotebook classifies tasks for the owner', () => {
+  const { tasks, cycles } = readNotebook({ board, scorecard, decisions });
+  const kind = Object.fromEntries(tasks.map((t) => [t.task, t.kind]));
+  assert.deepEqual(kind, { 'clean-fix': 'done', 'noted-fix': 'review', 'held-fix': 'decide', 'parked-fix': 'decide', sweep: 'done', '<b>busy</b>': 'running' });
+  assert.equal(tasks.find((t) => t.task === 'noted-fix').severity, 'medium');
+  assert.equal(tasks.find((t) => t.task === 'noted-fix').note, 'test misses the edge case');
+  assert.deepEqual(cycles.map((c) => [c.tasks, c.spent, c.cap, c.green, c.of]), [[1, 2, 10, 0, 0], [4, 6, 12, 3, 4]]);
+});
+
+test('parseMergeSubjects reads plain, branch and pull-request merges only', () => {
+  const set = parseMergeSubjects([
+    'Merge fix/a', "Merge branch 'fix/b'", 'Merge pull request #3 from someone/feature/c',
+    'Merge company/notebook', "Merge remote-tracking branch 'origin/main' into x", 'fix: not a merge',
+  ].join('\n'));
+  assert.deepEqual([...set].sort(), ['feature/c', 'fix/a', 'fix/b']);
+});
+
+test('briefing flags a held fix that reached main and counts the release pipeline', () => {
+  const nb = readNotebook({ board, scorecard, decisions });
+  const b = briefing(nb, { onMain: new Set(['fix/clean-fix', 'fix/noted-fix', 'fix/held-fix']), onGitHub: new Set(['fix/clean-fix']) });
+  assert.deepEqual(b.decisions.map((d) => [d.title, d.urgent]), [['Held fix', true], ['Parked fix', false]]);
+  assert.equal(b.decisions[0].ask, 'It was merged before your review. Check it before the next deploy.');
+  assert.equal(b.decisions[0].problem, 'Rolling back erases sign-in data', 'plain words come from the decision log');
+  assert.equal(b.decisions[1].ask, 'Choose a new approach, or drop it.');
+  assert.deepEqual([b.fixes, b.finished, b.merged, b.onGitHub], [5, 2, 3, 1]);
+  assert.equal(b.quality, 75);
+  assert.equal(b.spent, 8);
+  assert.equal(b.budget, 22);
+  assert.equal(b.perFix, 4);
+  assert.deepEqual(b.followUps.map((f) => f.title), ['Noted fix']);
+});
+
+test('briefing asks for a review, not a check, while the held fix is unmerged', () => {
+  const b = briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() });
+  assert.equal(b.decisions.find((d) => d.title === 'Held fix').ask, 'Review it before it is merged.');
+});
+
+test('render escapes notebook text and handles an empty notebook', () => {
+  const marked = board.replace('| parked-fix | Engineering |', '| <img src=x>-fix | Eng<b>x</b> |');
+  const html = render(briefing(readNotebook({ board: marked, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() }));
+  assert.ok(html.includes('Two decisions need you.'));
+  assert.ok(html.includes('1 task is in progress right now.'));
+  assert.ok(html.includes('&lt;img src=x&gt; fix') && !html.includes('<img src=x>'), 'decision titles are escaped');
+  assert.ok(html.includes('Eng&lt;b&gt;x&lt;/b&gt;') && !html.includes('Eng<b>x</b>'), 'department names are escaped');
+  const empty = render(briefing(readNotebook({ board: '', scorecard: '', decisions: '' }), { onMain: new Set(), onGitHub: new Set() }));
+  assert.ok(empty.includes('Nothing needs you.'));
+  assert.ok(empty.includes('None yet'));
+});
+
+test('company-dashboard CLI refuses a dir without board.md', () => {
+  const run = spawnSync(process.execPath, [join(root, 'scripts', 'company-dashboard.mjs'), join(root, 'test')], { encoding: 'utf8' });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /no board\.md/);
+});
