@@ -19,7 +19,7 @@ const TIERS = {
   'fix:medium': { model: 'sonnet', effort: 'high' },
   'fix:hard': { model: 'opus', effort: 'high' },
   escalate: { model: 'opus', effort: 'high' },
-  'escalate:hard': { model: 'opus', effort: 'xhigh' },
+  'escalate:hard': { model: 'opus', effort: 'high' },
   retro: { model: 'sonnet', effort: 'low' },
 }
 // The fix agent's label carries the hardest failure's difficulty (e.g. "fix:hard:round1"), so the lookup above picks the tier for it.

@@ -15,7 +15,7 @@ const LESSONS = '.claude/workflow-lessons.md'
 const TIERS = {
   consolidate: { model: 'sonnet', effort: 'medium' },
   propose: { model: 'opus', effort: 'high' },
-  verify: { model: 'opus', effort: 'xhigh' },
+  verify: { model: 'opus', effort: 'high' },
 }
 const tier = label => {
   const parts = label.split(':')

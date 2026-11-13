@@ -20,7 +20,7 @@ const nestedRetro = args && args.retro === false ? { retro: false } : {}
 const TIERS = {
   discover: { model: 'haiku', effort: 'low' },
   compare: { model: 'sonnet', effort: 'medium' },
-  verify: { model: 'opus', effort: 'xhigh' },
+  verify: { model: 'opus', effort: 'high' },
   fix: { model: 'sonnet', effort: 'high' },
   retro: { model: 'sonnet', effort: 'low' },
 }
