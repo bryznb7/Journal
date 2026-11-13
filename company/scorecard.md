@@ -9,6 +9,7 @@ One row per cycle. Reverted and Overruled are filled in when the owner reverts a
 | 2026-11-13 timeouts-rerun | 1 (daybook-bugfix rerun) | 1 of 1 | 0 | | | 1.23m weighted of 10m (default) |
 | 2026-11-13 review-followups | 2 (daybook-bugfix on 9, 13) | 2 of 2 | 0 | | | 3.46m weighted of 10m (default) |
 | 2026-11-13 renumber | 1 (daybook-bugfix, capped) | 0 of 1 (committed by owner request) | 0 | | | 1.19m weighted of 10m (default) |
+| 2026-11-14 midnight-rebuild | 1 (daybook-bugfix) | 1 of 1 | 0 | | | 1.84m weighted of 10m (default) |
 
 ## Rates
 
@@ -17,4 +18,4 @@ Weighted tokens per agent, per workflow, from `scripts/run-tokens.mjs` after eac
 | Workflow | Runs | Agents (median) | Weighted per agent |
 |---|---|---|---|
 | `daybook-bug-hunt` | 1 | 40 | 100699 |
-| `daybook-bugfix` | 20 | 17.5 | 83524 |
+| `daybook-bugfix` | 21 | 18 | 84451 |
