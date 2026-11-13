@@ -18,3 +18,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | rename-thought-type-404 | Engineering | fix/rename-thought-type-404 | done | green, committed 679271c; wf_d2250b4a-d4c | 2026-11-13 |
 | wishlist-state-zone | Engineering | fix/wishlist-state-zone | done | green, committed ab346d7; open medium review: route test can't tell Today() from Now(); wf_2b769aa1-717 | 2026-11-13 |
 | clear-reminder-lock | Engineering | fix/clear-reminder-lock | done | green, committed 66ebbcb; wf_029d28b4-893 | 2026-11-13 |
+| down-migration-000006 | Engineering | fix/down-migration-000006 | in progress | launching daybook-bugfix | 2026-11-13 |
