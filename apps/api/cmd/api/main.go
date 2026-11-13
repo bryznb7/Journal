@@ -64,17 +64,13 @@ func main() {
 		go scheduler.Run(ctx, ticker.C)
 	}
 
-	server := &http.Server{
-		Addr: cfg.Address,
-		Handler: httpapi.New(httpapi.Options{
-			Store: store, Authenticate: accounts.Middleware, RegisterAuth: accounts.Register,
-			Now:            time.Now,
-			Today:          func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
-			Logger:         logger,
-			VAPIDPublicKey: cfg.VAPIDPublicKey,
-		}),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
+	server := newServer(cfg, httpapi.New(httpapi.Options{
+		Store: store, Authenticate: accounts.Middleware, RegisterAuth: accounts.Register,
+		Now:            time.Now,
+		Today:          func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
+		Logger:         logger,
+		VAPIDPublicKey: cfg.VAPIDPublicKey,
+	}))
 	errorsFromServer := make(chan error, 1)
 	go func() {
 		logger.Info("API listening", "address", cfg.Address)
@@ -95,4 +91,10 @@ func main() {
 			os.Exit(1)
 		}
 	}
+}
+
+func newServer(cfg config.Config, handler http.Handler) *http.Server {
+	return &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
+		// ReadTimeout covers the body: long enough for a 50 MiB restore on a slow link, finite so trickled bodies free their goroutine.
+		ReadTimeout: 5 * time.Minute, IdleTimeout: 120 * time.Second}
 }
