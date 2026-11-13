@@ -49,8 +49,8 @@ CEO (skill) ── reads Rulebook ── writes Company notebook ── runs day
    ├─ Product      clarify the request, write spec and plan     (daybook-spec)
    ├─ Engineering  build and fix                                 (daybook-feature, daybook-bugfix, daybook-contract-sync, daybook-docs-drift)
    ├─ QA           check the work                                (daybook-review, daybook-verify, daybook-bug-hunt)
-   ├─ Security     report only, never edits                      (new, phase 3)
-   ├─ Operations   outside-in health checks                      (new, phase 3)
+   ├─ Security     report only, never edits                      (daybook-security, phase 3)
+   ├─ Operations   outside-in health checks                      (scripts/ops-check.mjs, phase 3)
    └─ Support, Growth   unstaffed until there are real users
 ```
 
@@ -81,8 +81,8 @@ CEO (skill) ── reads Rulebook ── writes Company notebook ── runs day
 | Product | Write specs and plans | Change code | Write limited to `docs/superpowers/` by rule |
 | Engineering | Edit and commit on its own branch | Push, merge to `main`, touch production | Full tools, inside its own branch |
 | QA | Run tests, review, report | Edit code (except `daybook-verify` fix rounds on the task's own branch) | Review and bug-hunt finders and verifiers run as the built-in `Explore` type (no Edit or Write; still has Bash) |
-| Security | Read code, report findings | Edit anything | Read-only agent type (no Edit/Write) |
-| Operations | Outside-in checks; hand the owner commands to run | Hold the SSH key, read the database, read raw logs | Read-only; no production credentials |
+| Security | Read code, report findings | Edit anything | Built-in `Explore` type (no Edit/Write; still has Bash). See the phase 3 spec |
+| Operations | Outside-in checks; hand the owner commands to run | Hold the SSH key, read the database, read raw logs | No agents: `scripts/ops-check.mjs`, and the pasted `db-counts.sql` output checked in code. See the phase 3 spec |
 
 "By rule" means instruction only. Wherever an agent type without edit tools fits, it is used instead, because a missing tool cannot be ignored.
 
@@ -154,7 +154,7 @@ A replayable test of the CEO's **planning step only**. Nothing is built, so it i
 |---|---|---|
 | **1. Minimum company** | CEO skill, rulebook, notebook branch and worktree, pre-cycle checks, two-level budget, report format, CEO-owned lessons; one task at a time | Yes, two small changes: forward `retro: false` to nested runs, and lower `xhigh` to `high` |
 | **2. Safety and scale** | Agent caps in workflow args, read-only `agentType` for review and bug-hunt agents, the test set and `daybook-ceo-eval`, parallel build tasks (cap 2) with per-task worktree sessions | Yes, small |
-| **3. New departments** | Security workflow (read-only), Operations workflow (outside-in checks, `db-counts.sql` hand-off) | No, adds new ones |
+| **3. New departments** | Security workflow (read-only), Operations script (outside-in checks, `db-counts.sql` hand-off); design in `2026-11-13-ai-agent-company-phase-3-design.md` | One small change: `daybook-ceo-eval` allows the two new names |
 
 Each phase works on its own before the next starts. Removing the company after phase 1 means deleting one skill, one branch and its worktree. The two workflow changes are worth keeping on their own.
 
