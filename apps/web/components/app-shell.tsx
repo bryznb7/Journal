@@ -82,6 +82,25 @@ function validSettings(value: Settings): Settings {
   };
 }
 
+// Re-arms at each local midnight so a tab left open overnight moves to the new day; setHours(24) is DST-safe.
+export function useLocalToday(): string;
+export function useLocalToday(initial: null): string | null;
+export function useLocalToday(initial: string | null = localDateString()): string | null {
+  const [today, setToday] = useState(initial);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      setToday(localDateString());
+      const midnight = new Date();
+      midnight.setHours(24, 0, 0, 0);
+      timer = setTimeout(update, midnight.valueOf() - Date.now());
+    };
+    update();
+    return () => clearTimeout(timer);
+  }, []);
+  return today;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [isLoaded, setLoaded] = useState(false);
@@ -112,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [initialQuery, setInitialQuery] = useState("");
   const [drafts, setDrafts] = useState<{ href: string; label: string }[]>([]);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const today = localDateString();
+  const today = useLocalToday();
 
   useEffect(() => {
     const controller = new AbortController();

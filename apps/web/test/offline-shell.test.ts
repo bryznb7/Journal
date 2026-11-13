@@ -53,3 +53,14 @@ test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", 
   assert.ok(restored >= 0 && settings.indexOf("userDraftKeys(", restored) > restored);
   assert.ok(settings.includes("unsaved writing on this device will be deleted"));
 });
+
+test("shell today refreshes at local midnight", () => {
+  // A tab left open overnight on /dashboard must not keep linking "Today's entry" to yesterday.
+  const shell = read("components/app-shell.tsx");
+  assert.doesNotMatch(shell, /const today = localDateString\(\);/, "today is a per-render value with no midnight refresh");
+  const hook = shell.match(/const today = (use\w+)\(/)?.[1];
+  const stateful = /const \[today, \w+\] = useState/.test(shell);
+  assert.ok(hook || stateful, "shell keeps today in state or a hook");
+  const scheduler = hook ? read("lib/dates.ts") + read("features/journal/journal-page.tsx") + shell : shell;
+  assert.match(scheduler, /setHours\(24, 0, 0, 0\)/, "a timer re-arms at the next local midnight");
+});
