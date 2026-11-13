@@ -90,6 +90,8 @@ export function JournalPage({ date }: { date: string }) {
   const [thoughtsAttempt, setThoughtsAttempt] = useState(0);
   const month = monthChoice.date === date ? monthChoice.month : date.slice(0, 7);
   const isToday = today === date;
+  // The restore button is the page's primary action while it shows, so onboarding's Start writing steps aside.
+  const restorePending = otherDevice?.date === date && otherDevice.text !== false;
   useEffect(() => {
     if (today) try { setOffset(readPromptOffset(localStorage, userId, today)); } catch {}
   }, [userId, today]);
@@ -248,7 +250,7 @@ export function JournalPage({ date }: { date: string }) {
   const closeHistory = () => { setHistoryOpen(false); historyButton.current?.focus(); };
 
   return <div className="journal-column">
-    <div className="page-bar s-journal">
+    <div className="page-bar">
       <div className="page-title">
     <PageHeading key={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</PageHeading>
     <p className="sub">{subtitle && `${subtitle}, ${date.slice(0, 4)}`}</p>
@@ -285,8 +287,8 @@ export function JournalPage({ date }: { date: string }) {
         <button ref={historyButton} type="button" className="ghost" aria-haspopup="dialog" disabled={!ready} onClick={() => setHistoryOpen(true)}>Version history</button>
       </div>
     </div>
-    <article className="paper s-journal">
-      {isToday && showOnboarding && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
+    <article className="paper">
+      {isToday && showOnboarding && !restorePending && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
         <h2 id="journal-onboarding-heading">Welcome to Daybook</h2>
         <p>Begin with one honest line. Your journal can grow from there.</p>
         <div className="journal-onboarding-actions">
@@ -294,7 +296,10 @@ export function JournalPage({ date }: { date: string }) {
           <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
         </div>
       </section>}
-      {isToday && <div className="prompt"><span>Today&rsquo;s prompt</span><p aria-live="polite">{dailyPrompt(date, offset)}</p><button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, date, offset + 1); } catch {} }}>Different prompt</button></div>}
+      {isToday && <section className="prompt-card" aria-label="Today’s prompt">
+        <p className="prompt-text" aria-live="polite">{dailyPrompt(date, offset)}</p>
+        <button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, date, offset + 1); } catch {} }}>Different prompt</button>
+      </section>}
       {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
       {!ready && !error && conflict === null && <p role="status" className="note">Loading journal…</p>}
       {conflict !== null && <DraftConflict text={conflict}
@@ -334,7 +339,7 @@ export function JournalPage({ date }: { date: string }) {
       requestAnimationFrame(() => editor.current?.focus());
     }} />}
     {thoughtsError && <div role="alert" className="journal-load-error"><p>{thoughtsError}</p><button type="button" onClick={() => setThoughtsAttempt((value) => value + 1)}>Retry thoughts</button></div>}
-    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="card s-thoughts" aria-labelledby="day-thoughts-heading">
+    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="card" aria-labelledby="day-thoughts-heading">
       <h2 id="day-thoughts-heading">Thoughts from this day</h2>
       <ul className="list">
         {dayThoughts.thoughts.map((thought) => <li key={thought.id}>

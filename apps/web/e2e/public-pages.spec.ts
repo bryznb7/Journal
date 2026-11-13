@@ -458,3 +458,30 @@ test("stops keep their text sticky while in view", async ({ browser, baseURL }) 
     await context.close();
   }
 });
+
+test("auth pages have one primary and the landing logs no errors", async ({ browser, baseURL }) => {
+  const { context, page } = await open(browser, baseURL, DESKTOP);
+  try {
+    for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/reset-password"]) {
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect(page.locator("button.primary:visible"), `${path} primaries`).toHaveCount(1);
+    }
+  } finally {
+    await context.close();
+  }
+  for (const mode of ["light", "dark"] as const) {
+    const landing = await open(browser, baseURL, DESKTOP, mode);
+    try {
+      const errors: string[] = [];
+      landing.page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+      landing.page.on("pageerror", (error) => errors.push(error.message));
+      await landing.page.goto("/");
+      await expect(landing.page.locator("h1").first()).toBeVisible();
+      await landing.page.waitForLoadState("networkidle");
+      expect(errors, `${mode} landing errors`).toEqual([]);
+    } finally {
+      await landing.context.close();
+    }
+  }
+});

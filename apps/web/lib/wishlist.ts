@@ -52,3 +52,33 @@ export function createWishlistItemWriter(write: (id: number, payload: WishlistPa
     return next;
   };
 }
+
+export type GoalTone = "ok" | "warn" | "bad" | "neutral";
+
+export function goalStatus(item: WishlistItem, today: string): { label: string; tone: GoalTone } {
+  switch (item.state) {
+    case "complete": return { label: "Completed", tone: "ok" };
+    case "overdue": return { label: "Overdue", tone: "bad" };
+    case "dropped": return { label: "Dropped", tone: "neutral" };
+    case "upcoming": return {
+      label: `Starts ${new Date(`${item.startsOn}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`,
+      tone: "neutral"
+    };
+    case "active": {
+      const start = Date.parse(item.startsOn);
+      const span = Date.parse(item.endsOn) - start;
+      const expected = span > 0 ? Math.min(100, Math.max(0, (Date.parse(today) - start) / span * 100)) : 0;
+      return item.progress + 10 >= expected ? { label: "On track", tone: "ok" } : { label: "Behind", tone: "warn" };
+    }
+    default: return { label: item.state, tone: "neutral" };
+  }
+}
+
+const goalRank: Record<string, number> = { overdue: 0, active: 1, upcoming: 2 };
+
+// `today` is part of the planned signature; ordering uses server state, not the clock.
+export function goalsInProgress(items: WishlistItem[], _today: string): WishlistItem[] {
+  const key = (item: WishlistItem) => item.state === "upcoming" ? item.startsOn : item.endsOn;
+  return items.filter((item) => wishlistMatchesFilter(item, "active")).sort((a, b) =>
+    goalRank[a.state] - goalRank[b.state] || key(a).localeCompare(key(b)) || a.id - b.id);
+}

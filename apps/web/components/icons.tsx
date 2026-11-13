@@ -22,6 +22,7 @@ export const icons = {
   menu: svg(<path d="M4 7h16M4 12h16M4 17h16" />),
   check: svg(<path d="m5 12.5 4.5 4.5L19 7.5" />),
   panel: svg(<><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15" /></>),
+  alert: svg(<><path d="M12 4 2.8 19.5h18.4z" /><path d="M12 10v4.5M12 17.2v.1" /></>),
   close: svg(<path d="m6 6 12 12M18 6 6 18" />),
   settings: svg(<><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" /></>)
 } satisfies Record<string, ReactNode>;

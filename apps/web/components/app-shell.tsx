@@ -389,7 +389,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <button type="button" className="icon-btn flat side-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
-          <Link className="side-item s-journal side-today" href={`/journal/${today}`} title={collapsed ? "Today's entry" : undefined} onClick={() => closeNavigation()}>
+          <Link className="side-item side-today" href={`/journal/${today}`} title={collapsed ? "Today's entry" : undefined} onClick={() => closeNavigation()}>
             <span className="side-icon">{icons.plus}{todayWritten === false && <i className="side-dot side-dot-badge" aria-hidden="true" />}</span>
             <span className="side-label">Today&rsquo;s entry</span>
             {todayWritten === false && <><span className="visually-hidden">, not written yet</span><i className="side-dot side-dot-inline" aria-hidden="true" /></>}
@@ -397,7 +397,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav id="primary-nav" aria-label="Primary navigation">
             {navigation.map(([label, href, section], index) => (
               <Link
-                className={`side-item s-${section}`}
+                className="side-item"
                 href={href}
                 key={href}
                 ref={index === 0 ? firstNavLink : undefined}

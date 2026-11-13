@@ -26,7 +26,7 @@ export function LandingPage() {
       <p className="landing-caption">One page a day, saved as you type.</p>
       <div className="landing-spine">
         {STOPS.map(({ key, label, verb, title, body, Mockup }) => (
-          <section key={key} className={`landing-stop s-${key}`}>
+          <section key={key} className="landing-stop">
             <div className="landing-stop-text">
               <span className="landing-tag"><span className="mark">{icons[key]}</span>{label}</span>
               <h2 className="landing-verb">{verb}</h2>

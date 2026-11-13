@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createWishlistItemWriter, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpdatePayload, wishlistUpsert } from "../lib/wishlist";
+import { createWishlistItemWriter, goalStatus, goalsInProgress, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpdatePayload, wishlistUpsert } from "../lib/wishlist";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StatusPill } from "../components/status-pill";
 import type { WishlistItem } from "../lib/types";
 
 const item: WishlistItem = {
@@ -70,4 +73,49 @@ test("same-item terminal writes follow click order and use the latest response",
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[1].payload, wishlistUpdatePayload({ ...item, completedAt, state: "complete" }, { completedAt: null, droppedAt }));
   assert.equal(final.state, "dropped");
+});
+
+test("goalStatus follows server state", () => {
+  const today = "2026-09-16";
+  assert.deepEqual(goalStatus({ ...item, state: "complete" }, today), { label: "Completed", tone: "ok" });
+  assert.deepEqual(goalStatus({ ...item, state: "overdue" }, today), { label: "Overdue", tone: "bad" });
+  assert.deepEqual(goalStatus({ ...item, state: "dropped" }, today), { label: "Dropped", tone: "neutral" });
+  assert.deepEqual(goalStatus({ ...item, state: "upcoming", startsOn: "2026-11-20" }, today), { label: "Starts Nov 20", tone: "neutral" });
+  assert.deepEqual(goalStatus({ ...item, state: "mystery" }, today), { label: "mystery", tone: "neutral" });
+});
+
+test("active goals are On track within 10 points of expected", () => {
+  const today = "2026-09-16";
+  assert.deepEqual(goalStatus({ ...item, progress: 42 }, today), { label: "On track", tone: "ok" });
+  assert.deepEqual(goalStatus({ ...item, progress: 41 }, today), { label: "Behind", tone: "warn" });
+  assert.deepEqual(goalStatus({ ...item, progress: 0, startsOn: "2026-09-16", endsOn: "2026-09-16" }, today), { label: "On track", tone: "ok" });
+  // before the start expected clamps to 0; after the end it clamps to 100
+  assert.deepEqual(goalStatus({ ...item, progress: 0 }, "2026-08-01"), { label: "On track", tone: "ok" });
+  assert.deepEqual(goalStatus({ ...item, progress: 90 }, "2027-01-01"), { label: "On track", tone: "ok" });
+  assert.deepEqual(goalStatus({ ...item, progress: 89 }, "2027-01-01"), { label: "Behind", tone: "warn" });
+});
+
+test("goalsInProgress orders overdue, active by endsOn, upcoming by startsOn, and drops complete and dropped", () => {
+  const g = (id: number, state: string, startsOn: string, endsOn: string) => ({ ...item, id, state, startsOn, endsOn });
+  const items = [
+    g(1, "upcoming", "2026-12-05", "2026-12-31"),
+    g(2, "complete", "2026-09-01", "2026-09-02"),
+    g(3, "active", "2026-09-01", "2026-10-30"),
+    g(4, "overdue", "2026-08-01", "2026-09-10"),
+    g(5, "dropped", "2026-09-01", "2026-09-02"),
+    g(6, "active", "2026-09-01", "2026-10-15"),
+    g(7, "upcoming", "2026-11-20", "2026-12-31"),
+    g(8, "overdue", "2026-07-01", "2026-09-10"),
+    g(9, "active", "2026-09-05", "2026-10-15"),
+    g(10, "overdue", "2026-07-01", "2026-09-01"),
+    g(11, "upcoming", "2026-11-20", "2026-11-25")
+  ];
+  assert.deepEqual(goalsInProgress(items, "2026-09-16").map((x) => x.id), [10, 4, 8, 6, 9, 3, 7, 11, 1]);
+});
+
+test("StatusPill renders visible text and its tone", () => {
+  const html = renderToStaticMarkup(createElement(StatusPill, { status: { label: "Behind", tone: "warn" } }));
+  assert.match(html, /pill status is-warn/);
+  assert.match(html, /<svg/);
+  assert.match(html, /Behind/);
 });

@@ -22,8 +22,8 @@ export const metadata: Metadata = { title: "Daybook", appleWebApp: { capable: tr
 export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f7f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#171716" }
+    { media: "(prefers-color-scheme: light)", color: "#f7f5f0" },
+    { media: "(prefers-color-scheme: dark)", color: "#161616" }
   ]
 };
 export const dynamic = "force-dynamic";

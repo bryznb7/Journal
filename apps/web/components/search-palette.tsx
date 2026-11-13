@@ -184,7 +184,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
                   role="option"
                   id={`palette-${item.id}`}
                   aria-selected={item === current}
-                  className={`palette-result${item.section ? ` s-${item.section}` : ""}`}
+                  className="palette-result"
                   onMouseMove={() => { keyMoved.current = false; setActive(index); }}
                   onClick={() => choose(item)}
                 >
