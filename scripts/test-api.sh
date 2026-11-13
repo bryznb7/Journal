@@ -32,11 +32,35 @@ done
 docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_test >/dev/null || { echo "test database did not start" >&2; exit 1; }
 
 url() { echo "postgres://daybook:daybook-test@$name-db:5432/$1?sslmode=disable"; }
+migrate() { # migrate <database> <migrate args...>
+  docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
+    -path=/migrations -database "$(url "$1")" "${@:2}" 2>&1
+}
+psql_in() { docker exec "$name-db" psql -v ON_ERROR_STOP=1 -q -U daybook -d "$@"; }
 # up, then down 1 and up again, so the newest down migration is checked too. A bare down prompts.
 for step in up "down 1" up; do
-  out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
-    -path=/migrations -database "$(url daybook_test)" $step 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+  out=$(migrate daybook_test $step) || { printf '%s\n' "$out" >&2; exit 1; }
 done
+
+# Roll back to 5 with a local account present: the empty database above never runs older down files against rows.
+psql_in daybook_test -c 'CREATE DATABASE daybook_rollback'
+out=$(migrate daybook_rollback up) || { printf '%s\n' "$out" >&2; exit 1; }
+psql_in daybook_rollback -c "INSERT INTO users (created_at, email, display_name, password_hash) VALUES (now(), 'r@example.test', 'R', 'hash-r')"
+# Rolling back past 000006 must be refused while a local account exists, since it would drop their credentials.
+if out=$(migrate daybook_rollback goto 5); then echo "FAIL: rollback to 5 succeeded with a local account" >&2; exit 1; fi
+printf '%s\n' "$out" | grep -q 'delete their credentials' || { printf 'FAIL: refusal lacks the credentials message:\n%s\n' "$out" >&2; exit 1; }
+kept=$(psql_in daybook_rollback -At -c "SELECT email || '/' || password_hash FROM users")
+[ "$kept" = 'r@example.test/hash-r' ] || { echo "FAIL: refused rollback changed the local account: '$kept'" >&2; exit 1; }
+psql_in daybook_rollback -c 'SELECT 1 FROM sessions, account_tokens' >/dev/null || { echo "FAIL: refused rollback dropped sessions or account_tokens" >&2; exit 1; }
+# Without local accounts the rollback succeeds and restores NOT NULL. 000007.down already ran, so the schema is at 6; clear the dirty flag.
+psql_in daybook_rollback -c 'TRUNCATE users CASCADE'
+out=$(migrate daybook_rollback force 6) || { printf '%s\n' "$out" >&2; exit 1; }
+out=$(migrate daybook_rollback goto 5) || { printf 'FAIL: rollback to 5 without local accounts:\n%s\n' "$out" >&2; exit 1; }
+nullable=$(psql_in daybook_rollback -At -c "SELECT is_nullable FROM information_schema.columns WHERE table_name='users' AND column_name='clerk_user_id'")
+[ "$nullable" = NO ] || { echo "FAIL: clerk_user_id nullable after rollback to 5: '$nullable'" >&2; exit 1; }
+version=$(migrate daybook_rollback version)
+[ "$version" = 5 ] || { echo "FAIL: after rollback to 5, migrate version is '$version'" >&2; exit 1; }
+out=$(migrate daybook_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
 
 go_opts=()
 go_run() {
