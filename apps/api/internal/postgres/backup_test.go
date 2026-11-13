@@ -39,7 +39,7 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if _, err := store.CreateThought(ctx, source, thoughts.Input{TypeID: &typeValue.ID, Title: stringPointerPG("Plan"), Content: "Write"}, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateWishlistItem(ctx, source, wishlist.Input{Title: "Ship", Notes: "Safely", Category: "Work", Progress: 10, StartsOn: "2026-09-02", EndsOn: "2026-09-03"}, stamp); err != nil {
+	if _, err := store.CreateWishlistItem(ctx, source, wishlist.Input{Title: "Ship", Notes: "Safely", Category: "Work", Progress: 10, StartsOn: "2026-09-02", EndsOn: "2026-09-03"}, stamp, stamp.Format(time.DateOnly)); err != nil {
 		t.Fatal(err)
 	}
 	birthDate := "2000-01-02"

@@ -51,7 +51,7 @@ func TestDashboardAggregatesTenantData(t *testing.T) {
 		{Title: "Complete", Category: "Work", StartsOn: "2026-09-01", EndsOn: "2026-09-30", CompletedAt: stringPointerPG("2026-09-02T12:00:00.000Z")},
 		{Title: "Dropped", Category: "Work", StartsOn: "2026-09-01", EndsOn: "2026-09-30", DroppedAt: stringPointerPG("2026-09-02T12:00:00.000Z")},
 	} {
-		if _, err := store.CreateWishlistItem(ctx, userID, input, stamp); err != nil {
+		if _, err := store.CreateWishlistItem(ctx, userID, input, stamp, stamp.Format(time.DateOnly)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,7 +101,7 @@ func TestGlobalSearchIsLiteralGroupedCappedAndTenantScoped(t *testing.T) {
 		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "Matching thought"}, stamp); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "Matching wish", Category: "Work", StartsOn: date, EndsOn: date}, stamp); err != nil {
+		if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "Matching wish", Category: "Work", StartsOn: date, EndsOn: date}, stamp, stamp.Format(time.DateOnly)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,7 +218,7 @@ func TestSearchSectionLimitsAndMoreFlags(t *testing.T) {
 	if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "sectioned thought"}, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "sectioned wish", Category: "Work", StartsOn: "2026-10-01", EndsOn: "2026-10-31"}, time.Now().UTC()); err != nil {
+	if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "sectioned wish", Category: "Work", StartsOn: "2026-10-01", EndsOn: "2026-10-31"}, time.Now().UTC(), "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
 	all := searchFor(t, store, alice, "q=sectioned")
@@ -256,7 +256,7 @@ func TestSearchDateFiltersUseTimeZone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "trip wish", Category: "Travel", StartsOn: "2026-11-01", EndsOn: "2026-11-03"}, time.Now().UTC()); err != nil {
+	if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "trip wish", Category: "Travel", StartsOn: "2026-11-01", EndsOn: "2026-11-03"}, time.Now().UTC(), "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
 	ranged := searchFor(t, store, alice, "q=trip&from=2026-11-01&to=2026-11-03&timeZone=Asia%2FTokyo")
@@ -348,7 +348,7 @@ func TestTagSearchMatchesParseTagsFixture(t *testing.T) {
 	}
 	save(alice, "2026-02-01", "standup without a tag")
 	save(bob, "2026-01-01", "#work from bob")
-	if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "#work wish", Category: "Work", StartsOn: "2026-01-01", EndsOn: "2026-01-02"}, time.Now().UTC()); err != nil {
+	if _, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{Title: "#work wish", Category: "Work", StartsOn: "2026-01-01", EndsOn: "2026-01-02"}, time.Now().UTC(), "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
 	sorted := func(result readmodels.SearchResult) ([]string, []string) {

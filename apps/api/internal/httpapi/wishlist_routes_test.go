@@ -34,8 +34,8 @@ func (store *fakeWishlistStore) GetWishlistItem(_ context.Context, userID, id in
 	return value, nil
 }
 
-func (store *fakeWishlistStore) CreateWishlistItem(_ context.Context, userID int64, input wishlist.Input, now time.Time) (wishlist.WishlistItem, error) {
-	store.userID, store.now, store.calls = userID, now, store.calls+1
+func (store *fakeWishlistStore) CreateWishlistItem(_ context.Context, userID int64, input wishlist.Input, now time.Time, today string) (wishlist.WishlistItem, error) {
+	store.userID, store.now, store.today, store.calls = userID, now, today, store.calls+1
 	if store.err != nil {
 		return wishlist.WishlistItem{}, store.err
 	}
@@ -43,14 +43,14 @@ func (store *fakeWishlistStore) CreateWishlistItem(_ context.Context, userID int
 	value := wishlist.WishlistItem{
 		ID: int64(len(store.items) + 1), Title: input.Title, Notes: input.Notes, Category: input.Category, Progress: input.Progress,
 		StartsOn: input.StartsOn, EndsOn: input.EndsOn, CompletedAt: input.CompletedAt, DroppedAt: input.DroppedAt,
-		CreatedAt: stamp, UpdatedAt: stamp, State: wishlist.State(input, now.UTC().Format(time.DateOnly)),
+		CreatedAt: stamp, UpdatedAt: stamp, State: wishlist.State(input, today),
 	}
 	store.items[value.ID] = value
 	return value, nil
 }
 
-func (store *fakeWishlistStore) UpdateWishlistItem(_ context.Context, userID, id int64, input wishlist.Input, now time.Time) (wishlist.WishlistItem, error) {
-	store.userID, store.now, store.calls = userID, now, store.calls+1
+func (store *fakeWishlistStore) UpdateWishlistItem(_ context.Context, userID, id int64, input wishlist.Input, now time.Time, today string) (wishlist.WishlistItem, error) {
+	store.userID, store.now, store.today, store.calls = userID, now, today, store.calls+1
 	if store.err != nil {
 		return wishlist.WishlistItem{}, store.err
 	}
@@ -60,7 +60,7 @@ func (store *fakeWishlistStore) UpdateWishlistItem(_ context.Context, userID, id
 	}
 	value.Title, value.Notes, value.Category, value.Progress = input.Title, input.Notes, input.Category, input.Progress
 	value.StartsOn, value.EndsOn, value.CompletedAt, value.DroppedAt = input.StartsOn, input.EndsOn, input.CompletedAt, input.DroppedAt
-	value.UpdatedAt, value.State = now.UTC().Format("2006-01-02T15:04:05.000Z"), wishlist.State(input, now.UTC().Format(time.DateOnly))
+	value.UpdatedAt, value.State = now.UTC().Format("2006-01-02T15:04:05.000Z"), wishlist.State(input, today)
 	store.items[id] = value
 	return value, nil
 }
@@ -92,10 +92,10 @@ func (store *fakeWishlistStore) ListWishlistItems(_ context.Context, userID int6
 func (*fakeSettingsStore) GetWishlistItem(context.Context, int64, int64, string) (wishlist.WishlistItem, error) {
 	return wishlist.WishlistItem{}, wishlist.ErrMissing
 }
-func (*fakeSettingsStore) CreateWishlistItem(context.Context, int64, wishlist.Input, time.Time) (wishlist.WishlistItem, error) {
+func (*fakeSettingsStore) CreateWishlistItem(context.Context, int64, wishlist.Input, time.Time, string) (wishlist.WishlistItem, error) {
 	return wishlist.WishlistItem{}, nil
 }
-func (*fakeSettingsStore) UpdateWishlistItem(context.Context, int64, int64, wishlist.Input, time.Time) (wishlist.WishlistItem, error) {
+func (*fakeSettingsStore) UpdateWishlistItem(context.Context, int64, int64, wishlist.Input, time.Time, string) (wishlist.WishlistItem, error) {
 	return wishlist.WishlistItem{}, nil
 }
 func (*fakeSettingsStore) DeleteWishlistItem(context.Context, int64, int64) error { return nil }
@@ -111,8 +111,8 @@ func TestWishlistRoutesPreserveTheLegacyContract(t *testing.T) {
 	if created.Code != 201 || !strings.Contains(created.Body.String(), `"category":"Uncategorized","progress":0`) || !strings.Contains(created.Body.String(), `"state":"active"`) {
 		t.Fatalf("created = %d %q", created.Code, created.Body.String())
 	}
-	if store.userID != 7 || !store.now.Equal(now) {
-		t.Fatalf("store received user=%d now=%s", store.userID, store.now)
+	if store.userID != 7 || !store.now.Equal(now) || store.today != "2026-09-02" {
+		t.Fatalf("store received user=%d now=%s today=%q", store.userID, store.now, store.today)
 	}
 	listed := serve(handler, http.MethodGet, "/api/wishlist", "", "")
 	if listed.Code != 200 || store.today != "2026-09-02" {
