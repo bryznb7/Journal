@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/postgres/gen"
@@ -386,5 +387,41 @@ func TestJournalVersionsFollowTheirDay(t *testing.T) {
 	}
 	if b := count(bob); b != 0 {
 		t.Fatalf("after deleting Bob: %d versions, want 0", b)
+	}
+}
+
+// Every character Go treats as blank (trimEntry's set) must also be blank to the SQL btrim predicates,
+// or the streak, calendar and dashboard disagree with the word counts.
+func TestBlankEntryCharsetMatchesGo(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user := newTestUser(t, tx)
+	day := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	from := pgtype.Date{Time: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+	to := pgtype.Date{Time: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), Valid: true}
+
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if !unicode.IsSpace(r) && r != 0xFEFF {
+			continue
+		}
+		t.Run(fmt.Sprintf("U+%04X", r), func(t *testing.T) {
+			if trimEntry(string(r)) != "" {
+				t.Fatal("trimEntry does not treat the character as blank")
+			}
+			if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", string(r), nil, false, day); err != nil {
+				t.Fatal(err)
+			}
+			if has, err := store.HasJournalEntries(ctx, user); err != nil || has {
+				t.Errorf("HasJournalEntries = %v, %v, want false", has, err)
+			}
+			if month, err := store.ListJournalMonth(ctx, user, "2026-09"); err != nil || len(month) != 0 {
+				t.Errorf("ListJournalMonth = %v, %v, want none", month, err)
+			}
+			if streak, err := store.GetStreak(ctx, user, "2026-09-01"); err != nil || streak.Count != 0 {
+				t.Errorf("GetStreak = %#v, %v, want count 0", streak, err)
+			}
+			if rows, err := gen.New(tx).ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: from, Date_2: to}); err != nil || len(rows) != 0 {
+				t.Errorf("ListDashboardEntries = %v, %v, want none", rows, err)
+			}
+		})
 	}
 }
