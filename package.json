@@ -7,6 +7,6 @@
   },
   "scripts": {
     "start": "start.cmd",
-    "test": "node --test test/workflows.test.js test/company.test.js test/run-tokens.test.js && npm --prefix apps/web test"
+    "test": "node --test test/workflows.test.js test/company.test.js test/run-tokens.test.js test/ops-check.test.js && npm --prefix apps/web test"
   }
 }

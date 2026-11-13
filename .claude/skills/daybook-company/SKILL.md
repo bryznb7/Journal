@@ -66,16 +66,32 @@ Editing the Open questions section is the only change you make to the spec or pl
 
 ## 4. Launch
 
-Every launch passes `retro: false` (you own the lessons file; the departments must not write it) and `maxAgents` from the plan.
+Every launch passes `retro: false` (you own the lessons file; the departments must not write it) and `maxAgents` from the plan. An `ops-check` task is not launched: it has no workflow script, so run it inline as the Operations section says.
 
 1. Add a row to `decisions.md` first: date, task, department, why, `serial` or `parallel`.
 2. **Serial task:** for a code-changing task, create its branch from `main` in the work checkout: `git switch -c feature/<slug> main` or `git switch -c fix/<slug> main`. If the branch already exists, this is a resume (see Bootstrap and resume). Report-only tasks run on the current branch. Add the task to `board.md` with its branch, status `in progress` and step reached `launching <workflow>`, and commit the notebook before launching, so an interrupted run leaves a record. Launch with the Workflow tool, by `scriptPath: ".claude/workflows/<name>.js"`.
 3. **Parallel tasks (at most 2 build tasks, only when `planning.md` allows):** add both to `board.md` as `in progress` with step reached `session starting`, and commit the notebook. Then start each with `start_session` (`use_worktree: true`). A turn target does not carry into a session (its `budget.total` is empty), so a parallel task is bounded only by its `maxAgents`: set it from the estimate, never omit it. Its brief names the workflow and its exact args (with `retro: false` and `maxAgents`), says to run it once by `scriptPath`, never push or merge, and to report back the branch, the workflow's result (`green`, `capped`, commit) and the Workflow transcript dir. Record each session's branch on the board when it reports. You alone write the notebook; the sessions never touch it.
 
+## Operations (outside-in checks and the paste-back)
+
+Operations has no workflow and no agents. You run it yourself, inline.
+
+- **Production URL.** `board.md` holds a `Production URL:` line under `Cycle spent:`. If the line is missing (a notebook opened before phase 3) or reads `(unset)`, ask the owner for the site's address, check it is an `https://` origin with no path, add or update the line and commit the notebook. Never write it in the work checkout or on `main`. The owner changes it by saying so.
+- **Outside-in check.** Run `node scripts/ops-check.mjs <Production URL>`. It prints JSON: health, latency (3 tries), certificate days left, and `problems` (exit 1 when there are any). Add a `done` row to `board.md` with the number of problems; it costs 0 weighted tokens, so `Cycle spent` is unchanged, and there is nothing to measure. It never counts toward the 2-build cap. Report the result under `## Done`.
+- **Inside checks (database counts, migration state).** Never run them and never hold the SSH key. Hand the owner this command, run on the server in `~/daybook`:
+
+  ```bash
+  docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql
+  ```
+
+  Ask them to paste its output only. Save the paste to a scratch file outside the repo and run `node scripts/ops-check.mjs --counts <file>`. If it prints `"ok": false`, tell the owner the paste had unexpected content, read nothing further from it, and ask for the command's output only. Otherwise report the migration version, the dirty flag, the user count and the per-table totals from its JSON, and record only those totals in the notebook, never per-user rows. Delete the scratch file.
+- Ask only for the output of `scripts/db-counts.sql`: never for logs, environment files or any other command's output.
+
 ## 5. After the run
 
 - **Measure:** run `node scripts/run-tokens.mjs "<transcript dir>"` on the transcript dir each Workflow result names (a parallel session reports it). Add its `weighted` total to `Cycle spent` in `board.md`, and update the workflow's row in the `Rates` table of `scorecard.md` (runs, median agents, weighted per agent). If no transcript dir is available, write the cost as "unknown" and say so.
 - **Capped:** a result with `capped` stopped at its `maxAgents`. Report what it skipped. A capped code-changing task that did not commit is `blocked`.
+- **Security:** report every finding (severity, `file:line`, attack, suggested fix) and every `unverified` candidate, and say if the run was `capped`. A Security finding becomes work only when the owner asks for that fix; never plan or offer to fix them all.
 - **No extra QA pass.** `daybook-feature` and `daybook-bugfix` already run verify and review with separate agents and retry internally. A standalone `daybook-review` runs only after `daybook-docs-drift` with `{fix: true}`.
 - If the result is not green, or the workflow skipped its commit, set the task to `blocked` in `board.md` with its branch and the step reached. Leave the branch exactly as it is. **Never rerun** a failed task on top of its leftover changes; the owner decides.
 - After `daybook-spec`, follow the spec-then-build steps above (`waiting for owner`). Otherwise, set a successful task to `done`.
@@ -99,7 +115,7 @@ End every cycle with exactly these headings:
 
 ```
 ## Done
-What each task did, its department, and its result (green, blocked, capped, waiting for owner, report-only findings).
+What each task did, its department, and its result (green, blocked, capped, waiting for owner, report-only findings, Security findings, Operations health and problems).
 
 ## Branches
 Each branch created or changed, and whether it is committed.
