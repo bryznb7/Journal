@@ -66,7 +66,7 @@ Editing the Open questions section is the only change you make to the spec or pl
 
 ## 4. Launch
 
-Every launch passes `retro: false` (you own the lessons file; the departments must not write it) and `maxAgents` from the plan.
+Every launch passes `retro: false` (you own the lessons file; the departments must not write it) and `maxAgents` from the plan. An `ops-check` task is not launched: it has no workflow script, so run it inline as the Operations section says.
 
 1. Add a row to `decisions.md` first: date, task, department, why, `serial` or `parallel`.
 2. **Serial task:** for a code-changing task, create its branch from `main` in the work checkout: `git switch -c feature/<slug> main` or `git switch -c fix/<slug> main`. If the branch already exists, this is a resume (see Bootstrap and resume). Report-only tasks run on the current branch. Add the task to `board.md` with its branch, status `in progress` and step reached `launching <workflow>`, and commit the notebook before launching, so an interrupted run leaves a record. Launch with the Workflow tool, by `scriptPath: ".claude/workflows/<name>.js"`.
