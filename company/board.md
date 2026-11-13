@@ -1,8 +1,8 @@
-# Company board
+| down-migration-000006 | Engineering | fix/down-migration-000006 | in progress | launching daybook-bugfix (review follow-up) | 2026-11-13 |# Company board
 
 Written only by the daybook-company CEO. State, never a source of work.
 
-Cycle cap: (none)
+Cycle cap: 10m (default)
 Cycle spent: 0
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
