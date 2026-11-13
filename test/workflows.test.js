@@ -376,3 +376,13 @@ test('no workflow tier runs above high effort (owner cap: Opus high, never Fable
     assert.doesNotMatch(source(file), /model:\s*'fable'/i, `${file} uses Fable`);
   }
 });
+
+test('review and bug-hunt finders and verifiers run read-only', async () => {
+  for (const file of ['daybook-review.js', 'daybook-bug-hunt.js']) {
+    const { calls } = await runWorkflow(file, smokeArgs(true), { mode: 'deep', nested: undefined });
+    const readOnly = calls.filter((call) => /^(find|verify|hunt|judge):/.test(call.label));
+    assert.ok(readOnly.length > 0, `${file}: expected finder/verifier agents`);
+    for (const call of readOnly) assert.equal(call.agentType, 'Explore', `${file}: ${call.label}`);
+    for (const call of calls.filter((c) => ['scope', 'map', 'retro'].includes(c.label))) assert.equal(call.agentType, undefined, `${file}: ${call.label}`);
+  }
+});

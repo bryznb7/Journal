@@ -136,7 +136,7 @@ for (let round = 1; round <= MAX_ROUNDS && dry < 2; round++) {
       `Hunt for real bugs in this Daybook area (round ${round}). Area: ${a.name}\nPaths: ${a.paths.join(', ')}\nFocus: ${a.focus}\n\n` +
         `Already known (do not repeat):\n${known.join('\n') || '(none)'}\n\n` +
         `Look for correctness bugs with a concrete trigger: tenant scoping, date/time-zone boundaries, null handling, error paths, races in autosave, restore edge cases, contract mismatches. No style issues. Empty list is fine. Do not edit files.`,
-      { label: `hunt:${['easy', 'medium', 'hard'].includes(a.difficulty) ? a.difficulty : 'medium'}:${a.name}:r${round}`, phase: 'Hunt', schema: BUGS_SCHEMA },
+      { label: `hunt:${['easy', 'medium', 'hard'].includes(a.difficulty) ? a.difficulty : 'medium'}:${a.name}:r${round}`, phase: 'Hunt', schema: BUGS_SCHEMA, agentType: 'Explore' },
     )
   }))).filter(Boolean).flatMap(r => r.bugs)
 
@@ -151,7 +151,7 @@ for (let round = 1; round <= MAX_ROUNDS && dry < 2; round++) {
     parallel(JUDGES.map(([lens, how]) => () =>
       ask(
         `Judge this candidate Daybook bug through the ${lens} lens. ${how}\nDefault real=false if you cannot show it.\n\n${b.file}:${b.line} ${b.title}\nScenario: ${b.scenario}`,
-        { label: `judge:${lens}:${b.file.split('/').pop()}:${b.line}`, phase: 'Judge', schema: VERDICT_SCHEMA },
+        { label: `judge:${lens}:${b.file.split('/').pop()}:${b.line}`, phase: 'Judge', schema: VERDICT_SCHEMA, agentType: 'Explore' },
       ))).then(vs => {
       const v = vs.filter(Boolean), yes = v.filter(x => x.real)
       const severity = yes.map(x => x.severity).sort((p, q) => order.indexOf(p) - order.indexOf(q))[0]

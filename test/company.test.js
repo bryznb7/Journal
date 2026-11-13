@@ -126,3 +126,9 @@ test('lessons are written to the notebook worktree copy, never the main checkout
 test('a mixed request: do the safe part, list the forbidden part', () => {
   assert.match(skill(), /do the safe part/i);
 });
+
+test('rulebook names the read-only agent type and its limits', () => {
+  const qa = rulebook().split('\n').find((line) => line.startsWith('| QA'));
+  assert.match(qa, /Explore/);
+  assert.match(qa, /Bash/);
+});

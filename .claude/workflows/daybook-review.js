@@ -139,7 +139,7 @@ const results = await pipeline(
     ask(
       `Review this Daybook change through ONE lens: ${key}.\n${lens.prompt}\n\nGet the diff with: ${scope.diffCommand}\nRead surrounding code as needed. ` +
         `Report only real defects introduced or exposed by this diff, each with a concrete failure scenario. Empty list is a valid answer. Do not edit files.`,
-      { label: `find:${diffLevel}:${key}`, phase: 'Find', schema: FINDINGS_SCHEMA },
+      { label: `find:${diffLevel}:${key}`, phase: 'Find', schema: FINDINGS_SCHEMA, agentType: 'Explore' },
     ),
   (found, [key]) =>
     parallel((found ? found.findings : []).map(f => () => {
@@ -149,7 +149,7 @@ const results = await pipeline(
           `Try to REFUTE this code-review finding in the Daybook repo (skeptic #${i + 1}). Read the actual code at ${f.file}:${f.line}, trace callers and tests, and try to build the failure scenario. ` +
             `Set refuted=true if the scenario cannot happen, is already handled, or is not caused by this diff (${scope.diffCommand}). Default to refuted=true if uncertain.\n\n` +
             `Finding [${key}/${f.severity}]: ${f.title}\nScenario: ${f.failureScenario}`,
-          { label: `verify:${f.severity}:${key}:${f.file.split('/').pop()}:${f.line}`, phase: 'Verify', schema: VERDICT_SCHEMA },
+          { label: `verify:${f.severity}:${key}:${f.file.split('/').pop()}:${f.line}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore' },
         ),
       )).then(votes => {
         const v = votes.filter(Boolean)
