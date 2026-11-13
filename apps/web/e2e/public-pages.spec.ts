@@ -414,16 +414,10 @@ test("phone layout", async ({ browser, baseURL }) => {
       await expect(page.locator(".public-nav-links")).toBeVisible();
       await expect(page.locator(".public-theme-label", { hasText: "Light" })).toBeVisible();
       await expect(page.locator(".landing-mock .heat-months").first()).toBeVisible();
-      const offenders = await page.evaluate(() => {
-        const probe = document.createElement("i");
-        document.body.append(probe);
-        const sections = ["journal", "memories", "thoughts", "wishlist"].map((n) => { probe.style.color = `var(--c-${n})`; return getComputedStyle(probe).color; });
-        probe.remove();
-        return [...document.querySelectorAll("main *")]
-          .filter((el) => !el.closest(".landing-mock") && sections.includes(getComputedStyle(el).backgroundColor))
-          .map((el) => el.className || el.tagName);
-      });
-      expect(offenders, mode).toEqual([]);
+      // Section colours are retired: none of their tokens may resolve on the page.
+      const leftover = await page.evaluate(() => ["journal", "memories", "thoughts", "wishlist"]
+        .filter((n) => getComputedStyle(document.documentElement).getPropertyValue(`--c-${n}`).trim() !== ""));
+      expect(leftover, mode).toEqual([]);
     } finally {
       await context.close();
     }

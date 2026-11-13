@@ -814,6 +814,7 @@ test("wishlist cards and pills in every tab", async ({ page }) => {
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: items }) : route.continue());
   await page.goto("/wishlist");
   const tabs = page.getByRole("tablist", { name: "Wishlist status" }).getByRole("tab");
+  await expect(tabs.first()).toBeVisible(); // count() does not wait for the list to load
   const count = await tabs.count();
   expect(count).toBeGreaterThan(1);
   const seen = new Set<string>();
