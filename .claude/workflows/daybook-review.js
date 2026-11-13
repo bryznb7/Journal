@@ -34,7 +34,16 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-const tiered = opts => ({ ...tier(opts.label), ...opts })
+// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
+const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
+const tiered = opts => {
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  agentsUsed++
+  return { ...tier(opts.label), ...opts }
+}
+const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
 // Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
@@ -47,7 +56,7 @@ const retro = result => agent(
     `Format: "- [tag] <actionable rule for future agents> — evidence: <numbers from this run> (<output of date +%F>)". ` +
     `If this run contradicts an existing lesson for this workflow, fix or delete it. Merge duplicates. Keep at most 40 lesson lines by dropping the weakest evidence. ` +
     `Edit no other file. Return one line: what changed, or "no lesson".`,
-  tiered({ label: 'retro', phase: 'Retro' }),
+  { ...tier('retro'), label: 'retro', phase: 'Retro' },
 )
 
 const result = await (async () => {
@@ -130,7 +139,7 @@ const results = await pipeline(
     ask(
       `Review this Daybook change through ONE lens: ${key}.\n${lens.prompt}\n\nGet the diff with: ${scope.diffCommand}\nRead surrounding code as needed. ` +
         `Report only real defects introduced or exposed by this diff, each with a concrete failure scenario. Empty list is a valid answer. Do not edit files.`,
-      { label: `find:${diffLevel}:${key}`, phase: 'Find', schema: FINDINGS_SCHEMA },
+      { label: `find:${diffLevel}:${key}`, phase: 'Find', schema: FINDINGS_SCHEMA, agentType: 'Explore' },
     ),
   (found, [key]) =>
     parallel((found ? found.findings : []).map(f => () => {
@@ -140,12 +149,14 @@ const results = await pipeline(
           `Try to REFUTE this code-review finding in the Daybook repo (skeptic #${i + 1}). Read the actual code at ${f.file}:${f.line}, trace callers and tests, and try to build the failure scenario. ` +
             `Set refuted=true if the scenario cannot happen, is already handled, or is not caused by this diff (${scope.diffCommand}). Default to refuted=true if uncertain.\n\n` +
             `Finding [${key}/${f.severity}]: ${f.title}\nScenario: ${f.failureScenario}`,
-          { label: `verify:${f.severity}:${key}:${f.file.split('/').pop()}:${f.line}`, phase: 'Verify', schema: VERDICT_SCHEMA },
+          { label: `verify:${f.severity}:${key}:${f.file.split('/').pop()}:${f.line}`, phase: 'Verify', schema: VERDICT_SCHEMA, agentType: 'Explore' },
         ),
       )).then(votes => {
         const v = votes.filter(Boolean)
         const upheld = v.filter(x => !x.refuted).length
-        return { ...f, lens: key, upheld, votes: v.length, survives: v.length > 0 && upheld * 2 > v.length }
+        // A missing vote (agent cap or a dead agent) leaves the finding unverified rather than deciding it on fewer skeptics.
+        const unverified = v.length < n
+        return { ...f, lens: key, upheld, votes: v.length, unverified, survives: !unverified && upheld * 2 > n }
       })
     })),
 )
@@ -153,9 +164,11 @@ const results = await pipeline(
 const all = results.filter(Boolean).flat().filter(Boolean)
 const rank = { critical: 0, high: 1, medium: 2, low: 3 }
 const confirmed = all.filter(f => f.survives).sort((a, b) => rank[a.severity] - rank[b.severity])
-log(`${confirmed.length} confirmed, ${all.length - confirmed.length} refuted`)
+const unverified = all.filter(f => f.unverified)
+log(`${confirmed.length} confirmed, ${all.length - confirmed.length - unverified.length} refuted, ${unverified.length} unverified`)
 const lensStats = Object.fromEntries(lenses.map(([k]) => [k, `${confirmed.filter(f => f.lens === k).length} confirmed / ${all.filter(f => f.lens === k).length} raised`]))
-return { diffCommand: scope.diffCommand, difficulty: diffLevel, layers: scope.layers, lensStats, confirmed, refuted: all.filter(f => !f.survives).map(f => `${f.file}:${f.line} ${f.title}`) }
-})()
-if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)
+return { diffCommand: scope.diffCommand, difficulty: diffLevel, layers: scope.layers, lensStats, confirmed, refuted: all.filter(f => !f.survives && !f.unverified).map(f => `${f.file}:${f.line} ${f.title}`), unverified }
+})().catch(e => { if (agentsSkipped) return {}; throw e })
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
+if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)
 return result

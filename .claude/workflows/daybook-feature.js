@@ -41,7 +41,16 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-const tiered = opts => ({ ...tier(opts.label), ...opts })
+// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
+const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
+const tiered = opts => {
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  agentsUsed++
+  return { ...tier(opts.label), ...opts }
+}
+const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 // Each step's difficulty goes into its label (e.g. "impl:hard:store"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
@@ -77,13 +86,15 @@ const retro = result => agent(
     `Format: "- [tag] <actionable rule for future agents> — evidence: <numbers from this run> (<output of date +%F>)". ` +
     `If this run contradicts an existing lesson for this workflow, fix or delete it. Merge duplicates. Keep at most 40 lesson lines by dropping the weakest evidence. ` +
     `Edit no other file. Return one line: what changed, or "no lesson".`,
-  tiered({ label: 'retro', phase: 'Retro' }),
+  { ...tier('retro'), label: 'retro', phase: 'Retro' },
 )
 
 // Two code-changing runs on one checkout mix their diffs (verify blames the other run's changes); use one git worktree per run.
 // Accept absolute or backslash plan paths: git status reports repo-relative paths with forward slashes.
 const planPath = args && args.plan && args.plan.replace(/\\/g, '/').replace(/^.*?(?=docs\/superpowers\/plans\/)/, '')
 const allowed = p => p === LESSONS || (planPath && (p === planPath || p.startsWith('docs/superpowers/specs/')))
+
+const result = await (async () => {
 if (!(args && args.allowDirty)) {
   phase('Preflight')
   const st = await plain(
@@ -93,8 +104,6 @@ if (!(args && args.allowDirty)) {
   const dirty = st ? st.paths.map(p => p.replace(/\\/g, '/')).filter(p => !allowed(p)) : ['(git status check failed)']
   if (dirty.length) return { status: 'refused', reason: 'uncommitted changes from other work: commit or stash them, run in a separate git worktree, or pass allowDirty: true', dirty }
 }
-
-const result = await (async () => {
 const PLAN = args && args.plan
 const request = typeof args === 'string' ? args : (args && args.request) || (PLAN && `the plan in ${PLAN}`)
 if (!request) throw new Error('daybook-feature needs args: "feature description", {request} or {plan}')
@@ -213,10 +222,10 @@ for (const step of steps) {
 
 const touchesWeb = steps.some(s => s.layer.startsWith('web'))
 phase('Verify')
-let verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb || (args && args.build), ...nestedRetro })
+let verify = counted(await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb || (args && args.build), ...nestedRetro, ...nestedCap() }))
 
 phase('Review')
-const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, { ...(PLAN ? { spec: PLAN } : {}), ...nestedRetro })
+const review = counted(await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, { ...(PLAN ? { spec: PLAN } : {}), ...nestedRetro, ...nestedCap() }))
 const toFix = (review.confirmed || []).filter(f => f.severity !== 'low')
 if (toFix.length) {
   await ask(
@@ -224,7 +233,7 @@ if (toFix.length) {
       toFix.map(f => `- [${f.severity}] ${f.file}:${f.line} ${f.title}\n  scenario: ${f.failureScenario}\n  fix: ${f.fix}`).join('\n'),
     { label: 'fix:review', phase: 'Review' },
   )
-  verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb, ...nestedRetro })
+  verify = counted(await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, build: touchesWeb, ...nestedRetro, ...nestedCap() }))
 }
 
 phase('Docs')
@@ -236,9 +245,11 @@ const docs = await ask(
 
 // The clean-tree guard means every change belongs to this run; allowDirty voids that, so it never auto-commits.
 phase('Commit')
+const unverifiedSevere = ((review && review.unverified) || []).filter(f => f.severity === 'critical' || f.severity === 'high')
 const commit = args && args.commit === false ? 'skipped: commit: false'
   : args && args.allowDirty ? 'skipped: allowDirty, so the tree may hold unrelated work'
   : !(verify && verify.green) ? 'skipped: checks are not green'
+  : unverifiedSevere.length ? `skipped: ${unverifiedSevere.length} unverified critical/high review finding(s) need a human check first`
   : await ask(commitPrompt('feature', `Request: ${request}\nSummary: ${plan.summary}${PLAN ? `\nPlan: ${PLAN}` : ''}\n` +
       `Steps:\n${done.map(d => `- ${d.layer} [${d.difficulty}]: ${d.summary.split('\n')[0]} (${d.testsRun})`).join('\n')}\n` +
       `Review fixes: ${toFix.map(f => f.title).join('; ') || 'none'}\nChecks: ${(verify.checks || []).map(c => `${c.name} ${c.status}`).join(', ')}`),
@@ -258,6 +269,7 @@ return {
   docs,
   commit,
 }
-})()
-if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)
+})().catch(e => { if (agentsSkipped) return {}; throw e })
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
+if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object' && result.status !== 'refused') result.lesson = await retro(result)
 return result

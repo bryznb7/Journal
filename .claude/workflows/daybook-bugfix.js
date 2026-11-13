@@ -68,7 +68,16 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-const tiered = opts => ({ ...tier(opts.label), ...opts })
+// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
+const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
+const tiered = opts => {
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  agentsUsed++
+  return { ...tier(opts.label), ...opts }
+}
+const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
 // Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
@@ -81,10 +90,12 @@ const retro = result => agent(
     `Format: "- [tag] <actionable rule for future agents> — evidence: <numbers from this run> (<output of date +%F>)". ` +
     `If this run contradicts an existing lesson for this workflow, fix or delete it. Merge duplicates. Keep at most 40 lesson lines by dropping the weakest evidence. ` +
     `Edit no other file. Return one line: what changed, or "no lesson".`,
-  tiered({ label: 'retro', phase: 'Retro' }),
+  { ...tier('retro'), label: 'retro', phase: 'Retro' },
 )
 
 // Two code-changing runs on one checkout mix their diffs (verify blames the other run's changes); use one git worktree per run.
+
+const result = await (async () => {
 if (!(args && args.allowDirty)) {
   phase('Preflight')
   const st = await plain(
@@ -94,8 +105,6 @@ if (!(args && args.allowDirty)) {
   const dirty = st ? st.paths.map(p => p.replace(/\\/g, '/')).filter(p => p !== LESSONS) : ['(git status check failed)']
   if (dirty.length) return { status: 'refused', reason: 'uncommitted changes from other work: commit or stash them, run in a separate git worktree, or pass allowDirty: true', dirty }
 }
-
-const result = await (async () => {
 const bug = typeof args === 'string' ? args : args && args.bug
 if (!bug) throw new Error('daybook-bugfix needs args: "bug description"')
 
@@ -211,18 +220,20 @@ await ask(
 )
 
 phase('Verify')
-const verify = await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, ...nestedRetro })
+const verify = counted(await workflow({ scriptPath: '.claude/workflows/daybook-verify.js' }, { fix: true, ...nestedRetro, ...nestedCap() }))
 
 phase('Review')
-const review = await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, nestedRetro)
+const review = counted(await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, { ...nestedRetro, ...nestedCap() }))
 
 // Bugfix reports review findings without fixing them, so a confirmed critical/high finding blocks the commit.
 phase('Commit')
 const blocking = (review.confirmed || []).filter(f => f.severity === 'critical' || f.severity === 'high')
+const unverifiedSevere = ((review && review.unverified) || []).filter(f => f.severity === 'critical' || f.severity === 'high')
 const commit = args && args.commit === false ? 'skipped: commit: false'
   : args && args.allowDirty ? 'skipped: allowDirty, so the tree may hold unrelated work'
   : !(verify && verify.green) ? 'skipped: checks are not green'
   : blocking.length ? `skipped: ${blocking.length} confirmed critical/high review finding(s) need attention first`
+  : unverifiedSevere.length ? `skipped: ${unverifiedSevere.length} unverified critical/high review finding(s) need a human check first`
   : await ask(commitPrompt('fix', `Bug: ${bug}\nRoot cause: ${cause.rootCause}\nDifficulty: ${difficulty}\n` +
       `Regression test: ${repro.testFile} :: ${repro.testName}\nChecks: ${(verify.checks || []).map(c => `${c.name} ${c.status}`).join(', ')}`),
     { label: 'commit', phase: 'Commit', schema: COMMIT_SCHEMA })
@@ -240,6 +251,7 @@ return {
   reviewFindings: (review.confirmed || []).map(f => `[${f.severity}] ${f.file}:${f.line} ${f.title}`),
   commit,
 }
-})()
-if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)
+})().catch(e => { if (agentsSkipped) return {}; throw e })
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
+if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object' && result.status !== 'refused') result.lesson = await retro(result)
 return result

@@ -29,7 +29,16 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-const tiered = opts => ({ ...tier(opts.label), ...opts })
+// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
+const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
+const tiered = opts => {
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  agentsUsed++
+  return { ...tier(opts.label), ...opts }
+}
+const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
 // Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
@@ -42,7 +51,7 @@ const retro = result => agent(
     `Format: "- [tag] <actionable rule for future agents> — evidence: <numbers from this run> (<output of date +%F>)". ` +
     `If this run contradicts an existing lesson for this workflow, fix or delete it. Merge duplicates. Keep at most 40 lesson lines by dropping the weakest evidence. ` +
     `Edit no other file. Return one line: what changed, or "no lesson".`,
-  tiered({ label: 'retro', phase: 'Retro' }),
+  { ...tier('retro'), label: 'retro', phase: 'Retro' },
 )
 
 const result = await (async () => {
@@ -116,10 +125,12 @@ const key = b => `${b.file.replace(/\\/g, '/')}:${Math.floor(b.line / 10)}`
 const order = ['critical', 'high', 'medium', 'low']
 const seen = new Map()
 const confirmed = []
+const unjudged = []
 let dry = 0
 let rounds = 0
 for (let round = 1; round <= MAX_ROUNDS && dry < 2; round++) {
   rounds = round
+  if (agentsSkipped) break
   phase('Hunt')
   const found = (await parallel(areas.map(a => () => {
     const known = [...seen.values()].filter(b => a.paths.some(p => b.file.includes(p.replace(/\/$/, '')))).map(b => `- ${b.file}:${b.line} ${b.title}`)
@@ -127,7 +138,7 @@ for (let round = 1; round <= MAX_ROUNDS && dry < 2; round++) {
       `Hunt for real bugs in this Daybook area (round ${round}). Area: ${a.name}\nPaths: ${a.paths.join(', ')}\nFocus: ${a.focus}\n\n` +
         `Already known (do not repeat):\n${known.join('\n') || '(none)'}\n\n` +
         `Look for correctness bugs with a concrete trigger: tenant scoping, date/time-zone boundaries, null handling, error paths, races in autosave, restore edge cases, contract mismatches. No style issues. Empty list is fine. Do not edit files.`,
-      { label: `hunt:${['easy', 'medium', 'hard'].includes(a.difficulty) ? a.difficulty : 'medium'}:${a.name}:r${round}`, phase: 'Hunt', schema: BUGS_SCHEMA },
+      { label: `hunt:${['easy', 'medium', 'hard'].includes(a.difficulty) ? a.difficulty : 'medium'}:${a.name}:r${round}`, phase: 'Hunt', schema: BUGS_SCHEMA, agentType: 'Explore' },
     )
   }))).filter(Boolean).flatMap(r => r.bugs)
 
@@ -142,9 +153,10 @@ for (let round = 1; round <= MAX_ROUNDS && dry < 2; round++) {
     parallel(JUDGES.map(([lens, how]) => () =>
       ask(
         `Judge this candidate Daybook bug through the ${lens} lens. ${how}\nDefault real=false if you cannot show it.\n\n${b.file}:${b.line} ${b.title}\nScenario: ${b.scenario}`,
-        { label: `judge:${lens}:${b.file.split('/').pop()}:${b.line}`, phase: 'Judge', schema: VERDICT_SCHEMA },
+        { label: `judge:${lens}:${b.file.split('/').pop()}:${b.line}`, phase: 'Judge', schema: VERDICT_SCHEMA, agentType: 'Explore' },
       ))).then(vs => {
       const v = vs.filter(Boolean), yes = v.filter(x => x.real)
+      if (v.length < JUDGES.length) unjudged.push(b)
       const severity = yes.map(x => x.severity).sort((p, q) => order.indexOf(p) - order.indexOf(q))[0]
       return { ...b, real: yes.length >= 2, severity, reasons: v.map(x => x.reason) }
     })))
@@ -152,7 +164,9 @@ for (let round = 1; round <= MAX_ROUNDS && dry < 2; round++) {
 }
 
 if (dry < 2) log(`stopped at the ${MAX_ROUNDS}-round cap before 2 dry rounds; more bugs may remain`)
-return { rounds: `${rounds}/${MAX_ROUNDS}`, endedDry: dry >= 2, candidates: seen.size, confirmed: confirmed.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)) }
-})()
-if (!(args && args.retro === false) && result && typeof result === 'object') result.lesson = await retro(result)
+if (agentsSkipped) log(`agent cap reached: ${unjudged.length} candidate(s) not fully judged; the sweep is incomplete`)
+return { rounds: `${rounds}/${MAX_ROUNDS}`, endedDry: dry >= 2 && !agentsSkipped, candidates: seen.size, unjudged, confirmed: confirmed.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)) }
+})().catch(e => { if (agentsSkipped) return {}; throw e })
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
+if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)
 return result

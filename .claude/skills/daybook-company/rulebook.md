@@ -12,7 +12,7 @@ Design: `docs/superpowers/specs/2026-11-13-ai-agent-company-design.md`.
 | CEO | Plan, launch departments, write the notebook branch, commit spec/plan files on a task branch, write the owner's answers into a spec's Open questions | Edit product code, push, merge | Main session; no product-code edits by rule |
 | Product | Write specs and plans | Change code | Write limited to `docs/superpowers/` by rule |
 | Engineering | Edit and commit on its own branch | Push, merge to `main`, touch production | Full tools, inside its own branch |
-| QA | Run tests, review, report | Edit code (except `daybook-verify` fix rounds on the task's own branch) | Full tools today; phase 2 gives review and bug-hunt agents a read-only agent type |
+| QA | Run tests, review, report | Edit code (except `daybook-verify` fix rounds on the task's own branch) | `daybook-review` and `daybook-bug-hunt` finders and verifiers run as the built-in `Explore` type: no Edit or Write, but it still has Bash, PowerShell and some MCP tools that can write, so "never edits" stays partly by rule. It does not receive CLAUDE.md files, so their prompts name the rules they need |
 | Security | Read code, report findings | Edit anything | Read-only agent type (phase 3) |
 | Operations | Outside-in checks; hand the owner commands to run | Hold the SSH key, read the database, read raw logs | Read-only; no production credentials (phase 3) |
 
