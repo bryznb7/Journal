@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -36,8 +37,18 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			writeStorageError(response, request, options.Logger, err)
 			return
 		}
+		body, err := json.MarshalIndent(document, "", "  ")
+		if err != nil {
+			writeStorageError(response, request, options.Logger, err)
+			return
+		}
+		// A file restore would turn away is no backup, so refuse it here instead of handing it out.
+		if len(body) > maxRestoreBodyBytes {
+			writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "backup_too_large", Message: "This backup is larger than the 50 MiB a restore accepts, so it cannot be exported. Ask the server operator for a database backup."})
+			return
+		}
 		response.Header().Set("Content-Disposition", `attachment; filename="daybook-`+options.Today()+`.json"`)
-		writeIndentedJSON(response, http.StatusOK, document)
+		writeJSONBytes(response, http.StatusOK, append(body, '\n'))
 	})
 	mux.HandleFunc("POST /api/restore", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)

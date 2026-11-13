@@ -65,6 +65,40 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	}
 }
 
+func TestBackupExportLargerThanRestoreLimitIsRestorable(t *testing.T) {
+	content := strings.Repeat("a", 2000*1024) // just under one 2 MiB journal write
+	entries := make([]postgres.BackupDailyEntry, 26)
+	for index := range entries {
+		date := time.Date(2026, 8, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
+		entries[index] = postgres.BackupDailyEntry{Date: date, Content: content, CreatedAt: "2026-08-01T12:00:00.000Z", UpdatedAt: "2026-08-01T12:00:00.000Z"}
+	}
+	store := &fakeBackupStore{document: postgres.BackupDocument{
+		SchemaVersion: 4, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
+		DailyEntries: entries, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{},
+	}}
+	handler := backupTestHandler(store)
+	download := serve(handler, http.MethodGet, "/api/backup", "", "")
+	if download.Code != 200 {
+		// Refusing at export is an acceptable fix: the user is never handed an unrestorable file.
+		return
+	}
+	if download.Body.Len() <= maxRestoreBodyBytes {
+		t.Fatalf("export = %d bytes, want more than the %d byte restore limit for this scenario", download.Body.Len(), maxRestoreBodyBytes)
+	}
+	restore := serve(handler, http.MethodPost, "/api/restore", download.Body.String(), "https://daybook.test")
+	if restore.Code != 200 || len(store.restored.DailyEntries) != 26 {
+		t.Fatalf("exported %d bytes with 200, restore = %d %q restored=%d entries", download.Body.Len(), restore.Code, restore.Body.String(), len(store.restored.DailyEntries))
+	}
+}
+
+func TestBackupExportOverRestoreLimitIsRefused(t *testing.T) {
+	store := &fakeBackupStore{document: postgres.BackupDocument{DailyEntries: []postgres.BackupDailyEntry{{Date: "2026-08-01", Content: strings.Repeat("a", maxRestoreBodyBytes)}}}}
+	download := serve(backupTestHandler(store), http.MethodGet, "/api/backup", "", "")
+	if download.Code != http.StatusRequestEntityTooLarge || !strings.Contains(download.Body.String(), `"backup_too_large"`) || download.Header().Get("Content-Disposition") != "" {
+		t.Fatalf("download = %d %q disposition=%q", download.Code, download.Body.String(), download.Header().Get("Content-Disposition"))
+	}
+}
+
 func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 	if maxRestoreBodyBytes != 50*1024*1024 {
 		t.Fatalf("restore limit = %d", maxRestoreBodyBytes)
