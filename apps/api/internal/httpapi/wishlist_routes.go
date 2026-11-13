@@ -13,8 +13,8 @@ import (
 
 type wishlistStore interface {
 	GetWishlistItem(context.Context, int64, int64, string) (wishlist.WishlistItem, error)
-	CreateWishlistItem(context.Context, int64, wishlist.Input, time.Time) (wishlist.WishlistItem, error)
-	UpdateWishlistItem(context.Context, int64, int64, wishlist.Input, time.Time) (wishlist.WishlistItem, error)
+	CreateWishlistItem(context.Context, int64, wishlist.Input, time.Time, string) (wishlist.WishlistItem, error)
+	UpdateWishlistItem(context.Context, int64, int64, wishlist.Input, time.Time, string) (wishlist.WishlistItem, error)
 	DeleteWishlistItem(context.Context, int64, int64) error
 	ListWishlistItems(context.Context, int64, string) ([]wishlist.WishlistItem, error)
 }
@@ -94,7 +94,7 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.CreateWishlistItem(request.Context(), id, input, options.Now())
+		value, err := options.Store.CreateWishlistItem(request.Context(), id, input, options.Now(), options.Today())
 		if err != nil {
 			handleError(response, request, err)
 			return
@@ -114,7 +114,7 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.UpdateWishlistItem(request.Context(), user, id, input, options.Now())
+		value, err := options.Store.UpdateWishlistItem(request.Context(), user, id, input, options.Now(), options.Today())
 		if err != nil {
 			handleError(response, request, err)
 			return

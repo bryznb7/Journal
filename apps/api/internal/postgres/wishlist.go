@@ -26,9 +26,12 @@ func (s *Store) GetWishlistItem(ctx context.Context, userID, id int64, today str
 	return wishlistFromRow(row.ID, row.Title, row.Notes, row.Category, row.Progress, row.StartsOn, row.EndsOn, row.CompletedAt, row.DroppedAt, row.CreatedAt, row.UpdatedAt, today), nil
 }
 
-func (s *Store) CreateWishlistItem(ctx context.Context, userID int64, input wishlist.Input, now time.Time) (wishlist.WishlistItem, error) {
+func (s *Store) CreateWishlistItem(ctx context.Context, userID int64, input wishlist.Input, now time.Time, today string) (wishlist.WishlistItem, error) {
 	if now.IsZero() {
 		return wishlist.WishlistItem{}, wishlist.ErrInvalidItem
+	}
+	if _, err := daily.Date(today); err != nil {
+		return wishlist.WishlistItem{}, wishlist.ErrInvalidDate
 	}
 	params, err := wishlistCreateParams(userID, input, now)
 	if err != nil {
@@ -38,12 +41,15 @@ func (s *Store) CreateWishlistItem(ctx context.Context, userID int64, input wish
 	if err != nil {
 		return wishlist.WishlistItem{}, err
 	}
-	return s.GetWishlistItem(ctx, userID, id, now.UTC().Format(time.DateOnly))
+	return s.GetWishlistItem(ctx, userID, id, today)
 }
 
-func (s *Store) UpdateWishlistItem(ctx context.Context, userID, id int64, input wishlist.Input, now time.Time) (wishlist.WishlistItem, error) {
+func (s *Store) UpdateWishlistItem(ctx context.Context, userID, id int64, input wishlist.Input, now time.Time, today string) (wishlist.WishlistItem, error) {
 	if now.IsZero() {
 		return wishlist.WishlistItem{}, wishlist.ErrInvalidItem
+	}
+	if _, err := daily.Date(today); err != nil {
+		return wishlist.WishlistItem{}, wishlist.ErrInvalidDate
 	}
 	startsOn, err := dateValue(input.StartsOn)
 	if err != nil {
@@ -72,7 +78,7 @@ func (s *Store) UpdateWishlistItem(ctx context.Context, userID, id int64, input 
 	if err != nil {
 		return wishlist.WishlistItem{}, err
 	}
-	return s.GetWishlistItem(ctx, userID, id, now.UTC().Format(time.DateOnly))
+	return s.GetWishlistItem(ctx, userID, id, today)
 }
 
 func (s *Store) DeleteWishlistItem(ctx context.Context, userID, id int64) error {

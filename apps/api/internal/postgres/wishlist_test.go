@@ -24,13 +24,13 @@ func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {
 	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
 	later, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{
 		Title: "Later", Notes: "", Category: "Uncategorized", StartsOn: "2026-09-03", EndsOn: "2026-09-05",
-	}, now)
+	}, now, "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
 	first, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{
 		Title: "First", Notes: "note", Category: "Work", Progress: 35, StartsOn: "2026-09-01", EndsOn: "2026-09-30",
-	}, now)
+	}, now, "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {
 	}
 	if _, err := store.UpdateWishlistItem(ctx, bob, first.ID, wishlist.Input{
 		Title: "No", Category: "Uncategorized", StartsOn: "2026-09-01", EndsOn: "2026-09-01",
-	}, now.Add(time.Hour)); !errors.Is(err, wishlist.ErrMissing) {
+	}, now.Add(time.Hour), "2026-09-02"); !errors.Is(err, wishlist.ErrMissing) {
 		t.Fatalf("foreign update error = %v", err)
 	}
 	if err := store.DeleteWishlistItem(ctx, bob, first.ID); !errors.Is(err, wishlist.ErrMissing) {
@@ -64,11 +64,11 @@ func TestConcurrentWishlistUpdateDeleteStaysTenantScoped(t *testing.T) {
 		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", []int64{alice, bob})
 	})
 	input := wishlist.Input{Title: "Keep", Category: "Uncategorized", StartsOn: "2026-09-01", EndsOn: "2026-09-30"}
-	item, err := store.CreateWishlistItem(ctx, alice, input, time.Now().UTC())
+	item, err := store.CreateWishlistItem(ctx, alice, input, time.Now().UTC(), "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
-	bobItem, err := store.CreateWishlistItem(ctx, bob, input, time.Now().UTC())
+	bobItem, err := store.CreateWishlistItem(ctx, bob, input, time.Now().UTC(), "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestConcurrentWishlistUpdateDeleteStaysTenantScoped(t *testing.T) {
 	wait.Add(2)
 	go func() {
 		defer wait.Done()
-		_, updateErr := store.UpdateWishlistItem(ctx, alice, item.ID, input, time.Now().UTC())
+		_, updateErr := store.UpdateWishlistItem(ctx, alice, item.ID, input, time.Now().UTC(), "2026-09-02")
 		errs <- updateErr
 	}()
 	go func() {
@@ -113,18 +113,59 @@ func TestWishlistUpdatesPreserveCreationAndCanonicalizeTerminalTimes(t *testing.
 	now := time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC)
 	created, err := store.CreateWishlistItem(ctx, userID, wishlist.Input{
 		Title: "Ship", Category: "Work", StartsOn: "2026-09-01", EndsOn: "2026-09-30",
-	}, now)
+	}, now, "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
 	completedAt := "2026-09-03T09:30:00.000Z"
 	updated, err := store.UpdateWishlistItem(ctx, userID, created.ID, wishlist.Input{
 		Title: "Ship", Category: "Work", Progress: 100, StartsOn: "2026-09-01", EndsOn: "2026-09-30", CompletedAt: &completedAt,
-	}, now.Add(24*time.Hour))
+	}, now.Add(24*time.Hour), "2026-09-03")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if updated.CreatedAt != created.CreatedAt || updated.UpdatedAt != "2026-09-03T10:00:00.000Z" || updated.CompletedAt == nil || *updated.CompletedAt != completedAt || updated.State != "complete" {
 		t.Fatalf("updated = %#v", updated)
+	}
+}
+
+func TestWishlistCreateAndUpdateStateMatchesListForCompatibilityZoneToday(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	userID := newTestUser(t, tx)
+	// 01:00 on 2026-11-14 in a UTC+8 CompatibilityZone is still 2026-11-13 in UTC.
+	now := time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
+	const today = "2026-11-14"
+	created, err := store.CreateWishlistItem(ctx, userID, wishlist.Input{
+		Title: "x", Category: "Uncategorized", StartsOn: "2026-11-14", EndsOn: "2026-11-20",
+	}, now, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := store.ListWishlistItems(ctx, userID, today)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("items = %#v, %v", items, err)
+	}
+	if created.State != "active" || created.State != items[0].State {
+		t.Fatalf("created state = %q, listed state = %q, want both active", created.State, items[0].State)
+	}
+	updated, err := store.UpdateWishlistItem(ctx, userID, created.ID, wishlist.Input{
+		Title: "x", Category: "Uncategorized", StartsOn: "2026-11-10", EndsOn: "2026-11-13",
+	}, now, today)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err = store.ListWishlistItems(ctx, userID, today)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("items = %#v, %v", items, err)
+	}
+	if updated.State != "overdue" || updated.State != items[0].State {
+		t.Fatalf("updated state = %q, listed state = %q, want both overdue", updated.State, items[0].State)
 	}
 }
