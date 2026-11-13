@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useDaybook, useLocalToday } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
@@ -66,7 +66,7 @@ export function JournalPage({ date }: { date: string }) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedKeys = useRef(new Set<string>());
-  const [today, setToday] = useState<string | null>(null);
+  const today = useLocalToday(null);
   const [monthChoice, setMonthChoice] = useState({ date, month: date.slice(0, 7) });
   const [monthDates, setMonthDates] = useState<{ month: string; dates: string[] } | null>(null);
   const [markerRevision, setMarkerRevision] = useState(0);
@@ -97,18 +97,6 @@ export function JournalPage({ date }: { date: string }) {
   }, [userId, today]);
   const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
   const draftKey = `daybook:${userId}:journal:${date}`;
-
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const update = () => {
-      setToday(localDateString());
-      const midnight = new Date();
-      midnight.setHours(24, 0, 0, 0);
-      timer = setTimeout(update, midnight.valueOf() - Date.now());
-    };
-    update();
-    return () => clearTimeout(timer);
-  }, []);
 
   const saver = useAutosave(
     draftKey,
