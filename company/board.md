@@ -1,9 +1,9 @@
-| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | in progress | launching daybook-bugfix (review follow-up) | 2026-11-13 || down-migration-000006 | Engineering | fix/down-migration-000006 | done | review follow-up: refuses 000006 down when local accounts exist, committed 3987f14; open medium: README gives no recovery step for the dirty version a refused rollback leaves; wf_46d1db0b-8a0 | 2026-11-13 |
+| reminder-rearm-on-change | Engineering | fix/reminder-rearm-on-change | done | review follow-up: dedupe by sent time + migration 000010, committed f8f2d04; open medium: zone change to later offset skips that day; wf_37c86641-160 | 2026-11-13 |
 
 Written only by the daybook-company CEO. State, never a source of work.
 
 Cycle cap: 10m (default)
-Cycle spent: 1489031
+Cycle spent: 3460000
 
 Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 
