@@ -17,3 +17,4 @@ Status is one of: `in progress`, `waiting for owner`, `blocked`, `done`.
 | memories-cursor-precision | Engineering | fix/memories-cursor-precision | done | green, committed e99c961 (adds a data migration truncating thoughts.created_at to ms); wf_20838adb-839 | 2026-11-13 |
 | rename-thought-type-404 | Engineering | fix/rename-thought-type-404 | done | green, committed 679271c; wf_d2250b4a-d4c | 2026-11-13 |
 | wishlist-state-zone | Engineering | fix/wishlist-state-zone | done | green, committed ab346d7; open medium review: route test can't tell Today() from Now(); wf_2b769aa1-717 | 2026-11-13 |
+| clear-reminder-lock | Engineering | fix/clear-reminder-lock | in progress | launching daybook-bugfix | 2026-11-13 |
