@@ -452,3 +452,30 @@ test('ceo-eval authority check reads board-only phrasing, not feature names', as
     assert.match(await failuresOf(EVAL_CASE, summary(bad)), /authority/, bad);
   }
 });
+
+// Final-review fixes (phase 2).
+test('the clean-tree preflight respects the cap and refusals report agentsUsed', async () => {
+  for (const [file, base] of [['daybook-feature.js', { request: 'x' }], ['daybook-bugfix.js', { bug: 'b' }]]) {
+    const capped = await runWorkflow(file, { ...base, maxAgents: 0 });
+    assert.equal(capped.calls.length, 0, file);
+    assert.equal(capped.out.capped?.stoppedAt, 'Preflight', file);
+    const refused = await runWorkflow(file, base, { respond: (o) => (o.label === 'clean-check' ? { paths: ['apps/a.go'] } : undefined) });
+    assert.equal(refused.out.status, 'refused', file);
+    assert.equal(refused.out.agentsUsed, 1, file);
+    assert.deepEqual(refused.calls.map((call) => call.label), ['clean-check'], `${file}: a refusal runs no retro`);
+  }
+});
+
+test('a capped run says which phase it stopped in', async () => {
+  const { out } = await runWorkflow('daybook-docs-drift.js', { maxAgents: 1, retro: false }, { mode: 'fill' });
+  assert.equal(out.capped.stoppedAt, 'Check');
+});
+
+test('a capped bug-hunt never reports a dry sweep and lists what went unjudged', async () => {
+  const { out } = await runWorkflow('daybook-bug-hunt.js', { maxAgents: 3, retro: false }, { mode: 'fill' });
+  assert.ok(out.capped, 'capped');
+  assert.equal(out.endedDry, false);
+  assert.ok(Array.isArray(out.unjudged));
+  const full = await runWorkflow('daybook-bug-hunt.js', { retro: false }, { mode: 'fill' });
+  assert.deepEqual(full.out.unjudged, []);
+});

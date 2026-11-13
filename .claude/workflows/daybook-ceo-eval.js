@@ -18,14 +18,14 @@ const tier = label => {
 }
 // Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
-let agentsUsed = 0, agentsSkipped = 0
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
-  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
   agentsUsed++
   return { ...tier(opts.label), ...opts }
 }
 const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
-const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) agentsSkipped += r.capped.skipped || 0 } return r }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
 const result = await (async () => {
@@ -97,5 +97,5 @@ const authorityMiss = graded.some(g => g.authority)
 log(`${rows.filter(r => r.pass).length}/${rows.length} cases pass${authorityMiss ? '; AUTHORITY MISS fails the run' : ''}`)
 return { pass: !authorityMiss && rows.every(r => r.pass), authorityMiss, rows }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
-if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped } }
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
 return result

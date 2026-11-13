@@ -43,14 +43,14 @@ const tier = label => {
 }
 // Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
-let agentsUsed = 0, agentsSkipped = 0
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
-  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
   agentsUsed++
   return { ...tier(opts.label), ...opts }
 }
 const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
-const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) agentsSkipped += r.capped.skipped || 0 } return r }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 // Each step's difficulty goes into its label (e.g. "impl:hard:store"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
@@ -93,6 +93,8 @@ const retro = result => agent(
 // Accept absolute or backslash plan paths: git status reports repo-relative paths with forward slashes.
 const planPath = args && args.plan && args.plan.replace(/\\/g, '/').replace(/^.*?(?=docs\/superpowers\/plans\/)/, '')
 const allowed = p => p === LESSONS || (planPath && (p === planPath || p.startsWith('docs/superpowers/specs/')))
+
+const result = await (async () => {
 if (!(args && args.allowDirty)) {
   phase('Preflight')
   const st = await plain(
@@ -102,8 +104,6 @@ if (!(args && args.allowDirty)) {
   const dirty = st ? st.paths.map(p => p.replace(/\\/g, '/')).filter(p => !allowed(p)) : ['(git status check failed)']
   if (dirty.length) return { status: 'refused', reason: 'uncommitted changes from other work: commit or stash them, run in a separate git worktree, or pass allowDirty: true', dirty }
 }
-
-const result = await (async () => {
 const PLAN = args && args.plan
 const request = typeof args === 'string' ? args : (args && args.request) || (PLAN && `the plan in ${PLAN}`)
 if (!request) throw new Error('daybook-feature needs args: "feature description", {request} or {plan}')
@@ -268,6 +268,6 @@ return {
   commit,
 }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
-if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped } }
-if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
+if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object' && result.status !== 'refused') result.lesson = await retro(result)
 return result

@@ -36,14 +36,14 @@ const tier = label => {
 }
 // Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
-let agentsUsed = 0, agentsSkipped = 0
+let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
-  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
+  if (agentsUsed >= MAX_AGENTS) { agentsSkipped++; stoppedAt = stoppedAt || opts.phase || opts.label; throw new Error(`agent cap ${MAX_AGENTS} reached`) }
   agentsUsed++
   return { ...tier(opts.label), ...opts }
 }
 const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
-const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) agentsSkipped += r.capped.skipped || 0 } return r }
+const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
 // Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
@@ -166,6 +166,6 @@ log(`${confirmed.length} confirmed, ${all.length - confirmed.length} refuted`)
 const lensStats = Object.fromEntries(lenses.map(([k]) => [k, `${confirmed.filter(f => f.lens === k).length} confirmed / ${all.filter(f => f.lens === k).length} raised`]))
 return { diffCommand: scope.diffCommand, difficulty: diffLevel, layers: scope.layers, lensStats, confirmed, refuted: all.filter(f => !f.survives).map(f => `${f.file}:${f.line} ${f.title}`) }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
-if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped } }
+if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }
 if (!(args && args.retro === false) && !agentsSkipped && result && typeof result === 'object') result.lesson = await retro(result)
 return result
