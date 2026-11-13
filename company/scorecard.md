@@ -15,4 +15,4 @@ Weighted tokens per agent, per workflow, from `scripts/run-tokens.mjs` after eac
 | Workflow | Runs | Agents (median) | Weighted per agent |
 |---|---|---|---|
 | `daybook-bug-hunt` | 1 | 40 | 100699 |
-| `daybook-bugfix` | 17 | 17 | 83327 |
+| `daybook-bugfix` | 18 | 17.5 | 82758 |
