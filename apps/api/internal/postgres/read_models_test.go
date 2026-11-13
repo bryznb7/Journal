@@ -436,6 +436,55 @@ func TestMemoriesPaginateByTenantAndTimeZone(t *testing.T) {
 	}
 }
 
+func TestMemoriesCursorKeepsSubMillisecondThoughts(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	want := map[int64]bool{}
+	create := func(stamp time.Time) {
+		t.Helper()
+		thought, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "x"}, stamp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[thought.ID] = true
+	}
+	for index := range 19 {
+		create(time.Date(2026, 9, 1, 10, 0, index+1, 0, time.UTC))
+	}
+	// Two thoughts share one millisecond across the 20-item page boundary; neither may be skipped.
+	create(time.Date(2026, 9, 1, 10, 0, 0, 123700000, time.UTC))
+	create(time.Date(2026, 9, 1, 10, 0, 0, 123400000, time.UTC))
+
+	first, err := store.ListMemories(ctx, alice, "UTC", "")
+	if err != nil || first.NextCursor == nil {
+		t.Fatalf("first = %#v, %v", first, err)
+	}
+	second, err := store.ListMemories(ctx, alice, "UTC", *first.NextCursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]bool{}
+	for _, item := range append(first.Items, second.Items...) {
+		if item.Kind != "thought" || item.ID == nil {
+			continue
+		}
+		if got[*item.ID] {
+			t.Fatalf("thought %d appears twice", *item.ID)
+		}
+		got[*item.ID] = true
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("thought ids across pages = %v, want %v", got, want)
+	}
+}
+
 func onThisDayKeys(t *testing.T, store *Store, userID int64, date, timeZone string) []string {
 	t.Helper()
 	params, err := readmodels.ParseOnThisDay(date, timeZone)
