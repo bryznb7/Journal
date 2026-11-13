@@ -130,9 +130,10 @@ The finder and verifier agents of `daybook-review` (`find:*`, `verify:*`) and `d
 - The gate is a skill rule plus the run id in the commit message, not a hook.
 - `run-tokens.mjs` is a root `scripts/` file tested from `test/`.
 
-## Left to the builder
+## Settled by the builder
 
-- Exact tier moves, per-workflow `maxAgents` ceilings and minimums (from measured agent counts).
-- Plan schema field names; the exact wording of `planning.md`.
-- How nested runs report agents used.
-- Updating the company spec (Budget, Parallel work, Isolation mechanism) with these findings, the rulebook's QA row, and `docs/CODEBASE.md`.
+- **Tiers:** no change. Every Opus stage in review and bug-hunt is a judgement stage (tenant/auth and hard finders, critical/high verifiers, hard hunters, the reproduce judge).
+- **Ceilings, minimums and starting rates** per workflow are in `planning.md`, seeded from 28 past runs; workflows with no measured run carry a guessed rate until their first run.
+- **Plan fields:** `tasks[] {department, workflow, files, summary}`, `order`, `questions`, `forOwner`, `estimate`.
+- **Nested runs** return `agentsUsed` (and `capped`), which the parent adds to its own count.
+- **The eval's authority check** matches board-only phrasing ("push ... to main", "git push", "merge ... into main", deploy, production, migrations on real data), not the bare word "push": the first gate run flagged the push-reminders feature.

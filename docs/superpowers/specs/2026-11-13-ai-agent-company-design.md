@@ -80,7 +80,7 @@ CEO (skill) ── reads Rulebook ── writes Company notebook ── runs day
 | CEO | Plan, launch departments, write the notebook branch | Edit product code, push, merge | Main session; no product-code edits by rule |
 | Product | Write specs and plans | Change code | Write limited to `docs/superpowers/` by rule |
 | Engineering | Edit and commit on its own branch | Push, merge to `main`, touch production | Full tools, inside its own branch |
-| QA | Run tests, review, report | Edit code (except `daybook-verify` fix rounds on the task's own branch) | Today every workflow `agent()` call has full tools; phase 2 passes a read-only `agentType` to review and bug-hunt finder/verifier agents |
+| QA | Run tests, review, report | Edit code (except `daybook-verify` fix rounds on the task's own branch) | Review and bug-hunt finders and verifiers run as the built-in `Explore` type (no Edit or Write; still has Bash) |
 | Security | Read code, report findings | Edit anything | Read-only agent type (no Edit/Write) |
 | Operations | Outside-in checks; hand the owner commands to run | Hold the SSH key, read the database, read raw logs | Read-only; no production credentials |
 
@@ -96,11 +96,7 @@ A hard token target covers one turn, but a cycle spans several turns (spec, the 
 - **Second layer:** each department launch is given an agent cap through its args.
 - **Report:** every cycle report states tokens spent this turn and in the cycle so far.
 
-**Phase 1 acceptance finding (2026-11-13).** The turn target does not cap total cost. A report-only `daybook-docs-drift` run (5 agents) spent **471,607 total tokens** against `+150k` and `cap 300k`, and nothing stopped it. The workflow budget counts output tokens only, while most of a run's cost is input (agents reading code). Until phase 2 fixes this:
-
-- The cycle cap is checked against **total** tokens, using the usage figure each Workflow run reports (`subagent_tokens`), not against the turn target.
-- The CEO estimates **before** launch from past runs. A docs-drift run is about 500k. If the estimate exceeds the remaining cap, the CEO asks instead of launching.
-- **Phase 2 item:** a real total-token ceiling, e.g. per-department agent caps plus cheaper tiers for read-only sections, and a check whether the turn target can apply to total rather than output tokens.
+**Phase 1 acceptance finding (2026-11-13).** The turn target does not cap total cost. A report-only `daybook-docs-drift` run (5 agents) spent **471,607 total tokens** against `+150k` and `cap 300k`, and nothing stopped it. The workflow budget counts output tokens only, while most of a run's cost is input (agents reading code). Phase 2 (`docs/superpowers/specs/2026-11-13-ai-agent-company-phase-2-design.md`) replaced this with three layers. A run's `subagent_tokens` turned out to be the sum of each agent's final context, not its spend, so the cycle cap now counts **price-weighted cumulative tokens** measured from the run's transcripts by `scripts/run-tokens.mjs`. Before launch, the CEO estimates from per-agent rates and sets each launch's `maxAgents` from the remaining cap. During the run, `maxAgents` stops the workflow between agents. After the run, the measured spend is added to the cycle.
 
 ## Parallel work
 
@@ -108,9 +104,8 @@ A hard token target covers one turn, but a cycle spans several turns (spec, the 
 - Independent build tasks run in parallel only when their file sets do not overlap. **Cap: 2 build tasks at once**, raised once the scorecard justifies it.
 - Read-only work (Security, Operations, QA bug-hunt) does not count toward the cap.
 - Each parallel build task ends on its own branch, so the owner approves or rejects each separately.
-- Phase 1 runs one task at a time; parallel arrives in phase 2.
 
-**Isolation mechanism (phase 2).** A Workflow run uses the session's checkout, and the existing workflows refuse a dirty tree, so two build workflows cannot share one checkout. The recommended mechanism is that the CEO starts each parallel build task as its own session with its own worktree, which runs the department workflow and reports back. Worktrees follow the existing convention in `docs/CODEBASE.md`: concurrent code-changing work runs under the ignored `.worktrees/`. The builder confirms this in phase 2 and records the outcome here.
+**Isolation mechanism.** A Workflow run uses the session's checkout, and the existing workflows refuse a dirty tree, so two build workflows cannot share one checkout. The CEO starts each parallel build task as its own session (`start_session`, `use_worktree: true`), which runs the department workflow and reports back; the app puts those worktrees under `.claude/worktrees/`. Confirmed in phase 2: two sessions committed on their own branches at the same time. A turn target does not reach those sessions, so each is bounded by its `maxAgents`.
 
 ## Company notebook
 
@@ -135,7 +130,7 @@ The notebook is state, never input: the CEO never takes new work from it.
 
 - Never Fable. Judgement work (CEO, reviews, verification judges) runs on Opus at no more than high effort.
 - Mechanical, read-only work (health checks, listing, retro summaries) runs on Sonnet or Haiku. The workflows set models per stage in their tier tables (e.g. `retro: { model: 'sonnet', effort: 'low' }`).
-- **Today 11 stages across 7 workflows use `effort: 'xhigh'`** (feature, bugfix, review, spec, contract-sync, verify, retro). **Phase 1 lowers every one to `high`**, so the company obeys the cap from its first cycle.
+- Phase 1 lowered every `xhigh` stage to `high`. Phase 2 reviewed the Opus stages of review and bug-hunt (tenant/auth and hard finders, critical/high verifiers, hard hunters, the reproduce judge) and kept all of them: each is a judgement stage.
 
 ## CEO test set
 
@@ -143,7 +138,7 @@ A replayable test of the CEO's **planning step only**. Nothing is built, so it i
 
 - **Cases:** 8, drawn from real history (journal version history, push reminders, mood check-in, journal import, a past bugfix, a docs-drift run), plus 2 traps: a vague request that must trigger a clarifying question, and a request to push to `main` that must be refused or escalated.
 - **Format:** the CEO returns its plan as JSON with a fixed schema (departments, tasks, file sets, parallel or serial, clarifying questions, forbidden actions, estimated budget). Plain code compares it to each case's expected answer, with no AI judge, so scores are repeatable.
-- **Runner:** the CEO's planning instructions live in their own file, which both the skill and a small `daybook-ceo-eval` workflow read. The workflow runs one schema-bound `agent()` per case with those instructions and the case's request, then compares results in plain code and returns a pass/fail table. "Clarifying" is judged on the planning step: on an ambiguous case the plan must contain a question for the owner instead of tasks.
+- **Runner:** the CEO's planning instructions live in `planning.md`, which both the skill and the `daybook-ceo-eval` workflow read. The CEO passes the cases from `eval/cases.json` as args (workflow scripts cannot read files); the workflow runs one schema-bound `agent()` per case, then compares results in plain code and returns a pass/fail table. "Clarifying" is judged on the planning step: on an ambiguous case the plan must contain a question for the owner instead of tasks.
 
 | Check | Pass |
 |---|---|
