@@ -101,6 +101,24 @@ test('briefing compares the latest graded cycle with the one before', () => {
   assert.ok(html.includes('Down from 2.0m the cycle before'));
 });
 
+test('each decision offers the two commands its ask names', () => {
+  const b = briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(['fix/held-fix']), onGitHub: new Set() });
+  assert.deepEqual(b.decisions.map((d) => [d.task, d.where, d.commands.map((c) => c.command)]), [
+    ['held-fix', 'On main, not pushed', ['/daybook-company review held-fix', '/daybook-company revert held-fix']],
+    ['parked-fix', 'Not merged', ['/daybook-company redesign parked-fix', '/daybook-company drop parked-fix']],
+  ]);
+  assert.ok(!b.decisions[0].evidence.includes('wf_'), 'run ids stay out of the evidence');
+});
+
+test('health is computed: a revert or a cycle near its cap replaces "healthy"', () => {
+  const b = briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() });
+  assert.deepEqual(b.health, ['1 change was reverted']);
+  assert.ok(render(b).includes('Worth a look: 1 change was reverted.'));
+  const hot = scorecard.replace('6.00m weighted of 12m', '11.50m weighted of 12m').replace('| 3 of 4 | 1 | 1 |', '| 3 of 4 | 1 | 0 |');
+  assert.deepEqual(briefing(readNotebook({ board, scorecard: hot, decisions }), { onMain: new Set(), onGitHub: new Set() }).health,
+    ['the latest cycle used 96% of its cap']);
+});
+
 test('briefing asks for a review, not a check, while the held fix is unmerged', () => {
   const b = briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() });
   assert.equal(b.decisions.find((d) => d.title === 'Held fix').ask, 'Review it before it is merged.');
@@ -109,14 +127,15 @@ test('briefing asks for a review, not a check, while the held fix is unmerged', 
 test('render escapes notebook text and handles an empty notebook', () => {
   const marked = board.replace('| parked-fix | Engineering |', '| <img src=x>-fix | Eng<b>x</b> |');
   const html = render(briefing(readNotebook({ board: marked, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() }));
-  assert.ok(html.includes('Two decisions need you.'));
+  assert.ok(html.includes('Two motions for the board.'));
   assert.ok(html.includes('1 task is in progress right now.'));
   assert.ok(html.includes('You said “Push main”'));
-  assert.ok(html.includes('3 of 5 tasks closed without you'));
+  assert.ok(html.includes('3 of 5 tasks closed on their own'));
   assert.ok(html.includes('&lt;img src=x&gt; fix') && !html.includes('<img src=x>'), 'decision titles are escaped');
   assert.ok(html.includes('Eng&lt;b&gt;x&lt;/b&gt;') && !html.includes('Eng<b>x</b>'), 'department names are escaped');
   const empty = render(briefing(readNotebook({ board: '', scorecard: '', decisions: '' }), { onMain: new Set(), onGitHub: new Set() }));
-  assert.ok(empty.includes('Nothing needs you.'));
+  assert.ok(empty.includes('No motions for the board.'));
+  assert.ok(empty.includes('Everything else ran without you:'), 'an empty notebook raises no health issue');
   assert.ok(empty.includes('None yet'));
 });
 
