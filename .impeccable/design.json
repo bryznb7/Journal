@@ -27,7 +27,9 @@
       "title": { "displayName": "Title", "purpose": "Motion titles, section and report headings." },
       "body": { "displayName": "Body", "purpose": "Problems, lede (max 72ch), report rows; tabular numerals." },
       "label": { "displayName": "Label", "purpose": "Chips, Copy buttons, evidence summary, metadata, captions." },
-      "mono": { "displayName": "Mono", "purpose": "The /daybook-company commands only." }
+      "mono": { "displayName": "Mono", "purpose": "The /daybook-company commands only." },
+      "tab-phone": { "displayName": "Tab (phone)", "purpose": "Bar tab labels at 520px and below; the one exception to three sizes." },
+      "tab-narrow": { "displayName": "Tab (narrow)", "purpose": "Bar tab labels at 360px and below." }
     },
     "shadows": [],
     "motion": [
@@ -37,6 +39,7 @@
       { "name": "reduced-motion", "value": "@media (prefers-reduced-motion: reduce) { * { animation: none !important } }", "purpose": "Removes the draw for users who ask for less motion." }
     ],
     "breakpoints": [
+      { "name": "meta-hidden", "value": "1360px" },
       { "name": "single-column", "value": "1060px" },
       { "name": "compact", "value": "720px" },
       { "name": "phone", "value": "520px" },
@@ -48,9 +51,9 @@
       "name": "Meeting Bar",
       "kind": "nav",
       "refersTo": "meeting-bar",
-      "description": "Sticky minute-book green bar with standard tabs; the agenda tab carries the waiting count.",
-      "html": "<header class=\"ds-bar\"><b>Daybook company</b><ul class=\"ds-tabs\"><li><a href=\"#\" aria-current=\"true\">Agenda<em>2</em></a></li><li><a href=\"#\">Reports</a></li><li><a href=\"#\">Minutes</a></li><li><a href=\"#\">Follow-ups</a></li></ul></header>",
-      "css": ".ds-bar{background:#1E3A34;color:#C9D9D1;display:flex;align-items:center;gap:36px;padding:0 32px;height:60px;font:15px/1.55 \"Public Sans\",system-ui,sans-serif}.ds-bar b{color:#fff;font-weight:700}.ds-tabs{display:flex;height:100%;gap:2px;margin:0;padding:0;list-style:none}.ds-tabs a{display:flex;align-items:center;height:100%;padding:0 14px;text-decoration:none;font-weight:500;color:#C9D9D1;border-bottom:3px solid transparent}.ds-tabs a:hover{color:#fff}.ds-tabs a:focus-visible{outline:2px solid #2F6F9F;outline-offset:2px;border-radius:4px}.ds-tabs a[aria-current]{color:#fff;border-bottom-color:#E0B54A}.ds-tabs em{font-style:normal;background:#B4372A;color:#fff;font-size:12.5px;font-weight:700;border-radius:9px;padding:0 7px;margin-left:8px;line-height:18px}"
+      "description": "Sticky minute-book green bar with one page link per tab; the current page carries aria-current=\"page\" and the agenda tab carries the waiting count.",
+      "html": "<header class=\"ds-bar\"><b>Daybook company</b><ul class=\"ds-tabs\"><li><a href=\"#\">Overview</a></li><li><a href=\"#\" aria-current=\"page\">Agenda<em>2</em></a></li><li><a href=\"#\">Release</a></li><li><a href=\"#\">Spend</a></li><li><a href=\"#\">Trust</a></li><li><a href=\"#\">Departments</a></li><li><a href=\"#\">Minutes</a></li><li><a href=\"#\">Follow-ups</a></li><li><a href=\"#\">Tasks</a></li></ul></header>",
+      "css": ".ds-bar{background:#1E3A34;color:#C9D9D1;display:flex;align-items:center;gap:32px;padding:0 32px;height:60px;overflow-x:auto;scrollbar-width:none;font:15px/1.55 \"Public Sans\",system-ui,sans-serif}.ds-bar b{color:#fff;font-weight:700;white-space:nowrap}.ds-tabs{display:flex;height:60px;gap:2px;margin:0;padding:0;list-style:none}.ds-tabs a{display:flex;align-items:center;height:100%;padding:0 12px;text-decoration:none;font-weight:500;color:#C9D9D1;border-bottom:3px solid transparent;white-space:nowrap}.ds-tabs a:hover{color:#fff}.ds-tabs a:focus-visible{outline:2px solid #E0B54A;outline-offset:-3px;border-radius:4px}.ds-tabs a[aria-current]{color:#fff;border-bottom-color:#E0B54A}.ds-tabs em{font-style:normal;background:#B4372A;color:#fff;font-size:12.5px;font-weight:700;border-radius:9px;padding:0 7px;margin-left:8px;line-height:18px}"
     },
     {
       "name": "Motion",
@@ -113,7 +116,8 @@
     "northStar": "The Board Pack",
     "overview": "The owner is the board, and each visit is a short board meeting. A minute-book green meeting bar sits over a pale green-tinted ground. White sheets on 1px rules carry the agenda of numbered motions, the standing reports, the minutes and the follow-ups. The page reads like a well-kept board pack: calm and neutral, with a few small, purposeful colours that each carry one meaning.\n\nDensity is moderate and rank comes from weight, not from many sizes. The page is flat: depth is a white sheet against a tinted ground, never a shadow. The one motion is the release line drawing itself once on load.",
     "keyCharacteristics": [
-      "Green meeting bar with standard tabs; the agenda tab carries the waiting count.",
+      "Green meeting bar with one tab per page; the current page's tab is marked and the agenda tab carries the waiting count.",
+      "An overview plus eight section pages, each showing every row the notebook and git hold, never a latest-N slice.",
       "White sheets (10px corners, 1px hairline) on a green-tinted ground; no shadows.",
       "Public Sans in three sizes (28 / 15 / 12.5px), ranked by weight; JetBrains Mono only for commands.",
       "Every state is shape plus colour: ringed red circle, filled brass circle, struck pine bar.",
@@ -122,7 +126,7 @@
     "rules": [
       { "name": "The One Meaning Rule", "body": "Each signal hue means one thing: red held/urgent, brass open, pine resolved, slate spend. A hue never decorates.", "section": "colors" },
       { "name": "The Small Amounts Rule", "body": "Outside the meeting bar, signal colour appears only as dots, chips, thin bars and meter fills. No section is ever washed in one hue.", "section": "colors" },
-      { "name": "The Three Sizes Rule", "body": "28, 15 and 12.5px are the whole scale. A new element ranks by weight or colour, never by a new size. The one exception is the tab labels on phones (14px at 520px and below, 13px at 360px and below), so the four tabs fit the bar.", "section": "typography" },
+      { "name": "The Three Sizes Rule", "body": "28, 15 and 12.5px are the whole scale. A new element ranks by weight or colour, never by a new size. The one exception is the tab labels on phones (tab-phone, 14px at 520px and below; tab-narrow, 13px at 360px and below), so more tabs show before the bar scrolls.", "section": "typography" },
       { "name": "The Tabular Rule", "body": "`font-variant-numeric: tabular-nums` is set on body, so every count, percentage and token figure aligns.", "section": "typography" },
       { "name": "The Paper Rule", "body": "A surface is a sheet on a 1px rule. If something needs to stand out, give it a signal mark, not a shadow.", "section": "elevation" }
     ],
