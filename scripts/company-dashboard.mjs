@@ -164,7 +164,7 @@ export function render(b, now = new Date()) {
   @font-face{font-family:"Public Sans";src:url(/fonts/public-sans.woff2) format("woff2");font-weight:100 900;font-display:swap}
   @font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
   :root{--book:#1E3A34;--book-tx:#C9D9D1;--ground:#F1F4F2;--sheet:#FFFFFF;--ink:#17201D;--gr:#44504B;--mu:#58635E;--line:#DAE2DE;--rule:#7C8983;
-    --red:#B4372A;--redbg:#FBECE9;--brass:#7F5910;--brass-mark:#B7841F;--brassbg:#F7EFDC;--pine:#2B6E48;--slate:#2F6F9F;--slate-soft:#C6D6E4}
+    --red:#B4372A;--redbg:#FBECE9;--brass:#7F5910;--brass-mark:#B7841F;--brassbg:#F7EFDC;--pine:#2B6E48;--slate:#2F6F9F}
   *{box-sizing:border-box} html{scroll-padding-top:76px}
   body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.55 "Public Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
   ::selection{background:#CFE3D8;color:var(--ink)}

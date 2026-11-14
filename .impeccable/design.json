@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-14T00:00:00Z",
+  "title": "Design System: Daybook company dashboard",
+  "extensions": {
+    "colorMeta": {
+      "minute-book-green": { "role": "primary", "displayName": "Minute-book Green", "canonical": "#1E3A34", "tonalRamp": ["#0E1D1A", "#1E3A34", "#28493F", "#3F6559", "#628B7E", "#93B3A8", "#C9D9D1", "#EDF3F0"] },
+      "brick-red": { "role": "secondary", "displayName": "Brick Red", "canonical": "#B4372A", "tonalRamp": ["#4A1711", "#7A251C", "#B4372A", "#CC5A4C", "#DE8579", "#EBB0A8", "#F5D6D1", "#FBECE9"] },
+      "brass-text": { "role": "secondary", "displayName": "Brass", "canonical": "#7F5910", "tonalRamp": ["#33240A", "#7F5910", "#9C6E16", "#B7841F", "#E0B54A", "#EBCF8A", "#F3E3BB", "#F7EFDC"] },
+      "pine": { "role": "secondary", "displayName": "Pine", "canonical": "#2B6E48", "tonalRamp": ["#10291B", "#1D4B31", "#2B6E48", "#408C61", "#6AAA85", "#9CC9AE", "#CFE3D8", "#ECF5EF"] },
+      "slate": { "role": "secondary", "displayName": "Slate", "canonical": "#2F6F9F", "tonalRamp": ["#122B3E", "#1F4B6C", "#2F6F9F", "#4C8BBA", "#7CA9CC", "#A9C6DE", "#C6D6E4", "#EAF1F7"] },
+      "green-ground": { "role": "neutral", "displayName": "Green Ground", "canonical": "#F1F4F2" },
+      "sheet-white": { "role": "neutral", "displayName": "Sheet White", "canonical": "#FFFFFF" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#17201D" },
+      "graphite": { "role": "neutral", "displayName": "Graphite", "canonical": "#44504B" },
+      "muted-moss": { "role": "neutral", "displayName": "Muted Moss", "canonical": "#58635E" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#DAE2DE" },
+      "rule-grey": { "role": "neutral", "displayName": "Rule Grey", "canonical": "#7C8983" },
+      "track": { "role": "neutral", "displayName": "Track", "canonical": "#E3E9E6" },
+      "minute-book-text": { "role": "neutral", "displayName": "Minute-book Text", "canonical": "#C9D9D1" },
+      "brick-wash": { "role": "secondary", "displayName": "Brick Wash", "canonical": "#FBECE9" },
+      "brass-mark": { "role": "secondary", "displayName": "Brass Mark", "canonical": "#B7841F" },
+      "brass-wash": { "role": "secondary", "displayName": "Brass Wash", "canonical": "#F7EFDC" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "The computed headline only." },
+      "title": { "displayName": "Title", "purpose": "Motion titles, section and report headings." },
+      "body": { "displayName": "Body", "purpose": "Problems, lede (max 72ch), report rows; tabular numerals." },
+      "label": { "displayName": "Label", "purpose": "Chips, Copy buttons, evidence summary, metadata, captions." },
+      "mono": { "displayName": "Mono", "purpose": "The /daybook-company commands only." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "release-line-draw", "value": "draw 1s .2s cubic-bezier(.16,1,.3,1) both (transform: scaleX(0) to none, origin left)", "purpose": "The pine release-line track draws once on load." },
+      { "name": "ease-out-expo", "value": "cubic-bezier(.16,1,.3,1)", "purpose": "The release-line draw and the evidence chevron rotation (.2s)." },
+      { "name": "copy-feedback", "value": "2000ms", "purpose": "Copy button shows Copied or Copy failed, then reverts." },
+      { "name": "reduced-motion", "value": "@media (prefers-reduced-motion: reduce) { * { animation: none !important } }", "purpose": "Removes the draw for users who ask for less motion." }
+    ],
+    "breakpoints": [
+      { "name": "single-column", "value": "1060px" },
+      { "name": "compact", "value": "720px" },
+      { "name": "phone", "value": "520px" },
+      { "name": "narrow", "value": "360px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Meeting Bar",
+      "kind": "nav",
+      "refersTo": "meeting-bar",
+      "description": "Sticky minute-book green bar with standard tabs; the agenda tab carries the waiting count.",
+      "html": "<header class=\"ds-bar\"><b>Daybook company</b><ul class=\"ds-tabs\"><li><a href=\"#\" aria-current=\"true\">Agenda<em>2</em></a></li><li><a href=\"#\">Reports</a></li><li><a href=\"#\">Minutes</a></li><li><a href=\"#\">Follow-ups</a></li></ul></header>",
+      "css": ".ds-bar{background:#1E3A34;color:#C9D9D1;display:flex;align-items:center;gap:36px;padding:0 32px;height:60px;font:15px/1.55 \"Public Sans\",system-ui,sans-serif}.ds-bar b{color:#fff;font-weight:700}.ds-tabs{display:flex;height:100%;gap:2px;margin:0;padding:0;list-style:none}.ds-tabs a{display:flex;align-items:center;height:100%;padding:0 14px;text-decoration:none;font-weight:500;color:#C9D9D1;border-bottom:3px solid transparent}.ds-tabs a:hover{color:#fff}.ds-tabs a:focus-visible{outline:2px solid #2F6F9F;outline-offset:2px;border-radius:4px}.ds-tabs a[aria-current]{color:#fff;border-bottom-color:#E0B54A}.ds-tabs em{font-style:normal;background:#B4372A;color:#fff;font-size:12.5px;font-weight:700;border-radius:9px;padding:0 7px;margin-left:8px;line-height:18px}"
+    },
+    {
+      "name": "Motion",
+      "kind": "custom",
+      "refersTo": "motion",
+      "description": "One numbered agenda item: mark, title, status chip, problem, evidence, ask, two command rows.",
+      "html": "<div class=\"ds-motion\"><span class=\"ds-no\"><i class=\"ds-mk ds-held\"></i>1</span><div><div class=\"ds-mt\"><h2>Fix entry export</h2><span class=\"ds-chip ds-chip-held\">Merged before your review</span></div><p>Export dropped the last entry of each month.</p><p class=\"ds-ask\">It was merged before your review. Check it before the next deploy.</p></div></div>",
+      "css": ".ds-motion{display:grid;grid-template-columns:40px minmax(0,1fr);gap:0 12px;padding:20px 24px;background:#fff;border:1px solid #DAE2DE;border-radius:10px;font:15px/1.55 \"Public Sans\",system-ui,sans-serif;color:#17201D}.ds-no{display:flex;gap:8px;font-weight:700;color:#58635E}.ds-mk{width:12px;height:12px;border-radius:50%;margin-top:5px;flex:none;background:#B7841F}.ds-mk.ds-held{border:3px solid #B4372A;background:#fff}.ds-mt{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.ds-mt h2{margin:0;font-size:15px;font-weight:700}.ds-motion p{margin:4px 0 0;color:#44504B}.ds-ask{color:#B4372A!important;font-weight:600;margin-top:14px!important}.ds-chip{font-size:12.5px;font-weight:600;border-radius:5px;padding:2px 8px}.ds-chip-held{color:#B4372A;background:#FBECE9}"
+    },
+    {
+      "name": "Held Chip",
+      "kind": "chip",
+      "refersTo": "chip-held",
+      "description": "Status of a held motion that reached main; paired with the ringed red mark.",
+      "html": "<span class=\"ds-chip-held\">Merged before your review</span>",
+      "css": ".ds-chip-held{font:600 12.5px \"Public Sans\",system-ui,sans-serif;border-radius:5px;padding:2px 8px;color:#B4372A;background:#FBECE9}"
+    },
+    {
+      "name": "Open Chip",
+      "kind": "chip",
+      "refersTo": "chip-open",
+      "description": "Status of an open motion; paired with the filled brass mark.",
+      "html": "<span class=\"ds-chip-open\">Waiting for you</span>",
+      "css": ".ds-chip-open{font:600 12.5px \"Public Sans\",system-ui,sans-serif;border-radius:5px;padding:2px 8px;color:#7F5910;background:#F7EFDC}"
+    },
+    {
+      "name": "Primary Command Row",
+      "kind": "button",
+      "refersTo": "copy-button-primary",
+      "description": "The first of a motion's two commands, with a green Copy button.",
+      "html": "<div class=\"ds-cmd ds-pri\"><code>/daybook-company review fix-export</code><button type=\"button\">Copy</button></div>",
+      "css": ".ds-cmd{display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid #DAE2DE;border-radius:8px;padding:6px 6px 6px 12px;max-width:560px;background:#fff}.ds-cmd code{font:12.5px \"JetBrains Mono\",ui-monospace,monospace;color:#44504B}.ds-cmd button{font:600 12.5px \"Public Sans\",system-ui,sans-serif;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;background:#F1F4F2;color:#17201D}.ds-cmd button:hover{filter:brightness(.95)}.ds-cmd button:focus-visible{outline:2px solid #2F6F9F;outline-offset:2px}.ds-pri button{background:#1E3A34;color:#fff}.ds-pri button:hover{background:#28493F;filter:none}"
+    },
+    {
+      "name": "Secondary Command Row",
+      "kind": "button",
+      "refersTo": "copy-button",
+      "description": "The second command, with a ground-tone Copy button.",
+      "html": "<div class=\"ds-cmd2\"><code>/daybook-company revert fix-export</code><button type=\"button\">Copy</button></div>",
+      "css": ".ds-cmd2{display:flex;align-items:center;gap:12px;justify-content:space-between;border:1px solid #DAE2DE;border-radius:8px;padding:6px 6px 6px 12px;max-width:560px;background:#fff}.ds-cmd2 code{font:12.5px \"JetBrains Mono\",ui-monospace,monospace;color:#44504B}.ds-cmd2 button{font:600 12.5px \"Public Sans\",system-ui,sans-serif;border:0;border-radius:6px;padding:6px 12px;cursor:pointer;background:#F1F4F2;color:#17201D}.ds-cmd2 button:hover{filter:brightness(.95)}.ds-cmd2 button:focus-visible{outline:2px solid #2F6F9F;outline-offset:2px}"
+    },
+    {
+      "name": "Release Line",
+      "kind": "custom",
+      "refersTo": "report-card",
+      "description": "Fixed, Merged, GitHub, Deployed; the pine track draws once, the untracked leg is dashed.",
+      "html": "<section class=\"ds-rep\"><h2>Release line</h2><ol class=\"ds-line\"><li class=\"ds-stn\"><i></i><b>6</b><span>Fixed</span></li><li class=\"ds-stn\"><i></i><b>5</b><span>Merged</span></li><li class=\"ds-stn\"><i></i><b>4</b><span>GitHub</span></li><li class=\"ds-stn ds-off\"><i></i><b>?</b><span>Deployed</span></li></ol></section>",
+      "css": ".ds-rep{background:#fff;border:1px solid #DAE2DE;border-radius:10px;padding:16px 18px;width:400px;font:15px/1.55 \"Public Sans\",system-ui,sans-serif}.ds-rep h2{font-size:15px;font-weight:700;margin:0 0 10px}.ds-line{list-style:none;margin:8px 0 4px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);position:relative}.ds-line:before{content:\"\";position:absolute;left:12.5%;right:37.5%;top:9px;height:3px;background:#2B6E48;transform-origin:left;animation:ds-draw 1s .2s cubic-bezier(.16,1,.3,1) both}.ds-line:after{content:\"\";position:absolute;left:62.5%;right:12.5%;top:9px;border-top:3px dashed #7C8983}@keyframes ds-draw{from{transform:scaleX(0)}}@media (prefers-reduced-motion:reduce){.ds-line:before{animation:none}}.ds-stn{text-align:center;position:relative;z-index:1;font-size:12.5px;color:#44504B}.ds-stn i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid #2B6E48;margin:0 auto 6px}.ds-stn b{display:block;font-size:15px;color:#17201D}.ds-off i{border-style:dashed;border-color:#7C8983}.ds-off b{color:#58635E}"
+    },
+    {
+      "name": "Evidence Disclosure",
+      "kind": "custom",
+      "refersTo": "evidence-disclosure",
+      "description": "Ground-tone details block; evidence only when opened.",
+      "html": "<details class=\"ds-ev\"><summary>Evidence</summary><p>On main, not pushed. Held: do not merge without owner review.</p></details>",
+      "css": ".ds-ev{border-radius:8px;background:#F1F4F2;font-family:\"Public Sans\",system-ui,sans-serif;max-width:480px}.ds-ev summary{cursor:pointer;padding:8px 12px;font-size:12.5px;font-weight:600;color:#44504B;list-style:none;display:flex;align-items:center;gap:8px}.ds-ev summary::-webkit-details-marker{display:none}.ds-ev summary:before{content:\"\";width:6px;height:6px;border-right:2px solid #44504B;border-bottom:2px solid #44504B;transform:rotate(-45deg);transition:transform .2s cubic-bezier(.16,1,.3,1)}.ds-ev[open] summary:before{transform:rotate(45deg)}.ds-ev summary:focus-visible{outline:2px solid #2F6F9F;outline-offset:2px;border-radius:4px}.ds-ev p{margin:0;padding:0 12px 10px;font-size:12.5px;color:#44504B}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Board Pack",
+    "overview": "The owner is the board, and each visit is a short board meeting. A minute-book green meeting bar sits over a pale green-tinted ground. White sheets on 1px rules carry the agenda of numbered motions, the standing reports, the minutes and the follow-ups. The page reads like a well-kept board pack: calm and neutral, with a few small, purposeful colours that each carry one meaning.\n\nDensity is moderate and rank comes from weight, not from many sizes. The page is flat: depth is a white sheet against a tinted ground, never a shadow. The one motion is the release line drawing itself once on load.",
+    "keyCharacteristics": [
+      "Green meeting bar with standard tabs; the agenda tab carries the waiting count.",
+      "White sheets (10px corners, 1px hairline) on a green-tinted ground; no shadows.",
+      "Public Sans in three sizes (28 / 15 / 12.5px), ranked by weight; JetBrains Mono only for commands.",
+      "Every state is shape plus colour: ringed red circle, filled brass circle, struck pine bar.",
+      "Tabular numerals everywhere."
+    ],
+    "rules": [
+      { "name": "The One Meaning Rule", "body": "Each signal hue means one thing: red held/urgent, brass open, pine resolved, slate spend. A hue never decorates.", "section": "colors" },
+      { "name": "The Small Amounts Rule", "body": "Outside the meeting bar, signal colour appears only as dots, chips, thin bars and meter fills. No section is ever washed in one hue.", "section": "colors" },
+      { "name": "The Three Sizes Rule", "body": "28, 15 and 12.5px are the whole scale. A new element ranks by weight or colour, never by a new size. The one exception is the tab labels on phones (14px at 520px and below, 13px at 360px and below), so the four tabs fit the bar.", "section": "typography" },
+      { "name": "The Tabular Rule", "body": "`font-variant-numeric: tabular-nums` is set on body, so every count, percentage and token figure aligns.", "section": "typography" },
+      { "name": "The Paper Rule", "body": "A surface is a sheet on a 1px rule. If something needs to stand out, give it a signal mark, not a shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do pair every state with a shape and a word as well as a colour: ringed red, filled brass, struck pine, plus chip text.",
+      "Do keep the scale at 28 / 15 / 12.5px and rank by weight 400 / 600 / 700.",
+      "Do put content on white sheets (10px, 1px hairline) over the green ground.",
+      "Do keep motion to the single release-line draw, and honour `prefers-reduced-motion: reduce` by removing animation.",
+      "Do use the slate 2px focus ring with a 2px offset on every focusable element.",
+      "Do keep JetBrains Mono for commands only."
+    ],
+    "donts": [
+      "Don't add shadows; depth is tonal.",
+      "Don't use a signal hue for decoration or to wash a section.",
+      "Don't introduce a fourth type size for a new element.",
+      "Don't add a sidebar of navigation or a row of identical KPI cards; the agenda owns the first viewport."
+    ]
+  }
+}
