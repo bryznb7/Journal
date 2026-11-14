@@ -159,8 +159,10 @@ export function render(b, now = new Date()) {
   const KIND = { done: 'var(--pine)', review: 'var(--slate)', decide: 'var(--red)' };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Daybook company</title>
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preload" href="/fonts/public-sans.woff2" as="font" type="font/woff2" crossorigin>
   <style>
+  @font-face{font-family:"Public Sans";src:url(/fonts/public-sans.woff2) format("woff2");font-weight:100 900;font-display:swap}
+  @font-face{font-family:"JetBrains Mono";src:url(/fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
   :root{--book:#1E3A34;--book-tx:#C9D9D1;--ground:#F1F4F2;--sheet:#FFFFFF;--ink:#17201D;--gr:#44504B;--mu:#58635E;--line:#DAE2DE;--rule:#7C8983;
     --red:#B4372A;--redbg:#FBECE9;--brass:#7F5910;--brass-mark:#B7841F;--brassbg:#F7EFDC;--pine:#2B6E48;--slate:#2F6F9F;--slate-soft:#C6D6E4}
   *{box-sizing:border-box} html{scroll-padding-top:76px}
@@ -334,8 +336,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`no board.md in ${dir}`);
     process.exit(2);
   }
+  // self-hosted (SIL OFL, licences beside them) so the page renders the same offline; a fixed map, so no path reaches the disk
+  const fonts = new Map(['public-sans', 'jetbrains-mono'].map((f) => [`/fonts/${f}.woff2`, readFileSync(join(import.meta.dirname, 'fonts', `${f}.woff2`))]));
   createServer((req, res) => {
-    if (new URL(req.url, 'http://localhost').pathname !== '/') { res.writeHead(404).end(); return; }
+    const path = new URL(req.url, 'http://localhost').pathname;
+    if (fonts.has(path)) { res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'max-age=86400' }).end(fonts.get(path)); return; }
+    if (path !== '/') { res.writeHead(404).end(); return; }
     try {
       const read = (f) => readFileSync(join(dir, f), 'utf8');
       const nb = readNotebook({ board: read('board.md'), scorecard: read('scorecard.md'), decisions: read('decisions.md') });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { briefing, parseMergeSubjects, parseTables, readNotebook, render } from '../scripts/company-dashboard.mjs';
@@ -137,6 +138,17 @@ test('render escapes notebook text and handles an empty notebook', () => {
   assert.ok(empty.includes('No motions for the board.'));
   assert.ok(empty.includes('Everything else ran without you:'), 'an empty notebook raises no health issue');
   assert.ok(empty.includes('None yet'));
+});
+
+test('render loads only self-hosted fonts, and each one ships with its file and licence', () => {
+  const html = render(briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() }));
+  assert.ok(!/googleapis|gstatic/.test(html), 'no outside font requests');
+  const used = [...new Set(html.match(/\/fonts\/[\w-]+\.woff2/g))];
+  assert.deepEqual(used.sort(), ['/fonts/jetbrains-mono.woff2', '/fonts/public-sans.woff2']);
+  for (const f of used) {
+    assert.ok(existsSync(join(root, 'scripts', f)), `${f} is committed`);
+    assert.ok(existsSync(join(root, 'scripts', 'fonts', `OFL-${f.slice(7, -6)}.txt`)), `${f} has its licence`);
+  }
 });
 
 test('company-dashboard CLI refuses a dir without board.md', () => {
