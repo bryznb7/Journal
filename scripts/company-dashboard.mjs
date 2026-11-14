@@ -46,9 +46,12 @@ export function readNotebook({ board, scorecard, decisions }) {
   const cycles = rowsWith(scorecard, 'First-pass green').map((r) => {
     const t = (r.Tokens ?? '').match(/([\d.]+)m weighted of ([\d.]+)m/) ?? [];
     const g = (r['First-pass green'] ?? '').match(/(\d+) of (\d+)/) ?? [];
-    return { cycle: r.Cycle, tasks: parseInt(r.Tasks, 10) || 0, spent: +t[1] || 0, cap: +t[2] || 0, green: +g[1] || 0, of: +g[2] || 0 };
+    return {
+      cycle: r.Cycle, tasks: parseInt(r.Tasks, 10) || 0, spent: +t[1] || 0, cap: +t[2] || 0, green: +g[1] || 0, of: +g[2] || 0,
+      reverted: parseInt(r.Reverted, 10) || 0, overruled: parseInt(r.Overruled, 10) || 0,
+    };
   });
-  return { tasks, cycles };
+  return { tasks, cycles, log };
 }
 
 // Branch names from merge-commit subjects. Fix branches are deleted after merging, so history is the record, not refs.
@@ -68,8 +71,16 @@ const title = (s) => { const t = s.replace(/-/g, ' '); return t.charAt(0).toUppe
 const problem = (t) => (t.why.match(/\):\s*(.+?)(?:\.?\s*maxAgents.*)?$/)?.[1] ?? t.note).replace(/\.$/, '');
 const HOLD = /do not merge|without owner review/i;
 
+// The latest cycle that ran fixes against the one before it: first-pass rate and tokens per task.
+function trend(cycles) {
+  const graded = cycles.filter((c) => c.of && c.tasks);
+  if (graded.length < 2) return null;
+  const pick = (c) => ({ name: c.cycle, quality: Math.round((100 * c.green) / c.of), perTask: c.spent / c.tasks });
+  return { last: pick(graded.at(-1)), prev: pick(graded.at(-2)) };
+}
+
 // Everything the page shows, computed from the notebook and the sets of branches merged into main and origin/main.
-export function briefing({ tasks, cycles }, { onMain, onGitHub }) {
+export function briefing({ tasks, cycles, log = [] }, { onMain, onGitHub }) {
   const fixes = tasks.filter((t) => t.branch.startsWith('fix/'));
   const finished = fixes.filter((t) => t.kind === 'done' || t.kind === 'review');
   const decisions = tasks.filter((t) => t.kind === 'decide').map((t) => {
@@ -96,6 +107,14 @@ export function briefing({ tasks, cycles }, { onMain, onGitHub }) {
     merged: fixes.filter((t) => onMain.has(t.branch)).length, onGitHub: fixes.filter((t) => onGitHub.has(t.branch)).length,
     quality: of ? Math.round((100 * green) / of) : null, spent, budget: cycles.reduce((s, c) => s + c.cap, 0),
     perFix: finished.length ? spent / finished.length : null, cycles: cycles.length,
+    // closed without the owner: finished tasks over all settled ones (running work is not settled yet)
+    autonomy: { closed: tasks.filter((t) => t.kind === 'done' || t.kind === 'review').length, of: tasks.filter((t) => t.kind !== 'running').length },
+    trust: { reverted: cycles.reduce((s, c) => s + c.reverted, 0), overruled: cycles.reduce((s, c) => s + c.overruled, 0) },
+    trend: trend(cycles),
+    approvals: log.filter((d) => /^Board/.test(d.Department)).slice(-5).reverse().map((d) => ({
+      date: d.Date, what: d.Task,
+      said: d.Department.match(/owner instruction "([^"]+)"/)?.[1] ?? d.Why.match(/Owner: "([^"]+)"/)?.[1] ?? '',
+    })),
     byCycle: cycles.map((c) => ({ name: c.cycle.replace(/^\d{4}-\d{2}-\d{2}\s*/, '') || c.cycle.slice(5), spent: c.spent, cap: c.cap })),
   };
 }
@@ -117,6 +136,14 @@ export function render(b, now = new Date()) {
       <b>${c.spent.toFixed(1)}m</b><span title="${esc(c.name)}">${esc(c.name)}</span></div>`).join('')}</div>` : '<p class="empty">No cycles recorded yet.</p>';
   const step = (label, v, note) => `<li><div class="sh"><span>${label}</span><b>${v}</b></div><div class="meter"><i style="--w:${b.fixes ? (100 * v) / b.fixes : 0}%"></i></div><small>${note}</small></li>`;
   const KIND = { done: '#2F8A5B', review: '#C98A1B', decide: '#C2412D' };
+  const day = (d) => { const x = new Date(`${d}T00:00:00`); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  // compares the shown (rounded) values, so "Up from 1.2m" never sits next to an unchanged-looking 1.2m
+  const delta = (now, before, fmt, higherIsBetter) => {
+    if (fmt(now) === fmt(before)) return '<em>Same as the cycle before</em>';
+    const good = higherIsBetter ? now > before : now < before;
+    return `<em class="${good ? 'up' : 'down'}">${now > before ? 'Up' : 'Down'} from ${fmt(before)} the cycle before</em>`;
+  };
+  const t = b.trend, pct = (v) => `${v}%`, mtok = (v) => `${v.toFixed(1)}m`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Daybook company</title>
   <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -137,7 +164,7 @@ export function render(b, now = new Date()) {
   .top p{margin:6px 0 0;color:var(--gr);max-width:68ch}
   .pill{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-weight:500;font-size:13px;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px}
   .pill i{width:8px;height:8px;border-radius:50%}
-  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(196px,100%),1fr));gap:16px;margin-bottom:16px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px}
   .kpi{padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px}
   .kpi span{color:var(--gr);font-weight:500;grid-column:1} .kpi b{font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.1;grid-column:1}
@@ -179,12 +206,17 @@ export function render(b, now = new Date()) {
   table{width:100%;border-collapse:collapse} th{text-align:left;font-size:12px;font-weight:600;color:var(--mu);padding:10px 20px;border-bottom:1px solid var(--line);background:#FAFAFB}
   td{padding:13px 20px;border-bottom:1px solid var(--line);vertical-align:top} tr:last-child td{border-bottom:0}
   td b{font-weight:600} td.m{color:var(--gr)} .sev{font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;color:var(--amber);background:var(--ambg)} .sev.high{color:var(--red);background:var(--redbg)} .sev.low{color:var(--gr);background:var(--page)}
+  .tr{padding:14px 20px;border-bottom:1px solid var(--line)} .tr:last-child{border-bottom:0}
+  .tr div{display:flex;justify-content:space-between;align-items:baseline;gap:12px} .tr span{color:var(--gr)} .tr b{font-size:20px;font-weight:600}
+  .tr small,.tr em{display:block;font-style:normal;font-size:12.5px;color:var(--mu);margin-top:2px} .tr em.up{color:var(--green)} .tr em.down{color:var(--amber)}
+  .audit{list-style:none;margin:0;padding:6px 20px 12px} .audit li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)} .audit li:last-child{border-bottom:0}
+  .audit time{color:var(--mu);font-size:13px;padding-top:1px} .audit b{font-weight:600} .audit p{margin:2px 0 0;color:var(--gr);font-size:13px}
   section[id]{scroll-margin-top:20px}
   :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-  @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:1100px){.grid{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}nav{min-width:0;position:sticky;z-index:5;height:auto;flex-direction:row;align-items:center;gap:4px;padding:10px 16px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}
     .brand{padding:0 10px 0 0;white-space:nowrap}nav a{white-space:nowrap}nav .foot{display:none}main{padding:20px 16px 48px}.top{flex-direction:column;gap:12px}.hide{display:none}}
-  @media (max-width:520px){.kpis{grid-template-columns:minmax(0,1fr)}.brand span{display:none}}
+  @media (max-width:520px){.brand span{display:none}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important}}
   </style></head><body><div class="app">
   <nav aria-label="Sections">
@@ -193,6 +225,7 @@ export function render(b, now = new Date()) {
     <a href="#decisions">Decisions${n ? `<em>${n}</em>` : ''}</a>
     <a href="#delivery">Delivery</a>
     <a href="#spend">Spend</a>
+    <a href="#trust">Trust</a>
     <a href="#follow-ups">Follow-ups</a>
     <div class="foot">Read from the CEO notebook and git at ${esc(now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</div>
   </nav>
@@ -201,9 +234,10 @@ export function render(b, now = new Date()) {
     <span class="pill"><i style="background:${n ? 'var(--red)' : 'var(--green)'}"></i>${esc(now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</span></div>
   <div class="kpis">
     <div class="card kpi${n ? ' alert' : ''}"><span>Waiting for you</span><b>${n}</b><small class="sub">${urgent ? `${urgent} urgent, already merged` : n ? 'Nothing urgent' : 'All clear'}</small></div>
+    <div class="card kpi"><span>Autonomy</span><b>${b.autonomy.of ? Math.round((100 * b.autonomy.closed) / b.autonomy.of) : 0}%</b><div class="viz">${ring(b.autonomy.of ? b.autonomy.closed / b.autonomy.of : 0, '#5B6475')}</div><small class="sub">${b.autonomy.closed} of ${plural(b.autonomy.of, 'task', 'tasks')} closed without you</small></div>
     <div class="card kpi"><span>Delivered</span><b>${b.finished}<small> of ${b.fixes}</small></b><div class="viz">${ring(pctDone, 'var(--green)')}</div><small class="sub">Fixes finished and tested</small></div>
     <div class="card kpi"><span>Quality</span><b>${b.quality == null ? 'None yet' : `${b.quality}%`}</b><div class="viz">${ring((b.quality ?? 0) / 100, 'var(--brand)')}</div><small class="sub">Passed every check first time</small></div>
-    <div class="card kpi"><span>Spend</span><b>${b.spent.toFixed(1)}m<small> of ${b.budget}m</small></b><div class="viz">${ring(pctSpend, '#C98A1B')}</div><small class="sub">${b.perFix == null ? 'Tokens used' : `About ${b.perFix.toFixed(1)}m tokens per fix`}</small></div>
+    <div class="card kpi"><span>Spend</span><b>${b.spent.toFixed(1)}m</b><div class="viz">${ring(pctSpend, '#C98A1B')}</div><small class="sub">Of ${b.budget}m budgeted${b.perFix == null ? '' : `, about ${b.perFix.toFixed(1)}m per fix`}</small></div>
   </div>
   <div class="grid">
     <section class="card" id="decisions"><div class="hd"><h2>Decisions for you</h2><span>${n ? 'Most urgent first' : ''}</span></div>
@@ -223,6 +257,19 @@ export function render(b, now = new Date()) {
       ${b.depts.map((d) => `<div class="dept"><div class="sh">${esc(d.name)}<span>${plural(d.total, 'assignment', 'assignments')}</span></div>
         <div class="stack">${[['done', d.clean], ['review', d.follow], ['decide', d.wait]].filter(([, v]) => v).map(([k, v]) => `<i style="--w:${(100 * v) / d.total}%;background:${KIND[k]}"></i>`).join('')}</div>
         <small>${d.clean} closed clean${d.follow ? `, ${d.follow} with follow-ups` : ''}${d.wait ? `, ${d.wait} waiting on you` : ''}</small></div>`).join('') || '<p class="empty">No assignments yet.</p>'}
+    </section>
+  </div>
+  <div class="grid">
+    <section class="card" id="approvals"><div class="hd"><h2>Your recent approvals</h2><span>From the decision log</span></div>
+      ${b.approvals.length ? `<ol class="audit">${b.approvals.map((a) => `<li><time datetime="${esc(a.date)}">${esc(day(a.date))}</time><div><b>${esc(title(a.what))}</b>${a.said ? `<p>You said “${esc(a.said)}”</p>` : ''}</div></li>`).join('')}</ol>`
+        : '<p class="empty">No board actions recorded yet.</p>'}
+    </section>
+    <section class="card" id="trust"><div class="hd"><h2>Trust and trend</h2></div>
+      <div class="tr"><div><span>Changes you reverted</span><b>${b.trust.reverted}</b></div><small>Across ${plural(b.cycles, 'cycle', 'cycles')}</small></div>
+      <div class="tr"><div><span>CEO decisions you overruled</span><b>${b.trust.overruled}</b></div><small>${b.trust.reverted + b.trust.overruled ? 'Worth a look before giving the company more autonomy' : 'None so far'}</small></div>
+      ${t ? `<div class="tr"><div><span>First pass, latest cycle</span><b>${pct(t.last.quality)}</b></div>${delta(t.last.quality, t.prev.quality, pct, true)}</div>
+      <div class="tr"><div><span>Tokens per task, latest cycle</span><b>${mtok(t.last.perTask)}</b></div>${delta(t.last.perTask, t.prev.perTask, mtok, false)}</div>`
+        : '<p class="empty">A trend appears after two cycles of fixes.</p>'}
     </section>
   </div>
   <section class="card" id="follow-ups"><div class="hd"><h2>Follow-ups</h2><span>${b.followUps.length} open, none blocking</span></div>

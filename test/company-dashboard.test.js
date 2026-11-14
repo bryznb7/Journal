@@ -22,7 +22,7 @@ Written only by the daybook-company CEO.
 const scorecard = `| Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |
 |---|---|---|---|---|---|---|
 | c1 | 1 (bug hunt) | n/a | 0 | | | 2.00m weighted of 10m (default) |
-| c2 | 4 (bugfix) | 3 of 4 | 1 | | | 6.00m weighted of 12m (owner) |
+| c2 | 4 (bugfix) | 3 of 4 | 1 | 1 | | 6.00m weighted of 12m (owner) |
 
 | Workflow | Runs | Agents (median) | Weighted per agent |
 |---|---|---|---|
@@ -31,6 +31,8 @@ const scorecard = `| Cycle | Tasks | First-pass green | Blocked | Reverted | Ove
 const decisions = `| Date | Task | Department | Why | Serial/parallel |
 |---|---|---|---|---|
 | 2026-01-02 | held-fix | Engineering (daybook-bugfix) | Owner: "fix all" (bug hunt wf_x, item 2/4): Rolling back erases sign-in data. maxAgents 25 | serial |
+| 2026-01-04 | push main | Board (owner instruction "Push main", executed by CEO) | pushed. Not deployed | serial |
+| 2026-01-05 | merge fixes | Board (owner instruction, executed by CEO) | Owner: "merge the fixes". Merged 3 | serial |
 `;
 
 test('parseTables keeps a stray row above the header out of the real table', () => {
@@ -73,6 +75,32 @@ test('briefing flags a held fix that reached main and counts the release pipelin
   assert.deepEqual(b.followUps.map((f) => f.title), ['Noted fix']);
 });
 
+test('briefing reports autonomy, trust and the owner approvals, newest first', () => {
+  const b = briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() });
+  assert.deepEqual(b.autonomy, { closed: 3, of: 5 }, 'running work is not settled, so it is left out');
+  assert.deepEqual(b.trust, { reverted: 1, overruled: 0 });
+  assert.equal(b.trend, null, 'one graded cycle is not a trend');
+  assert.deepEqual(b.approvals, [
+    { date: '2026-01-05', what: 'merge fixes', said: 'merge the fixes' },
+    { date: '2026-01-04', what: 'push main', said: 'Push main' },
+  ]);
+});
+
+test('briefing compares the latest graded cycle with the one before', () => {
+  const card = `| Cycle | Tasks | First-pass green | Blocked | Reverted | Overruled | Tokens |
+|---|---|---|---|---|---|---|
+| a | 2 (bugfix) | 1 of 2 | 0 | | | 4.00m weighted of 10m (default) |
+| hunt | 1 (bug hunt) | n/a | 0 | | | 3.00m weighted of 10m (default) |
+| b | 4 (bugfix) | 4 of 4 | 0 | | 2 | 4.00m weighted of 10m (default) |
+`;
+  const b = briefing(readNotebook({ board: '', scorecard: card, decisions: '' }), { onMain: new Set(), onGitHub: new Set() });
+  assert.deepEqual(b.trend, { last: { name: 'b', quality: 100, perTask: 1 }, prev: { name: 'a', quality: 50, perTask: 2 } });
+  assert.equal(b.trust.overruled, 2);
+  const html = render(b);
+  assert.ok(html.includes('Up from 50% the cycle before'));
+  assert.ok(html.includes('Down from 2.0m the cycle before'));
+});
+
 test('briefing asks for a review, not a check, while the held fix is unmerged', () => {
   const b = briefing(readNotebook({ board, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() });
   assert.equal(b.decisions.find((d) => d.title === 'Held fix').ask, 'Review it before it is merged.');
@@ -83,6 +111,8 @@ test('render escapes notebook text and handles an empty notebook', () => {
   const html = render(briefing(readNotebook({ board: marked, scorecard, decisions }), { onMain: new Set(), onGitHub: new Set() }));
   assert.ok(html.includes('Two decisions need you.'));
   assert.ok(html.includes('1 task is in progress right now.'));
+  assert.ok(html.includes('You said “Push main”'));
+  assert.ok(html.includes('3 of 5 tasks closed without you'));
   assert.ok(html.includes('&lt;img src=x&gt; fix') && !html.includes('<img src=x>'), 'decision titles are escaped');
   assert.ok(html.includes('Eng&lt;b&gt;x&lt;/b&gt;') && !html.includes('Eng<b>x</b>'), 'department names are escaped');
   const empty = render(briefing(readNotebook({ board: '', scorecard: '', decisions: '' }), { onMain: new Set(), onGitHub: new Set() }));
