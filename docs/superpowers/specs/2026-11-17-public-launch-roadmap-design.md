@@ -79,6 +79,19 @@ Scope:
 8. **Age gate:** the 13+ sign-up checkbox (see Minimum age).
 9. **A pre-launch security sweep:** run `daybook-security` over the whole repo and `daybook-bug-hunt`, fix confirmed findings.
 
+10. **Per-user storage limits.** A verified bot account must not be able to fill the server disk; cap what one account can store (check today's per-field and request limits first) and keep the disk alert.
+11. **Content-Security-Policy header** in `deploy/Caddyfile` alongside the existing `X-Frame-Options` and `Referrer-Policy`, tested against the app (service worker, push, inline theme bootstrap).
+12. **Logs without private data.** API, web and proxy logs never contain entry text and no more email addresses than needed; log retention stated (Docker json-file rotation already caps size).
+13. **Release runbook.** Repeatable deploy of a new version after launch: build tagged images, run migrations, switch, roll back by tag; plus a check that the offline service worker cannot keep an old app version talking to a changed API.
+14. **Load test** on the real server before the first public post, at roughly 50 sign-ups per minute plus normal reading and writing, with the bot check in a test mode.
+15. **First-run experience for strangers:** landing page that explains Daybook, a guided first entry, helpful empty states, a check on iPhone Safari and Android Chrome, and a basic accessibility pass.
+16. **Private usage numbers:** a daily count from the database (sign-ups, verified accounts, people who wrote that day), no trackers; plus a feedback link to the contact address.
+17. **Help page:** "didn't get the email", "forgot password", "how to export", "how to delete my account".
+
+Owner tasks in stage 1:
+- **Account security:** two-factor login and stored recovery codes on the domain registrar, VPS host, email provider, GitHub and Cloudflare (and the store accounts when created); a password manager for all of them.
+- **Breach plan:** one page, kept with the README runbook, covering how to contain a leak, who to tell, and the EU 72-hour notification rule.
+
 Done when: a stranger on a phone can sign up from a social-media link, get the verification email in their inbox, write an entry, export and delete their account; monitors are green; a backup restore drill passed.
 
 ### Stage 2 - Google Play
@@ -86,6 +99,8 @@ Done when: a stranger on a phone can sign up from a social-media link, get the v
 Package the existing installable web app (manifest at `apps/web/app/manifest.ts`, service worker `apps/web/public/sw.js`) as a Trusted Web Activity (Bubblewrap / PWABuilder). Web push reminders already work on Android Chrome, so no native code is expected.
 
 Scope: Digital Asset Links file served by the web app, store listing assets (icons exist; screenshots and feature graphic needed), Play data-safety form, content rating, privacy policy URL, the in-app account deletion (exists) plus the web deletion URL Play requires.
+
+Note: a new **personal** Play account must run a closed test (about 12 testers for 14 days in a row) before production access; an **organization** account does not. If the owner stays personal, recruit testers from followers during stage 1 so the 14 days overlap the web launch.
 
 Done when: the app is live on Play in all countries and works like the web app, reminders included.
 
@@ -96,6 +111,8 @@ A thin web wrapper fails Apple's review (guideline 4.2), and iOS web push only w
 Scope: Capacitor iOS project; an APNs push path alongside web push in `apps/api/internal/push` (a device can be either kind); App Store privacy labels; cloud Mac builds (e.g. Codemagic or Ionic Appflow); TestFlight beta before review. Sign in with Apple is not required because Daybook offers no third-party sign-in.
 
 Done when: the app passes review and is live worldwide.
+
+Decided in stage 3's own spec: how the iOS app gets updates. If the shell loads the live site, web deploys reach it at once (but Apple must still see enough native value); if the web app is bundled, every update goes through Apple review.
 
 Decided later in stage 3's own spec: whether the Android app also moves from TWA to the same Capacitor shell, for one codebase and native push on both.
 
