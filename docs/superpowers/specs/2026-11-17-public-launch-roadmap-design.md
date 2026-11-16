@@ -47,6 +47,10 @@ Daybook goes from "runs on the owner's PC" to a free app anyone in the world can
 
 ## The stages
 
+### Before stage 0 - Product name (open, owner decides)
+
+An established journal app named "Daybook" (Daybook Labs Inc., daybook.app) already sells on both Google Play and the App Store, with tens of thousands of reviews. Launching under the same name risks store rejection or removal and a trademark complaint, and it makes Daybook hard to find. The public name is chosen, and checked against both stores, trademark registers and domain availability, before stage 0 buys the domain. A rename touches `PRODUCT_NAME` (`apps/web/lib/brand`), the manifest, icons and the legal pages; internal names (repo, Compose project, `daybook-*` workflows) can stay.
+
 ### Stage 0 - Private server launch (mostly owner work)
 
 Already designed in `2026-11-06-private-production-launch-design.md`; its code (T1-T4: `deploy/compose.prod.yaml`, `DAYBOOK_SIGNUP_ALLOWLIST`, `scripts/backup-postgres.sh`, README runbook) is built. Remaining are the owner tasks O1-O7: VPS, domain and DNS, SMTP, hardening, restic and monitors, drills, data migration.
@@ -86,7 +90,9 @@ Scope:
 14. **Load test** on the real server before the first public post, at roughly 50 sign-ups per minute plus normal reading and writing, with the bot check in a test mode.
 15. **First-run experience for strangers:** landing page that explains Daybook, a guided first entry, helpful empty states, a check on iPhone Safari and Android Chrome, and a basic accessibility pass.
 16. **Private usage numbers:** a daily count from the database (sign-ups, verified accounts, people who wrote that day), no trackers; plus a feedback link to the contact address.
-17. **Help page:** "didn't get the email", "forgot password", "how to export", "how to delete my account".
+17. **Security patching routine** in the release runbook: a monthly pass that updates Go modules, npm packages and pinned Docker images (Postgres, Caddy, migrate), runs `govulncheck` and `npm audit`, then releases through the normal runbook; urgent advisories handled the same week.
+18. **Inactive account policy** stated in the privacy page (Claude's call: accounts are kept until the user deletes them; never-verified accounts are removed after the cleanup period).
+19. **Help page:** "didn't get the email", "forgot password", "how to export", "how to delete my account".
 
 Owner tasks in stage 1:
 - **Account security:** two-factor login and stored recovery codes on the domain registrar, VPS host, email provider, GitHub and Cloudflare (and the store accounts when created); a password manager for all of them.
