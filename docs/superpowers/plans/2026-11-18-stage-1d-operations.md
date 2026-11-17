@@ -350,6 +350,8 @@ Record results here.
 
 ## Open questions (defaults are what this plan builds)
 
+Owner answer (2026-11-18): build with these defaults ("build that"), cycle cap 20m. Every default below and in the spec is the decision.
+
 - Verify answers 200, not 204 (Behavior 7, AC-16 "204 verify"): the load test and its fake follow the code (200 with the account JSON and cookie).
 - Spec AC-24 says the rulebook's "Privacy row", but the rulebook has a `## Privacy` bullet section, not a table row: Task 8 edits and tests that section's vetted-query bullet.
 - The privacy bullet goes last in the "Who else sees it" list, the only list the server logs fit; no new heading.

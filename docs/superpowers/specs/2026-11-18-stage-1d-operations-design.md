@@ -298,6 +298,8 @@ Layers: `go` = `bash scripts/test-api.sh`; `web-unit` = `apps/web` `npm test`; `
 
 ## Open questions
 
+Owner answer (2026-11-18): build with these defaults ("build that"), cycle cap 20m. Every default below is the decision.
+
 - Monitoring vendors? Default: Healthchecks.io (3 checks: "backup", "ops-alert", "monthly-patch") and UptimeRobot (3 monitors), both free and non-commercial use; running cost $0.
 - Alert channel? Default: email plus a free phone push, so a night-time outage wakes the owner. UptimeRobot's free mobile app pushes its three monitors; Healthchecks.io sends the "ops-alert", "backup" and "monthly-patch" checks to the owner's phone through its free ntfy or Telegram integration. Still $0. Task 11 and the README Alerts bullet include both channels.
 - Advisory trigger between monthly passes? Default: GitHub Dependabot security alerts by email and phone (Go modules and npm), plus Dependabot version-update pull requests for the Docker images (see "Dependabot and Docker images"); a high or critical advisory means an out-of-cycle release that week.
