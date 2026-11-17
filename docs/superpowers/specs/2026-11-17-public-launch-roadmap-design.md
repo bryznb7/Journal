@@ -47,9 +47,15 @@ Daybook goes from "runs on the owner's PC" to a free app anyone in the world can
 
 ## The stages
 
-### Before stage 0 - Product name (open, owner decides)
+### Before stage 0 - Product name: Dearo (decided by the owner)
 
-An established journal app named "Daybook" (Daybook Labs Inc., daybook.app) already sells on both Google Play and the App Store, with tens of thousands of reviews. Launching under the same name risks store rejection or removal and a trademark complaint, and it makes Daybook hard to find. The public name is chosen, and checked against both stores, trademark registers and domain availability, before stage 0 buys the domain. A rename touches `PRODUCT_NAME` (`apps/web/lib/brand`), the manifest, icons and the legal pages; internal names (repo, Compose project, `daybook-*` workflows) can stay.
+An established journal app named "Daybook" (Daybook Labs Inc., daybook.app) already sells on both Google Play and the App Store, with tens of thousands of reviews. Launching under the same name risks store rejection or removal and a trademark complaint, and it makes Daybook hard to find. The public name is **Dearo**.
+
+- **Why Dearo:** it echoes "Dear diary", is short (5 letters, said "DEER-oh"), is spelled as it sounds so people who hear it in a social post can type it, and returned no app on either store when checked (2026-11-17), so a store search for it shows only this app.
+- **Domains:** `dearo.app` is the main address. `dearo.com` is taken, so `dearojournal.com` (or `getdearo.com`) redirects to it. All three were free on 2026-11-17.
+- **Store title:** "Dearo: Private Journal" (22 characters, under both stores' 30-character limit). Tagline: "Dear diary, just for you."
+- **Owner checks before buying:** a trademark search for "Dearo" in the WIPO Global Brand Database (class 9), the social handles the owner will use, and no bad meaning in other major languages. If any check fails, the name is reopened.
+- **Code change (stage 1):** the rename touches `PRODUCT_NAME` (`apps/web/lib/brand`), the web manifest, icons and the legal pages. Internal names (repo, Compose project, `daybook-*` workflows, `DAYBOOK_*` env vars, Go packages) stay, since users never see them.
 
 ### Stage 0 - Private server launch (mostly owner work)
 
