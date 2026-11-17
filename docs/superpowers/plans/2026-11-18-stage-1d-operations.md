@@ -356,6 +356,12 @@ Record results here.
 - `ops-alert.sh` fails the disk check when use is above `DAYBOOK_BACKUP_MAX_DISK_PCT` (`-gt`, matching `backup-postgres.sh`), so exactly 85% still pings green.
 - `usage-counts.sql` sets `\set QUIET on` so the cron output holds only `usage|` lines; no change to the spec's cron line.
 - All spec open questions keep their stated defaults (Healthchecks.io + UptimeRobot, email alerts, Dependabot, enforcing CSP, softened log wording, accepted loss of proxy diagnostics, SQLSTATE-only storage logs, Taipei days, `verified` as a stock, floating `node:24-alpine`, `usage.log` stays on the server, 50/min for 10 min, deferred nonce CSP and version handshake).
+- Added after the spec run (also in the spec's Open questions, defaults as there):
+  - Breach plan: the Final Task adds a short `### Breach plan` README section next to `### Operations` (contain, assess, tell users and the data protection authority within 72 hours where GDPR applies, record), with a `docs.test.ts` pin on the heading and `72 hours`; the owner and the lawyer review it.
+  - Certificate expiry alert: Task 4's `ops-alert.sh` also reads the site certificate's days left (`openssl s_client` against the `DAYBOOK_ORIGIN` host) and fails the ping under 14 days, with a failing case written first in `test/ops-alert.test.js`.
+  - Deferred items: the Final Task adds the nonce-based CSP (removing `'unsafe-inline'` from `script-src`) and the version handshake to the roadmap's stage 1 section as 1e items.
+  - Old app versions: accept the expand-then-contract rule and runbook text instead of an automated check until the handshake lands with 1e.
+  - Load test path: accept that it skips Caddy, TLS and a full database; the AC-23 result under "Manual checks" states those three limits.
 
 ## Owner tasks
 

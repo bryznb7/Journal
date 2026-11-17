@@ -313,6 +313,11 @@ Layers: `go` = `bash scripts/test-api.sh`; `web-unit` = `apps/web` `npm test`; `
 - Load-test timing? Default: after 1d merges and before the first public post, in a quiet window on the server.
 - Turnstile needs more than script and frame? Default: add only what the browser reports, and update the privacy sentence and its pins in the same change.
 - Nonce-based CSP and version handshake? Default: deferred to 1e or later; contract steps wait two releases and 30 days meanwhile.
+- Breach plan (roadmap stage 1 owner task, "kept with the README runbook"; no plan owns it)? Default: 1d's Final Task adds a short `### Breach plan` section to the README next to `### Operations`, drafted by the agent: contain (take the stack down, rotate `deploy/.env` secrets, session and ping URLs), assess from the backups and the `db-counts.sql` totals, tell affected users by email and the data protection authority within 72 hours where GDPR applies, and record what happened. The owner and the lawyer review it. Alternative: the owner writes it outside the repo.
+- Certificate expiry alert? Caddy renews on its own, but a failed renewal is noticed only at the outage. Default: `ops-alert.sh` also reads the site certificate's days left (`openssl s_client` against the `DAYBOOK_ORIGIN` host) and fails the ping under 14 days, the same threshold as `ops-check.mjs`, with a case in `test/ops-alert.test.js`. Alternative: rely on the CEO's on-request `ops-check`.
+- Where do the deferred items live? The roadmap's 1e list (storage limits, review findings, security sweep and bug hunt) names neither the nonce-based CSP (removing `'unsafe-inline'` from `script-src`) nor the version handshake. Default: 1d's Final Task adds both to the roadmap's stage 1 section as 1e items, so 1e's plan picks them up.
+- Old app versions talking to a changed API (roadmap item 13 asks for "a check")? Default: accept the expand-then-contract rule (two releases, 30 days) and the runbook text instead of an automated check, until the version handshake lands with 1e.
+- Load test path? It calls the api and web containers directly on a fresh database, so it skips Caddy, TLS and a full database. Default: accept, and the AC-23 result under "Manual checks" states those three limits.
 
 ## Verification and documentation
 
