@@ -284,7 +284,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 - **Invite someone:**
   1. Add the email to `.env`, then `dc up -d api` (a few seconds of API restart).
   2. Send the invitee the `https://<host>` URL and the exact address that was listed. Matching is exact after lower-casing, so an alias or another address gets `signup_closed`. Ask them to register right away, and never to click a verification mail they did not trigger.
-  3. If their first try says "This email already has an account", they sign in with the password they just chose. If it offers "Resend verification email", they press it (the earlier mail failed after the account was created). If it says the password is wrong, someone else registered the address: you run `DELETE FROM users WHERE lower(email) = lower('<addr>') AND email_verified_at IS NULL` and the invitee registers again.
+  3. If the mail does not arrive, or the verify page says the password doesn't match the one chosen at sign-up, they sign up again with the same address and their own password. That replaces any earlier unverified sign-up for the address, including one someone else made, voids its older links and sends a new one; no database step is needed. If sign-up says "This email already has an account", the address is already verified: they sign in, or use Forgot password.
   4. The same applies to the AC-18 throwaway mailbox.
 
 ### Edge cases
