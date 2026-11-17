@@ -50,6 +50,17 @@ test('healthy server has no problems', async () => {
   } finally { await s.close(); }
 });
 
+test('mailNearLimit is a problem', async () => {
+  assert.match(problemsFor({ ...healthy, mailNearLimit: true }).join(), /mail/);
+  const s = await serve({ status: 200, body: '{"ok":true,"mailNearLimit":true}' });
+  try {
+    const r = await checkUrl(s.url, { ca });
+    assert.equal(r.health.ok, true);
+    assert.equal(r.mailNearLimit, true);
+    assert.equal(r.problems.length, 1);
+  } finally { await s.close(); }
+});
+
 test('unhealthy body is a problem', async () => {
   const s = await serve({ status: 503, body: '{"ok":false}' });
   try {

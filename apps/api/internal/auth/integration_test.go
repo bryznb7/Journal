@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -272,6 +273,81 @@ func TestRegisterInviteGateIntegration(t *testing.T) {
 	}
 	if !regexp.MustCompile(`/verify-email#token=[A-Za-z0-9_-]+`).MatchString(mail.body) {
 		t.Fatalf("verify link not mailed: %q", mail.body)
+	}
+}
+
+func TestRegisterWithBotCheck(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	check := &fakeBotCheck{}
+	service.RequireBotCheck(check)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("bot-check-%d@example.test", time.Now().UnixNano())
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
+	body, _ := json.Marshal(map[string]any{"email": email, "name": "Bot Check", "password": "long enough password", "ageConfirmed": true, "botCheckToken": "tok"})
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Origin", "http://127.0.0.1:4318")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	if w.Code != 202 || len(check.tokens) != 1 || check.tokens[0] != "tok" || mail.body == "" {
+		t.Fatalf("register: %d %s, tokens %q, mail %q", w.Code, w.Body.String(), check.tokens, mail.body)
+	}
+}
+
+func TestBotCheckPassSendsMail(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	check := &fakeBotCheck{}
+	service.RequireBotCheck(check)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	stamp := time.Now().UnixNano()
+	verified := fmt.Sprintf("bot-reset-%d@example.test", stamp)
+	unverified := fmt.Sprintf("bot-verify-%d@example.test", stamp)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1 OR email = $2", verified, unverified)
+	})
+	if _, err := pool.Exec(context.Background(), `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES (now(),$1,'T','hash',now())`, verified); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `INSERT INTO users (created_at, email, display_name, password_hash) VALUES (now(),$1,'T','hash')`, unverified); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, email, link string }{
+		{"/api/auth/forgot-password", verified, "reset-password"},
+		{"/api/auth/resend-verification", unverified, "verify-email"},
+	} {
+		mail.body = ""
+		before := len(check.tokens)
+		body, _ := json.Marshal(map[string]any{"email": tc.email, "botCheckToken": "tok"})
+		r := httptest.NewRequest(http.MethodPost, tc.path, bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != 202 || len(check.tokens) != before+1 || !strings.Contains(mail.body, tc.link) {
+			t.Fatalf("%s: %d %s, tokens %q, mail %q", tc.path, w.Code, w.Body.String(), check.tokens, mail.body)
+		}
 	}
 }
 
@@ -641,5 +717,90 @@ func TestReRegisterSharesMailBudget(t *testing.T) {
 	}
 	if !verifyPassword(password(mailEmailMax), hash) {
 		t.Fatal("rate-limited re-register changed the pending password")
+	}
+}
+
+type flakyMail struct {
+	captureMail
+	fail bool
+}
+
+func (mail *flakyMail) Send(to, subject, body string) error {
+	if mail.fail {
+		return errors.New("smtp down")
+	}
+	return mail.captureMail.Send(to, subject, body)
+}
+
+func TestMailFailureIsClear(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &flakyMail{fail: true}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("mail-fail-%d@example.test", time.Now().UnixNano())
+	newEmail := "new-" + email
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
+	request := func(method, path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		var input io.Reader
+		if body != nil {
+			encoded, _ := json.Marshal(body)
+			input = bytes.NewReader(encoded)
+		}
+		r := httptest.NewRequest(method, path, input)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	assertUnavailable := func(step string, w *httptest.ResponseRecorder) {
+		t.Helper()
+		var got struct {
+			Error struct{ Code, Message string }
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		if w.Code != 503 || got.Error.Code != "mail_unavailable" || got.Error.Message != "We couldn't send the email right now. Try again in a while." {
+			t.Fatalf("%s: %d %s", step, w.Code, w.Body.String())
+		}
+	}
+	signUp := map[string]any{"email": email, "name": "Mail Fail", "password": "mail fail password", "ageConfirmed": true}
+	assertUnavailable("register", request(http.MethodPost, "/api/auth/register", signUp, nil))
+	var unverified bool
+	if err := pool.QueryRow(context.Background(), "SELECT email_verified_at IS NULL FROM users WHERE email = $1", email).Scan(&unverified); err != nil || !unverified {
+		t.Fatalf("account after failed send: unverified %v, %v", unverified, err)
+	}
+	mail.fail = false
+	if w := request(http.MethodPost, "/api/auth/register", signUp, nil); w.Code != 202 {
+		t.Fatalf("register again: %d %s", w.Code, w.Body.String())
+	}
+	token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+	if len(token) != 2 {
+		t.Fatal("verification token not mailed")
+	}
+	w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": token[1], "password": "mail fail password"}, nil)
+	if w.Code != 200 || len(w.Result().Cookies()) == 0 {
+		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
+	}
+	cookie := w.Result().Cookies()[0]
+	mail.fail = true
+	assertUnavailable("change email", request(http.MethodPut, "/api/account/email", map[string]string{"email": newEmail, "currentPassword": "mail fail password"}, cookie))
+	w = request(http.MethodGet, "/api/account", nil, cookie)
+	var account struct{ Email string }
+	_ = json.Unmarshal(w.Body.Bytes(), &account)
+	if w.Code != 200 || account.Email != email {
+		t.Fatalf("account after failed change: %d %s", w.Code, w.Body.String())
 	}
 }

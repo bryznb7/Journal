@@ -131,7 +131,7 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err = s.sendLink(email, "email", raw); err != nil {
-		s.internalError(w, r, "send email verification", err)
+		s.mailUnavailable(w, r, "send email verification", err)
 		return
 	}
 	s.clearLimit("manage:" + strconv.FormatInt(id, 10))

@@ -82,7 +82,7 @@
   ```
 - Return values: `nil` means passed. `errBotCheckFailed` means the visitor's token is bad. Any other error means the check could not run (network, timeout, non-200, or a configuration error code).
 
-- [ ] **Step 1: Write the failing test `TestTurnstileVerify`**
+- [x] **Step 1: Write the failing test `TestTurnstileVerify`**
 
 Use a table against an `httptest.Server` with `Turnstile{Secret: "s", URL: server.URL, Client: &http.Client{Timeout: 200 * time.Millisecond}}`:
 - `{"success":true}` → `nil`. The server saw a form POST with `secret=s` and `response=tok`.
@@ -92,12 +92,12 @@ Use a table against an `httptest.Server` with `Turnstile{Secret: "s", URL: serve
 - A handler that sleeps 1 s → non-nil and not `errBotCheckFailed`, returned in under 1 s.
 - Token `""` and a 2049-character token → `errBotCheckFailed`, and the server counted 0 requests.
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run TestTurnstileVerify`
 Expected: FAIL to compile (`Turnstile` undefined).
 
-- [ ] **Step 3: Implement `Turnstile.Verify` in `turnstile.go`**
+- [x] **Step 3: Implement `Turnstile.Verify` in `turnstile.go`**
 
 - Defaults: `URL` = `https://challenges.cloudflare.com/turnstile/v0/siteverify`; a nil `Client` = `&http.Client{Timeout: 5 * time.Second}`.
 - Send `application/x-www-form-urlencoded` with `secret` and `response` only. `remoteip` is optional, and `clientIP` masks IPv6 to /64, so it is left out.
@@ -105,7 +105,7 @@ Expected: FAIL to compile (`Turnstile` undefined).
 - `success:false` is `errBotCheckFailed` only when every code is one of `missing-input-response`, `invalid-input-response` or `timeout-or-duplicate`. Anything else is `fmt.Errorf("turnstile: %v", codes)`.
 - Do not check `hostname` or `action`: Cloudflare's test keys answer `hostname: "example.com"` with no action, and the widget's hostname list in the Cloudflare dashboard already binds the key to the domain.
 
-- [ ] **Step 4: Run it and see it pass**
+- [x] **Step 4: Run it and see it pass**
 
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run TestTurnstileVerify`
 Expected: PASS.
@@ -145,7 +145,7 @@ git commit -m "feat(auth): Turnstile siteverify client"
   5. Silent 202.
   So a failed check never spends a victim's per-email budget.
 
-- [ ] **Step 1: Write the failing unit tests in `auth_test.go`**
+- [x] **Step 1: Write the failing unit tests in `auth_test.go`**
 
 Add a fake:
 
@@ -170,16 +170,16 @@ Each test below uses services with a nil database. Every asserted path returns b
   With the fake set to `errBotCheckFailed`, the response is 400 `bot_check_failed`, not `invalid_input`.
 - In `TestRegisterInviteGate`, add one post with `"botCheckToken":"x"` and no check configured → still 403 `signup_closed` (the field parses).
 
-- [ ] **Step 2: Write the failing integration test `TestRegisterWithBotCheck`**
+- [x] **Step 2: Write the failing integration test `TestRegisterWithBotCheck`**
 
 In `integration_test.go`, use the `TestLocalAccountFlow` setup and call `service.RequireBotCheck(&fakeBotCheck{})`. Register with `"botCheckToken":"tok"` → 202, the fake saw `"tok"`, and `captureMail` got a body.
 
-- [ ] **Step 3: Run them and see them fail**
+- [x] **Step 3: Run them and see them fail**
 
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run 'BotCheck|LongestInputs|InviteGate'`
 Expected: FAIL to compile (`RequireBotCheck` undefined).
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 - `Service` gains `botCheck BotCheck`. `RequireBotCheck` sets it.
 - Add `func (s *Service) botCheckPassed(w http.ResponseWriter, r *http.Request, token string) bool` in `routes.go`. It returns true when `s.botCheck == nil`; otherwise it writes the 400 or 503 and returns false.
@@ -187,7 +187,7 @@ Expected: FAIL to compile (`RequireBotCheck` undefined).
 - Apply the orders from Interfaces.
 - `readJSON`: change `4096` to `8192` (the longest legal body with a 2048-character token is over 4096).
 
-- [ ] **Step 5: Run all API checks**
+- [x] **Step 5: Run all API checks**
 
 Run: `bash scripts/test-api.sh`
 Expected: PASS, with no skipped database tests. `TestForgotAndResendLimitedPerIP` and `TestTokenRoutesRateLimited` are unchanged and pass.
@@ -237,7 +237,7 @@ git commit -m "feat(auth): bot check on sign-up, password reset and resend"
 - Produces: an explicit `DAYBOOK_SIGNUP_ALLOWLIST=open` with no Turnstile keys gives the error "DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY". Unset or empty stays open without keys.
 - Produces: Compose passes both keys to `api` and only `TURNSTILE_SITE_KEY` to `web` (Task 4 reads it).
 
-- [ ] **Step 1: Write the failing test `TestTurnstileConfig`**
+- [x] **Step 1: Write the failing test `TestTurnstileConfig`**
 
 - Both keys empty → ok, `TurnstileSecret == ""`.
 - Both set → ok, `TurnstileSecret` is the trimmed secret, `TurnstileTestKeys` false.
@@ -254,18 +254,18 @@ Also write `test("bot check and email settings reach the right services")` in `d
 - `deploy/.env.example` contains `TURNSTILE_SITE_KEY=` and `TURNSTILE_SECRET_KEY=`.
 Tasks 5 and 6 add their variables to this same test.
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 Run: `PKG=./internal/config bash scripts/test-api.sh -run TestTurnstileConfig` and `npm test`
 Expected: FAIL (compile error; missing compose lines).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `config.go`: add the field and both checks as stated above.
 - `main.go`: `if cfg.TurnstileSecret != "" { accounts.RequireBotCheck(auth.Turnstile{Secret: cfg.TurnstileSecret}) }`. When `cfg.TurnstileTestKeys`, log at Error level at startup: `Turnstile test secret in use: the bot check passes or blocks everyone`.
 - `compose.yaml`: add `TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}` and `TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}` under `api`, and `TURNSTILE_SITE_KEY` under `web`.
 
-- [ ] **Step 4: Update the runbook text**
+- [x] **Step 4: Update the runbook text**
 
 - `.env.example`: add a block after the sign-up block, saying:
   - Cloudflare Turnstile is the bot check on sign-up, password reset and resend;
@@ -278,7 +278,7 @@ Expected: FAIL (compile error; missing compose lines).
 - `README.md` Rotation: "**Turnstile:** create a new secret in Cloudflare, edit `.env`, then `dc up -d api web`."
 - `README.md` AC-13: add a gate: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start. Re-run it after every load test.
 
-- [ ] **Step 5: Run checks**
+- [x] **Step 5: Run checks**
 
 Run:
 - `bash scripts/test-api.sh` and `npm test`.
@@ -331,7 +331,7 @@ git commit -m "feat(config): Turnstile keys; open sign-up requires the bot check
   - A script load error renders the Global Constraints message in `role="alert"` inside the widget.
 - Produces: `SignInForm`, `SignUpForm`, `ForgotPasswordForm` and `VerifyEmailForm` take an optional `siteKey?: string` prop.
 
-- [ ] **Step 1: Write the failing unit tests in `sign-up.test.ts`**
+- [x] **Step 1: Write the failing unit tests in `sign-up.test.ts`**
 
 - `SignUpForm` with `siteKey: "1x00000000000000000000AA"`:
   - the markup contains `class="bot-check"` before `>Create account</button>`;
@@ -341,7 +341,7 @@ git commit -m "feat(config): Turnstile keys; open sign-up requires the bot check
 - `botCheckSize`: 222 and 299 → `"compact"`; 300 and 400 → `"normal"`.
 - `botCheckTheme`: `"light"` → `"light"`, `"dark"` → `"dark"`, `"system"`, `""` and `undefined` → `"auto"`.
 
-- [ ] **Step 2: Write the failing e2e test in `auth.spec.ts`**
+- [x] **Step 2: Write the failing e2e test in `auth.spec.ts`**
 
 The test is `bot check token is sent and renewed after an error`. It runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test runs with the test site key `1x00000000000000000000AA`; otherwise `test.skip`. Steps:
 1. Open `/sign-up`, fill the form and tick the age box, then wait until "Create account" is enabled.
@@ -409,7 +409,7 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
 - Produces: when `register` cannot send the verification mail (the provider is down, or its daily quota is used up), it answers 503 `mail_unavailable` with the Global Constraints copy instead of 500 `storage_error`. It still logs `send verification` at Error level. The account stays unverified, and signing up again later sends a new link (1a's re-registration).
 - Produces: `changeEmail` (`PUT /api/account/email`) does the same on a send failure: 503 `mail_unavailable`, logged as `send email verification`. The email stays unchanged until a link is confirmed, so trying again later is safe. `resendVerification` and `forgotPassword` keep their silent 202 and Error log.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `TestMessageHeaders` in `mail_test.go`. `message(mail.Address{Name: "Dearo", Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", time.Date(2026, 11, 17, 8, 30, 0, 0, time.UTC), "abc")`:
   - starts with `"From: \"Dearo\" <daybook@dearo.app>\r\n"`;
@@ -425,18 +425,18 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
   - `fail` on, `PUT /api/account/email` with that cookie, the current password and a new address → 503 `mail_unavailable`, and `GET /api/account` still shows the old address.
 - In Task 3's env-wiring test in `docs.test.ts`: the `api` block contains `SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}`, and `.env.example` contains `SMTP_FROM_NAME=`.
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run 'TestMessageHeaders|TestMailFailureIsClear'` and `PKG=./internal/config bash scripts/test-api.sh -run TestSMTPFromNameConfig`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `message`, `SMTP.FromName` and their use in `Send`, as in Interfaces.
 - `register` and `changeEmail`: on a `sendLink` error, log it and write the 503.
 - `config.go` and `main.go`: read `SMTP_FROM_NAME` and pass it as `FromName`. `compose.yaml`: add `SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}` under `api`.
 
-- [ ] **Step 4: Update the provider docs**
+- [x] **Step 4: Update the provider docs**
 
 Both providers accept STARTTLS on 587, which `Send` already does, so no code is needed for either one.
 - `.env.example`: after the five SMTP lines' explanation, add two worked examples:
@@ -507,7 +507,7 @@ git commit -m "feat(mail): standard headers, sender name, clear send failure; pr
 - Produces: `httpapi.Options.MailNearLimit func() bool`. `GET /api/health` answers `{"ok":true}` as today, and `{"mailNearLimit":true,"ok":true}` while it returns true.
 - Produces: `checkUrl` results gain `mailNearLimit: boolean`, true when any healthy try's body has `mailNearLimit === true`. `problemsFor` adds `mail: daily sending is near the provider limit; upgrade the email plan today`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `TestDailyCount` in `mail_test.go`. Use a fake inner sender, a settable `now` and a `slog.NewJSONHandler` writing to a buffer, with `Limit: 10`:
   - 7 sends → `NearLimit()` false, no Warn line;
@@ -523,12 +523,12 @@ git commit -m "feat(mail): standard headers, sender name, clear send failure; pr
   - a served body `{"ok":true,"mailNearLimit":true}` gives `health.ok === true`, `mailNearLimit === true` and one problem.
 - In Task 3's env-wiring test in `docs.test.ts`: the `api` block contains `DAYBOOK_EMAIL_DAILY_LIMIT: ${DAYBOOK_EMAIL_DAILY_LIMIT:-}`, and `.env.example` contains `DAYBOOK_EMAIL_DAILY_LIMIT=`.
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 Run: `bash scripts/test-api.sh` and `npm test`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `main.go`: `mailer := &auth.DailyCount{Sender: auth.SMTP{...as today}, Limit: cfg.EmailDailyLimit, Now: time.Now, Logger: logger}`. Pass `mailer` to `auth.New`, and `MailNearLimit: mailer.NearLimit` to `httpapi.Options`.
 - `compose.yaml`: add `DAYBOOK_EMAIL_DAILY_LIMIT: ${DAYBOOK_EMAIL_DAILY_LIMIT:-}` under `api`.
@@ -538,7 +538,7 @@ Expected: FAIL.
   - O5's HTTP check: "it must match the exact body `{"ok":true}`, so it also alerts when email nears its daily limit (`mailNearLimit`); upgrade the email plan the same day."
   - AC-13: add a gate: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.DAYBOOK_EMAIL_DAILY_LIMIT'` is a positive number, because an empty value turns the alert off without any warning.
 
-- [ ] **Step 4: Run all checks**
+- [x] **Step 4: Run all checks**
 
 Run: `bash scripts/test-api.sh` and `npm test`
 Expected: PASS.

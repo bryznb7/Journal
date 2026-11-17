@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useBotCheck } from "./bot-check";
 
 type ApiError = Error & { code?: string };
 
@@ -25,7 +26,8 @@ function returnTo() {
   } catch { return "/dashboard"; }
 }
 
-export function SignInForm() {
+export function SignInForm({ siteKey }: { siteKey?: string }) {
+  const bot = useBotCheck(siteKey);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -38,9 +40,9 @@ export function SignInForm() {
   }
   async function resend() {
     setPending(true);
-    try { await accountRequest("/api/auth/resend-verification", { email }); setError("Verification email sent. Check your inbox."); }
+    try { await accountRequest("/api/auth/resend-verification", { email, botCheckToken: bot.token }); setError("Verification email sent. Check your inbox."); }
     catch (failure) { setError((failure as Error).message); }
-    finally { setPending(false); }
+    finally { setPending(false); bot.spent(); }
   }
   return <form className="daybook-auth-form" onSubmit={submit}>
     <h2>Sign in</h2>
@@ -48,13 +50,15 @@ export function SignInForm() {
     <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     {error && <p role="alert">{error}</p>}
     <button type="submit" className="primary" disabled={pending}>Sign in</button>
-    {unverified && <button type="button" disabled={pending} onClick={resend}>Resend verification email</button>}
+    {unverified && bot.widget}
+    {unverified && <button type="button" disabled={pending || !bot.ready} onClick={resend}>Resend verification email</button>}
     <p><Link href="/forgot-password">Forgot password?</Link></p>
     <p>New here? <Link href="/sign-up">Create an account</Link></p>
   </form>;
 }
 
-export function SignUpForm() {
+export function SignUpForm({ siteKey }: { siteKey?: string }) {
+  const bot = useBotCheck(siteKey);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -73,9 +77,9 @@ export function SignUpForm() {
   }, [sentTo]);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setMessage("");
-    try { await accountRequest("/api/auth/register", { name, email, password, ageConfirmed: true }); setSentTo(email.trim()); setPassword(""); }
+    try { await accountRequest("/api/auth/register", { name, email, password, ageConfirmed: true, botCheckToken: bot.token }); setSentTo(email.trim()); setPassword(""); }
     catch (failure) { setMessage((failure as Error).message); }
-    finally { setPending(false); }
+    finally { setPending(false); bot.spent(); }
   }
   // The form is replaced, so a second submit is impossible; name and email stay filled for "Use a different email".
   if (sentTo) return <div className="daybook-auth-form">
@@ -92,32 +96,36 @@ export function SignUpForm() {
     <p>Use at least 12 characters.</p>
     {message && <p role="alert">{message}</p>}
     <label className="auth-check"><input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /> I'm 13 or older, and if I'm under the age of digital consent in my country, my parent or guardian agrees.</label>
-    <button type="submit" className="primary" disabled={pending}>Create account</button>
+    {bot.widget}
+    <button type="submit" className="primary" disabled={pending || !bot.ready}>Create account</button>
     <p>By creating an account you agree to the <Link href="/terms">Terms</Link> and the <Link href="/privacy">Privacy Policy</Link>.</p>
     <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
   </form>;
 }
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ siteKey }: { siteKey?: string }) {
+  const bot = useBotCheck(siteKey);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true);
-    try { await accountRequest("/api/auth/forgot-password", { email }); setMessage("If this address has an account, a reset link is in its inbox."); }
+    try { await accountRequest("/api/auth/forgot-password", { email, botCheckToken: bot.token }); setMessage("If this address has an account, a reset link is in its inbox."); }
     catch (failure) { setMessage((failure as Error).message); }
-    finally { setPending(false); }
+    finally { setPending(false); bot.spent(); }
   }
   return <form className="daybook-auth-form" onSubmit={submit}>
     <h2>Reset password</h2>
     <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
     {message && <p role="status">{message}</p>}
-    <button type="submit" className="primary" disabled={pending}>Send reset link</button>
+    {bot.widget}
+    <button type="submit" className="primary" disabled={pending || !bot.ready}>Send reset link</button>
     <p><Link href="/sign-in">Back to sign in</Link></p>
   </form>;
 }
 
-export function VerifyEmailForm() {
+export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
+  const bot = useBotCheck(siteKey);
   const started = useRef(false);
   const [message, setMessage] = useState("Verifying your email…");
   // Only verification links can be reissued: resend-verification cannot reissue email-change links.
@@ -153,9 +161,9 @@ export function VerifyEmailForm() {
   }
   async function resend(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
-    try { await accountRequest("/api/auth/resend-verification", { email }); setMessage("If that address is waiting for verification, a new link is on its way. It lasts 24 hours."); }
+    try { await accountRequest("/api/auth/resend-verification", { email, botCheckToken: bot.token }); setMessage("If that address is waiting for verification, a new link is on its way. It lasts 24 hours."); }
     catch (failure) { setProblem((failure as Error).message); }
-    finally { setPending(false); }
+    finally { setPending(false); bot.spent(); }
   }
   return <div className="daybook-auth-form">
     <h2>Verify email</h2>
@@ -170,7 +178,8 @@ export function VerifyEmailForm() {
       <p>Enter your email to get a new link.</p>
       <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
       {problem && <p role="alert">{problem}</p>}
-      <button type="submit" className="primary" disabled={pending}>Send a new link</button>
+      {bot.widget}
+      <button type="submit" className="primary" disabled={pending || !bot.ready}>Send a new link</button>
     </form>}
     <p><Link href="/sign-in">Sign in</Link></p>
   </div>;

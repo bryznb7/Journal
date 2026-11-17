@@ -2,7 +2,9 @@ package auth
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -243,6 +245,9 @@ func TestRegisterInviteGate(t *testing.T) {
 	if w, code, _ := postRegisterFrom(service, "198.51.100.2", "long enough password"); w.Code != 403 || code != "signup_closed" {
 		t.Fatalf("other IP: %d %q", w.Code, code)
 	}
+	if w, code, _ := postRegisterFrom(service, "198.51.100.3", `long enough password","botCheckToken":"x`); w.Code != 403 || code != "signup_closed" {
+		t.Fatalf("token with no check: %d %q", w.Code, code)
+	}
 }
 
 func TestRegisterValidatesBeforeInviteGate(t *testing.T) {
@@ -267,5 +272,124 @@ func TestRegisterRequiresAgeConfirmation(t *testing.T) {
 		if w.Code != 400 || got.Error.Code != "age_required" || got.Error.Message != "Confirm you are 13 or older to create an account." {
 			t.Fatalf("%q: %d %s", extra, w.Code, w.Body.String())
 		}
+	}
+}
+
+type fakeBotCheck struct {
+	err    error
+	tokens []string
+}
+
+func (f *fakeBotCheck) Verify(_ context.Context, token string) error {
+	f.tokens = append(f.tokens, token)
+	return f.err
+}
+
+func postFrom(service *Service, path, ip, body string) (*httptest.ResponseRecorder, string, string) {
+	mux := http.NewServeMux()
+	service.Register(mux)
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Header.Set("Origin", "http://127.0.0.1:4318")
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("X-Real-IP", ip)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	var got struct {
+		Error struct{ Code, Message string }
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &got)
+	return w, got.Error.Code, got.Error.Message
+}
+
+func TestBotCheckRejects(t *testing.T) {
+	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		err     error
+		status  int
+		code    string
+		message string
+	}{
+		{errBotCheckFailed, 400, "bot_check_failed", "The bot check didn't pass. Try it again."},
+		{errors.New("down"), 503, "bot_check_unavailable", "The bot check isn't responding. Try again in a minute."},
+	} {
+		for path, body := range map[string]string{
+			"/api/auth/register":            `{"email":"ann@example.com","name":"Ann","password":"long enough password","ageConfirmed":true,"botCheckToken":"tok"}`,
+			"/api/auth/forgot-password":     `{"email":"ann@example.com","botCheckToken":"tok"}`,
+			"/api/auth/resend-verification": `{"email":"ann@example.com","botCheckToken":"tok"}`,
+		} {
+			service := testService(&now, true)
+			if path == "/api/auth/register" {
+				service = inviteService(now)
+			}
+			check := &fakeBotCheck{err: tc.err}
+			service.RequireBotCheck(check)
+			w, code, message := postFrom(service, path, "198.51.100.1", body)
+			if w.Code != tc.status || code != tc.code || message != tc.message || len(check.tokens) != 1 || check.tokens[0] != "tok" {
+				t.Fatalf("%s %v: %d %q %q %q", path, tc.err, w.Code, code, message, check.tokens)
+			}
+		}
+	}
+}
+
+func TestBotCheckSparesVictimBudget(t *testing.T) {
+	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	for path, key := range map[string]string{"/api/auth/forgot-password": "reset:", "/api/auth/resend-verification": "verify:"} {
+		service := testService(&now, true)
+		service.RequireBotCheck(&fakeBotCheck{err: errBotCheckFailed})
+		for i := range mailEmailMax + 1 {
+			if w, code, _ := postFrom(service, path, fmt.Sprintf("198.51.100.%d", i+1), `{"email":"victim@example.test"}`); w.Code != 400 || code != "bot_check_failed" {
+				t.Fatalf("%s post %d: %d %q", path, i+1, w.Code, code)
+			}
+		}
+		if service.limited(key+"victim@example.test", mailEmailMax) {
+			t.Fatalf("%s: failed bot checks spent the victim's budget", path)
+		}
+	}
+}
+
+func TestBotCheckAfterIPLimit(t *testing.T) {
+	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	service := testService(&now, false)
+	check := &fakeBotCheck{err: errBotCheckFailed}
+	service.RequireBotCheck(check)
+	for range mailIPMax {
+		service.limited("mail:192.0.2.1", mailIPMax)
+	}
+	for _, path := range []string{"/api/auth/forgot-password", "/api/auth/resend-verification"} {
+		if w := postJSON(service, path, `{"email":"someone@example.test","botCheckToken":"tok"}`); w.Code != 202 || len(check.tokens) != 0 {
+			t.Fatalf("%s: %d %q", path, w.Code, check.tokens)
+		}
+	}
+	invited := inviteService(now)
+	invited.RequireBotCheck(check)
+	for range registerIPMax {
+		invited.limited("register:198.51.100.1", registerIPMax)
+	}
+	body := `{"email":"ann@example.com","name":"Ann","password":"long enough password","ageConfirmed":true,"botCheckToken":"tok"}`
+	if w, code, _ := postFrom(invited, "/api/auth/register", "198.51.100.1", body); w.Code != 429 || code != "rate_limited" || len(check.tokens) != 0 {
+		t.Fatalf("register: %d %q %q", w.Code, code, check.tokens)
+	}
+}
+
+func TestRegisterBodyFitsLongestInputs(t *testing.T) {
+	email := strings.Repeat("a", 64) + "@" + strings.Repeat("b", 63) + "." + strings.Repeat("c", 63) + "." + strings.Repeat("d", 61)
+	if len(email) != 254 || validEmail(email) != email {
+		t.Fatalf("test address is not a valid 254-character address: %d", len(email))
+	}
+	now := time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)
+	service := New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), true, []string{email})
+	service.RequireBotCheck(&fakeBotCheck{err: errBotCheckFailed})
+	body, err := json.Marshal(map[string]any{
+		"email":         email,
+		"name":          strings.Repeat("\U0001F600", 80),
+		"password":      strings.Repeat(`"`, 1024),
+		"ageConfirmed":  true,
+		"botCheckToken": strings.Repeat("t", 2048),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, code, _ := postFrom(service, "/api/auth/register", "198.51.100.1", string(body)); w.Code != 400 || code != "bot_check_failed" {
+		t.Fatalf("%d bytes: %d %q", len(body), w.Code, code)
 	}
 }

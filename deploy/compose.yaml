@@ -36,11 +36,15 @@ services:
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-daybook@localhost}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      DAYBOOK_EMAIL_DAILY_LIMIT: ${DAYBOOK_EMAIL_DAILY_LIMIT:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       DATABASE_URL: postgres://${POSTGRES_USER:-daybook}:${POSTGRES_PASSWORD:-daybook-local}@db:5432/${POSTGRES_DB:-daybook}?sslmode=disable
       DAYBOOK_API_ADDRESS: :8080
       DAYBOOK_TRUST_PROXY: "true"
@@ -62,6 +66,7 @@ services:
       context: ../apps/web
     environment:
       DAYBOOK_CONTACT_EMAIL: ${DAYBOOK_CONTACT_EMAIL:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
       interval: 5s

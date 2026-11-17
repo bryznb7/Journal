@@ -58,6 +58,17 @@ func TestPublicRoutes(t *testing.T) {
 	assertHeaders(t, health, "application/json; charset=utf-8")
 }
 
+func TestHealthMailNearLimit(t *testing.T) {
+	handler := New(Options{
+		Store: &fakeSettingsStore{}, Authenticate: testAuth, MailNearLimit: func() bool { return true },
+		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	health := serve(handler, http.MethodGet, "/api/health", "", "")
+	if health.Code != http.StatusOK || health.Body.String() != "{\"mailNearLimit\":true,\"ok\":true}\n" {
+		t.Fatalf("health = %d %q", health.Code, health.Body.String())
+	}
+}
+
 func TestSettingsRoutes(t *testing.T) {
 	birthDate := "2000-01-02"
 	store := &fakeSettingsStore{settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green", BirthDate: &birthDate}}
