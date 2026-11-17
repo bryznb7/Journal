@@ -71,11 +71,15 @@ test("expired verification link offers a new one", async ({ page }) => {
     await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
   });
   await page.goto("/verify-email#token=not-a-real-token");
+  // A sign-up link waits for the sign-up password; the real API then rejects the unknown token.
+  await page.getByLabel("Password").fill("synthetic-password-1");
+  await page.getByRole("button", { name: "Verify and sign in" }).click();
   await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
   await page.getByLabel("Email").fill("synthetic@example.test");
   await page.getByRole("button", { name: "Send a new link" }).click();
   await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
-  expect(bodies).toEqual([{ email: "synthetic@example.test" }]);
+  // With the bot check off the form still sends the (empty) token field.
+  expect(bodies).toEqual([{ email: "synthetic@example.test", botCheckToken: "" }]);
 
   await page.goto("about:blank"); // a hash-only goto would not reload, and the first run's message would stay
   await page.goto("/verify-email#token=x&purpose=email");
@@ -201,13 +205,15 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
   }
 });
 
-test("sign-up notes the terms without a checkbox", async ({ page }) => {
+test("sign-up notes the terms; its only checkbox is the age confirmation", async ({ page }) => {
   await page.goto("/sign-up");
   const form = page.locator("form");
   await expect(form).toContainText("By creating an account you agree to the Terms and the Privacy Policy.");
   await expect(form.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", "/terms");
   await expect(form.getByRole("link", { name: "Privacy Policy", exact: true })).toHaveAttribute("href", "/privacy");
-  await expect(page.locator("form input[type=checkbox]")).toHaveCount(0);
+  // The terms are a notice, not a checkbox; the one checkbox is the 13+ confirmation.
+  await expect(page.locator("form input[type=checkbox]")).toHaveCount(1);
+  await expect(page.getByLabel(/13 or older/)).toHaveAttribute("type", "checkbox");
 });
 
 const PAGES = [
@@ -260,8 +266,10 @@ async function inspectShell(page: Page) {
     const all = (s: string) => [...document.querySelectorAll(s)];
     const radios = all("[role=radio]");
     const checked = radios.filter((r) => r.getAttribute("aria-checked") === "true");
+    // A checkbox inside its label is tapped through the whole label, so the label's box is its target.
+    const target = (el: Element) => (el.matches("input[type=checkbox]") && el.closest("label")) || el;
     const small = all("a, button, input, [role=radio]").filter(visible)
-      .filter((el) => box(el).height < 43.5 || (el.getAttribute("role") === "radio" && box(el).width < 43.5))
+      .filter((el) => box(target(el)).height < 43.5 || (el.getAttribute("role") === "radio" && box(el).width < 43.5))
       .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`);
     // The visually hidden labels at phone width are 1px boxes, so only count labels with a real box.
     const textEls = [q("h1"), q(".public-lede"), ...all("header nav a").filter(visible), q("footer p"), ...all(".public-theme-label").filter((el) => box(el).width > 2)];
