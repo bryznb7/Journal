@@ -70,6 +70,8 @@ Decided here:
 
 Turn the invite-only server into an open one.
 
+Plans: stage 1 is split into plans 1a-1e. 1a (`docs/superpowers/plans/2026-11-17-stage-1a-safe-open-signup.md`) covers items 1, 2, 8 and the unverified-account cleanup from item 3, and lists what 1b-1e cover.
+
 Scope:
 1. **Fix `auth-unverified-squatter` first (hard requirement).** Today, someone can register with an address before its owner verifies it, and the last registrant's password wins. With open sign-up that becomes an account-takeover path. The parked WIP (`fix/auth-unverified-squatter`, commit `2728ce3`) is not green and needs a redesign; start from the bug, not the branch.
 2. **Open sign-up.** Allow running without `DAYBOOK_SIGNUP_ALLOWLIST` in production (or an explicit "open" setting); keep the allowlist path working for stage 0.
