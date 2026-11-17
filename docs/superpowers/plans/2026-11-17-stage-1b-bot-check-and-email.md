@@ -36,6 +36,7 @@
 - Production gets Turnstile keys only together with 1c's privacy text that names Cloudflare (`docs/CODEBASE.md`: update the legal text whenever data handling changes). Sign-up still opens only after 1a-1e are all done.
 - Agents never push, deploy, touch production or the live `daybook-self` stack, or handle owner credentials.
 - Every task updates `docs/CODEBASE.md` where it changes a documented fact (`AGENTS.md`), and `npm test` plus `bash scripts/test-api.sh` pass.
+- Every new env var and error code is pinned in `apps/web/test/docs.test.ts`, which already guards each feature's key terms in `docs/CODEBASE.md` and the README. Each task's docs step names the terms it adds.
 - Go checks run only through `bash scripts/test-api.sh` (Docker; no host Go). Narrow them with `PKG=./internal/auth`.
 
 ## Review Focus
@@ -204,8 +205,10 @@ The doc must state:
 
 Rewrite the rate-limit paragraph's "always answering a silent 202" (forgot-password and resend-verification): they answer a silent 202 unless the bot check is on and fails (400) or cannot run (503).
 
+Add `"bot_check_failed"`, `"bot_check_unavailable"` and `"botCheckToken"` to the CODEBASE list in `apps/web/test/docs.test.ts`, and run `npm test`.
+
 ```bash
-git add apps/api/internal/auth docs/CODEBASE.md
+git add apps/api/internal/auth apps/web/test/docs.test.ts docs/CODEBASE.md
 git commit -m "feat(auth): bot check on sign-up, password reset and resend"
 ```
 
@@ -224,6 +227,7 @@ git commit -m "feat(auth): bot check on sign-up, password reset and resend"
   - `web` environment, line 64.
 - Modify: `deploy/.env.example`, `README.md` (O3 list near line 131; Rotation near line 280)
 - Test: `apps/api/internal/config/config_test.go` (new `TestTurnstileConfig`, using the `values` map pattern of `TestVAPIDConfig`)
+- Test: `apps/web/test/docs.test.ts` (key terms, plus a new env-wiring test in the style of `legal.test.ts:73-74`)
 - Docs: `docs/CODEBASE.md` (Runtime: env vars passed to each service; Accounts: allowlist sentence)
 
 **Interfaces:**
@@ -244,10 +248,16 @@ git commit -m "feat(auth): bot check on sign-up, password reset and resend"
 - Allowlist unset with no keys → ok.
 - An address list with no keys → ok.
 
-- [ ] **Step 2: Run it and see it fail**
+Also write `test("bot check and email settings reach the right services")` in `docs.test.ts`. Read the files from the repository root, as `legal.test.ts` does, and cut `deploy/compose.yaml` into service blocks at the two-space `api:` and `web:` keys:
+- the `api` block contains `TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}` and `TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}`;
+- the `web` block contains `TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}` and does not contain `TURNSTILE_SECRET_KEY`, because whatever reaches the Next.js container can reach the browser;
+- `deploy/.env.example` contains `TURNSTILE_SITE_KEY=` and `TURNSTILE_SECRET_KEY=`.
+Tasks 5 and 6 add their variables to this same test.
 
-Run: `PKG=./internal/config bash scripts/test-api.sh -run TestTurnstileConfig`
-Expected: FAIL to compile.
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `PKG=./internal/config bash scripts/test-api.sh -run TestTurnstileConfig` and `npm test`
+Expected: FAIL (compile error; missing compose lines).
 
 - [ ] **Step 3: Implement**
 
@@ -279,8 +289,10 @@ Expected: as stated.
 
 - [ ] **Step 6: Update `docs/CODEBASE.md`, then commit**
 
+In `docs.test.ts`, add `"TURNSTILE_SECRET_KEY"` and `"TURNSTILE_SITE_KEY"` to the CODEBASE list and `"TURNSTILE_SITE_KEY"` to the README list.
+
 ```bash
-git add apps/api/internal/config apps/api/cmd/api/main.go deploy/compose.yaml deploy/.env.example README.md docs/CODEBASE.md
+git add apps/api/internal/config apps/api/cmd/api/main.go apps/web/test/docs.test.ts deploy/compose.yaml deploy/.env.example README.md docs/CODEBASE.md
 git commit -m "feat(config): Turnstile keys; open sign-up requires the bot check"
 ```
 
@@ -380,7 +392,7 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
 - Modify: `apps/api/internal/auth/mail.go` (`SMTP` struct, lines 12-19; `Send`, line 55)
 - Modify: `apps/api/internal/auth/routes.go` (`register`'s send failure, lines 243-246), `apps/api/internal/auth/account.go` (`changeEmail`'s send failure, lines 133-136)
 - Modify: `apps/api/internal/config/config.go` (SMTP block, lines 46-70), `apps/api/cmd/api/main.go` (the `auth.SMTP{...}` literal, line 58), `deploy/compose.yaml` (`api` environment)
-- Test: `apps/api/internal/auth/mail_test.go` (new), `apps/api/internal/auth/integration_test.go`, `apps/api/internal/config/config_test.go`
+- Test: `apps/api/internal/auth/mail_test.go` (new), `apps/api/internal/auth/integration_test.go`, `apps/api/internal/config/config_test.go`, `apps/web/test/docs.test.ts`
 - Modify: `deploy/.env.example` (SMTP block, lines 9-21, and the Production note, line 52), `README.md`:
   - "Send real verification email" (line 18);
   - O3 SMTP bullet (line 134);
@@ -411,6 +423,7 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
   - `fail` on, register → 503 `mail_unavailable` with the exact message, and the `users` row exists with `email_verified_at IS NULL`;
   - `fail` off, register the same address again → 202; verify with the mailed token and the password → 200 with a session cookie;
   - `fail` on, `PUT /api/account/email` with that cookie, the current password and a new address → 503 `mail_unavailable`, and `GET /api/account` still shows the old address.
+- In Task 3's env-wiring test in `docs.test.ts`: the `api` block contains `SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}`, and `.env.example` contains `SMTP_FROM_NAME=`.
 
 - [ ] **Step 2: Run them and see them fail**
 
@@ -437,6 +450,7 @@ Both providers accept STARTTLS on 587, which `Send` already does, so no code is 
   - Note that some VPS hosts block port 25 or 465, and that 587 is the one to use.
 - README "Send real verification email": point to the `.env.example` examples.
 - README O3 SMTP bullet: add "and `SMTP_FROM_NAME`".
+- Wherever the docs say "the five `SMTP_*` values", say "the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`)": `deploy/.env.example` line 10, README lines 18 and 134, and both places in `docs/CODEBASE.md` (the verification paragraph).
 - README Operations: "**Email health:** weekly, open the provider's dashboard and check the bounce and spam-complaint rates. Providers stop sending to hard-bounced addresses and can suspend an account whose rates climb. A person whose address is suppressed gets no mail at all; remove it from the provider's suppression list once they confirm the address."
 
 - [ ] **Step 5: Run checks**
@@ -457,8 +471,10 @@ The doc must state:
 - the optional `SMTP_FROM_NAME`;
 - the 503 `mail_unavailable` from register and email change when their mail cannot be sent.
 
+In `docs.test.ts`, add `"mail_unavailable"`, `"SMTP_FROM_NAME"` and `"Message-ID"` to the CODEBASE list and `"SMTP_FROM_NAME"` to the README list.
+
 ```bash
-git add apps/api/internal/auth apps/api/internal/config apps/api/cmd/api/main.go deploy/compose.yaml deploy/.env.example README.md docs/CODEBASE.md
+git add apps/api/internal/auth apps/api/internal/config apps/api/cmd/api/main.go apps/web/test/docs.test.ts deploy/compose.yaml deploy/.env.example README.md docs/CODEBASE.md
 git commit -m "feat(mail): standard headers, sender name, clear send failure; provider docs"
 ```
 
@@ -472,7 +488,7 @@ git commit -m "feat(mail): standard headers, sender name, clear send failure; pr
 - Modify: `apps/api/internal/httpapi/handler.go` (`Options`, lines 31-39; health route, lines 98-100)
 - Modify: `scripts/ops-check.mjs` (`checkUrl`, lines 49-79; `problemsFor`, lines 81-91)
 - Modify: `deploy/compose.yaml` (`api` environment), `deploy/.env.example`, `README.md` (O3 and the O5 HTTP check)
-- Test: `apps/api/internal/auth/mail_test.go`, `apps/api/internal/config/config_test.go`, `apps/api/internal/httpapi/handler_test.go`, `test/ops-check.test.js`
+- Test: `apps/api/internal/auth/mail_test.go`, `apps/api/internal/config/config_test.go`, `apps/api/internal/httpapi/handler_test.go`, `test/ops-check.test.js`, `apps/web/test/docs.test.ts`
 - Docs: `docs/CODEBASE.md` (Runtime env vars; the `ops-check.mjs` sentence in the company paragraph)
 
 **Interfaces:**
@@ -505,6 +521,7 @@ git commit -m "feat(mail): standard headers, sender name, clear send failure; pr
 - In `test/ops-check.test.js`:
   - `problemsFor({ ...healthy, mailNearLimit: true })` matches `/mail/`;
   - a served body `{"ok":true,"mailNearLimit":true}` gives `health.ok === true`, `mailNearLimit === true` and one problem.
+- In Task 3's env-wiring test in `docs.test.ts`: the `api` block contains `DAYBOOK_EMAIL_DAILY_LIMIT: ${DAYBOOK_EMAIL_DAILY_LIMIT:-}`, and `.env.example` contains `DAYBOOK_EMAIL_DAILY_LIMIT=`.
 
 - [ ] **Step 2: Run them and see them fail**
 
@@ -528,8 +545,10 @@ Expected: PASS.
 
 - [ ] **Step 5: Update `docs/CODEBASE.md`, then commit**
 
+In `docs.test.ts`, add `"DAYBOOK_EMAIL_DAILY_LIMIT"` and `"mailNearLimit"` to the CODEBASE list and `"DAYBOOK_EMAIL_DAILY_LIMIT"` to the README list.
+
 ```bash
-git add apps/api scripts/ops-check.mjs test/ops-check.test.js deploy README.md docs/CODEBASE.md
+git add apps/api scripts/ops-check.mjs test/ops-check.test.js apps/web/test/docs.test.ts deploy README.md docs/CODEBASE.md
 git commit -m "feat(ops): count daily email sends and flag the provider limit"
 ```
 
