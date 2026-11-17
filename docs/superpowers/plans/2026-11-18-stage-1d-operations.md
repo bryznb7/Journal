@@ -371,6 +371,13 @@ Record results here.
 - Added after a third check (also in the spec's Open questions, defaults as there):
   - Real Turnstile under the CSP: the Final Task's README `### Deploy` step 6 and Task 11's AC-22 add "open `/forgot-password` in a browser: the bot check appears and the console shows no Content-Security-Policy error"; on failure, roll back the Caddyfile.
   - Renewals: the Owner tasks below gain domain auto-renew and a current card on the VPS, backup storage and email accounts. No code.
+- Added after a fourth check (also in the spec's Open questions, defaults as there):
+  - API panics: Task 2 also sets `ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError)` in `newServer` (`cmd/api/main.go:107`), with a failing Go test first that a panicking handler writes one `"level":"ERROR"` line.
+  - Crash loops: Task 4's `ops-alert.sh` also prints `restarted=<n>` (api, web, db and proxy started in the last 11 minutes, from `docker inspect -f '{{.State.StartedAt}}'`) and fails the ping when it is not 0; one alert after each deploy is accepted. The docker stub answers `inspect`, and a failing case with a recent `StartedAt` is written first.
+  - Windows `bash`: Task 4's `test/ops-alert.test.js` uses Git Bash on `win32` (`C:\Program Files\Git\bin\bash.exe` or next to `git --exec-path`) and skips otherwise; it never runs WSL's `bash.exe`, which Node finds first from PowerShell.
+  - Certificate check and `ops-check` CSP check: `ops-alert.sh` reads `DAYBOOK_ORIGIN` from `deploy/.env` (`cert=unknown` fails the ping); the `ops-check.mjs` CSP check uses the `/api/health` response it already fetches, and `test/ops-check.test.js` fixture servers send a CSP header so existing healthy cases stay healthy.
+  - Consistency: with the certificate and restart checks, `ops-alert.sh` prints `cert_days=<n>` (or `cert=unknown`) and `restarted=<n>` as well, so AC-12's "every stdout line" pattern becomes `/^(errors|near_limit|test_keys|disk_pct|logs|cert_days|cert|restarted)=/`, the stubs add `openssl`, and AC-11 pins `DAYBOOK_ORIGIN` and `StartedAt` in the script.
+  - Load-test failure path: the README Load test bullet says to record a failure, raise `pool_max_conns` in `DATABASE_URL` (for example 10) in a release and rerun once; a second failure goes to the owner before the first public post.
 
 ## Owner tasks
 
