@@ -70,7 +70,7 @@ Decided here:
 
 Turn the invite-only server into an open one.
 
-Plans: stage 1 is split into plans 1a-1e. 1a (`docs/superpowers/plans/2026-11-17-stage-1a-safe-open-signup.md`) covers items 1, 2, 8 and the unverified-account cleanup from item 3, and lists what 1b-1e cover. 1b (`docs/superpowers/plans/2026-11-17-stage-1b-bot-check-and-email.md`) covers the bot check from item 3, item 4, the Budget section's daily-send alert, and the bot-check test mode item 14 needs.
+Plans: stage 1 is split into plans 1a-1e. 1a (`docs/superpowers/plans/2026-11-17-stage-1a-safe-open-signup.md`) covers items 1, 2, 8 and the unverified-account cleanup from item 3, and lists what 1b-1e cover. 1b (`docs/superpowers/plans/2026-11-17-stage-1b-bot-check-and-email.md`) covers the bot check from item 3, item 4, the Budget section's daily-send alert, and the bot-check test mode item 14 needs. 1c (`docs/superpowers/plans/2026-11-17-stage-1c-dearo-legal-help-first-run.md`, spec `docs/superpowers/specs/2026-11-17-stage-1c-dearo-legal-help-first-run-design.md`) covers the Dearo rename, item 5 (legal text drafts for the lawyer, with the processors 1b added), the first-run part of item 15, the feedback link from item 16, and items 18 and 19.
 
 Scope:
 1. **Fix `auth-unverified-squatter` first (hard requirement).** Today, someone can register with an address before its owner verifies it, and the last registrant's password wins. With open sign-up that becomes an account-takeover path. The parked WIP (`fix/auth-unverified-squatter`, commit `2728ce3`) is not green and needs a redesign; start from the bug, not the branch.
