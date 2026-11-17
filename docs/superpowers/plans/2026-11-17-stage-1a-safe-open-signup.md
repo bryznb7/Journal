@@ -50,7 +50,7 @@
 - Produces: `POST /api/auth/register` for an address whose account exists but is unverified returns 202 like a new sign-up.
 - Produces: `func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name string)`, which writes the session row, cookie and 200 account body (moved out of `signIn`).
 
-- [ ] **Step 1: Write the failing integration test `TestVerificationNeedsSignUpPassword`**
+- [x] **Step 1: Write the failing integration test `TestVerificationNeedsSignUpPassword`**
 
 New test in `integration_test.go`, same setup as `TestLocalAccountFlow` (skip without `DAYBOOK_TEST_DATABASE_URL`, `captureMail`, unique `@example.test` address, cleanup). Steps and assertions:
 1. Attacker registers the address with password `attacker password 1` → 202. Keep the mailed token as `attackerLink`.
@@ -62,19 +62,19 @@ New test in `integration_test.go`, same setup as `TestLocalAccountFlow` (skip wi
 7. Register the address again with `third password 123` → 409 `email_in_use`; sign in with `victim password 12` → 200 (password unchanged).
 8. Wrong-then-right on one link: register a second fresh address with `right password 12`, verify with `wrong password 12` → 401, then the same token with `right password 12` → 200.
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run TestVerificationNeedsSignUpPassword`
 Expected: FAIL at step 2 (today's verify returns 204 and ignores the password).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 - `startSession`: lines 308-319 of `signIn` move into it unchanged; `signIn` calls it after `clearLimit`.
 - `register`: in the existing transaction, first run `UPDATE users SET display_name = $2, password_hash = $3, created_at = $4 WHERE lower(email) = $1 AND email_verified_at IS NULL AND password_hash IS NOT NULL RETURNING id`. If it returns a row, run `DELETE FROM account_tokens WHERE user_id = $1` in the same transaction and skip the `users` and `app_settings` inserts. Otherwise insert as today (a duplicate is still 409). Then commit, issue the token and send the mail as today.
 - `verify`: read `{Token, Purpose, Password}`. For purpose `verify`: after the rate limiter, look up `SELECT t.user_id, u.password_hash, u.email, u.display_name FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1 AND t.purpose = 'verify' AND t.expires_at > $2` (no row or a bad token → `invalid_token`, with no Argon2 run). Check the password with `verifyPassword`; a mismatch → 401 `wrong_password`, token kept. Then call `consumeToken` and pass it the hash that was checked; on success call `startSession`.
 - `consumeToken`, `verify` case: `UPDATE users SET email_verified_at = $2 WHERE id = $1 AND password_hash = $3`. 0 rows → `errInvalidToken`, so the transaction rolls back and the token survives. This closes the race where a re-registration lands between the password check and the update. `reset` and `email` cases are unchanged (pass `""` for the unused value as today).
 
-- [ ] **Step 4: Update the existing tests to the new contract**
+- [x] **Step 4: Update the existing tests to the new contract**
 
 - In `TestLocalAccountFlow` (line 136) and `TestCredentialChangeRevokesTokens` (line 354), send the password with the verify call and expect 200 instead of 204.
 - The `purpose: "email"` verify calls stay 204.
@@ -83,7 +83,7 @@ Expected: FAIL at step 2 (today's verify returns 204 and ignores the password).
 Run: `PKG=./internal/auth bash scripts/test-api.sh`
 Expected: PASS, with no skipped database tests.
 
-- [ ] **Step 5: Update `docs/CODEBASE.md`**
+- [x] **Step 5: Update `docs/CODEBASE.md`**
 
 The account paragraphs must say:
 - Verifying a sign-up needs the token plus the sign-up password, and signs the user in (200 + cookie).
@@ -112,7 +112,7 @@ git commit -m "fix(auth): bind email verification to the sign-up password"
 **Interfaces:**
 - Consumes: Task 1's `POST /api/auth/verify` `{token, purpose, password}` → 200 account, 401 `wrong_password`, 400 `invalid_token`.
 
-- [ ] **Step 1: Write the failing e2e test in `auth.spec.ts`**
+- [x] **Step 1: Write the failing e2e test in `auth.spec.ts`**
 
 `verify link asks for the sign-up password and signs in`, using `page.route` mocks the way the sign-up test at line 44 does:
 1. Open `/verify-email#token=abc`. A "Password" field and a "Verify and sign in" button are visible, and the URL hash is gone.
@@ -126,7 +126,7 @@ Also add a case: a `purpose=email` link still verifies on load with no password 
 Run (needs the local app running, see `apps/web/playwright.config.ts`): `npx --prefix apps/web playwright test e2e/auth.spec.ts -g "sign-up password"`
 Expected: FAIL (no password field).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 For purpose `verify`, `VerifyEmailForm` no longer posts on load. It keeps the token in state, removes the hash as today, and renders a form with these parts:
 - the text "Enter the password you chose when you signed up."
@@ -161,7 +161,7 @@ git commit -m "feat(web): verify page asks for the sign-up password and signs in
 **Interfaces:**
 - Produces: the register body gains `"ageConfirmed": true`. If it is missing or false: 400 `age_required`, "Confirm you are 13 or older to create an account." This check runs after the existing `invalid_input` check and before the invite gate, so it costs no Argon2 or database work.
 
-- [ ] **Step 1: Write the failing Go test `TestRegisterRequiresAgeConfirmation`** in `auth_test.go`
+- [x] **Step 1: Write the failing Go test `TestRegisterRequiresAgeConfirmation`** in `auth_test.go`
 
 Use `inviteService` with `ann@example.com` (allowed). The 400 must come back without touching the nil database, which proves the check runs before any database work.
 - A body without `ageConfirmed` → 400 `age_required`.
@@ -169,7 +169,7 @@ Use `inviteService` with `ann@example.com` (allowed). The 400 must come back wit
 
 Add `"ageConfirmed":true` to `postRegisterFrom` and to every register body in `integration_test.go` (lines 75, 249, 348, plus Task 1's test).
 
-- [ ] **Step 2: Write the failing web test**
+- [x] **Step 2: Write the failing web test**
 
 Render `SignUpForm` with `renderToStaticMarkup`. Assert:
 - a `type="checkbox"` input that is `required`
@@ -181,7 +181,7 @@ Render `SignUpForm` with `renderToStaticMarkup`. Assert:
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run TestRegisterRequiresAgeConfirmation` and `npm test`
 Expected: FAIL.
 
-- [ ] **Step 4: Implement**
+- [x] **Step 4: Implement**
 
 - Go: add `AgeConfirmed bool` (JSON `ageConfirmed`) to the register input struct.
 - Web: add the checkbox state, render the required checkbox above the submit button, and send `ageConfirmed: true` in `accountRequest`.
@@ -215,7 +215,7 @@ git commit -m "feat: require 13+ age confirmation at sign-up"
 - Produces: `func (s *Service) PurgeUnverified(ctx context.Context) (int64, error)`, which returns the number of deleted accounts.
 - Produces: `func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time)`, which calls `PurgeUnverified` on each tick and logs `purged unverified accounts` with the count when it is over 0. It logs errors and keeps running.
 
-- [ ] **Step 1: Write the failing test `TestPurgeUnverified`**
+- [x] **Step 1: Write the failing test `TestPurgeUnverified`**
 
 Insert these rows directly with `created_at` relative to a fixed `now` passed to `New`:
 - (a) unverified with a password hash, 8 days old
@@ -225,12 +225,12 @@ Insert these rows directly with `created_at` relative to a fixed `now` passed to
 
 `PurgeUnverified` returns 1. Only (a) is gone, and (a)'s `app_settings` row is gone too (cascade).
 
-- [ ] **Step 2: Run it and see it fail**
+- [x] **Step 2: Run it and see it fail**
 
 Run: `PKG=./internal/auth bash scripts/test-api.sh -run TestPurgeUnverified`
 Expected: FAIL to compile (method missing).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `PurgeUnverified` runs `DELETE FROM users WHERE email_verified_at IS NULL AND password_hash IS NOT NULL AND created_at < $1` with `s.now().Add(-unverifiedLifetime)`. Task 1's re-registration resets `created_at`, so signing up again restarts the 7 days.
 
@@ -242,7 +242,7 @@ go accounts.RunPurge(ctx, purgeTicker.C)
 ```
 It runs whether or not VAPID is configured.
 
-- [ ] **Step 4: Run all API checks**
+- [x] **Step 4: Run all API checks**
 
 Run: `bash scripts/test-api.sh`
 Expected: PASS.
@@ -270,7 +270,7 @@ git commit -m "feat(auth): delete accounts that never verify after 7 days"
 - Produces: `DAYBOOK_SIGNUP_ALLOWLIST=open` (trimmed, case-insensitive) loads as a nil allowlist, meaning anyone may sign up. Unset or empty also stays open, for local development, as today.
 - The production overlay keeps requiring a non-empty value. The owner must therefore write either the invite list or the word `open`, and can't open sign-up by accident.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In the allowlist test:
 - `"open"`, `" OPEN "` and `"Open"` each give `SignupAllowlist == nil` with no error.
@@ -281,17 +281,17 @@ In the allowlist test:
 Run: `PKG=./internal/config bash scripts/test-api.sh`
 Expected: FAIL (`open` is rejected as a bad address).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Before the split loop, `strings.EqualFold(strings.TrimSpace(raw), "open")` leaves the list nil. The existing "a whitespace-only value is an error" behaviour stays.
 
-- [ ] **Step 4: Update the runbook text**
+- [x] **Step 4: Update the runbook text**
 
 - `.env.example`: "comma-separated invite list, or `open` to let anyone sign up".
 - README: a stage 1 step "Open sign-up: set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, only after plans 1a-1e are done".
 - AC-13 accepts `open`. AC-17 applies only while invite-only.
 
-- [ ] **Step 5: Run checks**
+- [x] **Step 5: Run checks**
 
 Run: `bash scripts/test-api.sh` and `npm test`. Then run `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config -q` with `DAYBOOK_SIGNUP_ALLOWLIST=open` (passes) and with it empty (fails).
 Expected: as stated.

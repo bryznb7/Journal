@@ -102,7 +102,8 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	var signupAllowlist []string
 	// Not trimmed first, so a whitespace-only value is an error rather than "unset".
-	if raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST"); raw != "" {
+	// "open" is the deliberate public setting: no allowlist.
+	if raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST"); raw != "" && !strings.EqualFold(strings.TrimSpace(raw), "open") {
 		for _, part := range strings.Split(raw, ",") {
 			v := strings.ToLower(strings.TrimSpace(part))
 			address, err := mail.ParseAddress(v)

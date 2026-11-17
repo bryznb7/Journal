@@ -216,7 +216,7 @@ func inviteService(now time.Time) *Service {
 func postRegisterFrom(service *Service, ip, password string) (*httptest.ResponseRecorder, string, string) {
 	mux := http.NewServeMux()
 	service.Register(mux)
-	r := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{"email":"zed@example.com","name":"Zed","password":"`+password+`"}`))
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{"email":"zed@example.com","name":"Zed","password":"`+password+`","ageConfirmed":true}`))
 	r.Header.Set("Origin", "http://127.0.0.1:4318")
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Real-IP", ip)
@@ -249,5 +249,23 @@ func TestRegisterValidatesBeforeInviteGate(t *testing.T) {
 	service := inviteService(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC))
 	if w, code, _ := postRegisterFrom(service, "198.51.100.1", "short"); w.Code != 400 || code != "invalid_input" {
 		t.Fatalf("short password: %d %q", w.Code, code)
+	}
+}
+
+func TestRegisterRequiresAgeConfirmation(t *testing.T) {
+	service := inviteService(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC))
+	mux := http.NewServeMux()
+	service.Register(mux)
+	for _, extra := range []string{``, `,"ageConfirmed":false`} {
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{"email":"ann@example.com","name":"Ann","password":"long enough password"`+extra+`}`))
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		var got struct{ Error struct{ Code, Message string } }
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		if w.Code != 400 || got.Error.Code != "age_required" || got.Error.Message != "Confirm you are 13 or older to create an account." {
+			t.Fatalf("%q: %d %s", extra, w.Code, w.Body.String())
+		}
 	}
 }

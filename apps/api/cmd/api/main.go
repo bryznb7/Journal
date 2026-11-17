@@ -56,6 +56,9 @@ func main() {
 	}
 	store := postgres.NewStore(pool)
 	accounts := auth.New(pool, cfg.Origin, auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, time.Now, logger, cfg.TrustProxy, cfg.SignupAllowlist)
+	purgeTicker := time.NewTicker(time.Hour)
+	defer purgeTicker.Stop()
+	go accounts.RunPurge(ctx, purgeTicker.C)
 	if cfg.VAPIDKey != nil {
 		sender := push.Sender{Client: push.NewClient(), Now: time.Now, PublicKey: cfg.VAPIDPublicKey, Subject: cfg.VAPIDSubject, Key: cfg.VAPIDKey}
 		scheduler := push.Scheduler{Store: store, Send: sender.Send, Now: time.Now, Logger: logger}

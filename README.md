@@ -129,6 +129,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
    - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
    - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
+   - Open sign-up: set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, only after plans 1a-1e are done.
    - Set `DAYBOOK_VERSION=$(git rev-parse --short=12 HEAD)`.
    - Set the five `SMTP_*` values, with port 587.
    - Generate new VAPID keys with `docker compose -f deploy/compose.yaml run --rm --no-deps api vapid-keys`, and set `VAPID_SUBJECT=mailto:<contact>`.
@@ -155,13 +156,13 @@ An unpassed gate is a no-go. Pre-migration:
 
 - [ ] AC-11: run `scripts/backup-postgres.sh` four ways. It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK daybook-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump. With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists. With `DAYBOOK_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1. With `DAYBOOK_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
 - [ ] AC-13: `dc config | grep -c daybook-local` prints `0`.
-- [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .DAYBOOK_ORIGIN, .DAYBOOK_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address.
+- [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .DAYBOOK_ORIGIN, .DAYBOOK_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address, or `open`.
 - [ ] AC-13: `dc config --images` shows `daybook-api` and `daybook-web` tagged with `git rev-parse --short=12 HEAD`.
 - [ ] AC-14: `sudo ss -tlnup` shows no listener on a non-loopback address other than sshd 22/tcp, docker-proxy 80/tcp, 443/tcp and 443/udp, and the DHCP client 68/udp.
 - [ ] AC-14: from outside, `nmap -Pn <host>` shows only 22, 80 and 443, `nmap -sU -p 5432,8025,1025 <host>` shows none open, and `dc ps` lists no mailpit.
 - [ ] AC-14: from address A, run the AC-17 command 31 times: 403 thirty times, then 429. One POST from a different public address B (a phone on mobile data) still gives 403.
 - [ ] AC-15: `curl -sI https://<host>/` shows a valid certificate and `strict-transport-security: max-age=31536000`, and `curl -sI http://<host>/` returns 308 to https.
-- [ ] AC-17: `curl -s -X POST -H 'Origin: https://<host>' -H 'Content-Type: application/json' -d '{"email":"not-invited@example.com","name":"Probe","password":"probe-password-123"}' https://<host>/api/auth/register` returns 403 with `"code":"signup_closed"`.
+- [ ] AC-17: while invite-only (not `open`), `curl -s -X POST -H 'Origin: https://<host>' -H 'Content-Type: application/json' -d '{"email":"not-invited@example.com","name":"Probe","password":"probe-password-123","ageConfirmed":true}' https://<host>/api/auth/register` returns 403 with `"code":"signup_closed"`.
 - [ ] AC-18: for a throwaway mailbox listed temporarily (see Invite someone), the verification, reset and email-change mails reach the inbox, not spam. Each shows `spf=pass dkim=pass dmarc=pass`, and its link opens on `https://<host>`. Afterwards delete the account and unlist the address.
 - [ ] AC-19: a manual `scripts/backup-postgres.sh` run exits 0, its last `backup.log` line is the `OK` line for its dump, `restic snapshots` shows a snapshot, and the heartbeat records a success.
 - [ ] AC-20: a dump restored with `restic restore` into a `mktemp -d` directory passes `scripts/backup-postgres.sh --check <dump>` (prints `counts match`); a delete of a specific object version with the server's bucket key is refused; and "Restore production" is rehearsed once on the pre-migration stack from that snapshot, ending with `curl -fsS https://<host>/api/health` returning 200.
@@ -288,7 +289,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 
 ### Edge cases
 
-- **Empty allowlist:** unset or `""` means open, so dev, `scripts/test-api.sh` and e2e behave as today. A whitespace-only value is a startup error. Production refuses to start with it unset or empty because of the `:?` guard.
+- **Empty allowlist:** unset or `""` means open, so dev, `scripts/test-api.sh` and e2e behave as today. A whitespace-only value is a startup error. The value `open` (any case) also means open and is the deliberate production setting; `open,ann@example.com` is a startup error. Production refuses to start with it unset or empty because of the `:?` guard.
 - **Duplicates:** a repeated allowlist entry is harmless. A listed address that already has an account still gets 409. A restore into a non-empty database stops at the first conflict.
 - **Bad entries:** an empty entry (`a@x.com,`), a display-name form, a whitespace-only value, or an address over 254 characters is a startup error.
 - **Time zones:** dump names and log times are UTC, and cron runs in server UTC. The API's "today" stays Asia/Taipei whatever the host's time zone, so an invitee outside UTC+8 sees streaks and the dashboard's "today" switch on the Taipei day.

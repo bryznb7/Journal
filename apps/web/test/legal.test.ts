@@ -67,7 +67,6 @@ test("the footer links both legal pages and the sign-up form states the agreemen
   const start = all.indexOf("export function SignUpForm");
   const form = all.slice(start, all.indexOf("export function", start + 1));
   for (const s of ["By creating an account you agree to the", 'href="/terms"', 'href="/privacy"']) assert.ok(form.includes(s), s);
-  assert.ok(!form.includes('type="checkbox"'));
 });
 
 test("deploy files pass the contact address to the web service", () => {
