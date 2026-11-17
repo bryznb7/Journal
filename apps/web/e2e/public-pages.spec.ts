@@ -13,7 +13,6 @@ const AUTH_PAGES = [
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"]
 ] as const;
-const LEGAL_UPDATED = "Last updated 7 November 2026";
 
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
   const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
@@ -193,7 +192,7 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
       const body = await response.text();
       expect(response.status(), route).toBe(200);
       expect(body, route).toContain(h1);
-      expect(body, route).toContain(LEGAL_UPDATED);
+      expect(body, route).toContain("Effective ");
       if (email) expect(body, route).toContain(`href="mailto:${email}"`);
       else {
         expect(body, route).toContain("Contact details have not been set up for this installation yet.");
@@ -322,8 +321,8 @@ for (const viewport of [DESKTOP, PHONE]) {
           expect(r.brand && r.toggle, at).toBe(true);
           expect(r.footerText, at).toContain("A private daily journal.");
           expect(r.footerText, at).toContain("©");
-          expect(r.footerInteractive, at).toBe(2);
-          expect(r.footerLinks, at).toEqual(["/privacy", "/terms"]);
+          expect(r.footerInteractive, at).toBe(3);
+          expect(r.footerLinks, at).toEqual(["/help", "/privacy", "/terms"]);
           expect(r.small, at).toEqual([]);
           expect(r.hiddenFocusable, at).toBe(0);
           expect(r.radioCount, at).toBe(3);
@@ -402,7 +401,8 @@ test("phone layout", async ({ browser, baseURL }) => {
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
     }
-    await expect(phone.page.locator("main > :last-child a")).toHaveCount(1);
+    await expect(phone.page.locator("main > :last-child a")).toHaveCount(2);
+    await expect(phone.page.locator("main > :last-child a[href=\"/privacy\"]")).toHaveCount(1);
     await expect(phone.page.locator("main > :last-child .landing-cta a")).toHaveAttribute("href", "/sign-up");
     await expect(phone.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
     for (const el of await phone.page.locator(".landing-stop-text").all()) await expect(el).toHaveCSS("position", "static");
