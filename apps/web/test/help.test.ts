@@ -66,3 +66,16 @@ test("AC-28 help is linked", () => {
   for (const href of ["/help", "/privacy", "/terms"]) assert.ok(shell.includes(`href="${href}"`), href);
   assert.ok(read("components/app-shell.tsx").includes('href="/help"'));
 });
+
+test("help renders one lede right after the h1 (e2e public-pages shell needs .public-lede)", () => {
+  const html = render(null);
+  assert.equal((html.match(/class="public-lede"/g) ?? []).length, 1);
+  assert.match(html, /<\/h1><p class="public-lede">Answers about/);
+});
+
+test("public-legal wraps unbreakable tokens so 360px never scrolls sideways", () => {
+  const css = read("app/globals.css");
+  const rule = /\.public-legal\s*\{([^}]*)\}/.exec(css);
+  assert.ok(rule, ".public-legal rule exists");
+  assert.match(rule[1], /overflow-wrap:\s*anywhere/);
+});

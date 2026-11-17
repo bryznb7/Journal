@@ -2,7 +2,7 @@ import { CONTACT_FALLBACK, LegalPage } from "../legal/legal-page";
 
 // Numbers here are pinned to the code by test/help.test.ts (AC-23).
 export function HelpText({ email }: { email: string | null }) {
-  return <LegalPage title="Help">
+  return <LegalPage title="Help" lede="Answers about emails that do not arrive, passwords, exporting your journal and deleting your account.">
     <section aria-labelledby="email">
       <h2 id="email">Didn’t get the email?</h2>
       <p>Check your spam folder first. Verification and email-change links last 24 hours; reset links last 1 hour.</p>

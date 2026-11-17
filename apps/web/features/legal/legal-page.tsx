@@ -4,13 +4,13 @@ import { PublicShell } from "../landing/public-shell";
 export const CONTACT_FALLBACK = "Contact details have not been set up for this installation yet.";
 
 // email undefined leaves out the contact section (Help renders its own); null shows the fallback.
-export function LegalPage({ title, email, effective, draft, children }: {
-  title: string; email?: string | null; effective?: string; draft?: boolean; children?: ReactNode;
+export function LegalPage({ title, lede, email, effective, draft, children }: {
+  title: string; lede?: string; email?: string | null; effective?: string; draft?: boolean; children?: ReactNode;
 }) {
   return <PublicShell>
     <article className="public-legal">
       <h1 className="public-h1">{title}</h1>
-      {effective && <p className="public-lede">Effective {effective}</p>}
+      {(lede ?? effective) && <p className="public-lede">{lede ?? `Effective ${effective}`}</p>}
       {draft && <p role="note" className="legal-draft">Draft, pending legal review. Not yet in effect.</p>}
       {children}
       {email !== undefined && <section aria-labelledby="contact">
