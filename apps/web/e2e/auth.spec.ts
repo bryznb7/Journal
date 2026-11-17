@@ -146,17 +146,6 @@ test.describe("bot check", () => {
       const page = await context.newPage();
       const bodies: string[] = [];
       let fail = true;
-      // The always-pass key hands out the same token every time, so count widget resets to prove spent() ran.
-      await page.addInitScript(() => {
-        const w = window as unknown as { __resets: number; turnstile?: { reset: (id: string) => void } };
-        w.__resets = 0;
-        let api: { reset: (id: string) => void } | undefined;
-        Object.defineProperty(window, "turnstile", {
-          configurable: true,
-          get: () => api,
-          set: (value) => { api = value; const reset = value.reset.bind(value); value.reset = (id: string) => { w.__resets += 1; reset(id); }; },
-        });
-      });
       await page.route("**/api/auth/register", async (route) => {
         bodies.push(route.request().postData() ?? "");
         if (fail) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "bot_check_failed", message: "The bot check didn't pass. Try it again." } }) });
@@ -169,6 +158,14 @@ test.describe("bot check", () => {
       await page.getByLabel(/13 or older/).check();
       const create = page.getByRole("button", { name: "Create account" });
       await expect(create).toBeEnabled();
+      // The always-pass key hands out the same token every time, so count widget resets to prove spent() ran.
+      // Wrapped after load: trapping window.turnstile before Cloudflare's script runs breaks the script.
+      await page.evaluate(() => {
+        const w = window as unknown as { __resets: number; turnstile: { reset: (id: string) => void } };
+        w.__resets = 0;
+        const reset = w.turnstile.reset.bind(w.turnstile);
+        w.turnstile.reset = (id: string) => { w.__resets += 1; reset(id); };
+      });
       await create.click();
       await expect(page.getByRole("alert").filter({ hasText: "The bot check didn't pass. Try it again." })).toBeVisible();
       expect(bodies).toHaveLength(1);
@@ -246,12 +243,14 @@ test.describe("bot check", () => {
         await page.getByLabel(/13 or older/).check();
         await expect(page.getByRole("button", { name: "Create account" })).toBeEnabled();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        const frame = await page.locator(".daybook-auth-form .bot-check iframe").boundingBox();
+        // Cloudflare puts its iframe in a closed shadow root, so measure the widget's host element instead.
+        const widget = await page.locator(".daybook-auth-form .bot-check > div").boundingBox();
         const form = await page.locator(".daybook-auth-form").boundingBox();
-        expect(frame).not.toBeNull();
+        expect(widget).not.toBeNull();
         expect(form).not.toBeNull();
-        expect(frame!.x).toBeGreaterThanOrEqual(form!.x);
-        expect(frame!.x + frame!.width).toBeLessThanOrEqual(form!.x + form!.width);
+        expect(widget!.height).toBeGreaterThan(100); // compact (150×140), not normal (300×65)
+        expect(widget!.x).toBeGreaterThanOrEqual(form!.x);
+        expect(widget!.x + widget!.width).toBeLessThanOrEqual(form!.x + form!.width);
       } finally {
         await context.close();
       }
