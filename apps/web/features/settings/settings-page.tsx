@@ -143,7 +143,7 @@ export function SettingsPage() {
           <option value="">All entries</option>
           {years.map((year) => <option key={year} value={year}>{year}</option>)}
         </select>
-        <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`daybook-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download Markdown</button>
+        <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`dearo-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download Markdown</button>
       </div>}
     </section>
 

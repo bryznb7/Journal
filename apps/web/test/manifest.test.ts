@@ -7,7 +7,8 @@ import manifest from "../app/manifest";
 const m = manifest();
 
 test("manifest has the fields browsers need to offer installation", () => {
-  assert.equal(m.name, "Daybook");
+  assert.equal(m.name, "Dearo");
+  assert.equal(m.short_name, "Dearo");
   assert.equal(m.display, "standalone");
   assert.equal(m.start_url, "/dashboard");
   assert.ok(m.icons?.some((icon) => icon.sizes === "192x192"));

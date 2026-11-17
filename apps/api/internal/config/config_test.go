@@ -138,7 +138,8 @@ func TestSignupAllowlistConfig(t *testing.T) {
 	if err != nil || !slices.Equal(config.SignupAllowlist, []string{"ann@example.com", "bob@example.com"}) {
 		t.Fatalf("allowlist = %v, %v", config.SignupAllowlist, err)
 	}
-	values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"] = "site", "secret"
+	values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"], values["DAYBOOK_LEGAL_STATUS"] = "site", "secret", "final"
+	setLegal(values)
 	for _, open := range []string{"open", " OPEN ", "Open"} {
 		values["DAYBOOK_SIGNUP_ALLOWLIST"] = open
 		if config, err = Load(get); err != nil || config.SignupAllowlist != nil {
@@ -175,6 +176,46 @@ func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 	}
 }
 
+func setLegal(values map[string]string) {
+	for _, name := range legalValueNames {
+		values[name] = "x"
+	}
+	values["DAYBOOK_LEGAL_EFFECTIVE_DATE"] = "2026-12-01"
+}
+
+func TestOpenSignupNeedsLegalValues(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL": "postgres://daybook:secret@db/daybook", "DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "daybook@localhost",
+		"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "DAYBOOK_SIGNUP_ALLOWLIST": "open", "DAYBOOK_LEGAL_STATUS": "final",
+	}
+	get := func(key string) string { return values[key] }
+	setLegal(values)
+	if _, err := Load(get); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range legalValueNames {
+		for _, bad := range []string{"", "  ", "a<b", "a>b", "a\x01b", strings.Repeat("x", 121)} {
+			setLegal(values)
+			values[name] = bad
+			if _, err := Load(get); err == nil || err.Error() != "DAYBOOK_SIGNUP_ALLOWLIST=open needs a valid "+name {
+				t.Fatalf("%s %q: err = %v", name, bad, err)
+			}
+		}
+	}
+	for _, bad := range []string{"2026/12/01", "2026-02-30", "2026-1-1"} {
+		setLegal(values)
+		values["DAYBOOK_LEGAL_EFFECTIVE_DATE"] = bad
+		if _, err := Load(get); err == nil {
+			t.Fatalf("date %q accepted", bad)
+		}
+	}
+	values["DAYBOOK_SIGNUP_ALLOWLIST"] = "a@example.com"
+	if _, err := Load(get); err != nil {
+		t.Fatalf("allowlist does not need legal values: %v", err)
+	}
+}
+
 func TestTurnstileConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
@@ -184,6 +225,8 @@ func TestTurnstileConfig(t *testing.T) {
 		"SMTP_FROM":      "daybook@localhost",
 	}
 	get := func(key string) string { return values[key] }
+	values["DAYBOOK_LEGAL_STATUS"] = "final"
+	setLegal(values)
 	set := func(site, secret, allowlist string) {
 		values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"], values["DAYBOOK_SIGNUP_ALLOWLIST"] = site, secret, allowlist
 	}
@@ -219,6 +262,43 @@ func TestTurnstileConfig(t *testing.T) {
 	set("", "", "a@example.com,b@example.com")
 	if _, err := Load(get); err != nil {
 		t.Fatalf("address list without keys: %v", err)
+	}
+}
+
+func TestLegalStatusSignupGate(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":         "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN":       "http://127.0.0.1:4318",
+		"SMTP_HOST":            "mailpit",
+		"SMTP_PORT":            "1025",
+		"SMTP_FROM":            "daybook@localhost",
+		"TURNSTILE_SITE_KEY":   "site",
+		"TURNSTILE_SECRET_KEY": "secret",
+	}
+	get := func(key string) string { return values[key] }
+	const want = "DAYBOOK_SIGNUP_ALLOWLIST=open needs DAYBOOK_LEGAL_STATUS=final"
+	setLegal(values)
+	values["DAYBOOK_SIGNUP_ALLOWLIST"] = "open"
+	for _, status := range []string{"", "draft", "Final"} {
+		values["DAYBOOK_LEGAL_STATUS"] = status
+		if _, err := Load(get); err == nil || err.Error() != want {
+			t.Fatalf("status %q: err = %v", status, err)
+		}
+	}
+	for _, status := range []string{"final", " final "} {
+		values["DAYBOOK_LEGAL_STATUS"] = status
+		if _, err := Load(get); err != nil {
+			t.Fatalf("status %q: %v", status, err)
+		}
+	}
+	delete(values, "DAYBOOK_LEGAL_STATUS")
+	values["DAYBOOK_SIGNUP_ALLOWLIST"] = "a@example.com"
+	if _, err := Load(get); err != nil {
+		t.Fatalf("allowlist with draft status: %v", err)
+	}
+	values["DAYBOOK_SIGNUP_ALLOWLIST"] = ""
+	if _, err := Load(get); err != nil {
+		t.Fatalf("no allowlist with draft status: %v", err)
 	}
 }
 

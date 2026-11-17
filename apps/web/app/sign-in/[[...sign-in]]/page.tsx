@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { AuthPage } from "../../../features/account/auth-page";
 import { SignInForm } from "../../../features/account/auth-forms";
 
-export const metadata = { title: "Sign in – Daybook" };
+export const metadata = { title: "Sign in – Dearo" };
 
 // connection() makes the page dynamic, so the site key is read from the environment on every request.
 export default async function SignInPage() {

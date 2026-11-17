@@ -48,7 +48,7 @@ export type DaybookContext = {
   openSearch(query?: string): void;
 };
 
-const Daybook = createContext<DaybookContext | null>(null);
+const ShellContext = createContext<DaybookContext | null>(null);
 const defaultSettings: Settings = { appearanceMode: "system", accentColor: "green", birthDate: null };
 const appearanceModes: AppearanceMode[] = ["light", "dark", "system"];
 const accentColors: AccentColor[] = ["green", "blue", "plum", "terracotta", "gold"];
@@ -63,7 +63,7 @@ const navigation: [string, string, Section][] = [
 const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
 
 export function useDaybook(): DaybookContext {
-  const value = useContext(Daybook);
+  const value = useContext(ShellContext);
   if (!value) throw new Error("useDaybook must be used inside AppShell.");
   return value;
 }
@@ -368,7 +368,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (loadError) return <main className="configuration-error" role="alert">Unable to load your account. <button type="button" onClick={() => location.reload()}>Retry</button></main>;
   if (!isLoaded || invalidated || !identityValid || !isSignedIn || !userId || !account) {
-    return <p className="opening-status" role="status">Opening Daybook…</p>;
+    return <p className="opening-status" role="status">Opening Dearo…</p>;
   }
 
   const name = account.name.split(/\s+/)[0] || "there";
@@ -378,16 +378,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, todayWritten, setTodayWritten, openSearch };
 
   return (
-    <Daybook.Provider value={context}>
+    <ShellContext.Provider value={context}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="app-shell" data-collapsed={collapsed ? "" : undefined}>
         <header className="mobile-bar">
           <button ref={navToggle} className="nav-toggle" type="button" aria-controls="app-sidebar" aria-expanded={navOpen} onClick={toggleNavigation}>
             {icons.menu}<span>Menu</span>
           </button>
-          <span className="brand-name">Daybook</span>
+          <span className="brand-name">Dearo</span>
           <span className="mobile-actions">
-            <button type="button" className="icon-btn" aria-label="Search your Daybook" onClick={() => openSearch()}>{icons.search}</button>
+            <button type="button" className="icon-btn" aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
             <Link className="icon-btn" href={`/journal/${today}`} aria-label="Write today's entry">{icons.journal}</Link>
           </span>
         </header>
@@ -403,8 +403,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           }}
         >
           <div className="side-top">
-            <Link className="brand" href="/dashboard" aria-label="Daybook home" onClick={() => closeNavigation()}>
-              {logo}<span className="brand-name side-hide">Daybook</span>
+            <Link className="brand" href="/dashboard" aria-label="Dearo home" onClick={() => closeNavigation()}>
+              {logo}<span className="brand-name side-hide">Dearo</span>
             </Link>
             <button type="button" className="icon-btn flat side-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
@@ -444,6 +444,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <hr />
                 <Link href="/account" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Account settings</Link>
                 <Link href="/settings" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Settings</Link>
+                <Link href="/help" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Help</Link>
                 <InstallButton />
                 <button type="button" onClick={signOut}>Sign out</button>
               </div>
@@ -458,7 +459,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button className="nav-backdrop" type="button" aria-label="Close navigation" hidden={!navOpen} onClick={() => closeNavigation(true)} />
         <div className="app-content">
           <div className="shell-topbar">
-            <button type="button" className="search-field" aria-label="Search your Daybook" onClick={() => openSearch()}>
+            <button type="button" className="search-field" aria-label="Search your journal" onClick={() => openSearch()}>
               {icons.search}<span>Search your journal</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
@@ -471,6 +472,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       {confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
       <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
-    </Daybook.Provider>
+    </ShellContext.Provider>
   );
 }

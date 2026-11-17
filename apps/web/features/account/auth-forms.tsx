@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useBotCheck } from "./bot-check";
+import { AGE_RULE } from "../../lib/brand";
 
 type ApiError = Error & { code?: string };
 
@@ -95,7 +96,7 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
     <label>Password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     <p>Use at least 12 characters.</p>
     {message && <p role="alert">{message}</p>}
-    <label className="auth-check"><input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /> I'm 13 or older, and if I'm under the age of digital consent in my country, my parent or guardian agrees.</label>
+    <label className="auth-check"><input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /> {AGE_RULE}</label>
     {bot.widget}
     <button type="submit" className="primary" disabled={pending || !bot.ready}>Create account</button>
     <p>By creating an account you agree to the <Link href="/terms">Terms</Link> and the <Link href="/privacy">Privacy Policy</Link>.</p>

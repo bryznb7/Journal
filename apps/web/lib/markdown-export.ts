@@ -17,7 +17,7 @@ export function toMarkdown(doc: BackupDocument, year: string | null): string {
       const d = new Date(`${entry.date}T00:00:00Z`);
       return `## ${weekdays[d.getUTCDay()]}, ${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}\n\n${entry.content.trimEnd()}`;
     });
-  return [year === null ? "# Daybook journal" : `# Daybook journal – ${year}`, ...blocks].join("\n\n") + "\n";
+  return [year === null ? "# Dearo journal" : `# Dearo journal – ${year}`, ...blocks].join("\n\n") + "\n";
 }
 
 export function downloadText(name: string, text: string) {

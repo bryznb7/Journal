@@ -110,7 +110,7 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .daybook-auth-form [role="alert"] { color: var(--bad); }
 .daybook-auth-form .auth-notice { padding: .85rem 1rem; color: var(--text); background: var(--frame); border: 1px solid var(--hairline); border-radius: var(--radius-sm); font-weight: 600; }
 .daybook-auth-form button.secondary { margin-top: .8rem; }
-.daybook-auth-form a, .public-legal a { text-decoration-color: var(--accent-mark); text-decoration-thickness: 2px; }
+.daybook-auth-form a, .public-legal a, .landing-data-text a { text-decoration-color: var(--accent-mark); text-decoration-thickness: 2px; }
 
 .app-shell { min-height: 100dvh; display: grid; grid-template-columns: 248px minmax(0, 1fr); transition: grid-template-columns 200ms ease-out; }
 .mobile-bar, .nav-backdrop, .nav-toggle { display: none; }
@@ -639,10 +639,11 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .public-footer .brand { flex: none; }
 .public-footer p { margin: 0; color: var(--text-muted); font-size: .88rem; }
 .public-footer-links { display: flex; gap: 1rem; }
-.public-footer-links a, .public-legal a { display: inline-flex; min-height: 44px; align-items: center; color: var(--text); }
-.public-legal { max-width: 42rem; padding-block: clamp(2rem, 6vw, 4rem); }
+.public-footer-links a, .public-legal a, .landing-data-text a { display: inline-flex; min-height: 44px; align-items: center; color: var(--text); }
+.public-legal { max-width: 42rem; overflow-wrap: anywhere; padding-block: clamp(2rem, 6vw, 4rem); }
 .public-legal h2 { margin-top: 2rem; padding-top: 24px; border-top: 1px solid var(--hairline); font: 500 24px/1.25 var(--reading); }
 .public-legal :is(p, li) { line-height: 1.7; }
+.legal-draft { padding: .85rem 1rem; border: 1px solid var(--warn); border-radius: var(--radius-sm); }
 @media (max-width: 760px) {
   .public-auth { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .public-h1 { font-size: clamp(2.7rem, 11vw, 4rem); }

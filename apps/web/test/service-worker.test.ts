@@ -122,23 +122,23 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([["/offline.html", "/icon-192.png"]])); // vm arrays are cross-realm
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of ["offline.html", "icon-192.png"]) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("cache name is daybook-static-v3", () => {
-  assert.match(read("sw.js").toString(), /const CACHE = "daybook-static-v3"/);
+test("AC-4: cache name is daybook-static-v4", () => {
+  assert.match(read("sw.js").toString(), /const CACHE = "daybook-static-v4"/);
 });
 
 test("AC-5: offline page content", () => {
   const html = read("offline.html").toString();
-  for (const text of ["Can't reach Daybook", 'role="alert"', "Try again", "daybook:theme", 'addEventListener("online"']) assert.ok(html.includes(text), text);
+  for (const text of ["Can't reach Dearo", 'role="alert"', "Try again", "daybook:theme", 'addEventListener("online"']) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("/api/"));
 });
 
@@ -151,7 +151,7 @@ test("AC-19: push shows the fixed notification and ignores data", async () => {
   const worker = loadWorker({ fetch: async () => new Response("x") });
   const { waited } = await worker.notify("push", { data: { text: () => "secret entry" } });
   assert.deepEqual(waited, [worker.shownMarker]);
-  assert.equal(JSON.stringify(worker.log.shown), JSON.stringify([["Daybook", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }]]));
+  assert.equal(JSON.stringify(worker.log.shown), JSON.stringify([["Dearo", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }]]));
   assert.equal(worker.log.fetch.length, 0);
 });
 

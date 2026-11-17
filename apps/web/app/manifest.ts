@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Daybook",
-    short_name: "Daybook",
+    name: "Dearo",
+    short_name: "Dearo",
     description: "A private journal for daily entries, thoughts and a wishlist.",
     start_url: "/dashboard",
     scope: "/",

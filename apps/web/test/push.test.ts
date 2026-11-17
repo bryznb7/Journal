@@ -153,7 +153,7 @@ test("saveReminder stops when notifications are denied", async () => {
     const api = fakeApi();
     const setStatus = statusRecorder();
     assert.equal(await saveReminder({ notification, serviceWorker, api, setStatus }, input), null);
-    assert.deepEqual(setStatus.statuses, [["Notifications are blocked for Daybook.", "error"]]);
+    assert.deepEqual(setStatus.statuses, [["Notifications are blocked for Dearo.", "error"]]);
     assert.equal(api.calls.length, 0);
     assert.deepEqual(serviceWorker.log, []);
   }

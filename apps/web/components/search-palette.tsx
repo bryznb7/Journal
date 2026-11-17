@@ -144,7 +144,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
             ref={input}
             autoFocus
             role="combobox"
-            aria-label="Search your Daybook"
+            aria-label="Search your journal"
             aria-expanded="true"
             aria-controls="palette-results"
             aria-activedescendant={current ? `palette-${current.id}` : undefined}

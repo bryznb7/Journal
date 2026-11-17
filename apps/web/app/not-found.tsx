@@ -5,7 +5,7 @@ import { AuthPage } from "../features/account/auth-page";
 export default async function NotFound() {
   const signedIn = (await cookies()).has("daybook_session");
   return <>
-    <title>Page not found – Daybook</title>
+    <title>Page not found – Dearo</title>
     <AuthPage title="Page not found.">
       <div className="daybook-auth-form">
         <h2>Nothing here</h2>

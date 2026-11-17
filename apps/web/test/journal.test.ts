@@ -179,3 +179,8 @@ test("the version history dialog and the conflict notice carry the version histo
   for (const s of ['aria-labelledby="version-history-title"', "/api/journal/versions/", "No earlier versions yet.", "Restore is available once this day's text is saved."]) assert.ok(dialog.includes(s), s);
   assert.ok(readFileSync(new URL("../components/draft-conflict.tsx", import.meta.url), "utf8").includes("The saved version will stay in Version history."));
 });
+
+test("AC-30 onboarding card copy", () => {
+  const source = readFileSync(new URL("../features/journal/journal-page.tsx", import.meta.url), "utf8");
+  for (const s of ["Welcome to Dearo", "Your journal is private to your account. It saves as you type.", "journal-onboarding-dismissed", 'sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false);']) assert.ok(source.includes(s), s);
+});

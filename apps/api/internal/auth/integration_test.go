@@ -19,9 +19,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type captureMail struct{ body string }
+type captureMail struct{ subject, body string }
 
-func (mail *captureMail) Send(_, _, body string) error { mail.body = body; return nil }
+func (mail *captureMail) Send(_, subject, body string) error {
+	mail.subject, mail.body = subject, body
+	return nil
+}
 
 func TestLocalAccountFlow(t *testing.T) {
 	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")

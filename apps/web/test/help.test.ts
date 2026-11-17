@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HelpText } from "../features/help/help-text";
+import { CONTACT_FALLBACK } from "../features/legal/legal-page";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+// renderToStaticMarkup puts <!-- --> between adjacent text nodes; a browser shows none.
+const render = (email: string | null) => renderToStaticMarkup(createElement(HelpText, { email })).replaceAll("<!-- -->", "");
+const IDS = ["email", "password", "export", "delete", "feedback"];
+
+test("AC-25 help page is a server page", () => {
+  const page = read("app/help/page.tsx");
+  assert.ok(!page.includes('"use client"'));
+  assert.ok(page.includes("await connection()"));
+  assert.ok(page.includes("contactEmail(process.env.DAYBOOK_CONTACT_EMAIL)"));
+  const html = render(null);
+  for (const id of IDS) {
+    assert.ok(html.includes(`<section aria-labelledby="${id}"`), `section ${id}`);
+    assert.ok(html.includes(`id="${id}"`), `id ${id}`);
+  }
+  assert.ok(html.includes(CONTACT_FALLBACK));
+  assert.ok(!html.includes("mailto:"));
+  assert.ok(render("help@example.com").includes('href="mailto:help@example.com"'));
+});
+
+test("AC-26 help answers", () => {
+  const html = render(null);
+  for (const s of ["Resend verification email button appears", "Send a new link", "Typed the wrong address? Sign up again with the right one", "Resend does not reissue email-change links. Change the email again instead.",
+    "The reply is the same whether or not an account exists.", "The verify page asks for the sign-up password.",
+    "Only verified accounts get a link, and it lasts 1 hour.", "The deletion is immediate and permanent, and unsent drafts on this device are cleared.", "wait 15 minutes",
+    "not Forgot password", "already has an account", 'href="/forgot-password"', "12 characters", "signs you out on every device",
+    "turns off reminders", "Export backup", "replaces everything", "version history", "cannot be restored", "Export a backup first",
+    'href="#export"', "Delete account", "current password", "other devices"]) assert.ok(html.includes(s), s);
+});
+
+test("AC-23 help numbers come from the code", () => {
+  const routes = root("apps/api/internal/auth/routes.go");
+  const life = routes.match(/func tokenLifetime[\s\S]*?\n}/)?.[0] ?? "";
+  assert.ok(life.includes("return time.Hour") && life.includes("return 24 * time.Hour"));
+  const auth = root("apps/api/internal/auth/auth.go");
+  assert.ok(auth.includes("15 * time.Minute"));
+  const days = auth.match(/unverifiedLifetime = (\d+) \* 24 \* time\.Hour/)?.[1];
+  assert.equal(days, "7");
+  const html = render(null);
+  for (const s of ["24 hours", "1 hour", "15 minutes", `${days} days`]) assert.ok(html.includes(s), s);
+});
+
+test("AC-27 export list matches backup.Parse", () => {
+  const labels: Record<string, string> = { dailyEntries: "entries", thoughtTypes: "thought types", thoughts: "thoughts", wishlistItems: "wishlist", settings: "settings" };
+  const src = root("apps/api/internal/backup/backup.go");
+  const base = src.match(/topKeys := \[\]string\{([^}]*)\}/)?.[1].match(/"(\w+)"/g)?.map((k) => k.slice(1, -1)) ?? [];
+  const added = [...src.matchAll(/append\(topKeys, "(\w+)"\)/g)].map((m) => m[1]);
+  const keys = [...base, ...added].filter((k) => k !== "schemaVersion" && k !== "exportedAt").sort();
+  assert.deepEqual(keys, Object.keys(labels).sort());
+  const html = render(null);
+  const section = html.slice(html.indexOf('<section aria-labelledby="export"'), html.indexOf("</section>", html.indexOf('<section aria-labelledby="export"')));
+  for (const label of Object.values(labels)) assert.ok(section.includes(label), label);
+});
+
+test("AC-28 help is linked", () => {
+  const shell = read("features/landing/public-shell.tsx");
+  for (const href of ["/help", "/privacy", "/terms"]) assert.ok(shell.includes(`href="${href}"`), href);
+  assert.ok(read("components/app-shell.tsx").includes('href="/help"'));
+});
+
+test("help renders one lede right after the h1 (e2e public-pages shell needs .public-lede)", () => {
+  const html = render(null);
+  assert.equal((html.match(/class="public-lede"/g) ?? []).length, 1);
+  assert.match(html, /<\/h1><p class="public-lede">Answers about/);
+});
+
+test("public-legal wraps unbreakable tokens so 360px never scrolls sideways", () => {
+  const css = read("app/globals.css");
+  const rule = /\.public-legal\s*\{([^}]*)\}/.exec(css);
+  assert.ok(rule, ".public-legal rule exists");
+  assert.match(rule[1], /overflow-wrap:\s*anywhere/);
+});

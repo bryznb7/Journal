@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createWishlistItemWriter, goalStatus, goalsInProgress, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpdatePayload, wishlistUpsert } from "../lib/wishlist";
+import { createWishlistItemWriter, goalStatus, goalsInProgress, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpdatePayload, wishlistUpsert, wishlistEmptyText } from "../lib/wishlist";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StatusPill } from "../components/status-pill";
@@ -129,4 +129,14 @@ test("StatusPill picks an icon per tone and label", () => {
   assert.ok(pill("On track", "ok").includes(icon("check")));
   assert.ok(pill("Overdue", "bad").includes(icon("alert")));
   assert.notEqual(pill("Dropped", "neutral"), pill("Starts Nov 20", "neutral").replace("Starts Nov 20", "Dropped"));
+});
+
+test("AC-31 wishlist empty text", async () => {
+  const { readFileSync } = await import("node:fs");
+  assert.equal(wishlistEmptyText(0), "No wishlist items yet. Use Add item to save something you'd like to do, see or own.");
+  assert.equal(wishlistEmptyText(3), "No items in this view.");
+  const src = readFileSync(new URL("../features/wishlist/wishlist-page.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes("wishlistEmptyText(items.length)"));
+  assert.equal(src.match(/>Add item</g)?.length, 1);
+  assert.ok(!src.includes("New item"));
 });

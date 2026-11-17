@@ -6,14 +6,13 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const HERO = "Write a better tomorrow.";
 const AUTH_PAGES = [
   ["/sign-in", HERO],
-  ["/sign-up", "Start your Daybook."],
+  ["/sign-up", "Start your journal."],
   ["/forgot-password", "Find your way back."],
   ["/reset-password", "Start again securely."],
   ["/verify-email", "Confirm your email."],
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"]
 ] as const;
-const LEGAL_UPDATED = "Last updated 7 November 2026";
 
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
   const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
@@ -29,12 +28,12 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   const signedOut = await getRoot(baseURL);
   expect(signedOut.status).toBe(200);
   expect(signedOut.body).toContain(HERO);
-  expect(signedOut.body).not.toContain("Opening Daybook");
+  expect(signedOut.body).not.toContain("Opening Dearo");
   expect(signedOut.cacheControl).toContain("no-store");
 
   const hinted = await getRoot(baseURL, { cookie: "daybook_session=x" });
   expect(hinted.status).toBe(200);
-  expect(hinted.body).toContain("Opening Daybook");
+  expect(hinted.body).toContain("Opening Dearo");
   expect(hinted.body).not.toContain(HERO);
   expect(hinted.cacheControl).toContain("no-store");
 });
@@ -109,7 +108,7 @@ test("an offline navigation shows the offline page and Try again comes back", as
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await context.setOffline(true);
     await page.goto("/sign-in");
-    await expect(page.getByRole("heading", { level: 1, name: "Can't reach Daybook" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
     // offline.html also reloads on `online`; drop that listener so the click is what brings the page back.
     await page.evaluate("window.removeEventListener('online', reload)");
     await context.setOffline(false);
@@ -193,7 +192,7 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
       const body = await response.text();
       expect(response.status(), route).toBe(200);
       expect(body, route).toContain(h1);
-      expect(body, route).toContain(LEGAL_UPDATED);
+      expect(body, route).toContain("Effective ");
       if (email) expect(body, route).toContain(`href="mailto:${email}"`);
       else {
         expect(body, route).toContain("Contact details have not been set up for this installation yet.");
@@ -217,14 +216,15 @@ test("sign-up notes the terms; its only checkbox is the age confirmation", async
 });
 
 const PAGES = [
-  ["/", "Daybook", HERO],
-  ["/sign-in", "Sign in – Daybook", HERO],
-  ["/sign-up", "Create account – Daybook", "Start your Daybook."],
-  ["/forgot-password", "Reset password – Daybook", "Find your way back."],
-  ["/reset-password", "Choose a new password – Daybook", "Start again securely."],
-  ["/verify-email", "Confirm your email – Daybook", "Confirm your email."],
-  ["/privacy", "Privacy Policy – Daybook", "Privacy Policy"],
-  ["/terms", "Terms of Service – Daybook", "Terms of Service"]
+  ["/", "Dearo", HERO],
+  ["/sign-in", "Sign in – Dearo", HERO],
+  ["/sign-up", "Create account – Dearo", "Start your journal."],
+  ["/forgot-password", "Reset password – Dearo", "Find your way back."],
+  ["/reset-password", "Choose a new password – Dearo", "Start again securely."],
+  ["/verify-email", "Confirm your email – Dearo", "Confirm your email."],
+  ["/privacy", "Privacy Policy – Dearo", "Privacy Policy"],
+  ["/terms", "Terms of Service – Dearo", "Terms of Service"],
+  ["/help", "Help – Dearo", "Help"]
 ] as const;
 type Mode = "light" | "dark";
 const DESKTOP = { width: 1280, height: 900 };
@@ -321,8 +321,8 @@ for (const viewport of [DESKTOP, PHONE]) {
           expect(r.brand && r.toggle, at).toBe(true);
           expect(r.footerText, at).toContain("A private daily journal.");
           expect(r.footerText, at).toContain("©");
-          expect(r.footerInteractive, at).toBe(2);
-          expect(r.footerLinks, at).toEqual(["/privacy", "/terms"]);
+          expect(r.footerInteractive, at).toBe(3);
+          expect(r.footerLinks, at).toEqual(["/help", "/privacy", "/terms"]);
           expect(r.small, at).toEqual([]);
           expect(r.hiddenFocusable, at).toBe(0);
           expect(r.radioCount, at).toBe(3);
@@ -401,7 +401,8 @@ test("phone layout", async ({ browser, baseURL }) => {
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
     }
-    await expect(phone.page.locator("main > :last-child a")).toHaveCount(1);
+    await expect(phone.page.locator("main > :last-child a")).toHaveCount(2);
+    await expect(phone.page.locator("main > :last-child a[href=\"/privacy\"]")).toHaveCount(1);
     await expect(phone.page.locator("main > :last-child .landing-cta a")).toHaveAttribute("href", "/sign-up");
     await expect(phone.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
     for (const el of await phone.page.locator(".landing-stop-text").all()) await expect(el).toHaveCSS("position", "static");
@@ -485,5 +486,20 @@ test("auth pages have one primary and the landing logs no errors", async ({ brow
     } finally {
       await landing.context.close();
     }
+  }
+});
+
+test("help answers the four questions", async ({ browser, baseURL }) => {
+  const { context, page } = await open(browser, baseURL, DESKTOP);
+  try {
+    const response = await page.goto("/help");
+    expect(response?.status()).toBe(200);
+    for (const name of ["Didn’t get the email?", "Forgot your password?", "How do I export my journal?", "How do I delete my account?"]) {
+      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+    }
+    await page.goto("/help#delete");
+    await expect(page.getByRole("heading", { level: 2, name: "How do I delete my account?" })).toBeInViewport();
+  } finally {
+    await context.close();
   }
 });
