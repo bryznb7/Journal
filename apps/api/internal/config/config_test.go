@@ -138,8 +138,14 @@ func TestSignupAllowlistConfig(t *testing.T) {
 	if err != nil || !slices.Equal(config.SignupAllowlist, []string{"ann@example.com", "bob@example.com"}) {
 		t.Fatalf("allowlist = %v, %v", config.SignupAllowlist, err)
 	}
+	for _, open := range []string{"open", " OPEN ", "Open"} {
+		values["DAYBOOK_SIGNUP_ALLOWLIST"] = open
+		if config, err = Load(get); err != nil || config.SignupAllowlist != nil {
+			t.Fatalf("allowlist %q gave %v, %v", open, config.SignupAllowlist, err)
+		}
+	}
 	const want = "DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses"
-	for _, bad := range []string{"ann@example.com,", "Ann <ann@example.com>", "nope", "  ", strings.Repeat("a", 243) + "@example.com"} {
+	for _, bad := range []string{"ann@example.com,", "Ann <ann@example.com>", "nope", "  ", "open,ann@example.com", strings.Repeat("a", 243) + "@example.com"} {
 		values["DAYBOOK_SIGNUP_ALLOWLIST"] = bad
 		if _, err := Load(get); err == nil || err.Error() != want {
 			t.Fatalf("allowlist %q gave error %v", bad, err)

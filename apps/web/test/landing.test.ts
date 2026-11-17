@@ -191,10 +191,12 @@ test("auth forms have exactly one primary submit each", () => {
   const forms = all.split(/^export (?:async )?function /m).slice(1).filter((f) => f.includes('className="daybook-auth-form"'));
   assert.equal(forms.length, 5);
   for (const form of forms) {
+    // The verify page has two forms (password, then resend) that never show together.
+    const expected = form.startsWith("VerifyEmailForm") ? 2 : 1;
     const primaries = [...form.matchAll(/<button[^>]*className="primary"[^>]*>/g)].map((m) => m[0]);
-    assert.equal(primaries.length, 1, form.slice(0, 30));
-    assert.ok(primaries[0].includes('type="submit"'), form.slice(0, 30));
-    assert.equal((form.match(/className="primary"/g) ?? []).length, 1, form.slice(0, 30));
+    assert.equal(primaries.length, expected, form.slice(0, 30));
+    for (const primary of primaries) assert.ok(primary.includes('type="submit"'), form.slice(0, 30));
+    assert.equal((form.match(/className="primary"/g) ?? []).length, expected, form.slice(0, 30));
   }
 });
 
@@ -212,7 +214,15 @@ test("not-found uses the public shell and the cookie hint", () => {
 
 test("sign-up success replaces the form", () => {
   const src = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
-  for (const s of ['setPassword("")', "setSentTo(", 'role="status" className="auth-notice"', "It lasts 24 hours."]) assert.ok(src.includes(s), s);
+  for (const s of ['setPassword("")', "setSentTo(", 'role="status" className="auth-notice"', "It lasts 24 hours.", "Open it and enter your password to finish."]) assert.ok(src.includes(s), s);
+  assert.ok(!src.includes("Open it, then sign in."));
+});
+
+test("verify-email asks for the sign-up password before verifying", () => {
+  const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
+  const start = all.indexOf("export function VerifyEmailForm");
+  const src = all.slice(start, all.indexOf("export function", start + 1));
+  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify", password', 'location.assign("/dashboard")']) assert.ok(src.includes(s), s);
 });
 
 test("verify-email offers resend only for invalid links", () => {

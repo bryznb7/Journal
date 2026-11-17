@@ -58,6 +58,7 @@ export function SignUpForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [message, setMessage] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [pending, setPending] = useState(false);
@@ -72,14 +73,14 @@ export function SignUpForm() {
   }, [sentTo]);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setMessage("");
-    try { await accountRequest("/api/auth/register", { name, email, password }); setSentTo(email.trim()); setPassword(""); }
+    try { await accountRequest("/api/auth/register", { name, email, password, ageConfirmed: true }); setSentTo(email.trim()); setPassword(""); }
     catch (failure) { setMessage((failure as Error).message); }
     finally { setPending(false); }
   }
   // The form is replaced, so a second submit is impossible; name and email stay filled for "Use a different email".
   if (sentTo) return <div className="daybook-auth-form">
     <h2 ref={heading} tabIndex={-1}>Check your email</h2>
-    <p role="status" className="auth-notice">We sent a verification link to <strong>{sentTo}</strong>. It lasts 24 hours. Open it, then sign in.</p>
+    <p role="status" className="auth-notice">We sent a verification link to <strong>{sentTo}</strong>. It lasts 24 hours. Open it and enter your password to finish.</p>
     <p><Link href="/sign-in">Sign in</Link></p>
     <button type="button" className="secondary" onClick={() => setSentTo("")}>Use a different email</button>
   </div>;
@@ -90,6 +91,7 @@ export function SignUpForm() {
     <label>Password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     <p>Use at least 12 characters.</p>
     {message && <p role="alert">{message}</p>}
+    <label className="auth-check"><input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /> I'm 13 or older, and if I'm under the age of digital consent in my country, my parent or guardian agrees.</label>
     <button type="submit" className="primary" disabled={pending}>Create account</button>
     <p>By creating an account you agree to the <Link href="/terms">Terms</Link> and the <Link href="/privacy">Privacy Policy</Link>.</p>
     <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
@@ -123,18 +125,32 @@ export function VerifyEmailForm() {
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
+  // A sign-up link is not spent on load: the token waits here until the owner types the sign-up password.
+  const [token, setToken] = useState("");
+  const [password, setPassword] = useState("");
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     const values = new URLSearchParams(location.hash.slice(1));
-    const token = values.get("token");
+    const found = values.get("token");
     const purpose = values.get("purpose") ?? "verify";
     history.replaceState(null, "", location.pathname);
-    if (!token) { setMessage("This verification link is invalid."); setCanResend(true); return; }
-    accountRequest("/api/auth/verify", { token, purpose })
+    if (!found) { setMessage("This verification link is invalid."); setCanResend(true); return; }
+    if (purpose !== "email") { setToken(found); setMessage(""); return; }
+    accountRequest("/api/auth/verify", { token: found, purpose })
       .then(() => setMessage("Email verified. You can sign in now."))
-      .catch((error: ApiError) => { setMessage(error.message); setCanResend(error.code === "invalid_token" && purpose !== "email"); });
+      .catch((error: ApiError) => setMessage(error.message));
   }, []);
+  async function verify(event: FormEvent) {
+    event.preventDefault(); setPending(true); setProblem("");
+    try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); location.assign("/dashboard"); }
+    catch (failure) {
+      const error = failure as ApiError;
+      if (error.code === "invalid_token") { setToken(""); setPassword(""); setMessage(error.message); setCanResend(true); }
+      else setProblem(error.message);
+      setPending(false);
+    }
+  }
   async function resend(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
     try { await accountRequest("/api/auth/resend-verification", { email }); setMessage("If that address is waiting for verification, a new link is on its way. It lasts 24 hours."); }
@@ -143,7 +159,13 @@ export function VerifyEmailForm() {
   }
   return <div className="daybook-auth-form">
     <h2>Verify email</h2>
-    <p role="status">{message}</p>
+    {message && <p role="status">{message}</p>}
+    {token && <form onSubmit={verify}>
+      <p>Enter the password you chose when you signed up.</p>
+      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+      {problem && <p role="alert">{problem}</p>}
+      <button type="submit" className="primary" disabled={pending}>Verify and sign in</button>
+    </form>}
     {canResend && <form onSubmit={resend}>
       <p>Enter your email to get a new link.</p>
       <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>

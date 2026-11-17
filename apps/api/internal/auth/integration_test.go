@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -72,7 +73,7 @@ func TestLocalAccountFlow(t *testing.T) {
 	postFrom := func(remoteAddr, path string, body any) *httptest.ResponseRecorder {
 		return request(http.MethodPost, path, body, nil, "http://127.0.0.1:4318", remoteAddr)
 	}
-	if w := post("/api/auth/register", map[string]string{"email": email, "name": "Test User", "password": "first password 123"}, nil); w.Code != 202 {
+	if w := post("/api/auth/register", map[string]any{"email": email, "name": "Test User", "password": "first password 123", "ageConfirmed": true}, nil); w.Code != 202 {
 		t.Fatalf("register: %d %s", w.Code, w.Body.String())
 	}
 	var mode, accent string
@@ -133,7 +134,7 @@ func TestLocalAccountFlow(t *testing.T) {
 	if len(token) != 2 {
 		t.Fatal("verification token not mailed")
 	}
-	if w := post("/api/auth/verify", map[string]string{"token": token[1]}, nil); w.Code != 204 {
+	if w := post("/api/auth/verify", map[string]string{"token": token[1], "password": "first password 123"}, nil); w.Code != 200 {
 		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
 	}
 	// Not the default 192.0.2.1: the attacker's email|IP pair stays locked for the rest of the flow.
@@ -245,7 +246,7 @@ func TestRegisterInviteGateIntegration(t *testing.T) {
 	service.Register(mux)
 	register := func(email string) int {
 		t.Helper()
-		body, _ := json.Marshal(map[string]string{"email": email, "name": "Invite Test", "password": "long enough password"})
+		body, _ := json.Marshal(map[string]any{"email": email, "name": "Invite Test", "password": "long enough password", "ageConfirmed": true})
 		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Origin", "http://127.0.0.1:4318")
@@ -345,13 +346,13 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 			t.Fatalf("%s: stale token accepted: %d %s", step, w.Code, w.Body.String())
 		}
 	}
-	if w := request(http.MethodPost, "/api/auth/register", map[string]string{"email": email, "name": "Revoke User", "password": password}, nil); w.Code != 202 {
+	if w := request(http.MethodPost, "/api/auth/register", map[string]any{"email": email, "name": "Revoke User", "password": password, "ageConfirmed": true}, nil); w.Code != 202 {
 		t.Fatalf("register: %d %s", w.Code, w.Body.String())
 	}
 	if err := pool.QueryRow(context.Background(), "SELECT id FROM users WHERE email = $1", email).Scan(&userID); err != nil {
 		t.Fatal(err)
 	}
-	if w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": mailed("verification")}, nil); w.Code != 204 {
+	if w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": mailed("verification"), "password": password}, nil); w.Code != 200 {
 		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
 	}
 
@@ -383,4 +384,262 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
 	}
 	expectRejected("email token after reset", "/api/auth/verify", map[string]string{"token": emailToken, "purpose": "email"})
+}
+
+func TestVerificationNeedsSignUpPassword(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("auth-squat-%d@example.test", time.Now().UnixNano())
+	fresh := "fresh-" + email
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1 OR email = $2", email, fresh)
+	})
+	request := func(method, path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		var input io.Reader
+		if body != nil {
+			encoded, err := json.Marshal(body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input = bytes.NewReader(encoded)
+		}
+		r := httptest.NewRequest(method, path, input)
+		if body != nil {
+			r.Header.Set("Content-Type", "application/json")
+		}
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	errorCode := func(w *httptest.ResponseRecorder) string {
+		var got struct{ Error struct{ Code string } }
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		return got.Error.Code
+	}
+	register := func(address, name, password string) *httptest.ResponseRecorder {
+		t.Helper()
+		mail.body = ""
+		return request(http.MethodPost, "/api/auth/register", map[string]any{"email": address, "name": name, "password": password, "ageConfirmed": true}, nil)
+	}
+	mailed := func() string {
+		t.Helper()
+		token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+		if len(token) != 2 {
+			t.Fatal("verification token not mailed")
+		}
+		return token[1]
+	}
+	verify := func(token, password string) *httptest.ResponseRecorder {
+		t.Helper()
+		return request(http.MethodPost, "/api/auth/verify", map[string]string{"token": token, "purpose": "verify", "password": password}, nil)
+	}
+	signIn := func(password string) int {
+		t.Helper()
+		return request(http.MethodPost, "/api/auth/sign-in", map[string]string{"email": email, "password": password}, nil).Code
+	}
+	verified := func() bool {
+		t.Helper()
+		var ok bool
+		if err := pool.QueryRow(context.Background(), "SELECT email_verified_at IS NOT NULL FROM users WHERE email = $1", email).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+
+	// 1-2) The attacker's link does nothing without the attacker's password.
+	if w := register(email, "Attacker", "attacker password 1"); w.Code != 202 {
+		t.Fatalf("attacker register: %d %s", w.Code, w.Body.String())
+	}
+	attackerLink := mailed()
+	if w := verify(attackerLink, "victim password 12"); w.Code != 401 || errorCode(w) != "wrong_password" {
+		t.Fatalf("victim password on attacker link: %d %s", w.Code, w.Body.String())
+	}
+	if verified() {
+		t.Fatal("wrong password verified the address")
+	}
+	// consumeToken re-checks the password hash, so a re-registration between verify's SELECT and the consume cannot activate the account.
+	if err := service.consumeToken(context.Background(), attackerLink, "verify", "not-the-current-hash"); !errors.Is(err, errInvalidToken) {
+		t.Fatalf("stale hash consume: %v", err)
+	}
+	var tokenRows int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE u.email = $1 AND t.purpose = 'verify'", email).Scan(&tokenRows); err != nil || tokenRows != 1 {
+		t.Fatalf("token rows after rolled-back consume = %d, %v", tokenRows, err)
+	}
+	if verified() {
+		t.Fatal("stale hash consume verified the address")
+	}
+	// 3-4) The victim can sign up again; that replaces the pending account and kills the attacker's link.
+	if w := register(email, "Victim", "victim password 12"); w.Code != 202 {
+		t.Fatalf("victim register: %d %s", w.Code, w.Body.String())
+	}
+	victimLink := mailed()
+	if w := verify(attackerLink, "attacker password 1"); w.Code != 400 || errorCode(w) != "invalid_token" {
+		t.Fatalf("stale attacker link: %d %s", w.Code, w.Body.String())
+	}
+	// 5) The victim's link with the victim's password verifies and signs in.
+	w := verify(victimLink, "victim password 12")
+	var account Account
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &account) != nil || account.Email != email || account.Name != "Victim" {
+		t.Fatalf("victim verify: %d %s", w.Code, w.Body.String())
+	}
+	var session *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "daybook_session" {
+			session = c
+		}
+	}
+	if session == nil {
+		t.Fatal("verify set no session cookie")
+	}
+	if w := request(http.MethodGet, "/api/auth/me", nil, session); w.Code != 200 {
+		t.Fatalf("me after verify: %d", w.Code)
+	}
+	// 6-7) Only the victim's password works, and a verified address cannot be re-registered.
+	if code := signIn("attacker password 1"); code != 401 {
+		t.Fatalf("attacker sign-in: %d", code)
+	}
+	if w := register(email, "Third", "third password 123"); w.Code != 409 || errorCode(w) != "email_in_use" {
+		t.Fatalf("verified re-register: %d %s", w.Code, w.Body.String())
+	}
+	if code := signIn("victim password 12"); code != 200 {
+		t.Fatalf("victim sign-in: %d", code)
+	}
+	// 8) A wrong password keeps the link usable.
+	if w := register(fresh, "Fresh", "right password 12"); w.Code != 202 {
+		t.Fatalf("fresh register: %d %s", w.Code, w.Body.String())
+	}
+	freshLink := mailed()
+	if w := verify(freshLink, "wrong password 12"); w.Code != 401 {
+		t.Fatalf("fresh wrong password: %d %s", w.Code, w.Body.String())
+	}
+	if w := verify(freshLink, "right password 12"); w.Code != 200 {
+		t.Fatalf("fresh right password: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestPurgeUnverified(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	now := time.Now().UTC()
+	service := New(pool, "http://127.0.0.1:4318", &captureMail{}, func() time.Time { return now }, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	stamp := time.Now().UnixNano()
+	insert := func(age time.Duration, email string, verified bool) int64 {
+		t.Helper()
+		var id int64
+		var err error
+		switch {
+		case email == "":
+			err = pool.QueryRow(ctx, `INSERT INTO users (created_at) VALUES ($1) RETURNING id`, now.Add(-age)).Scan(&id)
+		case verified:
+			err = pool.QueryRow(ctx, `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES ($1,$2,'T','hash',$1) RETURNING id`, now.Add(-age), email).Scan(&id)
+		default:
+			err = pool.QueryRow(ctx, `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,'T','hash') RETURNING id`, now.Add(-age), email).Scan(&id)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id) })
+		if _, err := pool.Exec(ctx, `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	day := 24 * time.Hour
+	a := insert(8*day, fmt.Sprintf("purge-a-%d@example.test", stamp), false)
+	b := insert(6*day, fmt.Sprintf("purge-b-%d@example.test", stamp), false)
+	c := insert(30*day, fmt.Sprintf("purge-c-%d@example.test", stamp), true)
+	d := insert(30*day, "", false)
+
+	n, err := service.PurgeUnverified(ctx)
+	if err != nil || n != 1 {
+		t.Fatalf("PurgeUnverified = %d, %v; want 1", n, err)
+	}
+	exists := func(table, column string, id int64) bool {
+		var found bool
+		if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+" WHERE "+column+" = $1)", id).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	if exists("users", "id", a) || exists("app_settings", "user_id", a) {
+		t.Fatal("old unverified account (and its settings) should be gone")
+	}
+	for name, id := range map[string]int64{"young unverified": b, "verified": c, "legacy": d} {
+		if !exists("users", "id", id) {
+			t.Fatalf("%s account was deleted", name)
+		}
+	}
+}
+
+func TestReRegisterSharesMailBudget(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("auth-mailcap-%d@example.test", time.Now().UnixNano())
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
+	password := func(i int) string { return fmt.Sprintf("password number %d", i) }
+	register := func(i int) int {
+		t.Helper()
+		mail.body = ""
+		body, _ := json.Marshal(map[string]any{"email": email, "name": "Cap", "password": password(i), "ageConfirmed": true})
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		r.RemoteAddr = fmt.Sprintf("203.0.113.%d:1234", i+1)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := register(0); code != 202 {
+		t.Fatalf("first register: %d", code)
+	}
+	for i := 1; i <= mailEmailMax; i++ {
+		if code := register(i); code != 202 {
+			t.Fatalf("re-register %d: %d", i, code)
+		}
+	}
+	if code := register(mailEmailMax + 1); code != 429 || mail.body != "" {
+		t.Fatalf("re-register past budget: %d, mailed %q", code, mail.body)
+	}
+	var hash string
+	if err := pool.QueryRow(context.Background(), "SELECT password_hash FROM users WHERE email = $1", email).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	if !verifyPassword(password(mailEmailMax), hash) {
+		t.Fatal("rate-limited re-register changed the pending password")
+	}
 }

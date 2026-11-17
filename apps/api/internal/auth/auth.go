@@ -76,6 +76,32 @@ func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, log
 	return service
 }
 
+// unverifiedLifetime is how long a sign-up may stay unverified; re-registering resets created_at, which restarts it.
+const unverifiedLifetime = 7 * 24 * time.Hour
+
+// PurgeUnverified deletes never-verified local accounts; app_settings and the rest go by cascade.
+func (s *Service) PurgeUnverified(ctx context.Context) (int64, error) {
+	tag, err := s.db.Exec(ctx, `DELETE FROM users WHERE email_verified_at IS NULL AND password_hash IS NOT NULL AND created_at < $1`, s.now().Add(-unverifiedLifetime))
+	return tag.RowsAffected(), err
+}
+
+// RunPurge purges on every tick until ctx is done, logging errors and carrying on.
+func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+			n, err := s.PurgeUnverified(ctx)
+			if err != nil {
+				s.logger.ErrorContext(ctx, "purge unverified accounts", "error", err)
+			} else if n > 0 {
+				s.logger.InfoContext(ctx, "purged unverified accounts", "count", n)
+			}
+		}
+	}
+}
+
 func UserID(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(userIDKey{}).(int64)
 	return id, ok

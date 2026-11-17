@@ -158,13 +158,20 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 }
 
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Email, Name, Password string }
+	var input struct {
+		Email, Name, Password string
+		AgeConfirmed          bool `json:"ageConfirmed"`
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
 	email, name := validEmail(input.Email), validName(input.Name)
 	if email == "" || name == "" || !validPassword(input.Password) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email, name, and password of at least 12 characters.")
+		return
+	}
+	if !input.AgeConfirmed {
+		writeAuthError(w, 400, "age_required", "Confirm you are 13 or older to create an account.")
 		return
 	}
 	if s.allowlist != nil {
@@ -193,17 +200,35 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var id int64
-	err = tx.QueryRow(r.Context(), `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,$3,$4) RETURNING id`, s.now().UTC(), email, name, hash).Scan(&id)
-	if duplicate(err) {
-		writeAuthError(w, 409, "email_in_use", "This email already has an account.")
-		return
-	}
-	if err != nil {
-		s.internalError(w, r, "create account", err)
-		return
-	}
-	if _, err = tx.Exec(r.Context(), `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
-		s.internalError(w, r, "create settings", err)
+	// Signing up again for a still-unverified address replaces its pending name and password and kills older links.
+	err = tx.QueryRow(r.Context(), `UPDATE users SET display_name = $2, password_hash = $3, created_at = $4 WHERE lower(email) = $1 AND email_verified_at IS NULL AND password_hash IS NOT NULL RETURNING id`, email, name, hash, s.now().UTC()).Scan(&id)
+	switch {
+	case err == nil:
+		// Shares resend-verification's per-email mail budget; returning rolls back the password swap too.
+		if s.limited("verify:"+email, mailEmailMax) {
+			writeAuthError(w, 429, "rate_limited", "Try again later.")
+			return
+		}
+		if _, err = tx.Exec(r.Context(), `DELETE FROM account_tokens WHERE user_id = $1`, id); err != nil {
+			s.internalError(w, r, "replace pending account", err)
+			return
+		}
+	case errors.Is(err, pgx.ErrNoRows):
+		err = tx.QueryRow(r.Context(), `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,$3,$4) RETURNING id`, s.now().UTC(), email, name, hash).Scan(&id)
+		if duplicate(err) {
+			writeAuthError(w, 409, "email_in_use", "This email already has an account.")
+			return
+		}
+		if err != nil {
+			s.internalError(w, r, "create account", err)
+			return
+		}
+		if _, err = tx.Exec(r.Context(), `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
+			s.internalError(w, r, "create settings", err)
+			return
+		}
+	default:
+		s.internalError(w, r, "find pending account", err)
 		return
 	}
 	if err = tx.Commit(r.Context()); err != nil {
@@ -223,7 +248,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Token, Purpose string }
+	var input struct{ Token, Purpose, Password string }
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -238,11 +263,40 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
-	if err := s.consumeToken(r.Context(), input.Token, input.Purpose, ""); err != nil {
+	if input.Purpose == "email" {
+		if err := s.consumeToken(r.Context(), input.Token, "email", ""); err != nil {
+			s.tokenError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	// The link alone must not activate an account: only the person who chose the pending password can.
+	digest, ok := tokenDigest(input.Token)
+	if !ok {
+		s.tokenError(w, r, errInvalidToken)
+		return
+	}
+	var id int64
+	var hash, email, name string
+	err := s.db.QueryRow(r.Context(), `SELECT t.user_id, u.password_hash, u.email, u.display_name FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1 AND t.purpose = 'verify' AND t.expires_at > $2`, digest, s.now()).Scan(&id, &hash, &email, &name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		s.tokenError(w, r, errInvalidToken)
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, "find verification", err)
+		return
+	}
+	if !verifyPassword(input.Password, hash) {
+		writeAuthError(w, 401, "wrong_password", "That password doesn't match the one chosen at sign-up.")
+		return
+	}
+	if err := s.consumeToken(r.Context(), input.Token, "verify", hash); err != nil {
 		s.tokenError(w, r, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	s.startSession(w, r, id, email, name)
 }
 
 func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
@@ -305,6 +359,11 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearLimit("login:" + email + "|" + ip)
+	s.startSession(w, r, id, email, name)
+}
+
+// startSession stores a new session, sets its cookie and answers 200 with the account.
+func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name string) {
 	raw, digest, err := randomToken()
 	if err != nil {
 		s.internalError(w, r, "new session", err)
@@ -411,7 +470,12 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 	}
 	switch purpose {
 	case "verify":
-		_, err = tx.Exec(ctx, `UPDATE users SET email_verified_at = $2 WHERE id = $1`, id, s.now())
+		// The hash the caller checked must still be current; a re-registration in between rolls this back.
+		var tag pgconn.CommandTag
+		tag, err = tx.Exec(ctx, `UPDATE users SET email_verified_at = $2 WHERE id = $1 AND password_hash = $3`, id, s.now(), passwordHash)
+		if err == nil && tag.RowsAffected() == 0 {
+			return errInvalidToken
+		}
 	case "reset":
 		_, err = tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, id, passwordHash)
 	case "email":
