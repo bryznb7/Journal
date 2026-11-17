@@ -88,7 +88,8 @@ test("verify link asks for the sign-up password and signs in", async ({ browser,
 
     await page.getByLabel("Password").fill("wrong-password-1");
     await page.getByRole("button", { name: "Verify and sign in" }).click();
-    await expect(page.getByRole("alert")).toHaveText("That password doesn't match the one chosen at sign-up.");
+    // Filtered: Next.js also renders an empty role=alert route announcer.
+    await expect(page.getByRole("alert").filter({ hasText: "That password doesn't match the one chosen at sign-up." })).toBeVisible();
     await expect(page.getByLabel("Password")).toHaveValue("wrong-password-1");
 
     wrong = false;
