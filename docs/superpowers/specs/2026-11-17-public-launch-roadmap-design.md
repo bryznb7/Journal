@@ -70,7 +70,7 @@ Decided here:
 
 Turn the invite-only server into an open one.
 
-Plans: stage 1 is split into plans 1a-1e. 1a (`docs/superpowers/plans/2026-11-17-stage-1a-safe-open-signup.md`) covers items 1, 2, 8 and the unverified-account cleanup from item 3, and lists what 1b-1e cover.
+Plans: stage 1 is split into plans 1a-1e. 1a (`docs/superpowers/plans/2026-11-17-stage-1a-safe-open-signup.md`) covers items 1, 2, 8 and the unverified-account cleanup from item 3, and lists what 1b-1e cover. 1b (`docs/superpowers/plans/2026-11-17-stage-1b-bot-check-and-email.md`) covers the bot check from item 3, item 4, the Budget section's daily-send alert, and the bot-check test mode item 14 needs.
 
 Scope:
 1. **Fix `auth-unverified-squatter` first (hard requirement).** Today, someone can register with an address before its owner verifies it, and the last registrant's password wins. With open sign-up that becomes an account-takeover path. The parked WIP (`fix/auth-unverified-squatter`, commit `2728ce3`) is not green and needs a redesign; start from the bug, not the branch.
@@ -126,7 +126,7 @@ Scope: Capacitor iOS project; an APNs push path alongside web push in `apps/api/
 
 Done when: the app passes review and is live worldwide.
 
-Decided in stage 3's own spec: how the iOS app gets updates. If the shell loads the live site, web deploys reach it at once (but Apple must still see enough native value); if the web app is bundled, every update goes through Apple review.
+Decided in stage 3's own spec: how the iOS app gets updates. If the shell loads the live site, web deploys reach it at once (but Apple must still see enough native value); if the web app is bundled, every update goes through Apple review. A bundled app also loads from `capacitor://localhost`, which is not the Turnstile widget's hostname (plan 1b), so sign-up, password reset and resend-verification inside the app must be checked and, if needed, loaded from the live site.
 
 Decided later in stage 3's own spec: whether the Android app also moves from TWA to the same Capacitor shell, for one codebase and native push on both.
 

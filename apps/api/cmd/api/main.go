@@ -55,7 +55,14 @@ func main() {
 		os.Exit(1)
 	}
 	store := postgres.NewStore(pool)
-	accounts := auth.New(pool, cfg.Origin, auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, time.Now, logger, cfg.TrustProxy, cfg.SignupAllowlist)
+	mailer := &auth.DailyCount{Sender: auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, FromName: cfg.SMTPFromName, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, Limit: cfg.EmailDailyLimit, Now: time.Now, Logger: logger}
+	accounts := auth.New(pool, cfg.Origin, mailer, time.Now, logger, cfg.TrustProxy, cfg.SignupAllowlist)
+	if cfg.TurnstileSecret != "" {
+		accounts.RequireBotCheck(auth.Turnstile{Secret: cfg.TurnstileSecret})
+	}
+	if cfg.TurnstileTestKeys {
+		logger.Error("Turnstile test secret in use: the bot check passes or blocks everyone")
+	}
 	purgeTicker := time.NewTicker(time.Hour)
 	defer purgeTicker.Stop()
 	go accounts.RunPurge(ctx, purgeTicker.C)
@@ -73,6 +80,7 @@ func main() {
 		Today:          func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
 		Logger:         logger,
 		VAPIDPublicKey: cfg.VAPIDPublicKey,
+		MailNearLimit:  mailer.NearLimit,
 	}))
 	errorsFromServer := make(chan error, 1)
 	go func() {

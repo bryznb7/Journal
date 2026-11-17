@@ -36,6 +36,7 @@ type Options struct {
 	Today          func() string
 	Logger         *slog.Logger
 	VAPIDPublicKey string
+	MailNearLimit  func() bool
 }
 
 func New(options Options) http.Handler {
@@ -96,7 +97,11 @@ func New(options Options) http.Handler {
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /api/health", func(response http.ResponseWriter, _ *http.Request) {
-		writeJSON(response, http.StatusOK, map[string]bool{"ok": true})
+		body := map[string]bool{"ok": true}
+		if options.MailNearLimit != nil && options.MailNearLimit() {
+			body["mailNearLimit"] = true
+		}
+		writeJSON(response, http.StatusOK, body)
 	})
 	if options.RegisterAuth != nil {
 		options.RegisterAuth(public)

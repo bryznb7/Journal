@@ -1,11 +1,17 @@
 package auth
 
 import (
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net"
+	"net/mail"
 	"net/smtp"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -13,6 +19,7 @@ type SMTP struct {
 	Host       string
 	Port       int
 	From       string
+	FromName   string
 	Username   string
 	Password   string
 	RequireTLS bool
@@ -52,7 +59,12 @@ func (sender SMTP) Send(to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	_, err = fmt.Fprintf(writer, "From: %s\r\nTo: %s\r\nSubject: %s\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n%s\r\n", sender.From, to, subject, body)
+	id := make([]byte, 16)
+	if _, err := rand.Read(id); err != nil {
+		_ = writer.Close()
+		return err
+	}
+	_, err = fmt.Fprint(writer, message(mail.Address{Name: sender.FromName, Address: sender.From}, to, subject, body, time.Now(), hex.EncodeToString(id)))
 	if closeError := writer.Close(); err == nil {
 		err = closeError
 	}
@@ -60,4 +72,58 @@ func (sender SMTP) Send(to, subject, body string) error {
 		return err
 	}
 	return client.Quit()
+}
+
+// message builds the full RFC 5322 text. Date, Message-ID and MIME-Version keep
+// providers spam filters from penalising the mail.
+func message(from mail.Address, to, subject, body string, date time.Time, id string) string {
+	domain := from.Address[strings.LastIndex(from.Address, "@")+1:]
+	return "From: " + from.String() + "\r\nTo: " + to + "\r\nSubject: " + subject + "\r\nDate: " + date.Format(time.RFC1123Z) +
+		"\r\nMessage-ID: <" + id + "@" + domain + ">\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" + body + "\r\n"
+}
+
+// DailyCount wraps a Sender and counts accepted messages per UTC day.
+// shortcut: the count lives in memory and restarts at 0 when the api restarts; move it to a table if deploys become frequent.
+type DailyCount struct {
+	Sender Sender
+	Limit  int
+	Now    func() time.Time
+	Logger *slog.Logger
+	mu     sync.Mutex
+	day    string
+	sent   int
+}
+
+func (c *DailyCount) Send(to, subject, body string) error {
+	if err := c.Sender.Send(to, subject, body); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	prev := c.today()
+	c.sent++
+	if c.Limit == 0 {
+		return nil
+	}
+	if prev*5 < c.Limit*4 && c.sent*5 >= c.Limit*4 {
+		c.Logger.Warn("email sending near daily limit", "sent", c.sent, "limit", c.Limit)
+	}
+	if prev < c.Limit && c.sent >= c.Limit {
+		c.Logger.Error("email daily limit reached", "sent", c.sent, "limit", c.Limit)
+	}
+	return nil
+}
+
+func (c *DailyCount) NearLimit() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.Limit > 0 && c.today()*5 >= c.Limit*4
+}
+
+// today resets the count when the UTC date changes and returns it; c.mu must be held.
+func (c *DailyCount) today() int {
+	if day := c.Now().UTC().Format(time.DateOnly); day != c.day {
+		c.day, c.sent = day, 0
+	}
+	return c.sent
 }

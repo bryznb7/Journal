@@ -15,7 +15,7 @@ The same inbox receives password reset and email change links. Mailpit captures 
 
 ### Send real verification email during local development
 
-1. Open the ignored `deploy/.env` file. Replace its five `SMTP_*` values with your email provider's SMTP hostname, STARTTLS port, authorized sender address, username, and password or API key. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
+1. Open the ignored `deploy/.env` file. Replace its five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`) with your email provider's SMTP hostname, STARTTLS port, authorized sender address, username, and password or API key. `deploy/.env.example` has worked Resend and Postmark examples. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
 2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Daybook with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
 3. For an account already created, try signing in with its email and password, then select **Resend verification email** when the unverified message appears. Check the real inbox and spam folder. The resend endpoint gives the same success response even if delivery fails; if nothing arrives, check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100` and the provider's delivery logs.
 
@@ -130,15 +130,17 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
    - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
    - Open sign-up: set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, only after plans 1a-1e are done.
+   - Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from the Cloudflare Turnstile widget (Managed mode, hostname `<host>`), together with the 1c privacy text that names Cloudflare; `open` refuses to start without them.
    - Set `DAYBOOK_VERSION=$(git rev-parse --short=12 HEAD)`.
-   - Set the five `SMTP_*` values, with port 587.
+   - Set the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`), with port 587.
+   - Set `DAYBOOK_EMAIL_DAILY_LIMIT`.
    - Generate new VAPID keys with `docker compose -f deploy/compose.yaml run --rm --no-deps api vapid-keys`, and set `VAPID_SUBJECT=mailto:<contact>`.
    - Set `DAYBOOK_CONTACT_EMAIL`.
    - Store a copy of the file in your password manager.
-4. **O4: mail records.** Create the SMTP account. Add the provider's SPF TXT and DKIM records, and `_dmarc.<domain>` TXT `v=DMARC1; p=none; rua=mailto:<owner>`. Change it to `p=quarantine` after two clean weeks.
+4. **O4: mail records.** Create the account with the provider chosen in stage 0 (Resend or Postmark). Verify the sending domain, adding every DNS record its domain page lists (SPF TXT, DKIM, and for Resend its return-path records), and `_dmarc.<domain>` TXT `v=DMARC1; p=none; rua=mailto:<owner>`. Change it to `p=quarantine` after two clean weeks. Then send a verification mail to a mail-tester.com address: 9/10 or better, with SPF, DKIM and DMARC passing. Use port 587: some VPS hosts block ports 25 and 465.
 5. **Start empty.** Run `dc up -d --build`. Caddy gets its certificate on its own; check `dc logs proxy`. Nothing in this database is kept.
 6. **O5: monitors.**
-   - An HTTP check on `https://<host>/api/health`, expecting 200 and `{"ok":true}`, every 5 minutes.
+   - An HTTP check on `https://<host>/api/health`, expecting 200 and the exact body `{"ok":true}`, every 5 minutes, so it also alerts when email nears its daily limit (`mailNearLimit`); upgrade the email plan the same day.
    - A backup heartbeat with a 1-day period and 2 hours of grace.
    - A disk alert at 85% of `/`, if the provider offers one (the nightly script also checks).
    - All alert you.
@@ -157,6 +159,8 @@ An unpassed gate is a no-go. Pre-migration:
 - [ ] AC-11: run `scripts/backup-postgres.sh` four ways. It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK daybook-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump. With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists. With `DAYBOOK_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1. With `DAYBOOK_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
 - [ ] AC-13: `dc config | grep -c daybook-local` prints `0`.
 - [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .DAYBOOK_ORIGIN, .DAYBOOK_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address, or `open`.
+- [ ] AC-13: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start. Re-run it after every load test.
+- [ ] AC-13: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.DAYBOOK_EMAIL_DAILY_LIMIT'` is a positive number, because an empty value turns the alert off without any warning.
 - [ ] AC-13: `dc config --images` shows `daybook-api` and `daybook-web` tagged with `git rev-parse --short=12 HEAD`.
 - [ ] AC-14: `sudo ss -tlnup` shows no listener on a non-loopback address other than sshd 22/tcp, docker-proxy 80/tcp, 443/tcp and 443/udp, and the DHCP client 68/udp.
 - [ ] AC-14: from outside, `nmap -Pn <host>` shows only 22, 80 and 443, `nmap -sU -p 5432,8025,1025 <host>` shows none open, and `dc ps` lists no mailpit.
@@ -273,18 +277,20 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 
 - **Logs:** `dc logs --since 1h api web` for errors; `dc logs proxy` for certificates.
 - **Disk alert:** run `docker builder prune -f`, remove image tags older than the last three, then check `df -h /`.
+- **Email health:** weekly, open the provider's dashboard and check the bounce and spam-complaint rates. Providers stop sending to hard-bounced addresses and can suspend an account whose rates climb. A person whose address is suppressed gets no mail at all; remove it from the provider's suppression list once they confirm the address.
 - **Monthly:** run the restore drill; check for new Caddy and postgres patch tags, bump the pins in a normal commit, and deploy it with `dc build --pull` in place of Deploy step 4's build, which also picks up Go and Node base-image fixes. After a postgres bump, Deploy step 5 applies.
 
 ### Rotation
 
 - **SMTP:** edit `.env`, then `dc up -d api`.
 - **DB password:** run `dc exec db psql -U daybook -d daybook` and, inside it, `\password daybook`; edit `.env`, then `dc up -d`. This recreates db, migrate and api, and keeps the volume.
+- **Turnstile:** create a new secret in Cloudflare, edit `.env`, then `dc up -d api web`.
 - **VAPID:** generate new keys and run `DELETE FROM push_subscriptions`. Everyone then saves their reminder again.
 - **Sessions:** `DELETE FROM sessions`.
 - **Invite someone:**
   1. Add the email to `.env`, then `dc up -d api` (a few seconds of API restart).
   2. Send the invitee the `https://<host>` URL and the exact address that was listed. Matching is exact after lower-casing, so an alias or another address gets `signup_closed`. Ask them to register right away, and never to click a verification mail they did not trigger.
-  3. If their first try says "This email already has an account", they sign in with the password they just chose. If it offers "Resend verification email", they press it (the earlier mail failed after the account was created). If it says the password is wrong, someone else registered the address: you run `DELETE FROM users WHERE lower(email) = lower('<addr>') AND email_verified_at IS NULL` and the invitee registers again.
+  3. If the mail does not arrive, or the verify page says the password doesn't match the one chosen at sign-up, they sign up again with the same address and their own password. That replaces any earlier unverified sign-up for the address, including one someone else made, voids its older links and sends a new one; no database step is needed. If sign-up says "This email already has an account", the address is already verified: they sign in, or use Forgot password.
   4. The same applies to the AC-18 throwaway mailbox.
 
 ### Edge cases

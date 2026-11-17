@@ -22,11 +22,15 @@ type Config struct {
 	SMTPHost          string
 	SMTPPort          int
 	SMTPFrom          string
+	SMTPFromName      string
 	SMTPUsername      string
 	SMTPPassword      string
 	SMTPRequireTLS    bool
 	TrustProxy        bool
 	SignupAllowlist   []string
+	TurnstileSecret   string
+	TurnstileTestKeys bool
+	EmailDailyLimit   int
 	VAPIDPublicKey    string
 	VAPIDSubject      string
 	VAPIDKey          *ecdsa.PrivateKey
@@ -63,6 +67,10 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil || address.Address != smtpFrom {
 		return Config{}, errors.New("SMTP_FROM must be one email address")
 	}
+	smtpFromName := strings.TrimSpace(getenv("SMTP_FROM_NAME"))
+	if len(smtpFromName) > 64 || strings.ContainsAny(smtpFromName, "\r\n") {
+		return Config{}, errors.New("SMTP_FROM_NAME must be one line of at most 64 characters")
+	}
 	smtpUsername := strings.TrimSpace(getenv("SMTP_USERNAME"))
 	smtpPassword := getenv("SMTP_PASSWORD")
 	if (smtpUsername == "") != (smtpPassword == "") {
@@ -85,6 +93,18 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, errors.New("VAPID_SUBJECT must be a mailto: or https: URL")
 		}
 	}
+	turnstileSite := strings.TrimSpace(getenv("TURNSTILE_SITE_KEY"))
+	turnstileSecret := strings.TrimSpace(getenv("TURNSTILE_SECRET_KEY"))
+	if (turnstileSite == "") != (turnstileSecret == "") {
+		return Config{}, errors.New("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must both be set or both be empty")
+	}
+	emailDailyLimit := 0
+	if v := strings.TrimSpace(getenv("DAYBOOK_EMAIL_DAILY_LIMIT")); v != "" {
+		emailDailyLimit, err = strconv.Atoi(v)
+		if err != nil || emailDailyLimit < 1 {
+			return Config{}, errors.New("DAYBOOK_EMAIL_DAILY_LIMIT must be a positive whole number")
+		}
+	}
 	compatibilityZone, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
 		return Config{}, fmt.Errorf("load compatibility zone: %w", err)
@@ -101,9 +121,13 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	var signupAllowlist []string
+	explicitOpen := false
 	// Not trimmed first, so a whitespace-only value is an error rather than "unset".
 	// "open" is the deliberate public setting: no allowlist.
-	if raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST"); raw != "" && !strings.EqualFold(strings.TrimSpace(raw), "open") {
+	raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST")
+	if raw != "" && strings.EqualFold(strings.TrimSpace(raw), "open") {
+		explicitOpen = true
+	} else if raw != "" {
 		for _, part := range strings.Split(raw, ",") {
 			v := strings.ToLower(strings.TrimSpace(part))
 			address, err := mail.ParseAddress(v)
@@ -113,6 +137,9 @@ func Load(getenv func(string) string) (Config, error) {
 			signupAllowlist = append(signupAllowlist, v)
 		}
 	}
+	if explicitOpen && turnstileSecret == "" {
+		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY")
+	}
 	return Config{
 		Address:           apiAddress,
 		DatabaseURL:       databaseURL,
@@ -120,11 +147,16 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPHost:          smtpHost,
 		SMTPPort:          smtpPort,
 		SMTPFrom:          smtpFrom,
+		SMTPFromName:      smtpFromName,
 		SMTPUsername:      smtpUsername,
 		SMTPPassword:      smtpPassword,
 		SMTPRequireTLS:    !strings.EqualFold(smtpHost, "mailpit"),
 		TrustProxy:        trustProxy,
 		SignupAllowlist:   signupAllowlist,
+		TurnstileSecret:   turnstileSecret,
+		// Cloudflare's always-pass, always-block and token-spent test secrets.
+		TurnstileTestKeys: turnstileSecret == "1x0000000000000000000000000000000AA" || turnstileSecret == "2x0000000000000000000000000000000AA" || turnstileSecret == "3x0000000000000000000000000000000AA",
+		EmailDailyLimit:   emailDailyLimit,
 		VAPIDPublicKey:    vapidPublic,
 		VAPIDSubject:      vapidSubject,
 		VAPIDKey:          vapidKey,

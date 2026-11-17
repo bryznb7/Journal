@@ -52,7 +52,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any) bool {
 		writeAuthError(w, 400, "invalid_content_type", "Use application/json.")
 		return false
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(value); err != nil {
 		writeAuthError(w, 400, "invalid_input", "Invalid request.")
@@ -64,6 +64,24 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any) bool {
 		return false
 	}
 	return true
+}
+
+// botCheckPassed answers 400 or 503 and returns false unless the bot check is off or passes.
+func (s *Service) botCheckPassed(w http.ResponseWriter, r *http.Request, token string) bool {
+	if s.botCheck == nil {
+		return true
+	}
+	err := s.botCheck.Verify(r.Context(), token)
+	if err == nil {
+		return true
+	}
+	if errors.Is(err, errBotCheckFailed) {
+		writeAuthError(w, 400, "bot_check_failed", "The bot check didn't pass. Try it again.")
+		return false
+	}
+	s.logger.ErrorContext(r.Context(), "bot check", "error", err)
+	writeAuthError(w, 503, "bot_check_unavailable", "The bot check isn't responding. Try again in a minute.")
+	return false
 }
 
 func writeAccount(w http.ResponseWriter, status int, account Account) {
@@ -160,7 +178,8 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email, Name, Password string
-		AgeConfirmed          bool `json:"ageConfirmed"`
+		AgeConfirmed          bool   `json:"ageConfirmed"`
+		BotCheckToken         string `json:"botCheckToken"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -186,6 +205,9 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.limited("register:"+s.clientIP(r), registerIPMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
+		return
+	}
+	if !s.botCheckPassed(w, r, input.BotCheckToken) {
 		return
 	}
 	hash, err := hashPassword(input.Password)
@@ -241,7 +263,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err = s.sendLink(email, "verify", raw); err != nil {
-		s.internalError(w, r, "send verification", err)
+		s.mailUnavailable(w, r, "send verification", err)
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
@@ -300,7 +322,10 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Email string }
+	var input struct {
+		Email         string
+		BotCheckToken string `json:"botCheckToken"`
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -309,7 +334,15 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email.")
 		return
 	}
-	if !s.limited("mail:"+s.clientIP(r), mailIPMax) && !s.limited("verify:"+email, mailEmailMax) {
+	if s.limited("mail:"+s.clientIP(r), mailIPMax) {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	// Checked before the per-email limiter so a failed check never spends the address's budget.
+	if !s.botCheckPassed(w, r, input.BotCheckToken) {
+		return
+	}
+	if !s.limited("verify:"+email, mailEmailMax) {
 		var id int64
 		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NULL`, email).Scan(&id); err == nil {
 			if raw, err := s.issueToken(r.Context(), id, "verify", ""); err == nil {
@@ -379,7 +412,10 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64,
 }
 
 func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Email string }
+	var input struct {
+		Email         string
+		BotCheckToken string `json:"botCheckToken"`
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -388,7 +424,15 @@ func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email.")
 		return
 	}
-	if !s.limited("mail:"+s.clientIP(r), mailIPMax) && !s.limited("reset:"+email, mailEmailMax) {
+	if s.limited("mail:"+s.clientIP(r), mailIPMax) {
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	// Checked before the per-email limiter so a failed check never spends the address's budget.
+	if !s.botCheckPassed(w, r, input.BotCheckToken) {
+		return
+	}
+	if !s.limited("reset:"+email, mailEmailMax) {
 		var id int64
 		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NOT NULL`, email).Scan(&id); err == nil {
 			if raw, err := s.issueToken(r.Context(), id, "reset", ""); err == nil {
@@ -511,6 +555,11 @@ func (s *Service) tokenError(w http.ResponseWriter, r *http.Request, err error) 
 		return
 	}
 	s.internalError(w, r, "consume account token", err)
+}
+
+func (s *Service) mailUnavailable(w http.ResponseWriter, r *http.Request, step string, err error) {
+	s.logger.ErrorContext(r.Context(), step, "error", err)
+	writeAuthError(w, 503, "mail_unavailable", "We couldn't send the email right now. Try again in a while.")
 }
 
 func (s *Service) internalError(w http.ResponseWriter, r *http.Request, step string, err error) {

@@ -41,10 +41,11 @@ function healthGet(origin, { ca, timeoutMs }) {
   });
 }
 
-const healthy = (t) => {
-  if (t.error || t.status !== 200) return false;
-  try { return JSON.parse(t.body).ok === true; } catch { return false; }
+const parsed = (t) => {
+  if (t.error || t.status !== 200) return null;
+  try { return JSON.parse(t.body); } catch { return null; }
 };
+const healthy = (t) => parsed(t)?.ok === true;
 
 export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
   const origin = parseOrigin(url);
@@ -56,7 +57,7 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
     if (t.error) break;
   }
   const first = tries[0];
-  const result = { url: origin.origin, health: { status: null, ok: false }, latencyMs: null, cert: null };
+  const result = { url: origin.origin, health: { status: null, ok: false }, mailNearLimit: false, latencyMs: null, cert: null };
   if (first.error) {
     result.error = first.error;
   } else {
@@ -64,6 +65,7 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
     const bad = tries.find((t) => !healthy(t));
     if (bad && bad.error) result.error = bad.error;
     result.health = { status: bad && !bad.error ? bad.status : first.status, ok: !bad };
+    result.mailNearLimit = tries.some((t) => healthy(t) && parsed(t).mailNearLimit === true);
     const ms = tries.filter((t) => !t.error).map((t) => t.ms).sort((a, b) => a - b);
     result.latencyMs = { min: ms[0], median: ms[Math.floor(ms.length / 2)], max: ms.at(-1) };
     if (first.peer && first.peer.valid_to) {
@@ -85,6 +87,7 @@ export function problemsFor(r) {
       : r.error ? `health: a later try failed (${r.error})`
       : `health: status ${r.health.status}, not {"ok":true}`);
   }
+  if (r.mailNearLimit) problems.push('mail: daily sending is near the provider limit; upgrade the email plan today');
   if (r.latencyMs && r.latencyMs.median > LIMITS.slowMs) problems.push(`slow: median latency ${r.latencyMs.median} ms is over ${LIMITS.slowMs} ms`);
   if (!r.cert) problems.push(`cert: not verified${r.error ? ` (${r.error})` : ''}`);
   else if (r.cert.daysLeft < LIMITS.certDays) problems.push(`cert: expires in ${r.cert.daysLeft} days`);

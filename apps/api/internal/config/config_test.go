@@ -138,6 +138,7 @@ func TestSignupAllowlistConfig(t *testing.T) {
 	if err != nil || !slices.Equal(config.SignupAllowlist, []string{"ann@example.com", "bob@example.com"}) {
 		t.Fatalf("allowlist = %v, %v", config.SignupAllowlist, err)
 	}
+	values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"] = "site", "secret"
 	for _, open := range []string{"open", " OPEN ", "Open"} {
 		values["DAYBOOK_SIGNUP_ALLOWLIST"] = open
 		if config, err = Load(get); err != nil || config.SignupAllowlist != nil {
@@ -170,6 +171,99 @@ func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 		config, err := Load(get)
 		if err != nil || config.Origin != c.want {
 			t.Fatalf("DAYBOOK_ORIGIN=%q gave %q, %v; want %q", c.value, config.Origin, err, c.want)
+		}
+	}
+}
+
+func TestTurnstileConfig(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	set := func(site, secret, allowlist string) {
+		values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"], values["DAYBOOK_SIGNUP_ALLOWLIST"] = site, secret, allowlist
+	}
+
+	set("", "", "")
+	if config, err := Load(get); err != nil || config.TurnstileSecret != "" || config.TurnstileTestKeys {
+		t.Fatalf("empty Turnstile config = %+v, %v", config, err)
+	}
+	set(" site ", " secret ", "")
+	if config, err := Load(get); err != nil || config.TurnstileSecret != "secret" || config.TurnstileTestKeys {
+		t.Fatalf("Turnstile config = %+v, %v", config, err)
+	}
+	for _, secret := range []string{"1x0000000000000000000000000000000AA", "2x0000000000000000000000000000000AA", "3x0000000000000000000000000000000AA"} {
+		set("1x00000000000000000000AA", secret, "open")
+		if config, err := Load(get); err != nil || config.TurnstileSecret != secret || !config.TurnstileTestKeys {
+			t.Fatalf("test secret %q = %+v, %v", secret, config, err)
+		}
+	}
+	for name, args := range map[string][2]string{"site only": {"site", ""}, "secret only": {"", "secret"}, "blank site": {"  ", "secret"}} {
+		set(args[0], args[1], "")
+		if _, err := Load(get); err == nil || err.Error() != "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must both be set or both be empty" {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+	}
+	set("", "", "open")
+	if _, err := Load(get); err == nil || err.Error() != "DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY" {
+		t.Fatalf("open without keys: err = %v", err)
+	}
+	set("site", "secret", " OPEN ")
+	if _, err := Load(get); err != nil {
+		t.Fatalf("open with keys: %v", err)
+	}
+	set("", "", "a@example.com,b@example.com")
+	if _, err := Load(get); err != nil {
+		t.Fatalf("address list without keys: %v", err)
+	}
+}
+
+func TestSMTPFromNameConfig(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	for value, want := range map[string]string{"": "", " Dearo ": "Dearo"} {
+		values["SMTP_FROM_NAME"] = value
+		if config, err := Load(get); err != nil || config.SMTPFromName != want {
+			t.Fatalf("SMTP_FROM_NAME %q = %q, %v", value, config.SMTPFromName, err)
+		}
+	}
+	for name, value := range map[string]string{"too long": strings.Repeat("a", 65), "newline": "Dear\no", "return": "Dear\ro"} {
+		values["SMTP_FROM_NAME"] = value
+		if _, err := Load(get); err == nil || err.Error() != "SMTP_FROM_NAME must be one line of at most 64 characters" {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}
+
+func TestEmailDailyLimitConfig(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	for value, want := range map[string]int{"": 0, "100": 100} {
+		values["DAYBOOK_EMAIL_DAILY_LIMIT"] = value
+		if config, err := Load(get); err != nil || config.EmailDailyLimit != want {
+			t.Fatalf("DAYBOOK_EMAIL_DAILY_LIMIT %q = %d, %v", value, config.EmailDailyLimit, err)
+		}
+	}
+	for _, value := range []string{"0", "-5", "abc"} {
+		values["DAYBOOK_EMAIL_DAILY_LIMIT"] = value
+		if _, err := Load(get); err == nil || err.Error() != "DAYBOOK_EMAIL_DAILY_LIMIT must be a positive whole number" {
+			t.Errorf("%q: err = %v", value, err)
 		}
 	}
 }

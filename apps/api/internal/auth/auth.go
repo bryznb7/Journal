@@ -55,6 +55,7 @@ type Service struct {
 	logger     *slog.Logger
 	trustProxy bool
 	allowlist  map[string]struct{}
+	botCheck   BotCheck
 	mu         sync.Mutex
 	attempts   map[string]attempt
 	nextPrune  time.Time
@@ -74,6 +75,11 @@ func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, log
 		}
 	}
 	return service
+}
+
+// RequireBotCheck turns on the bot check for the mail-sending public endpoints; nil turns it off.
+func (s *Service) RequireBotCheck(check BotCheck) {
+	s.botCheck = check
 }
 
 // unverifiedLifetime is how long a sign-up may stay unverified; re-registering resets created_at, which restarts it.

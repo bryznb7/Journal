@@ -101,7 +101,8 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .daybook-auth-form h2 { font: 500 26px/1.2 var(--reading); letter-spacing: -.01em; }
 .daybook-auth-form label { display: grid; gap: .35rem; font-size: 14px; font-weight: 700; }
 .daybook-auth-form input { width: 100%; min-height: 46px; border-radius: 12px; }
-.daybook-auth-form .auth-check { display: flex; align-items: flex-start; gap: .6rem; font-weight: 400; }
+.daybook-auth-form .bot-check { min-height: 65px; max-width: 100%; }
+.daybook-auth-form .auth-check { display: flex; align-items: flex-start; gap: .6rem; min-height: 44px; font-weight: 400; }
 .daybook-auth-form .auth-check input { width: 1.15rem; min-height: 1.15rem; height: 1.15rem; padding: 0; margin-top: .2rem; accent-color: var(--accent); flex: none; }
 .daybook-auth-form button { width: 100%; min-height: 46px; border-radius: 12px; }
 .daybook-auth-form button.primary { font-weight: 700; }
