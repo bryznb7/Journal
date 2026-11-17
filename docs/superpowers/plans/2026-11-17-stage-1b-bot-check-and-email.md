@@ -21,6 +21,7 @@
 - **1c:** naming Cloudflare Turnstile and the email provider as processors in `/privacy` (today it says "no third-party fonts or embeds"), the Dearo rename, the help page, the first-run experience and the inactive-account wording.
 - **1d:** the CSP header, monitoring and API error alerting, logs without private data, the release runbook, usage numbers and the load test itself. See "Hand-over to 1d" at the end.
 - **1e:** per-user storage limits, open review findings, and the security sweep and bug hunt.
+- **Stage 3:** making Turnstile work inside a Capacitor iOS app that bundles the web code (the spec's stage 3 section notes it).
 
 ## Global Constraints
 
@@ -31,6 +32,7 @@
   - `bot_check_failed` (400): "The bot check didn't pass. Try it again."
   - `bot_check_unavailable` (503): "The bot check isn't responding. Try again in a minute."
   - Widget load failure (web): "The bot check couldn't load. Check your connection, allow challenges.cloudflare.com, then reload the page."
+  - `mail_unavailable` (503, register only): "We couldn't send the email right now. Try again in a while."
 - Production gets Turnstile keys only together with 1c's privacy text that names Cloudflare (`docs/CODEBASE.md`: update the legal text whenever data handling changes). Sign-up still opens only after 1a-1e are all done.
 - Agents never push, deploy, touch production or the live `daybook-self` stack, or handle owner credentials.
 - Every task updates `docs/CODEBASE.md` where it changes a documented fact (`AGENTS.md`), and `npm test` plus `bash scripts/test-api.sh` pass.
@@ -59,6 +61,7 @@
 - Set `DAYBOOK_EMAIL_DAILY_LIMIT` to the plan's daily limit.
 - Run the deliverability check: send a verification mail to a mail-tester.com address and aim for 9/10 or better, with SPF, DKIM and DMARC passing. Then pass AC-18.
 - Turn on two-factor login on Cloudflare and the email provider (stage 1 account-security task).
+- After launch, check the provider's bounce and spam-complaint numbers weekly. Both providers stop sending to addresses that hard-bounced, and can suspend an account whose rates climb (README Operations, Task 5).
 
 ---
 
@@ -223,7 +226,7 @@ git commit -m "feat(auth): bot check on sign-up, password reset and resend"
 
 **Interfaces:**
 - Consumes: Task 1's `auth.Turnstile` and Task 2's `RequireBotCheck`.
-- Produces: `Config.TurnstileSecret string`.
+- Produces: `Config.TurnstileSecret string`, and `Config.TurnstileTestKeys bool`, true when the secret is one of Cloudflare's three test secrets (`1x0000000000000000000000000000000AA`, `2x0000000000000000000000000000000AA`, `3x0000000000000000000000000000000AA`). The always-pass one turns the bot check off without any error, so a test secret left behind after the load test must be loud.
 - `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` (trimmed) must both be set or both be empty. Otherwise the error is "TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must both be set or both be empty". The API reads the site key only for this check.
 - Produces: an explicit `DAYBOOK_SIGNUP_ALLOWLIST=open` with no Turnstile keys gives the error "DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY". Unset or empty stays open without keys.
 - Produces: Compose passes both keys to `api` and only `TURNSTILE_SITE_KEY` to `web` (Task 4 reads it).
@@ -231,7 +234,8 @@ git commit -m "feat(auth): bot check on sign-up, password reset and resend"
 - [ ] **Step 1: Write the failing test `TestTurnstileConfig`**
 
 - Both keys empty → ok, `TurnstileSecret == ""`.
-- Both set → ok, `TurnstileSecret` is the trimmed secret.
+- Both set → ok, `TurnstileSecret` is the trimmed secret, `TurnstileTestKeys` false.
+- Each of the three test secrets (with any site key) → ok, `TurnstileTestKeys` true. It is not an error, because the load test runs them on the production server.
 - Only one set, either one → the all-or-none error.
 - `open` with no keys → the `open` error.
 - `open` with both keys → ok.
@@ -246,7 +250,7 @@ Expected: FAIL to compile.
 - [ ] **Step 3: Implement**
 
 - `config.go`: add the field and both checks as stated above.
-- `main.go`: `if cfg.TurnstileSecret != "" { accounts.RequireBotCheck(auth.Turnstile{Secret: cfg.TurnstileSecret}) }`.
+- `main.go`: `if cfg.TurnstileSecret != "" { accounts.RequireBotCheck(auth.Turnstile{Secret: cfg.TurnstileSecret}) }`. When `cfg.TurnstileTestKeys`, log at Error level at startup: `Turnstile test secret in use: the bot check passes or blocks everyone`.
 - `compose.yaml`: add `TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}` and `TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}` under `api`, and `TURNSTILE_SITE_KEY` under `web`.
 
 - [ ] **Step 4: Update the runbook text**
@@ -260,6 +264,7 @@ Expected: FAIL to compile.
   - for load tests only, use Cloudflare's test pair: site key `1x00000000000000000000AA` and secret `1x0000000000000000000000000000000AA`. The secret accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX`, so a load script can post that token without a browser. Production keys reject it, so put the real keys back after the run.
 - `README.md` O3: "Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from the Cloudflare Turnstile widget (Managed mode, hostname `<host>`), together with the 1c privacy text that names Cloudflare; `open` refuses to start without them."
 - `README.md` Rotation: "**Turnstile:** create a new secret in Cloudflare, edit `.env`, then `dc up -d api web`."
+- `README.md` AC-13: add a gate: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start. Re-run it after every load test.
 
 - [ ] **Step 5: Run checks**
 
@@ -359,36 +364,53 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
 
 ---
 
-### Task 5: Provider-ready mail (headers and setup docs)
+### Task 5: Provider-ready mail (headers, sender name, send failures, setup docs)
 
 **Files:**
-- Modify: `apps/api/internal/auth/mail.go` (`Send`, line 55)
-- Test: `apps/api/internal/auth/mail_test.go` (new)
+- Modify: `apps/api/internal/auth/mail.go` (`SMTP` struct, lines 12-19; `Send`, line 55)
+- Modify: `apps/api/internal/auth/routes.go` (`register`'s send failure, lines 243-246)
+- Modify: `apps/api/internal/config/config.go` (SMTP block, lines 46-70), `apps/api/cmd/api/main.go` (the `auth.SMTP{...}` literal, line 58), `deploy/compose.yaml` (`api` environment)
+- Test: `apps/api/internal/auth/mail_test.go` (new), `apps/api/internal/auth/integration_test.go`, `apps/api/internal/config/config_test.go`
 - Modify: `deploy/.env.example` (SMTP block, lines 9-21, and the Production note, line 52), `README.md`:
   - "Send real verification email" (line 18);
   - O3 SMTP bullet (line 134);
   - O4 (line 138);
   - Operations.
-- Docs: `docs/CODEBASE.md` (Accounts and security: the `mail.go` sentence in the verification paragraph)
+- Docs: `docs/CODEBASE.md` (Accounts and security: the `mail.go` sentence and the register failure in the verification paragraph; Runtime: env vars)
 
 **Interfaces:**
-- Produces: `func message(from, to, subject, body string, date time.Time, id string) string`. It returns the full message: headers `From`, `To`, `Subject`, `Date` (`date.Format(time.RFC1123Z)`), `Message-ID: <id@domain>` (domain = the part of `from` after the last `@`), `MIME-Version: 1.0`, `Content-Type: text/plain; charset=UTF-8` and `Content-Transfer-Encoding: 8bit`, then a blank line, the body, and `\r\n`. `Send` writes `message(sender.From, to, subject, body, time.Now(), <32 hex chars from crypto/rand>)`.
+- Produces: `func message(from mail.Address, to, subject, body string, date time.Time, id string) string`. It returns the full message:
+  - headers `From` (`from.String()`, which quotes the name and RFC 2047-encodes non-ASCII), `To`, `Subject`, `Date` (`date.Format(time.RFC1123Z)`), `Message-ID: <id@domain>` (domain = the part of `from.Address` after the last `@`), `MIME-Version: 1.0`, `Content-Type: text/plain; charset=UTF-8` and `Content-Transfer-Encoding: 8bit`;
+  - then a blank line, the body, and `\r\n`.
+- Produces: `SMTP.FromName string`. `Send` writes `message(mail.Address{Name: sender.FromName, Address: sender.From}, to, subject, body, time.Now(), <32 hex chars from crypto/rand>)`. The envelope sender (`client.Mail`) stays the bare `sender.From`.
+- Produces: `Config.SMTPFromName string`, from `SMTP_FROM_NAME` (trimmed; empty = no name, as today). More than 64 characters or a CR or LF gives the error "SMTP_FROM_NAME must be one line of at most 64 characters".
+- Produces: when `register` cannot send the verification mail (the provider is down, or its daily quota is used up), it answers 503 `mail_unavailable` with the Global Constraints copy instead of 500 `storage_error`. It still logs `send verification` at Error level. The account stays unverified, and signing up again later sends a new link (1a's re-registration). `resendVerification`, `forgotPassword` and `changeEmail` keep their current behaviour.
 
-- [ ] **Step 1: Write the failing test `TestMessageHeaders`**
+- [ ] **Step 1: Write the failing tests**
 
-`message("daybook@dearo.app", "a@example.test", "Subj", "Body", time.Date(2026, 11, 17, 8, 30, 0, 0, time.UTC), "abc")`:
-- contains `"\r\nDate: Tue, 17 Nov 2026 08:30:00 +0000\r\n"`;
-- contains `"\r\nMessage-ID: <abc@dearo.app>\r\n"` and `"\r\nMIME-Version: 1.0\r\n"`;
-- starts with `"From: daybook@dearo.app\r\n"`;
-- ends with `"\r\n\r\nBody\r\n"`;
-- every line ends in `\r\n`.
+- `TestMessageHeaders` in `mail_test.go`. `message(mail.Address{Name: "Dearo", Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", time.Date(2026, 11, 17, 8, 30, 0, 0, time.UTC), "abc")`:
+  - starts with `"From: \"Dearo\" <daybook@dearo.app>\r\n"`;
+  - contains `"\r\nDate: Tue, 17 Nov 2026 08:30:00 +0000\r\n"`;
+  - contains `"\r\nMessage-ID: <abc@dearo.app>\r\n"` and `"\r\nMIME-Version: 1.0\r\n"`;
+  - ends with `"\r\n\r\nBody\r\n"`;
+  - every line ends in `\r\n`.
+  With an empty name, the `From` line is `"From: <daybook@dearo.app>\r\n"`.
+- `TestSMTPFromNameConfig` in `config_test.go`: empty → `""`; `" Dearo "` → `"Dearo"`; 65 characters, or a value containing `\n` → the error.
+- `TestRegisterMailFailure` in `integration_test.go`, with the `TestLocalAccountFlow` setup and a sender whose `Send` returns an error:
+  - register → 503 `mail_unavailable` with the exact message;
+  - the `users` row exists with `email_verified_at IS NULL`;
+  - swap in a working `captureMail` and register the same address again → 202, and the mail body has a link.
 
-- [ ] **Step 2: Run it and see it fail**
+- [ ] **Step 2: Run them and see them fail**
 
-Run: `PKG=./internal/auth bash scripts/test-api.sh -run TestMessageHeaders`
-Expected: FAIL to compile.
+Run: `PKG=./internal/auth bash scripts/test-api.sh -run 'TestMessageHeaders|TestRegisterMailFailure'` and `PKG=./internal/config bash scripts/test-api.sh -run TestSMTPFromNameConfig`
+Expected: FAIL.
 
-- [ ] **Step 3: Implement `message` and use it in `Send`**
+- [ ] **Step 3: Implement**
+
+- `message`, `SMTP.FromName` and their use in `Send`, as in Interfaces.
+- `register`: on a `sendLink` error, log it and write the 503.
+- `config.go` and `main.go`: read `SMTP_FROM_NAME` and pass it as `FromName`. `compose.yaml`: add `SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}` under `api`.
 
 - [ ] **Step 4: Update the provider docs**
 
@@ -397,26 +419,36 @@ Both providers accept STARTTLS on 587, which `Send` already does, so no code is 
   - **Resend:** `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend`, `SMTP_PASSWORD=<API key>`.
   - **Postmark:** `SMTP_HOST=smtp.postmarkapp.com`, `SMTP_PORT=587`, `SMTP_USERNAME` and `SMTP_PASSWORD` both set to the Server API token.
   - In both, `SMTP_FROM` must be on the provider's verified domain.
+  - `SMTP_FROM_NAME`: the sender name inboxes show (the product name), optional.
 - `README.md` O4:
   - "Create the account with the provider chosen in stage 0 (Resend or Postmark). Verify the sending domain, adding every DNS record its domain page lists (SPF TXT, DKIM, and for Resend its return-path records), and `_dmarc` as today."
   - "Then send a verification mail to a mail-tester.com address: 9/10 or better, with SPF, DKIM and DMARC passing."
   - Note that some VPS hosts block port 25 or 465, and that 587 is the one to use.
 - README "Send real verification email": point to the `.env.example` examples.
+- README O3 SMTP bullet: add "and `SMTP_FROM_NAME`".
+- README Operations: "**Email health:** weekly, open the provider's dashboard and check the bounce and spam-complaint rates. Providers stop sending to hard-bounced addresses and can suspend an account whose rates climb. A person whose address is suppressed gets no mail at all; remove it from the provider's suppression list once they confirm the address."
 
 - [ ] **Step 5: Run checks**
 
 Run: `bash scripts/test-api.sh`
 Expected: PASS.
 
-Manual check on a throwaway stack (`-p daybook-1b-test`, Mailpit): sign up, then in Mailpit's "Headers" view the mail shows `Date`, `Message-ID` on the `SMTP_FROM` domain, and `MIME-Version`.
+Manual check on a throwaway stack (`-p daybook-1b-test`, Mailpit, `SMTP_FROM_NAME=Dearo`): sign up. In Mailpit's "Headers" view, the mail shows:
+- `From: "Dearo" <…>`;
+- `Date`;
+- `Message-ID` on the `SMTP_FROM` domain;
+- `MIME-Version`.
 
 - [ ] **Step 6: Update `docs/CODEBASE.md`, then commit**
 
-The doc must state that `mail.go` sets `Date`, `Message-ID` and `MIME-Version`, which closes the private-launch spec's open `Date` / `Message-ID` item.
+The doc must state:
+- `mail.go` sets `Date`, `Message-ID` and `MIME-Version`, which closes the private-launch spec's open `Date` / `Message-ID` item;
+- the optional `SMTP_FROM_NAME`;
+- register's 503 `mail_unavailable` when the verification mail cannot be sent.
 
 ```bash
-git add apps/api/internal/auth/mail.go apps/api/internal/auth/mail_test.go deploy/.env.example README.md docs/CODEBASE.md
-git commit -m "feat(mail): Date, Message-ID and MIME headers; provider setup docs"
+git add apps/api/internal/auth apps/api/internal/config apps/api/cmd/api/main.go deploy/compose.yaml deploy/.env.example README.md docs/CODEBASE.md
+git commit -m "feat(mail): standard headers, sender name, clear send failure; provider docs"
 ```
 
 ---
@@ -498,8 +530,9 @@ git commit -m "feat(ops): count daily email sends and flag the provider limit"
 - [ ] **Step 3:** Manual check on a throwaway stack (`-p daybook-1b-test`, never `daybook-self`), with the Cloudflare test pair in its env file and `DAYBOOK_EMAIL_DAILY_LIMIT=2`.
   1. Sign up. The widget passes and Mailpit gets the mail with the new headers.
   2. Then use Forgot password twice, and `curl -s http://127.0.0.1:<port>/api/health` shows `mailNearLimit`.
-  3. Then switch the secret to `2x0000000000000000000000000000000AA` and restart `api`. Sign-up shows "The bot check didn't pass. Try it again."
-  4. `down -v` the throwaway stack.
+  3. Then switch the secret to `2x0000000000000000000000000000000AA` and restart `api`. Sign-up shows "The bot check didn't pass. Try it again.", and `logs api` shows `Turnstile test secret in use`.
+  4. Then `stop mailpit` and sign up with a new address. The form shows "We couldn't send the email right now. Try again in a while." Start Mailpit, sign up again with the same address, and the mail arrives.
+  5. `down -v` the throwaway stack.
 
 ---
 
@@ -510,5 +543,5 @@ git commit -m "feat(ops): count daily email sends and flag the provider limit"
   - Run with the Cloudflare test pair from `.env.example` and post `"botCheckToken":"XXXX.DUMMY.TOKEN.XXXX"`. The API still calls siteverify, so the latency is real.
   - Point SMTP at Mailpit or a provider sandbox for the run, so 50 sign-ups a minute do not spend the real daily limit or trip `mailNearLimit`.
   - The `register:<ip>` limit (10 per 15 minutes) means the load must come from many source addresses, or the test measures 429s.
-  - Put the real keys back afterwards.
+  - Put the real keys back afterwards, then pass Task 3's AC-13 Turnstile gate again.
 - **Alerting:** `email daily limit reached` is logged at Error level and `email sending near daily limit` at Warn. 1d's API error alerting should catch both.

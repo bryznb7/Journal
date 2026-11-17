@@ -126,7 +126,7 @@ Scope: Capacitor iOS project; an APNs push path alongside web push in `apps/api/
 
 Done when: the app passes review and is live worldwide.
 
-Decided in stage 3's own spec: how the iOS app gets updates. If the shell loads the live site, web deploys reach it at once (but Apple must still see enough native value); if the web app is bundled, every update goes through Apple review.
+Decided in stage 3's own spec: how the iOS app gets updates. If the shell loads the live site, web deploys reach it at once (but Apple must still see enough native value); if the web app is bundled, every update goes through Apple review. A bundled app also loads from `capacitor://localhost`, which is not the Turnstile widget's hostname (plan 1b), so sign-up, password reset and resend-verification inside the app must be checked and, if needed, loaded from the live site.
 
 Decided later in stage 3's own spec: whether the Android app also moves from TWA to the same Capacitor shell, for one codebase and native push on both.
 
