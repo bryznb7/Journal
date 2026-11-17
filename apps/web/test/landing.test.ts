@@ -285,3 +285,11 @@ test("AC-29 landing states the basics", async () => {
   const html = renderToStaticMarkup(createElement(LandingPage));
   for (const s of ["A private daily journal.", "Free to use.", "For ages 13 and up.", "Run by an individual, not a company.", 'href="/privacy"']) assert.ok(html.includes(s), s);
 });
+
+test("landing data paragraph link gets the 44px public link rule", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const rule = css.match(/^([^{}\n]*\.public-footer-links a[^{}]*)\{([^}]*)\}/m);
+  assert.ok(rule, "44px public link rule exists");
+  assert.ok(rule[1].includes(".landing-data-text a"), "landing link in 44px rule selector");
+  assert.match(rule[2], /min-height:\s*44px/);
+});
