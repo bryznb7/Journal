@@ -293,6 +293,8 @@ Startup contract: the API refuses to start with `DAYBOOK_SIGNUP_ALLOWLIST=open` 
 
 ## Open questions
 
+Owner answer (2026-11-17): "Build with defaults". Every default below is decided; the lawyer may still change the legal wording before sign-up opens.
+
 - Exact legal wording: the agent draft ships behind the draft banner until a lawyer edits it.
 - Operator identity, governing law, server region, host, backup and email provider names, and effective date: env values (`DAYBOOK_LEGAL_*`), shown as draft markers while the status is draft, a 500 in final if missing.
 - Terms change notice. Default: "announced on this page and, where practical, by email", with no automated mail. The owner sends a manual email to verified users for material changes. Flagged for the lawyer, who may require a firmer promise (which would need a mail feature).

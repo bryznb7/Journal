@@ -280,6 +280,8 @@ Record results here.
 
 ## Open questions (defaults are what this plan builds)
 
+Owner answer (2026-11-17): "Build with defaults". Every default below is decided.
+
 - "Start your Daybook." (sign-up title and landing CTA) becomes "Start your journal.", matching the spec's choice of "Search your journal" over "Search your Dearo".
 - `/help` text is not added to the landing copy-claims table; AC-25/AC-26 pin its content instead.
 - Help section heading for the feedback link: "Send feedback".
