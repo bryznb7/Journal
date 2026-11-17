@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { entryYears, toMarkdown } from "../lib/markdown-export";
 
@@ -12,11 +13,15 @@ const doc = {
 };
 
 test("toMarkdown sorts ascending, skips blank entries and ends with one newline", () => {
-  assert.equal(toMarkdown(doc, null), "# Daybook journal\n\n## Tuesday, 31 December 2024\n\nA\n\n## Thursday, 2 January 2025\n\nB\n");
+  assert.equal(toMarkdown(doc, null), "# Dearo journal\n\n## Tuesday, 31 December 2024\n\nA\n\n## Thursday, 2 January 2025\n\nB\n");
 });
 
 test("toMarkdown filters by year", () => {
-  assert.equal(toMarkdown(doc, "2025"), "# Daybook journal – 2025\n\n## Thursday, 2 January 2025\n\nB\n");
+  assert.equal(toMarkdown(doc, "2025"), "# Dearo journal – 2025\n\n## Thursday, 2 January 2025\n\nB\n");
+});
+
+test("AC-6: the download file name is dearo-journal-*", () => {
+  assert.ok(readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8").includes("dearo-journal-"));
 });
 
 test("entryYears lists non-blank years descending", () => {

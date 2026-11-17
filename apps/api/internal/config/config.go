@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"daybook/api/internal/push"
 
@@ -140,6 +141,22 @@ func Load(getenv func(string) string) (Config, error) {
 	if explicitOpen && turnstileSecret == "" {
 		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY")
 	}
+	// Open sign-up must not ship placeholder legal text; the web app reads the same value.
+	if explicitOpen && strings.TrimSpace(getenv("DAYBOOK_LEGAL_STATUS")) != "final" {
+		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs DAYBOOK_LEGAL_STATUS=final")
+	}
+	// Mirrors apps/web/lib/legal.ts: with open sign-up, /privacy and /terms must not answer 500.
+	if explicitOpen {
+		for _, name := range legalValueNames {
+			v := strings.TrimSpace(getenv(name))
+			if v == "" || utf8.RuneCountInString(v) > 120 || strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '<' || r == '>' }) {
+				return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs a valid " + name)
+			}
+		}
+		if _, err := time.Parse("2006-01-02", strings.TrimSpace(getenv("DAYBOOK_LEGAL_EFFECTIVE_DATE"))); err != nil {
+			return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs a valid DAYBOOK_LEGAL_EFFECTIVE_DATE")
+		}
+	}
 	return Config{
 		Address:           apiAddress,
 		DatabaseURL:       databaseURL,
@@ -164,6 +181,8 @@ func Load(getenv func(string) string) (Config, error) {
 		ShutdownTimeout:   5 * time.Second,
 	}, nil
 }
+
+var legalValueNames = []string{"DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE"}
 
 func required(getenv func(string) string, name string) (string, error) {
 	value := strings.TrimSpace(getenv(name))

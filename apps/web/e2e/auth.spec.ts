@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 for (const route of ["/thoughts/new?from=deep-link"] as const) {
-  test(`signed-out deep route opens Daybook sign-in and preserves its return URL`, async ({ browser, baseURL }) => {
+  test(`signed-out deep route opens Dearo sign-in and preserves its return URL`, async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     try {
       const page = await context.newPage();
@@ -21,7 +21,7 @@ for (const route of ["/thoughts/new?from=deep-link"] as const) {
   });
 }
 
-test("sign-up remains on Daybook", async ({ browser, baseURL }) => {
+test("sign-up remains on Dearo", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {
     const page = await context.newPage();
@@ -29,7 +29,7 @@ test("sign-up remains on Daybook", async ({ browser, baseURL }) => {
     await page.getByRole("link", { name: "Create an account" }).click();
     await expect(page).toHaveURL((url) => url.origin === new URL(baseURL!).origin);
     await expect(page).toHaveURL(/\/sign-up(?:\/|$)/);
-    await expect(page.getByRole("heading", { name: "Start your Daybook." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Start your journal." })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await context.close();

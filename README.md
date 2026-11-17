@@ -1,6 +1,6 @@
-# Daybook
+# Dearo
 
-Daybook is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
+Dearo is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
 
 ## Start on Windows
 
@@ -8,7 +8,7 @@ Daybook is a local journal app. The browser uses Next.js, the API uses Go, and P
 2. Double-click `start.cmd` in this folder, or run `npm start` here.
 3. Open <http://127.0.0.1:4318/>. The script opens this address automatically.
 4. Choose **Create account**, enter a name, email address, and a password of at least 12 characters.
-5. Open the local inbox at <http://127.0.0.1:8025/>, open the Daybook verification message, and follow its link.
+5. Open the local inbox at <http://127.0.0.1:8025/>, open the Dearo verification message, and follow its link.
 6. Sign in at <http://127.0.0.1:4318/sign-in>.
 
 The same inbox receives password reset and email change links. Mailpit captures messages locally; they are not delivered to your real email address. You may use any valid email address for local testing.
@@ -16,10 +16,10 @@ The same inbox receives password reset and email change links. Mailpit captures 
 ### Send real verification email during local development
 
 1. Open the ignored `deploy/.env` file. Replace its five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`) with your email provider's SMTP hostname, STARTTLS port, authorized sender address, username, and password or API key. `deploy/.env.example` has worked Resend and Postmark examples. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
-2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Daybook with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
+2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Dearo with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
 3. For an account already created, try signing in with its email and password, then select **Resend verification email** when the unverified message appears. Check the real inbox and spam folder. The resend endpoint gives the same success response even if delivery fails; if nothing arrives, check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100` and the provider's delivery logs.
 
-The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Daybook. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
+The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Dearo. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
 
 `start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. New accounts begin with an empty journal.
 
@@ -129,7 +129,8 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
    - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
    - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
-   - Open sign-up: set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, only after plans 1a-1e are done.
+   - Set the eight `DAYBOOK_LEGAL_*` values (see `deploy/.env.example`): `DAYBOOK_LEGAL_STATUS`, `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`). A value that does not apply gets explicit text, such as `none; backups stay with <host name>`, never a blank. Each value is at most 120 characters and has no `<` or `>`.
+   - Open sign-up checklist, in order: set all eight `DAYBOOK_LEGAL_*` values; set `DAYBOOK_LEGAL_STATUS=final` and restart `web` and `api`; open `/privacy` and `/terms` and check that neither shows a draft banner or an `[owner to set: ...]` marker (with a value missing, `final` makes them answer 500); only then add the production Turnstile keys and set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, after plans 1a-1e are done. The api refuses `open` without `DAYBOOK_LEGAL_STATUS=final` and the Turnstile keys.
    - Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from the Cloudflare Turnstile widget (Managed mode, hostname `<host>`), together with the 1c privacy text that names Cloudflare; `open` refuses to start without them.
    - Set `DAYBOOK_VERSION=$(git rev-parse --short=12 HEAD)`.
    - Set the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`), with port 587.
@@ -146,7 +147,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - All alert you.
 7. **O6: backups.**
    - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
-   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
+   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7; keep it at 7 or less, because `/privacy` says local dumps are kept up to 7 days and a larger value makes that text wrong) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
    - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
    - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`. The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
 8. **Pre-migration gates:** AC-11, AC-13 to AC-15, AC-17 to AC-20, AC-22 and AC-23. AC-20 includes the "Restore production" rehearsal.

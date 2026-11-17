@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { AuthPage } from "../../features/account/auth-page";
 import { ForgotPasswordForm } from "../../features/account/auth-forms";
 
-export const metadata = { title: "Reset password – Daybook" };
+export const metadata = { title: "Reset password – Dearo" };
 
 // connection() makes the page dynamic, so the site key is read from the environment on every request.
 export default async function ForgotPasswordPage() {

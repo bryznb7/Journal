@@ -9,7 +9,7 @@ import { sectionIcon } from "../../components/icons";
 import { StatusPill } from "../../components/status-pill";
 import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
-import { createWishlistItemWriter, goalStatus, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpsert, type WishlistFilter, type WishlistPayload } from "../../lib/wishlist";
+import { createWishlistItemWriter, goalStatus, wishlistMatchesFilter, wishlistQueryAction, wishlistRemove, wishlistUpsert, wishlistEmptyText, type WishlistFilter, type WishlistPayload } from "../../lib/wishlist";
 import { WishlistDialog } from "./wishlist-dialog";
 
 const tabs: { filter: WishlistFilter; label: string }[] = [
@@ -164,7 +164,7 @@ export function WishlistPage() {
             </div>
           </article>;
         })}
-        {!items.some((item) => wishlistMatchesFilter(item, filter)) && <p>{items.length ? "No items in this view." : "No wishlist items yet."}</p>}
+        {!items.some((item) => wishlistMatchesFilter(item, filter)) && <p>{wishlistEmptyText(items.length)}</p>}
       </section>
     </>}
     {editing && <WishlistDialog key={editing === "new" ? "new" : editing.id} item={editing === "new" ? null : editing} writeItem={writeItem} onClose={() => setEditing(null)} onSaved={(saved) => {

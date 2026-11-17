@@ -96,7 +96,7 @@ Scope:
 12. **Logs without private data.** API, web and proxy logs never contain entry text and no more email addresses than needed; log retention stated (Docker json-file rotation already caps size).
 13. **Release runbook.** Repeatable deploy of a new version after launch: build tagged images, run migrations, switch, roll back by tag; plus a check that the offline service worker cannot keep an old app version talking to a changed API.
 14. **Load test** on the real server before the first public post, at roughly 50 sign-ups per minute plus normal reading and writing, with the bot check in a test mode.
-15. **First-run experience for strangers:** landing page that explains Daybook, a guided first entry, helpful empty states, a check on iPhone Safari and Android Chrome, and a basic accessibility pass.
+15. **First-run experience for strangers:** landing page that explains Dearo, a guided first entry, helpful empty states, a check on iPhone Safari and Android Chrome, and a basic accessibility pass.
 16. **Private usage numbers:** a daily count from the database (sign-ups, verified accounts, people who wrote that day), no trackers; plus a feedback link to the contact address.
 17. **Security patching routine** in the release runbook: a monthly pass that updates Go modules, npm packages and pinned Docker images (Postgres, Caddy, migrate), runs `govulncheck` and `npm audit`, then releases through the normal runbook; urgent advisories handled the same week.
 18. **Inactive account policy** stated in the privacy page (Claude's call: accounts are kept until the user deletes them; never-verified accounts are removed after the cleanup period).
@@ -132,7 +132,7 @@ Decided later in stage 3's own spec: whether the Android app also moves from TWA
 
 ## Owner identity (decided by the owner)
 
-- Stages 0-1: the web app launches anonymously under the "Daybook" name. No personal name on the site; the legal pages list only the contact email; the domain uses WHOIS privacy.
+- Stages 0-1: the web app launches anonymously under the "Dearo" name. No personal name on the site; the legal pages list only the contact email; the domain uses WHOIS privacy.
 - Before stage 2: the owner decides whether to register a company. Both stores show a personal account's legal name (Apple as seller, Google Play on the developer profile), and an Apple individual account converted later may keep showing the personal name. So if anonymity is wanted, both store accounts start as organization accounts, never as individual ones.
 
 ## Privacy and encryption (decided by the owner)

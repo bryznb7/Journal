@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { AGE_RULE } from "../lib/brand";
+
+const web = (path: string) => new URL(`../${path}`, import.meta.url);
+const read = (path: string) => readFileSync(web(path), "utf8");
+const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
+
+function walk(dirs: string[]): [string, string][] {
+  return dirs.flatMap((dir) => readdirSync(web(dir), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry): [string, string] => {
+      const full = join(entry.parentPath, entry.name);
+      return [full, readFileSync(full, "utf8")];
+    }));
+}
+
+test("AC-1: no Daybook in web sources", () => {
+  for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
+    assert.doesNotMatch(text.replaceAll("useDaybook", "").replaceAll("DaybookContext", ""), /Daybook/, file);
+  }
+});
+
+test("AC-2: Go mail and README intro say Dearo", () => {
+  const routes = repo("apps/api/internal/auth/routes.go");
+  assert.ok(!routes.includes("Daybook"));
+  assert.ok(!repo("README.md").split("\n## ")[0].includes("Daybook"));
+  for (const text of [routes, read("public/offline.html"), read("public/sw.js")]) assert.ok(text.includes("Dearo"));
+});
+
+test("AC-5: internal names stay", () => {
+  assert.ok(read("app/page.tsx").includes("daybook_session") || read("app/not-found.tsx").includes("daybook_session"));
+  assert.ok(read("features/journal/journal-page.tsx").includes("daybook:${userId}:journal-onboarding-dismissed"));
+  assert.ok(read("lib/theme.ts").includes("daybook:theme"));
+  assert.ok(read("public/sw.js").includes('key.startsWith("daybook-")'));
+});
+
+test("AC-9: AGE_RULE wording", () => {
+  assert.equal(AGE_RULE, "I'm 13 or older, and if I'm under the age of digital consent in my country, my parent or guardian agrees.");
+});
+
+test("AC-10: AGE_RULE lives in brand.ts only", () => {
+  const holders = walk(["app", "components", "features", "lib"]).filter(([, text]) => text.includes(AGE_RULE)).map(([file]) => file.replaceAll("\\", "/"));
+  assert.equal(holders.length, 1, holders.join(", "));
+  assert.ok(holders[0].endsWith("lib/brand.ts"));
+});
+
+test("AC-11: auth form uses AGE_RULE", () => {
+  assert.ok(read("features/account/auth-forms.tsx").includes("AGE_RULE"));
+});
+
+test("AC-11: privacy and terms quote AGE_RULE", () => {
+  for (const file of ["features/legal/privacy-text.tsx", "features/legal/terms-text.tsx"]) assert.ok(read(file).includes("AGE_RULE"), file);
+});
+
+test("AC-35 no absolute privacy claims", () => {
+  for (const [file, text] of walk(["features/landing", "features/dashboard", "features/journal", "features/help"])) {
+    assert.doesNotMatch(text, /only you can|no one (else )?can|nobody (else )?can|fully private|completely private/i, file);
+  }
+});

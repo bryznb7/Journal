@@ -17,7 +17,7 @@ const jakarta = localFont({
   weight: "400 700"
 });
 
-export const metadata: Metadata = { title: "Daybook", appleWebApp: { capable: true, title: "Daybook" } };
+export const metadata: Metadata = { title: "Dearo", appleWebApp: { capable: true, title: "Dearo" } };
 // Follows the OS colour scheme, not the in-app Appearance choice: a manifest and meta tag cannot read localStorage.
 export const viewport: Viewport = {
   interactiveWidget: "resizes-content",

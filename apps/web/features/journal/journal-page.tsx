@@ -277,8 +277,8 @@ export function JournalPage({ date }: { date: string }) {
     </div>
     <article className="paper">
       {isToday && showOnboarding && !restorePending && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
-        <h2 id="journal-onboarding-heading">Welcome to Daybook</h2>
-        <p>Begin with one honest line. Your journal can grow from there.</p>
+        <h2 id="journal-onboarding-heading">Welcome to Dearo</h2>
+        <p>Your journal is private to your account. It saves as you type.</p>
         <div className="journal-onboarding-actions">
           <button type="button" className="primary" onClick={() => editor.current?.focus()}>Start writing</button>
           <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
@@ -305,7 +305,7 @@ export function JournalPage({ date }: { date: string }) {
       <footer className="paper-foot">
         <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
         {wordCount > 0 && <span>{Math.max(1, Math.round(wordCount / 200))} min read</span>}
-        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Daybook. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : ""}</span>
+        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : ""}</span>
         {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
       </footer>
       {otherDevice?.date === date && <div role="status" className="note other-device-note">

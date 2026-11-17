@@ -643,6 +643,7 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .public-legal { max-width: 42rem; padding-block: clamp(2rem, 6vw, 4rem); }
 .public-legal h2 { margin-top: 2rem; padding-top: 24px; border-top: 1px solid var(--hairline); font: 500 24px/1.25 var(--reading); }
 .public-legal :is(p, li) { line-height: 1.7; }
+.legal-draft { padding: .85rem 1rem; border: 1px solid var(--warn); border-radius: var(--radius-sm); }
 @media (max-width: 760px) {
   .public-auth { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .public-h1 { font-size: clamp(2.7rem, 11vw, 4rem); }

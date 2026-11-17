@@ -1,5 +1,5 @@
-// precache-hash: bb94c0187378f542b4d06d4046328e5a4f15645d90491d397cada87c32d71ff9
-const CACHE = "daybook-static-v3"; // bump with precache-hash, and on any sw.js change
+// precache-hash: cdb8644d5b7b28807e6bb61915c6031cf532345ae2817b2b9a0c24a94ef7a284
+const CACHE = "daybook-static-v4"; // bump with precache-hash, and on any sw.js change
 const PRECACHE = ["/offline.html", "/icon-192.png"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 self.addEventListener("push", (event) => {
-  event.waitUntil(self.registration.showNotification("Daybook", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }));
+  event.waitUntil(self.registration.showNotification("Dearo", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

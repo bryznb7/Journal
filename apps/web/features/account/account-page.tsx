@@ -98,7 +98,7 @@ export function AccountPage() {
         <button type="button" className="danger" aria-expanded={open === "delete"} aria-controls="account-delete" disabled={pending} onClick={() => toggle("delete")}>{open === "delete" ? "Cancel" : "Delete account"}</button>
       </div>
       {open === "delete" && <div className="account-row-form" id="account-delete"><form className="account-form" onSubmit={(event) => submit(event, async () => {
-        if (!confirm("Permanently delete your Daybook account and all its data?")) return;
+        if (!confirm("Permanently delete your Dearo account and all its data?")) return;
         await change("/api/account", "DELETE", { password: deletePassword });
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
         location.assign("/sign-up");

@@ -5,7 +5,7 @@ import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
-const OFFLINE = "Can't reach Daybook. Kept on this device, will retry";
+const OFFLINE = "Can't reach Dearo. Kept on this device, will retry";
 const CONFLICT = "This device has unsaved text from before the latest saved version.";
 const STALE_BASE = "2000-01-01T00:00:00Z";
 const userIdOf = async (page: Page): Promise<string> => (await (await page.request.get("/api/auth/me")).json()).id;
@@ -49,9 +49,9 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-  const trigger = page.getByRole("button", { name: "Search your Daybook" });
+  const trigger = page.getByRole("button", { name: "Search your journal" });
   await trigger.click();
-  const search = page.getByRole("combobox", { name: "Search your Daybook" });
+  const search = page.getByRole("combobox", { name: "Search your journal" });
   const results = page.getByRole("dialog", { name: "Search" });
   await search.fill("Synthetic");
   for (const group of ["Journal entries", "Thoughts", "Wishlist"]) await expect(results.getByRole("listbox", { name: "Results" }).getByText(group, { exact: true })).toBeVisible();
@@ -386,13 +386,13 @@ test("hashtags open search", async ({ page }) => {
   await page.goto("/thoughts");
   await page.getByRole("button", { name: "Search for #work" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Search" });
-  await expect(dialog.getByRole("combobox", { name: "Search your Daybook" })).toHaveValue("#work");
+  await expect(dialog.getByRole("combobox", { name: "Search your journal" })).toHaveValue("#work");
   await expect(dialog.getByRole("option", { name: /Hashtag synthetic thought/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Wishlist" })).toBeDisabled();
-  await dialog.getByRole("combobox", { name: "Search your Daybook" }).focus();
+  await dialog.getByRole("combobox", { name: "Search your journal" }).focus();
   const count = await dialog.locator("input, button:not([disabled])").count();
   for (let index = 0; index < count; index += 1) await page.keyboard.press("Tab");
-  await expect(dialog.getByRole("combobox", { name: "Search your Daybook" })).toBeFocused();
+  await expect(dialog.getByRole("combobox", { name: "Search your journal" })).toBeFocused();
 });
 
 test("search filters", async ({ page }) => {
@@ -402,9 +402,9 @@ test("search filters", async ({ page }) => {
     route.fulfill({ json: { journal: [], thoughts: [], wishlist: [], more: { journal: true, thoughts: false, wishlist: false } } });
   });
   await page.goto("/dashboard");
-  const trigger = page.getByRole("button", { name: "Search your Daybook" });
+  const trigger = page.getByRole("button", { name: "Search your journal" });
   const dialog = page.getByRole("dialog", { name: "Search" });
-  const search = page.getByRole("combobox", { name: "Search your Daybook" });
+  const search = page.getByRole("combobox", { name: "Search your journal" });
   await trigger.click();
   await search.fill("walk");
   await dialog.getByRole("button", { name: "Thoughts", exact: true }).click();
@@ -668,8 +668,8 @@ test("markdown export downloads the whole journal", async ({ page }) => {
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download Markdown" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("daybook-journal-all.md");
-  expect((await readFile(await download.path(), "utf8")).startsWith("# Daybook journal")).toBe(true);
+  expect(download.suggestedFilename()).toBe("dearo-journal-all.md");
+  expect((await readFile(await download.path(), "utf8")).startsWith("# Dearo journal")).toBe(true);
 });
 
 test("weekly review", async ({ page }) => {
@@ -921,7 +921,7 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
 
   await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied" }));
   await page.goto("/settings");
-  await expect(card(page).getByText("Notifications are blocked for Daybook.")).toBeVisible();
+  await expect(card(page).getByText("Notifications are blocked for Dearo.")).toBeVisible();
   await expect(card(page).getByText(summary)).toBeVisible();
   await card(page).getByRole("button", { name: "Turn off reminders" }).click();
   await expect(page.locator("#status")).toContainText("Reminder turned off.");
@@ -939,7 +939,7 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
   const iphone = await context.newPage();
   await iphone.addInitScript((ua) => Object.defineProperty(navigator, "userAgent", { get: () => ua }), IPHONE);
   await iphone.goto("/settings");
-  await expect(card(iphone).getByText("Add Daybook to your Home Screen (iOS 16.4 or later)")).toBeVisible();
+  await expect(card(iphone).getByText("Add Dearo to your Home Screen (iOS 16.4 or later)")).toBeVisible();
   await expect(card(iphone).getByRole("button", { name: "Turn off reminders" })).toBeVisible();
   expect(devices).toEqual([]);
 });

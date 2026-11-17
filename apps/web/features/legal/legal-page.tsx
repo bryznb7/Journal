@@ -1,21 +1,24 @@
 import type { ReactNode } from "react";
 import { PublicShell } from "../landing/public-shell";
 
-// Plain-language draft; have it reviewed for the owner's jurisdiction before a public launch.
-const LEGAL_UPDATED = "Last updated 7 November 2026";
+export const CONTACT_FALLBACK = "Contact details have not been set up for this installation yet.";
 
-export function LegalPage({ title, email, children }: { title: string; email: string | null; children?: ReactNode }) {
+// email undefined leaves out the contact section (Help renders its own); null shows the fallback.
+export function LegalPage({ title, email, effective, draft, children }: {
+  title: string; email?: string | null; effective?: string; draft?: boolean; children?: ReactNode;
+}) {
   return <PublicShell>
     <article className="public-legal">
       <h1 className="public-h1">{title}</h1>
-      <p className="public-lede">{LEGAL_UPDATED}</p>
+      {effective && <p className="public-lede">Effective {effective}</p>}
+      {draft && <p role="note" className="legal-draft">Draft, pending legal review. Not yet in effect.</p>}
       {children}
-      <section aria-labelledby="contact">
+      {email !== undefined && <section aria-labelledby="contact">
         <h2 id="contact">Contact</h2>
         {email
           ? <p>Questions or requests about your data or these terms go to <a href={`mailto:${email}`}>{email}</a>.</p>
-          : <p>Contact details have not been set up for this installation yet.</p>}
-      </section>
+          : <p>{CONTACT_FALLBACK}</p>}
+      </section>}
     </article>
   </PublicShell>;
 }

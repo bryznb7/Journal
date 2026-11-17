@@ -117,3 +117,12 @@ test("day marks announce localised, pluralised word counts", () => {
   assert.ok(html.includes(", 1 word\""));
   assert.ok(html.includes(", 1,234 words\""));
 });
+
+test("AC-29 fresh Home has no welcome", () => {
+  const html = render({
+    dashboard: dashboard({ activity: [], streak: { count: 0, endsOn: null }, month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 5, completionPercent: 0 }, recentThoughts: [] }),
+    memories: [], goals: []
+  });
+  assert.ok(html.includes("A fresh page is waiting"));
+  assert.ok(!html.includes("Welcome"));
+});

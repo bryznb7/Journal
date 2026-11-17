@@ -1,0 +1,42 @@
+import { CONTACT_FALLBACK, LegalPage } from "../legal/legal-page";
+
+// Numbers here are pinned to the code by test/help.test.ts (AC-23).
+export function HelpText({ email }: { email: string | null }) {
+  return <LegalPage title="Help">
+    <section aria-labelledby="email">
+      <h2 id="email">Didn’t get the email?</h2>
+      <p>Check your spam folder first. Verification and email-change links last 24 hours; reset links last 1 hour.</p>
+      <p>If you try to sign in before verifying, a Resend verification email button appears. Select it and a new link is sent.</p>
+      <p>If the link has expired, use Send a new link on the page it opens. Typed the wrong address? Sign up again with the right one.</p>
+      <p>If you asked several times in a short time, wait 15 minutes and try again.</p>
+      <p>Resend does not reissue email-change links. Change the email again instead.</p>
+      <p>The reply is the same whether or not an account exists.</p>
+      <p>The verify page asks for the sign-up password.</p>
+      <p>Never-verified accounts are deleted after 7 days.</p>
+    </section>
+    <section aria-labelledby="password">
+      <h2 id="password">Forgot your password?</h2>
+      <p>Use <a href="/forgot-password">Forgot password</a> and follow the link we email you. Never verified? Use Resend verification email, not Forgot password.</p>
+      <p>Only verified accounts get a link, and it lasts 1 hour.</p>
+      <p>If sign-up says this email already has an account, use Forgot password.</p>
+      <p>Choose a new password of at least 12 characters. Resetting signs you out on every device and turns off reminders, so turn them back on after signing in.</p>
+    </section>
+    <section aria-labelledby="export">
+      <h2 id="export">How do I export my journal?</h2>
+      <p>Settings &gt; Backup and restore &gt; Export backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
+      <p>Restoring replaces everything currently in your journal and clears version history.</p>
+      <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
+    </section>
+    <section aria-labelledby="delete">
+      <h2 id="delete">How do I delete my account?</h2>
+      <p><a href="#export">Export a backup first</a>, because deleting cannot be undone.</p>
+      <p>The deletion is immediate and permanent, and unsent drafts on this device are cleared.</p>
+      <p>Account settings &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
+      <p>Unsent drafts on your other devices stay in those browsers until you clear the site’s data there. Backups can keep data for about 8 weeks.</p>
+    </section>
+    <section aria-labelledby="feedback">
+      <h2 id="feedback">Send feedback</h2>
+      {email ? <p>Questions, problems or ideas: <a href={`mailto:${email}`}>{email}</a>.</p> : <p>{CONTACT_FALLBACK}</p>}
+    </section>
+  </LegalPage>;
+}

@@ -6,7 +6,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
   return <>
     <header className="public-nav">
       <div className="public-wrap">
-        <a className="brand" href="/"><span aria-hidden="true">{logo}</span><span className="brand-name">Daybook</span></a>
+        <a className="brand" href="/"><span aria-hidden="true">{logo}</span><span className="brand-name">Dearo</span></a>
         <ThemeToggle />
         <nav aria-label="Account" className="public-nav-links">
           <a className="button-link" href="/sign-in">Sign in</a>
@@ -17,10 +17,10 @@ export function PublicShell({ children }: { children: ReactNode }) {
     <main className="public-wrap">{children}</main>
     <footer className="public-footer">
       <div className="public-wrap public-footer-inner">
-        <div className="brand"><span aria-hidden="true">{logo}</span><span className="brand-name">Daybook</span></div>
+        <div className="brand"><span aria-hidden="true">{logo}</span><span className="brand-name">Dearo</span></div>
         <p>A private daily journal.</p>
-        <nav aria-label="Legal" className="public-footer-links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
-        <p>© {new Date().getFullYear()} Daybook</p>
+        <nav aria-label="Legal" className="public-footer-links"><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+        <p>© {new Date().getFullYear()} Dearo</p>
       </div>
     </footer>
   </>;

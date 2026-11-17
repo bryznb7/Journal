@@ -100,7 +100,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   const blocked: Record<string, string> = {
     "not-configured": "Reminders aren't set up on this server yet.",
     unsupported: "This browser can't show reminders.",
-    denied: "Notifications are blocked for Daybook. Allow them in this browser's site settings, then reload this page."
+    denied: "Notifications are blocked for Dearo. Allow them in this browser's site settings, then reload this page."
   };
 
   return <section className="settings-card" aria-labelledby="reminder-heading">
@@ -110,7 +110,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     {!data && !failed && <p role="status">Loading reminder…</p>}
     {mode && mode !== "ready" && <>
       {mode === "ios-install"
-        ? <p className="install-hint">Add Daybook to your Home Screen (iOS 16.4 or later), open it from there and sign in, then turn reminders on.</p>
+        ? <p className="install-hint">Add Dearo to your Home Screen (iOS 16.4 or later), open it from there and sign in, then turn reminders on.</p>
         : <p>{blocked[mode]}</p>}
       {state?.summary && <>
         <p>{state.summary}</p>

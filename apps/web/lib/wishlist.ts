@@ -82,3 +82,5 @@ export function goalsInProgress(items: WishlistItem[], _today: string): Wishlist
   return items.filter((item) => wishlistMatchesFilter(item, "active")).sort((a, b) =>
     goalRank[a.state] - goalRank[b.state] || key(a).localeCompare(key(b)) || a.id - b.id);
 }
+
+export function wishlistEmptyText(total: number) { return total ? "No items in this view." : "No wishlist items yet. Use Add item to save something you'd like to do, see or own."; }
