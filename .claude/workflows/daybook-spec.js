@@ -1,7 +1,7 @@
 export const meta = {
   name: 'daybook-spec',
   description: 'Turn a Daybook idea into a reviewed spec (PRD + design) and a task-by-task implementation plan in docs/superpowers/, grounded in the real code',
-  whenToUse: 'Before building anything non-trivial. args: "idea" or {request, slug?, difficulty?: "easy"|"medium"|"hard"}. Review the spec\'s Open questions, then run daybook-feature with {plan: "<plan path>"}.',
+  whenToUse: 'Before building anything non-trivial. args: "idea" or {request, slug?, difficulty?: "easy"|"medium"|"hard", gapRounds?: number, feature?: boolean, commit?: boolean}. Without feature: true, review the spec\'s Open questions, then run daybook-feature with {plan: "<plan path>"}.',
   phases: [
     { title: 'Triage', detail: 'rate the request easy / medium / hard (skipped when args.difficulty is given)' },
     { title: 'Research', detail: 'product, data, API/auth and history readers in parallel; depth scales with difficulty' },
@@ -10,6 +10,8 @@ export const meta = {
     { title: 'Critique', detail: 'product, security, data and testability critics (easy: security and testability only)' },
     { title: 'Revise', detail: 'apply critiques; unresolved items become open questions' },
     { title: 'Plan', detail: 'write the implementation plan, then check every acceptance criterion is covered' },
+    { title: 'Gaps', detail: 'a fresh agent each round asks "Is there something we missed?" and the spec and plan are fixed, until a round finds nothing (cap args.gapRounds, default 5)' },
+    { title: 'Feature', detail: 'only with args.feature=true and no gaps left: run daybook-feature on the plan' },
     { title: 'Retro', detail: 'record evidence-backed lessons in .claude/workflow-lessons.md (skip with args.retro=false)' },
   ],
 }
@@ -42,6 +44,9 @@ const TIERS = {
   coverage: { model: 'sonnet', effort: 'medium' },
   'plan-fix:easy': { model: 'sonnet', effort: 'high' },
   'plan-fix': { model: 'opus', effort: 'high' },
+  gap: { model: 'opus', effort: 'high' },
+  'gap-fix:easy': { model: 'sonnet', effort: 'high' },
+  'gap-fix': { model: 'opus', effort: 'high' },
   retro: { model: 'sonnet', effort: 'low' },
 }
 // Labels carry the request's difficulty (e.g. "draft:hard"), so the lookup below picks the tier for it.
@@ -63,6 +68,7 @@ const tiered = opts => {
 const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
+const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
 // Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
@@ -307,6 +313,43 @@ for (let pass = 1; pass <= 2; pass++) {
   ) || plan
 }
 
+phase('Gaps')
+// A fresh agent each round, so it does not anchor on what earlier rounds already looked at.
+const GAP_ROUNDS = args && Number.isInteger(args.gapRounds) && args.gapRounds > 0 ? args.gapRounds : 5
+const gapsPerRound = []
+let gapsDry = false
+for (let round = 1; round <= GAP_ROUNDS; round++) {
+  const gap = await ask(
+    `Is there something we missed? Read the Daybook spec ${spec.path}, its plan ${plan.path}, and the code they name, for the request "${request}". ` +
+      `Look for anything that would make the build wrong or incomplete: a user flow, edge case, error or empty state, data/migration/backup step, auth or tenant rule, ` +
+      `acceptance criterion without a test, task that depends on something no task creates, or docs/CODEBASE.md fact that will change. ` +
+      `Report only real misses checked against the code, not style or nice-to-haves. Empty list if nothing is missed. Do not edit files.`,
+    { label: `gap:${round}`, phase: 'Gaps', schema: COVERAGE_SCHEMA },
+  )
+  if (!gap) { gapsPerRound.push('check failed'); break }
+  gapsPerRound.push(gap.uncovered.length)
+  if (!gap.uncovered.length) { gapsDry = true; break }
+  log(`gap round ${round}: ${gap.uncovered.length} miss(es)`)
+  const fixed = await ask(
+    `Fix these misses in the Daybook spec ${spec.path} and its plan ${plan.path}. Edit only those two files. ` +
+      `A miss that needs a product decision goes to the spec's "Open questions" with a default. Keep AC numbering stable; every new AC needs a task with a test. ` +
+      `Return the spec's path, acceptance ids and open questions.\n${gap.uncovered.map(u => `- ${u}`).join('\n')}`,
+    { label: `gap-fix:${d}:${round}`, phase: 'Gaps', schema: DOC_SCHEMA },
+  )
+  if (fixed) spec = { ...fixed, path: spec.path }
+}
+log(gapsDry ? 'gaps: nothing missed' : `gaps: still open after ${gapsPerRound.length} round(s)`)
+
+let feature = 'not requested (pass feature: true)'
+if (args && args.feature) {
+  phase('Feature')
+  feature = gapsDry
+    ? counted(await workflow({ scriptPath: '.claude/workflows/daybook-feature.js' }, {
+      plan: plan.path, ...(args.commit === false ? { commit: false } : {}), ...nestedRetro, ...nestedCap(),
+    }))
+    : 'skipped: the gap loop did not end with nothing missed'
+}
+
 return {
   spec: spec.path,
   plan: plan.path,
@@ -316,7 +359,10 @@ return {
   openQuestions: spec.openQuestions,
   critiques: Object.fromEntries(CRITICS.map(([k]) => [k, issues.filter(i => i.critic === k).map(i => i.severity).join(',') || 'none'])),
   coverageGapsPerPass: coverageGaps,
-  next: `Review ${spec.path} (especially Open questions), then run daybook-feature with {plan: "${plan.path}"}`,
+  gapsPerRound,
+  gapsDry,
+  feature,
+  next: args && args.feature && gapsDry ? 'daybook-feature ran on the plan; see feature' : `Review ${spec.path} (especially Open questions), then run daybook-feature with {plan: "${plan.path}"}`,
 }
 })().catch(e => { if (agentsSkipped) return {}; throw e })
 if (result && typeof result === 'object') { result.agentsUsed = agentsUsed; if (agentsSkipped) result.capped = { limit: MAX_AGENTS, used: agentsUsed, skipped: agentsSkipped, stoppedAt } }

@@ -309,6 +309,28 @@ test('spec depth scales with request difficulty', async () => {
   assert.equal(triaged.out.difficulty, 'hard');
 });
 
+test('spec asks what was missed until a round finds nothing, then builds only on feature: true', async () => {
+  // Rounds 1 and 2 find a miss, round 3 finds none.
+  let round = 0;
+  const respond = (o) => (o.label.startsWith('gap:') ? { uncovered: ++round < 3 ? ['miss'] : [] } : undefined);
+  const built = await runWorkflow('daybook-spec.js', { request: 'x', difficulty: 'easy', feature: true, retro: false }, { respond });
+  assert.deepEqual(built.out.gapsPerRound, [1, 1, 0]);
+  assert.equal(built.out.gapsDry, true);
+  assert.deepEqual(built.byPrefix('gap-fix'), ['gap-fix:easy:1=sonnet/high', 'gap-fix:easy:2=sonnet/high']);
+  assert.deepEqual(built.tiers('gap:1'), ['opus/high']);
+  assert.deepEqual(built.nestedCalls.map((c) => [c.path, c.args.plan]), [['.claude/workflows/daybook-feature.js', 'x']]);
+
+  round = 0;
+  const specOnly = await runWorkflow('daybook-spec.js', { request: 'x', difficulty: 'easy', retro: false }, { respond });
+  assert.equal(specOnly.nestedCalls.length, 0);
+
+  // Never dry within the cap: no build even when asked.
+  const stuck = await runWorkflow('daybook-spec.js', { request: 'x', difficulty: 'easy', feature: true, gapRounds: 2, retro: false }, { mode: 'fill' });
+  assert.deepEqual(stuck.out.gapsPerRound, [1, 1]);
+  assert.equal(stuck.nestedCalls.length, 0);
+  assert.match(stuck.out.feature, /skipped/);
+});
+
 test('bug-hunt hunters follow area difficulty', async () => {
   const areas = { areas: [{ name: 'auth', paths: ['a'], focus: 'f', difficulty: 'hard' }, { name: 'styles', paths: ['s'], focus: 'f', difficulty: 'easy' }] };
   const { tiers } = await runWorkflow('daybook-bug-hunt.js', { rounds: 1, retro: false }, { respond: (o) => (o.label === 'map' ? areas : undefined) });
