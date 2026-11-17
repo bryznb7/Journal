@@ -32,7 +32,7 @@
   - `bot_check_failed` (400): "The bot check didn't pass. Try it again."
   - `bot_check_unavailable` (503): "The bot check isn't responding. Try again in a minute."
   - Widget load failure (web): "The bot check couldn't load. Check your connection, allow challenges.cloudflare.com, then reload the page."
-  - `mail_unavailable` (503, register only): "We couldn't send the email right now. Try again in a while."
+  - `mail_unavailable` (503, register and email change): "We couldn't send the email right now. Try again in a while."
 - Production gets Turnstile keys only together with 1c's privacy text that names Cloudflare (`docs/CODEBASE.md`: update the legal text whenever data handling changes). Sign-up still opens only after 1a-1e are all done.
 - Agents never push, deploy, touch production or the live `daybook-self` stack, or handle owner credentials.
 - Every task updates `docs/CODEBASE.md` where it changes a documented fact (`AGENTS.md`), and `npm test` plus `bash scripts/test-api.sh` pass.
@@ -202,6 +202,8 @@ The doc must state:
 - that fail-closed is the outage behaviour;
 - the 8 KiB auth body limit.
 
+Rewrite the rate-limit paragraph's "always answering a silent 202" (forgot-password and resend-verification): they answer a silent 202 unless the bot check is on and fails (400) or cannot run (503).
+
 ```bash
 git add apps/api/internal/auth docs/CODEBASE.md
 git commit -m "feat(auth): bot check on sign-up, password reset and resend"
@@ -305,7 +307,13 @@ git commit -m "feat(config): Turnstile keys; open sign-up requires the bot check
   export function useBotCheck(siteKey?: string): { token: string; ready: boolean; widget: ReactNode; spent: () => void }
   ```
   - With no `siteKey`: `token` is `""`, `ready` is `true`, `widget` is `null`, and `spent` does nothing.
-  - With a site key: `widget` is a `<div className="bot-check">` that loads `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` once per page (a module-level promise). It calls `turnstile.render(div, { sitekey, callback, "expired-callback", "error-callback", theme: "auto" })`; the expired and error callbacks clear the token. On unmount it calls `turnstile.remove(id)`.
+  - With a site key: `widget` is a `<div className="bot-check">` that loads `https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit` once per page (a module-level promise). It calls `turnstile.render(div, { sitekey, callback, "expired-callback", "error-callback", theme, size })`; the expired and error callbacks clear the token. On unmount it calls `turnstile.remove(id)`.
+  - `size` = `botCheckSize(div.clientWidth)` and `theme` = `botCheckTheme(document.documentElement.dataset.theme)`, both exported pure helpers in the same file:
+    ```ts
+    export function botCheckSize(width: number): "compact" | "normal"   // "compact" (150×140) below 300, else "normal" (300×65)
+    export function botCheckTheme(mode: string | undefined): "light" | "dark" | "auto"   // light/dark pass through, anything else is "auto"
+    ```
+    The card's content box is about 277px wide at 375px and 222px at 320px, and Cloudflare's `flexible` size also has a 300px minimum, hence `compact`. `dataset.theme` is the visitor's Appearance choice, set by `lib/theme.ts`.
   - `ready` is true once a token is present.
   - `spent()` clears the token and calls `turnstile.reset(id)`: tokens are single use, so every form calls it after every response.
   - A script load error renders the Global Constraints message in `role="alert"` inside the widget.
@@ -318,6 +326,8 @@ git commit -m "feat(config): Turnstile keys; open sign-up requires the bot check
   - that button has the `disabled` attribute (no token yet).
 - `SignUpForm` with no props: there is no `bot-check`, and the button is not disabled. The existing age test stays green.
 - `ForgotPasswordForm` with and without `siteKey`: the same two assertions around "Send reset link".
+- `botCheckSize`: 222 and 299 → `"compact"`; 300 and 400 → `"normal"`.
+- `botCheckTheme`: `"light"` → `"light"`, `"dark"` → `"dark"`, `"system"`, `""` and `undefined` → `"auto"`.
 
 - [ ] **Step 2: Write the failing e2e test in `auth.spec.ts`**
 
@@ -326,7 +336,7 @@ The test is `bot check token is sent and renewed after an error`. It runs only w
 2. Mock `**/api/auth/register` → 400 `{"error":{"code":"bot_check_failed","message":"The bot check didn't pass. Try it again."}}`. Submit. The request body has `"botCheckToken":"XXXX.DUMMY.TOKEN.XXXX"`, and the message shows in `role=alert`.
 3. Wait until the button is enabled again (a fresh token). Mock 202 and submit. "Check your email" shows.
 4. In a fresh page, abort `https://challenges.cloudflare.com/**` with `page.route`, then open `/forgot-password`. The load-failure message is visible.
-
+5. At the 375×812 and 320×640 viewports, open `/sign-up` and wait for the token. The page does not scroll sideways (`document.documentElement.scrollWidth <= innerWidth`), and the widget's frame lies inside `.daybook-auth-form`'s box.
 - [ ] **Step 3: Run them and see them fail**
 
 Run: `npm test`, then, with the local stack started with the test site key, `DAYBOOK_E2E_TURNSTILE=1 npx --prefix apps/web playwright test e2e/auth.spec.ts -g "bot check"`. Use a throwaway stack such as `-p daybook-1b-test`, never `daybook-self`.
@@ -342,7 +352,7 @@ Expected: FAIL.
   - add `botCheckToken: bot.token` to the request body;
   - call `bot.spent()` in the `finally` of every request that carries a token.
 - In `SignInForm`, render the widget only while `unverified`. In `VerifyEmailForm`, render it only inside the `canResend` form.
-- CSS: `.daybook-auth-form .bot-check { min-height: 65px; }` (the widget's height, so the button does not jump).
+- CSS: `.daybook-auth-form .bot-check { min-height: 65px; max-width: 100%; }` (the normal widget's height, so the button does not jump on wide screens; the compact one is taller and pushes the button down once).
 
 - [ ] **Step 5: Run tests**
 
@@ -368,7 +378,7 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
 
 **Files:**
 - Modify: `apps/api/internal/auth/mail.go` (`SMTP` struct, lines 12-19; `Send`, line 55)
-- Modify: `apps/api/internal/auth/routes.go` (`register`'s send failure, lines 243-246)
+- Modify: `apps/api/internal/auth/routes.go` (`register`'s send failure, lines 243-246), `apps/api/internal/auth/account.go` (`changeEmail`'s send failure, lines 133-136)
 - Modify: `apps/api/internal/config/config.go` (SMTP block, lines 46-70), `apps/api/cmd/api/main.go` (the `auth.SMTP{...}` literal, line 58), `deploy/compose.yaml` (`api` environment)
 - Test: `apps/api/internal/auth/mail_test.go` (new), `apps/api/internal/auth/integration_test.go`, `apps/api/internal/config/config_test.go`
 - Modify: `deploy/.env.example` (SMTP block, lines 9-21, and the Production note, line 52), `README.md`:
@@ -384,7 +394,8 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
   - then a blank line, the body, and `\r\n`.
 - Produces: `SMTP.FromName string`. `Send` writes `message(mail.Address{Name: sender.FromName, Address: sender.From}, to, subject, body, time.Now(), <32 hex chars from crypto/rand>)`. The envelope sender (`client.Mail`) stays the bare `sender.From`.
 - Produces: `Config.SMTPFromName string`, from `SMTP_FROM_NAME` (trimmed; empty = no name, as today). More than 64 characters or a CR or LF gives the error "SMTP_FROM_NAME must be one line of at most 64 characters".
-- Produces: when `register` cannot send the verification mail (the provider is down, or its daily quota is used up), it answers 503 `mail_unavailable` with the Global Constraints copy instead of 500 `storage_error`. It still logs `send verification` at Error level. The account stays unverified, and signing up again later sends a new link (1a's re-registration). `resendVerification`, `forgotPassword` and `changeEmail` keep their current behaviour.
+- Produces: when `register` cannot send the verification mail (the provider is down, or its daily quota is used up), it answers 503 `mail_unavailable` with the Global Constraints copy instead of 500 `storage_error`. It still logs `send verification` at Error level. The account stays unverified, and signing up again later sends a new link (1a's re-registration).
+- Produces: `changeEmail` (`PUT /api/account/email`) does the same on a send failure: 503 `mail_unavailable`, logged as `send email verification`. The email stays unchanged until a link is confirmed, so trying again later is safe. `resendVerification` and `forgotPassword` keep their silent 202 and Error log.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -396,20 +407,20 @@ git commit -m "feat(web): Turnstile widget on sign-up, reset and resend"
   - every line ends in `\r\n`.
   With an empty name, the `From` line is `"From: <daybook@dearo.app>\r\n"`.
 - `TestSMTPFromNameConfig` in `config_test.go`: empty → `""`; `" Dearo "` → `"Dearo"`; 65 characters, or a value containing `\n` → the error.
-- `TestRegisterMailFailure` in `integration_test.go`, with the `TestLocalAccountFlow` setup and a sender whose `Send` returns an error:
-  - register → 503 `mail_unavailable` with the exact message;
-  - the `users` row exists with `email_verified_at IS NULL`;
-  - swap in a working `captureMail` and register the same address again → 202, and the mail body has a link.
+- `TestMailFailureIsClear` in `integration_test.go`, with the `TestLocalAccountFlow` setup and a test sender `type flakyMail struct{ captureMail; fail bool }` whose `Send` returns an error while `fail` is true:
+  - `fail` on, register → 503 `mail_unavailable` with the exact message, and the `users` row exists with `email_verified_at IS NULL`;
+  - `fail` off, register the same address again → 202; verify with the mailed token and the password → 200 with a session cookie;
+  - `fail` on, `PUT /api/account/email` with that cookie, the current password and a new address → 503 `mail_unavailable`, and `GET /api/account` still shows the old address.
 
 - [ ] **Step 2: Run them and see them fail**
 
-Run: `PKG=./internal/auth bash scripts/test-api.sh -run 'TestMessageHeaders|TestRegisterMailFailure'` and `PKG=./internal/config bash scripts/test-api.sh -run TestSMTPFromNameConfig`
+Run: `PKG=./internal/auth bash scripts/test-api.sh -run 'TestMessageHeaders|TestMailFailureIsClear'` and `PKG=./internal/config bash scripts/test-api.sh -run TestSMTPFromNameConfig`
 Expected: FAIL.
 
 - [ ] **Step 3: Implement**
 
 - `message`, `SMTP.FromName` and their use in `Send`, as in Interfaces.
-- `register`: on a `sendLink` error, log it and write the 503.
+- `register` and `changeEmail`: on a `sendLink` error, log it and write the 503.
 - `config.go` and `main.go`: read `SMTP_FROM_NAME` and pass it as `FromName`. `compose.yaml`: add `SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}` under `api`.
 
 - [ ] **Step 4: Update the provider docs**
@@ -444,7 +455,7 @@ Manual check on a throwaway stack (`-p daybook-1b-test`, Mailpit, `SMTP_FROM_NAM
 The doc must state:
 - `mail.go` sets `Date`, `Message-ID` and `MIME-Version`, which closes the private-launch spec's open `Date` / `Message-ID` item;
 - the optional `SMTP_FROM_NAME`;
-- register's 503 `mail_unavailable` when the verification mail cannot be sent.
+- the 503 `mail_unavailable` from register and email change when their mail cannot be sent.
 
 ```bash
 git add apps/api/internal/auth apps/api/internal/config apps/api/cmd/api/main.go deploy/compose.yaml deploy/.env.example README.md docs/CODEBASE.md
@@ -508,6 +519,7 @@ Expected: FAIL.
 - `README.md`:
   - O3: "Set `DAYBOOK_EMAIL_DAILY_LIMIT`."
   - O5's HTTP check: "it must match the exact body `{"ok":true}`, so it also alerts when email nears its daily limit (`mailNearLimit`); upgrade the email plan the same day."
+  - AC-13: add a gate: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.DAYBOOK_EMAIL_DAILY_LIMIT'` is a positive number, because an empty value turns the alert off without any warning.
 
 - [ ] **Step 4: Run all checks**
 
