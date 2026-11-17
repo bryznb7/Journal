@@ -362,6 +362,12 @@ Record results here.
   - Deferred items: the Final Task adds the nonce-based CSP (removing `'unsafe-inline'` from `script-src`) and the version handshake to the roadmap's stage 1 section as 1e items.
   - Old app versions: accept the expand-then-contract rule and runbook text instead of an automated check until the handshake lands with 1e.
   - Load test path: accept that it skips Caddy, TLS and a full database; the AC-23 result under "Manual checks" states those three limits.
+- Added after a second check against the code (also in the spec's Open questions, defaults as there):
+  - Caddyfile changes do not reach the running proxy: it is a single-file bind mount, `dc up -d` does not recreate it, and `git checkout` replaces the file. Final Task: README `### Deploy` and the additive `### Rollback` bullet run `dc up -d --force-recreate proxy` when `deploy/` changed, and say a `db` config change (1d's `command:`) restarts Postgres. Task 5 also makes `ops-check.mjs` report a problem when `/` has no `content-security-policy` header, with a failing case first in `test/ops-check.test.js`. AC-22 starts with that `ops-check` run.
+  - CEO files: Task 8 also updates the `SKILL.md` Operations section (usage command hand-over, `--usage` check, record totals only) and the `planning.md` routing row, adds an `eval/cases.json` usage case, and extends `test/company.test.js`; `daybook-ceo-eval` passes before commit.
+  - Dependabot does not cover Docker images: the Final Task's README Alerts bullet corrects this, and the owner watches `caddyserver/caddy` security releases and the PostgreSQL announce list.
+  - Monthly reminder: a third Healthchecks.io check "monthly-patch" (31 days, grace 7), pinged as the routine's last step; Task 11 creates it.
+  - Proxy client IPs: Task 3 adds `http.stdlib` to the Caddy `exclude` line and AC-7 pins it.
 
 ## Owner tasks
 
