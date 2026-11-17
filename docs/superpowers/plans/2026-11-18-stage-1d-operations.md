@@ -368,6 +368,9 @@ Record results here.
   - Dependabot does not cover Docker images: the Final Task's README Alerts bullet corrects this, and the owner watches `caddyserver/caddy` security releases and the PostgreSQL announce list.
   - Monthly reminder: a third Healthchecks.io check "monthly-patch" (31 days, grace 7), pinged as the routine's last step; Task 11 creates it.
   - Proxy client IPs: Task 3 adds `http.stdlib` to the Caddy `exclude` line and AC-7 pins it.
+- Added after a third check (also in the spec's Open questions, defaults as there):
+  - Real Turnstile under the CSP: the Final Task's README `### Deploy` step 6 and Task 11's AC-22 add "open `/forgot-password` in a browser: the bot check appears and the console shows no Content-Security-Policy error"; on failure, roll back the Caddyfile.
+  - Renewals: the Owner tasks below gain domain auto-renew and a current card on the VPS, backup storage and email accounts. No code.
 
 ## Owner tasks
 
@@ -376,5 +379,6 @@ Agents never hold the SSH key, read production data or logs, or touch the live s
 - Run the e2e CSP checks of Task 9 (AC-20, AC-21) on a throwaway stack, with and without the Turnstile test keys.
 - After the 1d release is deployed, do the server and account setup of Task 11: the Healthchecks.io "ops-alert" check, the three UptimeRobot monitors, `DAYBOOK_ALERT_PING_URL`, the `ops-alert.sh` and `usage-counts.sql` crontab lines, and Dependabot security alerts. Then run AC-22 (alerts fire) and AC-23 (load test in a quiet window) and record the results under "Manual checks".
 - Add the new Healthchecks.io and UptimeRobot accounts to the stage 1 account-security task (two-factor login, recovery codes, password manager).
+- Turn on auto-renew for the domain, and keep the card on the VPS, backup storage and email accounts current (see Open questions).
 - Have the lawyer review the new server-logs sentence in `/privacy` (Task 7) with the other legal drafts.
 - Paste only the output of `scripts/usage-counts.sql` (or `scripts/db-counts.sql`) when asking the CEO for usage numbers; it is checked by `ops-check.mjs --usage` / `--counts`.
