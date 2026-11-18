@@ -2,13 +2,17 @@ package httpapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"daybook/api/internal/auth"
 	"daybook/api/internal/postgres"
 	"daybook/api/internal/settings"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 const maxBodyBytes = 2 * 1024 * 1024
@@ -37,9 +41,17 @@ type Options struct {
 	Logger         *slog.Logger
 	VAPIDPublicKey string
 	MailNearLimit  func() bool
+	DBPing         func(context.Context) error // nil means no database check on /api/health
 }
 
 func New(options Options) http.Handler {
+	now := options.Now
+	if now == nil {
+		now = time.Now
+	}
+	var healthMu sync.Mutex
+	var healthAt time.Time
+	var healthOK bool
 	protected := http.NewServeMux()
 	notFound := http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
 		writeError(response, apiError{Status: http.StatusNotFound, Code: "NOT_FOUND", Message: "Not found"})
@@ -97,6 +109,22 @@ func New(options Options) http.Handler {
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /api/health", func(response http.ResponseWriter, _ *http.Request) {
+		if options.DBPing != nil {
+			healthMu.Lock()
+			// The lock is held during the ping so a flood costs at most one pool connection per 5 s.
+			if healthAt.IsZero() || now().Sub(healthAt) >= 5*time.Second {
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				healthOK = options.DBPing(ctx) == nil
+				cancel()
+				healthAt = now()
+			}
+			ok := healthOK
+			healthMu.Unlock()
+			if !ok {
+				writeJSON(response, http.StatusServiceUnavailable, map[string]bool{"ok": false})
+				return
+			}
+		}
 		body := map[string]bool{"ok": true}
 		if options.MailNearLimit != nil && options.MailNearLimit() {
 			body["mailNearLimit"] = true
@@ -112,6 +140,12 @@ func New(options Options) http.Handler {
 }
 
 func writeStorageError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
-	logger.ErrorContext(request.Context(), "storage", "error", err)
+	// Driver errors can quote row values (Detail), so log only the SQLSTATE and constraint, or the error type.
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		logger.ErrorContext(request.Context(), "storage", "code", pgErr.Code, "constraint", pgErr.ConstraintName)
+	} else {
+		logger.ErrorContext(request.Context(), "storage", "kind", fmt.Sprintf("%T", err))
+	}
 	writeError(response, apiError{Status: http.StatusInternalServerError, Code: "storage_error", Message: "Unable to access local journal storage."})
 }

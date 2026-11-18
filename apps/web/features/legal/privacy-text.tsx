@@ -48,6 +48,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>The sign-up, resend and password reset forms load Cloudflare Turnstile, a bot check, as a script and frame from challenges.cloudflare.com. Cloudflare sees your IP address and browser signals.</li>
       <li>If you turn on reminders, we store the reminder time, your time zone and a push address for each device. Your browser’s push service (Apple, Google, Mozilla or Microsoft, depending on the browser) delivers a reminder with no content. Turning reminders off or deleting your account removes this data.</li>
       <li>To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 15 minutes. They are not saved.</li>
+      <li>Server logs are built to keep out your journal text and email address, and are deleted after 14 days.</li>
     </ul>
     <h2>Your rights</h2>
     <p>You can ask for access to your data, its correction or deletion, and its portability, and you have the right to object. You can also complain to a data protection authority. Send requests to the contact address below.</p>

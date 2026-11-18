@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"daybook/api/internal/auth"
 	"daybook/api/internal/postgres"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type fakeSettingsStore struct {
@@ -124,14 +126,93 @@ func TestStoreErrorsAreHidden(t *testing.T) {
 	store := &fakeSettingsStore{err: errors.New("database details")}
 	handler := New(Options{
 		Store: store, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
-		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 	})
 	response := serve(handler, http.MethodGet, "/api/settings", "", "")
 	if response.Code != 500 || response.Body.String() != `{"error":{"code":"storage_error","message":"Unable to access local journal storage."}}`+"\n" {
 		t.Fatalf("response = %d %q", response.Code, response.Body.String())
 	}
-	if !strings.Contains(logs.String(), "database details") {
+	if strings.Contains(logs.String(), "database details") || !strings.Contains(logs.String(), `"kind":"*errors.errorString"`) {
 		t.Fatalf("log = %q", logs.String())
+	}
+}
+
+func TestStorageErrorLogsCodeOnly(t *testing.T) {
+	const want = `{"error":{"code":"storage_error","message":"Unable to access local journal storage."}}` + "\n"
+	get := func(err error) string {
+		var logs bytes.Buffer
+		handler := New(Options{
+			Store: &fakeSettingsStore{err: err}, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
+			Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+		})
+		response := serve(handler, http.MethodGet, "/api/settings", "", "")
+		if response.Code != 500 || response.Body.String() != want {
+			t.Fatalf("response = %d %q", response.Code, response.Body.String())
+		}
+		return logs.String()
+	}
+	logs := get(&pgconn.PgError{Code: "23505", ConstraintName: "users_local_email", Detail: "Key (lower(email))=(canary@example.test)"})
+	if strings.Count(logs, `"level":"ERROR"`) != 1 || !strings.Contains(logs, `"msg":"storage"`) ||
+		!strings.Contains(logs, `"code":"23505"`) || !strings.Contains(logs, `"constraint":"users_local_email"`) || strings.Contains(logs, "canary") {
+		t.Fatalf("pg log = %q", logs)
+	}
+	logs = get(errors.New("canary text"))
+	if !strings.Contains(logs, `"kind"`) || strings.Contains(logs, "canary") {
+		t.Fatalf("plain log = %q", logs)
+	}
+}
+
+func TestHealthDatabasePing(t *testing.T) {
+	start := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)
+	now := start
+	var logs bytes.Buffer
+	build := func(ping func(context.Context) error, nearLimit func() bool) http.Handler {
+		return New(Options{
+			Store: &fakeSettingsStore{}, Authenticate: testAuth, Today: func() string { return "2026-11-18" },
+			Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+			DBPing: ping, MailNearLimit: nearLimit,
+		})
+	}
+	check := func(handler http.Handler, status int, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		response := serve(handler, http.MethodGet, "/api/health", "", "")
+		if response.Code != status || response.Body.String() != body {
+			t.Fatalf("health = %d %q, want %d %q", response.Code, response.Body.String(), status, body)
+		}
+		return response
+	}
+
+	calls := 0
+	check(build(func(context.Context) error { calls++; return nil }, nil), 200, "{\"ok\":true}\n")
+	if calls != 1 {
+		t.Fatalf("calls = %d", calls)
+	}
+	check(build(func(context.Context) error { return nil }, func() bool { return true }), 200, "{\"mailNearLimit\":true,\"ok\":true}\n")
+	check(build(nil, nil), 200, "{\"ok\":true}\n")
+
+	down := check(build(func(context.Context) error { return errors.New("db down") }, nil), 503, "{\"ok\":false}\n")
+	if down.Header().Get("Cache-Control") != "no-store" || logs.Len() != 0 {
+		t.Fatalf("cache-control = %q, logs = %q", down.Header().Get("Cache-Control"), logs.String())
+	}
+
+	began := time.Now()
+	check(build(func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }, nil), 503, "{\"ok\":false}\n")
+	if time.Since(began) > 2*time.Second {
+		t.Fatalf("blocked ping took %v", time.Since(began))
+	}
+
+	calls = 0
+	cached := build(func(context.Context) error { calls++; return nil }, nil)
+	check(cached, 200, "{\"ok\":true}\n")
+	now = start.Add(4 * time.Second)
+	check(cached, 200, "{\"ok\":true}\n")
+	if calls != 1 {
+		t.Fatalf("calls after 4s = %d, want 1", calls)
+	}
+	now = start.Add(5 * time.Second)
+	check(cached, 200, "{\"ok\":true}\n")
+	if calls != 2 {
+		t.Fatalf("calls after 5s = %d, want 2", calls)
 	}
 }
 

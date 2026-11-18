@@ -101,6 +101,8 @@ Scope:
 17. **Security patching routine** in the release runbook: a monthly pass that updates Go modules, npm packages and pinned Docker images (Postgres, Caddy, migrate), runs `govulncheck` and `npm audit`, then releases through the normal runbook; urgent advisories handled the same week.
 18. **Inactive account policy** stated in the privacy page (Claude's call: accounts are kept until the user deletes them; never-verified accounts are removed after the cleanup period).
 19. **Help page:** "didn't get the email", "forgot password", "how to export", "how to delete my account".
+20. **Nonce-based Content-Security-Policy (1e, before sign-up opens).** 1d ships an enforcing CSP that still allows `'unsafe-inline'` in `script-src`; 1e replaces it with per-request nonces and removes `'unsafe-inline'` from `script-src`.
+21. **Version handshake (1e, before sign-up opens).** The web build sends its version and the API answers when it is too old, so an old tab (or an offline service worker) cannot keep talking to a changed API. Until it lands, the Deploy runbook's expand-then-contract rule (a contract step ships at least two releases and 30 days after its expand step) stands in for it.
 
 Owner tasks in stage 1:
 - **Account security:** two-factor login and stored recovery codes on the domain registrar, VPS host, email provider, GitHub and Cloudflare (and the store accounts when created); a password manager for all of them.

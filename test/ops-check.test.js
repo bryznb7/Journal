@@ -5,19 +5,21 @@ import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { checkCounts, checkUrl, problemsFor } from '../scripts/ops-check.mjs';
+import { checkCounts, checkUrl, checkUsage, problemsFor } from '../scripts/ops-check.mjs';
 
 const root = join(import.meta.dirname, '..');
 const script = join(root, 'scripts', 'ops-check.mjs');
 const fixtures = join(import.meta.dirname, 'fixtures', 'ops-check');
 const ca = readFileSync(join(fixtures, 'cert.pem'));
 
-// A local HTTPS server with a self-signed localhost cert; `health` sets the answer.
+const CSP = "default-src 'self'";
+
+// A local HTTPS server with a self-signed localhost cert; `health` sets the answer, with a CSP header unless `csp: null`.
 async function serve(health) {
   const server = createServer({ key: readFileSync(join(fixtures, 'key.pem')), cert: ca }, (req, res) => {
     if (typeof health === 'function') return health(req, res);
     if (req.method === 'GET' && req.url === '/api/health') {
-      res.writeHead(health.status, { 'content-type': 'application/json' });
+      res.writeHead(health.status, { 'content-type': 'application/json', ...(health.csp === null ? {} : { 'content-security-policy': CSP }) });
       res.end(health.body);
     } else {
       res.writeHead(404);
@@ -47,6 +49,16 @@ test('healthy server has no problems', async () => {
     assert.ok(r.cert.daysLeft > 3000, `daysLeft ${r.cert.daysLeft}`);
     assert.match(r.cert.issuer, /localhost/);
     assert.deepEqual(r.problems, []);
+  } finally { await s.close(); }
+});
+
+test('a healthy server without a CSP header is a problem', async () => {
+  const s = await serve({ status: 200, body: '{"ok":true}', csp: null });
+  try {
+    const r = await checkUrl(s.url, { ca });
+    assert.equal(r.health.ok, true);
+    assert.equal(r.problems.length, 1);
+    assert.match(r.problems[0], /content-security-policy/i);
   } finally { await s.close(); }
 });
 
@@ -100,7 +112,7 @@ test('untrusted cert is a problem', async () => {
 });
 
 test('bad usage exits 2', () => {
-  for (const args of [[], ['http://localhost'], ['https://localhost/api'], ['https://localhost?x=1'], ['--counts']]) {
+  for (const args of [[], ['http://localhost'], ['https://localhost/api'], ['https://localhost?x=1'], ['--counts'], ['--usage']]) {
     assert.equal(spawnSync(process.execPath, [script, ...args]).status, 2, args.join(' '));
   }
 });
@@ -174,4 +186,35 @@ test('a trickling body hits the overall deadline', async () => {
 test('counts rejects a paste missing a global line', () => {
   assert.equal(checkCounts(PASTE.replace(/^global\|sessions.*\n/m, '')).ok, false);
   assert.equal(checkCounts(`${PASTE}global|sessions|3\n`).ok, false);
+});
+
+test('usage parses the documented format', () => {
+  const want = { ok: true, days: 2, first: '2026-11-16', last: '2026-11-17', created: 9, verifiedLast: 6, wroteLast: 3 };
+  assert.deepEqual(checkUsage('usage|2026-11-16|5|3|2\nusage|2026-11-17|4|6|3\n'), want);
+  // File order does not matter; "last" is the latest date.
+  assert.deepEqual(checkUsage('usage|2026-11-17|4|6|3\r\n\r\nusage|2026-11-16|5|3|2'), want);
+});
+
+test('usage rejects a stray line and never echoes it', () => {
+  const text = 'user|1|t|0|0|0|0|0|0';
+  assert.deepEqual(checkUsage(text), { ok: false, badLines: 1 });
+  const file = join(mkdtempSync(join(tmpdir(), 'ops-check-')), 'usage.txt');
+  writeFileSync(file, text);
+  const run = spawnSync(process.execPath, [script, '--usage', file], { encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.ok(!run.stdout.includes('user|1') && !run.stderr.includes('user|1'));
+});
+
+test('usage rejects duplicate days and empty input', () => {
+  assert.deepEqual(checkUsage('usage|2026-11-16|5|3|2\nusage|2026-11-16|1|3|1\n'), { ok: false, duplicateDays: 1 });
+  assert.deepEqual(checkUsage(''), { ok: false });
+});
+
+test('usage-counts.sql prints only aggregates', () => {
+  const sql = readFileSync(join(root, 'scripts', 'usage-counts.sql'), 'utf8').replace(/--.*$/gm, '');
+  assert.doesNotMatch(sql, /\bemail\b(?!_verified_at)/);
+  assert.ok(!sql.includes('u.id') && !sql.includes('user|'));
+  for (const want of ['BEGIN READ ONLY', "SET LOCAL TIME ZONE 'Asia/Taipei'", ":'day'", '\\if :{?day}', "'usage|'"]) assert.ok(sql.includes(want), want);
+  assert.deepEqual(sql.match(/'\w+\|/g), ["'usage|"]);
+  assert.equal(spawnSync('git', ['diff', '--quiet', 'main', '--', 'scripts/db-counts.sql'], { cwd: root }).status, 0);
 });

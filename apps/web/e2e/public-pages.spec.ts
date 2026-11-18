@@ -503,3 +503,41 @@ test("help answers the four questions", async ({ browser, baseURL }) => {
     await context.close();
   }
 });
+
+test("every page sends the CSP and reports no violation", async ({ browser, baseURL }, testInfo) => {
+  const viewport = testInfo.project.use.viewport;
+  const watch = () => {
+    (window as any).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => (window as any).__csp.push(e.violatedDirective));
+  };
+  const violations = (page: Page) => page.evaluate(() => (window as any).__csp.length);
+
+  const signedOut = await browser.newContext({ baseURL, viewport, storageState: { cookies: [], origins: [] } });
+  try {
+    await signedOut.addInitScript(watch);
+    const page = await signedOut.newPage();
+    for (const path of ["/", "/sign-in", "/sign-up", "/forgot-password", "/verify-email", "/reset-password", "/privacy", "/terms", "/help", "/no-such-page"]) {
+      const res = await page.goto(path);
+      const csp = res?.headers()["content-security-policy"] ?? "";
+      expect(csp, path).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com");
+      expect(csp, path).toContain("frame-src https://challenges.cloudflare.com");
+      await page.waitForLoadState("networkidle");
+      expect(await violations(page), `${path} CSP violations`).toBe(0);
+    }
+  } finally {
+    await signedOut.close();
+  }
+
+  const signedIn = await browser.newContext({ baseURL, viewport, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+  try {
+    await signedIn.addInitScript(watch);
+    const page = await signedIn.newPage();
+    for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      expect(await violations(page), `${path} CSP violations`).toBe(0);
+    }
+  } finally {
+    await signedIn.close();
+  }
+});

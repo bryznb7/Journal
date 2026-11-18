@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Operations' outside-in check of production: the public health endpoint, response time and the HTTPS certificate.
-// It sends no cookies or credentials and reads only the health response. `--counts <file>` validates pasted
-// scripts/db-counts.sql output and prints totals only, never the pasted lines.
-// Usage: node scripts/ops-check.mjs https://<host>   |   node scripts/ops-check.mjs --counts <file>
+// Operations' outside-in check of production: the public health endpoint, response time, the HTTPS certificate and
+// the Content-Security-Policy header. It sends no cookies or credentials and reads only the health response.
+// `--counts <file>` validates pasted scripts/db-counts.sql output and `--usage <file>` pasted scripts/usage-counts.sql
+// output; both print totals only, never the pasted lines.
+// Usage: node scripts/ops-check.mjs https://<host>   |   node scripts/ops-check.mjs --counts|--usage <file>
 import { readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { pathToFileURL } from 'node:url';
@@ -32,7 +33,8 @@ function healthGet(origin, { ca, timeoutMs }) {
       let body = '';
       res.setEncoding('utf8');
       res.on('data', (chunk) => { if (body.length < 1024) body += chunk; });
-      res.on('end', () => done({ status: res.statusCode, body, ms: Math.round(performance.now() - start), peer }));
+      const csp = Boolean(res.headers['content-security-policy']);
+      res.on('end', () => done({ status: res.statusCode, body, ms: Math.round(performance.now() - start), peer, csp }));
       // A connection dropped mid-body never emits 'end'; settle instead of hanging.
       res.on('close', () => { if (!res.complete) done({ error: timedOut ? 'TIMEOUT' : 'ECONNRESET' }); });
     });
@@ -57,7 +59,7 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
     if (t.error) break;
   }
   const first = tries[0];
-  const result = { url: origin.origin, health: { status: null, ok: false }, mailNearLimit: false, latencyMs: null, cert: null };
+  const result = { url: origin.origin, health: { status: null, ok: false }, mailNearLimit: false, latencyMs: null, cert: null, csp: null };
   if (first.error) {
     result.error = first.error;
   } else {
@@ -66,6 +68,8 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
     if (bad && bad.error) result.error = bad.error;
     result.health = { status: bad && !bad.error ? bad.status : first.status, ok: !bad };
     result.mailNearLimit = tries.some((t) => healthy(t) && parsed(t).mailNearLimit === true);
+    // Caddy sets the CSP on every response, so its absence here means the proxy runs an old Caddyfile.
+    result.csp = first.csp;
     const ms = tries.filter((t) => !t.error).map((t) => t.ms).sort((a, b) => a - b);
     result.latencyMs = { min: ms[0], median: ms[Math.floor(ms.length / 2)], max: ms.at(-1) };
     if (first.peer && first.peer.valid_to) {
@@ -88,6 +92,7 @@ export function problemsFor(r) {
       : `health: status ${r.health.status}, not {"ok":true}`);
   }
   if (r.mailNearLimit) problems.push('mail: daily sending is near the provider limit; upgrade the email plan today');
+  if (r.csp === false) problems.push('csp: no content-security-policy header; recreate the proxy (dc up -d --force-recreate proxy)');
   if (r.latencyMs && r.latencyMs.median > LIMITS.slowMs) problems.push(`slow: median latency ${r.latencyMs.median} ms is over ${LIMITS.slowMs} ms`);
   if (!r.cert) problems.push(`cert: not verified${r.error ? ` (${r.error})` : ''}`);
   else if (r.cert.daysLeft < LIMITS.certDays) problems.push(`cert: expires in ${r.cert.daysLeft} days`);
@@ -121,14 +126,34 @@ export function checkCounts(text) {
   return { ok: true, migration: { version: Number(version), dirty: dirty === 't' }, users, verifiedUsers, totals };
 }
 
+// The documented output of scripts/usage-counts.sql: usage|<Taipei day>|<created>|<verified>|<wrote>.
+const USAGE_LINE = /^usage\|(\d{4}-\d{2}-\d{2})\|(\d+)\|(\d+)\|(\d+)$/;
+
+export function checkUsage(text) {
+  const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (!lines.length) return { ok: false };
+  const rows = lines.map((l) => USAGE_LINE.exec(l));
+  const badLines = rows.filter((m) => !m).length;
+  if (badLines) return { ok: false, badLines };
+  const duplicateDays = rows.length - new Set(rows.map((m) => m[1])).size;
+  if (duplicateDays) return { ok: false, duplicateDays };
+  rows.sort((a, b) => a[1].localeCompare(b[1]));
+  const last = rows.at(-1);
+  return {
+    ok: true, days: rows.length, first: rows[0][1], last: last[1],
+    created: rows.reduce((n, m) => n + Number(m[2]), 0), verifiedLast: Number(last[3]), wroteLast: Number(last[4]),
+  };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [arg, file] = process.argv.slice(2);
   const usage = (msg) => { console.error(msg); process.exit(2); };
-  if (arg === '--counts') {
-    if (!file) usage('usage: node scripts/ops-check.mjs --counts <file with pasted db-counts.sql output>');
+  if (arg === '--counts' || arg === '--usage') {
+    const sql = arg === '--counts' ? 'db-counts.sql' : 'usage-counts.sql';
+    if (!file) usage(`usage: node scripts/ops-check.mjs ${arg} <file with pasted ${sql} output>`);
     let text;
     try { text = readFileSync(file, 'utf8'); } catch { usage(`cannot read ${file}`); }
-    const r = checkCounts(text);
+    const r = arg === '--counts' ? checkCounts(text) : checkUsage(text);
     console.log(JSON.stringify(r, null, 2));
     process.exitCode = r.ok ? 0 : 1;
   } else {

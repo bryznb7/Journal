@@ -202,3 +202,9 @@ test("deploy files pass the contact address to the web service", () => {
   assert.ok(root("deploy/compose.yaml").includes("DAYBOOK_CONTACT_EMAIL: ${DAYBOOK_CONTACT_EMAIL:-}"));
   assert.ok(root("deploy/.env.example").includes("DAYBOOK_CONTACT_EMAIL="));
 });
+
+test("privacy states the log rule", () => {
+  const s = "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.";
+  assert.ok(render(PrivacyText, {}).includes(s));
+  for (const f of ["docs/CODEBASE.md", "README.md"]) assert.ok(root(f).includes(s), f);
+});

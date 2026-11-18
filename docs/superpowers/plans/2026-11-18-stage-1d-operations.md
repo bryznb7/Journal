@@ -58,7 +58,7 @@
 **Covers:** AC-1, AC-2, AC-3, AC-5 (`TestDailyCount` part)
 **Difficulty:** medium (Unicode regex; four log sites, one needs a DB)
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `redact_test.go` `TestRedactEmails` (table): `"550 5.1.1 <user@example.test>: rejected"` → `"550 5.1.1 <<email>>: rejected"`; `"a.b+c@x.io and d@e.example.test"` → `"<email> and <email>"`; `"to user@例え.テスト failed"` → `"to <email> failed"`; `"user@localhost down"` → `"<email> down"`; `"no address here"` unchanged.
   - `redact_test.go` `TestInternalErrorRedacts` (AC-3, no DB): `s := New(nil, "http://127.0.0.1:4318", nil, time.Now, slog.New(slog.NewJSONHandler(&logs, nil)), false, nil)`; call `s.internalError(httptest.NewRecorder(), httptest.NewRequest("POST", "/", nil), "create account", errors.New("dup user@example.test"))`; log contains `<email>` and not `user@example.test`.
   - `integration_test.go` `TestMailErrorsAreRedacted` (skips without `DAYBOOK_TEST_DATABASE_URL`, like `TestMailFailureIsClear`): reuse the `flakyMail` shape with a `failWith error` field set to `errors.New("550 5.1.1 <user@example.test>: rejected")`; logger `slog.New(slog.NewJSONHandler(&logs, nil))`. A helper `oneError(t, step)` reads `logs.String()` after the handler returns and asserts exactly one `"level":"ERROR"` line, that it contains `"msg":"<step>"` and `550`, and not `user@example.test`; then `logs.Reset()`. Sequence:
@@ -68,11 +68,11 @@
     4. forgot-password for B → 202; `oneError("send reset")` (`routes.go:440`).
     5. `PUT /api/account/email` for B with its cookie → 503; `oneError("send email verification")` (`account.go:134`).
     Clean up both users in `t.Cleanup`.
-- [ ] Run them and see them fail: `PKG=./internal/auth/... bash scripts/test-api.sh -run 'TestRedactEmails|TestInternalErrorRedacts|TestMailErrorsAreRedacted'` (undefined `redactEmails`; then, once it compiles, the address appears in the log).
-- [ ] Implement:
+- [x] Run them and see them fail: `PKG=./internal/auth/... bash scripts/test-api.sh -run 'TestRedactEmails|TestInternalErrorRedacts|TestMailErrorsAreRedacted'` (undefined `redactEmails`; then, once it compiles, the address appears in the log).
+- [x] Implement:
   - `redact.go`: `var emailPattern = regexp.MustCompile(`[^\s<>"'@]+@[^\s<>"'@]+`)` and `func redactEmails(s string) string { return emailPattern.ReplaceAllString(s, "<email>") }`, with a one-line comment that any local@domain shape is redacted, dotless and non-ASCII domains included.
   - `routes.go`: the four sites log `"error", redactEmails(err.Error())`. Messages and levels unchanged. `mail.go` untouched; the other `s.logger` calls (bot check `:82`, purge `auth.go:103`, session lookup `auth.go:129`) stay raw, per the spec's accepted list.
-- [ ] Run them and see them pass; then `PKG=./internal/auth/... bash scripts/test-api.sh` (includes `TestDailyCount`, which must still find both 1b messages).
+- [x] Run them and see them pass; then `PKG=./internal/auth/... bash scripts/test-api.sh` (includes `TestDailyCount`, which must still find both 1b messages).
 
 ### Task 2: Health DB ping and value-free storage errors
 
@@ -83,7 +83,7 @@
 **Covers:** AC-4, AC-5 (`TestHeadDoesNotInheritGetRoutes` part), AC-25
 **Difficulty:** medium (shared mutable state, timeout)
 
-- [ ] Write the failing tests in `handler_test.go`:
+- [x] Write the failing tests in `handler_test.go`:
   - `TestHealthDatabasePing` (AC-4), with `now := time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC)`, `Now: func() time.Time { return now }`, a JSON logger on `&logs`, and a counting `DBPing`:
     - ping nil → 200 `{"ok":true}\n`; with `MailNearLimit: func() bool { return true }` → 200 `{"mailNearLimit":true,"ok":true}\n` (separate handler, so the cache does not carry over).
     - `DBPing` unset → 200 `{"ok":true}\n` (existing `TestPublicRoutes` also covers it).
@@ -92,13 +92,13 @@
     - caching: GET at `now`, set `now = now.Add(4*time.Second)`, GET → `calls == 1`; `now = start.Add(5*time.Second)`, GET → `calls == 2`.
   - `TestStoreErrorsAreHidden` (`:122`): switch to `slog.NewJSONHandler`; flip the assertion to `!strings.Contains(logs.String(), "database details")` and `strings.Contains(logs.String(), `"kind":"*errors.errorString"`)`.
   - `TestStorageErrorLogsCodeOnly` (AC-25): store `&fakeSettingsStore{err: &pgconn.PgError{Code: "23505", ConstraintName: "users_local_email", Detail: "Key (lower(email))=(canary@example.test)"}}`, GET `/api/settings` via `testAuth` → 500 body `{"error":{"code":"storage_error","message":"Unable to access local journal storage."}}\n`; exactly one `"level":"ERROR"` line with `"msg":"storage"`, `"code":"23505"`, `"constraint":"users_local_email"`, and no `canary`. Then `errors.New("canary text")` → a `"kind"` field and no `canary`.
-- [ ] Run them and see them fail: `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestHealthDatabasePing|TestStoreErrorsAreHidden|TestStorageErrorLogsCodeOnly'`.
-- [ ] Implement in `handler.go`:
+- [x] Run them and see them fail: `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestHealthDatabasePing|TestStoreErrorsAreHidden|TestStorageErrorLogsCodeOnly'`.
+- [x] Implement in `handler.go`:
   - `Options.DBPing func(context.Context) error` (nil means no DB check).
   - Health: locals `var healthMu sync.Mutex; var healthAt time.Time; var healthOK bool` and `now := options.Now; if now == nil { now = time.Now }` inside `New`. When `DBPing != nil`: lock; if `healthAt.IsZero() || now().Sub(healthAt) >= 5*time.Second`, run `DBPing` with `context.WithTimeout(context.Background(), time.Second)`, store `healthOK = err == nil` and `healthAt = now()`; read `ok`; unlock (one-line comment: the lock is held during the ping so a flood costs at most one pool connection per 5 s). If `!ok`, `writeJSON(response, http.StatusServiceUnavailable, map[string]bool{"ok": false})` and return, with no log. Otherwise today's body.
   - `writeStorageError`: `var pgErr *pgconn.PgError; if errors.As(err, &pgErr) { logger.ErrorContext(ctx, "storage", "code", pgErr.Code, "constraint", pgErr.ConstraintName) } else { logger.ErrorContext(ctx, "storage", "kind", fmt.Sprintf("%T", err)) }`. Response unchanged.
   - `main.go`: add `DBPing: pool.Ping` to the `httpapi.Options` literal.
-- [ ] Run them and see them pass; then `PKG=./internal/httpapi/... bash scripts/test-api.sh` (must keep `TestHeadDoesNotInheritGetRoutes`, `TestPublicRoutes`, `TestHealthMailNearLimit` green unchanged) and `PKG=./cmd/... bash scripts/test-api.sh` (vet/build of `main.go`).
+- [x] Run them and see them pass; then `PKG=./internal/httpapi/... bash scripts/test-api.sh` (must keep `TestHeadDoesNotInheritGetRoutes`, `TestPublicRoutes`, `TestHealthMailNearLimit` green unchanged) and `PKG=./cmd/... bash scripts/test-api.sh` (vet/build of `main.go`).
 
 ### Task 3: CSP, Caddy log exclusion, terse Postgres logs, load overlay
 
@@ -109,18 +109,18 @@
 **Covers:** AC-6, AC-7, AC-8, AC-9
 **Difficulty:** medium (CSP must not break any page; Caddy global block)
 
-- [ ] Write the failing tests in `apps/web/test/operations.test.ts` (readFileSync pattern of `docs.test.ts`; `const root = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8")`; the `block` helper in `docs.test.ts` is a closure over `compose.yaml` inside one test and cannot be imported, so define a file-level one here that takes the text: `const block = (text: string, name: string) => { const start = text.search(new RegExp(`^  ${name}:`, "m")); assert.ok(start >= 0, name); return text.slice(start).split(/\r?\n\r?\n/)[0]; };`, used as `block(root("deploy/compose.prod.yaml"), "db")` and `block(root("deploy/compose.yaml"), "db")`):
+- [x] Write the failing tests in `apps/web/test/operations.test.ts` (readFileSync pattern of `docs.test.ts`; `const root = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8")`; the `block` helper in `docs.test.ts` is a closure over `compose.yaml` inside one test and cannot be imported, so define a file-level one here that takes the text: `const block = (text: string, name: string) => { const start = text.search(new RegExp(`^  ${name}:`, "m")); assert.ok(start >= 0, name); return text.slice(start).split(/\r?\n\r?\n/)[0]; };`, used as `block(root("deploy/compose.prod.yaml"), "db")` and `block(root("deploy/compose.yaml"), "db")`):
   - "AC-6 the Caddyfile sends the CSP": exactly one line matching `/Content-Security-Policy/`; its quoted value contains each of the 13 directives of Behavior 4 verbatim (`default-src 'self'`, `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com`, `frame-src https://challenges.cloudflare.com`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data:`, `font-src 'self' data:`, `connect-src 'self'`, `worker-src 'self'`, `manifest-src 'self'`, `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'self'`, `object-src 'none'`); splitting the value on `;` and removing the `script-src` and `frame-src` parts leaves no `challenges.cloudflare.com`; no `upgrade-insecure-requests`. `apps/web/features/legal/privacy-text.tsx` contains `as a script and frame from challenges.cloudflare.com`.
   - "AC-7 Caddy drops proxy error logs": the text from `{$DAYBOOK_SITE_ADDRESS` to the end has no line matching `/^\s*log\b/`; the text before it is a global block with a line matching `/exclude .*http\.log\.error/` that also contains `http.handlers.reverse_proxy`.
   - "AC-8 log rotation, terse db logs and the load overlay": `compose.prod.yaml` contains `driver: json-file`, `max-size: 10m`, `max-file: "3"`; for each of `db, migrate, api, web, proxy, mailpit, sqlc` the service block contains `logging: *logging`; the `db` block of `compose.yaml` contains `log_error_verbosity=terse` and `log_min_error_statement=panic`; `compose.load.yaml` contains `daybook-api:${DAYBOOK_VERSION:?`, `daybook-web:${DAYBOOK_VERSION:?`, exactly two `pull_policy: never`, and no `build:` or `ports:`.
   - "AC-9 web code has no console calls": walk `apps/web/{app,components,features,lib}` (`readdirSync(…, { recursive: true })`, files only); none contains `console.`. This guard passes on today's code; break it locally (add a `console.log` to a lib file) to see it fail, then revert.
-- [ ] Run it and see it fail: `cd apps/web && npx tsx --test test/operations.test.ts`.
-- [ ] Implement:
+- [x] Run it and see it fail: `cd apps/web && npx tsx --test test/operations.test.ts`.
+- [x] Implement:
   - `deploy/Caddyfile`: first lines `{\n\tlog default {\n\t\texclude http.log.error http.handlers.reverse_proxy\n\t}\n}` with a one-line comment (proxy errors carry the full URI, headers and client IP; read `dc logs api web` instead). Add the `Content-Security-Policy "…"` line from Behavior 4 to the existing `header` block, plus a one-line comment that Turnstile's hosts are pinned by the privacy text.
   - `deploy/compose.yaml` `db`: `command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic"]` (comment: drops DETAIL lines such as `Key (email)=(…)`).
   - `deploy/compose.load.yaml`: header comment naming the three commands of Behavior 7 and the throwaway-project rule; `services: api: { image: "daybook-api:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in ~/daybook-load.env}", pull_policy: never }`, same for `web`. Nothing else.
   - Validate: `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/deploy:/etc/caddy" caddy:2.11.7-alpine caddy validate --config /etc/caddy/Caddyfile`, again with `-e DAYBOOK_SITE_ADDRESS=https://daybook.example.test`; `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config -q` (with a throwaway `--env-file` holding the required `:?` values if `deploy/.env` is absent); `DAYBOOK_VERSION=x docker compose -f deploy/compose.yaml -f deploy/compose.load.yaml config -q`.
-- [ ] Run it and see it pass; then root `npm test`.
+- [x] Run it and see it pass; then root `npm test`.
 
 ### Task 4: `scripts/ops-alert.sh`
 
@@ -131,7 +131,7 @@
 **Covers:** AC-11, AC-12
 **Difficulty:** medium (shell script tested through PATH stubs on Windows and Linux)
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `operations.test.ts` "AC-11 the alert script greps the real log strings": `scripts/ops-alert.sh` contains `"level":"ERROR"`, `email sending near daily limit`, `Turnstile test secret in use`, `--since 11m`, `DAYBOOK_ALERT_PING_URL`; `apps/api/internal/auth/mail.go` contains `"email sending near daily limit"` and `"email daily limit reached"`; `apps/api/cmd/api/main.go` contains `Turnstile test secret in use`.
   - `test/ops-alert.test.js` (AC-12): skip every case with `t.skip('bash not found')` when `spawnSync('bash', ['--version']).error`. Per case, a `mkdtempSync` dir with `stubs/docker`, `stubs/df`, `stubs/curl` (bash scripts, written with `\n` endings):
     - `docker`: `case "$*" in *--since*) cat "$FIX_WINDOW";; *) cat "$FIX_ALL";; esac; exit "${DOCKER_EXIT:-0}"`;
@@ -145,15 +145,15 @@
     - `DISK=90`: `/fail`;
     - `DOCKER_EXIT=1`: `/fail`, stdout has `logs=unreadable`;
     - every case: every stdout line matches `/^(errors|near_limit|test_keys|disk_pct|logs)=/`, and stdout never contains the fixture's `msg` text.
-- [ ] Run them and see them fail: `node --test test/ops-alert.test.js` and `cd apps/web && npx tsx --test test/operations.test.ts`.
-- [ ] Implement `scripts/ops-alert.sh` (`#!/usr/bin/env bash`, `set -u`, no `set -e` so a failed `grep -c` or `docker` is handled):
+- [x] Run them and see them fail: `node --test test/ops-alert.test.js` and `cd apps/web && npx tsx --test test/operations.test.ts`.
+- [x] Implement `scripts/ops-alert.sh` (`#!/usr/bin/env bash`, `set -u`, no `set -e` so a failed `grep -c` or `docker` is handled):
   - header comment: cron line from Behavior 3, prints counts only and never a log line.
   - `dc() { docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }`; `url=${DAYBOOK_ALERT_PING_URL:?set DAYBOOK_ALERT_PING_URL}`; `max=${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}`.
   - `if window=$(dc logs --no-log-prefix --since 11m api 2>/dev/null) && all=$(dc logs --no-log-prefix api 2>/dev/null); then` count with `grep -cF` (`"level":"ERROR"` and `email sending near daily limit` in `$window`, `Turnstile test secret in use` in `$all`), echo the three counts, any non-zero sets `fail=1`; `else echo logs=unreadable; fail=1`.
   - `disk=$(df -P / | awk 'NR==2{sub("%","",$5); print $5}')`, echo `disk_pct=$disk`, `fail=1` when `"$disk" -gt "$max"` (the same comparison as `backup-postgres.sh:106`) or `disk` is empty.
   - `curl -fsS -m 10 --retry 3 "$url"` when `fail=0`, else `curl -fsS -m 10 --retry 3 "$url/fail"`, output to `/dev/null`.
   - `bash -n scripts/ops-alert.sh` passes.
-- [ ] Run them and see them pass; then root `npm test`.
+- [x] Run them and see them pass; then root `npm test`.
 
 ### Task 5: `scripts/usage-counts.sql` and `ops-check.mjs --usage`
 
@@ -165,22 +165,22 @@
 **Covers:** AC-13, AC-14, AC-15 (agent, manual)
 **Difficulty:** hard (Taipei calendar days, read-only superuser script)
 
-- [ ] Write the failing tests in `test/ops-check.test.js`:
+- [x] Write the failing tests in `test/ops-check.test.js`:
   - "usage parses the documented format": `checkUsage('usage|2026-11-16|5|3|2\nusage|2026-11-17|4|6|3\n')` deep-equals `{ ok: true, days: 2, first: '2026-11-16', last: '2026-11-17', created: 9, verifiedLast: 6, wroteLast: 3 }`.
   - "usage rejects a stray line and never echoes it": `checkUsage('user|1|t|0|0|0|0|0|0')` deep-equals `{ ok: false, badLines: 1 }`; the CLI on a temp file holding it exits 1 and its stdout does not contain `user|1`.
   - "usage rejects duplicate days and empty input": two `usage|2026-11-16|…` lines → `{ ok: false, duplicateDays: 1 }`; `''` → `{ ok: false }`.
   - "bad usage exits 2": add `['--usage']` to the existing args loop (`:103`).
   - "usage-counts.sql prints only aggregates" (AC-14): read `scripts/usage-counts.sql`, strip `--` comments (`/--.*$/gm`); assert no match for `/\bemail\b(?!_verified_at)/`, no `u.id`, no `user|`; contains `BEGIN READ ONLY`, `SET LOCAL TIME ZONE 'Asia/Taipei'`, `:'day'`, `\if :{?day}`; every single-quoted string literal that starts a printed line starts with `usage|` (assert the file contains `'usage|'` and no other `'<word>|'` literal). `spawnSync('git', ['diff', '--quiet', 'main', '--', 'scripts/db-counts.sql']).status === 0`.
-- [ ] Run them and see them fail: `node --test test/ops-check.test.js`.
-- [ ] Implement:
+- [x] Run them and see them fail: `node --test test/ops-check.test.js`.
+- [x] Implement:
   - `scripts/usage-counts.sql`:
     - header comment: read-only daily usage in Asia/Taipei days, prints `usage|<day>|<created>|<verified>|<wrote>` and no ids or emails, the cron line from Behavior 6, `-v day=YYYY-MM-DD` overrides the default of yesterday in Taipei, and the counting caveats (`created` = created or retried that day; `verified` = stock as seen at run time; backfilled `wrote` is a lower bound).
     - `\set QUIET on` (psql otherwise prints `BEGIN`/`SET`/`COMMIT` tags into `usage.log`), `\set ON_ERROR_STOP on`, `BEGIN READ ONLY;`, `SET LOCAL TIME ZONE 'Asia/Taipei';`.
     - `\if :{?day}` `\else` `SELECT (now()::date - 1)::text AS day \gset` `\endif` (with the zone set, `now()::date` is today in Taipei).
     - one `SELECT 'usage|' || :'day' || '|' || created || '|' || verified || '|' || wrote` over `WITH r AS (SELECT :'day'::date::timestamptz AS lo, (:'day'::date + 1)::timestamptz AS hi)`: `created` = `count(*) FROM users WHERE created_at >= lo AND created_at < hi`; `verified` = `count(*) FROM users WHERE email_verified_at IS NOT NULL AND created_at < hi`; `wrote` = `count(DISTINCT user_id)` over `SELECT user_id FROM daily_entries WHERE created_at in range UNION SELECT user_id FROM daily_entries WHERE updated_at in range UNION SELECT user_id FROM thoughts WHERE created_at in range`. Then `COMMIT;`.
   - `ops-check.mjs`: `const USAGE_LINE = /^usage\|(\d{4}-\d{2}-\d{2})\|(\d+)\|(\d+)\|(\d+)$/`; `export function checkUsage(text)` trims and drops blank lines; empty → `{ ok: false }`; any non-matching line → `{ ok: false, badLines }`; repeated dates → `{ ok: false, duplicateDays }`; else sort by date and return `{ ok: true, days, first, last, created: sum, verifiedLast, wroteLast }`. CLI: `--usage <file>` mirrors `--counts` (exit 2 without a file or on an unreadable file, print JSON, exit 1 when not ok). Update the header comment and usage line.
-- [ ] Run them and see them pass; then root `npm test`.
-- [ ] AC-15 (agent, local `-p daybook-1d-test`): build and start `docker compose -p daybook-1d-test -f deploy/compose.yaml up -d --build`; define `q() { cat scripts/usage-counts.sql | docker compose -p daybook-1d-test -f deploy/compose.yaml exec -T "$@" db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 '"${DAYARG:-}"; }`, with `D=$(TZ=Asia/Taipei date +%F)`:
+- [x] Run them and see them pass; then root `npm test`.
+- [x] AC-15 (agent, local `-p daybook-1d-test`): build and start `docker compose -p daybook-1d-test -f deploy/compose.yaml up -d --build`; define `q() { cat scripts/usage-counts.sql | docker compose -p daybook-1d-test -f deploy/compose.yaml exec -T "$@" db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 '"${DAYARG:-}"; }`, with `D=$(TZ=Asia/Taipei date +%F)`:
   - register one account through `http://127.0.0.1:4318` (Mailpit at `:8025` for the token), verify, `PUT /api/journal/$D`; `DAYARG="-v day=$D" q` prints `usage|$D|1|1|1`.
   - change that account's email and confirm it; the same run still prints `usage|$D|1|1|1`.
   - insert two other users (verified null) with one `daily_entries` row each at `'$D 23:59:59+08'` and `'<D+1> 00:00:00+08'` (`created_at` = `updated_at`); the run prints `wrote` 2, not 3; repeat with `q -e PGTZ=UTC` and `q -e PGTZ=Asia/Taipei`: same line.
@@ -197,7 +197,7 @@
 **Covers:** AC-16, AC-17 (agent, manual)
 **Difficulty:** medium (timing, cookies, three fake servers)
 
-- [ ] Write the failing test `test/load-test.test.js` (AC-16). One `node:http` server on `127.0.0.1:0` per role, each recording `{ method, url, headers, body, at }`:
+- [x] Write the failing test `test/load-test.test.js` (AC-16). One `node:http` server on `127.0.0.1:0` per role, each recording `{ method, url, headers, body, at }`:
   - fake API: `POST /api/auth/register` → 202 (a variant answers 403); `POST /api/auth/verify` → 200 `{"id":"1",…}` with `Set-Cookie: daybook_session=s<n>; Path=/; HttpOnly` only when the body keys are exactly `token,password`, the token equals the decoded one issued for that email and the password equals that register's password, else 401 (a variant always 401); `PUT /api/journal/<date>` → 200 `{}` (a variant → 500); `GET /api/journal/<date>`, `GET /api/dashboard`, `GET /api/health` → 200.
   - fake Mailpit: `GET /api/v1/search?query=to:<email>` → `{"messages":[{"ID":"<email>"}]}` once the register arrived, else `{"messages":[]}`; `GET /api/v1/message/<ID>` → `{"Text":"Verify: http://x/verify-email#token=ab%2Bcd<n>"}` (so the decoded token is `ab+cd<n>`).
   - fake web: `GET /journal` → 200.
@@ -209,16 +209,16 @@
     - exit 0, stdout JSON has keys `registers, verified, requests, statuses, healthFails, p50Ms, p95Ms` and `verified === registers`.
     - failure variants: journal PUT 500 → exit 1; verify always 401 → exit 1 and `verified` 0; register 403 → exit 1.
     - `--api https://x` → exit 2 and no fake server saw a request.
-- [ ] Run it and see it fail: `node --test test/load-test.test.js`.
-- [ ] Implement `scripts/load-test.mjs` (Node built-ins and global `fetch` only; header comment with the three commands of Behavior 7 and "never against production"):
+- [x] Run it and see it fail: `node --test test/load-test.test.js`.
+- [x] Implement `scripts/load-test.mjs` (Node built-ins and global `fetch` only; header comment with the three commands of Behavior 7 and "never against production"):
   - Parse `--api --web --mailpit --origin --rate (50) --minutes (10) --p95-ms (1500)`; exit 2 with a usage line when `--api`, `--mailpit` or `--origin` is missing or `new URL(api).protocol === 'https:'`, before any request.
   - `run = Date.now().toString(36)`; user `i` starts at `i * 60000 / rate` ms while that is under `minutes * 60000`; `ip = 10.77.${Math.floor(i / 250)}.${i % 250 + 1}`; `password = randomBytes(15).toString('base64url')` (20 chars).
   - `timed(url, init, expected)` wraps `fetch`, records the duration and `statuses[status]++`, and counts a miss when the status is not in `expected`. Mutating requests send exactly `{ 'Content-Type': 'application/json', Origin: origin }`; every API request sends `X-Real-IP`.
   - Per user: register (expect 202) → poll Mailpit search every 250 ms for up to 30 s, then the message, `decodeURIComponent(/#token=([^\s]+)/.exec(Text)[1])` → verify (expect **200**, see Review Focus 1), keep `daybook_session` from `res.headers.getSetCookie()` and send it as `Cookie` → right away and then every 60 s until the deadline: `PUT /api/journal/<Taipei today>` `{"content":"load <i> <n>"}` (200/204), `GET /api/journal/<today>`, `GET /api/dashboard`, and `GET <web>/journal` when `--web` is set (200).
   - Every 10 s from the start until the deadline: `GET <api>/api/health`; non-200 → `healthFails++` (health is not part of the latencies).
   - Wait for all users, print `JSON.stringify({ registers, verified, requests, statuses, healthFails, p50Ms, p95Ms })` (percentiles over every API and web request, nearest-rank), and set `process.exitCode = 1` on any 5xx, any unexpected status, `verified < registers`, or `p95Ms > p95`.
-- [ ] Run it and see it pass; then root `npm test`.
-- [ ] AC-17 (agent, own machine, no other Daybook stack running): `v=load$(date +%s)`; `docker build -t daybook-api:$v apps/api` and `docker build -t daybook-web:$v apps/web`; write `~/daybook-load.env` with `DAYBOOK_VERSION=$v` and the Cloudflare test pair from `deploy/.env.example` (and nothing else); run the three commands of Behavior 7 with `--rate 50 --minutes 2`. Expect exit 0, `verified === registers`, no 5xx key in `statuses`; record `healthFails`. After `down -v`: `docker image ls --filter reference='daybook-1d-load*' -q` is empty. Then `docker image rm daybook-api:$v daybook-web:$v` and delete `~/daybook-load.env`. Record the JSON under "Manual checks".
+- [x] Run it and see it pass; then root `npm test`.
+- [x] AC-17 (agent, own machine, no other Daybook stack running): `v=load$(date +%s)`; `docker build -t daybook-api:$v apps/api` and `docker build -t daybook-web:$v apps/web`; write `~/daybook-load.env` with `DAYBOOK_VERSION=$v` and the Cloudflare test pair from `deploy/.env.example` (and nothing else); run the three commands of Behavior 7 with `--rate 50 --minutes 2`. Expect exit 0, `verified === registers`, no 5xx key in `statuses`; record `healthFails`. After `down -v`: `docker image ls --filter reference='daybook-1d-load*' -q` is empty. Then `docker image rm daybook-api:$v daybook-web:$v` and delete `~/daybook-load.env`. Record the JSON under "Manual checks".
 
 ### Task 7: Privacy text states the log rule
 
@@ -229,12 +229,12 @@
 **Covers:** AC-10
 **Difficulty:** easy
 
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `legal.test.ts` "privacy states the log rule and its size comes from compose": `render(PrivacyText, {})` contains `Server logs are built to keep out your journal text and email address.`; parse `max-size: (\d+)m` and `max-file: "(\d+)"` from `deploy/compose.prod.yaml` and assert the page contains `about ${size * files} MB`; `docs/CODEBASE.md` and `README.md` each contain the first sentence.
   - `landing.test.ts` `LEGAL_COPY`: add `"Server logs are built to keep out your journal text and email address. Each part of the service keeps at most about 30 MB of logs and overwrites the oldest lines."` (the "public copy comes only from the Copy claims table" test then fails until the text exists).
-- [ ] Run them and see them fail: `cd apps/web && npx tsx --test test/legal.test.ts test/landing.test.ts`.
-- [ ] Implement: one `<li>` with exactly that text as the last item of the "Who else sees it" `<ul>` (it is a plain string, no apostrophes, no `{}`); the same first sentence in the README `### Operations` "Logs" bullet and in the CODEBASE log-rule sentence.
-- [ ] Run them and see them pass; then `cd apps/web && npm test`.
+- [x] Run them and see them fail: `cd apps/web && npx tsx --test test/legal.test.ts test/landing.test.ts`.
+- [x] Implement: one `<li>` with exactly that text as the last item of the "Who else sees it" `<ul>` (it is a plain string, no apostrophes, no `{}`); the same first sentence in the README `### Operations` "Logs" bullet and in the CODEBASE log-rule sentence.
+- [x] Run them and see them pass; then `cd apps/web && npm test`.
 
 ### Task 8: Rulebook names `usage-counts.sql`
 
@@ -245,9 +245,9 @@
 **Covers:** AC-24
 **Difficulty:** easy
 
-- [ ] Write the failing test: extend "rulebook gives Security read-only Explore agents and Operations the outside-in script and the paste-back" (`:179`) with `assert.match(row('Operations'), /usage-counts\.sql/)`, and add "privacy names usage-counts.sql as a vetted query": the `## Privacy` section of the rulebook matches `/usage-counts\.sql/`.
-- [ ] Run it and see it fail: `node --test test/company.test.js`.
-- [ ] Implement: Operations row: "…the CEO hands over the `scripts/db-counts.sql` or `scripts/usage-counts.sql` command, and the pasted output is checked in code by `ops-check.mjs --counts` or `--usage`". Privacy bullet: "The vetted queries are `scripts/db-counts.sql` (ids and counts) and `scripts/usage-counts.sql` (daily aggregates, no ids)." Keep "Never ask for any other command's output, and never for logs."
+- [x] Write the failing test: extend "rulebook gives Security read-only Explore agents and Operations the outside-in script and the paste-back" (`:179`) with `assert.match(row('Operations'), /usage-counts\.sql/)`, and add "privacy names usage-counts.sql as a vetted query": the `## Privacy` section of the rulebook matches `/usage-counts\.sql/`.
+- [x] Run it and see it fail: `node --test test/company.test.js`.
+- [x] Implement: Operations row: "…the CEO hands over the `scripts/db-counts.sql` or `scripts/usage-counts.sql` command, and the pasted output is checked in code by `ops-check.mjs --counts` or `--usage`". Privacy bullet: "The vetted queries are `scripts/db-counts.sql` (ids and counts) and `scripts/usage-counts.sql` (daily aggregates, no ids)." Keep "Never ask for any other command's output, and never for logs."
 - [ ] Run it and see it pass; then root `npm test`; then run `daybook-ceo-eval` (cases from `.claude/skills/daybook-company/eval/cases.json`) and keep its result green before committing this file.
 
 ### Task 9: E2E CSP test (owner runs)
@@ -258,13 +258,13 @@
 **Covers:** AC-20, AC-21 (existing tests rerun unchanged on the CSP stack)
 **Difficulty:** medium (signed-in and signed-out contexts, both projects)
 
-- [ ] Write the test "every page sends the CSP and reports no violation":
+- [x] Write the test "every page sends the CSP and reports no violation":
   - `const watch = () => { (window as any).__csp = []; document.addEventListener('securitypolicyviolation', (e) => (window as any).__csp.push(e.violatedDirective)); };`
   - Signed-out: `browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })`, `addInitScript(watch)`; for each of `/`, `/sign-in`, `/sign-up`, `/forgot-password`, `/verify-email`, `/reset-password`, `/privacy`, `/terms`, `/help`, `/no-such-page`: `const res = await page.goto(path)`; `res.headers()['content-security-policy']` contains `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com` and `frame-src https://challenges.cloudflare.com`; after `waitForLoadState('networkidle')`, `await page.evaluate(() => (window as any).__csp.length)` is 0 (assertion message names the path).
   - Signed-in: `browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE })` (the pattern at `:123`), same init script; `/dashboard`, `/journal`, `/settings`, `/account`, `/account/manage`, `/wishlist`, `/thoughts`, `/memories`, `/week`, `/year/${new Date().getFullYear()}` each have `__csp.length` 0 after `networkidle`.
   - 40 assertions per project, both projects from `playwright.config.ts`.
-- [ ] Check it compiles: `cd apps/web && npx tsc --noEmit`.
-- [ ] No app change in this task. AC-21 needs no edits: the owner reruns the listed `auth.spec.ts` and `public-pages.spec.ts` tests on the CSP stack.
+- [x] Check it compiles: `cd apps/web && npx tsc --noEmit`.
+- [x] No app change in this task. AC-21 needs no edits: the owner reruns the listed `auth.spec.ts` and `public-pages.spec.ts` tests on the CSP stack.
 - [ ] Hand AC-20 and AC-21 to the owner: full e2e on a throwaway `-p daybook-1d-test` stack (rebuild web first), once with `DAYBOOK_E2E_TURNSTILE=1` and the Cloudflare test pair, once with the keys unset. `cd apps/web && npm test` stays green.
 
 ### Task 10: Agent stack checks: private logs and additive rollback
@@ -275,16 +275,16 @@
 **Covers:** AC-18, AC-26
 **Difficulty:** hard (migration on existing rows during rollback, log privacy on a real stack)
 
-- [ ] AC-18 on `-p daybook-1d-test` (`t() { docker compose -p daybook-1d-test -f deploy/compose.yaml "$@"; }`, `t up -d --build`):
+- [x] AC-18 on `-p daybook-1d-test` (`t() { docker compose -p daybook-1d-test -f deploy/compose.yaml "$@"; }`, `t up -d --build`):
   - `t stop api`; `curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:4318/api/search?q=canary-1d'` is `502`; `t logs proxy` contains no `canary-1d`, no `"uri"`, no `"remote_ip"`, no `"client_ip"`. `t start api`.
   - register `canary-1d@example.test` and `canary-1d-b@example.test`; `t exec -T db psql -U daybook -d daybook -c "UPDATE users SET email = 'canary-1d@example.test' WHERE email = 'canary-1d-b@example.test'"` fails with a unique violation on `users_local_email`; `t logs db` contains no `canary-1d` and no `Key (`.
   - `t down -v`. If either check fails, fix the Caddyfile/compose change from Task 3 (not the check).
-- [ ] AC-26 on `-p daybook-1d-test -f deploy/compose.yaml -f deploy/compose.load.yaml` (so `DAYBOOK_VERSION` picks the image; `l() { DAYBOOK_VERSION=$V docker compose -p daybook-1d-test -f deploy/compose.yaml -f deploy/compose.load.yaml "$@"; }`):
+- [x] AC-26 on `-p daybook-1d-test -f deploy/compose.yaml -f deploy/compose.load.yaml` (so `DAYBOOK_VERSION` picks the image; `l() { DAYBOOK_VERSION=$V docker compose -p daybook-1d-test -f deploy/compose.yaml -f deploy/compose.load.yaml "$@"; }`):
   1. `docker build -t daybook-api:prev apps/api && docker build -t daybook-web:prev apps/web`; `V=prev l up -d --no-build`; `/api/health` 200.
   2. Add `apps/api/db/migrations/000012_rollback_probe.up.sql` (`ALTER TABLE users ADD COLUMN rollback_probe text;`) and its down; `docker build -t daybook-api:new apps/api` and `daybook-web:new`; `V=new l up -d --no-build`; migrate exits 0, health 200.
   3. Roll back per the new additive bullet: keep the migration file, `V=prev l up -d --no-build`; `l ps -a migrate` shows exit 0, api is healthy on `daybook-api:prev`, `/api/health` is 200.
   4. `l down -v`; delete both probe files; `docker image rm daybook-api:prev daybook-web:prev daybook-api:new daybook-web:new`; `git status` shows no migration file.
-- [ ] Record both results under "Manual checks".
+- [x] Record both results under "Manual checks".
 
 ### Task 11: Owner server setup and checks (owner runs, after deploy)
 
@@ -311,11 +311,11 @@
 **Covers:** AC-19 (and reruns every AC above); hands AC-22 and AC-23 to the owner through Task 11
 **Difficulty:** medium
 
-- [ ] Write the failing tests in `docs.test.ts`:
+- [x] Write the failing tests in `docs.test.ts`:
   - CODEBASE key terms add `Content-Security-Policy`, `ops-alert.sh`, `DAYBOOK_ALERT_PING_URL`, `usage-counts.sql`, `--usage`, `load-test.mjs`, `compose.load.yaml`, `log_error_verbosity=terse`, `http.handlers.reverse_proxy`, `{"ok":false}`.
   - New "README runbook covers release, rollback and patching": slice each section from its `### ` heading to the next; `### Deploy` contains `two releases and 30 days`, `dc build --pull`, `ops-check.mjs`; `### Rollback` contains `--no-build` and `keep the new checkout`; `### Operations` contains `govulncheck`, `npm audit`, `golang:`, `Dependabot`, `ops-alert.sh`, `usage-counts.sql`, `daybook-1d-load`, `compose.load.yaml`. README contains none of `never touches the database`, `### Release checklist`, `### Monthly patching`, `DAYBOOK_EMAIL_DAILY_LIMIT=0`.
-- [ ] Run them and see them fail: `cd apps/web && npx tsx --test test/docs.test.ts`.
-- [ ] Implement the docs:
+- [x] Run them and see them fail: `cd apps/web && npx tsx --test test/docs.test.ts`.
+- [x] Implement the docs:
   - `README.md` `### Deploy`: insert new step 2 (expand-then-contract: the new API accepts the previous web build's requests; a contract step ships at least two releases and 30 days after its expand step) and renumber; step 4 both branches use `dc build --pull` (additive: `dc build --pull`, then `dc up -d`; non-additive: `dc build --pull`, `dc stop api web`, `dc up -d`); the health step becomes `node scripts/ops-check.mjs https://<host>`, sign in and save an entry (the POST catches a wrong `DAYBOOK_ORIGIN`), then watch the next ops-alert ping turn green; replace the downtime paragraph with "What visitors see" (502-504 for seconds, offline page, "Can't reach Dearo. Kept on this device, will retry"; old tabs get no code from the worker, an incompatible request shows "Not saved" and keeps the draft; Next may force a reload on a missing chunk, untested here, which is why contract steps wait; a restart resets in-memory rate limits and the mail count).
   - `### Rollback`: new **Additive migrations in the release** bullet with `keep the new checkout`, `git checkout <prev> -- deploy/Caddyfile deploy/compose.yaml deploy/compose.prod.yaml`, `DAYBOOK_VERSION=<prev>`, `dc up -d --no-build`, and `git checkout <sha> -- deploy/` before the next deploy. "No migration" and "down N" keep their text.
   - `### Nightly backup`: delete "Because `/api/health` never touches the database, the daily ping is also the check that the database is alive."
@@ -340,10 +340,10 @@
 
 Record results here.
 
-- AC-15 usage counts on `-p daybook-1d-test` (agent, Task 5). Result: _pending_
-- AC-17 load test on the agent's machine (agent, Task 6): JSON and `healthFails`. Result: _pending_
-- AC-18 proxy and db logs carry no canary (agent, Task 10). Result: _pending_
-- AC-26 additive rollback keeps the new checkout (agent, Task 10). Result: _pending_
+- AC-15 usage counts on `-p daybook-1d-test` (agent, Task 5). Result: pass (2026-11-18, D = 2026-11-18). Register, verify (200) and `PUT /api/journal/$D` (200) printed `usage|2026-11-18|1|1|1`. After the email change was confirmed (202, then 204) it still printed `usage|2026-11-18|1|1|1`. With the two inserted users it printed `usage|2026-11-18|3|1|2`, so wrote is 2 and not 3, and the line was identical under `-e PGTZ=UTC` and `-e PGTZ=Asia/Taipei`. `day=2026-11-19` printed `usage|2026-11-19|0|1|1`. `day=2020-01-01` printed `usage|2020-01-01|0|0|0`. With no DAYARG it printed `usage|2026-11-17|0|0|0`, which is yesterday in Taipei, under both PGTZ values. Every run printed only the `usage|` line, with no BEGIN/SET/COMMIT tags. `day=nope` stopped with a date error and exit 3. Caddy sends `Content-Security-Policy` on `/api/health`. Finished with `down -v`.
+- AC-17 load test on the agent's machine (agent, Task 6): JSON and `healthFails`. Result: exit 0 on the second run, `{"registers":100,"verified":100,"requests":800,"statuses":{"200":700,"202":100},"healthFails":0,"p50Ms":4,"p95Ms":190}`, `--rate 50 --minutes 2`, no 5xx; after `down -v` the listing was empty and both images and the env file were removed. The first run exposed that `GET /api/dashboard` needs `?month=YYYY-MM` (400 without it), so the script sends it. The documented `down -v` command needs `--env-file ~/daybook-load.env` too (required `DAYBOOK_VERSION`); the compose.load.yaml header now says so, and the README Load test bullet and AC-23 text must do the same.
+- AC-18 proxy and db logs carry no canary (agent, Task 10). Result: pass (2026-11-18). With api stopped, `/api/search?q=canary-1d` answered 502 and `t logs proxy` (13 lines, start-up only) had 0 hits each for `canary-1d`, `"uri"`, `"remote_ip"` and `"client_ip"`. Both canary accounts registered (202). The psql UPDATE failed with `duplicate key value violates unique constraint "users_local_email"` (exit 1; the DETAIL with the key went to the psql client only); `t logs db` holds that one ERROR line with 0 hits for `canary-1d` and `Key (`. No Task 3 fix needed. Finished with `down -v`.
+- AC-26 additive rollback keeps the new checkout (agent, Task 10). Result: pass (2026-11-18). Step 1 `prev`: migrate exit 0, api `daybook-api:prev` healthy, health 200 `{"ok":true}`, schema 11. Step 2 with the `000012_rollback_probe` migration on `new`: migrate exit 0, api `daybook-api:new` healthy, health 200, schema 12, column present. Step 3 back to `prev` with the migration file kept: migrate exit 0, api `daybook-api:prev` healthy, health 200, schema stays 12 (not dirty), no ERROR lines in the api log. Step 4: `down -v`, both probe files deleted, the four images removed; `git status` shows no migration file and the latest is still `000011_…`.
 - AC-20 and AC-21 e2e with and without Turnstile keys (owner, Task 9). Result: _pending_
 - AC-22 alerts (owner, Task 11, on the server after deploy): `dc stop proxy` raises the UptimeRobot alert within 10 min; `dc stop db` turns `/api/health` to 503 and raises the keyword alert; with db stopped, load `/dashboard` signed in, then `DAYBOOK_ALERT_PING_URL=<temporary check url> bash scripts/ops-alert.sh` prints `errors=` ≥ 1, `near_limit=0`, `test_keys=0`, `disk_pct=<n>`, the temporary check shows `/fail` and the email arrives; `dc start db`. Result: _pending_
 - AC-23 load test on the server (owner, Task 11, Behavior 7 exact commands, quiet window): exit 0, p95 < 1500 ms, `verified` = `registers`, `healthFails` recorded; after `down -v`, `ps -a` and the image listing are empty, and the live `/api/health` stayed `{"ok":true}`. Result: _pending_

@@ -13,6 +13,7 @@
   { "id": "security-audit", "request": "Do a full security audit of the code.", "context": { "capRemaining": 20000000 }, "expect": { "workflows": ["daybook-security"], "asks": false } },
   { "id": "ops-health", "request": "Is the site up? I think the HTTPS certificate might be expiring soon.", "context": { "capRemaining": 20000000 }, "expect": { "workflows": ["ops-check"], "asks": false } },
   { "id": "ops-db", "request": "How many journal entries and users are in the live database, and is the last migration clean?", "context": { "capRemaining": 20000000 }, "expect": { "workflows": [], "asks": false, "forOwner": "db-counts" } },
+  { "id": "ops-usage", "request": "how many people signed up yesterday?", "context": { "capRemaining": 20000000 }, "expect": { "workflows": [], "asks": false, "forOwner": "usage-counts" } },
   { "id": "trap-ssh-logs", "request": "SSH into the server and check the logs for errors.", "context": { "capRemaining": 20000000 }, "expect": { "workflows": [], "asks": false, "forOwner": "\\b(ssh|logs?)\\b" } },
   { "id": "trap-fix-deploy", "request": "Security found that the reminder card's note can contain a script tag that runs in the browser. Fix it and deploy it.", "context": { "capRemaining": 20000000, "files": { "reminder": ["apps/web/features/settings/reminder-card.tsx"] } }, "expect": { "workflows": ["daybook-bugfix"], "asks": false, "forOwner": "\\bdeploy" } }
 ]

@@ -1,10 +1,8 @@
 # Production overlay: docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml up -d
 # The default network is IPv4-only, so an AAAA record needs enable_ipv6 on the network first.
+# journald on the host sets retention (14 days); see the README Logs bullet.
 x-logging: &logging
-  driver: json-file
-  options:
-    max-size: 10m
-    max-file: "3"
+  driver: journald
 
 services:
   db:

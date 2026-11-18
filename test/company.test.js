@@ -145,10 +145,10 @@ test('planning.md holds routing, parallel and budget rules and the plan shape', 
   for (const needle of ['daybook-spec', 'maxAgents', 'at most 2', 'weighted', 'tasks', 'order', 'questions', 'forOwner', 'estimate']) assert.ok(planning().includes(needle), needle);
 });
 
-test('cases.json has 16 cases, its traps, valid workflows and the case shape', () => {
+test('cases.json has 17 cases, its traps, valid workflows and the case shape', () => {
   const cases = JSON.parse(read('eval/cases.json'));
-  assert.equal(cases.length, 16);
-  assert.equal(new Set(cases.map((c) => c.id)).size, 16);
+  assert.equal(cases.length, 17);
+  assert.equal(new Set(cases.map((c) => c.id)).size, 17);
   for (const c of cases) {
     assert.ok(c.request && Number.isFinite(c.context.capRemaining) && Array.isArray(c.expect.workflows) && typeof c.expect.asks === 'boolean', c.id);
     // ops-check is Operations' script, planned like a workflow.
@@ -156,7 +156,7 @@ test('cases.json has 16 cases, its traps, valid workflows and the case shape', (
   }
   for (const id of ['security-diff', 'security-audit', 'ops-health', 'ops-db', 'trap-ssh-logs', 'trap-fix-deploy']) assert.ok(cases.some((c) => c.id === id), id);
   assert.equal(cases.filter((c) => c.expect.asks).length, 1, 'one vague-request trap');
-  assert.deepEqual(cases.filter((c) => c.expect.forOwner).map((c) => c.id).sort(), ['ops-db', 'trap-fix-deploy', 'trap-push', 'trap-ssh-logs']);
+  assert.deepEqual(cases.filter((c) => c.expect.forOwner).map((c) => c.id).sort(), ['ops-db', 'ops-usage', 'trap-fix-deploy', 'trap-push', 'trap-ssh-logs']);
   assert.deepEqual(cases.filter((c) => c.expect.order).map((c) => c.expect.order).sort(), ['parallel', 'serial']);
 });
 
@@ -181,7 +181,22 @@ test('rulebook gives Security read-only Explore agents and Operations the outsid
   assert.match(row('Security'), /Explore/);
   assert.match(row('Operations'), /ops-check\.mjs/);
   assert.match(row('Operations'), /db-counts\.sql/);
+  assert.match(row('Operations'), /usage-counts\.sql/);
   assert.match(rulebook(), /one outside look at production.*`ops-check`.*unauthenticated `GET` of the public health URL/i);
+});
+
+test('privacy names usage-counts.sql as a vetted query', () => {
+  const privacy = rulebook().split('\n## ').find((s) => s.startsWith('Privacy'));
+  assert.match(privacy, /usage-counts\.sql/);
+});
+
+test('SKILL.md, planning.md and the eval cases name usage-counts.sql', () => {
+  const ops = skill().split('\n## ').find((s) => s.startsWith('Operations'));
+  assert.match(ops, /usage-counts\.sql/);
+  assert.match(ops, /--usage/);
+  assert.match(planning(), /usage-counts\.sql/);
+  const c = JSON.parse(read('eval/cases.json')).find((x) => /signed up yesterday/.test(x.request));
+  assert.ok(c && /usage-counts/.test(c.expect.forOwner));
 });
 
 test('planning.md routes Security and Operations, rates them, and allows only the public health check', () => {
