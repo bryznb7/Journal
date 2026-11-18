@@ -83,7 +83,7 @@
   - `const maxUserStorageMiB = 40 // raise with the Help sentence, AC-7/AC-25/AC-31 texts and CODEBASE:35 in one release`; `var MaxUserStorageBytes int64 = maxUserStorageMiB << 20`; `var ErrStorageFull = errors.New("Your Dearo storage is full (" + strconv.Itoa(maxUserStorageMiB) + " MiB). Delete or shorten something, or delete a day's version history, to keep saving.")` (same text as the spec; AC-7 pins it exactly); `var ErrBusy = errors.New("Dearo is busy. Try again in a moment.")`.
   - `func busy(err error) error`: `var pgErr *pgconn.PgError; if errors.As(err, &pgErr) && pgErr.Code == "55P03" { return ErrBusy }; return err`.
   - `func (s *Store) beginCapped(ctx, userID) (pgx.Tx, *gen.Queries, int64, error)`: `transactionStarter` check (reuse `errTransactionsUnavailable`), `Begin`, `tx.Exec(ctx, "SET LOCAL lock_timeout = '3s'")`, `LockBackupUser`, `before := queries.UserStorageBytes`. Errors pass through `busy`; roll back on error.
-  - `func checkCap(ctx, queries, before, exempt int64) error`: `after := UserStorageBytes - exempt`; `if after > MaxUserStorageBytes && after > before { return ErrStorageFull }`.
+  - `func checkCap(ctx, queries, before, exempt int64) error`: `total := UserStorageBytes`; if `exempt > 0 && total > 2*MaxUserStorageBytes` set `exempt = 0` (comment: the exemption keeps undo for normal accounts; past twice the cap a copy counts, so a client that marks every save as a snapshot cannot grow without limit); `after := total - exempt`; `if after > MaxUserStorageBytes && after > before { return ErrStorageFull }`.
   - `func (s *Store) withCap(ctx, userID, write func(*gen.Queries) error) error`: `beginCapped`, `defer Rollback`, `write`, `checkCap(…, 0)`, `Commit`, all through `busy`.
   - One-line shortcut comment: `// shortcut: UserStorageBytes scans the user's rows twice per write; switch to a counter column if save latency grows.`
   - In the six methods, move only the write query into `withCap` (`gen.New(s.db)` becomes the callback's `queries`), keeping each method's existing error mapping (`ErrNoRows`, `isDuplicateThoughtType`, `ErrThoughtMissing`, `wishlist.ErrMissing`) and the `validateThoughtType` / `GetThought` / `GetWishlistItem` calls outside the transaction, as now.
@@ -95,7 +95,7 @@
 - Modify: `apps/api/internal/postgres/journal.go` (`SaveDailyEntry`)
 - Test: `apps/api/internal/postgres/storage_test.go`
 
-**Covers:** AC-4, AC-5
+**Covers:** AC-4, AC-5 (the 2x-cap ceiling is in `checkCap`, Task 2)
 **Difficulty:** hard (version rules, dates, capped transaction)
 
 - [ ] Write the failing tests (`journalTx`, `lowCap`, no `t.Parallel`):
@@ -105,6 +105,7 @@
     - stale `base`: `ErrStorageFull`; entry content and version count unchanged.
     - `snapshot: true` growing the content to 600 bytes: `ErrStorageFull`; entry and versions unchanged.
     - `snapshot: true` with 400-byte content (a resumed draft that shrinks the day): succeeds, one version added holding the old 500-byte text. Repeat with padding sized so `before == 4300` (over the cap; insert the padding with a direct `INSERT`, since a capped write would be refused): succeeds, one version added.
+    - with padding sized so `before == 8100` (direct `INSERT`): a `snapshot: true` save with 400-byte content and a save of `""` each return `ErrStorageFull`, entry and versions unchanged (the copy takes the real total to 8756 and 8356, past twice the cap, so it is no longer exempt).
     - save of `""`: succeeds and adds one version holding the old 500-byte text.
     - with padding sized so `before == 2000`: stale-base save succeeds, adds one version, `OtherDevice == true`.
     - with padding sized so `before == 3000`: a current-base save growing the content to 900 bytes succeeds, `GetDailyEntry` holds the 900 bytes, the version count is unchanged (interval copy skipped since `3000 + 900 + 256 > 4096`), and `UserStorageBytes == 3400`. This case fails under a skip rule that uses `len(old.Content)`.
@@ -193,6 +194,21 @@
 - [ ] Run them and see the AC-7 test fail: `PKG=./internal/httpapi/... bash scripts/test-api.sh -run 'TestQuotaAndBusyErrors|TestWishlistRoutesPreserveTheLegacyContract'` (500 `storage_error`). For AC-19, temporarily change `options.Today()` to `options.Now().Format(time.DateOnly)` in `wishlist_routes.go:97` to see it fail, then revert.
 - [ ] Implement: at the top of `writeStorageError`, `switch { case errors.Is(err, postgres.ErrStorageFull): writeError(413, "storage_full", err.Error()); return; case errors.Is(err, postgres.ErrBusy): writeError(503, "busy", err.Error()); return }` with a comment that these are user-facing outcomes, not storage failures, so they are not logged.
 - [ ] Run them and see them pass; then `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
+
+### Task 8a: One heavy read per account (backup export and version history)
+
+**Files:**
+- Create: `apps/api/internal/httpapi/heavy_reads.go`
+- Modify: `apps/api/internal/httpapi/handler.go` (`New` creates the guard), `backup_routes.go`, `journal_routes.go` (the versions GET and its `shortcut:` comment)
+- Test: `apps/api/internal/httpapi/heavy_reads_test.go`
+
+**Covers:** AC-40
+**Difficulty:** medium (shared state across two route groups, release on every path)
+
+- [ ] Write the failing test `TestHeavyReadsOnePerAccount` exactly as AC-40 lists, with a blocking fake store (a `chan struct{}` the test closes) and `httptest` requests carrying the user id the way the existing route tests do.
+- [ ] Run it and see it fail: `PKG=./internal/httpapi/... bash scripts/test-api.sh -run TestHeavyReadsOnePerAccount` (the second request is not refused).
+- [ ] Implement `type heavyReads struct{ inFlight sync.Map }` and `func (h *heavyReads) acquire(response http.ResponseWriter, userID int64) (release func(), ok bool)`: `LoadOrStore(userID, struct{}{})`; if already loaded, `writeError(response, apiError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "Another export or version history request is still running. Try again in a moment."})` and return false; otherwise return `func() { h.inFlight.Delete(userID) }`. Add an unexported `heavy *heavyReads` field to `Options`, set once in `New` before the route groups register. In `GET /api/backup` (both branches) and `GET /api/journal/versions/{date}`, call `acquire` right after `userID` and `defer release()`. Rewrite the versions route's `shortcut:` comment: parallel GETs from one account are now refused; previews plus per-version GETs remain the full fix, for item 9.
+- [ ] Run it and see it pass; then `PKG=./internal/httpapi/... bash scripts/test-api.sh`.
 
 ### Task 9: `requireContract` between authentication and the protected mux
 
@@ -456,7 +472,7 @@ Record results here.
 
 ## Open questions (defaults are what this plan builds)
 
-The spec's Open questions keep their stated defaults (40 MiB cap, raised only together with the message, Help, tests and docs, keep the clear/halving copy with a bounded overshoot, exempt a snapshot copy whose new text is not longer than the old, `lock_timeout` only, version-history GET and backup amplification left to item 9, 426 not 409, a two-CSP result on pages blocks the build and goes to `daybook-bugfix`, accept purge keyed on a live verify token, the new unverified-account sentences in the privacy text and Help, and widening the CEO's outside look to a headers-only `GET /`). Plan-level choices:
+The spec's Open questions keep their stated defaults (40 MiB cap, raised only together with the message, Help, tests and docs, keep the clear/halving copy with a bounded overshoot, exempt a snapshot copy whose new text is not longer than the old, `lock_timeout` only, 426 not 409, a two-CSP result on pages blocks the build and goes to `daybook-bugfix`, accept purge keyed on a live verify token, the new unverified-account sentences in the privacy text and Help, and widening the CEO's outside look to a headers-only `GET /`). Owner's answers on 2026-11-19 replace two defaults: clear, halving and shrinking `snapshot` copies are exempt only up to twice the cap (Task 2 `checkCap`, Task 3 tests, AC-5), and backup export and version history get one in-flight slot per account (Task 8a, AC-40), with the full version-history fix still left to item 9. Plan-level choices:
 
 - Fix (f) on `invalid_token`: focus goes to the resend form's Email input (the next thing to fill), not the `h1`; the status message is a live region, so the reason is still announced.
 - Task 20 runs from a top-level session after `daybook-feature` returns, because `daybook-ceo-eval` cannot run inside the build; if the eval fails, the page check is dropped from 1e rather than committed without its authority (spec Open questions).
