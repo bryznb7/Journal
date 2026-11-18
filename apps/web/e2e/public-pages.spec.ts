@@ -14,6 +14,14 @@ const AUTH_PAGES = [
   ["/terms", "Terms of Service"]
 ] as const;
 
+// Turnstile's iframe keeps a blob: request open, so networkidle never comes on a page showing the widget.
+// Its token instead proves the script and iframe loaded.
+const WIDGET_PAGES = ["/sign-up", "/forgot-password", "/verify-email"];
+async function settle(page: Page, path: string) {
+  if (process.env.DAYBOOK_E2E_TURNSTILE !== "1" || !WIDGET_PAGES.includes(path)) return page.waitForLoadState("networkidle");
+  await expect.poll(() => page.evaluate(() => (window as any).turnstile?.getResponse() ?? ""), { message: `${path} bot check token` }).not.toBe("");
+}
+
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
   const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders });
   try {
@@ -77,8 +85,9 @@ test("expired verification link offers a new one", async ({ page }) => {
   await page.getByLabel("Email").fill("synthetic@example.test");
   await page.getByRole("button", { name: "Send a new link" }).click();
   await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
-  // With the bot check off the form still sends the (empty) token field.
-  expect(bodies).toEqual([{ email: "synthetic@example.test", botCheckToken: "" }]);
+  // With the bot check off the form still sends the (empty) token field; the test key's token is fixed.
+  const botCheckToken = process.env.DAYBOOK_E2E_TURNSTILE === "1" ? "XXXX.DUMMY.TOKEN.XXXX" : "";
+  expect(bodies).toEqual([{ email: "synthetic@example.test", botCheckToken }]);
 
   await page.goto("about:blank"); // a hash-only goto would not reload, and the first run's message would stay
   await page.goto("/verify-email#token=x&purpose=email");
@@ -176,7 +185,7 @@ test("stale cookie never redirects an auth page", async ({ context, page, baseUR
   await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
   for (const [route, h1] of AUTH_PAGES) {
     await page.goto(route);
-    await page.waitForLoadState("networkidle");
+    await settle(page, route);
     expect(new URL(page.url()).pathname).toBe(route);
     await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible();
   }
@@ -521,7 +530,7 @@ test("every page sends the CSP and reports no violation", async ({ browser, base
       const csp = res?.headers()["content-security-policy"] ?? "";
       expect(csp, path).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com");
       expect(csp, path).toContain("frame-src https://challenges.cloudflare.com");
-      await page.waitForLoadState("networkidle");
+      await settle(page, path);
       expect(await violations(page), `${path} CSP violations`).toBe(0);
     }
   } finally {
