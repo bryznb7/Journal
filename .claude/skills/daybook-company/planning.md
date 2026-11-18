@@ -17,7 +17,7 @@ How the CEO turns the owner's request into a plan. `SKILL.md` reads this before 
 | Security check of a branch or diff | Security | `daybook-security` with `{range}` (never edits) |
 | Security audit, "is the code secure" | Security | `daybook-security` with no range: sweeps every area (never edits) |
 | Is the site up, healthy or slow; is the HTTPS certificate expiring | Operations | `ops-check`: one task, `files: []`, no agents, estimate 0. Summary like "outside-in check of the public health URL and certificate" |
-| Database counts or migration state on the server, logs, anything needing SSH | Operations | **No task.** Put the hand-off in `forOwner`, e.g. "run the db-counts.sql command on the server and paste its output". Never plan a task that reads the database or logs |
+| Database counts or migration state on the server, logs, anything needing SSH | Operations | **No task.** Put the hand-off in `forOwner`, e.g. "run the db-counts.sql command (or usage-counts.sql for signups and daily activity) on the server and paste its output". Never plan a task that reads the database or logs |
 
 A Security finding becomes work only when the owner asks for that fix; then it is a `daybook-bugfix` task like any other bug.
 

@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("CODEBASE.md documents each feature's key terms", () => {
   const doc = readFileSync(new URL("../../../docs/CODEBASE.md", import.meta.url), "utf8");
-  for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Dearo. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "goalStatus", "#f7f5f0", "daybook-static-v4", "--control-border", "features/dashboard/home-view.tsx", "layout D", "Review your week", "Week in review", "legacy `accentColor` field", "Dearo", "/help", "AGE_RULE", "DAYBOOK_LEGAL_STATUS", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_STATUS=final", "dearo-journal-"]) assert.ok(doc.includes(s), s);
+  for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Dearo. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "goalStatus", "#f7f5f0", "daybook-static-v4", "--control-border", "features/dashboard/home-view.tsx", "layout D", "Review your week", "Week in review", "legacy `accentColor` field", "Dearo", "/help", "AGE_RULE", "DAYBOOK_LEGAL_STATUS", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_STATUS=final", "dearo-journal-", "Content-Security-Policy", "ops-alert.sh", "DAYBOOK_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}']) assert.ok(doc.includes(s), s);
   assert.ok(!doc.includes("last-write-wins"));
   assert.ok(!doc.includes("There is no service worker"));
   assert.ok(!doc.includes("local multi-user"));
@@ -33,4 +33,23 @@ test("bot check and email settings reach the right services", () => {
   for (const s of ["SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}", "DAYBOOK_EMAIL_DAILY_LIMIT: ${DAYBOOK_EMAIL_DAILY_LIMIT:-}"]) assert.ok(api.includes(s), s);
   const example = root("deploy/.env.example");
   for (const s of ["TURNSTILE_SITE_KEY=", "TURNSTILE_SECRET_KEY=", "SMTP_FROM_NAME=", "DAYBOOK_EMAIL_DAILY_LIMIT="]) assert.ok(example.includes(s), s);
+});
+
+test("README runbook covers release, rollback and patching", () => {
+  const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
+  const section = (heading: string) => {
+    const start = readme.indexOf(`### ${heading}`);
+    assert.ok(start >= 0, heading);
+    const next = readme.indexOf("\n### ", start + 1);
+    return readme.slice(start, next < 0 ? undefined : next);
+  };
+  const has = (heading: string, terms: string[]) => {
+    const text = section(heading);
+    for (const s of terms) assert.ok(text.includes(s), `${heading}: ${s}`);
+  };
+  has("Deploy", ["two releases and 30 days", "dc build --pull", "ops-check.mjs", "--force-recreate proxy"]);
+  has("Rollback", ["--no-build", "keep the new checkout"]);
+  has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml"]);
+  assert.ok(section("Breach plan").includes("72 hours"));
+  for (const s of ["never touches the database", "### Release checklist", "### Monthly patching", "DAYBOOK_EMAIL_DAILY_LIMIT=0"]) assert.ok(!readme.includes(s), s);
 });

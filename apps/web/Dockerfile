@@ -1,4 +1,4 @@
-FROM node:24-alpine AS dependencies
+FROM node:24.22.3-alpine3.24 AS dependencies
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -9,7 +9,7 @@ FROM dependencies AS build
 COPY . .
 RUN npm run build
 
-FROM node:24-alpine
+FROM node:24.22.3-alpine3.24
 
 WORKDIR /app
 ENV HOSTNAME=0.0.0.0

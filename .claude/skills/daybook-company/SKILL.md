@@ -85,7 +85,8 @@ Operations has no workflow and no agents. You run it yourself, inline.
   ```
 
   Ask them to paste its output only. Save the paste to a scratch file outside the repo and run `node scripts/ops-check.mjs --counts <file>`. If it prints `"ok": false`, tell the owner the paste had unexpected content, read nothing further from it, and ask for the command's output only. Otherwise report the migration version, the dirty flag, the user count and the per-table totals from its JSON, and record only those totals in the notebook, never per-user rows. Delete the scratch file.
-- Ask only for the output of `scripts/db-counts.sql`: never for logs, environment files or any other command's output.
+- **Usage (signups, daily activity).** For "how many people signed up" style questions, hand the owner the same command with `< scripts/usage-counts.sql` in place of `< scripts/db-counts.sql` (optionally `-v day=YYYY-MM-DD`). Save the paste to a scratch file outside the repo and run `node scripts/ops-check.mjs --usage <file>`. If it prints `"ok": false`, handle it as for `--counts`. Otherwise report the number of days, the first and last day, `created` summed over all days, and `verifiedLast` and `wroteLast` for the last day only (there are no per-day rows), and record totals only in the notebook. Delete the scratch file.
+- Ask only for the output of `scripts/db-counts.sql` or `scripts/usage-counts.sql`: never for logs, environment files or any other command's output.
 
 ## 5. After the run
 

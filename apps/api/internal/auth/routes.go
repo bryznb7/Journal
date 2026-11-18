@@ -347,7 +347,7 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NULL`, email).Scan(&id); err == nil {
 			if raw, err := s.issueToken(r.Context(), id, "verify", ""); err == nil {
 				if err := s.sendLink(email, "verify", raw); err != nil {
-					s.logger.ErrorContext(r.Context(), "send verification", "error", err)
+					s.logger.ErrorContext(r.Context(), "send verification", "error", redactEmails(err.Error()))
 				}
 			}
 		}
@@ -437,7 +437,7 @@ func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NOT NULL`, email).Scan(&id); err == nil {
 			if raw, err := s.issueToken(r.Context(), id, "reset", ""); err == nil {
 				if err := s.sendLink(email, "reset", raw); err != nil {
-					s.logger.ErrorContext(r.Context(), "send reset", "error", err)
+					s.logger.ErrorContext(r.Context(), "send reset", "error", redactEmails(err.Error()))
 				}
 			}
 		}
@@ -558,11 +558,11 @@ func (s *Service) tokenError(w http.ResponseWriter, r *http.Request, err error) 
 }
 
 func (s *Service) mailUnavailable(w http.ResponseWriter, r *http.Request, step string, err error) {
-	s.logger.ErrorContext(r.Context(), step, "error", err)
+	s.logger.ErrorContext(r.Context(), step, "error", redactEmails(err.Error()))
 	writeAuthError(w, 503, "mail_unavailable", "We couldn't send the email right now. Try again in a while.")
 }
 
 func (s *Service) internalError(w http.ResponseWriter, r *http.Request, step string, err error) {
-	s.logger.ErrorContext(r.Context(), step, "error", err)
+	s.logger.ErrorContext(r.Context(), step, "error", redactEmails(err.Error()))
 	writeAuthError(w, 500, "storage_error", "Unable to complete the request.")
 }

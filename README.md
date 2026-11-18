@@ -217,19 +217,21 @@ This reads the owner's live data, so ask before running it.
 ### Deploy
 
 1. Run `scripts/backup-postgres.sh`. It must exit 0, and `tail -1 data/backups/backup.log` must be the `OK` line for this dump. Note the first line of its `.counts` (`migration|<v>|f`) as the pre-deploy version.
-2. Run `git fetch && git checkout <sha>`.
-3. Set `DAYBOOK_VERSION` in `deploy/.env` to `git rev-parse --short=12 HEAD`. It lives in `.env`, never on the command line, so a later `dc up -d api` cannot quietly run an older image.
-4. If the release adds a migration that the previous api image cannot run against (anything not additive: a dropped or renamed table or column, a new NOT NULL without a default), run `dc build`, `dc stop api web`, then `dc up -d`, accepting the longer downtime. Otherwise run `dc up -d --build`: images build while the old containers keep serving, then migrate runs while the old api still serves, and api and web are recreated. Write migrations as additive by default, and drop old columns in a later release.
-5. If the db image changed, run the stored-zone check from `docs/CODEBASE.md` with `dc exec -T db psql -U daybook -d daybook -c '<UPDATE>'`.
-6. Run `curl -fsS https://<host>/api/health`, then sign in and save an entry.
-7. Run `docker builder prune -f` (dangling build cache only).
+2. Follow expand-then-contract for every schema or API change: the new API must accept the previous web build's requests, because old browser tabs keep running the old web code until they reload. A contract step (dropping a column or table, removing or renaming a route or field) ships at least two releases and 30 days after its expand step. Check the release against this before going on.
+3. Run `git fetch && git checkout <sha>`.
+4. Set `DAYBOOK_VERSION` in `deploy/.env` to `git rev-parse --short=12 HEAD`. It lives in `.env`, never on the command line, so a later `dc up -d api` cannot quietly run an older image.
+5. If the release adds a migration that the previous api image cannot run against (anything not additive: a dropped or renamed table or column, a new NOT NULL without a default), run `dc build --pull`, `dc stop api web`, then `dc up -d`, accepting the longer downtime. Otherwise (additive) run `dc build --pull`, then `dc up -d`: images build while the old containers keep serving, then migrate runs while the old api still serves, and api and web are recreated. Write migrations as additive by default, and drop old columns in a later release. If `deploy/` changed, also run `dc up -d --force-recreate proxy`: the Caddyfile is a single-file bind mount, so `dc up -d` does not recreate the proxy and a checkout replaces the file under it. A change to the `db` service's configuration (such as its `command:`) restarts Postgres, which briefly stops the api.
+6. If the db image changed, run the stored-zone check from `docs/CODEBASE.md` with `dc exec -T db psql -U daybook -d daybook -c '<UPDATE>'`.
+7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header), sign in and save an entry (the save catches a wrong `DAYBOOK_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console. If it fails, roll back the Caddyfile and recreate the proxy. Then watch the next `ops-alert.sh` ping turn green in Healthchecks.
+8. Run `docker builder prune -f` (dangling build cache only).
 
-Downtime is usually under a minute. During it, navigations show `offline.html` and journal saves show "Kept on this device, will retry".
+What visitors see: for a few seconds the proxy answers 502 to 504, navigations show `offline.html` and journal saves show "Can't reach Dearo. Kept on this device, will retry". Open tabs keep their drafts, but the service worker gives them no new code, so an old tab that sends a request the new API no longer accepts shows "Not saved" and keeps the draft. Next may also force a reload when a tab asks for a chunk that no longer exists (untested here), which is why contract steps wait. A restart resets the in-memory rate limits and the email count.
 
 ### Rollback
 
 - **No migration in the release:** `git checkout <prev>`, set `DAYBOOK_VERSION=<prev>`, then `dc up -d --no-build`. Keep the last three tags, and remove older ones with `docker image rm daybook-api:<old> daybook-web:<old>`.
 - **With migrations:** N is the number of migrations in the release (current version minus the pre-deploy version from Deploy step 1). Rollback by `down` is unsafe when any of those down files contains `DROP TABLE` or `DROP COLUMN` (for example `000008`'s down drops `push_subscriptions` and three `app_settings` columns), except a down that only drops a table added in the same release and holding only derived data, which is safe (`000009`'s `journal_versions`), or when it reaches `000006`, whose down refuses to run while any local account exists, so a rollback past it is safe only on an empty `users` table. Unsafe: check out `<prev>` and follow "Restore production" with the Deploy step 1 dump; writes made since the deploy are lost. Safe: while the new checkout still holds the down files, run `POSTGRES_PASSWORD=$(grep '^POSTGRES_PASSWORD=' deploy/.env | cut -d= -f2-)` (keeps the value out of shell history), then `dc run --rm migrate -path=/migrations -database "postgres://daybook:$POSTGRES_PASSWORD@db:5432/daybook?sslmode=disable" down N`, then follow the step above. Never run a bare `down`.
+- **Additive migrations in the release:** keep the new checkout, so the migration files stay and the schema stays at the new version (the previous api image runs against an additive schema). Run `git checkout <prev> -- deploy/Caddyfile deploy/compose.yaml deploy/compose.prod.yaml`, set `DAYBOOK_VERSION=<prev>`, then `dc up -d --no-build` and `dc up -d --force-recreate proxy`. Before the next deploy, run `git checkout <sha> -- deploy/` (the release being deployed) to restore those files.
 
 ### Restore production
 
@@ -260,8 +262,7 @@ The crontab line is in launch step O6:
 30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
 ```
 
-`--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping. Because `/api/health` never touches the database, the daily ping is also the check that the database is alive.
-
+`--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping.
 ### Restore drill
 
 `scripts/backup-postgres.sh --check <dump>` does the following:
@@ -276,10 +277,31 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 
 ### Operations
 
-- **Logs:** `dc logs --since 1h api web` for errors; `dc logs proxy` for certificates.
+- **Logs:** `dc logs --since 1h api web` for errors; `dc logs proxy` for certificates. Server logs are built to keep out your journal text and email address, and are deleted after 14 days. The 14 days come from the owner's `/etc/systemd/journald.conf.d/dearo.conf`, which holds `MaxRetentionSec=14day` and `SystemMaxUse=500M`.
 - **Disk alert:** run `docker builder prune -f`, remove image tags older than the last three, then check `df -h /`.
 - **Email health:** weekly, open the provider's dashboard and check the bounce and spam-complaint rates. Providers stop sending to hard-bounced addresses and can suspend an account whose rates climb. A person whose address is suppressed gets no mail at all; remove it from the provider's suppression list once they confirm the address.
-- **Monthly:** run the restore drill; check for new Caddy and postgres patch tags, bump the pins in a normal commit, and deploy it with `dc build --pull` in place of Deploy step 4's build, which also picks up Go and Node base-image fixes. After a postgres bump, Deploy step 5 applies.
+- **Alerts:** three Healthchecks.io checks: "ops-alert" (period 10 min, grace 5 min), "backup" (1 day, grace 2 h) and "monthly-patch" (31 days, grace 7 days). Three UptimeRobot monitors at 5-minute intervals: a keyword GET on `https://<host>/api/health` that requires `"ok":true`, a keyword GET on the same URL that alerts when `mailNearLimit` appears, and an HTTP check on `https://<host>/`. Use GET for both health monitors, because `/api/health` answers HEAD with 401. Alerts reach you by email and as phone push: the UptimeRobot app, and ntfy or Telegram for the Healthchecks checks. `DAYBOOK_ALERT_PING_URL` (the "ops-alert" check URL) lives in `~/.daybook-backup.env`. The crontab line is `*/10 * * * * cd ~/daybook && . ~/.daybook-backup.env && bash scripts/ops-alert.sh >/dev/null 2>&1`. `ops-alert.sh` pings the check, or its `/fail` URL when the api log of the last 11 minutes has an ERROR line or the near-limit warning, the api holds a Cloudflare Turnstile test secret, a container was restarted by Docker, the certificate has under 14 days left, or the disk is above `DAYBOOK_BACKUP_MAX_DISK_PCT`. It prints counts only. Turn on GitHub Dependabot security alerts (email): they cover Go and npm, and the weekly version-update pull requests in `.github/dependabot.yml` cover the Docker images. Before the first public post, compare the email plan's daily limit with the sign-ups you expect, and upgrade first when the post could exceed it.
+- **Monthly:** run these five steps, then ping the "monthly-patch" check:
+  1. Run the restore drill.
+  2. Update dependencies: `go get -u ./... && go mod tidy` in `apps/api` through the Docker Go image, and `npm update` in `apps/web` and the repository root.
+  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x`, `caddy`, `migrate`, `mailpit`, `sqlc` and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
+  4. Run `govulncheck@v1.1.4 ./...` through Docker in `apps/api` and `npm audit --omit=dev` in `apps/web`, and fix what they report.
+  5. Run `bash scripts/ci.sh`, then Deploy. Deploy step 5's `dc build --pull` also picks up base-image fixes; after a postgres bump, Deploy step 6 applies.
+
+  The routine ends with `curl -fsS <monthly-patch check url>`. An urgent advisory (a vulnerability in something Dearo runs) gets the same routine within the week, not at the next month.
+- **Usage:** a daily line of sign-ups, verified accounts and people who wrote, in Asia/Taipei days, with counts only. The crontab line is `30 16 * * * cd ~/daybook && cat scripts/usage-counts.sql | docker exec -i daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' >> data/backups/usage.log`; it appends yesterday's numbers. Add `-v day=YYYY-MM-DD` to the `psql` command to count another day. Check the log with `node scripts/ops-check.mjs --usage <file>`. `usage.log` stays on the server.
+- **Load test:** in a quiet window, never against the live stack. Write `~/daybook-load.env` with `DAYBOOK_VERSION=<deployed sha12>` and the Cloudflare test key pair from `deploy/.env.example`, and nothing else. Then run the three commands from the header of `deploy/compose.load.yaml`: `docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build`, the `node:24-alpine` run of `scripts/load-test.mjs` on the `daybook-1d-load_default` network, and the same `docker compose ... --env-file ~/daybook-load.env down -v`. Watch the live `/api/health` meanwhile. Expect exit 0, p95 under 1500 ms and `verified` equal to `registers`; record `healthFails`, and record that the test skips Caddy, TLS and a full database. After `down -v`, `docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml ps -a` and `docker image ls --filter reference='daybook-1d-load*' -q` must both print nothing. On a failure, record it, raise `pool_max_conns` in `DATABASE_URL` (for example 10) in a release, and rerun once; a second failure goes to the owner before the first public post.
+
+### Breach plan
+
+If you suspect personal data has leaked, in this order:
+
+1. Contain: take the stack down (`dc down`, never `-v`), and rotate the `deploy/.env` secrets, the sessions and the ping URLs (see Rotation).
+2. Assess: use the backups and the `db-counts.sql` totals to see what was reachable and how many accounts it covers.
+3. Tell affected users once the facts are known (Taiwan's Personal Data Protection Act), and the data protection authority within 72 hours where GDPR applies.
+4. Record what happened, what you did and when.
+
+The owner and the lawyer review this plan.
 
 ### Rotation
 
@@ -288,6 +310,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 - **Turnstile:** create a new secret in Cloudflare, edit `.env`, then `dc up -d api web`.
 - **VAPID:** generate new keys and run `DELETE FROM push_subscriptions`. Everyone then saves their reminder again.
 - **Sessions:** `DELETE FROM sessions`.
+- **Ping URLs:** `DAYBOOK_BACKUP_PING_URL` and `DAYBOOK_ALERT_PING_URL` are secrets in `~/.daybook-backup.env`: anyone holding one can send a green ping. Regenerate the check URL in Healthchecks and edit that file.
 - **Invite someone:**
   1. Add the email to `.env`, then `dc up -d api` (a few seconds of API restart).
   2. Send the invitee the `https://<host>` URL and the exact address that was listed. Matching is exact after lower-casing, so an alias or another address gets `signup_closed`. Ask them to register right away, and never to click a verification mail they did not trigger.

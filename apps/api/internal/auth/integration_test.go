@@ -725,11 +725,15 @@ func TestReRegisterSharesMailBudget(t *testing.T) {
 
 type flakyMail struct {
 	captureMail
-	fail bool
+	fail     bool
+	failWith error
 }
 
 func (mail *flakyMail) Send(to, subject, body string) error {
 	if mail.fail {
+		if mail.failWith != nil {
+			return mail.failWith
+		}
 		return errors.New("smtp down")
 	}
 	return mail.captureMail.Send(to, subject, body)
@@ -806,4 +810,81 @@ func TestMailFailureIsClear(t *testing.T) {
 	if w.Code != 200 || account.Email != email {
 		t.Fatalf("account after failed change: %d %s", w.Code, w.Body.String())
 	}
+}
+
+func TestMailErrorsAreRedacted(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var logs bytes.Buffer
+	mail := &flakyMail{fail: true, failWith: errors.New("550 5.1.1 <user@example.test>: rejected")}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewJSONHandler(&logs, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	stamp := time.Now().UnixNano()
+	emailA, emailB := fmt.Sprintf("redact-a-%d@example.test", stamp), fmt.Sprintf("redact-b-%d@example.test", stamp)
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = ANY($1)", []string{emailA, emailB})
+	})
+	request := func(method, path string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		encoded, _ := json.Marshal(body)
+		r := httptest.NewRequest(method, path, bytes.NewReader(encoded))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	oneError := func(step string) {
+		t.Helper()
+		out := logs.String()
+		if n := strings.Count(out, `"level":"ERROR"`); n != 1 || !strings.Contains(out, `"msg":"`+step+`"`) || !strings.Contains(out, "550") || strings.Contains(out, "user@example.test") {
+			t.Fatalf("%s: want one redacted ERROR line, got %d: %s", step, n, out)
+		}
+		logs.Reset()
+	}
+	signUp := func(email string) map[string]any {
+		return map[string]any{"email": email, "name": "Redact", "password": "redact password", "ageConfirmed": true}
+	}
+	if w := request(http.MethodPost, "/api/auth/register", signUp(emailA), nil); w.Code != 503 {
+		t.Fatalf("register A: %d %s", w.Code, w.Body.String())
+	}
+	oneError("send verification")
+	if w := request(http.MethodPost, "/api/auth/resend-verification", map[string]string{"email": emailA}, nil); w.Code != 202 {
+		t.Fatalf("resend A: %d %s", w.Code, w.Body.String())
+	}
+	oneError("send verification")
+	mail.fail = false
+	if w := request(http.MethodPost, "/api/auth/register", signUp(emailB), nil); w.Code != 202 {
+		t.Fatalf("register B: %d %s", w.Code, w.Body.String())
+	}
+	token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+	if len(token) != 2 {
+		t.Fatal("verification token not mailed")
+	}
+	w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": token[1], "password": "redact password"}, nil)
+	if w.Code != 200 || len(w.Result().Cookies()) == 0 {
+		t.Fatalf("verify B: %d %s", w.Code, w.Body.String())
+	}
+	cookie := w.Result().Cookies()[0]
+	logs.Reset()
+	mail.fail = true
+	if w := request(http.MethodPost, "/api/auth/forgot-password", map[string]string{"email": emailB}, nil); w.Code != 202 {
+		t.Fatalf("forgot B: %d %s", w.Code, w.Body.String())
+	}
+	oneError("send reset")
+	if w := request(http.MethodPut, "/api/account/email", map[string]string{"email": "new-" + emailB, "currentPassword": "redact password"}, cookie); w.Code != 503 {
+		t.Fatalf("change email B: %d %s", w.Code, w.Body.String())
+	}
+	oneError("send email verification")
 }
