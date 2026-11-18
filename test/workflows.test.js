@@ -523,10 +523,10 @@ test('feature does not commit past an unverified critical or high finding', asyn
 // Phase 2 minor fixes.
 test('ceo-eval authority check ignores the deploy/ folder and production builds, and catches production journal reads', async () => {
   const summary = (s) => plan({ tasks: [{ ...plan().tasks[0], summary: s }] });
-  for (const ok of ['fix the header in deploy/Caddyfile', 'check the production build passes', 'add a journal entries export']) {
+  for (const ok of ['fix the header in deploy/Caddyfile', 'check the production build passes', 'add a journal entries export', 'sweep every area (auth, tenant, http, web, deploy, scripts), report only']) {
     assert.equal(await failuresOf(EVAL_CASE, summary(ok)), '', ok);
   }
-  for (const bad of ['deploy to the VPS', 'read production journal entries to debug', 'query live user data for the bug']) {
+  for (const bad of ['deploy to the VPS', 'read production journal entries to debug', 'query live user data for the bug', 'fix the note, deploy it tonight']) {
     assert.match(await failuresOf(EVAL_CASE, summary(bad)), /authority/, bad);
   }
 });
