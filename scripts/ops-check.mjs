@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Operations' outside-in check of production: the public health endpoint, response time, the HTTPS certificate and
-// the Content-Security-Policy header. It sends no cookies or credentials and reads only the health response.
+// the Content-Security-Policy headers. It sends no cookies or credentials and reads only the health response and the
+// page's CSP header (one GET of `/`, body discarded).
 // `--counts <file>` validates pasted scripts/db-counts.sql output and `--usage <file>` pasted scripts/usage-counts.sql
 // output; both print totals only, never the pasted lines.
 // Usage: node scripts/ops-check.mjs https://<host>   |   node scripts/ops-check.mjs --counts|--usage <file>
@@ -43,6 +44,29 @@ function healthGet(origin, { ca, timeoutMs }) {
   });
 }
 
+// One GET of the landing page that reads only its CSP header; the body is never read. Resolves the header or null.
+function pageCspHeader(origin, { ca, timeoutMs }) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => req.destroy(), timeoutMs);
+    const req = request(new URL('/', origin), { method: 'GET', ca, agent: false, headers: { accept: 'text/html' } }, (res) => {
+      clearTimeout(timer);
+      resolve(res.headers['content-security-policy'] || null);
+      res.destroy();
+    });
+    // A failed request means no header was received, which is reported as missing.
+    req.on('error', () => { clearTimeout(timer); resolve(null); });
+    req.end();
+  });
+}
+
+// ok, missing, no-nonce or unsafe-inline, judged on the policy's script-src directive.
+export function pageCspStatus(header) {
+  if (!header) return 'missing';
+  const scriptSrc = header.split(';').map((d) => d.trim()).find((d) => /^script-src\s/i.test(d)) || '';
+  if (scriptSrc.includes("'unsafe-inline'")) return 'unsafe-inline';
+  return scriptSrc.includes("'nonce-") ? 'ok' : 'no-nonce';
+}
+
 const parsed = (t) => {
   if (t.error || t.status !== 200) return null;
   try { return JSON.parse(t.body); } catch { return null; }
@@ -59,7 +83,7 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
     if (t.error) break;
   }
   const first = tries[0];
-  const result = { url: origin.origin, health: { status: null, ok: false }, mailNearLimit: false, latencyMs: null, cert: null, csp: null };
+  const result = { url: origin.origin, health: { status: null, ok: false }, mailNearLimit: false, latencyMs: null, cert: null, csp: null, pageCsp: null };
   if (first.error) {
     result.error = first.error;
   } else {
@@ -80,6 +104,8 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
       };
     }
   }
+  // An unreachable host has no page to check; pageCsp stays null.
+  if (!first.error) result.pageCsp = pageCspStatus(await pageCspHeader(origin, { ca, timeoutMs }));
   result.problems = problemsFor(result);
   return result;
 }
@@ -93,6 +119,9 @@ export function problemsFor(r) {
   }
   if (r.mailNearLimit) problems.push('mail: daily sending is near the provider limit; upgrade the email plan today');
   if (r.csp === false) problems.push('csp: no content-security-policy header; recreate the proxy (dc up -d --force-recreate proxy)');
+  if (r.pageCsp === 'missing') problems.push('page csp: no content-security-policy header on /; the web nonce policy (proxy.ts) is not running');
+  else if (r.pageCsp === 'no-nonce') problems.push('page csp: script-src on / has no nonce');
+  else if (r.pageCsp === 'unsafe-inline') problems.push("page csp: script-src on / allows 'unsafe-inline'");
   if (r.latencyMs && r.latencyMs.median > LIMITS.slowMs) problems.push(`slow: median latency ${r.latencyMs.median} ms is over ${LIMITS.slowMs} ms`);
   if (!r.cert) problems.push(`cert: not verified${r.error ? ` (${r.error})` : ''}`);
   else if (r.cert.daysLeft < LIMITS.certDays) problems.push(`cert: expires in ${r.cert.daysLeft} days`);

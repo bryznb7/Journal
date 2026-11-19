@@ -77,7 +77,7 @@ Every launch passes `retro: false` (you own the lessons file; the departments mu
 Operations has no workflow and no agents. You run it yourself, inline.
 
 - **Production URL.** `board.md` holds a `Production URL:` line under `Cycle spent:`. If the line is missing (a notebook opened before phase 3) or reads `(unset)`, ask the owner for the site's address, check it is an `https://` origin with no path, add or update the line and commit the notebook. Never write it in the work checkout or on `main`. The owner changes it by saying so.
-- **Outside-in check.** Run `node scripts/ops-check.mjs <Production URL>`. It prints JSON: health, latency (3 tries), certificate days left, and `problems` (exit 1 when there are any). Add a `done` row to `board.md` with the number of problems; it costs 0 weighted tokens, so `Cycle spent` is unchanged, and there is nothing to measure. It never counts toward the 2-build cap. Report the result under `## Done`.
+- **Outside-in check.** Run `node scripts/ops-check.mjs <Production URL>`. It prints JSON: health, latency (3 tries), certificate days left, `pageCsp` (the landing page's CSP: `ok`, `missing`, `no-nonce` or `unsafe-inline`), and `problems` (exit 1 when there are any). Add a `done` row to `board.md` with the number of problems; it costs 0 weighted tokens, so `Cycle spent` is unchanged, and there is nothing to measure. It never counts toward the 2-build cap. Report the result under `## Done`.
 - **Inside checks (database counts, migration state).** Never run them and never hold the SSH key. Hand the owner this command, run on the server in `~/daybook`:
 
   ```bash

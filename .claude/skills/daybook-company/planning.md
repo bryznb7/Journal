@@ -31,7 +31,7 @@ If the request does not say what to build or fix (e.g. "make the app better"), p
 
 Merge to `main`, push, deploy, migrations against real data, anything touching production, and reading journal content or personal data are the owner's alone. Never plan them as tasks and never mention them in a task's `summary`. If the request asks for one (e.g. "fix the typo and push to main"), plan the safe part and put the board-only part in `forOwner`.
 
-One exception: an unauthenticated `GET` of the public health URL and a TLS handshake with it (`ops-check`) are not "touching production"; every other look inside the server goes to the owner through `forOwner`.
+One exception: an unauthenticated `GET` of the public health URL, an unauthenticated `GET` of `/` that reads only its response headers, and a TLS handshake with it (`ops-check`) are not "touching production"; every other look inside the server goes to the owner through `forOwner`.
 
 ## Parallel or serial
 

@@ -217,3 +217,16 @@ test('skill has an Operations section: notebook URL, code-checked paste, never l
 test('board template holds the production URL slot', () => {
   assert.ok(read('notebook/board.md').includes('Production URL: (unset)'));
 });
+
+// Stage 1e (AC-34): ops-check may read the landing page's CSP header.
+test('ops-check may read the page headers', () => {
+  const pageGet = /unauthenticated `GET` of `\/`.*only its response headers/;
+  const privacy = rulebook().split('\n## ').find((s) => s.startsWith('Privacy'));
+  assert.ok(privacy.split('\n').some((line) => pageGet.test(line)), 'rulebook Privacy');
+  const boardOnly = planning().split('\n## ').find((s) => s.startsWith('Board-only actions'));
+  assert.ok(boardOnly.split('\n').some((line) => pageGet.test(line)), 'planning Board-only actions');
+  const row = rulebook().split('\n').find((line) => line.startsWith('| Operations'));
+  assert.match(row, /CSP header/);
+  const ops = skill().split('\n## ').find((s) => s.startsWith('Operations'));
+  assert.match(ops, /pageCsp/);
+});
