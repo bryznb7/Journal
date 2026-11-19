@@ -25,7 +25,11 @@ func (s *Store) ListThoughtTypes(ctx context.Context, userID int64) ([]thoughts.
 }
 
 func (s *Store) CreateThoughtType(ctx context.Context, userID int64, name string) (thoughts.ThoughtType, error) {
-	row, err := gen.New(s.db).CreateThoughtType(ctx, gen.CreateThoughtTypeParams{UserID: userID, Name: name})
+	var row gen.CreateThoughtTypeRow
+	err := s.withCap(ctx, userID, func(queries *gen.Queries) (err error) {
+		row, err = queries.CreateThoughtType(ctx, gen.CreateThoughtTypeParams{UserID: userID, Name: name})
+		return err
+	})
 	// ON CONFLICT DO NOTHING RETURNING yields no rows on a name conflict.
 	if errors.Is(err, pgx.ErrNoRows) || isDuplicateThoughtType(err) {
 		return thoughts.ThoughtType{}, thoughts.ErrDuplicateType
@@ -37,7 +41,11 @@ func (s *Store) CreateThoughtType(ctx context.Context, userID int64, name string
 }
 
 func (s *Store) RenameThoughtType(ctx context.Context, userID, id int64, name string) (thoughts.ThoughtType, error) {
-	row, err := gen.New(s.db).RenameThoughtType(ctx, gen.RenameThoughtTypeParams{UserID: userID, ID: id, Name: name})
+	var row gen.RenameThoughtTypeRow
+	err := s.withCap(ctx, userID, func(queries *gen.Queries) (err error) {
+		row, err = queries.RenameThoughtType(ctx, gen.RenameThoughtTypeParams{UserID: userID, ID: id, Name: name})
+		return err
+	})
 	if isDuplicateThoughtType(err) {
 		return thoughts.ThoughtType{}, thoughts.ErrDuplicateType
 	}
@@ -76,9 +84,13 @@ func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.
 	if err := s.validateThoughtType(ctx, userID, input.TypeID); err != nil {
 		return thoughts.Thought{}, err
 	}
-	id, err := gen.New(s.db).CreateThought(ctx, gen.CreateThoughtParams{
-		UserID: userID, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
-		CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true}, // API timestamps and memory cursors are millisecond precision
+	var id int64
+	err := s.withCap(ctx, userID, func(queries *gen.Queries) (err error) {
+		id, err = queries.CreateThought(ctx, gen.CreateThoughtParams{
+			UserID: userID, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
+			CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true}, // API timestamps and memory cursors are millisecond precision
+		})
+		return err
 	})
 	if err != nil {
 		return thoughts.Thought{}, err
@@ -93,9 +105,12 @@ func (s *Store) UpdateThought(ctx context.Context, userID, id int64, input thoug
 	if err := s.validateThoughtType(ctx, userID, input.TypeID); err != nil {
 		return thoughts.Thought{}, err
 	}
-	_, err := gen.New(s.db).UpdateThought(ctx, gen.UpdateThoughtParams{
-		UserID: userID, ID: id, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
-		UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+	err := s.withCap(ctx, userID, func(queries *gen.Queries) error {
+		_, err := queries.UpdateThought(ctx, gen.UpdateThoughtParams{
+			UserID: userID, ID: id, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
+			UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+		})
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return thoughts.Thought{}, thoughts.ErrThoughtMissing

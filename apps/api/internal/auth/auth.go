@@ -86,9 +86,23 @@ func (s *Service) RequireBotCheck(check BotCheck) {
 const unverifiedLifetime = 7 * 24 * time.Hour
 
 // PurgeUnverified deletes never-verified local accounts; app_settings and the rest go by cascade.
+// An account with a live verify link is kept, so a resent link keeps it for that link's 24 hours.
 func (s *Service) PurgeUnverified(ctx context.Context) (int64, error) {
-	tag, err := s.db.Exec(ctx, `DELETE FROM users WHERE email_verified_at IS NULL AND password_hash IS NOT NULL AND created_at < $1`, s.now().Add(-unverifiedLifetime))
+	now := s.now()
+	tag, err := s.db.Exec(ctx, `DELETE FROM users WHERE email_verified_at IS NULL AND password_hash IS NOT NULL AND created_at < $1 AND NOT EXISTS (SELECT 1 FROM account_tokens t WHERE t.user_id = users.id AND t.purpose = 'verify' AND t.expires_at > $2)`, now.Add(-unverifiedLifetime), now)
 	return tag.RowsAffected(), err
+}
+
+// PurgeExpired deletes expired sessions and account tokens. Like ClaimDueReminders it is cross-tenant;
+// live rows are never touched.
+func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
+	now := s.now()
+	sessions, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE expires_at < $1`, now)
+	if err != nil {
+		return 0, err
+	}
+	tokens, err := s.db.Exec(ctx, `DELETE FROM account_tokens WHERE expires_at < $1`, now)
+	return sessions.RowsAffected() + tokens.RowsAffected(), err
 }
 
 // RunPurge purges on every tick until ctx is done, logging errors and carrying on.
@@ -103,6 +117,9 @@ func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {
 				s.logger.ErrorContext(ctx, "purge unverified accounts", "error", err)
 			} else if n > 0 {
 				s.logger.InfoContext(ctx, "purged unverified accounts", "count", n)
+			}
+			if _, err := s.PurgeExpired(ctx); err != nil {
+				s.logger.ErrorContext(ctx, "purge expired rows", "error", err)
 			}
 		}
 	}

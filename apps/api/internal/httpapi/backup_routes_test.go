@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -21,11 +22,18 @@ type fakeBackupStore struct {
 	userID   int64
 	restored postgres.BackupDocument
 	calls    int
+	journal  postgres.JournalExport
+	journalCalls int
 }
 
 func (store *fakeBackupStore) ExportBackup(_ context.Context, userID int64, _ time.Time) (postgres.BackupDocument, error) {
 	store.userID, store.calls = userID, store.calls+1
 	return store.document, store.err
+}
+
+func (store *fakeBackupStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {
+	store.userID, store.journalCalls = userID, store.journalCalls+1
+	return store.journal, store.err
 }
 
 func (store *fakeBackupStore) RestoreBackup(_ context.Context, userID int64, document postgres.BackupDocument) (postgres.BackupCounts, error) {
@@ -35,6 +43,10 @@ func (store *fakeBackupStore) RestoreBackup(_ context.Context, userID int64, doc
 
 func (*fakeSettingsStore) ExportBackup(context.Context, int64, time.Time) (postgres.BackupDocument, error) {
 	return postgres.BackupDocument{DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}, nil
+}
+
+func (*fakeSettingsStore) ExportJournal(context.Context, int64) (postgres.JournalExport, error) {
+	return postgres.JournalExport{SchemaVersion: 4, DailyEntries: []postgres.BackupDailyEntry{}}, nil
 }
 
 func (*fakeSettingsStore) RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error) {
@@ -65,29 +77,50 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	}
 }
 
-func TestBackupExportLargerThanRestoreLimitIsRestorable(t *testing.T) {
+func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
 	content := strings.Repeat("a", 2000*1024) // just under one 2 MiB journal write
 	entries := make([]postgres.BackupDailyEntry, 26)
 	for index := range entries {
 		date := time.Date(2026, 8, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02")
 		entries[index] = postgres.BackupDailyEntry{Date: date, Content: content, CreatedAt: "2026-08-01T12:00:00.000Z", UpdatedAt: "2026-08-01T12:00:00.000Z"}
 	}
-	store := &fakeBackupStore{document: postgres.BackupDocument{
-		SchemaVersion: 4, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
-		DailyEntries: entries, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{},
-	}}
-	handler := backupTestHandler(store)
-	download := serve(handler, http.MethodGet, "/api/backup", "", "")
-	if download.Code != 200 {
-		// Refusing at export is an acceptable fix: the user is never handed an unrestorable file.
-		return
+	entries[0].Content = "<&>" + entries[0].Content
+	newStore := func() *fakeBackupStore {
+		return &fakeBackupStore{
+			document: postgres.BackupDocument{
+				SchemaVersion: 4, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
+				DailyEntries: entries, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{},
+			},
+			journal: postgres.JournalExport{SchemaVersion: 4, DailyEntries: entries},
+		}
 	}
-	if download.Body.Len() <= maxRestoreBodyBytes {
-		t.Fatalf("export = %d bytes, want more than the %d byte restore limit for this scenario", download.Body.Len(), maxRestoreBodyBytes)
+	plain := serve(backupTestHandler(newStore()), http.MethodGet, "/api/backup", "", "")
+	if plain.Code != http.StatusRequestEntityTooLarge || !strings.Contains(plain.Body.String(), `"backup_too_large"`) {
+		t.Fatalf("plain export = %d %.200q", plain.Code, plain.Body.String())
 	}
-	restore := serve(handler, http.MethodPost, "/api/restore", download.Body.String(), "https://daybook.test")
-	if restore.Code != 200 || len(store.restored.DailyEntries) != 26 {
-		t.Fatalf("exported %d bytes with 200, restore = %d %q restored=%d entries", download.Body.Len(), restore.Code, restore.Body.String(), len(store.restored.DailyEntries))
+	store := newStore()
+	markdown := serve(backupTestHandler(store), http.MethodGet, "/api/backup?markdown=1", "", "")
+	if markdown.Code != 200 || markdown.Header().Get("Cache-Control") != "no-store" || markdown.Header().Get("Content-Disposition") != "" {
+		t.Fatalf("markdown export = %d cache=%q disposition=%q", markdown.Code, markdown.Header().Get("Cache-Control"), markdown.Header().Get("Content-Disposition"))
+	}
+	var decoded struct {
+		SchemaVersion int                         `json:"schemaVersion"`
+		DailyEntries  []postgres.BackupDailyEntry `json:"dailyEntries"`
+	}
+	raw := markdown.Body.String()
+	if err := json.Unmarshal([]byte(raw), &decoded); err != nil || len(decoded.DailyEntries) != 26 || decoded.SchemaVersion != 4 {
+		t.Fatalf("decoded = %v entries=%d version=%d", err, len(decoded.DailyEntries), decoded.SchemaVersion)
+	}
+	if !strings.Contains(raw, "<&>") || strings.Contains(raw, `\u003c`) || strings.Contains(raw, `"thoughts"`) || strings.Contains(raw, "{\n  ") {
+		t.Fatalf("body is escaped, indented or carries more than the journal")
+	}
+	if store.calls != 0 || store.journalCalls != 1 {
+		t.Fatalf("ExportBackup calls = %d, ExportJournal calls = %d", store.calls, store.journalCalls)
+	}
+	zero := newStore()
+	serve(backupTestHandler(zero), http.MethodGet, "/api/backup?markdown=0", "", "")
+	if zero.calls != 1 || zero.journalCalls != 0 {
+		t.Fatalf("markdown=0 calls = %d, journal calls = %d", zero.calls, zero.journalCalls)
 	}
 }
 

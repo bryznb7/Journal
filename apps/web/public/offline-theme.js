@@ -1,0 +1,1 @@
+try { const t = JSON.parse(localStorage.getItem("daybook:theme") ?? "null"); if (["light", "dark", "system"].includes(t?.appearanceMode)) document.documentElement.dataset.theme = t.appearanceMode; } catch {}

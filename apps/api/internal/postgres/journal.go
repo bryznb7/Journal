@@ -43,53 +43,59 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	if now.IsZero() {
 		return daily.DailyEntry{}, daily.ErrInvalidEntry
 	}
-	starter, ok := s.db.(transactionStarter)
-	if !ok {
-		return daily.DailyEntry{}, errTransactionsUnavailable
-	}
-	tx, err := starter.Begin(ctx)
+	tx, queries, before, err := s.beginCapped(ctx, userID)
 	if err != nil {
 		return daily.DailyEntry{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	queries := gen.New(tx)
-	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
-		return daily.DailyEntry{}, err
-	}
 	day := pgtype.Date{Time: date, Valid: true}
 	old, err := queries.GetDailyEntry(ctx, gen.GetDailyEntryParams{UserID: userID, Date: day})
 	exists := err == nil
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return daily.DailyEntry{}, err
+		return daily.DailyEntry{}, busy(err)
 	}
 	now = now.UTC()
 	if exists && old.UpdatedAt.Time.After(now) {
 		now = old.UpdatedAt.Time // never move updated_at backwards
 	}
 	copied, other := false, false
+	var exempt int64
 	if exists && trimEntry(old.Content) != "" && old.Content != content {
 		other = base != nil && *base != *timestampString(old.UpdatedAt)
 		kept := trimEntry(content)
-		due := other || snapshot || kept == "" || len(kept) < len(trimEntry(old.Content))/2
+		undo := kept == "" || len(kept) < len(trimEntry(old.Content))/2
+		due := other || snapshot || undo
+		intervalOnly := false
 		if !due {
 			ref, err := queries.LatestJournalVersionCreatedAt(ctx, gen.LatestJournalVersionCreatedAtParams{UserID: userID, Date: day})
 			if errors.Is(err, pgx.ErrNoRows) {
 				ref, err = old.CreatedAt, nil
 			}
 			if err != nil {
-				return daily.DailyEntry{}, err
+				return daily.DailyEntry{}, busy(err)
 			}
 			due = now.Sub(ref.Time) >= journalVersionInterval
+			intervalOnly = due
+		}
+		// With the copy, after = before + len(content) + 256, so this skips only copies that would
+		// refuse a save that fits without them: history pauses near the cap, the day's writing does not.
+		if intervalOnly && before+int64(len(content))+256 > MaxUserStorageBytes {
+			due = false
+		}
+		// The copy only moves bytes the account already held, so an accidental clear stays undoable and
+		// a resumed draft (always a snapshot) can shrink the day over the cap; pruning to 20 per day bounds the overshoot.
+		if due && !other && (undo || snapshot && len(content) <= len(old.Content)) {
+			exempt = int64(len(old.Content)) + 256
 		}
 		if due {
 			if err := queries.InsertJournalVersion(ctx, gen.InsertJournalVersionParams{
 				UserID: userID, Date: day, Content: old.Content, SavedAt: old.UpdatedAt,
 				CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 			}); err != nil {
-				return daily.DailyEntry{}, err
+				return daily.DailyEntry{}, busy(err)
 			}
 			if err := queries.PruneJournalVersions(ctx, gen.PruneJournalVersionsParams{UserID: userID, Date: day, Limit: maxJournalVersions}); err != nil {
-				return daily.DailyEntry{}, err
+				return daily.DailyEntry{}, busy(err)
 			}
 			copied = true
 		}
@@ -99,10 +105,13 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 		CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 	})
 	if err != nil {
+		return daily.DailyEntry{}, busy(err)
+	}
+	if err := checkCap(ctx, queries, userID, before, exempt); err != nil {
 		return daily.DailyEntry{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return daily.DailyEntry{}, err
+		return daily.DailyEntry{}, busy(err)
 	}
 	entry := journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt)
 	entry.OtherDevice = copied && other

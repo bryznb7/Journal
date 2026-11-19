@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAutosaver, watchReconnect } from "../lib/autosave";
+import { createAutosaver, saveFailureMessage, watchReconnect } from "../lib/autosave";
 import { adoptSessionDraft } from "../lib/drafts";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -18,15 +18,16 @@ function setup(save: (value: string) => Promise<void>, extra: { verify?: () => P
   let scheduled: (() => void) | undefined;
   const delays: number[] = [];
   const statuses: string[] = [];
+  const errors: unknown[] = [];
   const draftKey = "daybook:user_alice:journal:2026-09-07";
   const saver = createAutosaver({
     draftKey, save, storage: extra.storage ?? fallback, verify: extra.verify, base: extra.base,
-    onStatus: (value) => statuses.push(value),
+    onStatus: (value, error) => { statuses.push(value); errors.push(error); },
     setTimer: (callback, delay) => { scheduled = callback; delays.push(delay); return 1; },
     clearTimer: () => { scheduled = undefined; }
   });
   const fire = async () => { scheduled?.(); await tick(); await tick(); };
-  return { saver, values, statuses, draftKey, delays, fire, scheduled: () => scheduled };
+  return { saver, values, statuses, errors, draftKey, delays, fire, scheduled: () => scheduled };
 }
 
 test("input stores the newest value under the identity-scoped draft key", () => {
@@ -332,6 +333,89 @@ test("a full storage does not break typing, but an unreachable save is then a pl
   await fire();
   assert.deepEqual(saves, ["x"]);
   assert.equal(statuses.at(-1), "Save failed");
+});
+
+const storageFull = () => Object.assign(new Error("Your Dearo storage is full."), { status: 413, code: "storage_full" });
+const outdated = () => Object.assign(new Error("Dearo has been updated. Reload to continue."), { status: 426, code: "client_outdated" });
+
+test("AC-8 storage_full is a plain failure that keeps the draft", async () => {
+  const failure = storageFull();
+  const { saver, values, statuses, errors, draftKey, delays } = setup(async () => { throw failure; });
+  saver.input("keep me");
+  const scheduled = delays.length;
+  await saver.flush();
+  assert.equal(statuses.at(-1), "Save failed");
+  assert.equal(errors.at(-1), failure);
+  assert.equal(values.get(draftKey), "keep me");
+  assert.equal(delays.length, scheduled);
+});
+
+test("AC-8 saveFailureMessage", () => {
+  assert.equal(saveFailureMessage({ code: "storage_full", message: "m" }), "m");
+  assert.equal(saveFailureMessage({ code: "x", message: "m" }), "Save failed");
+  assert.equal(saveFailureMessage(new Error("m")), "Save failed");
+  assert.equal(saveFailureMessage(null), "Save failed");
+  assert.equal(saveFailureMessage(Object.assign(new Error(""), { code: "storage_full" })), "Save failed");
+});
+
+test("AC-17 client_outdated stops the saver", async () => {
+  let saves = 0;
+  const { saver, values, statuses, draftKey, fire } = setup(async () => { saves++; throw outdated(); });
+  saver.input("x");
+  await saver.flush();
+  assert.equal(statuses.at(-1), "Outdated");
+  assert.equal(statuses.includes("Save failed"), false);
+  assert.equal(saves, 1);
+  await saver.flush();
+  assert.equal(saves, 1);
+  const before = statuses.length;
+  saver.input("more");
+  assert.equal(values.get(draftKey), "more");
+  await fire();
+  assert.equal(saves, 1);
+  assert.equal(statuses.slice(before).includes("Saving"), false);
+});
+
+test("AC-36 an outdated saver has nothing pending", async () => {
+  const outdatedSaver = setup(async () => { throw outdated(); });
+  outdatedSaver.saver.input("x");
+  await outdatedSaver.saver.flush();
+  assert.equal(outdatedSaver.saver.hasPending(), false);
+  outdatedSaver.saver.input("more");
+  assert.equal(outdatedSaver.values.get(outdatedSaver.draftKey), "more");
+  assert.equal(outdatedSaver.saver.hasPending(), false);
+
+  const full = setup(async () => { throw storageFull(); });
+  full.saver.input("x");
+  await full.saver.flush();
+  assert.equal(full.saver.hasPending(), true);
+});
+
+test("AC-36 an outdated saver whose draft never reached storage still has something pending", async () => {
+  const storage = {
+    getItem: () => null,
+    setItem: () => { throw new DOMException("full", "QuotaExceededError"); },
+    removeItem: () => {}
+  };
+  const { saver, statuses } = setup(async () => { throw outdated(); }, { storage });
+  saver.input("x");
+  await saver.flush();
+  assert.equal(statuses.at(-1), "Outdated");
+  assert.equal(saver.hasPending(), true);
+});
+
+test("AC-39 busy is retried", async () => {
+  let saves = 0;
+  const { saver, statuses, fire, scheduled } = setup(async () => {
+    if (++saves === 1) throw Object.assign(new Error("Dearo is busy. Try again in a moment."), { status: 503, code: "busy" });
+  });
+  saver.input("x");
+  await saver.flush();
+  assert.ok(statuses.includes("Offline"));
+  assert.ok(scheduled());
+  await fire();
+  assert.equal(saves, 2);
+  assert.equal(statuses.at(-1), "Saved securely");
 });
 
 test("the base is written with the first draft and refreshed when a save leaves a newer draft", async () => {

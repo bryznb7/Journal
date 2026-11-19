@@ -6,6 +6,7 @@ import vm from "node:vm";
 
 const read = (name: string) => readFileSync(new URL(`../public/${name}`, import.meta.url));
 const ORIGIN = "http://127.0.0.1:4318";
+const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js"];
 
 type Init = { url: string; method?: string; mode?: string; destination?: string; headers?: Record<string, string> };
 
@@ -122,29 +123,54 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "other-cache"] });
   await worker.dispatch("install");
-  assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([["/offline.html", "/icon-192.png"]])); // vm arrays are cross-realm
+  assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([PRECACHE])); // vm arrays are cross-realm
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4"]);
   assert.equal(worker.log.order.at(-1), "claim");
-  for (const path of ["offline.html", "icon-192.png"]) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
+  for (const path of PRECACHE.map((entry) => entry.slice(1))) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("AC-4: cache name is daybook-static-v4", () => {
-  assert.match(read("sw.js").toString(), /const CACHE = "daybook-static-v4"/);
+test("AC-4: cache name is daybook-static-v5 and PRECACHE is exact", () => {
+  const source = read("sw.js").toString();
+  assert.match(source, /const CACHE = "daybook-static-v5"/);
+  assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/.exec(source)?.[1] ?? "null"), PRECACHE);
 });
 
-test("AC-5: offline page content", () => {
+test("AC-11 offline page has no inline script", () => {
   const html = read("offline.html").toString();
-  for (const text of ["Can't reach Dearo", 'role="alert"', "Try again", "daybook:theme", 'addEventListener("online"']) assert.ok(html.includes(text), text);
+  assert.equal(/<script>[\s\S]*?\S[\s\S]*?<\/script>/.test(html), false);
+  const theme = html.indexOf('<script src="/offline-theme.js"></script>');
+  assert.ok(theme > -1 && theme < html.indexOf("</head>"));
+  const script = html.indexOf('<script src="/offline.js"></script>');
+  assert.ok(script > html.indexOf("Try again"));
+  for (const text of ["Can't reach Dearo", 'role="alert"', "Try again"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("/api/"));
+  assert.ok(read("offline-theme.js").toString().includes("daybook:theme"));
+  const js = read("offline.js").toString();
+  assert.ok(js.includes('addEventListener("online"') && js.includes("const reload"));
 });
 
-test("AC-42: precache-hash matches offline.html and icon-192.png", () => {
-  const hash = createHash("sha256").update(read("offline.html")).update(read("icon-192.png")).digest("hex");
-  assert.equal(/^\/\/ precache-hash: (\w+)/.exec(read("sw.js").toString())?.[1], hash);
+test("AC-42: precache-hash covers every PRECACHE file", () => {
+  const hash = createHash("sha256");
+  for (const path of PRECACHE) hash.update(read(path.slice(1)));
+  assert.equal(/^\/\/ precache-hash: (\w+)/.exec(read("sw.js").toString())?.[1], hash.digest("hex"));
+});
+
+test("AC-11 precached text files are LF everywhere", () => {
+  const attributes = readFileSync(new URL("../../../.gitattributes", import.meta.url), "utf8").split(/\r?\n/);
+  for (const name of ["offline.html", "offline.js", "offline-theme.js"]) assert.ok(attributes.includes(`apps/web/public/${name} text eol=lf`), name);
+});
+
+test("AC-11 offline scripts are answered from the cache", async () => {
+  const js = new Response("js");
+  const theme = new Response("theme");
+  const worker = loadWorker({ cached: { "/offline.js": js, "/offline-theme.js": theme } });
+  assert.equal((await worker.dispatch("fetch", { url: "/offline.js", destination: "script" })).responded, js);
+  assert.equal((await worker.dispatch("fetch", { url: "/offline-theme.js", destination: "script" })).responded, theme);
+  assert.equal(worker.log.fetch.length, 0);
 });
 
 test("AC-19: push shows the fixed notification and ignores data", async () => {

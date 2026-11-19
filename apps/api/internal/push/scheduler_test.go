@@ -25,6 +25,8 @@ type fakeStore struct {
 	listErr   error
 	deleted   []deletion
 	released  []int64
+
+	releaseCtxErr error
 }
 
 func (f *fakeStore) ClaimDueReminders(context.Context, time.Time) ([]int64, error) {
@@ -37,7 +39,8 @@ func (f *fakeStore) ListPushEndpoints(context.Context, int64) ([]string, error) 
 }
 
 // ReleaseReminderClaim hands a claim back so a later tick in the window can retry that user.
-func (f *fakeStore) ReleaseReminderClaim(_ context.Context, userID int64, _ time.Time) error {
+func (f *fakeStore) ReleaseReminderClaim(ctx context.Context, userID int64, _ time.Time) error {
+	f.releaseCtxErr = ctx.Err()
 	f.released = append(f.released, userID)
 	return nil
 }
@@ -195,5 +198,79 @@ func TestRunCallsOncePerTick(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("Run did not return after cancel")
+	}
+}
+
+func TestRunOnceStatusHandling(t *testing.T) {
+	cases := []struct {
+		status       int
+		wantDeleted  bool
+		wantReleased bool
+	}{
+		{404, true, false},
+		{410, true, false},
+		{400, false, false},
+		{429, false, true},
+		{503, false, true},
+	}
+	for _, tc := range cases {
+		t.Run(strconv.Itoa(tc.status), func(t *testing.T) {
+			endpoint := "https://push.example/e"
+			store := &fakeStore{ids: []int64{7}, endpoints: []string{endpoint}}
+			sends := 0
+			scheduler := Scheduler{
+				Store: store,
+				Send: func(context.Context, string) (int, error) {
+					sends++
+					return tc.status, nil
+				},
+				Now:    time.Now,
+				Logger: slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+			}
+
+			scheduler.RunOnce(context.Background())
+
+			if sends != 1 {
+				t.Fatalf("Send called %d times, want 1", sends)
+			}
+			wantDeleted := []deletion(nil)
+			if tc.wantDeleted {
+				wantDeleted = []deletion{{7, endpoint}}
+			}
+			if len(store.deleted) != len(wantDeleted) || (tc.wantDeleted && store.deleted[0] != wantDeleted[0]) {
+				t.Fatalf("deleted = %v, want %v", store.deleted, wantDeleted)
+			}
+			wantReleased := []int64(nil)
+			if tc.wantReleased {
+				wantReleased = []int64{7}
+			}
+			if len(store.released) != len(wantReleased) || (tc.wantReleased && store.released[0] != 7) {
+				t.Fatalf("released = %v, want %v", store.released, wantReleased)
+			}
+		})
+	}
+}
+
+func TestReleaseSurvivesCancelledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store := &fakeStore{ids: []int64{7}, endpoints: []string{"https://push.example/e"}}
+	scheduler := Scheduler{
+		Store: store,
+		Send: func(context.Context, string) (int, error) {
+			cancel()
+			return 0, context.Canceled
+		},
+		Now:    time.Now,
+		Logger: slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+	}
+
+	scheduler.RunOnce(ctx)
+
+	if len(store.released) != 1 || store.released[0] != 7 {
+		t.Fatalf("released = %v, want [7]", store.released)
+	}
+	if store.releaseCtxErr != nil {
+		t.Fatalf("release ran with a cancelled context: %v", store.releaseCtxErr)
 	}
 }

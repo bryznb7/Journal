@@ -9,7 +9,7 @@ import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { checkAccount } from "../../lib/api";
-import { accountChanged } from "../../lib/autosave";
+import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
 import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, type ThoughtDraft } from "../../lib/thoughts";
@@ -37,10 +37,10 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     (path, init) => api<Thought>(path, init).then((thought) => { base.current = thought.updatedAt; return thought; }),
     id, (thoughtId) => { createdId.current = thoughtId; }, draftKey
   ), [api, draftKey, id]);
-  const saver = useAutosave(draftKey, save, (status) => {
+  const saver = useAutosave(draftKey, save, (status, error) => {
     setSaveStatus(status);
     // Only a failure pops the toast; saving and saved show inline in the footer.
-    setStatus(status === "Save failed" ? status : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
+    setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
     if (status === "Saved securely" && createdId.current !== null) {
       const thoughtId = createdId.current;
       createdId.current = null;
@@ -132,7 +132,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       <textarea id="thought-content" rows={16} disabled={!ready} value={ready ? value.content : ""} onChange={(event) => change({ ...value, content: event.target.value })} />
       {ready && parseTags(`${value.title ?? ""} ${value.content}`).length > 0 && <p className="tags-in"><span>Tags in this thought</span><TagList text={`${value.title ?? ""} ${value.content}`} /></p>}
       <div className="editor-footer">
-        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : ""}</span>
+        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : ""}</span>
         {saveStatus === "Save failed" && corruptDraft === null && <button type="button" disabled={!ready} onClick={() => { if (id === null) forgetThoughtCreate(draftKey); void saver?.flush(); }}>Retry save</button>}
         {id !== null && <button type="button" className="danger" disabled={!ready} onClick={() => setDeleting(true)}>Delete thought</button>}
       </div>

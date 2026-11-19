@@ -1,6 +1,6 @@
-// precache-hash: cdb8644d5b7b28807e6bb61915c6031cf532345ae2817b2b9a0c24a94ef7a284
-const CACHE = "daybook-static-v4"; // bump with precache-hash, and on any sw.js change
-const PRECACHE = ["/offline.html", "/icon-192.png"];
+// precache-hash: d19f0be3c48c8175f6c3250646851eaca5da7b2075d718fe0cbdc8dfb9d99cdf
+const CACHE = "daybook-static-v5"; // bump with precache-hash, and on any sw.js change
+const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
@@ -16,6 +16,10 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => [502, 503, 504].includes(response.status) ? offline() : response, offline));
+    return;
+  }
+  if (url.pathname === "/offline-theme.js" || url.pathname === "/offline.js") {
+    event.respondWith(caches.match(url.pathname).then((hit) => hit ?? fetch(request)));
     return;
   }
   if (url.pathname === "/icon-192.png" && request.destination === "image") {

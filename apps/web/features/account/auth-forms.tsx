@@ -137,6 +137,12 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   // A sign-up link is not spent on load: the token waits here until the owner types the sign-up password.
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
+  const resendEmail = useRef<HTMLInputElement>(null);
+  const expired = useRef(false);
+  // Swapping views unmounts the focused control; an expired link moves focus to the resend form (the page-load invalid link does not).
+  useEffect(() => {
+    if (expired.current && canResend && !token) { expired.current = false; resendEmail.current?.focus(); }
+  }, [canResend, token]);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -155,14 +161,14 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
     try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); location.assign("/dashboard"); }
     catch (failure) {
       const error = failure as ApiError;
-      if (error.code === "invalid_token") { setToken(""); setPassword(""); setMessage(error.message); setCanResend(true); }
+      if (error.code === "invalid_token") { expired.current = true; setToken(""); setPassword(""); setMessage(error.message); setCanResend(true); }
       else setProblem(error.message);
       setPending(false);
     }
   }
   async function resend(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
-    try { await accountRequest("/api/auth/resend-verification", { email, botCheckToken: bot.token }); setMessage("If that address is waiting for verification, a new link is on its way. It lasts 24 hours."); }
+    try { await accountRequest("/api/auth/resend-verification", { email, botCheckToken: bot.token }); setMessage("If that address is waiting for verification, a new link is on its way. It lasts 24 hours."); document.querySelector<HTMLElement>("main h1")?.focus(); }
     catch (failure) { setProblem((failure as Error).message); }
     finally { setPending(false); bot.spent(); }
   }
@@ -177,7 +183,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
     </form>}
     {canResend && <form onSubmit={resend}>
       <p>Enter your email to get a new link.</p>
-      <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+      <label>Email<input ref={resendEmail} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
       {problem && <p role="alert">{problem}</p>}
       {bot.widget}
       <button type="submit" className="primary" disabled={pending || !bot.ready}>Send a new link</button>

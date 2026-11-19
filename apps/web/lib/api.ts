@@ -1,3 +1,7 @@
+export const API_CONTRACT = 0; // bump with minWebContract in apps/api/internal/httpapi/handler.go
+
+const fail = (message: string, status: number, code: string) => Object.assign(new Error(message), { status, code });
+
 export type ApiClient = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export function createShellIdentity() {
@@ -25,22 +29,27 @@ export function createShellIdentity() {
 export function createApiClient(options: {
   getUserId(): string | null;
   onUnauthenticated(): void | Promise<void>;
+  onOutdated?(): void;
   fetch?: typeof globalThis.fetch;
 }): ApiClient {
   const request = options.fetch ?? globalThis.fetch;
 
   return async <T>(path: string, init?: RequestInit): Promise<T> => {
     const userId = options.getUserId();
-    if (!userId) throw new Error("You are signed out.");
+    if (!userId) throw fail("You are signed out.", 0, "signed_out");
 
-    const response = await request(path, init);
-    if (options.getUserId() !== userId) throw new Error("Your account changed. Reload to continue.");
+    const headers = new Headers(init?.headers);
+    headers.set("X-Daybook-Contract", String(API_CONTRACT));
+    const response = await request(path, { ...init, headers });
+    if (options.getUserId() !== userId) throw fail("Your account changed. Reload to continue.", 0, "account_changed");
 
     const body = response.status === 204 ? null : await response.json().catch(() => ({}));
-    if (options.getUserId() !== userId) throw new Error("Your account changed. Reload to continue.");
+    if (options.getUserId() !== userId) throw fail("Your account changed. Reload to continue.", 0, "account_changed");
     if (!response.ok) {
+      const code = body?.error?.code ?? "";
       if (response.status === 401) await options.onUnauthenticated();
-      throw Object.assign(new Error(body?.error?.message ?? "Request failed."), { status: response.status });
+      if (response.status === 426 && code === "client_outdated") options.onOutdated?.();
+      throw fail(body?.error?.message ?? "Request failed.", response.status, code);
     }
     return body as T;
   };

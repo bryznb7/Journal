@@ -193,3 +193,39 @@ func backupDocument(content string) BackupDocument {
 		ThoughtTypes: []BackupThoughtType{}, Thoughts: []BackupThought{}, WishlistItems: []BackupWishlistItem{},
 	}
 }
+
+func TestExportJournalIsJournalOnlyAndTenantScoped(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	a, b, empty := newTestUser(t, tx), newTestUser(t, tx), newTestUser(t, tx)
+	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
+	for _, row := range []struct {
+		user          int64
+		date, content string
+	}{{a, "2026-09-02", "Second"}, {a, "2026-09-01", "First"}, {b, "2026-09-01", "Bob"}} {
+		if _, err := store.SaveDailyEntry(ctx, row.user, row.date, row.content, nil, false, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.CreateThought(ctx, a, thoughts.Input{Content: "thought"}, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateWishlistItem(ctx, a, wishlist.Input{Title: "Item", Category: "Uncategorized", StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, now, "2026-09-02"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.ExportJournal(ctx, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := store.ExportBackup(ctx, a, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SchemaVersion != 4 || len(got.DailyEntries) != 2 || !reflect.DeepEqual(got.DailyEntries, full.DailyEntries) ||
+		got.DailyEntries[0].Date != "2026-09-01" || got.DailyEntries[1].Content != "Second" {
+		t.Fatalf("export = %#v", got)
+	}
+	none, err := store.ExportJournal(ctx, empty)
+	if err != nil || none.DailyEntries == nil || len(none.DailyEntries) != 0 {
+		t.Fatalf("empty export = %#v, %v", none, err)
+	}
+}

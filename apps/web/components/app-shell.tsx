@@ -18,10 +18,11 @@ import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api
 import { pendingDraftLinks, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
 import { createSettingsSaver } from "../lib/settings";
-import { localDateString } from "../lib/dates";
+import { localDateString, scheduleMidnight } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
 import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import { ConfirmDialog } from "./confirm-dialog";
+import { UpdateBanner } from "./update-banner";
 import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, logo, sectionIcon, type Section } from "./icons";
@@ -88,15 +89,8 @@ export function useLocalToday(initial: null): string | null;
 export function useLocalToday(initial: string | null = localDateString()): string | null {
   const [today, setToday] = useState(initial);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const update = () => {
-      setToday(localDateString());
-      const midnight = new Date();
-      midnight.setHours(24, 0, 0, 0);
-      timer = setTimeout(update, midnight.valueOf() - Date.now());
-    };
-    update();
-    return () => clearTimeout(timer);
+    setToday(localDateString());
+    return scheduleMidnight(() => new Date(), setTimeout, setToday);
   }, []);
   return today;
 }
@@ -115,6 +109,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const accountWrap = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
   const [invalidated, setInvalidated] = useState(false);
+  const [outdated, setOutdated] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -152,7 +147,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const api = useMemo(() => createApiClient({
     getUserId: identity.getUserId,
-    onUnauthenticated: redirectToSignIn
+    onUnauthenticated: redirectToSignIn,
+    onOutdated: () => setOutdated(true)
   }), [identity]);
 
   // Drafts are removed only after the server confirms the sign-out; a failure keeps the user here.
@@ -463,6 +459,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {icons.search}<span>Search your journal</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
             </button>
           </div>
+          {outdated && <UpdateBanner />}
           <main id="main-content" tabIndex={-1}>
             {drafts.length > 0 && <p role="status" className="note">Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
             {children}

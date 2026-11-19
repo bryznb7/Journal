@@ -16,6 +16,7 @@ const maxRestoreBodyBytes = 50 * 1024 * 1024
 
 type backupStore interface {
 	ExportBackup(context.Context, int64, time.Time) (postgres.BackupDocument, error)
+	ExportJournal(context.Context, int64) (postgres.JournalExport, error)
 	RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error)
 }
 
@@ -30,6 +31,26 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 	mux.HandleFunc("GET /api/backup", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {
+			return
+		}
+		release, ok := options.heavy.acquire(response, request, id)
+		if !ok {
+			return
+		}
+		defer release()
+		if request.URL.Query().Get("markdown") == "1" {
+			// Journal only, compact and unescaped so it stays about the stored size; no size guard because nothing restores it.
+			document, err := options.Store.ExportJournal(request.Context(), id)
+			if err != nil {
+				writeStorageError(response, request, options.Logger, err)
+				return
+			}
+			response.Header().Set("Content-Type", "application/json; charset=utf-8")
+			response.Header().Set("Cache-Control", "no-store")
+			response.WriteHeader(http.StatusOK)
+			encoder := json.NewEncoder(response)
+			encoder.SetEscapeHTML(false)
+			_ = encoder.Encode(document)
 			return
 		}
 		document, err := options.Store.ExportBackup(request.Context(), id, options.Now())

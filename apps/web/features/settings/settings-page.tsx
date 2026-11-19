@@ -5,7 +5,7 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { icons } from "../../components/icons";
 import { PageHead } from "../../components/page-head";
-import { backupPreview } from "../../lib/backup";
+import { backupPreview, loadMarkdownDocument } from "../../lib/backup";
 import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
@@ -33,6 +33,7 @@ export function SettingsPage() {
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [markdownDoc, setMarkdownDoc] = useState<BackupDocument | null>(null);
   const [markdownState, setMarkdownState] = useState<"idle" | "loading" | "error">("idle");
+  const [markdownError, setMarkdownError] = useState("");
   const [markdownYear, setMarkdownYear] = useState("");
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -86,11 +87,15 @@ export function SettingsPage() {
 
   const loadMarkdown = async () => {
     setMarkdownState("loading");
-    try {
-      setMarkdownDoc(await api<BackupDocument>("/api/backup"));
+    const result = await loadMarkdownDocument(api);
+    if ("doc" in result) {
+      setMarkdownDoc(result.doc);
       setMarkdownYear("");
       setMarkdownState("idle");
-    } catch { setMarkdownState("error"); }
+    } else {
+      setMarkdownError(result.error);
+      setMarkdownState("error");
+    }
   };
   const years = markdownDoc ? entryYears(markdownDoc) : [];
 
@@ -135,7 +140,7 @@ export function SettingsPage() {
       <p>Markdown files are readable plain text, like the JSON backup, and cannot be restored. Use Export backup to keep a restorable copy.</p>
       {!markdownDoc && markdownState !== "loading" && markdownState !== "error" && <button type="button" onClick={() => { void loadMarkdown(); }}>Load entries</button>}
       {markdownState === "loading" && <p role="status">Loading entries…</p>}
-      {markdownState === "error" && <div role="alert"><p>Unable to load entries.</p><button type="button" onClick={() => { void loadMarkdown(); }}>Retry</button></div>}
+      {markdownState === "error" && <div role="alert"><p>{markdownError}</p><button type="button" onClick={() => { void loadMarkdown(); }}>Retry</button></div>}
       {markdownDoc && years.length === 0 && <p>No journal entries to export yet.</p>}
       {markdownDoc && years.length > 0 && <div className="backup-controls">
         <label htmlFor="markdown-year">Year</label>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import Script from "next/script";
 import type { ReactNode } from "react";
@@ -28,11 +29,12 @@ export const viewport: Viewport = {
 };
 export const dynamic = "force-dynamic";
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" data-theme="system" suppressHydrationWarning>
       <body className={`${newsreader.variable} ${jakarta.variable}`}>
-        <Script src="/theme-bootstrap.js" strategy="beforeInteractive" />
+        <Script src="/theme-bootstrap.js" strategy="beforeInteractive" nonce={nonce} />
         {children}
         <ServiceWorker />
       </body>

@@ -4,11 +4,11 @@ import test from "node:test";
 
 test("CODEBASE.md documents each feature's key terms", () => {
   const doc = readFileSync(new URL("../../../docs/CODEBASE.md", import.meta.url), "utf8");
-  for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Dearo. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "goalStatus", "#f7f5f0", "daybook-static-v4", "--control-border", "features/dashboard/home-view.tsx", "layout D", "Review your week", "Week in review", "legacy `accentColor` field", "Dearo", "/help", "AGE_RULE", "DAYBOOK_LEGAL_STATUS", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_STATUS=final", "dearo-journal-", "Content-Security-Policy", "ops-alert.sh", "DAYBOOK_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}']) assert.ok(doc.includes(s), s);
+  for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Dearo. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "goalStatus", "#f7f5f0", "daybook-static-v5", "--control-border", "features/dashboard/home-view.tsx", "layout D", "Review your week", "Week in review", "legacy `accentColor` field", "Dearo", "/help", "AGE_RULE", "DAYBOOK_LEGAL_STATUS", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_STATUS=final", "dearo-journal-", "Content-Security-Policy", "ops-alert.sh", "DAYBOOK_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}', "proxy.ts", "?markdown=1", "storage_full", "40 MiB", "lock_timeout", "storage-bytes.sql", "X-Daybook-Contract", "client_outdated", "MinWebContract", "UpdateBanner", "offline-theme.js", "ports: !reset []"]) assert.ok(doc.includes(s), s);
   assert.ok(!doc.includes("last-write-wins"));
   assert.ok(!doc.includes("There is no service worker"));
   assert.ok(!doc.includes("local multi-user"));
-  for (const s of ["four section colours", "dashboard week strip", "DAYBOOK_DEV_API", "daybook-static-v3", "Can't reach Daybook"]) assert.ok(!doc.includes(s), s);
+  for (const s of ["four section colours", "dashboard week strip", "DAYBOOK_DEV_API", "daybook-static-v3", "daybook-static-v4", "is the only cross-tenant statement", "Can't reach Daybook"]) assert.ok(!doc.includes(s), s);
 });
 
 test("README holds the production runbook", () => {
@@ -47,9 +47,22 @@ test("README runbook covers release, rollback and patching", () => {
     const text = section(heading);
     for (const s of terms) assert.ok(text.includes(s), `${heading}: ${s}`);
   };
-  has("Deploy", ["two releases and 30 days", "dc build --pull", "ops-check.mjs", "--force-recreate proxy"]);
+  has("Deploy", ["two releases and 30 days", "dc build --pull", "ops-check.mjs", "--force-recreate proxy", "X-Daybook-Contract", "Reload", "--no-deps --force-recreate proxy", "roll back the release"]);
+  assert.ok(!section("Deploy").includes("roll back the Caddyfile"));
   has("Rollback", ["--no-build", "keep the new checkout"]);
-  has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml"]);
+  const storageCommand = "dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql";
+  has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml", storageCommand, "30 MiB"]);
+  // AC-33: the proxy is recreated before the web, or the pre-1e web sits behind 1e's default CSP.
+  const proxy = "dc up -d --no-deps --force-recreate proxy";
+  for (const bullet of ["- **No migration in the release:**", "- **Additive migrations in the release:**"]) {
+    const line = section("Rollback").split("\n").find((l) => l.startsWith(bullet)) ?? "";
+    assert.ok(line.includes(proxy), bullet);
+    assert.ok(line.indexOf(proxy) < line.indexOf("dc up -d --no-build"), bullet);
+  }
+  // AC-38: the script is not inside the db container, so it runs through stdin, never -f.
+  const script = readFileSync(new URL("../../../scripts/storage-bytes.sql", import.meta.url), "utf8");
+  assert.ok(script.includes("< scripts/storage-bytes.sql"));
+  for (const text of [readme, script]) assert.ok(!text.includes("-f scripts/storage-bytes.sql"));
   assert.ok(section("Breach plan").includes("72 hours"));
   for (const s of ["never touches the database", "### Release checklist", "### Monthly patching", "DAYBOOK_EMAIL_DAILY_LIMIT=0"]) assert.ok(!readme.includes(s), s);
 });

@@ -111,11 +111,35 @@ test("AC-16: a sent POST that fails is never auto-retryable", async () => {
 
   const rejected = mapStorage();
   const save400 = createThoughtSave(async () => { throw Object.assign(new Error("x"), { status: 400 }); }, null, () => {}, draftKey, rejected);
-  await assert.rejects(save400(draftValue), /Save failed/);
+  await assert.rejects(save400(draftValue), (error: unknown) => {
+    assert.equal((error as Error).message, "x");
+    assert.equal((error as { status?: number }).status, 400);
+    return true;
+  });
   assert.equal(rejected.map.has(createdKey), false);
 
   const put = createThoughtSave(async () => { throw new TypeError("fetch failed"); }, 5, () => {}, draftKey, mapStorage());
   await assert.rejects(put(draftValue), TypeError);
+});
+
+test("AC-17 a 426 POST rethrows client_outdated", async () => {
+  const storage = mapStorage();
+  const save = createThoughtSave(async () => { throw Object.assign(new Error("Reload"), { status: 426, code: "client_outdated" }); }, null, () => {}, draftKey, storage);
+  await assert.rejects(save(draftValue), (error: unknown) => (error as { code?: string }).code === "client_outdated");
+  assert.equal(storage.map.has(createdKey), false);
+});
+
+test("AC-39 a busy 503 POST is retryable", async () => {
+  const storage = mapStorage();
+  const busy = Object.assign(new Error("Dearo is busy. Try again in a moment."), { status: 503, code: "busy" });
+  const save = createThoughtSave(async () => { throw busy; }, null, () => {}, draftKey, storage);
+  await assert.rejects(save(draftValue), (error: unknown) => {
+    assert.equal(error, busy);
+    assert.equal((error as { status?: number }).status, 503);
+    assert.equal((error as { code?: string }).code, "busy");
+    return true;
+  });
+  assert.equal(storage.map.has(createdKey), false);
 });
 
 test("an uncertain POST marker blocks any further POST until the marker is cleared", async () => {
