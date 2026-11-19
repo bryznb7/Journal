@@ -110,15 +110,23 @@ test("the service worker script is served as JavaScript", async ({ request }) =>
   expect(response.headers()["content-type"]).toContain("javascript");
 });
 
-test("an offline navigation shows the offline page and Try again comes back", async ({ browser, baseURL }) => {
+test("an offline navigation shows the offline page in the stored theme and Try again comes back", async ({ browser, baseURL }) => {
   const { context, page } = await open(browser, baseURL, DESKTOP);
   try {
+    await page.addInitScript(() => {
+      (window as any).__csp = [];
+      document.addEventListener("securitypolicyviolation", (e) => (window as any).__csp.push(e.violatedDirective));
+    });
     await page.goto("/sign-in");
+    await page.evaluate(() => localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" })));
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await context.setOffline(true);
     await page.goto("/sign-in");
     await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
-    // offline.html also reloads on `online`; drop that listener so the click is what brings the page back.
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
+    expect(await page.evaluate(() => (window as any).__csp.length), "offline page CSP violations").toBe(0);
+    // The reload global proves offline.js ran. offline.html also reloads on `online`; drop that listener so the click is what brings the page back.
+    expect(await page.evaluate("typeof reload")).toBe("function");
     await page.evaluate("window.removeEventListener('online', reload)");
     await context.setOffline(false);
     await page.getByRole("button", { name: "Try again" }).click();
@@ -128,7 +136,7 @@ test("an offline navigation shows the offline page and Try again comes back", as
   }
 });
 
-test("the worker caches only the offline page and its icon", async ({ browser, baseURL }) => {
+test("the worker caches only the offline page, its icon and its two scripts", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
@@ -146,7 +154,7 @@ test("the worker caches only the offline page and its icon", async ({ browser, b
       }
       return paths.sort();
     });
-    expect(cached).toEqual(["/icon-192.png", "/offline.html"]);
+    expect(cached).toEqual(["/icon-192.png", "/offline-theme.js", "/offline.html", "/offline.js"]);
   } finally {
     await context.close();
   }
@@ -513,7 +521,13 @@ test("help answers the four questions", async ({ browser, baseURL }) => {
   }
 });
 
-test("every page sends the CSP and reports no violation", async ({ browser, baseURL }, testInfo) => {
+const NONCE_CSP = /script-src 'self' 'nonce-[A-Za-z0-9+/=]+' https:\/\/challenges\.cloudflare\.com(;|$)/;
+type Header = { name: string; value: string };
+const cspHeaders = async (res: { headersArray(): Header[] | Promise<Header[]> } | null) =>
+  ((await res?.headersArray()) ?? []).filter((h) => h.name.toLowerCase() === "content-security-policy").map((h) => h.value);
+const nonceOf = (csp: string) => /'nonce-([A-Za-z0-9+/=]+)'/.exec(csp)?.[1];
+
+test("every page sends one nonce CSP and reports no violation", async ({ browser, baseURL, request }, testInfo) => {
   const viewport = testInfo.project.use.viewport;
   const watch = () => {
     (window as any).__csp = [];
@@ -527,9 +541,10 @@ test("every page sends the CSP and reports no violation", async ({ browser, base
     const page = await signedOut.newPage();
     for (const path of ["/", "/sign-in", "/sign-up", "/forgot-password", "/verify-email", "/reset-password", "/privacy", "/terms", "/help", "/no-such-page"]) {
       const res = await page.goto(path);
-      const csp = res?.headers()["content-security-policy"] ?? "";
-      expect(csp, path).toContain("script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com");
-      expect(csp, path).toContain("frame-src https://challenges.cloudflare.com");
+      const csp = await cspHeaders(res);
+      expect(csp, `${path} CSP entries`).toHaveLength(1);
+      expect(csp[0], path).toMatch(NONCE_CSP);
+      expect(csp[0], path).toContain("frame-src https://challenges.cloudflare.com");
       await settle(page, path);
       expect(await violations(page), `${path} CSP violations`).toBe(0);
     }
@@ -542,11 +557,71 @@ test("every page sends the CSP and reports no violation", async ({ browser, base
     await signedIn.addInitScript(watch);
     const page = await signedIn.newPage();
     for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`]) {
-      await page.goto(path);
+      const res = await page.goto(path);
+      const csp = await cspHeaders(res);
+      expect(csp, `${path} CSP entries`).toHaveLength(1);
+      expect(csp[0], path).toMatch(NONCE_CSP);
       await page.waitForLoadState("networkidle");
       expect(await violations(page), `${path} CSP violations`).toBe(0);
     }
   } finally {
     await signedIn.close();
+  }
+
+  // The API and the offline page skip the proxy, so they carry Caddy's default policy: one entry, no nonce.
+  for (const path of ["/api/health", "/offline.html"]) {
+    const res = await request.get(path, { maxRedirects: 0 });
+    const csp = await cspHeaders(res);
+    expect(csp, `${path} CSP entries`).toHaveLength(1);
+    expect(csp[0], path).toContain("script-src 'self' https://challenges.cloudflare.com");
+    expect(csp[0], path).not.toContain("nonce-");
+  }
+});
+
+test("dotted unknown paths render the nonced 404 page in the stored theme", async ({ browser, baseURL }, testInfo) => {
+  const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
+  try {
+    await context.addInitScript(() => {
+      (window as any).__csp = [];
+      document.addEventListener("securitypolicyviolation", (e) => (window as any).__csp.push(e.violatedDirective));
+      localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" }));
+      document.addEventListener("DOMContentLoaded", () => { (window as any).__theme = document.documentElement.dataset.theme; });
+    });
+    const page = await context.newPage();
+    for (const path of ["/index.html", "/foo.txt"]) {
+      const res = await page.goto(path);
+      expect(res?.status(), path).toBe(404);
+      await expect(page.getByRole("heading", { name: "Page not found." })).toBeVisible();
+      const csp = await cspHeaders(res);
+      expect(csp, `${path} CSP entries`).toHaveLength(1);
+      expect(csp[0], path).toMatch(NONCE_CSP);
+      await page.waitForLoadState("networkidle");
+      expect(await page.evaluate(() => (window as any).__csp.length), `${path} CSP violations`).toBe(0);
+      expect(await page.evaluate(() => (window as any).__theme), `${path} theme at DOMContentLoaded`).toBe("dark");
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test("each /sign-in load has its own nonce and a stored dark theme applies before paint", async ({ browser, baseURL }, testInfo) => {
+  const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" }));
+      document.addEventListener("DOMContentLoaded", () => { (window as any).__theme = document.documentElement.dataset.theme; });
+    });
+    const page = await context.newPage();
+    const nonces: (string | undefined)[] = [];
+    for (let load = 0; load < 2; load++) {
+      const res = await page.goto("/sign-in");
+      nonces.push(nonceOf((await cspHeaders(res))[0] ?? ""));
+      expect(await page.evaluate(() => (window as any).__theme)).toBe("dark");
+    }
+    expect(nonces[0]).toBeTruthy();
+    expect(nonces[1]).toBeTruthy();
+    expect(nonces[0]).not.toBe(nonces[1]);
+  } finally {
+    await context.close();
   }
 });

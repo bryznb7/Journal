@@ -12,7 +12,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Resend does not reissue email-change links. Change the email again instead.</p>
       <p>The reply is the same whether or not an account exists.</p>
       <p>The verify page asks for the sign-up password.</p>
-      <p>Never-verified accounts are deleted after 7 days.</p>
+      <p>Never-verified accounts are deleted once they are 7 days old and no verification link we sent them is still valid.</p>
     </section>
     <section aria-labelledby="password">
       <h2 id="password">Forgot your password?</h2>
@@ -26,6 +26,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Settings &gt; Backup and restore &gt; Export backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
       <p>Restoring replaces everything currently in your journal and clears version history.</p>
       <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
+      <p>Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.</p>
     </section>
     <section aria-labelledby="delete">
       <h2 id="delete">How do I delete my account?</h2>

@@ -49,9 +49,14 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
     try {
       result = await request("/api/thoughts", { ...init, method: "POST" });
     } catch (error) {
-      // A sent POST may have created the thought, so it is never retried automatically; a 4xx created nothing.
-      const status = (error as { status?: unknown } | null)?.status;
-      if (typeof status === "number" && status >= 400 && status <= 499) store?.removeItem(createdKey);
+      // A 4xx or a busy 503 created nothing (the capped transaction rolled back), so the marker goes and autosave may retry the busy one;
+      // any other failure may have created the thought, so it is never retried automatically.
+      const failure = error as { status?: unknown; code?: unknown } | null;
+      const status = failure?.status;
+      if ((typeof status === "number" && status >= 400 && status <= 499) || (status === 503 && failure?.code === "busy")) {
+        store?.removeItem(createdKey);
+        throw error;
+      }
       throw new Error("Save failed.");
     }
     if (typeof result?.id !== "number" || !Number.isSafeInteger(result.id) || result.id <= 0) throw new Error("Invalid thought ID.");

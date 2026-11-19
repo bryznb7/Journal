@@ -37,7 +37,11 @@ func (s *Store) CreateWishlistItem(ctx context.Context, userID int64, input wish
 	if err != nil {
 		return wishlist.WishlistItem{}, err
 	}
-	id, err := gen.New(s.db).CreateWishlistItem(ctx, params)
+	var id int64
+	err = s.withCap(ctx, userID, func(queries *gen.Queries) (err error) {
+		id, err = queries.CreateWishlistItem(ctx, params)
+		return err
+	})
 	if err != nil {
 		return wishlist.WishlistItem{}, err
 	}
@@ -67,10 +71,13 @@ func (s *Store) UpdateWishlistItem(ctx context.Context, userID, id int64, input 
 	if err != nil {
 		return wishlist.WishlistItem{}, err
 	}
-	_, err = gen.New(s.db).UpdateWishlistItem(ctx, gen.UpdateWishlistItemParams{
-		UserID: userID, ID: id, Title: input.Title, Notes: input.Notes, Category: input.Category, Progress: input.Progress,
-		StartsOn: startsOn, EndsOn: endsOn, CompletedAt: completedAt, DroppedAt: droppedAt,
-		UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+	err = s.withCap(ctx, userID, func(queries *gen.Queries) error {
+		_, err := queries.UpdateWishlistItem(ctx, gen.UpdateWishlistItemParams{
+			UserID: userID, ID: id, Title: input.Title, Notes: input.Notes, Category: input.Category, Progress: input.Progress,
+			StartsOn: startsOn, EndsOn: endsOn, CompletedAt: completedAt, DroppedAt: droppedAt,
+			UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+		})
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return wishlist.WishlistItem{}, wishlist.ErrMissing

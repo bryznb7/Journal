@@ -425,3 +425,66 @@ func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 		})
 	}
 }
+
+// AC-20: U+0085 alone is blank in every query the merge changed.
+func TestNELIsBlankInEveryQuery(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user := newTestUser(t, tx)
+	const nel = "\u0085"
+	created := time.Date(2025, 11, 18, 9, 0, 0, 0, time.UTC)
+	if _, err := tx.Exec(ctx, "INSERT INTO daily_entries (user_id, date, content, created_at, updated_at) VALUES ($1, '2025-11-18', $2, $3, $3)", user, nel, created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO thoughts (user_id, content, created_at, updated_at) VALUES ($1, $2, $3, $3)", user, nel, created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "INSERT INTO push_subscriptions (endpoint, user_id) VALUES ($1, $2)", endpoint(t, 1), user); err != nil {
+		t.Fatal(err)
+	}
+	save(t, store, user, "20:00", "Asia/Taipei", endpoint(t, 1), nil)
+	q := gen.New(tx)
+	date := func(v string) pgtype.Date {
+		d, err := daily.Date(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return pgtype.Date{Time: d, Valid: true}
+	}
+	later := pgtype.Timestamptz{Time: created.AddDate(1, 0, 0), Valid: true}
+	check := func(name string, n int, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if n != 0 {
+			t.Errorf("%s returned %d rows for a U+0085-only row", name, n)
+		}
+	}
+	has, err := store.HasJournalEntries(ctx, user)
+	if err != nil || has {
+		t.Errorf("HasJournalEntries = %v, %v", has, err)
+	}
+	month, err := store.ListJournalMonth(ctx, user, "2025-11")
+	check("ListJournalMonth", len(month), err)
+	streak, err := q.ListStreakEntries(ctx, gen.ListStreakEntriesParams{UserID: user, Date: date("2025-12-01")})
+	check("ListStreakEntries", len(streak), err)
+	dash, err := q.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: date("2025-01-01"), Date_2: date("2026-01-01")})
+	check("ListDashboardEntries", len(dash), err)
+	firstE, err := q.ListFirstMemoryEntries(ctx, gen.ListFirstMemoryEntriesParams{UserID: user, RowLimit: 10})
+	check("ListFirstMemoryEntries", len(firstE), err)
+	nextE, err := q.ListNextMemoryEntries(ctx, gen.ListNextMemoryEntriesParams{UserID: user, BeforeDate: date("2026-01-01"), RowLimit: 10})
+	check("ListNextMemoryEntries", len(nextE), err)
+	firstT, err := q.ListFirstMemoryThoughts(ctx, gen.ListFirstMemoryThoughtsParams{UserID: user, RowLimit: 10})
+	check("ListFirstMemoryThoughts", len(firstT), err)
+	nextT, err := q.ListNextMemoryThoughts(ctx, gen.ListNextMemoryThoughtsParams{UserID: user, BeforeCreatedAt: later, BeforeID: 1 << 40, RowLimit: 10})
+	check("ListNextMemoryThoughts", len(nextT), err)
+	otdE, err := q.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{UserID: user, BeforeDate: date("2026-11-18"), Days: []string{"11-18"}})
+	check("ListOnThisDayEntries", len(otdE), err)
+	otdT, err := q.ListOnThisDayThoughts(ctx, gen.ListOnThisDayThoughtsParams{
+		UserID: user, Before: pgtype.Timestamptz{Time: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Valid: true}, TimeZone: "UTC", Days: []string{"11-18"},
+	})
+	check("ListOnThisDayThoughts", len(otdT), err)
+	if ids := claim(t, store, time.Date(2025, 11, 18, 12, 5, 0, 0, time.UTC)); !claimed(ids, user) {
+		t.Error("ClaimDueReminders skipped a user whose only entry is U+0085")
+	}
+}

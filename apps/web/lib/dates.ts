@@ -2,6 +2,27 @@ export function localDateString(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+// Fires onTick with the new local day at each local midnight; setHours(24) stays correct on DST days.
+export function scheduleMidnight(
+  now: () => Date,
+  setTimer: (callback: () => void, delay: number) => unknown,
+  onTick: (day: string) => void,
+  clearTimer = (timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+): () => void {
+  let timer: unknown;
+  const arm = () => {
+    const current = now();
+    const midnight = new Date(current);
+    midnight.setHours(24, 0, 0, 0);
+    timer = setTimer(() => {
+      onTick(localDateString(now()));
+      arm();
+    }, midnight.getTime() - current.getTime());
+  };
+  arm();
+  return () => clearTimer(timer);
+}
+
 // Local midnight to next local midnight; never add 24 hours, DST days are 23 or 25 hours.
 export function localDayRange(date: string): { from: string; to: string } {
   const [y, m, d] = date.split("-").map(Number);

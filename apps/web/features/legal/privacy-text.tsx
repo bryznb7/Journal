@@ -34,7 +34,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <p>Backups are copied encrypted (restic) off the server to {shown.backupProvider}. A local copy stays on the server for up to 7 days. Off-server backups are kept as 14 daily and 8 weekly snapshots, so deleted data can remain in backups for about 8 weeks.</p>
     <h2>How long we keep it</h2>
     <p>Your account is kept until you delete it.</p>
-    <p>Accounts that are never verified are deleted after 7 days.</p>
+    <p>Accounts that are never verified are deleted once they are 7 days old and no verification link we sent them is still valid.</p>
     <p>Version history is kept in the database, deleted with your account, and not included in the JSON export.</p>
     <h2>Cookies and local storage</h2>
     <p>An HttpOnly session cookie keeps you signed in. Page scripts cannot read it.</p>

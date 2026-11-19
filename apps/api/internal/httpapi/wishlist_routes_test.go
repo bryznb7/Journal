@@ -104,7 +104,7 @@ func (*fakeSettingsStore) ListWishlistItems(context.Context, int64, string) ([]w
 }
 
 func TestWishlistRoutesPreserveTheLegacyContract(t *testing.T) {
-	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
+	now := time.Date(2026, 9, 5, 10, 11, 12, 345000000, time.UTC)
 	store := &fakeWishlistStore{items: map[int64]wishlist.WishlistItem{}}
 	handler := wishlistTestHandler(store, now)
 	created := serve(handler, http.MethodPost, "/api/wishlist", `{"title":" Today task ","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test")

@@ -8,12 +8,15 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"daybook/api/internal/auth"
 	"daybook/api/internal/postgres"
+	"daybook/api/internal/thoughts"
+	"daybook/api/internal/wishlist"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -288,5 +291,139 @@ func assertHeaders(t *testing.T, response *httptest.ResponseRecorder, contentTyp
 		if got := response.Header().Get(name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestQuotaAndBusyErrors(t *testing.T) {
+	routes := []struct{ method, path, body string }{
+		{http.MethodPut, "/api/journal/2026-09-20", `{"content":"x"}`},
+		{http.MethodPost, "/api/thought-types", `{"name":"Work"}`},
+		{http.MethodPut, "/api/thought-types/1", `{"name":"Career"}`},
+		{http.MethodPost, "/api/thoughts", `{"typeId":1,"title":"T","content":"c"}`},
+		{http.MethodPut, "/api/thoughts/1", `{"typeId":1,"title":"T","content":"c"}`},
+		{http.MethodPost, "/api/wishlist", `{"title":"W","startsOn":"2026-09-02","endsOn":"2026-09-04"}`},
+		{http.MethodPut, "/api/wishlist/1", `{"title":"W","startsOn":"2026-09-02","endsOn":"2026-09-04"}`},
+	}
+	cases := []struct {
+		err    error
+		status int
+		body   string
+	}{
+		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"Your Dearo storage is full (40 MiB). Delete or shorten something, or delete a day's version history, to keep saving."}}` + "\n"},
+		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"},
+	}
+	for _, route := range routes {
+		for _, c := range cases {
+			t.Run(route.method+" "+route.path+" "+strconv.Itoa(c.status), func(t *testing.T) {
+				var logs bytes.Buffer
+				store := &fakeWishlistStore{
+					items:            map[int64]wishlist.WishlistItem{1: {ID: 1, Title: "W"}},
+					fakeThoughtStore: fakeThoughtStore{items: map[int64]thoughts.Thought{1: {ID: 1}}, types: []thoughts.ThoughtType{{ID: 1, Name: "Work"}}},
+				}
+				store.err, store.fakeThoughtStore.err, store.fakeThoughtStore.fakeJournalStore.err = c.err, c.err, c.err
+				handler := New(Options{
+					Store: store, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
+					Now: func() time.Time { return time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC) }, Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+				})
+				response := serve(handler, route.method, route.path, route.body, "https://daybook.test")
+				if response.Code != c.status || response.Body.String() != c.body {
+					t.Fatalf("response = %d %q", response.Code, response.Body.String())
+				}
+				if logs.Len() != 0 {
+					t.Fatalf("log = %q", logs.String())
+				}
+			})
+		}
+	}
+}
+
+const outdatedBody = "{\"error\":{\"code\":\"client_outdated\",\"message\":\"Dearo has been updated. Reload to continue.\"}}\n"
+
+func contractRequest(handler http.Handler, method, path, body, origin, contract string, set bool) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if origin != "" {
+		request.Header.Set("Origin", origin)
+	}
+	if set {
+		request.Header.Set("X-Daybook-Contract", contract)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response
+}
+
+func TestRequireContract(t *testing.T) {
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	h := requireContract(1, ok)
+	for _, c := range []struct {
+		value string
+		set   bool
+	}{{"", false}, {"0", true}, {"abc", true}, {"1.5", true}} {
+		response := contractRequest(h, http.MethodPut, "/api/settings", "", "", c.value, c.set)
+		if response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
+			t.Fatalf("contract %q = %d %q", c.value, response.Code, response.Body.String())
+		}
+	}
+	if response := contractRequest(h, http.MethodPut, "/api/settings", "", "", "1", true); response.Code != http.StatusOK {
+		t.Fatalf("contract 1 = %d", response.Code)
+	}
+	if response := contractRequest(h, http.MethodGet, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
+		t.Fatalf("headerless GET = %d", response.Code)
+	}
+	if response := contractRequest(requireContract(minWebContract, ok), http.MethodPut, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
+		t.Fatalf("minWebContract headerless PUT = %d", response.Code)
+	}
+
+	newHandler := func(authenticate func(http.Handler) http.Handler) http.Handler {
+		return New(Options{
+			Store: &fakeSettingsStore{}, Authenticate: authenticate, MinWebContract: 1,
+			Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		})
+	}
+	body := `{"appearanceMode":"system","accentColor":"green"}`
+	if response := contractRequest(newHandler(testAuth), http.MethodPut, "/api/settings", body, "https://evil.test", "", false); response.Code != http.StatusForbidden || !strings.Contains(response.Body.String(), "FORBIDDEN_ORIGIN") {
+		t.Fatalf("bad origin = %d %q", response.Code, response.Body.String())
+	}
+	unauthorized := func(http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeError(w, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
+		})
+	}
+	if response := contractRequest(newHandler(unauthorized), http.MethodPut, "/api/settings", body, "https://daybook.test", "", false); response.Code != http.StatusUnauthorized {
+		t.Fatalf("signed out = %d %q", response.Code, response.Body.String())
+	}
+}
+
+func TestContractScope(t *testing.T) {
+	store := &fakeBackupStore{}
+	noContent := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
+	handler := New(Options{
+		Store: store, Authenticate: testAuth, MinWebContract: 1,
+		RegisterAuth: func(mux *http.ServeMux) {
+			mux.HandleFunc("POST /api/auth/sign-in", noContent)
+			mux.HandleFunc("PUT /api/account/name", noContent)
+		},
+		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	good := "https://daybook.test"
+	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", `{"content":"x"}`, good, "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
+		t.Fatalf("journal PUT = %d %q", response.Code, response.Body.String())
+	}
+	if response := contractRequest(handler, http.MethodPost, "/api/restore", minimalBackupJSON, good, "", false); response.Code != http.StatusUpgradeRequired || store.calls != 0 {
+		t.Fatalf("restore = %d calls=%d", response.Code, store.calls)
+	}
+	for _, route := range []struct{ method, path string }{{http.MethodPost, "/api/auth/sign-in"}, {http.MethodPut, "/api/account/name"}} {
+		if response := contractRequest(handler, route.method, route.path, `{}`, good, "", false); response.Code != http.StatusNoContent {
+			t.Fatalf("%s %s = %d", route.method, route.path, response.Code)
+		}
+	}
+	if response := contractRequest(handler, http.MethodGet, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
+		t.Fatalf("GET settings = %d %q", response.Code, response.Body.String())
+	}
+	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", `{"content":"x"}`, "https://evil.test", "", false); response.Code != http.StatusForbidden {
+		t.Fatalf("journal bad origin = %d", response.Code)
 	}
 }

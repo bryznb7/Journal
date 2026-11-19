@@ -13,14 +13,20 @@ const fixtures = join(import.meta.dirname, 'fixtures', 'ops-check');
 const ca = readFileSync(join(fixtures, 'cert.pem'));
 
 const CSP = "default-src 'self'";
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'nonce-abc' https://challenges.cloudflare.com";
 
 // A local HTTPS server with a self-signed localhost cert; `health` sets the answer, with a CSP header unless `csp: null`.
+// `/` answers with `page` as its CSP (a nonce policy by default, none when `page: null`).
 async function serve(health) {
   const server = createServer({ key: readFileSync(join(fixtures, 'key.pem')), cert: ca }, (req, res) => {
     if (typeof health === 'function') return health(req, res);
     if (req.method === 'GET' && req.url === '/api/health') {
       res.writeHead(health.status, { 'content-type': 'application/json', ...(health.csp === null ? {} : { 'content-security-policy': CSP }) });
       res.end(health.body);
+    } else if (req.method === 'GET' && req.url === '/') {
+      const page = health.page === undefined ? PAGE_CSP : health.page;
+      res.writeHead(200, { 'content-type': 'text/html', ...(page === null ? {} : { 'content-security-policy': page }) });
+      res.end('<!doctype html>');
     } else {
       res.writeHead(404);
       res.end();
@@ -217,4 +223,24 @@ test('usage-counts.sql prints only aggregates', () => {
   for (const want of ['BEGIN READ ONLY', "SET LOCAL TIME ZONE 'Asia/Taipei'", ":'day'", '\\if :{?day}', "'usage|'"]) assert.ok(sql.includes(want), want);
   assert.deepEqual(sql.match(/'\w+\|/g), ["'usage|"]);
   assert.equal(spawnSync('git', ['diff', '--quiet', 'main', '--', 'scripts/db-counts.sql'], { cwd: root }).status, 0);
+});
+
+// Stage 1e (AC-14): one headers-only GET / checks the landing page's nonce CSP.
+test('the landing page CSP must carry a nonce and no unsafe-inline', async () => {
+  const cases = [
+    [undefined, 'ok'],
+    ["default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com", 'unsafe-inline'],
+    ["default-src 'self'; script-src 'self' https://challenges.cloudflare.com", 'no-nonce'],
+    [null, 'missing'],
+  ];
+  for (const [page, want] of cases) {
+    const s = await serve({ status: 200, body: '{"ok":true}', page });
+    try {
+      const r = await checkUrl(s.url, { ca });
+      assert.equal(r.pageCsp, want, String(page));
+      if (want === 'ok') assert.deepEqual(r.problems, []);
+      else assert.equal(r.problems.length, 1, String(page));
+      if (want === 'unsafe-inline' || want === 'no-nonce') assert.match(r.problems[0], /script-src/);
+    } finally { await s.close(); }
+  }
 });

@@ -97,14 +97,8 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 	}
 	document := BackupDocument{
 		SchemaVersion: 4, ExportedAt: now.UTC().Format("2006-01-02T15:04:05.000Z"), Settings: settings,
-		DailyEntries: make([]BackupDailyEntry, len(dailyRows)), ThoughtTypes: make([]BackupThoughtType, len(typeRows)),
+		DailyEntries: backupDailyEntries(dailyRows), ThoughtTypes: make([]BackupThoughtType, len(typeRows)),
 		Thoughts: make([]BackupThought, len(thoughtRows)), WishlistItems: make([]BackupWishlistItem, len(wishlistRows)),
-	}
-	for index, row := range dailyRows {
-		document.DailyEntries[index] = BackupDailyEntry{
-			Date: row.Date.Time.Format(time.DateOnly), Content: row.Content,
-			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		}
 	}
 	for index, row := range typeRows {
 		document.ThoughtTypes[index] = BackupThoughtType{ID: row.ID, Name: row.Name}
@@ -124,6 +118,31 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 		}
 	}
 	return document, nil
+}
+
+type JournalExport struct {
+	SchemaVersion int                `json:"schemaVersion"`
+	DailyEntries  []BackupDailyEntry `json:"dailyEntries"`
+}
+
+// ExportJournal reads only the journal rows, for the Markdown export.
+func (s *Store) ExportJournal(ctx context.Context, userID int64) (JournalExport, error) {
+	rows, err := gen.New(s.db).BackupDailyEntries(ctx, userID)
+	if err != nil {
+		return JournalExport{}, err
+	}
+	return JournalExport{SchemaVersion: 4, DailyEntries: backupDailyEntries(rows)}, nil
+}
+
+func backupDailyEntries(rows []gen.BackupDailyEntriesRow) []BackupDailyEntry {
+	entries := make([]BackupDailyEntry, len(rows))
+	for index, row := range rows {
+		entries[index] = BackupDailyEntry{
+			Date: row.Date.Time.Format(time.DateOnly), Content: row.Content,
+			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
+		}
+	}
+	return entries
 }
 
 func (s *Store) RestoreBackup(ctx context.Context, userID int64, document BackupDocument) (BackupCounts, error) {

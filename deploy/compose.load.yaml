@@ -1,4 +1,4 @@
-# Load-test overlay: runs the already-built images, never builds or publishes ports.
+# Load-test overlay: runs the already-built images, never builds or publishes ports (needs Compose 2.24 or later for !reset).
 # Only ever use the throwaway project name daybook-1d-load, never the live project. The three commands (down needs the env file too, or the required DAYBOOK_VERSION fails):
 #   docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build
 #   docker run --rm --network daybook-1d-load_default -v "$PWD/scripts:/s:ro" node:24-alpine node /s/load-test.mjs --api http://api:8080 --web http://web:3000 --mailpit http://mailpit:8025 --origin http://127.0.0.1:4318
@@ -10,3 +10,7 @@ services:
   web:
     image: "daybook-web:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in ~/daybook-load.env}"
     pull_policy: never
+  proxy:
+    ports: !reset []
+  mailpit:
+    ports: !reset []

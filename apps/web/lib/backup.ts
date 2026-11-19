@@ -1,4 +1,5 @@
-import type { RestoreCounts } from "./types";
+import type { ApiClient } from "./api";
+import type { BackupDocument, RestoreCounts } from "./types";
 
 export function backupPreview(value: unknown): RestoreCounts {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Backup file must include all four data arrays.");
@@ -12,4 +13,12 @@ export function backupPreview(value: unknown): RestoreCounts {
     thoughts: (backup.thoughts as unknown[]).length,
     wishlistItems: (backup.wishlistItems as unknown[]).length
   };
+}
+
+export async function loadMarkdownDocument(api: ApiClient): Promise<{ doc: BackupDocument } | { error: string }> {
+  try {
+    return { doc: await api<BackupDocument>("/api/backup?markdown=1") };
+  } catch (cause) {
+    return { error: (cause as Error | null)?.message || "Unable to load entries." };
+  }
 }

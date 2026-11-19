@@ -11,6 +11,7 @@
 // every registered user verified and p95 within --p95-ms; 1 means a failed check; 2 means bad arguments.
 import { randomBytes } from 'node:crypto';
 
+const CONTRACT = '0'; // keep equal to API_CONTRACT in apps/web/lib/api.ts
 const USAGE = 'usage: node scripts/load-test.mjs --api <http url> --mailpit <url> --origin <url> [--web <url>] [--rate 50] [--minutes 10] [--p95-ms 1500]';
 const usage = () => { console.error(USAGE); process.exit(2); };
 
@@ -51,7 +52,7 @@ async function timed(url, init, expected) {
   let status = 'error';
   let headers;
   try {
-    const res = await fetch(url, init);
+    const res = await fetch(url, { ...init, headers: { ...init?.headers, 'x-daybook-contract': CONTRACT } });
     await res.arrayBuffer();
     status = res.status;
     headers = res.headers;

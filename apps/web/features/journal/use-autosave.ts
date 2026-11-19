@@ -6,7 +6,7 @@ import { adoptSessionDraft } from "../../lib/drafts";
 
 type Extra = { base(): string; verify(): Promise<void> };
 
-export function useAutosave(draftKey: string, save: (value: string) => Promise<void>, onStatus: (status: AutosaveStatus) => void, extra: Extra) {
+export function useAutosave(draftKey: string, save: (value: string) => Promise<void>, onStatus: (status: AutosaveStatus, error?: unknown) => void, extra: Extra) {
   const callbacks = useRef({ key: draftKey, save, onStatus, extra });
   const [active, setActive] = useState<{ key: string; saver: ReturnType<typeof createAutosaver> } | null>(null);
   if (callbacks.current.key !== draftKey) callbacks.current = { key: draftKey, save, onStatus, extra };
@@ -20,7 +20,7 @@ export function useAutosave(draftKey: string, save: (value: string) => Promise<v
       draftKey,
       storage: localStorage,
       save: (value) => current.save(value),
-      onStatus: (status) => current.onStatus(status),
+      onStatus: (status, error) => current.onStatus(status, error),
       base: () => current.extra.base(),
       verify: () => current.extra.verify()
     });

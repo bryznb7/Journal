@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -29,9 +30,13 @@ const send = (res, status, body = {}, headers = {}) => {
 };
 
 // Fake API, Mailpit and web. The register order gives each email the token `ab+cd<n>`.
-async function stack({ register = 202, verify = 'ok', journal = 200, health = 200 } = {}) {
+async function stack({ register = 202, verify = 'ok', journal = 200, health = 200, delay = 0 } = {}) {
   const users = new Map();
   const api = await serve((req, res, body) => {
+    if (delay) return setTimeout(() => respond(req, res, body), delay);
+    respond(req, res, body);
+  });
+  const respond = (req, res, body) => {
     if (req.url === '/api/health') return send(res, health);
     if (req.url === '/api/auth/register') {
       const input = JSON.parse(body);
@@ -46,7 +51,7 @@ async function stack({ register = 202, verify = 'ok', journal = 200, health = 20
     }
     if (req.method === 'PUT' && req.url.startsWith('/api/journal/')) return send(res, journal);
     return send(res, 200);
-  });
+  };
   const mailpit = await serve((req, res) => {
     const u = new URL(req.url, 'http://x');
     if (u.pathname === '/api/v1/search') {
@@ -162,6 +167,34 @@ test('load test exits 2 before any request on https or a missing option', async 
       assert.match(r.stderr, /usage/i);
     }
     assert.equal(s.api.reqs.length + s.mailpit.reqs.length + s.web.reqs.length, 0);
+  } finally {
+    await s.close();
+  }
+});
+
+test('AC-18 every journal PUT carries the web API contract', async () => {
+  const contract = /export const API_CONTRACT = ([0-9]+)/.exec(readFileSync(fileURLToPath(new URL('../apps/web/lib/api.ts', import.meta.url)), 'utf8'))[1];
+  const s = await stack();
+  try {
+    const r = await load(s);
+    assert.equal(r.code, 0, r.stderr + r.stdout);
+    const put = s.api.reqs.filter((q) => q.method === 'PUT' && q.url.startsWith('/api/journal/'));
+    assert.ok(put.length >= 1);
+    for (const q of put) assert.equal(q.headers['x-daybook-contract'], contract);
+  } finally {
+    await s.close();
+  }
+});
+
+test('AC-18 p95 over the limit exits 1; a generous limit exits 0; a zero limit exits 2', async () => {
+  const s = await stack({ delay: 20 });
+  try {
+    const slow = await load(s, ['--p95-ms', '1', '--minutes', '0.01']);
+    assert.equal(slow.code, 1, slow.stderr + slow.stdout);
+    assert.ok(JSON.parse(slow.stdout).p95Ms > 1);
+    const ok = await load(s, ['--p95-ms', '10000', '--minutes', '0.01']);
+    assert.equal(ok.code, 0, ok.stderr + ok.stdout);
+    assert.equal((await load(s, ['--p95-ms', '0'])).code, 2);
   } finally {
     await s.close();
   }

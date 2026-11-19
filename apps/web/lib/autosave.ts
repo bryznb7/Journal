@@ -1,13 +1,18 @@
-export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed" | "Offline" | "Account changed";
+export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed" | "Offline" | "Account changed" | "Outdated";
 
 const activeWrites = new Map<string, Promise<void>>();
 export const accountChanged = "Your account changed. Reload to continue.";
+export function saveFailureMessage(error: unknown): string {
+  const failure = error as { code?: unknown; message?: unknown } | null;
+  return failure?.code === "storage_full" && typeof failure.message === "string" && failure.message ? failure.message : "Save failed";
+}
+
 const unreachable = (e: unknown) => e instanceof TypeError || [502, 503, 504].includes((e as { status?: number } | null)?.status ?? 0);
 
 export function createAutosaver(options: {
   draftKey: string;
   save(value: string): Promise<void>;
-  onStatus(status: AutosaveStatus): void;
+  onStatus(status: AutosaveStatus, error?: unknown): void;
   verify?: () => Promise<void>;
   base?: () => string;
   delay?: number;
@@ -39,6 +44,7 @@ export function createAutosaver(options: {
   let offline = false;
   let failures = 0;
   let stopped = false;
+  let outdated = false;
   const active = () => !cancelled;
   const stopTimer = () => { if (timer !== undefined) clearTimer(timer); timer = undefined; };
   // Another tab (sign-out, deletion) removed the draft we wrote: drop it rather than resurrect it.
@@ -88,13 +94,18 @@ export function createAutosaver(options: {
         stopped = true;
         stopTimer();
         options.onStatus("Account changed");
+      } else if ((error as { code?: unknown } | null)?.code === "client_outdated") {
+        stopped = true;
+        outdated = true;
+        stopTimer();
+        options.onStatus("Outdated");
       } else if (unreachable(error) && stored) {
         offline = true;
         failures++;
         options.onStatus("Offline");
         timer = setTimer(() => void attempt(true), Math.min(2000 * 2 ** (failures - 1), 60000));
       } else {
-        options.onStatus("Save failed");
+        options.onStatus("Save failed", error);
       }
     } finally {
       if (activeWrites.get(key) === turn) activeWrites.delete(key);
@@ -129,7 +140,8 @@ export function createAutosaver(options: {
       void attempt(true);
     },
     restore: () => active() ? storage.getItem(key) : null,
-    hasPending: () => active() && !purged() && (dirty || inFlight),
+    // A stored draft survives the update banner's Reload and nothing more can be sent, so the beforeunload guard must not block it; an unstored one would be lost, so the guard still warns.
+    hasPending: () => active() && !purged() && (dirty || inFlight) && !(outdated && stored),
     cancel() { cancelled = true; stopTimer(); }
   };
 }

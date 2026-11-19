@@ -10,7 +10,7 @@ import { TagList } from "../../components/tag-list";
 import { parseTags } from "../../lib/tags";
 import Link from "next/link";
 import { checkAccount } from "../../lib/api";
-import { accountChanged } from "../../lib/autosave";
+import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { calendarMonthDays, dailyPrompt, localDateString, localDayRange } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
@@ -113,10 +113,10 @@ export function JournalPage({ date }: { date: string }) {
       if (date === localDateString()) setTodayWritten(value.trim() !== "");
       setMarkerRevision((revision) => revision + 1);
     },
-    (status) => {
+    (status, error) => {
       setSaveStatus(status);
       // Only a failure pops the toast; saving and saved show inline in the footer.
-      setStatus(status === "Save failed" ? status : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
+      setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
     },
     { base: () => base.current, verify: () => checkAccount(userId) }
   );
@@ -305,7 +305,7 @@ export function JournalPage({ date }: { date: string }) {
       <footer className="paper-foot">
         <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
         {wordCount > 0 && <span>{Math.max(1, Math.round(wordCount / 200))} min read</span>}
-        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : ""}</span>
+        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : ""}</span>
         {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
       </footer>
       {otherDevice?.date === date && <div role="status" className="note other-device-note">

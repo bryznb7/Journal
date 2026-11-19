@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
+import { createHash } from "node:crypto";
 
 const root = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
 const block = (text: string, name: string) => {
@@ -10,15 +11,21 @@ const block = (text: string, name: string) => {
 };
 
 test("AC-6 the Caddyfile sends the CSP", () => {
-  const lines = root("deploy/Caddyfile").split(/\r?\n/).filter((l) => /Content-Security-Policy/.test(l));
+  const lines = root("deploy/Caddyfile").split(/\r?\n/).filter((l) => /Content-Security-Policy/.test(l) && !/^\s*#/.test(l));
   assert.equal(lines.length, 1);
+  assert.ok(/^\s*\?Content-Security-Policy /.test(lines[0]));
   const value = lines[0].match(/"([^"]*)"/)?.[1] ?? "";
-  const directives = ["default-src 'self'", "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com", "frame-src https://challenges.cloudflare.com", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'self'", "object-src 'none'"];
+  const directives = ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com", "frame-src https://challenges.cloudflare.com", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'self'", "object-src 'none'"];
   const parts = value.split(";").map((s) => s.trim());
   for (const d of directives) assert.ok(parts.includes(d), d);
   const rest = parts.filter((s) => !s.startsWith("script-src") && !s.startsWith("frame-src"));
   assert.ok(!rest.join(";").includes("challenges.cloudflare.com"));
   assert.ok(!value.includes("upgrade-insecure-requests"));
+  assert.equal(parts.length, 13);
+  assert.ok(!parts.some((p) => p.startsWith("script-src") && p.includes("'unsafe-inline'")));
+  const proxy = root("apps/web/proxy.ts");
+  assert.ok(proxy.includes("`'self' 'nonce-${nonce}' https://challenges.cloudflare.com")&& proxy.includes("`script-src ${scriptSrc}`"));
+  assert.ok(!proxy.replace(/\/\/.*/g, "").includes("strict-dynamic"));
   assert.ok(root("apps/web/features/legal/privacy-text.tsx").includes("as a script and frame from challenges.cloudflare.com"));
 });
 
@@ -42,7 +49,9 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   const load = root("deploy/compose.load.yaml");
   for (const s of ["daybook-api:${DAYBOOK_VERSION:?", "daybook-web:${DAYBOOK_VERSION:?"]) assert.ok(load.includes(s), s);
   assert.equal(load.split("pull_policy: never").length - 1, 2);
-  assert.ok(!/^\s*(build|ports):/m.test(load));
+  assert.ok(!/^\s*build:/m.test(load));
+  assert.equal(load.split(/\r?\n/).filter((l) => /^\s*ports:/.test(l)).length, 2);
+  for (const name of ["proxy", "mailpit"]) assert.ok(/^\s*ports: !reset \[\]\s*$/m.test(block(load, name)), name);
 });
 
 test("AC-9 web code has no console calls", () => {
@@ -70,4 +79,25 @@ test("Dependabot and the node image are pinned", () => {
   for (const dir of ["/apps/api", "/apps/web"]) assert.ok(new RegExp(`package-ecosystem: "?docker"?\\s+directory: "?${dir}"?`).test(dependabot), dir);
   assert.ok(/package-ecosystem: "?docker-compose"?\s+directory: "?\/deploy"?/.test(dependabot));
   assert.ok(/^FROM node:24\.\d+\.\d+-alpine/m.test(root("apps/web/Dockerfile")));
+});
+
+test("AC-27 storage-bytes.sql matches the quota query", () => {
+  const norm = (s: string) => s.replace(/\s+/g, " ");
+  const quota = norm(root("apps/api/db/queries/storage.sql")).replaceAll("$1", "u.id");
+  const script = root("scripts/storage-bytes.sql");
+  const flat = norm(script);
+  const parts = quota.match(/\(SELECT coalesce\(.*? FROM (\w+) WHERE \1\.user_id = u\.id\)/g) ?? [];
+  assert.equal(parts.length, 5);
+  for (const p of parts) assert.ok(flat.includes(p), p);
+  const header = script.split(/\r?\n/).filter((l) => l.startsWith("--")).join("\n");
+  assert.ok(header.includes("storage|<max_account_bytes>|<accounts_over_30MiB>|<max_account_version_bytes>"));
+  assert.ok(flat.includes("BEGIN READ ONLY;"));
+  assert.ok(script.includes("\set QUIET on"));
+  assert.equal(flat.split("SELECT 'storage'").length - 1, 1);
+  const last = flat.slice(flat.indexOf("SELECT 'storage'"), flat.indexOf("FROM per_user;"));
+  assert.ok(last.length > 0);
+  for (const s of ["email", "u.id"]) assert.ok(!last.includes(s), s);
+  // db-counts.sql must stay as on main; LF-normalised because autocrlf changes the raw bytes.
+  const counts = createHash("sha256").update(root("scripts/db-counts.sql").replaceAll("\r\n", "\n")).digest("hex");
+  assert.equal(counts, "8e867c1770d23afd45af25db47bc297322d42f1579e1122ab6675406488e7122");
 });

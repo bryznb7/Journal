@@ -107,12 +107,19 @@ test("an expired verify link drops the password form and offers a new link", asy
   try {
     const page = await context.newPage();
     await page.route("**/api/auth/verify", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_token", message: "This link has expired." } }) }));
+    await page.route("**/api/auth/resend-verification", (route) => route.fulfill({ status: 202 }));
     await page.goto("/verify-email#token=abc");
     await page.getByLabel("Password").fill("synthetic-password-1");
     await page.getByRole("button", { name: "Verify and sign in" }).click();
     await expect(page.getByLabel("Password")).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("This link has expired.");
     await expect(page.getByText("Enter your email to get a new link.")).toBeVisible();
+    // The password field that had focus is gone, so focus lands on the Email field of the resend form.
+    await expect(page.getByLabel("Email")).toBeFocused();
+    await page.getByLabel("Email").fill("synthetic@example.test");
+    await page.getByRole("button", { name: "Send a new link" }).click();
+    await expect(page.getByRole("status")).toHaveText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.");
+    await expect(page.locator("main h1")).toBeFocused();
   } finally {
     await context.close();
   }

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { UpdateBanner } from "../components/update-banner";
+import { scheduleMidnight } from "../lib/dates";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -54,13 +58,25 @@ test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", 
   assert.ok(settings.includes("unsaved writing on this device will be deleted"));
 });
 
-test("shell today refreshes at local midnight", () => {
-  // A tab left open overnight on /dashboard must not keep linking "Today's entry" to yesterday.
-  const shell = read("components/app-shell.tsx");
-  assert.doesNotMatch(shell, /const today = localDateString\(\);/, "today is a per-render value with no midnight refresh");
-  const hook = shell.match(/const today = (use\w+)\(/)?.[1];
-  const stateful = /const \[today, \w+\] = useState/.test(shell);
-  assert.ok(hook || stateful, "shell keeps today in state or a hook");
-  const scheduler = hook ? read("lib/dates.ts") + read("features/journal/journal-page.tsx") + shell : shell;
-  assert.match(scheduler, /setHours\(24, 0, 0, 0\)/, "a timer re-arms at the next local midnight");
+test("AC-23 scheduleMidnight re-arms at each local midnight", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: new Date(2026, 10, 18, 23, 59, 0) });
+  const ticks: string[] = [];
+  const stop = scheduleMidnight(() => new Date(), setTimeout, (day) => ticks.push(day));
+  t.mock.timers.tick(59_000);
+  assert.deepEqual(ticks, []);
+  t.mock.timers.tick(1_000);
+  assert.deepEqual(ticks, ["2026-11-19"]);
+  t.mock.timers.tick(24 * 3600_000);
+  assert.deepEqual(ticks, ["2026-11-19", "2026-11-20"]);
+  stop();
+  t.mock.timers.tick(24 * 3600_000);
+  assert.deepEqual(ticks, ["2026-11-19", "2026-11-20"]);
+});
+
+test("AC-17 UpdateBanner", () => {
+  const html = renderToStaticMarkup(createElement(UpdateBanner));
+  assert.ok(html.includes('class="update-banner"'));
+  assert.ok(html.includes('role="alert"'));
+  assert.ok(html.includes("Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device."));
+  assert.ok(html.includes('<button type="button">Reload</button>'));
 });

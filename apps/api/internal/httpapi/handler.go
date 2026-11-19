@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -16,6 +17,8 @@ import (
 )
 
 const maxBodyBytes = 2 * 1024 * 1024
+
+const minWebContract = 0 // bump with API_CONTRACT in apps/web/lib/api.ts, in one release
 
 type settingsStore interface {
 	GetSettings(context.Context, int64) (postgres.Settings, error)
@@ -42,6 +45,9 @@ type Options struct {
 	VAPIDPublicKey string
 	MailNearLimit  func() bool
 	DBPing         func(context.Context) error // nil means no database check on /api/health
+	MinWebContract int                         // tests raise it; production uses minWebContract
+
+	heavy *heavyReads
 }
 
 func New(options Options) http.Handler {
@@ -49,6 +55,7 @@ func New(options Options) http.Handler {
 	if now == nil {
 		now = time.Now
 	}
+	options.heavy = &heavyReads{}
 	var healthMu sync.Mutex
 	var healthAt time.Time
 	var healthOK bool
@@ -99,13 +106,13 @@ func New(options Options) http.Handler {
 	registerBackupRoutes(protected, options)
 	registerPushRoutes(protected, options)
 	protected.Handle("/", notFound)
-	authenticated := options.Authenticate(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+	authenticated := options.Authenticate(requireContract(max(options.MinWebContract, minWebContract), http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodHead {
 			notFound.ServeHTTP(response, request)
 			return
 		}
 		protected.ServeHTTP(response, request)
-	}))
+	})))
 
 	public := http.NewServeMux()
 	public.HandleFunc("GET /api/health", func(response http.ResponseWriter, _ *http.Request) {
@@ -139,7 +146,34 @@ func New(options Options) http.Handler {
 	return withSecurityHeaders(public)
 }
 
+// requireContract refuses writes from a web client older than minimum; it runs after Origin and session checks.
+func requireContract(minimum int, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		switch request.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			value, err := strconv.Atoi(request.Header.Get("X-Daybook-Contract"))
+			if err != nil {
+				value = 0
+			}
+			if value < minimum {
+				writeError(response, apiError{Status: http.StatusUpgradeRequired, Code: "client_outdated", Message: "Dearo has been updated. Reload to continue."})
+				return
+			}
+		}
+		next.ServeHTTP(response, request)
+	})
+}
+
 func writeStorageError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
+	// Quota and lock-timeout outcomes are user-facing, not storage failures, so they are not logged.
+	switch {
+	case errors.Is(err, postgres.ErrStorageFull):
+		writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "storage_full", Message: err.Error()})
+		return
+	case errors.Is(err, postgres.ErrBusy):
+		writeError(response, apiError{Status: http.StatusServiceUnavailable, Code: "busy", Message: err.Error()})
+		return
+	}
 	// Driver errors can quote row values (Detail), so log only the SQLSTATE and constraint, or the error type.
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {

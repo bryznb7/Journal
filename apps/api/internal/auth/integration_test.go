@@ -3,6 +3,7 @@ package auth
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -612,21 +613,24 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	}
 }
 
-func TestPurgeUnverified(t *testing.T) {
+// purgeFixture opens the test database with a Service whose clock is fixed at now; insert adds a user (with settings)
+// that is deleted on cleanup, and exists reports whether table has a row whose column equals id.
+func purgeFixture(t *testing.T) (ctx context.Context, pool *pgxpool.Pool, service *Service, now time.Time, stamp int64, insert func(age time.Duration, email string, verified bool) int64, exists func(table, column string, id int64) bool) {
+	t.Helper()
 	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
 	if databaseURL == "" {
 		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
 	}
-	ctx := context.Background()
+	ctx = context.Background()
 	pool, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
-	now := time.Now().UTC()
-	service := New(pool, "http://127.0.0.1:4318", &captureMail{}, func() time.Time { return now }, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
-	stamp := time.Now().UnixNano()
-	insert := func(age time.Duration, email string, verified bool) int64 {
+	t.Cleanup(pool.Close)
+	now = time.Now().UTC()
+	service = New(pool, "http://127.0.0.1:4318", &captureMail{}, func() time.Time { return now }, slog.New(slog.NewTextHandler(os.Stderr, nil)), false, nil)
+	stamp = time.Now().UnixNano()
+	insert = func(age time.Duration, email string, verified bool) int64 {
 		t.Helper()
 		var id int64
 		var err error
@@ -647,6 +651,19 @@ func TestPurgeUnverified(t *testing.T) {
 		}
 		return id
 	}
+	exists = func(table, column string, id int64) bool {
+		t.Helper()
+		var found bool
+		if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+" WHERE "+column+" = $1)", id).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	return ctx, pool, service, now, stamp, insert, exists
+}
+
+func TestPurgeUnverified(t *testing.T) {
+	ctx, _, service, _, stamp, insert, exists := purgeFixture(t)
 	day := 24 * time.Hour
 	a := insert(8*day, fmt.Sprintf("purge-a-%d@example.test", stamp), false)
 	b := insert(6*day, fmt.Sprintf("purge-b-%d@example.test", stamp), false)
@@ -656,13 +673,6 @@ func TestPurgeUnverified(t *testing.T) {
 	n, err := service.PurgeUnverified(ctx)
 	if err != nil || n != 1 {
 		t.Fatalf("PurgeUnverified = %d, %v; want 1", n, err)
-	}
-	exists := func(table, column string, id int64) bool {
-		var found bool
-		if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+" WHERE "+column+" = $1)", id).Scan(&found); err != nil {
-			t.Fatal(err)
-		}
-		return found
 	}
 	if exists("users", "id", a) || exists("app_settings", "user_id", a) {
 		t.Fatal("old unverified account (and its settings) should be gone")
@@ -887,4 +897,123 @@ func TestMailErrorsAreRedacted(t *testing.T) {
 		t.Fatalf("change email B: %d %s", w.Code, w.Body.String())
 	}
 	oneError("send email verification")
+}
+
+func TestPurgeKeepsAccountWithLiveVerifyLink(t *testing.T) {
+	ctx, pool, service, now, stamp, insert, exists := purgeFixture(t)
+	token := func(userID int64, expires time.Time) {
+		t.Helper()
+		hash := make([]byte, 32)
+		_, _ = rand.Read(hash)
+		if _, err := pool.Exec(ctx, `INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1,$2,'verify',$3)`, hash, userID, expires); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age := 7*24*time.Hour + time.Hour
+	live := insert(age, fmt.Sprintf("purge-live-%d@example.test", stamp), false)
+	dead := insert(age, fmt.Sprintf("purge-dead-%d@example.test", stamp), false)
+	token(live, now.Add(22*time.Hour)) // a link resent 2 hours ago
+	token(dead, now.Add(-time.Hour))
+
+	if _, err := service.PurgeUnverified(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !exists("users", "id", live) {
+		t.Fatal("account with a live verify link was purged")
+	}
+	if exists("users", "id", dead) {
+		t.Fatal("account with only an expired verify link should be gone")
+	}
+}
+
+// runPurgeTicks runs RunPurge until cancel; each send on tick returns once the loop has taken it,
+// so a second send proves the first tick's purge has finished.
+func runPurgeTicks(service *Service) (tick chan time.Time, cancel context.CancelFunc, done chan struct{}) {
+	ctx, cancel := context.WithCancel(context.Background())
+	tick = make(chan time.Time)
+	done = make(chan struct{})
+	go func() { service.RunPurge(ctx, tick); close(done) }()
+	return tick, cancel, done
+}
+
+func TestPurgeExpiredSessionsAndTokens(t *testing.T) {
+	ctx, pool, service, now, stamp, insert, exists := purgeFixture(t)
+	row := func(table string, userID int64, expires time.Time) []byte {
+		t.Helper()
+		hash := make([]byte, 32)
+		_, _ = rand.Read(hash)
+		query := `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1,$2,$3)`
+		if table == "account_tokens" {
+			query = `INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1,$2,'reset',$3)`
+		}
+		if _, err := pool.Exec(ctx, query, hash, userID, expires); err != nil {
+			t.Fatal(err)
+		}
+		return hash
+	}
+	hashExists := func(table string, hash []byte) bool {
+		t.Helper()
+		var found bool
+		if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM "+table+" WHERE token_hash = $1)", hash).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	var past, future [][2]any
+	for i := range 2 {
+		user := insert(0, fmt.Sprintf("purge-expired-%d-%d@example.test", i, stamp), true)
+		for _, table := range []string{"sessions", "account_tokens"} {
+			past = append(past, [2]any{table, row(table, user, now.Add(-time.Hour))})
+			future = append(future, [2]any{table, row(table, user, now.Add(time.Hour))})
+		}
+		defer func() {
+			if !exists("users", "id", user) {
+				t.Errorf("verified user %d was purged", user)
+			}
+		}()
+	}
+
+	tick, cancel, done := runPurgeTicks(service)
+	tick <- now
+	tick <- now
+	cancel()
+	<-done
+
+	for _, r := range past {
+		if hashExists(r[0].(string), r[1].([]byte)) {
+			t.Errorf("expired %s row survived the purge", r[0])
+		}
+	}
+	for _, r := range future {
+		if !hashExists(r[0].(string), r[1].([]byte)) {
+			t.Errorf("live %s row was purged", r[0])
+		}
+	}
+}
+
+func TestRunPurgeOnePurgePerTick(t *testing.T) {
+	_, _, service, now, stamp, insert, exists := purgeFixture(t)
+	day := 24 * time.Hour
+	tick, cancel, done := runPurgeTicks(service)
+	defer cancel()
+
+	first := insert(8*day, fmt.Sprintf("purge-tick-1-%d@example.test", stamp), false)
+	tick <- now
+	second := insert(8*day, fmt.Sprintf("purge-tick-2-%d@example.test", stamp), false)
+	tick <- now
+	tick <- now
+	if exists("users", "id", first) || exists("users", "id", second) {
+		t.Fatal("each tick should purge the accounts that are due")
+	}
+
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("RunPurge did not return within 1s of cancel")
+	}
+	late := insert(8*day, fmt.Sprintf("purge-tick-3-%d@example.test", stamp), false)
+	if !exists("users", "id", late) {
+		t.Fatal("RunPurge purged after cancel")
+	}
 }

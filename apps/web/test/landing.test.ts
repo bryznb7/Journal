@@ -143,7 +143,7 @@ const LEGAL_COPY = [
   "Every page is always served over HTTPS.",
   "Backups", "Backups are copied encrypted (restic) off the server to",
   ". A local copy stays on the server for up to 7 days. Off-server backups are kept as 14 daily and 8 weekly snapshots, so deleted data can remain in backups for about 8 weeks.",
-  "How long we keep it", "Your account is kept until you delete it.", "Accounts that are never verified are deleted after 7 days.",
+  "How long we keep it", "Your account is kept until you delete it.", "Accounts that are never verified are deleted once they are 7 days old and no verification link we sent them is still valid.",
   "Version history is kept in the database, deleted with your account, and not included in the JSON export.",
   "Cookies and local storage", "An HttpOnly session cookie keeps you signed in. Page scripts cannot read it.",
   "Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage.",
