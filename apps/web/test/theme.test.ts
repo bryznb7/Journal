@@ -69,3 +69,13 @@ test("shell keeps theme writes disabled through pending or failed initial load",
   assert.match(shell, /onError: \(error\) => \{ if \(identity\.getUserId\(\)\) setStatus\(error\.message, "error"\)/);
   assert.match(shell, /body: JSON\.stringify\(choice\.body\)/);
 });
+
+test("root layout loads theme-bootstrap.js as a plain blocking nonced script in head, not next/script", () => {
+  const src = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
+  assert.ok(!/from "next\/script"|<Script\b/.test(src), "next/script defers the bootstrap past DOMContentLoaded");
+  const head = src.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? "";
+  const tag = head.match(/<script\b[^>]*>/)?.[0] ?? "";
+  assert.match(tag, /src="\/theme-bootstrap\.js"/);
+  assert.match(tag, /nonce=\{nonce\}/);
+  assert.doesNotMatch(tag, /\b(async|defer)\b/);
+});
