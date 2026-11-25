@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useIsClient } from "./use-client-value";
 
 export function ConfirmDialog({ title, description, confirmLabel, onConfirm, onClose }: {
   title: string;
@@ -12,12 +13,11 @@ export function ConfirmDialog({ title, description, confirmLabel, onConfirm, onC
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeAction = useRef(onClose);
-  closeAction.current = onClose;
-  const [mounted, setMounted] = useState(false);
+  // The latest onClose, for the dialog's close event; set after render, never during it.
+  useLayoutEffect(() => { closeAction.current = onClose; });
+  const mounted = useIsClient();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => { setMounted(true); }, []);
 
   useEffect(() => {
     if (!mounted) return;

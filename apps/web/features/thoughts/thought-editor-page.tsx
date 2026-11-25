@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
+import { useResetOn } from "../../components/use-reset-on";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { checkAccount } from "../../lib/api";
@@ -36,10 +37,15 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
   const [view, setView] = useState<EditorView>("write");
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
+  // The refs are written only when a save settles, never while rendering.
+  const rememberBase = useCallback((thought: Thought) => { base.current = thought.updatedAt; return thought; }, []);
+  const rememberCreated = useCallback((thoughtId: number) => { createdId.current = thoughtId; }, []);
   const save = useMemo(() => createThoughtSave(
-    (path, init) => api<Thought>(path, init).then((thought) => { base.current = thought.updatedAt; return thought; }),
-    id, (thoughtId) => { createdId.current = thoughtId; }, draftKey
-  ), [api, draftKey, id]);
+    // eslint-disable-next-line react-hooks/refs -- createThoughtSave calls this only when a request settles, never while rendering
+    (path, init) => api<Thought>(path, init).then(rememberBase),
+    // eslint-disable-next-line react-hooks/refs -- called only after a POST created the thought, never while rendering
+    id, rememberCreated, draftKey
+  ), [api, draftKey, id, rememberBase, rememberCreated]);
   const saver = useAutosave(draftKey, save, (status, error) => {
     setSaveStatus(status);
     // Only a failure pops the toast; saving and saved show inline in the footer.
@@ -52,13 +58,17 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     }
   }, { base: () => base.current, verify: () => checkAccount(userId) });
 
-  useEffect(() => {
+  // A new load clears the previous one's state in the render that starts it.
+  useResetOn([api, draftKey, id, revision, saver, setStatus], () => {
     if (!saver) return;
-    const controller = new AbortController();
     setLoadedKey("");
     setError("");
     setCorruptDraft(null);
     setConflict(null);
+  });
+  useEffect(() => {
+    if (!saver) return;
+    const controller = new AbortController();
     Promise.all([
       api<ThoughtType[]>("/api/thought-types", { signal: controller.signal }),
       id === null ? Promise.resolve(null) : api<Thought>(`/api/thoughts/${id}`, { signal: controller.signal })

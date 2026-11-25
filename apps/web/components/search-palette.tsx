@@ -9,6 +9,7 @@ import { localDateString } from "../lib/dates";
 import { tagQuery } from "../lib/tags";
 import { highlightRange, searchPaletteGroups, searchRequestPath, type PaletteItem } from "../lib/search";
 import type { SearchResult } from "../lib/types";
+import { useResetOn } from "./use-reset-on";
 
 function marked(text: string, query: string): ReactNode {
   const range = highlightRange(text, query);
@@ -53,7 +54,8 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     return () => document.removeEventListener("focusin", remember);
   }, [open]);
 
-  useEffect(() => {
+  // Opening starts from a clean window, in the same render that opens it.
+  useResetOn([api, initialQuery, open], () => {
     if (!open) return;
     setQuery(initialQuery);
     setSection(null);
@@ -61,6 +63,9 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     setFound(null);
     setFailed(false);
     setActive(0);
+  });
+  useEffect(() => {
+    if (!open) return;
     const controller = new AbortController();
     const now = new Date();
     const months = [0, 1].map((back) => {
@@ -76,10 +81,10 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     };
   }, [api, initialQuery, open]);
 
+  useResetOn([api, open, path, retry], () => setFailed(false));
   useEffect(() => {
-    if (!open || !path) { setFailed(false); return; }
+    if (!open || !path) return;
     const controller = new AbortController();
-    setFailed(false);
     // Each keystroke aborts the previous request, so a slow response can never replace a newer one.
     const timer = setTimeout(() => {
       api<SearchResult>(path, { signal: controller.signal })

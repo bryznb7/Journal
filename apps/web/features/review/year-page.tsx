@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { sectionIcon } from "../../components/icons";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
@@ -16,11 +17,10 @@ export function YearPage({ year }: { year: number }) {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  useResetOn([api, year, attempt], () => { setData(null); setError(false); });
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setData(null);
-    setError(false);
     Promise.all([
       api<YearReview>(`/api/review/year/${year}`, { signal }),
       api<WishlistItem[]>("/api/wishlist", { signal }),

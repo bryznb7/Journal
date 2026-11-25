@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { sectionIcon } from "../../components/icons";
 import { StatusPill } from "../../components/status-pill";
@@ -41,10 +42,10 @@ export function WishlistPage() {
     method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(payload)
   })), [api]);
 
+  useResetOn([api, revision], () => setError(""));
   useEffect(() => {
     const controller = new AbortController();
     const version = ++refreshVersion.current;
-    setError("");
     api<WishlistItem[]>("/api/wishlist", { signal: controller.signal }).then((loaded) => {
       if (!controller.signal.aborted && version === refreshVersion.current) setItems(loaded);
     }).catch((cause: Error) => {
@@ -61,6 +62,7 @@ export function WishlistPage() {
     router.replace("/wishlist", { scroll: false });
     if (action.openNew) {
       add.current?.focus();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot action from the URL: it also rewrites the URL and moves focus, so it runs after commit
       setEditing("new");
     } else if (action.focusId) {
       setFilter("all");

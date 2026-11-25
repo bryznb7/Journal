@@ -21,8 +21,12 @@ test("journal prompt matches the dashboard prompt card", () => {
   const src = read("features/journal/journal-page.tsx");
   assert.match(src, /<section className="prompt-card" aria-label="Today’s prompt">/);
   assert.match(src, /<p className="prompt-text" aria-live="polite">/);
-  assert.match(src, /readPromptOffset\([^)]*userId/);
-  assert.match(src, /writePromptOffset\(localStorage, userId, date, offset \+ 1\)/);
+  // Home and the journal share one offset through usePromptOffset, which reads and writes it per user and day.
+  assert.match(src, /usePromptOffset\(userId, today\)/);
+  assert.match(read("features/dashboard/dashboard-page.tsx"), /usePromptOffset\(userId, today\)/);
+  const hook = read("components/use-prompt-offset.ts");
+  assert.match(hook, /readPromptOffset\(localStorage, userId, today\)/);
+  assert.match(hook, /writePromptOffset\(localStorage, userId, today, offset \+ 1\)/);
   assert.ok(!src.includes('className="prompt"'));
 });
 

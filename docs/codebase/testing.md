@@ -5,7 +5,7 @@ This file says how to run each check and which checks need a manual step; what a
 ## Local gate and CI
 
 `.github/workflows/ci.yml` has three jobs, run on every pull request, on pushes to `main` and every Monday at 03:17 UTC: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 24, after `npm --prefix apps/web ci`; on a pull request it first fetches `main` as a local branch, because `test/ops-check.test.js` compares `scripts/db-counts.sql` with it).
-`security` runs `govulncheck@v1.1.4` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
+`security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
 `e2e` (not on the weekly run) installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
 The same script is the local gate.
 It runs `npm test`, then (with Docker) `scripts/test-api.sh`, the sqlc drift check and the web production build, stopping at the first failure, and `--fast` runs only `npm test`.
@@ -13,8 +13,9 @@ It runs `npm test`, then (with Docker) `scripts/test-api.sh`, the sqlc drift che
 Run `npm --prefix apps/web install`, then `npm test` from the repository root.
 Root tests cover the `.claude/workflows/` scripts, the `daybook-company` skill's rules and eval cases (including the AC-34 pin that `ops-check` may read only the response headers of an unauthenticated `GET /`), `scripts/run-tokens.mjs` (`test/run-tokens.test.js`, on fixture transcripts in `test/fixtures/run-tokens/`), `scripts/ops-check.mjs` (`test/ops-check.test.js`, against a local HTTPS server with the test-only self-signed localhost certificate in `test/fixtures/ops-check/`, including the landing page's nonce CSP cases), `scripts/company-dashboard.mjs` (`test/company-dashboard.test.js`, on inline notebook tables, plus every route over HTTP from a temporary notebook), `scripts/ops-alert.sh` (`test/ops-alert.test.js`, with Git Bash on Windows, against a stub `docker` and `openssl` on the `PATH`), `scripts/load-test.mjs` (`test/load-test.test.js`, against a fake API), the Play listing images in `store/google-play/` and `scripts/store-assets.mjs` (`test/store-assets.test.js`: file names, PNG sizes, and that the script answers every `/api` request itself), and the web checks.
 `npm --prefix apps/web test` runs `typecheck` (`next typegen && tsc --noEmit`, so the route types are fresh and a type error fails without a build), then `lint` (`eslint . --max-warnings 0`; `apps/web/eslint.config.mjs` is Next's `core-web-vitals` and `typescript` configs with no rule overrides), then the unit tests.
-`apps/web/eslint-suppressions.json` is ESLint's baseline of the violations that predate the linter, in three rules (`react-hooks/set-state-in-effect`, `react-hooks/refs`, `@next/next/no-html-link-for-pages`): the rules stay on, so a new violation fails, and fixing a recorded one fails with unused suppressions until `npx eslint . --prune-suppressions` is run in `apps/web`.
-Never add to that file for new code.
+ESLint runs with no baseline: every rule applies to all of `apps/web`.
+Where an effect really must set state or a ref is passed while rendering, the line carries `eslint-disable-next-line` with the reason (seven today: the verify-email fragment, the shell's unsaved-writing list, the wishlist's URL action, the reminder and settings loads, which set state only after an `await` the rule cannot see past, and the thought editor's two save callbacks).
+Browser-only values use `useClientValue` (`components/use-client-value.ts`, `useSyncExternalStore` with a server snapshot), and per-load state is cleared with `useResetOn` (`components/use-reset-on.ts`) in the render that starts the load, not in the effect.
 Run `npm --prefix apps/web run build` for the production frontend.
 
 ## Load test and workflow tests

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { DaybookContext } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { useResetOn } from "../../components/use-reset-on";
 import type { JournalVersion } from "../../lib/types";
 import { countWords } from "./journal-page";
 
@@ -29,10 +30,9 @@ export function VersionHistoryDialog({ api, date, canRestore, onRestore, onClose
     if (element && !element.open) element.showModal();
   }, []);
 
+  useResetOn([api, attempt, date], () => { setVersions(null); setLoadError(false); });
   useEffect(() => {
     const controller = new AbortController();
-    setVersions(null);
-    setLoadError(false);
     api<JournalVersion[]>(`/api/journal/versions/${date}`, { signal: controller.signal })
       .then((list) => { if (!controller.signal.aborted) setVersions(list); })
       .catch((cause: Error) => { if (!controller.signal.aborted && cause.name !== "AbortError") setLoadError(true); });

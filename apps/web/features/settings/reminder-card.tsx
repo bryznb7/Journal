@@ -41,25 +41,28 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     setTime(reminder.time ?? "20:00");
   }, []);
 
-  // quiet keeps the form mounted, so focus stays on Save while the server state is re-read.
+  // quiet keeps the form mounted, so focus stays on Save while the server state is re-read. State is set only once the
+  // requests settle; a visible reload (Retry) clears the card itself before calling this.
   const load = useCallback(async (quiet = false) => {
     const revision = ++loadVersion.current;
     const next = readEnv();
-    setEnv(next);
-    if (!quiet) { setData(null); setFailed(false); }
     try {
       const sub = next.hasPush ? await localSubscription(navigator.serviceWorker) : null;
       const reminder = sub
         ? await api<Reminder>("/api/reminder/device", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) })
         : await api<Reminder>("/api/reminder");
       if (revision !== loadVersion.current) return;
+      setEnv(next);
       apply(reminder, sub, next.deviceZone);
     } catch {
-      if (revision === loadVersion.current && !quiet) setFailed(true);
+      if (revision !== loadVersion.current) return;
+      setEnv(next);
+      if (!quiet) setFailed(true);
     }
   }, [api, apply]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load() sets state only after its requests settle; the rule cannot see past the await
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a DOM node: cleanup wants its latest value
     return () => { loadVersion.current++; };
@@ -107,7 +110,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   return <section className="settings-card" aria-labelledby="reminder-heading">
     <h2 id="reminder-heading" ref={heading} tabIndex={-1}>Daily reminder</h2>
     <p>One nudge a day to write, sent only when today&apos;s entry is still empty. Your browser&apos;s push service can tell which days a reminder was sent.</p>
-    {failed && <div role="alert"><p>Could not load the reminder.</p><button type="button" onClick={() => { void load(); }}>Retry reminder</button></div>}
+    {failed && <div role="alert"><p>Could not load the reminder.</p><button type="button" onClick={() => { setData(null); setFailed(false); void load(); }}>Retry reminder</button></div>}
     {!data && !failed && <p role="status">Loading reminder…</p>}
     {mode && mode !== "ready" && <>
       {mode === "ios-install"
