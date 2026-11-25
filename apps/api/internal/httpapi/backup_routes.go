@@ -76,6 +76,17 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
+		// Both slots are taken before the body is read, since reading and decoding it is what uses the memory.
+		release, ok := options.heavy.acquire(response, request, id)
+		if !ok {
+			return
+		}
+		defer release()
+		releaseRestore, ok := options.heavy.acquireRestore(response, request)
+		if !ok {
+			return
+		}
+		defer releaseRestore()
 		object, requestError := readJSONObject(request, maxRestoreBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)

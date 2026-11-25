@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -65,7 +66,7 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 		handler.ServeHTTP(recorder, request)
 		return recorder
 	}
-	const refused = `{"error":{"code":"rate_limited","message":"Another export or version history request is still running. Try again in a moment."}}` + "\n"
+	const refused = `{"error":{"code":"rate_limited","message":"Another export, restore or version history request is still running. Try again in a moment."}}` + "\n"
 
 	defer func(old time.Duration) { heavyReadWait = old }(heavyReadWait)
 	heavyReadWait = 20 * time.Millisecond
@@ -115,5 +116,100 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 		if response := <-c; response.Code != http.StatusOK {
 			t.Fatalf("queued read = %d %q", response.Code, response.Body.String())
 		}
+	}
+}
+
+// restoreGate holds every restore until open is closed.
+type restoreGate struct {
+	*blockingStore
+	restoring chan int64
+	open      chan struct{}
+}
+
+func (store *restoreGate) RestoreBackup(_ context.Context, userID int64, _ postgres.BackupDocument) (postgres.BackupCounts, error) {
+	store.restoring <- userID
+	<-store.open
+	return postgres.BackupCounts{}, nil
+}
+
+func TestRestoreTakesHeavySlots(t *testing.T) {
+	store := &restoreGate{
+		blockingStore: &blockingStore{fakeBackupStore: &fakeBackupStore{}, started: make(chan struct{}, 8), release: make(chan struct{})},
+		restoring:     make(chan int64, 8),
+		open:          make(chan struct{}),
+	}
+	handler := New(Options{
+		Store: store, Now: time.Now, Today: func() string { return "2026-11-25" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Authenticate: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				id, _ := strconv.ParseInt(r.Header.Get("X-Test-User"), 10, 64)
+				next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), id)))
+			})
+		},
+	})
+	send := func(user, method, path, body string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(method, path, strings.NewReader(body))
+		request.Header.Set("X-Test-User", user)
+		if body != "" {
+			request.Header.Set("Content-Type", "application/json")
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder
+	}
+	restore := func(user string) *httptest.ResponseRecorder {
+		return send(user, http.MethodPost, "/api/restore", minimalBackupJSON)
+	}
+	// refusedRestore fails fast instead of hanging when a restore that should be refused reaches the store.
+	refusedRestore := func(user string) *httptest.ResponseRecorder {
+		t.Helper()
+		answer := make(chan *httptest.ResponseRecorder, 1)
+		go func() { answer <- restore(user) }()
+		select {
+		case response := <-answer:
+			return response
+		case <-store.restoring:
+			t.Fatalf("user %s's restore reached the store", user)
+		case <-time.After(5 * time.Second):
+			t.Fatalf("user %s's restore did not answer", user)
+		}
+		return nil
+	}
+	const refused = `{"error":{"code":"rate_limited","message":"Another export, restore or version history request is still running. Try again in a moment."}}` + "\n"
+	const busy = `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"
+	defer func(old time.Duration) { heavyReadWait = old }(heavyReadWait)
+	heavyReadWait = 20 * time.Millisecond
+
+	// An export holds user 1's slot, so user 1's restore is refused without reaching the store.
+	exporting := make(chan *httptest.ResponseRecorder, 1)
+	go func() { exporting <- send("1", http.MethodGet, "/api/backup", "") }()
+	<-store.started
+	if response := refusedRestore("1"); response.Code != http.StatusTooManyRequests || response.Body.String() != refused {
+		t.Fatalf("restore during export = %d %q", response.Code, response.Body.String())
+	}
+	close(store.release)
+	if response := <-exporting; response.Code != http.StatusOK {
+		t.Fatalf("export = %d %q", response.Code, response.Body.String())
+	}
+
+	// Two restores fill the server-wide slots, so a third account's restore is busy.
+	results := make(chan *httptest.ResponseRecorder, maxConcurrentRestores)
+	for user := range maxConcurrentRestores {
+		go func() { results <- restore(strconv.Itoa(user + 2)) }()
+	}
+	for range maxConcurrentRestores {
+		<-store.restoring
+	}
+	if response := refusedRestore("9"); response.Code != http.StatusServiceUnavailable || response.Body.String() != busy {
+		t.Fatalf("restore past the server cap = %d %q", response.Code, response.Body.String())
+	}
+	close(store.open)
+	for range maxConcurrentRestores {
+		if response := <-results; response.Code != http.StatusOK {
+			t.Fatalf("held restore = %d %q", response.Code, response.Body.String())
+		}
+	}
+	if response := restore("9"); response.Code != http.StatusOK {
+		t.Fatalf("restore after release = %d %q", response.Code, response.Body.String())
 	}
 }

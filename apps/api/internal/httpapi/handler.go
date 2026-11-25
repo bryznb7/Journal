@@ -55,7 +55,7 @@ func New(options Options) http.Handler {
 	if now == nil {
 		now = time.Now
 	}
-	options.heavy = &heavyReads{}
+	options.heavy = newHeavyReads()
 	var healthMu sync.Mutex
 	var healthAt time.Time
 	var healthOK bool

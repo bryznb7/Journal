@@ -356,7 +356,10 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Email, Password string }
+	var input struct {
+		Email, Password string
+		BotCheckToken   string `json:"botCheckToken"`
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -366,9 +369,20 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := s.clientIP(r)
-	if s.signInLimited(email, ip) {
+	refused, emailCapped := s.signInLimits(email, ip)
+	if refused || (emailCapped && s.botCheck == nil) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
+	}
+	// Past the per-email cap, ask for the bot check instead of refusing, so failures from strangers' addresses cannot lock the owner out.
+	if emailCapped {
+		if input.BotCheckToken == "" {
+			writeAuthError(w, 429, "bot_check_required", "Too many sign-in attempts for this email. Complete the bot check, then sign in again.")
+			return
+		}
+		if !s.botCheckPassed(w, r, input.BotCheckToken) {
+			return
+		}
 	}
 	var id int64
 	var name, hash string

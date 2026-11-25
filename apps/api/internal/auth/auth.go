@@ -21,7 +21,10 @@ import (
 
 const sessionCookie = "daybook_session"
 
-// Attempts allowed per key in each 15-minute window.
+// limitWindow is the rate-limit window; Help states it as "15 minutes".
+const limitWindow = 15 * time.Minute
+
+// Attempts allowed per key in each limitWindow.
 const (
 	registerIPMax = 10
 	loginIPMax    = 50
@@ -33,6 +36,12 @@ const (
 	manageMax     = 10
 	// Refused sign-ups only; separate from register so strangers never spend an invitee's budget.
 	signupClosedIPMax = 30
+)
+
+// Email-change mail allowed per account and per new address in each emailChangeWindow, so a signed-in user cannot mail strangers without limit.
+const (
+	emailChangeMax    = 5
+	emailChangeWindow = 24 * time.Hour
 )
 
 type userIDKey struct{}
@@ -216,6 +225,10 @@ func (s *Service) clientIP(r *http.Request) string {
 }
 
 func (s *Service) limited(key string, max int) bool {
+	return s.limitedFor(key, max, limitWindow)
+}
+
+func (s *Service) limitedFor(key string, max int, window time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
@@ -229,7 +242,7 @@ func (s *Service) limited(key string, max int) bool {
 	}
 	value := s.attempts[key]
 	if now.After(value.until) {
-		value = attempt{until: now.Add(15 * time.Minute)}
+		value = attempt{until: now.Add(window)}
 	}
 	value.count++
 	s.attempts[key] = value
@@ -237,9 +250,13 @@ func (s *Service) limited(key string, max int) bool {
 	return value.count > max
 }
 
-// signInLimited short-circuits, so a locked email|IP pair does not burn the per-email cap.
-func (s *Service) signInLimited(email, ip string) bool {
-	return s.limited("login-ip:"+ip, loginIPMax) || s.limited("login:"+email+"|"+ip, loginPairMax) || s.limited("login-email:"+email, loginEmailMax)
+// signInLimits reports whether the per-IP or email|IP cap refuses a sign-in, and else whether the per-email cap is reached.
+// It short-circuits, so a locked email|IP pair does not burn the per-email cap.
+func (s *Service) signInLimits(email, ip string) (refused, emailCapped bool) {
+	if s.limited("login-ip:"+ip, loginIPMax) || s.limited("login:"+email+"|"+ip, loginPairMax) {
+		return true, false
+	}
+	return false, s.limited("login-email:"+email, loginEmailMax)
 }
 
 func (s *Service) clearLimit(key string) {

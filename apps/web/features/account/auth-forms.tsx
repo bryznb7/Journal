@@ -34,10 +34,18 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [unverified, setUnverified] = useState(false);
+  // Set once the API answers bot_check_required (too many failed sign-ins for this email from elsewhere); later sign-ins carry a token.
+  const [checkNeeded, setCheckNeeded] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setUnverified(false);
-    try { await accountRequest("/api/auth/sign-in", { email, password }); location.assign(returnTo()); }
-    catch (failure) { const problem = failure as ApiError; setError(problem.message); setUnverified(problem.code === "email_unverified"); setPending(false); }
+    const withCheck = checkNeeded;
+    try { await accountRequest("/api/auth/sign-in", withCheck ? { email, password, botCheckToken: bot.token } : { email, password }); location.assign(returnTo()); }
+    catch (failure) {
+      const problem = failure as ApiError; setError(problem.message); setUnverified(problem.code === "email_unverified");
+      if (problem.code === "bot_check_required") setCheckNeeded(true);
+      if (withCheck) bot.spent();
+      setPending(false);
+    }
   }
   async function resend() {
     setPending(true);
@@ -50,8 +58,9 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
     <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
     <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
     {error && <p role="alert">{error}</p>}
-    <button type="submit" className="primary" disabled={pending}>Sign in</button>
-    {unverified && bot.widget}
+    {checkNeeded && bot.widget}
+    <button type="submit" className="primary" disabled={pending || (checkNeeded && !bot.ready)}>Sign in</button>
+    {unverified && !checkNeeded && bot.widget}
     {unverified && <button type="button" disabled={pending || !bot.ready} onClick={resend}>Resend verification email</button>}
     <p><Link href="/forgot-password">Forgot password?</Link></p>
     <p>New here? <Link href="/sign-up">Create an account</Link></p>
