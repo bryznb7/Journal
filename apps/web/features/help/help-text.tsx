@@ -42,6 +42,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>The deletion is immediate and permanent, and unsent drafts on this device are cleared.</p>
       <p>Account settings &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
       <p>Unsent drafts on your other devices stay in those browsers until you clear the site’s data there. Backups can keep data for about 8 weeks.</p>
+      <p>Can’t sign in to delete it? See <a href="/delete-account">Delete your Dearo account</a>.</p>
     </section>
     <section aria-labelledby="feedback">
       <h2 id="feedback">Send feedback</h2>

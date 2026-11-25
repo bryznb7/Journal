@@ -35,6 +35,7 @@ The active PostgreSQL and Mailpit data have separate named volumes.
 `deploy/.env.example` lists local settings and SMTP replacement instructions, and the three `VAPID_*` values for reminders (all empty to disable them).
 Generate the keys once with the API image's `vapid-keys` command, which prints the two key lines; `VAPID_SUBJECT` is a `mailto:` or `https:` contact.
 Changing the keys needs `DELETE FROM push_subscriptions` and a save of the reminder on each device.
+`DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256` are passed to the web service only, for `/.well-known/assetlinks.json` (empty in `deploy/.env.example`; restart the web container after a change); the README "Google Play" section is the store runbook.
 `DAYBOOK_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
 `deploy/.env` and `data/` are ignored.
 

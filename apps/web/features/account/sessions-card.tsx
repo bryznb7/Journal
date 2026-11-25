@@ -55,7 +55,7 @@ export function SessionsCard() {
     {sessions && <ul className="account-device-list">
       {sessions.map((session) => <li key={session.id} className="account-device">
         <div className="account-device-text">
-          <span className="account-device-name ellipsis">{deviceName(session)}</span>
+          <span className="account-device-name">{deviceName(session)}</span>
           <span className="note">
             {session.current ? <span className="account-device-current">This device</span> : lastActiveText(session, now)}
             {" · "}{signedInText(session, now)}
