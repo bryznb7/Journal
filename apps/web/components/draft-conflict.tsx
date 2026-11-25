@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-export function DraftConflict({ text, onKeep, onUse }: { text: string; onKeep: () => void; onUse: () => void }) {
+// onAppend, where given, keeps both: the saved text, then this device's text below it.
+export function DraftConflict({ text, onKeep, onUse, onAppend }: { text: string; onKeep: () => void; onUse: () => void; onAppend?: () => void }) {
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => { notice.current?.focus(); }, []);
   return <div role="alert" className="thought-draft-error" tabIndex={-1} ref={notice}>
@@ -11,5 +12,6 @@ export function DraftConflict({ text, onKeep, onUse }: { text: string; onKeep: (
     <pre>{text}</pre>
     <button type="button" onClick={onKeep}>Keep saved version</button>
     <button type="button" onClick={onUse}>{"Use this device's text"}</button>
+    {onAppend && <button type="button" onClick={onAppend}>{"Add this device's text below"}</button>}
   </div>;
 }

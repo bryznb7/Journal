@@ -33,8 +33,23 @@ export function pendingDraftLinks(keys: string[], userId: string): { href: strin
   return links;
 }
 
-export function restoredDraftState(storedBase: string | null, serverUpdatedAt: string | null): "resume" | "conflict" {
-  return storedBase !== null && storedBase === (serverUpdatedAt ?? "") ? "resume" : "conflict";
+// A draft with no :base was written where the server copy was unknown: on public/offline.html, which writes the
+// same key. It resumes only onto a blank day, so it can never replace saved text without the user choosing.
+export function restoredDraftState(storedBase: string | null, serverUpdatedAt: string | null, serverContent?: string): "resume" | "conflict" {
+  if (storedBase === null) return serverContent !== undefined && serverContent.trim() === "" ? "resume" : "conflict";
+  return storedBase === (serverUpdatedAt ?? "") ? "resume" : "conflict";
+}
+
+// The account last confirmed signed in on this device, so public/offline.js can write today's entry into that
+// account's draft key on an offline cold start. It holds only the numeric id and goes at sign-out and account deletion.
+export const OFFLINE_USER_KEY = "daybook:offline-user";
+
+export function rememberOfflineUser(storage: ValueStorage, userId: string): void {
+  if (/^\d+$/.test(userId)) storage.setItem(OFFLINE_USER_KEY, userId);
+}
+
+export function forgetOfflineUser(storage: ValueStorage): void {
+  storage.removeItem(OFFLINE_USER_KEY);
 }
 
 // Copies a pre-migration sessionStorage draft into localStorage without ever overwriting a different value.
@@ -62,4 +77,5 @@ export async function signOutDevice(request: typeof fetch, storage: KeyStorage, 
   if (!response.ok && response.status !== 401) throw failure;
   // Collect first: removal shifts key(i).
   for (const key of userDraftKeys(storage, userId)) storage.removeItem(key);
+  forgetOfflineUser(storage);
 }

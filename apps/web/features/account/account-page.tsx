@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
-import { userDraftKeys } from "../../lib/drafts";
+import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
 import { SessionsCard } from "./sessions-card";
 import { TwoFactorCard } from "./two-factor-card";
 
@@ -107,7 +107,7 @@ export function AccountPage() {
       {open === "delete" && <div className="account-row-form" id="account-delete"><form className="account-form" onSubmit={(event) => submit(event, async () => {
         if (!confirm("Permanently delete your Dearo account and all its data?")) return;
         await change("/api/account", "DELETE", { password: deletePassword });
-        try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
+        try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: the account is gone
         location.assign("/sign-up");
       })}>
