@@ -12,6 +12,7 @@ Public account endpoints are `POST /api/auth/register`, `/verify`, `/resend-veri
 `POST /api/auth/sign-out` and `GET /api/auth/me` require a session.
 Authenticated account endpoints are `GET /api/account`, `PUT /api/account/name`, `/password`, `/email`, and `DELETE /api/account`.
 The signed-in devices endpoints are `GET /api/account/sessions`, `DELETE /api/account/sessions/{id}` and `POST /api/account/sessions/revoke-others` (`internal/auth/sessions.go`).
+The two-factor endpoints are `GET /api/account/two-factor` and `POST /api/account/two-factor/setup`, `/enable`, `/disable` and `/recovery-codes` (`internal/auth/twofactor.go`).
 
 ## Passwords, sessions and origin
 
@@ -27,7 +28,7 @@ API mutations require the configured exact `Origin`, including registration and 
 
 ## Rate limits
 
-Rate limits (HTTP 429 `rate_limited`, "Try again later.") use 15-minute windows: register 10 per IP and refused sign-ups (`signup-closed:<ip>`) 30 per IP; sign-in 50 per IP, 10 per email+IP and 50 per email, and a success clears only its email+IP key, as do a password reset and a password change for the address and the IP they come from; past the per-email cap, sign-in asks for the bot check instead of refusing (429 `bot_check_required`, "Too many sign-in attempts for this email. Complete the bot check, then sign in again."; the sign-in form then shows the widget above Sign in and sends `botCheckToken` with every later attempt), so failures from other addresses cannot lock the owner out, and it still answers 429 `rate_limited` when no bot check is configured; forgot-password and resend-verification 10 per email plus 20 per IP shared between them, answering a silent 202 unless the bot check is on and fails (400) or cannot run (503), and re-registering a still-unverified address spends the same 10-per-email budget (429 once used up, with the password swap rolled back); verify and reset-password 20 per IP, with reset checked before Argon2; account changes 10 per user.
+Rate limits (HTTP 429 `rate_limited`, "Try again later.") use 15-minute windows: register 10 per IP and refused sign-ups (`signup-closed:<ip>`) 30 per IP; sign-in 50 per IP, 10 per email+IP and 50 per email, and a success clears only its email+IP key, as do a password reset and a password change for the address and the IP they come from; past the per-email cap, sign-in asks for the bot check instead of refusing (429 `bot_check_required`, "Too many sign-in attempts for this email. Complete the bot check, then sign in again."; the sign-in form then shows the widget above Sign in and sends `botCheckToken` with every later attempt), so failures from other addresses cannot lock the owner out, and it still answers 429 `rate_limited` when no bot check is configured; forgot-password and resend-verification 10 per email plus 20 per IP shared between them, answering a silent 202 unless the bot check is on and fails (400) or cannot run (503), and re-registering a still-unverified address spends the same 10-per-email budget (429 once used up, with the password swap rolled back); verify and reset-password 20 per IP, with reset checked before Argon2; account changes 10 per user; two-factor code checks 10 per account (`totp:<user id>`, `totpAttemptsMax`), at sign-in and when turning it off, cleared by a good code.
 Email-change mail has its own 24-hour budget (`emailChangeMax` 5, `emailChangeWindow`), counted per account and per new address after the password and email-in-use checks, because a successful account change clears the 10-per-user key.
 Expired entries are pruned at most once a minute, and IPv6 clients are bucketed by /64.
 Known limits: a shared NAT shares the per-IP buckets, and 5 or more IPs can reach one email's 50 cap and block its sign-in for 15 minutes.
@@ -42,6 +43,20 @@ Neither write asks for the password, and neither touches push subscriptions, whi
 A sign-in or verification stores its session only while the account still has the email and password hash it checked (`startSession`, whose `INSERT ... SELECT` locks the user row `FOR SHARE`, so it waits for an uncommitted credential change and then rechecks), so a sign-in racing a reset, password change or email change gets 401 instead of a session that outlives it.
 Email changes require the current password, send a confirmation to the new address, and revoke sessions when confirmed.
 Password change, reset and email-change confirmation also delete all of the user's push subscriptions and pending reset and email-change tokens in the same transaction.
+Turning on two-factor sign-in signs out every other session in the same transaction.
+
+## Two-factor sign-in
+
+Two-factor sign-in is opt-in TOTP (RFC 6238: HMAC-SHA1, 6 digits, 30-second steps, one step of skew either side) with recovery codes, in `internal/auth/totp.go` and `twofactor.go`.
+Migration `000013` adds `totp_secret`, `totp_pending_secret` (20 bytes each), `totp_enabled_at` and `totp_last_step` to `users`, with a check that `totp_enabled_at` and `totp_secret` are set together, and the `recovery_codes` table (`user_id`, SHA-256 `code_hash`, `used_at`), which cascades on account deletion.
+The secret is stored as it is, like journal text, because an application key would sit on the same server.
+`POST /api/auth/sign-in` takes an optional `code`; for an account with a secret, after the password and verified-email checks, a missing code answers 401 `two_factor_required` with no session, and a wrong one 401 `invalid_code`.
+A six-digit code must match a step in the window that is later than `totp_last_step`, and the update that moves `totp_last_step` is conditional on it, so a code works once even under concurrent requests; any other code is normalised (lower case, no spaces or hyphens) and checked against the unused recovery codes, which a conditional update marks used.
+Setup (`{password}`) stores a new pending secret and answers `{secret, uri}`, the base32 key and its `otpauth://totp/Dearo:<email>` link, or 409 `two_factor_on`; enable (`{code}`) needs a code from the pending secret (400 `invalid_code`, or 400 `setup_expired` without one), moves it to `totp_secret`, makes ten recovery codes (`xxxxx-xxxxx` from an alphabet without 0, 1, i, l or o) and answers `{recoveryCodes}`.
+Disable (`{password, code}`) accepts a TOTP or recovery code (400 `invalid_code` on these account routes, because the web app treats 401 as a lost session) and clears the secret and the recovery codes; recovery-codes (`{password}`) replaces every code.
+These routes use the `manage:` limiter, and a wrong password answers 401 `invalid_credentials`.
+A password reset leaves two-factor sign-in on, so an email inbox alone does not get past it.
+Per-account backups never include account records, so the secret and recovery codes are only in full database dumps.
 
 ## Invite-only sign-up
 

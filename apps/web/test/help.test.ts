@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 // renderToStaticMarkup puts <!-- --> between adjacent text nodes; a browser shows none.
 const render = (email: string | null) => renderToStaticMarkup(createElement(HelpText, { email })).replaceAll("<!-- -->", "");
-const IDS = ["email", "password", "export", "delete", "feedback"];
+const IDS = ["email", "password", "two-factor", "export", "delete", "feedback"];
 
 test("AC-25 help page is a server page", () => {
   const page = read("app/help/page.tsx");
@@ -99,4 +99,16 @@ test("AC-35 help states when unverified accounts go", () => {
   assert.ok(render(null).includes("Never-verified accounts are deleted once they are 7 days old and no verification link we sent them is still valid."));
   assert.ok(!render(null).includes("deleted after 7 days"));
   assert.ok(!read("features/legal/privacy-text.tsx").includes("deleted after 7 days"));
+});
+
+test("help on a lost authenticator matches the two-factor constants", () => {
+  const totp = root("apps/api/internal/auth/totp.go");
+  const count = totp.match(/recoveryCodeCount\s*=\s*(\d+)/)?.[1];
+  const attempts = totp.match(/totpAttemptsMax\s*=\s*(\d+)/)?.[1];
+  assert.equal(count, "10");
+  assert.equal(attempts, "10");
+  const html = render(null);
+  const section = html.slice(html.indexOf('<section aria-labelledby="two-factor"'), html.indexOf("</section>", html.indexOf('<section aria-labelledby="two-factor"')));
+  for (const s of [`${count} recovery codes`, "each code works once", `${attempts} times in 15 minutes`, "Turn off"]) assert.ok(section.includes(s), s);
+  assert.ok(html.includes("does not turn off two-factor sign-in"));
 });

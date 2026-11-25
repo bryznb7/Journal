@@ -18,6 +18,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
       <li>Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.</li>
       <li>A new email address you asked for, kept until you confirm it or the link expires.</li>
+      <li>If you turn on two-factor sign-in, its secret key and your recovery codes, the codes stored only as a hash. Turning it off or deleting your account removes them.</li>
     </ul>
     <h2>Age</h2>
     <p>Sign-up asks you to confirm: “{AGE_RULE}”</p>

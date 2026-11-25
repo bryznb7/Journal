@@ -2,7 +2,7 @@ import { CONTACT_FALLBACK, LegalPage } from "../legal/legal-page";
 
 // Numbers here are pinned to the code by test/help.test.ts (AC-23).
 export function HelpText({ email }: { email: string | null }) {
-  return <LegalPage title="Help" lede="Answers about emails that do not arrive, passwords, exporting your journal and deleting your account.">
+  return <LegalPage title="Help" lede="Answers about emails that do not arrive, passwords, two-factor sign-in, exporting your journal and deleting your account.">
     <section aria-labelledby="email">
       <h2 id="email">Didn’t get the email?</h2>
       <p>Check your spam folder first. Verification and email-change links last 24 hours; reset links last 1 hour.</p>
@@ -20,6 +20,14 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Only verified accounts get a link, and it lasts 1 hour.</p>
       <p>If sign-up says this email already has an account, use Forgot password.</p>
       <p>Choose a new password of at least 12 characters. Resetting signs you out on every device and turns off reminders, so turn them back on after signing in.</p>
+      <p>Resetting your password does not turn off two-factor sign-in: you still need your authenticator app or a recovery code.</p>
+    </section>
+    <section aria-labelledby="two-factor">
+      <h2 id="two-factor">Lost the phone with your authenticator app?</h2>
+      <p>When you turned on two-factor sign-in you got 10 recovery codes. Enter one in the Authentication code box when you sign in; each code works once.</p>
+      <p>Then open Account settings &gt; Two-factor sign-in, select Turn off, and turn it on again with your new phone. New recovery codes replace all the old ones.</p>
+      <p>A wrong code can be tried 10 times in 15 minutes. After that, wait and try again.</p>
+      <p>No recovery codes left? Write to the contact address below from the email on your account. Without the codes, getting back in can take a while, because we have to be sure it is you.</p>
     </section>
     <section aria-labelledby="export">
       <h2 id="export">How do I export my journal?</h2>
