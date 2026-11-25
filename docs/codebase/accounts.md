@@ -11,11 +11,15 @@ Registration also creates an `app_settings` row.
 Public account endpoints are `POST /api/auth/register`, `/verify`, `/resend-verification`, `/sign-in`, `/forgot-password`, and `/reset-password`.
 `POST /api/auth/sign-out` and `GET /api/auth/me` require a session.
 Authenticated account endpoints are `GET /api/account`, `PUT /api/account/name`, `/password`, `/email`, and `DELETE /api/account`.
+The signed-in devices endpoints are `GET /api/account/sessions`, `DELETE /api/account/sessions/{id}` and `POST /api/account/sessions/revoke-others` (`internal/auth/sessions.go`).
 
 ## Passwords, sessions and origin
 
 Passwords must be at least 12 characters and at most 1024 UTF-8 bytes and are hashed with Argon2id (64 MiB, three iterations, one lane, random salt).
 Sessions use 32 random bytes in an HttpOnly, SameSite=Lax cookie named `daybook_session`; only SHA-256 token digests are stored in PostgreSQL.
+Each session row also has an identity `id` (the only handle the browser sees), `created_at`, `last_seen_at` and `device_label` (migration `000012`).
+`device_label` is a coarse "<browser> on <system>" label from `deviceLabel` in `internal/auth/device.go`, computed from the `User-Agent` when the session starts; the raw header is never stored, and sessions from before `000012` have an empty label, shown as "Unknown device".
+The session lookup moves `last_seen_at` forward when it is at least an hour old (`sessionTouchInterval`), so a busy session writes its row at most once an hour.
 Cookies are Secure for HTTPS origins.
 Sessions expire after 30 days.
 API mutations require the configured exact `Origin`, including registration and account operations.
@@ -31,6 +35,10 @@ Known limits: a shared NAT shares the per-IP buckets, and 5 or more IPs can reac
 ## Session revocation
 
 Password changes and resets revoke all sessions.
+`GET /api/account/sessions` answers `{sessions: [{id, label, createdAt, lastSeenAt, current}]}` for the user's live sessions, this device first, then by `lastSeenAt` newest first.
+`DELETE /api/account/sessions/{id}` ends one of the user's live sessions (204, clearing the cookie when it is the current one); any other id, including another user's, answers 404 `not_found`.
+`POST /api/account/sessions/revoke-others` ends every other session of the user and answers 200 `{revoked: n}`.
+Neither write asks for the password, and neither touches push subscriptions, which are not tied to a session.
 A sign-in or verification stores its session only while the account still has the email and password hash it checked (`startSession`, whose `INSERT ... SELECT` locks the user row `FOR SHARE`, so it waits for an uncommitted credential change and then rechecks), so a sign-in racing a reset, password change or email change gets 401 instead of a session that outlives it.
 Email changes require the current password, send a confirmation to the new address, and revoke sessions when confirmed.
 Password change, reset and email-change confirmation also delete all of the user's push subscriptions and pending reset and email-change tokens in the same transaction.

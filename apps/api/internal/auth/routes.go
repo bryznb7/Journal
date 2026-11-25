@@ -34,6 +34,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.Handle("PUT /api/account/password", s.Middleware(http.HandlerFunc(s.changePassword)))
 	mux.Handle("PUT /api/account/email", s.Middleware(http.HandlerFunc(s.changeEmail)))
 	mux.Handle("DELETE /api/account", s.Middleware(http.HandlerFunc(s.deleteAccount)))
+	mux.Handle("GET /api/account/sessions", s.Middleware(http.HandlerFunc(s.listSessions)))
+	mux.Handle("DELETE /api/account/sessions/{id}", s.Middleware(http.HandlerFunc(s.revokeSession)))
+	mux.Handle("POST /api/account/sessions/revoke-others", s.Middleware(http.HandlerFunc(s.revokeOtherSessions)))
 }
 
 func (s *Service) public(next http.HandlerFunc) http.HandlerFunc {
@@ -420,8 +423,9 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64,
 		s.internalError(w, r, "new session", err)
 		return
 	}
-	expires := s.now().Add(30 * 24 * time.Hour)
-	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) FOR SHARE`, digest[:], id, expires, checkedHash, email)
+	now := s.now()
+	expires := now.Add(30 * 24 * time.Hour)
+	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) FOR SHARE`, digest[:], id, expires, checkedHash, email, now, deviceLabel(r.UserAgent()))
 	if err != nil {
 		s.internalError(w, r, "store session", err)
 		return
