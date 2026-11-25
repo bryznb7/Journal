@@ -1,5 +1,7 @@
 # Verification
 
+This file says how to run each check and which checks need a manual step; what a test asserts is in the test itself.
+
 ## Local gate and CI
 
 `.github/workflows/ci.yml` runs `bash scripts/ci.sh` on every pull request and on pushes to `main` (Ubuntu runner, Node 24, after `npm --prefix apps/web ci`; on a pull request it first fetches `main` as a local branch, because `test/ops-check.test.js` compares `scripts/db-counts.sql` with it).
@@ -33,9 +35,8 @@ Build with `go build ./cmd/api` and Go 1.27.1.
 ## Web unit and end-to-end tests
 
 `apps/web/e2e/public-pages.spec.ts` is the signed-out check; its legal-page mailto assertion runs only when `DAYBOOK_E2E_EXPECT_CONTACT` is set to the address the server under test was given.
-`apps/web/test/service-worker.test.ts` covers `sw.js`; `cleanup.test.ts`, `dashboard-stats.test.ts`, `home-view.test.ts`, `page-head.test.ts` and `pages.test.ts` cover the redesign's helpers and markup; the offline behaviour also needs a manual check on the rebuilt image (DevTools Offline reload of `/dashboard`, `docker compose stop web` reload, `curl -I http://127.0.0.1:4318/sw.js`).
+`apps/web/test/service-worker.test.ts` covers `sw.js`; the offline behaviour also needs a manual check on the rebuilt image (DevTools Offline reload of `/dashboard`, `docker compose stop web` reload, `curl -I http://127.0.0.1:4318/sw.js`).
 Push delivery is checked manually on real devices over HTTPS.
-`apps/web/test/operations.test.ts` pins Caddy's `?` default CSP and log exclude, the load overlay's port reset and (the AC-27 parity test) that `scripts/storage-bytes.sql` repeats the five `storage.sql` subqueries and leaves `db-counts.sql` unchanged, `apps/web/test/proxy.test.ts` pins the nonce CSP and walks `public/` against the proxy matcher, `docs.test.ts` pins the rollback order (the proxy is recreated before the web) and the storage command, and `test/load-test.test.js` pins the contract header and the p95 exit code, the Compose log settings, the Dockerfile pin, `dependabot.yml` and the log rule.
 The e2e test "every page sends one nonce CSP and reports no violation" in `public-pages.spec.ts` checks exactly one nonce policy and no `securitypolicyviolation` event on public pages, and on signed-in pages when `DAYBOOK_E2E_STORAGE_STATE` is set; other tests there cover the 404 pages, the nonce changing per load and the dark theme on `offline.html`, and `daybook.spec.ts` covers the `storage_full` and `client_outdated` save states and the Reload button.
 They run through Caddy on a throwaway stack with the production build, an owner step.
 The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.

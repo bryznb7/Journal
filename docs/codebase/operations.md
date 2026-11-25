@@ -49,6 +49,7 @@ A Postgres primary error message can also quote a value, which the terse setting
 ## Backups, alerts and usage scripts
 
 `scripts/storage-bytes.sql` prints one `storage|<largest account bytes>|<accounts over 30 MiB>|<largest account's version bytes>` line with no ids; run it through stdin into the db container (README Operations, **Storage**), never with `-f`, since the file is not inside the container.
+It repeats the five subqueries of `apps/api/db/queries/storage.sql`, which the AC-27 test in `apps/web/test/operations.test.ts` checks.
 Full database backups use custom-format `pg_dump` from `daybook-self-db-1` into ignored `data/backups/`.
 `scripts/backup-postgres.sh` is the Linux server job (run from cron): one exported-snapshot dump plus a `.counts` file taken from `scripts/db-counts.sql` (read-only row counts, no emails, six per-user table counts including `journal_versions`), a `restic backup` of both, `restic forget` keeping 14 daily and 8 weekly snapshots, then deletion of local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS` (default 7) only after the copy succeeded, a disk check against `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85), the `OK` line in `data/backups/backup.log` last, and a heartbeat ping to `DAYBOOK_BACKUP_PING_URL`.
 Any failure appends a `FAILED` line and pings `/fail` through an exit trap.
