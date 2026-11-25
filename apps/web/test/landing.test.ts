@@ -147,7 +147,7 @@ const LEGAL_COPY = [
   "How long we keep it", "Your account is kept until you delete it.", "Accounts that are never verified are deleted once they are 7 days old and no verification link we sent them is still valid.",
   "Version history is kept in the database, deleted with your account, and not included in the JSON export.",
   "Cookies and local storage", "An HttpOnly session cookie keeps you signed in. Page scripts cannot read it.",
-  "Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage.",
+  "Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage. So you can write today’s entry without a connection, it also keeps the number that identifies your account until you sign out.",
   "No analytics, ads or tracking.",
   "Who else sees it", ", which runs the server.", ", which stores the encrypted backups.",
   ", the email provider, which delivers verification, reset and email-change messages, so it handles your address and those messages.",

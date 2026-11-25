@@ -139,7 +139,7 @@ export function JournalPage({ date }: { date: string }) {
       base.current = entry.updatedAt ?? "";
       const draft = saver.restore();
       // A draft written against an older server version must not overwrite newer text without the user choosing.
-      const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt) === "resume";
+      const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt, entry.content) === "resume";
       setContent((current) => journalContentAfterGet(loadedDate, date, current, entry.content, resume ? draft : null));
       setLoadedDate(date);
       if (resume) void resumeJournalDraft(forceSnapshot, saver);
@@ -303,7 +303,16 @@ export function JournalPage({ date }: { date: string }) {
           setConflict(null);
           forceSnapshot.current = true;
           void saver?.flush();
-        }} />}
+        }}
+        onAppend={content.trim() ? () => {
+          // Both texts stay: the saved version first, then this device's text, as one save.
+          const merged = `${content.trimEnd()}\n\n${conflict.trim()}`;
+          setContent(merged);
+          localStorage.setItem(`${draftKey}:base`, base.current);
+          setConflict(null);
+          saver?.input(merged);
+          void saver?.flush();
+        } : undefined} />}
       <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => editor.current?.focus()); }} />
       <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
       <textarea ref={editor} id="journal-content" rows={16} hidden={view === "read"} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={loadedDate === date ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); saver?.input(event.target.value); }} />

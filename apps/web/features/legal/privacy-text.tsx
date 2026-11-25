@@ -39,7 +39,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <p>Version history is kept in the database, deleted with your account, and not included in the JSON export.</p>
     <h2>Cookies and local storage</h2>
     <p>An HttpOnly session cookie keeps you signed in. Page scripts cannot read it.</p>
-    <p>Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage.</p>
+    <p>Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage. So you can write today’s entry without a connection, it also keeps the number that identifies your account until you sign out.</p>
     <p>No analytics, ads or tracking.</p>
     <h2>Who else sees it</h2>
     <ul>

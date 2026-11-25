@@ -15,7 +15,7 @@ import {
   type ReactNode
 } from "react";
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
-import { pendingDraftLinks, signOutDevice, userDraftKeys } from "../lib/drafts";
+import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
 import { createSettingsSaver } from "../lib/settings";
 import { localDateString, watchLocalDay } from "../lib/dates";
@@ -136,7 +136,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       .then(async (response) => {
         if (response.status === 401) { redirectToSignIn(); return; }
         if (!response.ok) throw new Error("Account unavailable.");
-        setAccount(await response.json() as Account);
+        const signedIn = await response.json() as Account;
+        setAccount(signedIn);
+        try { rememberOfflineUser(localStorage, signedIn.id); } catch {}
       })
       .catch((error: Error) => { if (error.name !== "AbortError") setLoadError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoaded(true); });
