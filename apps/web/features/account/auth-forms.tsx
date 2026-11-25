@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useBotCheck } from "./bot-check";
+import { useClientValue } from "../../components/use-client-value";
 import { AGE_RULE } from "../../lib/brand";
 import { cleanCode } from "../../lib/two-factor";
 
@@ -176,6 +177,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
     const found = values.get("token");
     const purpose = values.get("purpose") ?? "verify";
     history.replaceState(null, "", location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment is read and removed once, after hydration; the server never sees it
     if (!found) { setMessage("This verification link is invalid."); setCanResend(true); return; }
     if (purpose !== "email") { setToken(found); setMessage(""); return; }
     accountRequest("/api/auth/verify", { token: found, purpose })
@@ -223,11 +225,13 @@ export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => { setToken(new URLSearchParams(location.hash.slice(1)).get("token") ?? ""); }, []);
+  // null until hydrated, since the server never sees the fragment; kept once used, because success removes it from the URL.
+  const fragmentToken = useClientValue<string | null>(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "", null);
+  const [usedToken, setUsedToken] = useState<string | null>(null);
+  const token = usedToken ?? fragmentToken;
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true);
-    try { await accountRequest("/api/auth/reset-password", { token, password }); history.replaceState(null, "", location.pathname); setMessage("Password updated. Sign in with your new password."); }
+    try { await accountRequest("/api/auth/reset-password", { token, password }); setUsedToken(token); history.replaceState(null, "", location.pathname); setMessage("Password updated. Sign in with your new password."); }
     catch (failure) { setMessage((failure as Error).message); }
     finally { setPending(false); }
   }

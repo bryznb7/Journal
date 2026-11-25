@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { sectionIcon } from "../../components/icons";
 import { addDays } from "../../lib/activity";
@@ -21,10 +22,10 @@ export function WeekPage() {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
+  useResetOn([api, attempt, today], () => setError(false));
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setError(false);
     Promise.all([
       api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal }),
       api<Thought[]>(`/api/thoughts?from=${localDayRange(addDays(today, -6)).from}&to=${localDayRange(today).to}`, { signal }),

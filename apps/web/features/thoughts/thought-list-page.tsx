@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { sectionIcon } from "../../components/icons";
 import { TagList } from "../../components/tag-list";
@@ -57,15 +58,15 @@ export function ThoughtListPage() {
   }), [router]);
   const linkGuard = { onPointerDown: filters.prepareLink, onPointerUp: filters.activateLink, onPointerCancel: filters.activateLink, onClick: filters.activateLink };
 
-  useEffect(() => { setSearch(query); }, [query]);
+  // The box follows the URL query when it changes from outside, such as Back or a tag link.
+  useResetOn([query], () => setSearch(query));
   useEffect(() => () => filters.cancel(), [filters]);
+  useResetOn([api, query, typeId, revision], () => { setError(""); setThoughts(null); });
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (typeId) params.set("typeId", typeId);
-    setError("");
-    setThoughts(null);
     Promise.all([
       api<ThoughtType[]>("/api/thought-types", { signal: controller.signal }),
       api<Thought[]>(`/api/thoughts?${params}`, { signal: controller.signal })

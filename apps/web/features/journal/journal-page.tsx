@@ -15,7 +15,8 @@ import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { calendarMonthDays, dailyPrompt, localDateString, localDayRange } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
-import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
+import { usePromptOffset } from "../../components/use-prompt-offset";
+import { useResetOn } from "../../components/use-reset-on";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
 import type { JournalEntry, JournalVersion, Thought, ThoughtType } from "../../lib/types";
@@ -87,7 +88,7 @@ export function JournalPage({ date }: { date: string }) {
   const historyButton = useRef<HTMLButtonElement>(null);
   // text: null while the replaced text loads, false when that fetch failed.
   const [otherDevice, setOtherDevice] = useState<{ date: string; text: string | null | false } | null>(null);
-  const [offset, setOffset] = useState(0);
+  const [offset, nextPrompt] = usePromptOffset(userId, today);
   const [dayThoughts, setDayThoughts] = useState<{ date: string; thoughts: Thought[]; types: ThoughtType[] } | null>(null);
   const [thoughtsError, setThoughtsError] = useState("");
   const [thoughtsAttempt, setThoughtsAttempt] = useState(0);
@@ -95,9 +96,6 @@ export function JournalPage({ date }: { date: string }) {
   const isToday = today === date;
   // The restore button is the page's primary action while it shows, so onboarding's Start writing steps aside.
   const restorePending = otherDevice?.date === date && otherDevice.text !== false;
-  useEffect(() => {
-    if (today) try { setOffset(readPromptOffset(localStorage, userId, today)); } catch {}
-  }, [userId, today]);
   const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
   const draftKey = `daybook:${userId}:journal:${date}`;
 
@@ -124,16 +122,20 @@ export function JournalPage({ date }: { date: string }) {
     { base: () => base.current, verify: () => checkAccount(userId) }
   );
 
-  useEffect(() => {
-    forceSnapshot.current = false;
-    dateRef.current = date;
+  // A new load clears the previous one's state in the render that starts it.
+  useResetOn([api, attempt, date, draftKey, saver], () => {
     if (!saver) return;
-    const controller = new AbortController();
     setError("");
     setLoadedDate("");
     setSaveStatus("");
     setConflict(null);
     setOtherDevice(null);
+  });
+  useEffect(() => {
+    forceSnapshot.current = false;
+    dateRef.current = date;
+    if (!saver) return;
+    const controller = new AbortController();
     api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
       if (controller.signal.aborted) return;
       base.current = entry.updatedAt ?? "";
@@ -151,11 +153,10 @@ export function JournalPage({ date }: { date: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loadedDate is read as it was when this load began; as a dependency it would refetch forever, because this effect sets it
   }, [api, attempt, date, draftKey, saver]);
 
+  useResetOn([api, date, thoughtsAttempt], () => { setDayThoughts(null); setThoughtsError(""); });
   useEffect(() => {
     const controller = new AbortController();
     const { from, to } = localDayRange(date);
-    setDayThoughts(null);
-    setThoughtsError("");
     Promise.all([
       api<Thought[]>(`/api/thoughts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal: controller.signal }),
       api<ThoughtType[]>("/api/thought-types", { signal: controller.signal })
@@ -164,8 +165,9 @@ export function JournalPage({ date }: { date: string }) {
     return () => controller.abort();
   }, [api, date, thoughtsAttempt]);
 
+  useResetOn([api, date, draftKey, onboardingKey, today], () => { if (!today || date !== today) setShowOnboarding(false); });
   useEffect(() => {
-    if (!today || date !== today) { setShowOnboarding(false); return; }
+    if (!today || date !== today) return;
     const controller = new AbortController();
     void applyJournalOnboardingStatus(
       api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal }),
@@ -290,7 +292,7 @@ export function JournalPage({ date }: { date: string }) {
       </section>}
       {isToday && <section className="prompt-card" aria-label="Today’s prompt">
         <p className="prompt-text" aria-live="polite">{dailyPrompt(date, offset)}</p>
-        <button type="button" className="ghost" onClick={() => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, date, offset + 1); } catch {} }}>Different prompt</button>
+        <button type="button" className="ghost" onClick={nextPrompt}>Different prompt</button>
       </section>}
       {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
       {!ready && !error && conflict === null && <p role="status" className="note">Loading journal…</p>}

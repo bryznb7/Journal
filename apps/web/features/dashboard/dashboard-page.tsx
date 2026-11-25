@@ -6,7 +6,8 @@ import { PageHeading } from "../../components/page-heading";
 import { wordsByDate } from "../../lib/activity";
 import { dailyPrompt } from "../../lib/dates";
 import { onThisDayPath } from "../../lib/memories";
-import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
+import { usePromptOffset } from "../../components/use-prompt-offset";
+import { useResetOn } from "../../components/use-reset-on";
 import type { Dashboard, MemoryItem, OnThisDay, WishlistItem } from "../../lib/types";
 import { HomeView } from "./home-view";
 
@@ -23,12 +24,12 @@ export function DashboardPage() {
   const [goals, setGoals] = useState<WishlistItem[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [offset, setOffset] = useState(0);
+  const [offset, onNewPrompt] = usePromptOffset(userId, today);
 
+  useResetOn([api, attempt, today], () => setError(""));
   useEffect(() => {
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
-    setError("");
     api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal: controller.signal })
       .then((value) => { if (live()) setDashboard(value); })
       .catch((cause: Error) => {
@@ -45,9 +46,6 @@ export function DashboardPage() {
     return () => controller.abort();
   }, [api, attempt, today]);
 
-  useEffect(() => {
-    if (today) try { setOffset(readPromptOffset(localStorage, userId, today)); } catch {}
-  }, [userId, today]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const name = account.name.split(/\s+/)[0] || "there";
@@ -64,7 +62,6 @@ export function DashboardPage() {
   }
 
   const startedToday = (wordsByDate(dashboard.activity).get(today) ?? 0) > 0;
-  const onNewPrompt = () => { setOffset(offset + 1); try { writePromptOffset(localStorage, userId, today, offset + 1); } catch {} };
 
   return (
     <>

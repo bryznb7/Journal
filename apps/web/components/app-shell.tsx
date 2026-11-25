@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from "react";
@@ -27,6 +28,7 @@ import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, logo, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
+import { useClientValue } from "./use-client-value";
 
 export type DaybookContext = {
   userId: string;
@@ -89,13 +91,9 @@ function validSettings(value: Settings): Settings {
 export function useLocalToday(): string;
 export function useLocalToday(initial: null): string | null;
 export function useLocalToday(initial: string | null = localDateString()): string | null {
-  const [today, setToday] = useState(initial);
-  useEffect(() => {
-    setToday(localDateString());
-    return watchLocalDay(setToday);
-  }, []);
-  return today;
+  return useSyncExternalStore(subscribeLocalDay, localDateString, () => initial);
 }
+const subscribeLocalDay = (onChange: () => void) => watchLocalDay(() => onChange());
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
@@ -110,7 +108,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const sidebar = useRef<HTMLElement>(null);
   const accountWrap = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement>(null);
-  const [invalidated, setInvalidated] = useState(false);
   const [outdated, setOutdated] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
@@ -118,12 +115,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsLocked, setSettingsLocked] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [status, setStatusValue] = useState({ message: "", state: "default" as "default" | "success" | "error" });
-  const [collapsed, setCollapsed] = useState(false);
+  // The stored preference is read in the browser only; a toggle here wins from then on.
+  const storedCollapsed = useClientValue(() => { try { return readCollapsed(localStorage); } catch { return false; } }, false);
+  const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
+  const collapsed = collapsedChoice ?? storedCollapsed;
   const [menuOpen, setMenuOpen] = useState(false);
   const [todayWritten, setTodayWrittenValue] = useState<boolean | null>(null);
   const themeGroup = useRef<HTMLDivElement>(null);
   const refocusTheme = useRef(false);
-  const [isMac, setMac] = useState(false);
+  const isMac = useClientValue(() => /Mac|iPhone|iPad/.test(navigator.platform), false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState("");
   const [drafts, setDrafts] = useState<{ href: string; label: string }[]>([]);
@@ -173,6 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- read after commit, once the page's own effects have restored or removed its drafts
       setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !(pathname === "/journal" && l.href === `/journal/${today}`)) : []);
     } catch {}
   }, [pathname, userId, today]);
@@ -223,11 +224,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [identity, settingsWriter]);
 
   const identityValid = isLoaded ? identity.sync(userId ?? null) : false;
+  // Another account signed in under this shell (another tab): the page reloads rather than mix two accounts.
+  const invalidated = isLoaded && identity.getShellUserId() !== null && identity.getShellUserId() !== userId;
 
   useEffect(() => {
     if (!isLoaded) return;
-    if (identity.getShellUserId() && identity.getShellUserId() !== userId) {
-      setInvalidated(true);
+    if (invalidated) {
       location.reload();
       return;
     }
@@ -235,7 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       redirectToSignIn();
       return;
     }
-  }, [identity, isLoaded, isSignedIn, loadError, userId]);
+  }, [invalidated, isLoaded, isSignedIn, loadError, userId]);
 
   useEffect(() => {
     if (!identityValid || !isSignedIn || !userId) return;
@@ -252,8 +254,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
 
   useEffect(() => {
-    try { setCollapsed(readCollapsed(localStorage)); } catch {}
-    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
     const media = matchMedia("(max-width: 760px)");
     const close = () => setNavOpen(false);
     media.addEventListener("change", close);
@@ -314,7 +314,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const toggleCollapsed = () => {
     const next = !collapsed;
-    setCollapsed(next);
+    setCollapsedChoice(next);
     setMenuOpen(false);
     try { writeCollapsed(localStorage, next); } catch {}
   };

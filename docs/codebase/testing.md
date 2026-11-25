@@ -4,15 +4,18 @@ This file says how to run each check and which checks need a manual step; what a
 
 ## Local gate and CI
 
-`.github/workflows/ci.yml` runs `bash scripts/ci.sh` on every pull request and on pushes to `main` (Ubuntu runner, Node 24, after `npm --prefix apps/web ci`; on a pull request it first fetches `main` as a local branch, because `test/ops-check.test.js` compares `scripts/db-counts.sql` with it).
+`.github/workflows/ci.yml` has three jobs, run on every pull request, on pushes to `main` and every Monday at 03:17 UTC: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 24, after `npm --prefix apps/web ci`; on a pull request it first fetches `main` as a local branch, because `test/ops-check.test.js` compares `scripts/db-counts.sql` with it).
+`security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
+`e2e` (not on the weekly run) installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
 The same script is the local gate.
 It runs `npm test`, then (with Docker) `scripts/test-api.sh`, the sqlc drift check and the web production build, stopping at the first failure, and `--fast` runs only `npm test`.
 `.githooks/pre-push` runs the fast gate before every push once a clone has `git config core.hooksPath .githooks`.
 Run `npm --prefix apps/web install`, then `npm test` from the repository root.
 Root tests cover the `.claude/workflows/` scripts, the `daybook-company` skill's rules and eval cases (including the AC-34 pin that `ops-check` may read only the response headers of an unauthenticated `GET /`), `scripts/run-tokens.mjs` (`test/run-tokens.test.js`, on fixture transcripts in `test/fixtures/run-tokens/`), `scripts/ops-check.mjs` (`test/ops-check.test.js`, against a local HTTPS server with the test-only self-signed localhost certificate in `test/fixtures/ops-check/`, including the landing page's nonce CSP cases), `scripts/company-dashboard.mjs` (`test/company-dashboard.test.js`, on inline notebook tables, plus every route over HTTP from a temporary notebook), `scripts/ops-alert.sh` (`test/ops-alert.test.js`, with Git Bash on Windows, against a stub `docker` and `openssl` on the `PATH`), `scripts/load-test.mjs` (`test/load-test.test.js`, against a fake API), the Play listing images in `store/google-play/` and `scripts/store-assets.mjs` (`test/store-assets.test.js`: file names, PNG sizes, and that the script answers every `/api` request itself), and the web checks.
 `npm --prefix apps/web test` runs `typecheck` (`next typegen && tsc --noEmit`, so the route types are fresh and a type error fails without a build), then `lint` (`eslint . --max-warnings 0`; `apps/web/eslint.config.mjs` is Next's `core-web-vitals` and `typescript` configs with no rule overrides), then the unit tests.
-`apps/web/eslint-suppressions.json` is ESLint's baseline of the violations that predate the linter, in three rules (`react-hooks/set-state-in-effect`, `react-hooks/refs`, `@next/next/no-html-link-for-pages`): the rules stay on, so a new violation fails, and fixing a recorded one fails with unused suppressions until `npx eslint . --prune-suppressions` is run in `apps/web`.
-Never add to that file for new code.
+ESLint runs with no baseline: every rule applies to all of `apps/web`.
+Where an effect really must set state or a ref is passed while rendering, the line carries `eslint-disable-next-line` with the reason (seven today: the verify-email fragment, the shell's unsaved-writing list, the wishlist's URL action, the reminder and settings loads, which set state only after an `await` the rule cannot see past, and the thought editor's two save callbacks).
+Browser-only values use `useClientValue` (`components/use-client-value.ts`, `useSyncExternalStore` with a server snapshot), and per-load state is cleared with `useResetOn` (`components/use-reset-on.ts`) in the render that starts the load, not in the effect.
 Run `npm --prefix apps/web run build` for the production frontend.
 
 ## Load test and workflow tests
@@ -32,15 +35,18 @@ A second database, `daybook_rollback`, is migrated `up`, given one local account
 It then runs staticcheck (`honnef.co/go/tools` pinned to `v0.8.2` in the script and bumped by hand, since Dependabot does not see it; ST1005 is off because the API's error strings are its user-facing messages; it runs before the tests' network is cut, because `go run` fetches it), `go vet` and every Go test with the Go image from `apps/api/Dockerfile`, fails if any database test skipped, and removes the containers on exit.
 `PKG` limits the packages, and extra arguments pass through to `go test`.
 `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff` checks generated code.
-Build with `go build ./cmd/api` and Go 1.27.1.
+Build with `go build ./cmd/api` and Go 1.27.4.
 
 ## Web unit and end-to-end tests
+
+`scripts/e2e-ci.sh` is the end-to-end gate: it starts Compose project `daybook-e2e` from `deploy/compose.yaml` (`up --build --wait`, with `DAYBOOK_CONTACT_EMAIL=help@example.test`), refuses to run while the `daybook-self` stack holds the ports, signs up a fresh account with `scripts/e2e-account.mjs` (register, the Mailpit link, verify with the password; loopback origins only; it writes the ignored `apps/web/.auth/e2e.json` storage state and the account's email and password for the sign-out test), runs every Playwright test in both projects with `DAYBOOK_E2E_BASE_URL` set to the origin without a trailing slash (the specs send it as the `Origin` header), prints the api, web and proxy logs on failure, and removes the project and its volumes.
+Extra arguments go to `playwright test`; the Turnstile tests stay skipped because the stack has no site key.
 
 `apps/web/e2e/public-pages.spec.ts` is the signed-out check; its legal-page mailto assertion runs only when `DAYBOOK_E2E_EXPECT_CONTACT` is set to the address the server under test was given.
 `apps/web/test/service-worker.test.ts` covers `sw.js`; the offline behaviour also needs a manual check on the rebuilt image (DevTools Offline reload of `/dashboard`, `docker compose stop web` reload, `curl -I http://127.0.0.1:4318/sw.js`).
 Push delivery is checked manually on real devices over HTTPS.
 The e2e test "every page sends one nonce CSP and reports no violation" in `public-pages.spec.ts` checks exactly one nonce policy and no `securitypolicyviolation` event on public pages, and on signed-in pages when `DAYBOOK_E2E_STORAGE_STATE` is set; other tests there cover the 404 pages, the nonce changing per load and the dark theme on `offline.html`, and `daybook.spec.ts` covers the `storage_full` and `client_outdated` save states and the Reload button.
-They run through Caddy on a throwaway stack with the production build, an owner step.
+They run through Caddy on a throwaway stack with the production build: in CI through `scripts/e2e-ci.sh`, and by hand against a local stack.
 The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
 With that flag `public-pages.spec.ts` waits for the widget's token instead of network idle on `/sign-up`, `/forgot-password` and `/verify-email`, because Turnstile's iframe keeps a request open, and expects the test key's fixed token in the resend body.
 The sign-out e2e test runs only when `DAYBOOK_E2E_EMAIL` and `DAYBOOK_E2E_PASSWORD` are set.

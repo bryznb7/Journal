@@ -1,23 +1,24 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { icons } from "../../components/icons";
+import { useClientValue } from "../../components/use-client-value";
 import { savePublicTheme } from "../../lib/theme";
 import type { AppearanceMode } from "../../lib/types";
 
 const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
 
 export function ThemeToggle() {
-  const [mode, setMode] = useState<AppearanceMode>("system");
-
-  // The bootstrap script already painted the stored theme; this only syncs the checked radio.
-  useEffect(() => {
+  // The bootstrap script already painted the stored theme; the checked radio follows it until a choice is made here.
+  const painted = useClientValue<AppearanceMode>(() => {
     const theme = document.documentElement.dataset.theme;
-    if (theme === "light" || theme === "dark" || theme === "system") setMode(theme);
-  }, []);
+    return theme === "light" || theme === "dark" || theme === "system" ? theme : "system";
+  }, "system");
+  const [chosen, setChosen] = useState<AppearanceMode | null>(null);
+  const mode = chosen ?? painted;
 
   const choose = (m: AppearanceMode) => {
-    setMode(m);
+    setChosen(m);
     savePublicTheme(m);
   };
 

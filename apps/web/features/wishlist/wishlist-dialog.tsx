@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useDaybook } from "../../components/app-shell";
+import { useIsClient } from "../../components/use-client-value";
 import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
 import type { WishlistPayload } from "../../lib/wishlist";
@@ -18,8 +19,9 @@ export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: 
   const dialog = useRef<HTMLDialogElement>(null);
   const invoker = useRef<HTMLElement | null>(null);
   const closeAction = useRef(onClose);
-  closeAction.current = onClose;
-  const [mounted, setMounted] = useState(false);
+  // The latest onClose, for the dialog's close event; set after render, never during it.
+  useLayoutEffect(() => { closeAction.current = onClose; });
+  const mounted = useIsClient();
   const [title, setTitle] = useState(item?.title ?? "");
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [status, setStatus] = useState(item?.completedAt ? "completed" : item?.droppedAt ? "dropped" : "active");
@@ -29,7 +31,6 @@ export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
     if (!mounted) return;
     const element = dialog.current;

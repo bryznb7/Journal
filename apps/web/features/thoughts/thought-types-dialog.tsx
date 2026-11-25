@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useDaybook, type DaybookContext } from "../../components/app-shell";
+import { useIsClient } from "../../components/use-client-value";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { createTypeRenamer } from "../../lib/settings";
 import { typeChipClass } from "../../lib/thoughts";
@@ -65,9 +66,8 @@ export function ThoughtTypesDialog({ types, onTypesChange, onClosed }: {
   const [newName, setNewName] = useState("");
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<ThoughtType | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
 
-  useEffect(() => { setMounted(true); }, []);
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;

@@ -1,4 +1,5 @@
 import { icons } from "../../components/icons";
+import Link from "next/link";
 import { InstallButton } from "../../components/install-button";
 import { HomeMockup, JournalMockup, MemoriesMockup, ThoughtsMockup, WishlistMockup } from "./mockups";
 import { PublicShell } from "./public-shell";
@@ -17,8 +18,8 @@ export function LandingPage() {
       <div className="landing-hero-row">
         <p className="public-lede">A private daily journal that remembers your past years, keeps your thoughts in order and tracks what you want next.</p>
         <div className="landing-actions">
-          <a className="button-link primary" href="/sign-up">Create account</a>
-          <a className="button-link" href="/sign-in">Sign in</a>
+          <Link className="button-link primary" href="/sign-up">Create account</Link>
+          <Link className="button-link" href="/sign-in">Sign in</Link>
           <InstallButton className="button-link" />
         </div>
       </div>
@@ -46,7 +47,7 @@ export function LandingPage() {
         </div>
         <div className="landing-cta">
           <h3>Start your journal.</h3>
-          <a className="button-link primary" href="/sign-up">Create account</a>
+          <Link className="button-link primary" href="/sign-up">Create account</Link>
           <p>We’ll email you a link to confirm your address.</p>
         </div>
       </section>

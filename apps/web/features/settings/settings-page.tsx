@@ -60,6 +60,7 @@ export function SettingsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load() sets state only after its request settles; the rule cannot see past the await
     void load(controller.signal).catch((error: Error) => {
       if (!controller.signal.aborted && error.name !== "AbortError") setLoadingError(error.message || "Unable to load settings.");
     });
