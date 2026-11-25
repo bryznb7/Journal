@@ -1190,6 +1190,61 @@ func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 	}
 }
 
+// A reset still open when the session insert runs must be waited for, or its DELETE FROM sessions misses the new session.
+func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
+	pool, service, _, _ := accountMux(t)
+	ctx := context.Background()
+	email := fmt.Sprintf("auth-race-open-%d@example.test", time.Now().UnixNano())
+	id := verifiedAccount(t, pool, email, "old password 1234")
+	var checked string
+	if err := pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&checked); err != nil {
+		t.Fatal(err)
+	}
+	newHash, err := hashPassword("new password 5678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Like consumeToken mid-transaction: the hash is changed and sessions are cleared, but nothing is committed yet.
+	reset, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reset.Rollback(ctx) }()
+	if _, err := reset.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, id, newHash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reset.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked)
+		done <- w
+	}()
+	// Commit once the insert waits on the row lock, or as soon as it has answered without waiting (the bug).
+	for deadline := time.Now().Add(10 * time.Second); len(done) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		var waiting bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO sessions%')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+	}
+	if err := reset.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w := <-done
+	if w.Code != 401 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("sign-in during an open reset: %d %s", w.Code, w.Body.String())
+	}
+	var sessions int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE user_id = $1`, id).Scan(&sessions); err != nil || sessions != 0 {
+		t.Fatalf("sessions after the reset = %d, %v", sessions, err)
+	}
+}
+
 // A reset or password change proves ownership, so it lifts the email|IP sign-in lockout.
 func TestCredentialChangeLiftsSignInLockout(t *testing.T) {
 	pool, _, mail, request := accountMux(t)

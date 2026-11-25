@@ -412,6 +412,8 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 // startSession stores a new session, sets its cookie and answers 200 with the account.
 // The insert happens only while the account still has the email and password hash the caller checked,
 // so a password reset, password change or email change that commits during the check cannot be outlived by this session.
+// FOR SHARE waits for an uncommitted credential change on the row and then rechecks it; a plain SELECT would read the
+// old hash, insert, and miss that change's DELETE FROM sessions.
 func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string) {
 	raw, digest, err := randomToken()
 	if err != nil {
@@ -419,7 +421,7 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64,
 		return
 	}
 	expires := s.now().Add(30 * 24 * time.Hour)
-	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5)`, digest[:], id, expires, checkedHash, email)
+	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) FOR SHARE`, digest[:], id, expires, checkedHash, email)
 	if err != nil {
 		s.internalError(w, r, "store session", err)
 		return
