@@ -1,0 +1,18 @@
+{
+  "year": 1,
+  "daysWritten": 1,
+  "totalWords": 1,
+  "longestEntry": {
+    "date": "text",
+    "words": 1
+  },
+  "busiestWeekday": {
+    "weekday": 1,
+    "days": 1
+  },
+  "longestStreak": {
+    "count": 1,
+    "startsOn": "text",
+    "endsOn": "text"
+  }
+}

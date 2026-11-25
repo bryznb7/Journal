@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "kind": "text",
+      "date": "text",
+      "id": 1,
+      "occurredOn": "text",
+      "createdAt": "text",
+      "title": "text",
+      "typeName": "text",
+      "excerpt": "text",
+      "wordCount": 1
+    }
+  ],
+  "nextCursor": "text"
+}

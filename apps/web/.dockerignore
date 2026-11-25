@@ -1,3 +1,5 @@
 .next
 node_modules
 npm-debug.log
+# Imports the API's response fixtures, which are outside this build context.
+test/api-shapes.test.ts

@@ -40,6 +40,11 @@ A user is never released after any device accepted, and a crash between claim an
 Every web API request also carries `X-Daybook-Time-Zone` (the browser's IANA zone, `browserTimeZone` in `apps/web/lib/api.ts`); `Options.today` (`internal/httpapi/today.go`) uses it for "today" in wishlist state, the streak, the dashboard month summary, search dates, the birth-date check, restore and the export file name, and falls back to `Options.Today` (the date in Asia/Taipei) when it is missing or not `UTC` or an Area/City name.
 A thought create or update whose type another device deleted after the type check gets the same 400 as an unknown type.
 Request and response shapes are defined by route handlers and web types; keep them synchronized.
+`TestResponseShapes` in `apps/api/internal/httpapi/shapes_test.go` writes one JSON fixture per response type to `testdata/shapes/`: the type a store method returns and the handler writes unchanged, or the handler's own `reminderResponse`.
+`apps/web/test/api-shapes.test.ts` type-checks each fixture against the type in `lib/types.ts` that mirrors it, so a removed, renamed or retyped field fails `npm test`; a field the API adds does not.
+After changing a response type, delete its fixture and run `bash scripts/test-api.sh`: the test writes the missing file and fails that run, and it passes on the next.
+The account responses of `internal/auth` have no fixture.
+`apps/web/.dockerignore` keeps that web test out of the web image build, whose context holds no API files.
 
 ## Migrations
 

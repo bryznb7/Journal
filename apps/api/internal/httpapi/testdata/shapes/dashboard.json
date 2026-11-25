@@ -1,0 +1,35 @@
+{
+  "month": {
+    "daysWritten": 1,
+    "wordsWritten": 1,
+    "elapsedDays": 1,
+    "completionPercent": 1
+  },
+  "streak": {
+    "count": 1,
+    "endsOn": "text"
+  },
+  "recentThoughts": [
+    {
+      "id": 1,
+      "typeId": 1,
+      "typeName": "text",
+      "title": "text",
+      "content": "text",
+      "createdAt": "text",
+      "updatedAt": "text"
+    }
+  ],
+  "wishlist": {
+    "active": 1,
+    "completed": 1,
+    "dropped": 1
+  },
+  "birthDate": "text",
+  "activity": [
+    {
+      "date": "text",
+      "words": 1
+    }
+  ]
+}
