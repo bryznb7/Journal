@@ -554,7 +554,7 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 		t.Fatal("wrong password verified the address")
 	}
 	// consumeToken re-checks the password hash, so a re-registration between verify's SELECT and the consume cannot activate the account.
-	if err := service.consumeToken(context.Background(), attackerLink, "verify", "not-the-current-hash"); !errors.Is(err, errInvalidToken) {
+	if _, err := service.consumeToken(context.Background(), attackerLink, "verify", "not-the-current-hash"); !errors.Is(err, errInvalidToken) {
 		t.Fatalf("stale hash consume: %v", err)
 	}
 	var tokenRows int
@@ -1150,5 +1150,137 @@ func TestEmailChangeMailBudget(t *testing.T) {
 	}
 	if code := change(accounts[2], fmt.Sprintf("auth-other-target-%d@example.test", stamp)); code != 202 {
 		t.Fatalf("address cap spent the account budget: %d", code)
+	}
+}
+
+// A sign-in whose password check ran before a reset committed must not store a session that outlives the reset.
+func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
+	pool, service, _, _ := accountMux(t)
+	email := fmt.Sprintf("auth-race-%d@example.test", time.Now().UnixNano())
+	id := verifiedAccount(t, pool, email, "old password 1234")
+	var checked string
+	if err := pool.QueryRow(context.Background(), `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&checked); err != nil {
+		t.Fatal(err)
+	}
+	// The reset commits between the sign-in's password check and its session insert.
+	newHash, err := hashPassword("new password 5678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `UPDATE users SET password_hash = $2 WHERE id = $1`, id, newHash); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked)
+	if w.Code != 401 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("stale sign-in: %d %s", w.Code, w.Body.String())
+	}
+	var sessions int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions WHERE user_id = $1`, id).Scan(&sessions); err != nil || sessions != 0 {
+		t.Fatalf("sessions = %d, %v", sessions, err)
+	}
+	// An email change in the same window is refused the same way.
+	if _, err := pool.Exec(context.Background(), `UPDATE users SET email = $2 WHERE id = $1`, id, "moved-"+email); err != nil {
+		t.Fatal(err)
+	}
+	w = httptest.NewRecorder()
+	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", newHash)
+	if w.Code != 401 {
+		t.Fatalf("sign-in by the old email: %d %s", w.Code, w.Body.String())
+	}
+}
+
+// A reset still open when the session insert runs must be waited for, or its DELETE FROM sessions misses the new session.
+func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
+	pool, service, _, _ := accountMux(t)
+	ctx := context.Background()
+	email := fmt.Sprintf("auth-race-open-%d@example.test", time.Now().UnixNano())
+	id := verifiedAccount(t, pool, email, "old password 1234")
+	var checked string
+	if err := pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&checked); err != nil {
+		t.Fatal(err)
+	}
+	newHash, err := hashPassword("new password 5678")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Like consumeToken mid-transaction: the hash is changed and sessions are cleared, but nothing is committed yet.
+	reset, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reset.Rollback(ctx) }()
+	if _, err := reset.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, id, newHash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reset.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked)
+		done <- w
+	}()
+	// Commit once the insert waits on the row lock, or as soon as it has answered without waiting (the bug).
+	for deadline := time.Now().Add(10 * time.Second); len(done) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		var waiting bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO sessions%')`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+	}
+	if err := reset.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w := <-done
+	if w.Code != 401 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("sign-in during an open reset: %d %s", w.Code, w.Body.String())
+	}
+	var sessions int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE user_id = $1`, id).Scan(&sessions); err != nil || sessions != 0 {
+		t.Fatalf("sessions after the reset = %d, %v", sessions, err)
+	}
+}
+
+// A reset or password change proves ownership, so it lifts the email|IP sign-in lockout.
+func TestCredentialChangeLiftsSignInLockout(t *testing.T) {
+	pool, _, mail, request := accountMux(t)
+	email := fmt.Sprintf("auth-lockout-%d@example.test", time.Now().UnixNano())
+	verifiedAccount(t, pool, email, "forgotten password 1")
+	const ip = "198.51.100.40"
+	lockOut := func() {
+		t.Helper()
+		for range loginPairMax + 1 {
+			request(http.MethodPost, "/api/auth/sign-in", ip, map[string]string{"email": email, "password": "wrong password 000"}, nil)
+		}
+	}
+	signIn := func(password string) *httptest.ResponseRecorder {
+		return request(http.MethodPost, "/api/auth/sign-in", ip, map[string]string{"email": email, "password": password}, nil)
+	}
+	lockOut()
+	if w := request(http.MethodPost, "/api/auth/forgot-password", ip, map[string]string{"email": email}, nil); w.Code != 202 {
+		t.Fatalf("forgot: %d", w.Code)
+	}
+	token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
+	if len(token) != 2 {
+		t.Fatal("reset token not mailed")
+	}
+	if w := request(http.MethodPost, "/api/auth/reset-password", ip, map[string]string{"token": token[1], "password": "reset password 222"}, nil); w.Code != 204 {
+		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
+	}
+	w := signIn("reset password 222")
+	if w.Code != 200 {
+		t.Fatalf("sign-in after reset: %d %s", w.Code, w.Body.String())
+	}
+	cookie := w.Result().Cookies()[0]
+	lockOut()
+	if w := request(http.MethodPut, "/api/account/password", ip, map[string]string{"currentPassword": "reset password 222", "newPassword": "changed password 333"}, cookie); w.Code != 204 {
+		t.Fatalf("password change: %d %s", w.Code, w.Body.String())
+	}
+	if w := signIn("changed password 333"); w.Code != 200 {
+		t.Fatalf("sign-in after password change: %d %s", w.Code, w.Body.String())
 	}
 }

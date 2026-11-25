@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { UpdateBanner } from "../components/update-banner";
-import { scheduleMidnight } from "../lib/dates";
+import { scheduleMidnight, watchLocalDay } from "../lib/dates";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -71,6 +71,65 @@ test("AC-23 scheduleMidnight re-arms at each local midnight", (t) => {
   stop();
   t.mock.timers.tick(24 * 3600_000);
   assert.deepEqual(ticks, ["2026-11-19", "2026-11-20"]);
+});
+
+test("watchLocalDay re-checks the day on wake when the midnight timer slept through", () => {
+  let clock = new Date(2026, 10, 18, 22, 0, 0);
+  const timers = new Set<number>();
+  let nextTimer = 0;
+  const listeners = new Map<string, Set<() => void>>();
+  const target = {
+    addEventListener: (type: string, listener: () => void) => { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type)!.add(listener); },
+    removeEventListener: (type: string, listener: () => void) => { listeners.get(type)?.delete(listener); },
+    dispatchEvent: () => true
+  };
+  const doc = { ...target, visibilityState: "hidden" as DocumentVisibilityState };
+  const emit = (type: string) => { for (const listener of [...(listeners.get(type) ?? [])]) listener(); };
+  const days: string[] = [];
+  // Timers never fire here: a suspended laptop or PWA.
+  const stop = watchLocalDay((day) => days.push(day), {
+    now: () => clock, win: target as never, doc: doc as never,
+    setTimer: () => { timers.add(++nextTimer); return nextTimer; },
+    clearTimer: (timer) => { timers.delete(timer as number); }
+  });
+  assert.equal(timers.size, 1);
+  clock = new Date(2026, 10, 19, 7, 30, 0);
+  emit("visibilitychange");
+  assert.deepEqual(days, [], "a hidden page does not update");
+  doc.visibilityState = "visible";
+  emit("visibilitychange");
+  assert.deepEqual(days, ["2026-11-19"]);
+  assert.equal(timers.size, 1, "the midnight timer is re-armed, not duplicated");
+  emit("focus");
+  emit("pageshow");
+  assert.deepEqual(days, ["2026-11-19"], "an unchanged day is not reported again");
+  clock = new Date(2026, 10, 20, 8, 0, 0);
+  emit("focus");
+  assert.deepEqual(days, ["2026-11-19", "2026-11-20"]);
+  stop();
+  assert.equal(timers.size, 0);
+  assert.equal([...listeners.values()].reduce((count, set) => count + set.size, 0), 0);
+});
+
+test("watchLocalDay reports the new day when the midnight timer fires", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"], now: new Date(2026, 10, 18, 23, 59, 0) });
+  const target = { addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true };
+  const days: string[] = [];
+  const stop = watchLocalDay((day) => days.push(day), { win: target, doc: { ...target, visibilityState: "visible" } });
+  t.mock.timers.tick(60_000);
+  assert.deepEqual(days, ["2026-11-19"]);
+  stop();
+});
+
+test("the shell's today re-checks on wake and pages read it from the shell", () => {
+  const shell = read("components/app-shell.tsx");
+  assert.ok(shell.includes("watchLocalDay("));
+  assert.ok(/const context = \{[^}]*\btoday\b/.test(shell), "today is provided by the shell context");
+  for (const file of ["features/dashboard/dashboard-page.tsx", "features/review/week-page.tsx", "features/memories/memories-page.tsx"]) {
+    const source = read(file);
+    assert.ok(!source.includes("localDateString()"), `${file} must not read the clock once on mount`);
+    assert.match(source, /\btoday\b[^;]*= useDaybook\(\)|\{[^}]*\btoday\b[^}]*\} = useDaybook\(\)/, file);
+  }
 });
 
 test("AC-17 UpdateBanner", () => {

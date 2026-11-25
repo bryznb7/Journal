@@ -137,6 +137,55 @@ test("revisiting the same draft waits for its canceled in-flight write", async (
   assert.equal(values.has(draftKey), false);
 });
 
+test("a save that succeeds after cancel still clears its own draft and base, without UI callbacks", async () => {
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  let server = "v0";
+  const { saver, values, statuses, draftKey } = setup(async () => { await waiting; server = "v1"; }, { base: () => server });
+  saver.input("left behind");
+  const pending = saver.flush();
+  assert.equal(values.get(`${draftKey}:base`), "v0");
+  saver.cancel();
+  const before = statuses.length;
+  finish();
+  await pending;
+  assert.equal(values.has(draftKey), false);
+  assert.equal(values.has(`${draftKey}:base`), false);
+  assert.equal(statuses.length, before);
+  assert.equal(saver.hasPending(), false);
+});
+
+test("a save that succeeds after cancel keeps a draft that no longer matches what was saved", async () => {
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  const { saver, values, draftKey } = setup(async () => { await waiting; }, { base: () => "v0" });
+  saver.input("saved");
+  const pending = saver.flush();
+  saver.cancel();
+  values.set(draftKey, "another tab");
+  finish();
+  await pending;
+  assert.equal(values.get(draftKey), "another tab");
+  assert.equal(values.get(`${draftKey}:base`), "v0");
+});
+
+test("another tab's draft written mid-save keeps its old base and this tab settles as saved", async () => {
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  let server = "v0";
+  const { saver, values, statuses, draftKey } = setup(async () => { await waiting; server = "v1"; }, { base: () => server });
+  saver.input("tab A");
+  const pending = saver.flush();
+  values.set(draftKey, "tab B");
+  finish();
+  await pending;
+  await tick();
+  assert.equal(values.get(draftKey), "tab B");
+  assert.equal(values.get(`${draftKey}:base`), "v0");
+  assert.equal(statuses.at(-1), "Saved securely");
+  assert.equal(saver.hasPending(), false);
+});
+
 const accountChanged = () => new Error("Your account changed. Reload to continue.");
 const offlineError = () => new TypeError("Failed to fetch");
 

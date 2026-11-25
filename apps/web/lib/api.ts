@@ -26,6 +26,10 @@ export function createShellIdentity() {
   };
 }
 
+export function browserTimeZone(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ""; } catch { return ""; }
+}
+
 export function createApiClient(options: {
   getUserId(): string | null;
   onUnauthenticated(): void | Promise<void>;
@@ -40,6 +44,9 @@ export function createApiClient(options: {
 
     const headers = new Headers(init?.headers);
     headers.set("X-Daybook-Contract", String(API_CONTRACT));
+    // The API dates goal state, the streak and the month summary by this zone instead of the server's.
+    const timeZone = browserTimeZone();
+    if (timeZone) headers.set("X-Daybook-Time-Zone", timeZone);
     const response = await request(path, { ...init, headers });
     if (options.getUserId() !== userId) throw fail("Your account changed. Reload to continue.", 0, "account_changed");
 

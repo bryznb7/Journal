@@ -19,7 +19,7 @@ function walk(dirs: string[]): [string, string][] {
 
 test("AC-1: no Daybook in web sources", () => {
   for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
-    assert.doesNotMatch(text.replaceAll("useDaybook", "").replaceAll("DaybookContext", "").replaceAll("X-Daybook-Contract", ""), /Daybook/, file);
+    assert.doesNotMatch(text.replaceAll("useDaybook", "").replaceAll("DaybookContext", "").replaceAll("X-Daybook-Contract", "").replaceAll("X-Daybook-Time-Zone", ""), /Daybook/, file);
   }
 });
 

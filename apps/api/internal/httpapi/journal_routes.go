@@ -56,7 +56,7 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.GetStreak(request.Context(), id, options.Today())
+		value, err := options.Store.GetStreak(request.Context(), id, options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return

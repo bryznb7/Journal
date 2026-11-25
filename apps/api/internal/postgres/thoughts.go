@@ -90,7 +90,7 @@ func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.
 			UserID: userID, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
 			CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true}, // API timestamps and memory cursors are millisecond precision
 		})
-		return err
+		return missingThoughtType(err)
 	})
 	if err != nil {
 		return thoughts.Thought{}, err
@@ -110,7 +110,7 @@ func (s *Store) UpdateThought(ctx context.Context, userID, id int64, input thoug
 			UserID: userID, ID: id, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
 			UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
 		})
-		return err
+		return missingThoughtType(err)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return thoughts.Thought{}, thoughts.ErrThoughtMissing
@@ -205,6 +205,16 @@ func textPointer(value pgtype.Text) *string {
 		return nil
 	}
 	return &value.String
+}
+
+// missingThoughtType maps a foreign-key failure on the thought's type to ErrInvalidThoughtType:
+// the type can be deleted by another device between validateThoughtType and the write.
+func missingThoughtType(err error) error {
+	var databaseError *pgconn.PgError
+	if errors.As(err, &databaseError) && databaseError.Code == "23503" && databaseError.ConstraintName == "thoughts_user_id_type_id_fkey" {
+		return thoughts.ErrInvalidThoughtType
+	}
+	return err
 }
 
 func isDuplicateThoughtType(err error) bool {

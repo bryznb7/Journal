@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
 import { wordsByDate } from "../../lib/activity";
-import { dailyPrompt, localDateString } from "../../lib/dates";
+import { dailyPrompt } from "../../lib/dates";
 import { onThisDayPath } from "../../lib/memories";
 import { readPromptOffset, writePromptOffset } from "../../lib/prompt-shuffle";
 import type { Dashboard, MemoryItem, OnThisDay, WishlistItem } from "../../lib/types";
@@ -16,8 +16,8 @@ function greeting(): string {
 }
 
 export function DashboardPage() {
-  const { api, account, userId } = useDaybook();
-  const [today, setToday] = useState<string | null>(null);
+  // The shell's today, so a tab left open past midnight or woken from sleep refetches for the new day.
+  const { api, account, userId, today } = useDaybook();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [memories, setMemories] = useState<MemoryItem[] | null>(null);
   const [goals, setGoals] = useState<WishlistItem[] | null>(null);
@@ -26,26 +26,24 @@ export function DashboardPage() {
   const [offset, setOffset] = useState(0);
 
   useEffect(() => {
-    const current = localDateString();
-    setToday(current);
     const controller = new AbortController();
     const live = () => !controller.signal.aborted;
     setError("");
-    api<Dashboard>(`/api/dashboard?month=${current.slice(0, 7)}`, { signal: controller.signal })
+    api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal: controller.signal })
       .then((value) => { if (live()) setDashboard(value); })
       .catch((cause: Error) => {
         if (live() && cause.name !== "AbortError") setError(cause.message || "Unable to refresh the home page.");
       });
     // The two side cards are optional: when they fail to load they simply stay empty.
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    api<OnThisDay>(onThisDayPath(current, timeZone), { signal: controller.signal })
+    api<OnThisDay>(onThisDayPath(today, timeZone), { signal: controller.signal })
       .then((page) => { if (live()) setMemories(page.items); })
       .catch(() => {});
     api<WishlistItem[]>("/api/wishlist", { signal: controller.signal })
       .then((items) => { if (live()) setGoals(items); })
       .catch(() => {});
     return () => controller.abort();
-  }, [api, attempt]);
+  }, [api, attempt, today]);
 
   useEffect(() => {
     if (today) try { setOffset(readPromptOffset(localStorage, userId, today)); } catch {}

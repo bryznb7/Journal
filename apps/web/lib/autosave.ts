@@ -76,12 +76,20 @@ export function createAutosaver(options: {
       }
       // No active() check here: an attempt that has its turn finishes even if cancelled meanwhile, as before verify existed.
       await options.save(savingValue);
+      const savedOwnDraft = value === savingValue && (!stored || storage.getItem(key) === savingValue);
+      // A cancelled saver (the user moved to another draft) still clears the draft it just saved, or the next visit shows a false conflict; it skips UI callbacks, and base() now belongs to another draft.
+      if (savedOwnDraft) {
+        storage.removeItem(key);
+        storage.removeItem(baseKey);
+        dirty = false;
+      }
       if (!active()) return;
       offline = false;
       failures = 0;
-      if (value === savingValue && (!stored || storage.getItem(key) === savingValue)) {
-        storage.removeItem(key);
-        storage.removeItem(baseKey);
+      if (savedOwnDraft) {
+        options.onStatus("Saved securely");
+      } else if (value === savingValue) {
+        // Another tab wrote its own draft while this value was saving: this tab's value is saved, but that draft keeps its old base so it still opens as a conflict.
         dirty = false;
         options.onStatus("Saved securely");
       } else if (stored && storage.getItem(key) !== null) {

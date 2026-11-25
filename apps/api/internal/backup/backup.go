@@ -329,7 +329,8 @@ func stringValue(raw json.RawMessage) (string, bool) {
 
 func text(raw json.RawMessage, limit int) (string, error) {
 	value, ok := stringValue(raw)
-	if !ok || utf8.RuneCountInString(value) > limit {
+	// PostgreSQL text cannot hold NUL, which older SQLite backups may contain.
+	if !ok || utf8.RuneCountInString(value) > limit || strings.ContainsRune(value, 0) {
 		return "", invalid("Backup contains invalid text.")
 	}
 	return value, nil

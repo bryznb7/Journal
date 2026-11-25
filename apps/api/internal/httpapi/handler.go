@@ -87,7 +87,7 @@ func New(options Options) http.Handler {
 			writeError(response, *requestError)
 			return
 		}
-		update, err := settings.ParseUpdate(object, options.Today())
+		update, err := settings.ParseUpdate(object, options.today(request))
 		if err != nil {
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()})
 			return

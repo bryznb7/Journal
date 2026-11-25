@@ -71,7 +71,9 @@ func (sender SMTP) Send(to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	return client.Quit()
+	// The server accepted the message when the DATA writer closed, so a failed QUIT must not report the mail as unsent.
+	_ = client.Quit()
+	return nil
 }
 
 // message builds the full RFC 5322 text. Date, Message-ID and MIME-Version keep

@@ -5,19 +5,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
 import { sectionIcon } from "../../components/icons";
-import { localDateString } from "../../lib/dates";
 import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { MemoryItem, MemoryPage } from "../../lib/types";
 
 export function MemoriesPage() {
-  const { api, setStatus } = useDaybook();
+  const { api, setStatus, today } = useDaybook();
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
-  const [today, setToday] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<number>>(() => new Set());
   const timeZone = useRef<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -52,7 +50,6 @@ export function MemoriesPage() {
   }, [api, setStatus]);
 
   useEffect(() => {
-    setToday(localDateString());
     void load(null, false);
     return () => { request.current?.abort(); request.current = null; };
   }, [load]);

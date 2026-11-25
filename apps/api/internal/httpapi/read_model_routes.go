@@ -41,7 +41,7 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.GetDashboard(request.Context(), id, request.URL.Query().Get("month"), options.Today())
+		value, err := options.Store.GetDashboard(request.Context(), id, request.URL.Query().Get("month"), options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return
@@ -53,7 +53,7 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		params, err := readmodels.ParseSearch(request.URL.Query(), options.Today())
+		params, err := readmodels.ParseSearch(request.URL.Query(), options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return
