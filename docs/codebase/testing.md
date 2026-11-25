@@ -35,7 +35,7 @@ A second database, `daybook_rollback`, is migrated `up`, given one local account
 It then runs staticcheck (`honnef.co/go/tools` pinned to `v0.8.2` in the script and bumped by hand, since Dependabot does not see it; ST1005 is off because the API's error strings are its user-facing messages; it runs before the tests' network is cut, because `go run` fetches it), `go vet` and every Go test with the Go image from `apps/api/Dockerfile`, fails if any database test skipped, and removes the containers on exit.
 `PKG` limits the packages, and extra arguments pass through to `go test`.
 `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff` checks generated code.
-Build with `go build ./cmd/api` and Go 1.27.1.
+Build with `go build ./cmd/api` and Go 1.27.4.
 
 ## Web unit and end-to-end tests
 
