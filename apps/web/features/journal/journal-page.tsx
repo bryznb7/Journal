@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDaybook, useLocalToday } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
+import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
+import { Markdown } from "../../components/markdown";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { parseTags } from "../../lib/tags";
@@ -81,6 +83,7 @@ export function JournalPage({ date }: { date: string }) {
   const forceSnapshot = useRef(false);
   const [conflict, setConflict] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [view, setView] = useState<EditorView>("write");
   const historyButton = useRef<HTMLButtonElement>(null);
   // text: null while the replaced text loads, false when that fetch failed.
   const [otherDevice, setOtherDevice] = useState<{ date: string; text: string | null | false } | null>(null);
@@ -281,7 +284,7 @@ export function JournalPage({ date }: { date: string }) {
         <h2 id="journal-onboarding-heading">Welcome to Dearo</h2>
         <p>Your journal is private to your account. It saves as you type.</p>
         <div className="journal-onboarding-actions">
-          <button type="button" className="primary" onClick={() => editor.current?.focus()}>Start writing</button>
+          <button type="button" className="primary" onClick={() => { setView("write"); requestAnimationFrame(() => editor.current?.focus()); }}>Start writing</button>
           <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
         </div>
       </section>}
@@ -301,8 +304,10 @@ export function JournalPage({ date }: { date: string }) {
           forceSnapshot.current = true;
           void saver?.flush();
         }} />}
+      <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => editor.current?.focus()); }} />
       <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
-      <textarea ref={editor} id="journal-content" rows={16} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={loadedDate === date ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); saver?.input(event.target.value); }} />
+      <textarea ref={editor} id="journal-content" rows={16} hidden={view === "read"} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={loadedDate === date ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); saver?.input(event.target.value); }} />
+      {view === "read" && (ready && loadedDate === date && content.trim() ? <Markdown className="paper-read" text={content} /> : <p className="note paper-read-empty">Nothing written this day yet.</p>)}
       <footer className="paper-foot">
         <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
         {wordCount > 0 && <span>{Math.max(1, Math.round(wordCount / 200))} min read</span>}

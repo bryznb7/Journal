@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { DraftConflict } from "../../components/draft-conflict";
+import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
+import { Markdown } from "../../components/markdown";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { checkAccount } from "../../lib/api";
@@ -31,6 +33,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
   const [saveStatus, setSaveStatus] = useState("");
   const [revision, setRevision] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const [view, setView] = useState<EditorView>("write");
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
   const save = useMemo(() => createThoughtSave(
@@ -129,7 +132,9 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       <label htmlFor="thought-title">Title (optional)</label>
       <input id="thought-title" maxLength={200} disabled={!ready} value={ready ? value.title ?? "" : ""} onChange={(event) => change({ ...value, title: event.target.value || null })} />
       <label htmlFor="thought-content">Thought</label>
-      <textarea id="thought-content" rows={16} disabled={!ready} value={ready ? value.content : ""} onChange={(event) => change({ ...value, content: event.target.value })} />
+      <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => document.getElementById("thought-content")?.focus()); }} />
+      <textarea id="thought-content" rows={16} hidden={view === "read"} disabled={!ready} value={ready ? value.content : ""} onChange={(event) => change({ ...value, content: event.target.value })} />
+      {view === "read" && (ready && value.content.trim() ? <Markdown className="thought-read" text={value.content} /> : <p className="note">Nothing written yet.</p>)}
       {ready && parseTags(`${value.title ?? ""} ${value.content}`).length > 0 && <p className="tags-in"><span>Tags in this thought</span><TagList text={`${value.title ?? ""} ${value.content}`} /></p>}
       <div className="editor-footer">
         <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : ""}</span>

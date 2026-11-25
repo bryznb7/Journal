@@ -11,6 +11,7 @@ import { weekdayName } from "../../lib/review";
 import { thoughtLabel } from "../../lib/search";
 import type { Dashboard, MemoryItem, WishlistItem } from "../../lib/types";
 import { goalStatus, goalsInProgress } from "../../lib/wishlist";
+import { markdownToPlain } from "../../lib/markdown";
 
 export type Model = {
   today: string; name: string; greeting: string; prompt: string; startedToday: boolean; onNewPrompt: () => void;
@@ -107,7 +108,7 @@ function Memory({ m }: { m: Model }) {
   return (
     <Link className="dx-memory" href={memoryHref(first)}>
       <span className="dx-label">{onThisDayLabel(first.occurredOn, m.today)}</span>
-      <span className="dx-quote">{first.kind === "journal" ? first.excerpt : thoughtLabel({ title: first.title, content: first.excerpt })}</span>
+      <span className="dx-quote">{first.kind === "journal" ? markdownToPlain(first.excerpt) : thoughtLabel({ title: first.title, content: markdownToPlain(first.excerpt) })}</span>
     </Link>
   );
 }
