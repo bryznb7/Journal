@@ -41,7 +41,10 @@ func TestParseAcceptsSpecExamples(t *testing.T) {
 	}{
 		{"put example", nil, "https://fcm.googleapis.com/fcm/send/abc", &old},
 		{"no previousEndpoint", func(b, _, _ map[string]any) { delete(b, "previousEndpoint") }, "https://fcm.googleapis.com/fcm/send/abc", nil},
-		{"apple", func(b, s, _ map[string]any) { delete(b, "previousEndpoint"); s["endpoint"] = "https://web.push.apple.com/x" }, "https://web.push.apple.com/x", nil},
+		{"apple", func(b, s, _ map[string]any) {
+			delete(b, "previousEndpoint")
+			s["endpoint"] = "https://web.push.apple.com/x"
+		}, "https://web.push.apple.com/x", nil},
 		{"windows", func(b, s, _ map[string]any) {
 			delete(b, "previousEndpoint")
 			s["endpoint"] = "https://wns2-par02p.notify.windows.com/w/?token=x"

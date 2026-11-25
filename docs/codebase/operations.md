@@ -11,6 +11,7 @@ Compose hard-codes it on (the API publishes no port, so Caddy is its only client
 A CDN or tunnel in front of Caddy needs `trusted_proxies` there (see the comment in `deploy/Caddyfile`), or every visitor shares one bucket.
 The proxy image is pinned to `caddy:2.11.7-alpine`, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (bumped in the monthly patching routine).
 `.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
+It also opens one grouped pull request a month for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only.
 
 ## Security headers and proxy logs
 

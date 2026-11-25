@@ -15,8 +15,8 @@ import (
 	"daybook/api/internal/auth"
 	"daybook/api/internal/config"
 	"daybook/api/internal/httpapi"
-	"daybook/api/internal/push"
 	"daybook/api/internal/postgres"
+	"daybook/api/internal/push"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

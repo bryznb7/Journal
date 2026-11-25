@@ -284,7 +284,9 @@ func TestRegisterRequiresAgeConfirmation(t *testing.T) {
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
-		var got struct{ Error struct{ Code, Message string } }
+		var got struct {
+			Error struct{ Code, Message string }
+		}
 		_ = json.Unmarshal(w.Body.Bytes(), &got)
 		if w.Code != 400 || got.Error.Code != "age_required" || got.Error.Message != "Confirm you are 13 or older to create an account." {
 			t.Fatalf("%q: %d %s", extra, w.Code, w.Body.String())
