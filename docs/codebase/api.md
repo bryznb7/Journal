@@ -1,0 +1,81 @@
+# API and storage
+
+## API process and background jobs
+
+`apps/api/cmd/api/main.go` loads configuration, opens a pgx pool, creates the account service and product store, then serves HTTP with ReadHeaderTimeout 5s, ReadTimeout 5m (bounds request bodies, sized for a 50 MiB restore) and IdleTimeout 120s, set in `newServer`, which also sets `ErrorLog` to the JSON logger at error level so a handler panic writes one `"level":"ERROR"` line.
+`apps/api/internal/httpapi/` owns product routes and API response handling; `apps/api/internal/postgres/` owns tenant-scoped storage using queries in `apps/api/db/queries/` and generated code in `internal/postgres/gen/`.
+The Go API checks every private request against an internal numeric user ID attached by `apps/api/internal/auth/`.
+The old Node server and vanilla browser have been removed.
+SQLite is not part of the running app.
+`main.go` also handles the `vapid-keys` argument (prints the keys and exits) and, when the `VAPID_*` values are set, starts the `internal/push` scheduler, which ticks every minute and sends sequentially.
+It always starts `auth.Service.RunPurge` on an hourly tick: `PurgeUnverified` deletes never-verified local accounts (no `email_verified_at`, a password hash, `created_at` older than `unverifiedLifetime`, 7 days) with `app_settings` and the rest going by cascade; signing up again resets `created_at`, so the 7 days restart, an account with an unexpired `verify` token is skipped (a resent link keeps it for that link's 24 hours), and verified accounts and legacy rows without a password hash are never touched.
+Each tick then runs `PurgeExpired`, which deletes expired sessions and account tokens; each purge logs its own error and the tick carries on.
+`apps/api/internal/reminder/` parses and validates the `PUT /api/reminder` body, and the reminder and push-subscription queries are in `apps/api/db/queries/reminders.sql`.
+The cross-tenant statements are `ClaimDueReminders` (in `reminders.sql`), `PurgeUnverified` and the two expired-row deletes in `PurgeExpired`.
+After bumping the postgres image, run the stored-zone check: `UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)`.
+
+## Health and product routes
+
+`GET /api/health` is public and answers `{"ok":true}`, plus `"mailNearLimit":true` while the daily email count is at 80% of its limit.
+It pings the database through `Options.DBPing` (`pool.Ping` in `main.go`) with a 1 s timeout and shares one result for 5 s; when the ping fails it answers 503 `{"ok":false}` with no detail and writes no log line.
+The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with a version list and per-day delete (`/api/journal/versions/{date}`) and month/status/streak views, thoughts and thought types, wishlist, dashboard, global search, memories, backup export, and restore.
+All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID.
+`apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route.
+`GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `q` or `typeId`; `/journal/{date}` uses it for its "Thoughts from this day" card.
+`GET /api/memories/on-this-day?date=&timeZone=` returns `{items}`: at most the 20 newest earlier-year entries and thoughts on the same month and day as `date` (a Feb 28 request in a non-leap year also matches Feb 29), a thought's day being its `createdAt` in `timeZone`; `timeZone` must be `UTC` or contain `/`.
+The home page "On this day" card uses it.
+`GET /api/review/year/{year}` returns aggregates only (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint.
+`GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first.
+
+## Reminders
+
+`GET`, `PUT` and `DELETE /api/reminder` and `POST` and `DELETE /api/reminder/device` manage the reminder; `GET` returns `{time,timeZone,devices,thisDevice,publicKey}`.
+A reminder is sent within a 60-minute window after the set time, at most once per local day for a given time (moving to a new time re-arms today; turning reminders off and on, or saving the same time from a device in another zone, does not), and not when that day's entry is non-blank.
+The reminder's day is the local date at the set time, so a window that crosses local midnight (for example 23:30 to 00:30) still claims, and checks the entry of, the day it started.
+The scheduler claims a user before sending; when listing devices fails, or no device accepts and at least one send failed with a network error, timeout, 429 or 5xx, it releases the claim (`ReleaseReminderClaim`, guarded by the claimed reminder day) so a later tick in the window retries.
+A user is never released after any device accepted, and a crash between claim and send still loses that day's reminder.
+
+## Request conventions
+
+Every web API request also carries `X-Daybook-Time-Zone` (the browser's IANA zone, `browserTimeZone` in `apps/web/lib/api.ts`); `Options.today` (`internal/httpapi/today.go`) uses it for "today" in wishlist state, the streak, the dashboard month summary, search dates, the birth-date check, restore and the export file name, and falls back to `Options.Today` (the date in Asia/Taipei) when it is missing or not `UTC` or an Area/City name.
+A thought create or update whose type another device deleted after the type check gets the same 400 as an unknown type.
+Request and response shapes are defined by route handlers and web types; keep them synchronized.
+
+## Migrations
+
+Migrations in `apps/api/db/migrations/` are applied in order by Compose before the API starts.
+Migration `000008` adds the reminder columns (`reminder_time`, `reminder_time_zone`, `reminder_sent_on`) on `app_settings` and the `push_subscriptions` table (endpoint, owner, `created_at`).
+Migration `000009` adds `journal_versions` with a composite FK to `daily_entries` and `ON DELETE CASCADE`; its down (`DROP TABLE`) is a safe rollback because the table holds only derived data.
+Migration `000010` truncates `thoughts.created_at` to milliseconds, and `CreateThought` stores it truncated, so the memories cursor (millisecond `createdAt` plus id) matches stored values exactly; its down is a no-op.
+Migration `000011` adds `reminder_sent_time`, the reminder time the day's claim was for, backfilled from `reminder_time` where `reminder_sent_on` is set; only the last claimed time is kept, so moving back to an earlier time still inside its window resends.
+Old data is kept as read-only archives under ignored `data/` (and in the separate `daybook-local` volume where one still exists); the app does not use them.
+
+## Releases and the version handshake
+
+Releases follow expand-then-contract: the new API must accept the previous web build's requests, and a contract step (dropping a column or table, removing a route or field) ships at least two releases and 30 days after its expand step.
+Open tabs keep running old web code, and the service worker gives them no new code, so an old tab can send a request the new API refuses (it shows "Not saved" and keeps the draft) or be forced to reload by Next on a missing chunk (untested).
+Every web request carries `X-Daybook-Contract` (`API_CONTRACT` in `apps/web/lib/api.ts`).
+A POST, PUT, PATCH or DELETE on the protected routes whose header is below `max(Options.MinWebContract, minWebContract)` (`handler.go`; a missing or unparseable header counts as 0) gets 426 `client_outdated` ("Dearo has been updated. Reload to continue."), after the Origin and session checks; health, auth and account routes and every read are never refused.
+Bump `minWebContract`, `API_CONTRACT` and `CONTRACT` in `scripts/load-test.mjs` together, in the release that stops accepting the previous web build's writes; all three are 0 today.
+The client's `onOutdated` drives `UpdateBanner`.
+Tabs from before the handshake send no header, so after the first bump they get a generic "Not saved".
+Expand-then-contract still applies to response shapes, because reads are never refused.
+
+## Backup, export and restore
+
+Settings exports and restores are scoped to one account and exclude account records.
+`POST /api/restore` accepts at most 50 MiB (`maxRestoreBodyBytes`), so `GET /api/backup` (downloaded as `dearo-<date>.json`) builds the indented document first and returns 413 `backup_too_large` instead of a file when it is larger; every exported backup is therefore restorable.
+`ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
+Restore rejects a NUL character in any text field with 400 `invalid_backup` ("Backup contains invalid text."), since PostgreSQL text cannot store it.
+Settings also exports a year or all entries as Markdown (`dearo-journal-<year|all>.md`, headed `# Dearo journal`), built in the browser from `GET /api/backup?markdown=1` (`loadMarkdownDocument` in `lib/backup.ts`, whose error text the Markdown card shows): that form returns the journal only (`ExportJournal`, schema v4, no thoughts or wishlist), as compact unescaped JSON with `Cache-Control: no-store`, no `Content-Disposition` and no size guard, so an account whose backup is too large to download can still export its text; the file is plain text and cannot be restored.
+`GET /api/backup` (both forms), `POST /api/restore` and `GET /api/journal/versions/{date}` share one in-flight slot per account (`heavyReads` in `heavy_reads.go`): a second request waits up to `heavyReadWait` (10 s) for the slot, then gets 429 `rate_limited` without a store call, so another device's export does not break conflict recovery or the plain-link Export backup (a client that disconnects while waiting is dropped silently).
+A restore also takes one of `maxConcurrentRestores` (2) server-wide slots, waiting up to `heavyReadWait` and then answering 503 `busy`; it takes both slots before reading its body, because buffering and decoding up to 50 MiB is what uses the memory.
+Known inputs for the security review: the version-history GET has no size bound beyond that slot, and the plain backup's indented, escaped JSON can be several times the stored size.
+Reminder settings and subscriptions are excluded from the per-account export and untouched by restore; journal versions are excluded from the export and cleared by restore (the cascade from `ClearBackupDailyEntries`); the backup schema stays v4.
+
+## Storage cap
+
+Each account is capped at 40 MiB (`maxUserStorageMiB` and `MaxUserStorageBytes` in `postgres/storage.go`; `UserStorageBytes` in `db/queries/storage.sql` sums the byte length of `daily_entries.content`, `journal_versions.content`, thought title and content, wishlist title and notes, and thought type names, plus 256 bytes per row).
+The seven covered writes (journal save, thought type create and rename, thought create and update, wishlist create and update) run in a transaction under the user's row lock and return 413 `storage_full`, with a message built from the constant, when they leave the account over the cap and larger than it was; a write that does not grow the account always succeeds, and deletes and restore are not checked.
+In a journal save the 10-minute interval copy is skipped when `before + len(content) + 256` passes the cap, `other` and growing `snapshot` copies are refused, and copies for clear, halving and a `snapshot` whose text is not longer than the old are exempt (so undo works at the cap) only up to twice the cap, with the overshoot bounded by 20 versions per day.
+The transaction sets `lock_timeout` to 3 s, and a lock wait that times out returns 503 `busy` with the transaction rolled back, so autosave retries it, a new thought's first POST included.

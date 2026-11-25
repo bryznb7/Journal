@@ -169,7 +169,7 @@ let plan = await ask(
     ? `Read the approved Daybook implementation plan ${PLAN} and the spec it links. Convert its tasks, in the plan's order, into steps: one step per task ` +
         `(split a task only if it spans layers), task text starting with "Plan Task N:", files and tests copied from the plan, skipping any task whose checkboxes are all ticked ([x]) because it is already done, difficulty from the task's **Difficulty:** line (rate it yourself if the line is missing). ` +
         `acceptance = the spec's AC list; openQuestions = the spec's open questions with their defaults; size = "small" (design is already done).\n${LAYERS}\nDo not edit files.`
-    : `Plan this Daybook feature: "${request}"\n\nRead docs/CODEBASE.md and the code of every layer involved. Reuse existing helpers, patterns and route/store conventions. ` +
+    : `Plan this Daybook feature: "${request}"\n\nRead docs/CODEBASE.md, the area files it names for this feature, and the code of every layer involved. Reuse existing helpers, patterns and route/store conventions. ` +
         `Return the steps needed, one per touched layer, skipping layers that need no change.\n${LAYERS}\nDo not edit files.`,
   { label: 'scout', phase: 'Scout', schema: PLAN_SCHEMA },
 )
@@ -238,8 +238,8 @@ if (toFix.length) {
 
 phase('Docs')
 const docs = await ask(
-  `Per AGENTS.md, compare the uncommitted diff (\`git diff HEAD\` plus untracked files) with docs/CODEBASE.md. Update the doc only where a documented fact changed or a new route/invariant/workflow now exists; ` +
-    `remove obsolete statements. Keep its terse style. Return one line saying what changed, or "no doc change needed".`,
+  `Per AGENTS.md, compare the uncommitted diff (\`git diff HEAD\` plus untracked files) with docs/CODEBASE.md and the area files in docs/codebase/ it names. Update a doc only where a documented fact changed or a new route/invariant/workflow now exists; ` +
+    `remove obsolete statements. Keep the terse style, one sentence per line. Return one line saying what changed, or "no doc change needed".`,
   { label: 'docs', phase: 'Docs' },
 )
 
