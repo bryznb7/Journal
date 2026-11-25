@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "dailyEntries": [
+    {
+      "date": "text",
+      "content": "text",
+      "createdAt": "text",
+      "updatedAt": "text"
+    }
+  ]
+}
