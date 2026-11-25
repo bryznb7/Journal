@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs staticcheck, go vet and every Go test, including the PostgreSQL integration tests, against a disposable database.
+# Runs staticcheck, a gofmt check, go vet and every Go test, including the PostgreSQL integration tests, against a disposable database.
 # The database lives in tmpfs on an internal Docker network and is removed on exit.
 # Usage from the repository root in Git Bash: bash scripts/test-api.sh [go test flags]
 # Limit packages with PKG, e.g. PKG=./internal/postgres/... bash scripts/test-api.sh -run TestJournal
@@ -70,6 +70,12 @@ go_run() {
 go_run go mod download
 # staticcheck runs here because fetching it needs the network. ST1005 is off: these error strings are the API's user-facing messages.
 go_run go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks inherit,-ST1005 "$packages"
+# gofmt reads each file with carriage returns removed: a Windows checkout holds CRLF, which gofmt -l would flag in every file.
+unformatted=$(go_run sh -c 'for f in $(find . -name "*.go"); do tr -d "\r" < "$f" | gofmt -l 2>/dev/null | grep -q . && echo "$f"; done; true')
+if [ -n "$unformatted" ]; then
+  printf 'gofmt would change these files:\n%s\nFix with: MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src %s gofmt -w .\n' "$unformatted" "$go_image" >&2
+  exit 1
+fi
 
 go_opts=(--network "$name" -e DAYBOOK_TEST_DATABASE_URL="$(url daybook_test)")
 set +e

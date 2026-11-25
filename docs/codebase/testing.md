@@ -48,4 +48,4 @@ The sign-out e2e test runs only when `DAYBOOK_E2E_EMAIL` and `DAYBOOK_E2E_PASSWO
 `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config -q` must pass with the three overlay variables set (`DAYBOOK_SIGNUP_ALLOWLIST=open` counts) and fail with `DAYBOOK_SIGNUP_ALLOWLIST=` empty.
 `caddy validate` runs on `deploy/Caddyfile` both with the default address and with `-e DAYBOOK_SITE_ADDRESS=https://daybook.example.test`.
 Run `bash -n scripts/backup-postgres.sh`, and exercise `--dump-only` then `--check` against a throwaway project such as `daybook-backup-test` (kill the insert loop with `kill -9` in Git Bash, then `down -v`).
-Do not use gofmt as a gate on Windows checkouts: `core.autocrlf` makes it flag every file.
+`scripts/test-api.sh` also fails when `gofmt` would change a Go file, and prints the Docker command that formats them; it reads each file with carriage returns removed, because `core.autocrlf` gives a Windows checkout CRLF and plain `gofmt -l` would flag every file.

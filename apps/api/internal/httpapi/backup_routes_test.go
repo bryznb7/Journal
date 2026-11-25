@@ -16,13 +16,13 @@ import (
 
 type fakeBackupStore struct {
 	fakeReadModelStore
-	document postgres.BackupDocument
-	counts   postgres.BackupCounts
-	err      error
-	userID   int64
-	restored postgres.BackupDocument
-	calls    int
-	journal  postgres.JournalExport
+	document     postgres.BackupDocument
+	counts       postgres.BackupCounts
+	err          error
+	userID       int64
+	restored     postgres.BackupDocument
+	calls        int
+	journal      postgres.JournalExport
 	journalCalls int
 }
 

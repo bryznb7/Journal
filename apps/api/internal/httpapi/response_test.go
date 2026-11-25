@@ -10,7 +10,7 @@ import (
 func TestReadJSONObjectContract(t *testing.T) {
 	for _, test := range []struct {
 		name, contentType, body, code, message string
-		status                              int
+		status                                 int
 	}{
 		{"wrong content type", "text/plain", `{}`, "invalid_content_type", "Requests must use application/json.", http.StatusBadRequest},
 		{"invalid JSON", "application/json", `{`, "invalid_json", "Request body must be valid JSON object.", http.StatusBadRequest},
