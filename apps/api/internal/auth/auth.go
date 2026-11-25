@@ -174,10 +174,22 @@ func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	hash := sha256.Sum256(token)
 	var id int64
 	var account Account
-	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], s.now()).Scan(&id, &account.Email, &account.Name)
+	var lastSeen time.Time
+	now := s.now()
+	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
 	account.ID = strconv.FormatInt(id, 10)
+	if err == nil && now.Sub(lastSeen) >= sessionTouchInterval {
+		// The guard on last_seen_at keeps concurrent requests from writing the row more than once.
+		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil {
+			s.logger.ErrorContext(r.Context(), "touch session", "error", touchErr)
+		}
+	}
 	return account, id, hash, err
 }
+
+// sessionTouchInterval is how stale a session's last_seen_at may get before a request moves it forward,
+// so a busy session writes its row at most once an hour.
+const sessionTouchInterval = time.Hour
 
 func (s *Service) validOrigin(r *http.Request) bool {
 	switch r.Method {

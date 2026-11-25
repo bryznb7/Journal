@@ -385,6 +385,17 @@ button:disabled:hover { box-shadow: none; }
 .account-danger .account-row-main { grid-template-columns: minmax(0, 1fr) auto; }
 .account-danger h2 { margin: 0 0 .2rem; color: var(--bad); font: 600 1.05rem/1.3 var(--ui); }
 .account-danger .account-row-form { padding-left: 1.2rem; }
+.account-devices { padding: 0; }
+.account-devices-head { padding: 16px 24px 4px; }
+.account-devices h2 { margin: 0 0 .2rem; font: 600 1.05rem/1.3 var(--ui); }
+.account-devices > .account-message, .account-devices-loading { margin: 8px 24px; }
+.account-device-list { margin: 0; padding: 0; list-style: none; }
+.account-device { min-width: 0; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.account-device + .account-device { border-top: 1px solid var(--hairline); }
+.account-device-text { min-width: 0; display: grid; gap: .15rem; }
+.account-device-name { font-weight: 500; }
+.account-device-current { color: var(--text); font-weight: 600; }
+.account-devices-foot { padding: 12px 24px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--hairline); }
 /* Thought types dialog, opened from the Thoughts page. */
 .types-dialog { width: min(34rem, calc(100vw - 2rem)); padding: 1.4rem; box-shadow: 0 30px 80px var(--shadow-lg); }
 .types-dialog[open] { display: grid; gap: 1rem; }
@@ -584,6 +595,8 @@ dialog::backdrop { background: var(--backdrop); }
   .account-row-main { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; }
   .account-row-label { grid-column: 1 / -1; }
   .account-row-form { padding: 0 1rem 1rem; }
+  .account-devices-head, .account-device, .account-devices-foot { padding-left: 1rem; padding-right: 1rem; }
+  .account-devices > .account-message, .account-devices-loading { margin-left: 1rem; margin-right: 1rem; }
   .timeline-day { grid-template-columns: minmax(0, 1fr); }
   .timeline-day::before, .timeline-day::after { display: none; }
   .when { padding: 0; text-align: left; }

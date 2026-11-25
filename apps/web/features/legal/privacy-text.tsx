@@ -16,7 +16,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Your journal entries, thoughts, the thought types you create and your wishlist items.</li>
       <li>Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.</li>
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
-      <li>Sign-in sessions, stored only as a hash and lasting 30 days.</li>
+      <li>Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.</li>
       <li>A new email address you asked for, kept until you confirm it or the link expires.</li>
     </ul>
     <h2>Age</h2>

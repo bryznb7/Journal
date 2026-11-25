@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
 import { userDraftKeys } from "../../lib/drafts";
+import { SessionsCard } from "./sessions-card";
 
 async function change(path: string, method: string, body: object) {
   const response = await fetch(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -89,6 +90,8 @@ export function AccountPage() {
         <div className="account-actions"><button className="primary" type="submit" disabled={pending}>Change password</button></div>
       </form>)}
     </section>
+
+    <SessionsCard />
 
     <section className="card account-danger" aria-labelledby="account-delete-heading">
       <div className="account-row-main">

@@ -51,9 +51,13 @@ type PushSubscription struct {
 }
 
 type Session struct {
-	TokenHash []byte             `json:"token_hash"`
-	UserID    int64              `json:"user_id"`
-	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+	TokenHash   []byte             `json:"token_hash"`
+	UserID      int64              `json:"user_id"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	ID          int64              `json:"id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	LastSeenAt  pgtype.Timestamptz `json:"last_seen_at"`
+	DeviceLabel string             `json:"device_label"`
 }
 
 type Thought struct {
