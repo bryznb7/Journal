@@ -481,7 +481,7 @@ input[type="file"]::file-selector-button:hover { border-color: var(--control-bor
 .paper-foot .saved .w-icon { width: 15px; height: 15px; }
 .editor-mode { margin-bottom: .75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .editor-mode-switch { padding: 3px; display: inline-flex; gap: 2px; background: var(--surface-subtle); border-radius: 999px; }
-.editor-mode-switch button { min-height: 44px; padding: .3rem 1rem; color: var(--text-muted); background: transparent; border: 0; border-radius: 999px; }
+.editor-mode-switch button { min-height: 44px; padding: .3rem 1.1rem; color: var(--text-muted); background: transparent; border: 0; border-radius: 999px; }
 .editor-mode-switch button[aria-pressed="true"] { color: var(--text); background: var(--surface); box-shadow: 0 0 0 1px var(--hairline); }
 .format-help { color: var(--text-muted); font-size: .84rem; }
 .format-help summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
