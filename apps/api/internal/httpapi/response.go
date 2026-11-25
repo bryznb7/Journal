@@ -6,6 +6,8 @@ import (
 	"io"
 	"mime"
 	"net/http"
+
+	"daybook/api/internal/auth"
 )
 
 type apiError struct {
@@ -49,6 +51,18 @@ func writeError(response http.ResponseWriter, err apiError) {
 	body.Error.Code = err.Code
 	body.Error.Message = err.Message
 	writeJSON(response, err.Status, body)
+}
+
+func userID(response http.ResponseWriter, request *http.Request) (int64, bool) {
+	value, ok := auth.UserID(request.Context())
+	if !ok {
+		writeError(response, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
+	}
+	return value, ok
+}
+
+func notFound(response http.ResponseWriter) {
+	writeError(response, apiError{Status: http.StatusNotFound, Code: "NOT_FOUND", Message: "Not found"})
 }
 
 func readJSONObject(request *http.Request, maxBytes int64) (map[string]json.RawMessage, *apiError) {

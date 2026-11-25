@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"daybook/api/internal/auth"
 	"daybook/api/internal/wishlist"
 )
 
@@ -20,16 +19,6 @@ type wishlistStore interface {
 }
 
 func registerWishlistRoutes(mux *http.ServeMux, options Options) {
-	userID := func(response http.ResponseWriter, request *http.Request) (int64, bool) {
-		value, ok := auth.UserID(request.Context())
-		if !ok {
-			writeError(response, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
-		}
-		return value, ok
-	}
-	notFound := func(response http.ResponseWriter) {
-		writeError(response, apiError{Status: http.StatusNotFound, Code: "NOT_FOUND", Message: "Not found"})
-	}
 	handleError := func(response http.ResponseWriter, request *http.Request, err error) {
 		switch {
 		case errors.Is(err, wishlist.ErrMissing):

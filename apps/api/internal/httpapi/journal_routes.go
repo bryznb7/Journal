@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"daybook/api/internal/auth"
 	"daybook/api/internal/daily"
 )
 
@@ -21,13 +20,6 @@ type journalStore interface {
 }
 
 func registerJournalRoutes(mux *http.ServeMux, options Options) {
-	userID := func(response http.ResponseWriter, request *http.Request) (int64, bool) {
-		value, ok := auth.UserID(request.Context())
-		if !ok {
-			writeError(response, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
-		}
-		return value, ok
-	}
 	handleError := func(response http.ResponseWriter, request *http.Request, err error) {
 		switch {
 		case errors.Is(err, daily.ErrInvalidDate):
