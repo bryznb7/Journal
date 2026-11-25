@@ -66,7 +66,8 @@ test("legalShown marks missing values and passes the rest through", () => {
     emailProvider: "[owner to set: DAYBOOK_LEGAL_EMAIL_PROVIDER]", governingLaw: "[owner to set: DAYBOOK_LEGAL_GOVERNING_LAW]",
     effectiveDate: "[owner to set: DAYBOOK_LEGAL_EFFECTIVE_DATE]",
   });
-  const { status: _status, ...values } = legalValues(FULL);
+  const values: Partial<ReturnType<typeof legalValues>> = legalValues(FULL);
+  delete values.status;
   assert.deepEqual(legalShown(legalValues(FULL)), values);
 });
 
@@ -206,5 +207,5 @@ test("deploy files pass the contact address to the web service", () => {
 test("privacy states the log rule", () => {
   const s = "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.";
   assert.ok(render(PrivacyText, {}).includes(s));
-  for (const f of ["docs/CODEBASE.md", "README.md"]) assert.ok(root(f).includes(s), f);
+  for (const f of ["docs/codebase/operations.md", "README.md"]) assert.ok(root(f).includes(s), f);
 });

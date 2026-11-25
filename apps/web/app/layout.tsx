@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" data-theme="system" suppressHydrationWarning>
       <head>
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- must block: it sets the theme before first paint */}
         <script src="/theme-bootstrap.js" nonce={nonce} />
       </head>
       <body className={`${newsreader.variable} ${jakarta.variable}`}>

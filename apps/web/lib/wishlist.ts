@@ -77,6 +77,7 @@ export function goalStatus(item: WishlistItem, today: string): { label: string; 
 const goalRank: Record<string, number> = { overdue: 0, active: 1, upcoming: 2 };
 
 // `today` is part of the planned signature; ordering uses server state, not the clock.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function goalsInProgress(items: WishlistItem[], _today: string): WishlistItem[] {
   const key = (item: WishlistItem) => item.state === "upcoming" ? item.startsOn : item.endsOn;
   return items.filter((item) => wishlistMatchesFilter(item, "active")).sort((a, b) =>

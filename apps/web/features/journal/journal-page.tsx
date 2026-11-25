@@ -145,6 +145,7 @@ export function JournalPage({ date }: { date: string }) {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
     });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadedDate is read as it was when this load began; as a dependency it would refetch forever, because this effect sets it
   }, [api, attempt, date, draftKey, saver]);
 
   useEffect(() => {
