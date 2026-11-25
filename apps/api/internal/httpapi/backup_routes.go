@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"daybook/api/internal/auth"
 	"daybook/api/internal/backup"
 	"daybook/api/internal/postgres"
 )
@@ -21,13 +20,6 @@ type backupStore interface {
 }
 
 func registerBackupRoutes(mux *http.ServeMux, options Options) {
-	userID := func(response http.ResponseWriter, request *http.Request) (int64, bool) {
-		value, ok := auth.UserID(request.Context())
-		if !ok {
-			writeError(response, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
-		}
-		return value, ok
-	}
 	mux.HandleFunc("GET /api/backup", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {
