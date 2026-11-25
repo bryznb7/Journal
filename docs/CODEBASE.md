@@ -26,4 +26,4 @@ Users can also set a daily reminder: an opt-in push notification, one per accoun
 ## Before you finish
 
 Before finishing any code or configuration change, compare its diff with these files and update changed facts.
-`npm test` must pass.
+The verification gate in `AGENTS.md` must pass.
