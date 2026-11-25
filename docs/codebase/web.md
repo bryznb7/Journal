@@ -15,6 +15,14 @@ A header bar with a search button sits above the page, and on phones the sidebar
 The desktop sidebar can collapse to an icon rail; the preference is stored in `localStorage` as `daybook:sidebar-collapsed`.
 The Home prompt card and today's journal prompt share a "Different prompt" button whose offset is kept per user in `localStorage` as `daybook:${userId}:prompt-shuffle` (`{date, offset}`, reset daily; the server renders offset 0).
 
+## Markdown reading
+
+The journal page and the thought editor show `EditorMode` (`components/editor-mode.tsx`) above the text: Write shows the text box, Read hides it (`hidden`) and shows the same text through `Markdown` (`components/markdown.tsx`), and a Formatting note lists what is understood; Write is the default each time and autosave is unaffected.
+`lib/markdown.ts` parses into a tree that `Markdown` renders as React elements only, so stored text never becomes HTML, and `safeHref` lets only `http:`, `https:` and `mailto:` links through (new tab, `rel="noopener noreferrer nofollow"`).
+It reads paragraphs with single line breaks kept, `#` headings (rendered from `h3`), bold, italic (not inside words), strike, inline and fenced code, quotes to four levels, bullet, numbered and task lists, rules, links and bare `https://` addresses; a `#tag` is never a heading, and each inline rule's next match is cached so a long entry is read in linear time.
+The thought list, memories and the Home "On this day" quote show `markdownToPlain` text (marks dropped, task boxes as ☐ and ☑, line breaks kept); the memories excerpt arrives with whitespace collapsed, so it cannot keep block structure.
+Version history keeps the raw text.
+
 ## Public and legal pages
 
 Account and auth forms live in `apps/web/features/account/`.

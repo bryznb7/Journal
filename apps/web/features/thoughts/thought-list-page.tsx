@@ -13,6 +13,7 @@ import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 import { ThoughtTypesDialog } from "./thought-types-dialog";
+import { markdownToPlain } from "../../lib/markdown";
 
 export function createThoughtFilterNavigation(
   navigate: (query: string, typeId: string) => void,
@@ -104,7 +105,7 @@ export function ThoughtListPage() {
           <time className="note" dateTime={thought.updatedAt}>{new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
         </div>
         <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
-        <p className="thought-excerpt">{thought.content}</p>
+        <p className="thought-excerpt">{markdownToPlain(thought.content)}</p>
         <TagList text={`${thought.title ?? ""} ${thought.content}`} />
         <button type="button" className="danger thought-delete" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
       </li>)}

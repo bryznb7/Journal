@@ -8,6 +8,7 @@ import { sectionIcon } from "../../components/icons";
 import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { MemoryItem, MemoryPage } from "../../lib/types";
+import { markdownToPlain } from "../../lib/markdown";
 
 export function MemoriesPage() {
   const { api, setStatus, today } = useDaybook();
@@ -80,7 +81,7 @@ export function MemoriesPage() {
                 <button id={`memory-item-${index}`} type="button" className="memory-toggle" aria-expanded={expanded} onClick={() => setOpen((current) => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })}>
                   <span className="memory-kind">{item.kind === "journal" ? "Journal" : item.typeName}</span>
                   <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>
-                  <span className={expanded ? "memory-text is-open" : "memory-text"}>{item.excerpt}</span>
+                  <span className={expanded ? "memory-text is-open" : "memory-text"}>{markdownToPlain(item.excerpt)}</span>
                   {item.kind === "thought" && <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}
                 </button>
                 {expanded && <Link className="link" href={memoryHref(item)}>{item.kind === "journal" ? "Open this day in the journal" : "Open this thought"}</Link>}
