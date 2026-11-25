@@ -6,7 +6,7 @@ import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
 import { sectionIcon } from "../../components/icons";
 import { addDays } from "../../lib/activity";
-import { localDateString, localDayRange } from "../../lib/dates";
+import { localDayRange } from "../../lib/dates";
 import { goalsDue, weekSummary } from "../../lib/review";
 import { thoughtLabel } from "../../lib/search";
 import type { Dashboard, Thought, WishlistItem } from "../../lib/types";
@@ -16,13 +16,12 @@ type Week = { today: string; dashboard: Dashboard; thoughts: Thought[]; goals: W
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
 export function WeekPage() {
-  const { api } = useDaybook();
+  const { api, today } = useDaybook();
   const [week, setWeek] = useState<Week | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const today = localDateString();
     const controller = new AbortController();
     const { signal } = controller;
     setError(false);
@@ -34,7 +33,7 @@ export function WeekPage() {
       .then(([dashboard, thoughts, goals]) => { if (!signal.aborted) setWeek({ today, dashboard, thoughts, goals }); })
       .catch((cause: Error) => { if (!signal.aborted && cause.name !== "AbortError") setError(true); });
     return () => controller.abort();
-  }, [api, attempt]);
+  }, [api, attempt, today]);
 
   const head = <PageHead icon={sectionIcon("home")} title="Your week" sub="The last seven days at a glance." />;
   if (error) return <>{head}<div className="dashboard-error" role="alert"><p>Unable to load your week.</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div></>;

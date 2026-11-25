@@ -70,12 +70,34 @@ type transactionStarter interface {
 	Begin(context.Context) (pgx.Tx, error)
 }
 
+// snapshotStarter is a pool or connection that can open a transaction with options.
+type snapshotStarter interface {
+	BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
+}
+
 func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (BackupDocument, error) {
 	if now.IsZero() {
 		return BackupDocument{}, errors.New("invalid export date")
 	}
-	queries := gen.New(s.db)
-	settings, err := s.GetSettings(ctx, userID)
+	// All five reads share one snapshot, so a write from another device in between cannot produce
+	// a file that restore rejects (for example a thought whose new type was created after the types were read).
+	// A store already inside a transaction (tests) reads within it.
+	var tx pgx.Tx
+	var err error
+	switch db := s.db.(type) {
+	case snapshotStarter:
+		tx, err = db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	case transactionStarter:
+		tx, err = db.Begin(ctx)
+	default:
+		return BackupDocument{}, errTransactionsUnavailable
+	}
+	if err != nil {
+		return BackupDocument{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := gen.New(tx)
+	settings, err := (&Store{db: tx}).GetSettings(ctx, userID)
 	if err != nil {
 		return BackupDocument{}, err
 	}

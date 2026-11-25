@@ -174,6 +174,13 @@ func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 			t.Fatalf("DAYBOOK_ORIGIN=%q gave %q, %v; want %q", c.value, config.Origin, err, c.want)
 		}
 	}
+	// A browser never sends these forms, so every state-changing request would fail the Origin check.
+	for _, value := range []string{"https://x.com:", "https://x.com:0443", "https://x.com:00", "https://x.com:65536"} {
+		values["DAYBOOK_ORIGIN"] = value
+		if config, err := Load(get); err == nil {
+			t.Errorf("DAYBOOK_ORIGIN=%q accepted as %q", value, config.Origin)
+		}
+	}
 }
 
 func setLegal(values map[string]string) {
@@ -311,13 +318,14 @@ func TestSMTPFromNameConfig(t *testing.T) {
 		"SMTP_FROM":      "daybook@localhost",
 	}
 	get := func(key string) string { return values[key] }
-	for value, want := range map[string]string{"": "", " Dearo ": "Dearo"} {
+	// The limit counts characters, not UTF-8 bytes.
+	for value, want := range map[string]string{"": "", " Dearo ": "Dearo", strings.Repeat("日", 64): strings.Repeat("日", 64)} {
 		values["SMTP_FROM_NAME"] = value
 		if config, err := Load(get); err != nil || config.SMTPFromName != want {
 			t.Fatalf("SMTP_FROM_NAME %q = %q, %v", value, config.SMTPFromName, err)
 		}
 	}
-	for name, value := range map[string]string{"too long": strings.Repeat("a", 65), "newline": "Dear\no", "return": "Dear\ro"} {
+	for name, value := range map[string]string{"too long": strings.Repeat("a", 65), "too long, multibyte": strings.Repeat("é", 65), "newline": "Dear\no", "return": "Dear\ro"} {
 		values["SMTP_FROM_NAME"] = value
 		if _, err := Load(get); err == nil || err.Error() != "SMTP_FROM_NAME must be one line of at most 64 characters" {
 			t.Errorf("%s: err = %v", name, err)

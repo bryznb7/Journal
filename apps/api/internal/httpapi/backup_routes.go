@@ -68,7 +68,7 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "backup_too_large", Message: "This backup is larger than the 50 MiB a restore accepts, so it cannot be exported. Ask the server operator for a database backup."})
 			return
 		}
-		response.Header().Set("Content-Disposition", `attachment; filename="dearo-`+options.Today()+`.json"`)
+		response.Header().Set("Content-Disposition", `attachment; filename="dearo-`+options.today(request)+`.json"`)
 		writeJSONBytes(response, http.StatusOK, append(body, '\n'))
 	})
 	mux.HandleFunc("POST /api/restore", func(response http.ResponseWriter, request *http.Request) {
@@ -92,7 +92,7 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			writeError(response, *requestError)
 			return
 		}
-		document, err := backup.Parse(object, options.Today())
+		document, err := backup.Parse(object, options.today(request))
 		if err != nil {
 			if errors.Is(err, backup.ErrInvalidBackup) {
 				writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_backup", Message: err.Error()})

@@ -18,7 +18,7 @@ import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api
 import { pendingDraftLinks, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
 import { createSettingsSaver } from "../lib/settings";
-import { localDateString, scheduleMidnight } from "../lib/dates";
+import { localDateString, watchLocalDay } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
 import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -44,6 +44,8 @@ export type DaybookContext = {
   suspendSettings(): void;
   resumeSettings(settings: Settings, ticket: number): boolean;
   setStatus(message: string, state?: "default" | "success" | "error"): void;
+  // The local date (YYYY-MM-DD) shared by the sidebar and pages; it changes at midnight and on wake.
+  today: string;
   todayWritten: boolean | null;
   setTodayWritten(value: boolean): void;
   openSearch(query?: string): void;
@@ -83,14 +85,14 @@ function validSettings(value: Settings): Settings {
   };
 }
 
-// Re-arms at each local midnight so a tab left open overnight moves to the new day; setHours(24) is DST-safe.
+// Moves to the new day at each local midnight, and on wake (visible, focus, pageshow) since timers pause while the device sleeps.
 export function useLocalToday(): string;
 export function useLocalToday(initial: null): string | null;
 export function useLocalToday(initial: string | null = localDateString()): string | null {
   const [today, setToday] = useState(initial);
   useEffect(() => {
     setToday(localDateString());
-    return scheduleMidnight(() => new Date(), setTimeout, setToday);
+    return watchLocalDay(setToday);
   }, []);
   return today;
 }
@@ -371,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const email = account.email;
   const initial = name.slice(0, 1).toUpperCase();
   const visibleDark = settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, todayWritten, setTodayWritten, openSearch };
+  const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, openSearch };
 
   return (
     <ShellContext.Provider value={context}>

@@ -1,9 +1,11 @@
 package auth
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"log/slog"
+	"net"
 	"net/mail"
 	"strings"
 	"testing"
@@ -96,5 +98,58 @@ func TestDailyCount(t *testing.T) {
 	}
 	if logs.Len() != 0 {
 		t.Fatalf("limit 0 logged: %s", logs.String())
+	}
+}
+
+// The message is delivered once the server accepts DATA; a failing QUIT afterwards must not report it as unsent.
+func TestSendIgnoresQuitFailureAfterDelivery(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	delivered := make(chan bool, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		reader := bufio.NewReader(conn)
+		write := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
+		write("220 test")
+		inData := false
+		for {
+			line, err := reader.ReadString('\n')
+			if err != nil {
+				return
+			}
+			line = strings.TrimRight(line, "\r\n")
+			switch {
+			case inData && line == ".":
+				inData = false
+				delivered <- true
+				write("250 queued")
+			case inData:
+			case strings.HasPrefix(line, "EHLO"):
+				write("250 test")
+			case strings.HasPrefix(line, "DATA"):
+				inData = true
+				write("354 go on")
+			case strings.HasPrefix(line, "QUIT"):
+				write("554 broken goodbye")
+				return
+			default:
+				write("250 ok")
+			}
+		}
+	}()
+	port := listener.Addr().(*net.TCPAddr).Port
+	err = SMTP{Host: "127.0.0.1", Port: port, From: "daybook@example.test"}.Send("a@example.test", "Subj", "Body")
+	if err != nil {
+		t.Fatalf("Send = %v after the server accepted the message", err)
+	}
+	if !<-delivered {
+		t.Fatal("message not delivered")
 	}
 }

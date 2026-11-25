@@ -78,7 +78,7 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		values, err := options.Store.ListWishlistItems(request.Context(), id, options.Today())
+		values, err := options.Store.ListWishlistItems(request.Context(), id, options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return
@@ -94,7 +94,7 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.CreateWishlistItem(request.Context(), id, input, options.Now(), options.Today())
+		value, err := options.Store.CreateWishlistItem(request.Context(), id, input, options.Now(), options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return
@@ -114,7 +114,7 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.UpdateWishlistItem(request.Context(), user, id, input, options.Now(), options.Today())
+		value, err := options.Store.UpdateWishlistItem(request.Context(), user, id, input, options.Now(), options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return

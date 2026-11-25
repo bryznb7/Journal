@@ -69,7 +69,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("SMTP_FROM must be one email address")
 	}
 	smtpFromName := strings.TrimSpace(getenv("SMTP_FROM_NAME"))
-	if len(smtpFromName) > 64 || strings.ContainsAny(smtpFromName, "\r\n") {
+	if utf8.RuneCountInString(smtpFromName) > 64 || strings.ContainsAny(smtpFromName, "\r\n") {
 		return Config{}, errors.New("SMTP_FROM_NAME must be one line of at most 64 characters")
 	}
 	smtpUsername := strings.TrimSpace(getenv("SMTP_USERNAME"))
@@ -200,6 +200,15 @@ func webURL(getenv func(string) string, name string, localHTTP bool) (string, er
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.EscapedPath() != "" && parsed.EscapedPath() != "/") {
 		return "", fmt.Errorf("%s must be a valid web URL without credentials, query, or fragment", name)
+	}
+	// A browser never sends an empty or zero-padded port, so such an origin could never match the Origin header.
+	if strings.HasSuffix(parsed.Host, ":") {
+		return "", fmt.Errorf("%s has an empty port", name)
+	}
+	if port := parsed.Port(); port != "" {
+		if number, err := strconv.Atoi(port); err != nil || number < 1 || number > 65535 || strconv.Itoa(number) != port {
+			return "", fmt.Errorf("%s must use a port from 1 to 65535 without leading zeros", name)
+		}
 	}
 	host := strings.ToLower(parsed.Host)
 	hostname := strings.ToLower(parsed.Hostname())

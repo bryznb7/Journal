@@ -67,7 +67,8 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	if _, err = tx.Exec(r.Context(), `UPDATE users SET password_hash = $2 WHERE id = $1`, id, hash); err != nil {
+	var email string
+	if err = tx.QueryRow(r.Context(), `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING lower(email)`, id, hash).Scan(&email); err != nil {
 		s.internalError(w, r, "change password", err)
 		return
 	}
@@ -88,6 +89,8 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearLimit("manage:" + strconv.FormatInt(id, 10))
+	// Knowing the current password proves ownership, so the sign-in lockout for this address from this IP is lifted.
+	s.clearLimit("login:" + email + "|" + s.clientIP(r))
 	s.clearCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }

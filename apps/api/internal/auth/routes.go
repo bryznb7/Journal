@@ -286,7 +286,7 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.Purpose == "email" {
-		if err := s.consumeToken(r.Context(), input.Token, "email", ""); err != nil {
+		if _, err := s.consumeToken(r.Context(), input.Token, "email", ""); err != nil {
 			s.tokenError(w, r, err)
 			return
 		}
@@ -314,11 +314,11 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 401, "wrong_password", "That password doesn't match the one chosen at sign-up.")
 		return
 	}
-	if err := s.consumeToken(r.Context(), input.Token, "verify", hash); err != nil {
+	if _, err := s.consumeToken(r.Context(), input.Token, "verify", hash); err != nil {
 		s.tokenError(w, r, err)
 		return
 	}
-	s.startSession(w, r, id, email, name)
+	s.startSession(w, r, id, email, name, hash)
 }
 
 func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
@@ -406,19 +406,26 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearLimit("login:" + email + "|" + ip)
-	s.startSession(w, r, id, email, name)
+	s.startSession(w, r, id, email, name, hash)
 }
 
 // startSession stores a new session, sets its cookie and answers 200 with the account.
-func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name string) {
+// The insert happens only while the account still has the email and password hash the caller checked,
+// so a password reset, password change or email change that commits during the check cannot be outlived by this session.
+func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string) {
 	raw, digest, err := randomToken()
 	if err != nil {
 		s.internalError(w, r, "new session", err)
 		return
 	}
 	expires := s.now().Add(30 * 24 * time.Hour)
-	if _, err = s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1,$2,$3)`, digest[:], id, expires); err != nil {
+	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at) SELECT $1, id, $3 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5)`, digest[:], id, expires, checkedHash, email)
+	if err != nil {
 		s.internalError(w, r, "store session", err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
 		return
 	}
 	s.setCookie(w, raw, expires)
@@ -477,10 +484,13 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "hash password", err)
 		return
 	}
-	if err := s.consumeToken(r.Context(), input.Token, "reset", hash); err != nil {
+	email, err := s.consumeToken(r.Context(), input.Token, "reset", hash)
+	if err != nil {
 		s.tokenError(w, r, err)
 		return
 	}
+	// The reset proves ownership, so the sign-in lockout for this address from this IP is lifted.
+	s.clearLimit("login:" + email + "|" + s.clientIP(r))
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -507,24 +517,26 @@ var errInvalidToken = errors.New("invalid or expired token")
 // revokeAccountTokens drops pending reset and email-change tokens after a credential change, so one issued earlier cannot be used.
 const revokeAccountTokens = `DELETE FROM account_tokens WHERE user_id = $1 AND purpose <> 'verify'`
 
-func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash string) error {
+// consumeToken applies a one-time account link. For "reset" it returns the account's lower-cased email.
+func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash string) (string, error) {
 	digest, ok := tokenDigest(raw)
 	if !ok {
-		return errInvalidToken
+		return "", errInvalidToken
 	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer tx.Rollback(ctx)
 	var id int64
 	var pending *string
+	var email string
 	err = tx.QueryRow(ctx, `DELETE FROM account_tokens WHERE token_hash = $1 AND purpose = $2 AND expires_at > $3 RETURNING user_id, pending_email`, digest, purpose, s.now()).Scan(&id, &pending)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return errInvalidToken
+		return "", errInvalidToken
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	switch purpose {
 	case "verify":
@@ -532,31 +544,34 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 		var tag pgconn.CommandTag
 		tag, err = tx.Exec(ctx, `UPDATE users SET email_verified_at = $2 WHERE id = $1 AND password_hash = $3`, id, s.now(), passwordHash)
 		if err == nil && tag.RowsAffected() == 0 {
-			return errInvalidToken
+			return "", errInvalidToken
 		}
 	case "reset":
-		_, err = tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, id, passwordHash)
+		err = tx.QueryRow(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING lower(email)`, id, passwordHash).Scan(&email)
 	case "email":
 		if pending == nil {
-			return errInvalidToken
+			return "", errInvalidToken
 		}
 		_, err = tx.Exec(ctx, `UPDATE users SET email = $2, email_verified_at = $3 WHERE id = $1`, id, *pending, s.now())
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
 	if purpose != "verify" {
 		if _, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
-			return err
+			return "", err
 		}
 		if _, err = tx.Exec(ctx, `DELETE FROM push_subscriptions WHERE user_id = $1`, id); err != nil {
-			return err
+			return "", err
 		}
 		if _, err = tx.Exec(ctx, revokeAccountTokens, id); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return "", err
+	}
+	return email, nil
 }
 
 func (s *Service) tokenError(w http.ResponseWriter, r *http.Request, err error) {

@@ -23,6 +23,47 @@ export function scheduleMidnight(
   return () => clearTimer(timer);
 }
 
+type DayEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
+
+// Reports each change of the local day. Timers pause while a laptop sleeps or a PWA is suspended, so the day is also re-checked (and the midnight timer re-armed) when the page becomes visible, gains focus or is shown again.
+export function watchLocalDay(
+  onChange: (day: string) => void,
+  options: {
+    now?: () => Date;
+    setTimer?: (callback: () => void, delay: number) => unknown;
+    clearTimer?: (timer: unknown) => void;
+    win?: DayEvents;
+    doc?: DayEvents & Pick<Document, "visibilityState">;
+  } = {},
+): () => void {
+  const now = options.now ?? (() => new Date());
+  const setTimer = options.setTimer ?? ((callback: () => void, delay: number) => setTimeout(callback, delay));
+  const clearTimer = options.clearTimer ?? ((timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>));
+  const win = options.win ?? window;
+  const doc = options.doc ?? document;
+  let day = localDateString(now());
+  const update = () => {
+    const next = localDateString(now());
+    if (next !== day) { day = next; onChange(next); }
+  };
+  let stop = scheduleMidnight(now, setTimer, update, clearTimer);
+  const wake = () => {
+    if (doc.visibilityState === "hidden") return;
+    update();
+    stop();
+    stop = scheduleMidnight(now, setTimer, update, clearTimer);
+  };
+  win.addEventListener("focus", wake);
+  win.addEventListener("pageshow", wake);
+  doc.addEventListener("visibilitychange", wake);
+  return () => {
+    stop();
+    win.removeEventListener("focus", wake);
+    win.removeEventListener("pageshow", wake);
+    doc.removeEventListener("visibilitychange", wake);
+  };
+}
+
 // Local midnight to next local midnight; never add 24 hours, DST days are 23 or 25 hours.
 export function localDayRange(date: string): { from: string; to: string } {
   const [y, m, d] = date.split("-").map(Number);

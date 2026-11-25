@@ -138,6 +138,8 @@ test("AC-16 every call sends the contract and keeps caller headers", async () =>
   assert.equal(put.get("content-type"), "application/json");
   assert.equal(seen[0].method, "PUT");
   assert.equal(new Headers(seen[1].headers).get("X-Daybook-Contract"), "0");
+  // The API's "today" follows the browser's zone.
+  assert.equal(put.get("X-Daybook-Time-Zone"), Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
 test("AC-16 errors carry status and code", async () => {
