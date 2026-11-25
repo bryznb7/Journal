@@ -110,7 +110,7 @@ export function SettingsPage() {
       <h2 id="appearance-heading">Appearance</h2>
       <p>Choose the look that feels easiest to write in.</p>
       <fieldset className="settings-control-group" disabled={!settingsReady || settingsLocked || restoring}>
-        <legend>Appearance</legend>
+        <legend className="visually-hidden">Appearance</legend>
         <div className="settings-options">{modes.map(({ value, label }) => <label className="settings-option" key={value}><input type="radio" name="appearance-mode" value={value} checked={settingsReady && settings.appearanceMode === value} onChange={() => change({ appearanceMode: value })} /><span>{label}</span></label>)}</div>
       </fieldset>
     </section>
@@ -128,6 +128,7 @@ export function SettingsPage() {
 
     <section className="settings-card" aria-labelledby="backup-heading">
       <h2 id="backup-heading">Backup and restore</h2>
+      <p>Save everything you’ve written to one file. Restoring a file replaces what’s in your account now.</p>
       <a className="button-link" href="/api/backup">Export backup</a>
       <form className="backup-controls" onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
         <label htmlFor="restore-backup">Restore backup file</label>

@@ -146,8 +146,8 @@ export function HomeMockup() {
         ))}
       </div>
       <div className="dx-card"><p className="dx-h3">A year of pages</p><YearHeatmap activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
-      <div className="dx-card"><p className="dx-h3">Words per day</p><WordBars activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
-      <div className="dx-card">
+      <div className="dx-card landing-home-extra"><p className="dx-h3">Words per day</p><WordBars activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
+      <div className="dx-card landing-home-extra">
         <p className="dx-h3">Goals in progress</p>
         <ul className="dx-list">
           {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => (

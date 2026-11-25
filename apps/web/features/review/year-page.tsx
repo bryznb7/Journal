@@ -46,7 +46,7 @@ export function YearPage({ year }: { year: number }) {
     <>
       {head}
       {review.daysWritten === 0 ? <p className="note">No entries in {year}.</p> : (
-        <section className="card strip" aria-label={`${year} summary`}>
+        <section className={`card strip${3 + [review.longestEntry, review.busiestWeekday, review.longestStreak].filter(Boolean).length > 4 ? " strip-3" : ""}`} aria-label={`${year} summary`}>
           <div><span className="label">Days written</span><strong>{review.daysWritten}</strong></div>
           <div><span className="label">Total words</span><strong>{review.totalWords.toLocaleString()}</strong></div>
           {review.longestEntry && <div><span className="label">Longest entry</span><strong>{review.longestEntry.words.toLocaleString()}<small> words</small></strong><Link className="note" href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link></div>}

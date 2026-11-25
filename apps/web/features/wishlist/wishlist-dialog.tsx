@@ -8,6 +8,12 @@ import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
 import type { WishlistPayload } from "../../lib/wishlist";
 
+
+// A YYYY-MM-DD value read as a local calendar day, shown the way the wishlist cards show dates.
+function rangeDate(date: string): string {
+  const value = new Date(`${date}T00:00:00`);
+  return Number.isNaN(value.getTime()) ? date : value.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
 export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: {
   item: WishlistItem | null;
   writeItem(item: WishlistItem, changes: Partial<WishlistPayload>): Promise<WishlistItem>;
@@ -83,7 +89,7 @@ export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: 
       <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => setStartsOn(event.target.value)} />
       <label htmlFor="wishlist-ends-on">Ends on</label>
       <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
-      <p className="wishlist-range" aria-live="polite">{startsOn && endsOn ? `Range: ${startsOn} to ${endsOn}` : "Choose a start and end date."}</p>
+      <p className="wishlist-range" aria-live="polite">{startsOn && endsOn ? `From ${rangeDate(startsOn)} to ${rangeDate(endsOn)}` : "Choose a start and end date."}</p>
       <div className="dialog-actions">
         <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add item"}</button>

@@ -117,8 +117,10 @@ function Card({ id, title, icon, link, note, className = "", children }: { id: s
   return (
     <section className={`dx-card ${className}`} aria-labelledby={id}>
       <div className="dx-card-head">
-        <h2 className="dx-h3" id={id}>{icon && <span className="dx-icon">{sectionIcon(icon)}</span>}{title}</h2>
-        {note && <span className="dx-note">{note}</span>}
+        <div className="dx-card-title">
+          <h2 className="dx-h3" id={id}>{icon && <span className="dx-icon">{sectionIcon(icon)}</span>}{title}</h2>
+          {note && <span className="dx-note">{note}</span>}
+        </div>
         {link && <Link className="dx-link" href={link.href}>{link.label} {icons.right}</Link>}
       </div>
       {children}

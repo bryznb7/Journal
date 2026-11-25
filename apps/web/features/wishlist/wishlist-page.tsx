@@ -140,7 +140,7 @@ export function WishlistPage() {
         {items.filter((item) => wishlistMatchesFilter(item, filter)).map((item) => {
           const dateOptions: Intl.DateTimeFormatOptions = { year: "numeric", month: "short", day: "numeric" };
           const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(" to ");
-          const achieved = item.completedAt ? `Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : "";
+          const achieved = item.completedAt ? `Achieved on ${new Date(item.completedAt).toLocaleDateString(undefined, dateOptions)}` : "";
           const completeKey = `${item.id}:complete`;
           const dropKey = `${item.id}:drop`;
           return <article key={item.id} id={`wishlist-item-${item.id}`} tabIndex={-1} aria-labelledby={`wishlist-heading-${item.id}`} className={`card wishlist-card wishlist-${item.state}`}>
