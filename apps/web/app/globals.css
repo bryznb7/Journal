@@ -405,7 +405,7 @@ button:disabled:hover { box-shadow: none; }
 .account-device { min-width: 0; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .account-device + .account-device { border-top: 1px solid var(--hairline); }
 .account-device-text { min-width: 0; display: grid; gap: .15rem; }
-.account-device-name { font-weight: 500; }
+.account-device-name { font-weight: 500; overflow-wrap: anywhere; }
 .account-device-current { color: var(--text); font-weight: 600; }
 .account-devices-foot { padding: 12px 24px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--hairline); }
 /* Thought types dialog, opened from the Thoughts page. */
@@ -484,7 +484,7 @@ button:disabled:hover { box-shadow: none; }
 .markdown > :first-child { margin-top: 0; }
 .markdown > :last-child { margin-bottom: 0; }
 .markdown p, .markdown ul, .markdown ol, .markdown blockquote, .markdown pre { margin: 0 0 .9em; }
-.markdown h3, .markdown h4, .markdown h5, .markdown h6 { margin: 1.2em 0 .4em; font-family: var(--ui); line-height: 1.3; }
+.markdown h3, .markdown h4, .markdown h5, .markdown h6 { margin: 1.2em 0 .4em; font-family: var(--reading); font-weight: 600; line-height: 1.3; }
 .markdown h3 { font-size: 1.35em; }
 .markdown h4 { font-size: 1.15em; }
 .markdown h5, .markdown h6 { font-size: 1em; }
@@ -636,12 +636,10 @@ dialog::backdrop { background: var(--backdrop); }
   .account-row-main { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; }
   .account-row-label { grid-column: 1 / -1; }
   .account-row-form { padding: 0 1rem 1rem; }
-  .account-devices-head, .account-device, .account-devices-foot { padding-left: 1rem; padding-right: 1rem; }
-  .two-factor-body { padding: 0 1rem 1rem; }
-  .account-two-factor > .account-message { margin: 0 1rem .75rem; }
+  /* The cards keep the rows' 24px inset, as the sign-in details card does; only the two-factor buttons move under the text. */
   .account-two-factor .two-factor-head { grid-template-columns: minmax(0, 1fr); }
+  .account-two-factor .two-factor-head .account-actions { flex-wrap: wrap; justify-content: flex-start; }
   .two-factor-codes { grid-template-columns: minmax(0, max-content); }
-  .account-devices > .account-message, .account-devices-loading { margin-left: 1rem; margin-right: 1rem; }
   .timeline-day { grid-template-columns: minmax(0, 1fr); }
   .timeline-day::before, .timeline-day::after { display: none; }
   .when { padding: 0; text-align: left; }

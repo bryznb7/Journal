@@ -244,7 +244,8 @@ const PAGES = [
   ["/verify-email", "Confirm your email – Dearo", "Confirm your email."],
   ["/privacy", "Privacy Policy – Dearo", "Privacy Policy"],
   ["/terms", "Terms of Service – Dearo", "Terms of Service"],
-  ["/help", "Help – Dearo", "Help"]
+  ["/help", "Help – Dearo", "Help"],
+  ["/delete-account", "Delete your account – Dearo", "Delete your Dearo account"]
 ] as const;
 type Mode = "light" | "dark";
 const DESKTOP = { width: 1280, height: 900 };
@@ -542,7 +543,7 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
   try {
     await signedOut.addInitScript(watch);
     const page = await signedOut.newPage();
-    for (const path of ["/", "/sign-in", "/sign-up", "/forgot-password", "/verify-email", "/reset-password", "/privacy", "/terms", "/help", "/no-such-page"]) {
+    for (const path of ["/", "/sign-in", "/sign-up", "/forgot-password", "/verify-email", "/reset-password", "/privacy", "/terms", "/help", "/delete-account", "/no-such-page"]) {
       const res = await page.goto(path);
       const csp = await cspHeaders(res);
       expect(csp, `${path} CSP entries`).toHaveLength(1);
