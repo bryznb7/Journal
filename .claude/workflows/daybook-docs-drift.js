@@ -1,6 +1,6 @@
 export const meta = {
   name: 'daybook-docs-drift',
-  description: 'Check every fact in docs/CODEBASE.md against source, one agent per section, skeptic-verify each stale claim, optionally rewrite the doc',
+  description: 'Check every fact in docs/CODEBASE.md and its area files against source, one agent per section, skeptic-verify each stale claim, optionally rewrite the docs',
   whenToUse: 'Periodically or after large changes, to enforce the AGENTS.md "documented fact matches code" rule. args: {fix?: boolean, doc?: string}',
   phases: [
     { title: 'Sections', detail: 'list the doc sections' },
@@ -54,11 +54,11 @@ const retro = result => agent(
 
 const result = await (async () => {
 const FIX = !!(args && args.fix)
-const DOC = (args && args.doc) || 'docs/CODEBASE.md'
+const DOC = (args && args.doc) || 'docs/CODEBASE.md and each area file in docs/codebase/'
 
 const SECTIONS_SCHEMA = {
   type: 'object',
-  properties: { sections: { type: 'array', items: { type: 'string', description: 'exact "## " heading text' } } },
+  properties: { sections: { type: 'array', items: { type: 'string', description: 'file path, then " > ", then the exact "## " heading text' } } },
   required: ['sections'],
 }
 
@@ -89,20 +89,20 @@ const VERDICT_SCHEMA = {
 }
 
 phase('Sections')
-const s = await ask(`Return the exact "## " headings of ${DOC}, in order. Do not edit files.`, { label: 'sections', phase: 'Sections', schema: SECTIONS_SCHEMA })
+const s = await ask(`List every "## " section of ${DOC}, in order, each as "<file path> > <heading>". Do not edit files.`, { label: 'sections', phase: 'Sections', schema: SECTIONS_SCHEMA })
 if (!s || !s.sections.length) throw new Error(`no sections found in ${DOC}`)
 
 const results = await pipeline(
   s.sections,
   section => ask(
-    `Read the "${section}" section of ${DOC} in the Daybook repo. Split it into every checkable claim (names, paths, routes, numbers, defaults, commands, invariants). ` +
+    `Read the section "${section}" (file path > heading) in the Daybook repo. Split it into every checkable claim (names, paths, routes, numbers, defaults, commands, invariants). ` +
       `Check each one against the source, config and tests — source wins. Mark unverifiable only when no file can settle it (e.g. operator setup). Do not edit files.`,
     { label: `check:${section}`, phase: 'Check', schema: CLAIMS_SCHEMA },
   ),
   (r, section) => parallel((r ? r.claims : []).filter(c => c.status === 'stale').map(c => () =>
     // Any failure to get a verdict (agent cap, dead agent) counts as no verdict, so the claim stays listed.
     Promise.resolve().then(() => ask(
-      `Try to REFUTE that this sentence in ${DOC} is stale. Read the cited code and search for other code that might make the doc correct. Default refuted=true if uncertain.\n\n` +
+      `Try to REFUTE that this sentence in "${section}" is stale. Read the cited code and search for other code that might make the doc correct. Default refuted=true if uncertain.\n\n` +
         `Doc: "${c.quote}"\nClaimed evidence: ${c.evidence}\nClaimed reality: ${c.correction}`,
       { label: `verify:${section}`, phase: 'Verify', schema: VERDICT_SCHEMA },
     )).catch(() => null).then(v => !v ? { section, ...c, unverified: true } : !v.refuted ? { section, ...c } : null))),
@@ -119,7 +119,7 @@ let fixed = null
 if (FIX && stale.length) {
   phase('Fix')
   fixed = await ask(
-    `Update ${DOC} so these verified-stale claims match the code. Keep the doc's terse present-tense style, remove obsolete statements rather than adding history, and change nothing else. ` +
+    `Update the docs so these verified-stale claims match the code; each claim names its file and section. Keep the terse present-tense style and one sentence per line, remove obsolete statements rather than adding history, and change nothing else. ` +
       `Then run \`npm test\`. Return one line per edit.\n\n${stale.map(c => `- [${c.section}] "${c.quote}"\n  reality: ${c.correction} (${c.evidence})`).join('\n')}`,
     { label: 'fix', phase: 'Fix' },
   )

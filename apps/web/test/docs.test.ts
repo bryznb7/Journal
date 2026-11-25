@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
+// The map plus every area file it points to.
+const docsDir = new URL("../../../docs/", import.meta.url);
+const codebaseDocs = ["CODEBASE.md", ...readdirSync(new URL("codebase/", docsDir)).map((name) => `codebase/${name}`)];
+const readDoc = (name: string) => readFileSync(new URL(name, docsDir), "utf8");
+
 test("CODEBASE.md documents each feature's key terms", () => {
-  const doc = readFileSync(new URL("../../../docs/CODEBASE.md", import.meta.url), "utf8");
+  const doc = codebaseDocs.map(readDoc).join("\n");
   for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Dearo. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "goalStatus", "#f7f5f0", "daybook-static-v5", "--control-border", "features/dashboard/home-view.tsx", "layout D", "Review your week", "Week in review", "legacy `accentColor` field", "Dearo", "/help", "AGE_RULE", "DAYBOOK_LEGAL_STATUS", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_STATUS=final", "dearo-journal-", "Content-Security-Policy", "ops-alert.sh", "DAYBOOK_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}', "proxy.ts", "?markdown=1", "storage_full", "40 MiB", "lock_timeout", "storage-bytes.sql", "X-Daybook-Contract", "client_outdated", "MinWebContract", "UpdateBanner", "offline-theme.js", "ports: !reset []", "pageCsp", "bot_check_required", "emailChangeMax", "maxConcurrentRestores"]) assert.ok(doc.includes(s), s);
   assert.ok(!doc.includes("last-write-wins"));
   assert.ok(!doc.includes("There is no service worker"));
@@ -27,9 +32,11 @@ function sentences(line: string): number {
   return count;
 }
 
-test("CODEBASE.md keeps one sentence per line", () => {
-  const lines = readFileSync(new URL("../../../docs/CODEBASE.md", import.meta.url), "utf8").split(/\r?\n/);
-  lines.forEach((line, i) => assert.equal(line.startsWith("#") ? 1 : sentences(line), 1, `docs/CODEBASE.md:${i + 1} holds more than one sentence; put each on its own line`));
+test("the codebase docs keep one sentence per line", () => {
+  for (const name of codebaseDocs) {
+    // Headings and table rows are not sentences.
+    readDoc(name).split(/\r?\n/).forEach((line, i) => assert.equal(/^[#|]/.test(line) ? 1 : sentences(line), 1, `docs/${name}:${i + 1} holds more than one sentence; put each on its own line`));
+  }
 });
 
 test("README holds the production runbook", () => {

@@ -159,7 +159,7 @@ log(`difficulty: ${d}${triage ? ` — ${triage.reason}` : ' (given)'}`)
 
 phase('Research')
 const READERS = [
-  ['product', 'What users can do today around this request: apps/web/app routes, components, features, lib helpers, and docs/CODEBASE.md. Note current UX patterns (autosave, PageHeading, ConfirmDialog, search, empty/loading states) the feature should follow.'],
+  ['product', 'What users can do today around this request: apps/web/app routes, components, features, lib helpers, and docs/codebase/web.md. Note current UX patterns (autosave, PageHeading, ConfirmDialog, search, empty/loading states) the feature should follow.'],
   ['data', 'Storage: apps/api/db/migrations (latest number), db/queries, internal/postgres store methods, tenant scoping by internal user ID, and the backup export/restore format (apps/api/internal/backup, postgres/backup.go, web lib/backup.ts) — any new data must round-trip through backup/restore.'],
   ['api', 'HTTP and auth: apps/api/internal/httpapi route conventions and response helpers, auth middleware, Origin checks, and how apps/web/lib/api.ts and types.ts call routes. Note exact JSON/date conventions.'],
   ['history', 'Prior decisions: docs/superpowers/specs, plans and reports, and `git log --oneline` for related work. Report decisions or rejected approaches that bear on this request, and which parts of those docs are historical (SQLite/Clerk era) vs still true.'],

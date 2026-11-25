@@ -1,0 +1,63 @@
+# Operations
+
+## Compose stack and proxy
+
+`start.cmd` starts Docker Compose project `daybook-self`, stopping the older `daybook-local` project first without deleting its volume.
+The active browser origin defaults to `http://127.0.0.1:4318`.
+`deploy/compose.yaml` runs PostgreSQL 18 (started with `-c log_error_verbosity=terse -c log_min_error_statement=panic`, so error logs drop DETAIL lines such as `Key (email)=(...)` and the failing statement), a one-shot SQL migration container, the Go API, Next.js, Caddy, and Mailpit.
+Caddy routes `/api/*` to Go and all other paths to Next.js.
+`DAYBOOK_TRUST_PROXY` defaults to off, so the API uses the connection's `RemoteAddr` and ignores forwarded headers, the right setting for a directly exposed API.
+Compose hard-codes it on (the API publishes no port, so Caddy is its only client): Caddy sets `X-Real-IP` from `{client_ip}`, overwriting any client value, and the API reads that header for its rate limits.
+A CDN or tunnel in front of Caddy needs `trusted_proxies` there (see the comment in `deploy/Caddyfile`), or every visitor shares one bucket.
+The proxy image is pinned to `caddy:2.11.7-alpine`, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (bumped in the monthly patching routine).
+`.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
+
+## Security headers and proxy logs
+
+Caddy's site address is `{$DAYBOOK_SITE_ADDRESS::8080}` (plain `:8080` when unset) and every response carries a one-year `Strict-Transport-Security` and an enforcing `Content-Security-Policy`.
+Page responses get theirs from `apps/web/proxy.ts`, which mints a per-request nonce for `script-src` (`'unsafe-eval'` only in development); its matcher lists the real static files (`public/` and the three metadata routes), so an unknown dotted path such as `/index.html` renders the 404 page with a nonce, and a new `public/` file must be added to the matcher (`proxy.test.ts` fails otherwise).
+Caddy's `?Content-Security-Policy` is only the default for responses without one (the API, static files and `offline.html`), so a page never gets two.
+`script-src` has no `'unsafe-inline'` in either policy (`style-src` still allows it).
+Both pin Cloudflare Turnstile's host `https://challenges.cloudflare.com` for `script-src` and `frame-src`; `apps/web/features/legal/privacy-text.tsx` names the same host, so change both together.
+A global Caddy `log default { exclude http.log.error http.handlers.reverse_proxy http.stdlib }` drops the proxy's error lines, which carry the URI, headers and client IP, so diagnose from `dc logs api web` and not from the proxy.
+
+## Production overlay and settings
+
+`deploy/compose.prod.yaml` is the production overlay, run as `-f deploy/compose.yaml -f deploy/compose.prod.yaml`: it requires `DAYBOOK_VERSION`, `DAYBOOK_ORIGIN` and `DAYBOOK_SIGNUP_ALLOWLIST` from `deploy/.env` (`config -q` fails if any is empty), runs `daybook-api:` and `daybook-web:` images tagged `DAYBOOK_VERSION`, sets `restart: unless-stopped` and the `journald` log driver (retention is the host's journald config), makes the API depend only on the finished migration, passes `DAYBOOK_ORIGIN` to Caddy as `DAYBOOK_SITE_ADDRESS` so it obtains HTTPS certificates itself (volumes `caddy_data` and `caddy_config`), publishes 80, 443 and 443/udp, probes Caddy's admin endpoint on `127.0.0.1:2019` for health (so the proxy stays healthy through a database outage in production), and moves Mailpit to the `dev-mail` profile so it does not run.
+`DAYBOOK_SIGNUP_ALLOWLIST` is passed to the api only.
+`TURNSTILE_SECRET_KEY` is passed to the api only and `TURNSTILE_SITE_KEY` to both api and web (the web container must never get the secret); both are empty in `deploy/.env.example`, which also lists Cloudflare's load-test key pair, and the api and web need a restart after a change.
+`DAYBOOK_EMAIL_DAILY_LIMIT` (api only) is the provider plan's daily send limit: empty means 0 (off), anything else must be a whole number of at least 1 or the api refuses to start.
+`main.go` wraps the SMTP sender in `auth.DailyCount` (`mail.go`), which counts accepted messages per UTC day in memory (the count restarts at 0 with the api), logs `email sending near daily limit` at Warn when a send crosses 80% and `email daily limit reached` at Error at the limit, each once per day, and reports `NearLimit()`.
+Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
+The README "Production server" section is the VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation).
+The active PostgreSQL and Mailpit data have separate named volumes.
+`deploy/.env.example` lists local settings and SMTP replacement instructions, and the three `VAPID_*` values for reminders (all empty to disable them).
+Generate the keys once with the API image's `vapid-keys` command, which prints the two key lines; `VAPID_SUBJECT` is a `mailto:` or `https:` contact.
+Changing the keys needs `DELETE FROM push_subscriptions` and a save of the reminder on each device.
+`DAYBOOK_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
+`deploy/.env` and `data/` are ignored.
+
+## Health and logs
+
+The api turns unhealthy on a database outage in every stack, because its health check calls `/api/health`, which pings the database; the proxy does so only in the local base stack, whose proxy probe also goes through `/api/health`.
+Server logs are built to keep out your journal text and email address, and are deleted after 14 days.
+The 14 days come from `MaxRetentionSec=14day` and `SystemMaxUse=500M` in the owner's `/etc/systemd/journald.conf.d/dearo.conf`, and `/privacy` says the same.
+The rule is kept by code: `auth.redactEmails` wraps the error text at the four auth log sites (resend, forgot, mail unavailable, internal error), `writeStorageError` logs only the SQLSTATE `code` and `constraint` for a Postgres error or the Go error type otherwise, and the web app has no `console.` calls (a test pins this).
+Some error lines still carry raw non-request error text: the hourly purge, the bot-check call, the session lookup and the push scheduler.
+A Postgres primary error message can also quote a value, which the terse setting does not remove.
+
+## Backups, alerts and usage scripts
+
+`scripts/storage-bytes.sql` prints one `storage|<largest account bytes>|<accounts over 30 MiB>|<largest account's version bytes>` line with no ids; run it through stdin into the db container (README Operations, **Storage**), never with `-f`, since the file is not inside the container.
+Full database backups use custom-format `pg_dump` from `daybook-self-db-1` into ignored `data/backups/`.
+`scripts/backup-postgres.sh` is the Linux server job (run from cron): one exported-snapshot dump plus a `.counts` file taken from `scripts/db-counts.sql` (read-only row counts, no emails, six per-user table counts including `journal_versions`), a `restic backup` of both, `restic forget` keeping 14 daily and 8 weekly snapshots, then deletion of local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS` (default 7) only after the copy succeeded, a disk check against `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85), the `OK` line in `data/backups/backup.log` last, and a heartbeat ping to `DAYBOOK_BACKUP_PING_URL`.
+Any failure appends a `FAILED` line and pings `/fail` through an exit trap.
+`--dump-only DIR` writes only the dump and counts, and `--check DUMP` restores into a throwaway PostgreSQL container and compares counts.
+`scripts/ops-alert.sh` is the ten-minute server check (cron, from the repository root): it pings `DAYBOOK_ALERT_PING_URL`, or its `/fail` URL when anything is wrong, and prints counts only, never a log line or a secret.
+Its outputs are `errors` (`"level":"ERROR"` lines in the api log of the last 11 minutes), `near_limit` (the `email sending near daily limit` warning), `test_keys` (Cloudflare test secrets in the running api container's environment, read with `docker inspect`, not from logs), `disk_pct` (against `DAYBOOK_BACKUP_MAX_DISK_PCT`, default 85), `logs=unreadable` when the log read fails, `cert_days` or `cert=unknown` (the site certificate of the `DAYBOOK_ORIGIN` host from `deploy/.env`, failing under 14 days) and `restarted` (api, web, db and proxy containers Docker restarted, `RestartCount` above 0, within the last 11 minutes).
+`scripts/usage-counts.sql` prints one `usage|<day>|<created>|<verified>|<wrote>` line of aggregate counts for a calendar day in Asia/Taipei (yesterday unless `-v day=YYYY-MM-DD` is passed).
+It is read-only (`BEGIN READ ONLY`) and sets `\set QUIET on` so the daily cron output holds only that line, appended to `data/backups/usage.log` on the server; `node scripts/ops-check.mjs --usage <file>` validates and summarises a pasted log.
+`scripts/backup-postgres.ps1` starts the database if needed, copies each new dump to an existing operator-specified folder, verifies the copy's SHA-256 hash, logs the result, and returns the database to its previous running state.
+The README records manual backup commands, a daily Windows Task Scheduler setup, and an isolated restore check using an ephemeral, network-isolated PostgreSQL 18 container.
+Full dumps include the push endpoints and reminder columns, so keep the `deploy/.env` VAPID keys with the backups, or run `DELETE FROM push_subscriptions` after restoring onto a stack with other keys.
+The `.ps1` script has no automatic retention; the second folder must be on another drive or sync off the computer for drive-loss protection.
