@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isSignedIn = account !== null;
   const userId = account?.id ?? null;
   const pathname = usePathname();
-  const identity = useMemo(createShellIdentity, []);
+  const identity = useMemo(() => createShellIdentity(), []);
   const navToggle = useRef<HTMLButtonElement>(null);
   const firstNavLink = useRef<HTMLAnchorElement>(null);
   const sidebar = useRef<HTMLElement>(null);
@@ -158,6 +158,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     await signOutDevice(fetch, localStorage, userId!);
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: it drops the signed-out account's client state
     location.assign("/sign-in");
   }, [identity, userId]);
 

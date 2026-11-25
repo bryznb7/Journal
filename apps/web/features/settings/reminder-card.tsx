@@ -61,6 +61,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
 
   useEffect(() => {
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a DOM node: cleanup wants its latest value
     return () => { loadVersion.current++; };
   }, [load]);
 

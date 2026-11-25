@@ -310,6 +310,7 @@ test("cancel during backoff clears the timer and the captured callback does noth
 });
 
 test("an account change found by verify stops every later save", async () => {
+  // eslint-disable-next-line prefer-const -- the verify closure reads it before the test assigns it
   let verifyError: Error | undefined;
   let saves = 0;
   const { saver, statuses, delays, fire } = setup(async () => { saves++; throw offlineError(); }, {

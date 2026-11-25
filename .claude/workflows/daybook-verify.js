@@ -62,7 +62,7 @@ const ROUNDS = opts.rounds || 3
 
 // Go and sqlc are not installed on the host; they run in Docker. MSYS_NO_PATHCONV stops Git Bash rewriting /src.
 const COMMANDS = `Run from the repository root with the Bash tool:
-1. go: bash scripts/test-api.sh   (go vet plus every Go test, including the PostgreSQL integration tests, against a disposable database; it fails if a database test skipped)
+1. go: bash scripts/test-api.sh   (staticcheck, go vet and every Go test, including the PostgreSQL integration tests, against a disposable database; it fails if a database test skipped)
 2. sqlc: MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff   (non-zero exit = generated code is stale; regenerate with "generate" instead of "diff")
 3. npm: npm test
 ${BUILD ? '4. build: npm --prefix apps/web run build' : ''}

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { API_CONTRACT, checkAccount, createApiClient, createShellIdentity } from "../lib/api";
 
+// The shape the client's rejections carry.
+type Failure = Error & { status: number; code: string };
+
 test("API client returns successful JSON", async () => {
   const client = createApiClient({
     getUserId: () => "user_alice",
@@ -101,15 +104,15 @@ test("shell identity getter invalidates requests on switch and sign-out", async 
 
 test("API client attaches the HTTP status to errors", async () => {
   const make = (res: Response) => createApiClient({ getUserId: () => "u", onUnauthenticated: () => {}, fetch: async () => res });
-  await assert.rejects(make(new Response("{}", { status: 503 }))("/x"), (e: any) => e.status === 503 && e instanceof Error && e.message === "Request failed.");
+  await assert.rejects(make(new Response("{}", { status: 503 }))("/x"), (e: Failure) => e.status === 503 && e instanceof Error && e.message === "Request failed.");
   await assert.rejects(
     make(Response.json({ error: { message: "No settings." } }, { status: 404 }))("/x"),
-    (e: any) => e.status === 404 && e.message === "No settings."
+    (e: Failure) => e.status === 404 && e.message === "No settings."
   );
 });
 
 test("checkAccount accepts only the shell's user", async () => {
-  const stub = (res: Response | Error) => (async (url: any, init?: any) => {
+  const stub = (res: Response | Error) => (async (url: unknown, init?: RequestInit) => {
     assert.equal(url, "/api/auth/me");
     assert.equal(init?.cache, "no-store");
     if (res instanceof Error) throw res;
@@ -120,7 +123,7 @@ test("checkAccount accepts only the shell's user", async () => {
   await assert.rejects(checkAccount("7", stub(Response.json({ id: "8" }))), changed);
   await assert.rejects(checkAccount("7", stub(new Response("{}", { status: 401 }))), changed);
   await assert.rejects(checkAccount("7", stub(new TypeError("Failed to fetch"))), TypeError);
-  await assert.rejects(checkAccount("7", stub(new Response("{}", { status: 503 }))), (e: any) => e.status === 503);
+  await assert.rejects(checkAccount("7", stub(new Response("{}", { status: 503 }))), (e: Failure) => e.status === 503);
 });
 
 test("AC-16 every call sends the contract and keeps caller headers", async () => {
@@ -128,7 +131,7 @@ test("AC-16 every call sends the contract and keeps caller headers", async () =>
   const client = createApiClient({
     getUserId: () => "u",
     onUnauthenticated: () => {},
-    fetch: (async (_url: any, init?: RequestInit) => { seen.push(init ?? {}); return Response.json({}); }) as typeof fetch
+    fetch: (async (_url: unknown, init?: RequestInit) => { seen.push(init ?? {}); return Response.json({}); }) as typeof fetch
   });
   await client("/x", { method: "PUT", headers: { "content-type": "application/json" }, body: "{}" });
   await client("/y");
@@ -146,14 +149,14 @@ test("AC-16 errors carry status and code", async () => {
   const make = (res: Response, getUserId: () => string | null = () => "u") =>
     createApiClient({ getUserId, onUnauthenticated: () => {}, fetch: async () => res });
   await assert.rejects(make(Response.json({ error: { code: "x", message: "m" } }, { status: 400 }))("/x"),
-    (e: any) => e.status === 400 && e.code === "x" && e.message === "m");
+    (e: Failure) => e.status === 400 && e.code === "x" && e.message === "m");
   await assert.rejects(make(new Response("<html>", { status: 500 }))("/x"),
-    (e: any) => e.status === 500 && e.code === "");
+    (e: Failure) => e.status === 500 && e.code === "");
   await assert.rejects(make(new Response("{}"), () => null)("/x"),
-    (e: any) => e.status === 0 && typeof e.code === "string" && /signed out/i.test(e.message));
+    (e: Failure) => e.status === 0 && typeof e.code === "string" && /signed out/i.test(e.message));
   let userId = "u";
   const changed = createApiClient({ getUserId: () => userId, onUnauthenticated: () => {}, fetch: async () => { userId = "v"; return Response.json({}); } });
-  await assert.rejects(changed("/x"), (e: any) => e.status === 0 && typeof e.code === "string" && /account changed/i.test(e.message));
+  await assert.rejects(changed("/x"), (e: Failure) => e.status === 0 && typeof e.code === "string" && /account changed/i.test(e.message));
 });
 
 test("AC-16 426 client_outdated calls onOutdated once", async () => {
@@ -164,8 +167,8 @@ test("AC-16 426 client_outdated calls onOutdated once", async () => {
     onOutdated: () => { outdated++; },
     fetch: async () => Response.json({ error: { code, message: "m" } }, { status: 426 })
   });
-  await assert.rejects(make("client_outdated")("/x"), (e: any) => e.code === "client_outdated" && e.status === 426);
+  await assert.rejects(make("client_outdated")("/x"), (e: Failure) => e.code === "client_outdated" && e.status === 426);
   assert.equal(outdated, 1);
-  await assert.rejects(make("other")("/x"), (e: any) => e.code === "other");
+  await assert.rejects(make("other")("/x"), (e: Failure) => e.code === "other");
   assert.equal(outdated, 1);
 });
