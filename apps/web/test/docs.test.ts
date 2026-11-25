@@ -11,6 +11,27 @@ test("CODEBASE.md documents each feature's key terms", () => {
   for (const s of ["four section colours", "dashboard week strip", "DAYBOOK_DEV_API", "daybook-static-v3", "daybook-static-v4", "is the only cross-tenant statement", "Can't reach Daybook"]) assert.ok(!doc.includes(s), s);
 });
 
+// Counts sentence ends outside `code`, "quotes" and (parentheses), where a line break would split a phrase.
+function sentences(line: string): number {
+  let count = 1, tick = false, quote = false, depth = 0;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === "`") tick = !tick;
+    else if (tick) continue;
+    else if (c === '"') quote = !quote;
+    else if (quote) continue;
+    else if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (depth === 0 && ".?!".includes(c) && line[i + 1] === " ") count++;
+  }
+  return count;
+}
+
+test("CODEBASE.md keeps one sentence per line", () => {
+  const lines = readFileSync(new URL("../../../docs/CODEBASE.md", import.meta.url), "utf8").split(/\r?\n/);
+  lines.forEach((line, i) => assert.equal(line.startsWith("#") ? 1 : sentences(line), 1, `docs/CODEBASE.md:${i + 1} holds more than one sentence; put each on its own line`));
+});
+
 test("README holds the production runbook", () => {
   const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
   for (const s of ["## Production server", "compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm daybook-self_daybook-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_STATUS", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(readme.includes(s), s);
