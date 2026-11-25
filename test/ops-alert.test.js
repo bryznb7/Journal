@@ -51,7 +51,7 @@ function run({ window = '', env = 'PATH=/usr/bin\n', restart = `0 ${new Date().t
     mkdirSync(path.join(dir, 'scripts'));
     mkdirSync(path.join(dir, 'deploy'));
     copyFileSync(script, path.join(dir, 'scripts', 'ops-alert.sh'));
-    for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`);
+    for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 }); // Linux runs a stub only when it is executable
     writeFileSync(path.join(dir, 'window'), window);
     writeFileSync(path.join(dir, 'env'), env);
     writeFileSync(path.join(dir, 'restart'), restart);

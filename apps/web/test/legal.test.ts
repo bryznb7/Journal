@@ -66,7 +66,8 @@ test("legalShown marks missing values and passes the rest through", () => {
     emailProvider: "[owner to set: DAYBOOK_LEGAL_EMAIL_PROVIDER]", governingLaw: "[owner to set: DAYBOOK_LEGAL_GOVERNING_LAW]",
     effectiveDate: "[owner to set: DAYBOOK_LEGAL_EFFECTIVE_DATE]",
   });
-  const { status: _status, ...values } = legalValues(FULL);
+  const values: Partial<ReturnType<typeof legalValues>> = legalValues(FULL);
+  delete values.status;
   assert.deepEqual(legalShown(legalValues(FULL)), values);
 });
 

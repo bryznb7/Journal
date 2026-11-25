@@ -167,6 +167,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   }, []);
   async function verify(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: the shell must start with the new session
     try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); location.assign("/dashboard"); }
     catch (failure) {
       const error = failure as ApiError;

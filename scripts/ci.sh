@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local CI: every Daybook check, in order, stopping at the first failure. No agents, no tokens.
 # Usage from the repository root in Git Bash: bash scripts/ci.sh [--fast]
-#   --fast  only npm test (root workflow/skill tests + web unit tests); what the pre-push hook runs.
+#   --fast  only npm test (root workflow/skill tests + web type-check, ESLint and unit tests); what the pre-push hook runs.
 # The full run also needs Docker (Go tests and sqlc drift run in containers) and builds the web app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,7 +33,7 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-step "go vet + go test (scripts/test-api.sh)"
+step "staticcheck + go vet + go test (scripts/test-api.sh)"
 bash scripts/test-api.sh
 
 step "sqlc drift"

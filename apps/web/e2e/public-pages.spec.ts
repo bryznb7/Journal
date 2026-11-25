@@ -3,6 +3,9 @@ import { expect, request, test, type Browser, type Page } from "@playwright/test
 // The config's default state is signed in; every check here starts signed out.
 test.use({ storageState: { cookies: [], origins: [] } });
 
+// Page globals these checks plant or read.
+type Probe = { __csp: string[]; __theme?: string; turnstile?: { getResponse(): string } };
+
 const HERO = "Write a better tomorrow.";
 const AUTH_PAGES = [
   ["/sign-in", HERO],
@@ -19,7 +22,7 @@ const AUTH_PAGES = [
 const WIDGET_PAGES = ["/sign-up", "/forgot-password", "/verify-email"];
 async function settle(page: Page, path: string) {
   if (process.env.DAYBOOK_E2E_TURNSTILE !== "1" || !WIDGET_PAGES.includes(path)) return page.waitForLoadState("networkidle");
-  await expect.poll(() => page.evaluate(() => (window as any).turnstile?.getResponse() ?? ""), { message: `${path} bot check token` }).not.toBe("");
+  await expect.poll(() => page.evaluate(() => (window as unknown as Probe).turnstile?.getResponse() ?? ""), { message: `${path} bot check token` }).not.toBe("");
 }
 
 async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<string, string>) {
@@ -114,8 +117,8 @@ test("an offline navigation shows the offline page in the stored theme and Try a
   const { context, page } = await open(browser, baseURL, DESKTOP);
   try {
     await page.addInitScript(() => {
-      (window as any).__csp = [];
-      document.addEventListener("securitypolicyviolation", (e) => (window as any).__csp.push(e.violatedDirective));
+      (window as unknown as Probe).__csp = [];
+      document.addEventListener("securitypolicyviolation", (e) => (window as unknown as Probe).__csp.push(e.violatedDirective));
     });
     await page.goto("/sign-in");
     await page.evaluate(() => localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" })));
@@ -124,7 +127,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
     await page.goto("/sign-in");
     await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
-    expect(await page.evaluate(() => (window as any).__csp.length), "offline page CSP violations").toBe(0);
+    expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), "offline page CSP violations").toBe(0);
     // The reload global proves offline.js ran. offline.html also reloads on `online`; drop that listener so the click is what brings the page back.
     expect(await page.evaluate("typeof reload")).toBe("function");
     await page.evaluate("window.removeEventListener('online', reload)");
@@ -530,10 +533,10 @@ const nonceOf = (csp: string) => /'nonce-([A-Za-z0-9+/=]+)'/.exec(csp)?.[1];
 test("every page sends one nonce CSP and reports no violation", async ({ browser, baseURL, request }, testInfo) => {
   const viewport = testInfo.project.use.viewport;
   const watch = () => {
-    (window as any).__csp = [];
-    document.addEventListener("securitypolicyviolation", (e) => (window as any).__csp.push(e.violatedDirective));
+    (window as unknown as Probe).__csp = [];
+    document.addEventListener("securitypolicyviolation", (e) => (window as unknown as Probe).__csp.push(e.violatedDirective));
   };
-  const violations = (page: Page) => page.evaluate(() => (window as any).__csp.length);
+  const violations = (page: Page) => page.evaluate(() => (window as unknown as Probe).__csp.length);
 
   const signedOut = await browser.newContext({ baseURL, viewport, storageState: { cookies: [], origins: [] } });
   try {
@@ -582,10 +585,10 @@ test("dotted unknown paths render the nonced 404 page in the stored theme", asyn
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
     await context.addInitScript(() => {
-      (window as any).__csp = [];
-      document.addEventListener("securitypolicyviolation", (e) => (window as any).__csp.push(e.violatedDirective));
+      (window as unknown as Probe).__csp = [];
+      document.addEventListener("securitypolicyviolation", (e) => (window as unknown as Probe).__csp.push(e.violatedDirective));
       localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" }));
-      document.addEventListener("DOMContentLoaded", () => { (window as any).__theme = document.documentElement.dataset.theme; });
+      document.addEventListener("DOMContentLoaded", () => { (window as unknown as Probe).__theme = document.documentElement.dataset.theme; });
     });
     const page = await context.newPage();
     for (const path of ["/index.html", "/foo.txt"]) {
@@ -596,8 +599,8 @@ test("dotted unknown paths render the nonced 404 page in the stored theme", asyn
       expect(csp, `${path} CSP entries`).toHaveLength(1);
       expect(csp[0], path).toMatch(NONCE_CSP);
       await page.waitForLoadState("networkidle");
-      expect(await page.evaluate(() => (window as any).__csp.length), `${path} CSP violations`).toBe(0);
-      expect(await page.evaluate(() => (window as any).__theme), `${path} theme at DOMContentLoaded`).toBe("dark");
+      expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), `${path} CSP violations`).toBe(0);
+      expect(await page.evaluate(() => (window as unknown as Probe).__theme), `${path} theme at DOMContentLoaded`).toBe("dark");
     }
   } finally {
     await context.close();
@@ -609,14 +612,14 @@ test("each /sign-in load has its own nonce and a stored dark theme applies befor
   try {
     await context.addInitScript(() => {
       localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" }));
-      document.addEventListener("DOMContentLoaded", () => { (window as any).__theme = document.documentElement.dataset.theme; });
+      document.addEventListener("DOMContentLoaded", () => { (window as unknown as Probe).__theme = document.documentElement.dataset.theme; });
     });
     const page = await context.newPage();
     const nonces: (string | undefined)[] = [];
     for (let load = 0; load < 2; load++) {
       const res = await page.goto("/sign-in");
       nonces.push(nonceOf((await cspHeaders(res))[0] ?? ""));
-      expect(await page.evaluate(() => (window as any).__theme)).toBe("dark");
+      expect(await page.evaluate(() => (window as unknown as Probe).__theme)).toBe("dark");
     }
     expect(nonces[0]).toBeTruthy();
     expect(nonces[1]).toBeTruthy();

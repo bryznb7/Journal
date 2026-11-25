@@ -63,6 +63,7 @@ export function SettingsPage() {
     void load(controller.signal).catch((error: Error) => {
       if (!controller.signal.aborted && error.name !== "AbortError") setLoadingError(error.message || "Unable to load settings.");
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- counters, not DOM nodes: cleanup wants their latest values
     return () => { controller.abort(); loadVersion.current++; fileRead.current++; };
   }, [load]);
 
