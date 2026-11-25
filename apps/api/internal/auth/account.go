@@ -125,6 +125,11 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 409, "email_in_use", "This email already has an account.")
 		return
 	}
+	// The manage limiter is cleared on success, so the mail itself needs its own per-account and per-address budget.
+	if s.limitedFor("email-change:"+strconv.FormatInt(id, 10), emailChangeMax, emailChangeWindow) || s.limitedFor("email-change-to:"+email, emailChangeMax, emailChangeWindow) {
+		writeAuthError(w, 429, "rate_limited", "Try again later.")
+		return
+	}
 	raw, err := s.issueToken(r.Context(), id, "email", email)
 	if err != nil {
 		s.internalError(w, r, "create email verification", err)

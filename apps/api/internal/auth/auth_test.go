@@ -140,42 +140,46 @@ func TestLimitPrunesExpired(t *testing.T) {
 func TestSignInLimitKeys(t *testing.T) {
 	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
 	service := testService(&now, false)
+	signInLimited := func(email, ip string) bool {
+		refused, emailCapped := service.signInLimits(email, ip)
+		return refused || emailCapped
+	}
 	for range loginPairMax {
-		if service.signInLimited("victim@example.test", "203.0.113.9") {
+		if signInLimited("victim@example.test", "203.0.113.9") {
 			t.Fatal("pair limited too soon")
 		}
 	}
-	if !service.signInLimited("victim@example.test", "203.0.113.9") {
+	if !signInLimited("victim@example.test", "203.0.113.9") {
 		t.Fatal("pair limit not enforced")
 	}
-	if service.signInLimited("victim@example.test", "198.51.100.1") {
+	if signInLimited("victim@example.test", "198.51.100.1") {
 		t.Fatal("stranger locked the owner out")
 	}
 	for i := range loginIPMax {
-		if service.signInLimited(fmt.Sprintf("spray-%d@example.test", i), "203.0.113.10") {
+		if signInLimited(fmt.Sprintf("spray-%d@example.test", i), "203.0.113.10") {
 			t.Fatal("IP limited too soon")
 		}
 	}
-	if !service.signInLimited("spray-last@example.test", "203.0.113.10") {
+	if !signInLimited("spray-last@example.test", "203.0.113.10") {
 		t.Fatal("per-IP limit not enforced")
 	}
 	for i := range loginEmailMax {
-		if service.signInLimited("target@example.test", fmt.Sprintf("192.0.2.%d", i+10)) {
+		if signInLimited("target@example.test", fmt.Sprintf("192.0.2.%d", i+10)) {
 			t.Fatal("email limited too soon")
 		}
 	}
-	if !service.signInLimited("target@example.test", "192.0.2.200") {
-		t.Fatal("per-email limit not enforced")
+	if refused, emailCapped := service.signInLimits("target@example.test", "192.0.2.200"); refused || !emailCapped {
+		t.Fatalf("per-email cap: refused %v, emailCapped %v; want false, true", refused, emailCapped)
 	}
 	// One attacker IP hammering a single email must not fill that email's bucket (short-circuit order).
 	for range loginIPMax {
-		service.signInLimited("owner@example.test", "203.0.113.20")
+		signInLimited("owner@example.test", "203.0.113.20")
 	}
-	if service.signInLimited("owner@example.test", "198.51.100.50") {
+	if signInLimited("owner@example.test", "198.51.100.50") {
 		t.Fatal("single attacker IP locked the owner out via the per-email bucket")
 	}
 	service.clearLimit("login:victim@example.test|203.0.113.9")
-	if service.signInLimited("victim@example.test", "203.0.113.9") {
+	if signInLimited("victim@example.test", "203.0.113.9") {
 		t.Fatal("clearLimit did not reset the pair")
 	}
 }
@@ -404,5 +408,32 @@ func TestRegisterBodyFitsLongestInputs(t *testing.T) {
 	}
 	if w, code, _ := postFrom(service, "/api/auth/register", "198.51.100.1", string(body)); w.Code != 400 || code != "bot_check_failed" {
 		t.Fatalf("%d bytes: %d %q", len(body), w.Code, code)
+	}
+}
+
+func TestSignInPastEmailCapAsksForBotCheck(t *testing.T) {
+	now := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	fill := func(service *Service) {
+		for i := range loginEmailMax {
+			service.signInLimits("owner@example.test", fmt.Sprintf("192.0.2.%d", i+10))
+		}
+	}
+	body := `{"email":"owner@example.test","password":"long enough password"}`
+	plain := testService(&now, true)
+	fill(plain)
+	if w, code, _ := postFrom(plain, "/api/auth/sign-in", "198.51.100.7", body); w.Code != 429 || code != "rate_limited" {
+		t.Fatalf("capped without a bot check: %d %s", w.Code, w.Body.String())
+	}
+	service := testService(&now, true)
+	check := &fakeBotCheck{err: errBotCheckFailed}
+	service.RequireBotCheck(check)
+	fill(service)
+	w, code, message := postFrom(service, "/api/auth/sign-in", "198.51.100.7", body)
+	if w.Code != 429 || code != "bot_check_required" || message != "Too many sign-in attempts for this email. Complete the bot check, then sign in again." || len(check.tokens) != 0 {
+		t.Fatalf("capped without a token: %d %s, tokens %v", w.Code, w.Body.String(), check.tokens)
+	}
+	w, code, _ = postFrom(service, "/api/auth/sign-in", "198.51.100.7", `{"email":"owner@example.test","password":"long enough password","botCheckToken":"tok"}`)
+	if w.Code != 400 || code != "bot_check_failed" || len(check.tokens) != 1 || check.tokens[0] != "tok" {
+		t.Fatalf("capped with a failing token: %d %s, tokens %v", w.Code, w.Body.String(), check.tokens)
 	}
 }

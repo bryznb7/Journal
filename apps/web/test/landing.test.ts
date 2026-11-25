@@ -150,7 +150,7 @@ const LEGAL_COPY = [
   "No analytics, ads or tracking.",
   "Who else sees it", ", which runs the server.", ", which stores the encrypted backups.",
   ", the email provider, which delivers verification, reset and email-change messages, so it handles your address and those messages.",
-  "The sign-up, resend and password reset forms load Cloudflare Turnstile, a bot check, as a script and frame from challenges.cloudflare.com. Cloudflare sees your IP address and browser signals.",
+  "The sign-up, resend and password reset forms, and the sign-in form after many failed attempts for one email, load Cloudflare Turnstile, a bot check, as a script and frame from challenges.cloudflare.com. Cloudflare sees your IP address and browser signals.",
   "If you turn on reminders, we store the reminder time, your time zone and a push address for each device. Your browser’s push service (Apple, Google, Mozilla or Microsoft, depending on the browser) delivers a reminder with no content. Turning reminders off or deleting your account removes this data.",
   "To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 15 minutes. They are not saved.",
   "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.",

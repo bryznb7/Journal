@@ -1017,3 +1017,138 @@ func TestRunPurgeOnePurgePerTick(t *testing.T) {
 		t.Fatal("RunPurge purged after cancel")
 	}
 }
+
+// verifiedAccount inserts a verified local account and returns its id; the caller's cleanup deletes it.
+func verifiedAccount(t *testing.T, pool *pgxpool.Pool, email, password string) int64 {
+	t.Helper()
+	hash, err := hashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	if err := pool.QueryRow(context.Background(), `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES (now(), $1, 'Test', $2, now()) RETURNING id`, email, hash).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", id) })
+	return id
+}
+
+func accountMux(t *testing.T) (*pgxpool.Pool, *Service, *captureMail, func(method, path, ip string, body any, cookie *http.Cookie) *httptest.ResponseRecorder) {
+	t.Helper()
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	mail := &captureMail{}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)), true, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	request := func(method, path, ip string, body any, cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(method, path, bytes.NewReader(encoded))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		r.Header.Set("X-Real-IP", ip)
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	return pool, service, mail, request
+}
+
+func TestSignInPastEmailCapWithBotCheck(t *testing.T) {
+	pool, service, _, request := accountMux(t)
+	check := &fakeBotCheck{}
+	service.RequireBotCheck(check)
+	email := fmt.Sprintf("auth-cap-%d@example.test", time.Now().UnixNano())
+	password := "owner password 123"
+	verifiedAccount(t, pool, email, password)
+	// Strangers on many addresses spend the per-email cap; each address stays under its own email|IP cap.
+	for i := range loginEmailMax {
+		service.signInLimits(email, fmt.Sprintf("192.0.2.%d", i+10))
+	}
+	signIn := func(password, token string) *httptest.ResponseRecorder {
+		body := map[string]string{"email": email, "password": password}
+		if token != "" {
+			body["botCheckToken"] = token
+		}
+		return request(http.MethodPost, "/api/auth/sign-in", "198.51.100.8", body, nil)
+	}
+	if w := signIn(password, ""); w.Code != 429 || !strings.Contains(w.Body.String(), "bot_check_required") {
+		t.Fatalf("owner without a token: %d %s", w.Code, w.Body.String())
+	}
+	if w := signIn("wrong password 000", "tok"); w.Code != 401 {
+		t.Fatalf("wrong password with a token: %d %s", w.Code, w.Body.String())
+	}
+	if w := signIn(password, "tok"); w.Code != 200 {
+		t.Fatalf("owner with a token: %d %s", w.Code, w.Body.String())
+	}
+	if len(check.tokens) != 2 {
+		t.Fatalf("bot check calls = %d, want 2", len(check.tokens))
+	}
+}
+
+func TestEmailChangeMailBudget(t *testing.T) {
+	pool, _, mail, request := accountMux(t)
+	stamp := time.Now().UnixNano()
+	password := "owner password 123"
+	signIn := func(email string) *http.Cookie {
+		t.Helper()
+		w := request(http.MethodPost, "/api/auth/sign-in", "198.51.100.9", map[string]string{"email": email, "password": password}, nil)
+		if w.Code != 200 {
+			t.Fatalf("sign-in %s: %d %s", email, w.Code, w.Body.String())
+		}
+		return w.Result().Cookies()[0]
+	}
+	change := func(cookie *http.Cookie, to string) int {
+		t.Helper()
+		mail.body = ""
+		w := request(http.MethodPut, "/api/account/email", "198.51.100.9", map[string]string{"email": to, "currentPassword": password}, cookie)
+		if (w.Code == 202) != (mail.body != "") {
+			t.Fatalf("change to %s: %d, mailed %v", to, w.Code, mail.body != "")
+		}
+		return w.Code
+	}
+	accounts := make([]*http.Cookie, 3)
+	for i := range accounts {
+		email := fmt.Sprintf("auth-change-%d-%d@example.test", i, stamp)
+		verifiedAccount(t, pool, email, password)
+		accounts[i] = signIn(email)
+	}
+
+	// Per account: every successful request spends the budget, so the sixth new address is refused.
+	for i := range emailChangeMax {
+		if code := change(accounts[0], fmt.Sprintf("auth-target-%d-%d@example.test", i, stamp)); code != 202 {
+			t.Fatalf("change %d: %d", i, code)
+		}
+	}
+	if code := change(accounts[0], fmt.Sprintf("auth-target-extra-%d@example.test", stamp)); code != 429 {
+		t.Fatalf("change past the account budget: %d", code)
+	}
+
+	// Per address: two accounts share one target's budget.
+	target := fmt.Sprintf("auth-shared-target-%d@example.test", stamp)
+	for i := range emailChangeMax {
+		if code := change(accounts[1+i%2], target); code != 202 {
+			t.Fatalf("shared target %d: %d", i, code)
+		}
+	}
+	if code := change(accounts[2], target); code != 429 {
+		t.Fatalf("change past the address budget: %d", code)
+	}
+	if code := change(accounts[2], fmt.Sprintf("auth-other-target-%d@example.test", stamp)); code != 202 {
+		t.Fatalf("address cap spent the account budget: %d", code)
+	}
+}

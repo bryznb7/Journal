@@ -226,6 +226,35 @@ test.describe("bot check", () => {
     }
   });
 
+  test("sign-in shows the bot check when the API asks for one, then sends its token", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+    try {
+      const page = await context.newPage();
+      const bodies: string[] = [];
+      await page.route("**/api/auth/sign-in", async (route) => {
+        bodies.push(route.request().postData() ?? "");
+        if (bodies.length === 1) return route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { code: "bot_check_required", message: "Too many sign-in attempts for this email. Complete the bot check, then sign in again." } }) });
+        await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_credentials", message: "Invalid email or password." } }) });
+      });
+      await page.goto("/sign-in");
+      await expect(page.locator(".bot-check")).toHaveCount(0);
+      await page.getByLabel("Email").fill("synthetic@example.test");
+      await page.getByLabel("Password").fill("synthetic-password-1");
+      const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+      await signIn.click();
+      await expect(page.getByRole("alert").filter({ hasText: "Complete the bot check" })).toBeVisible();
+      expect(bodies[0]).not.toContain("botCheckToken");
+      await expect(page.locator(".bot-check")).toHaveCount(1);
+      await expect(signIn).toBeEnabled();
+      await signIn.click();
+      await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password." })).toBeVisible();
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1]).toContain("\"botCheckToken\":\"XXXX.DUMMY.TOKEN.XXXX\"");
+    } finally {
+      await context.close();
+    }
+  });
+
   test("bot check shows a message when the widget script is blocked", async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     try {

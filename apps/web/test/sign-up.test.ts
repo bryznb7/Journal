@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ForgotPasswordForm, SignUpForm } from "../features/account/auth-forms";
+import { ForgotPasswordForm, SignInForm, SignUpForm } from "../features/account/auth-forms";
 import { botCheckSize, botCheckTheme } from "../features/account/bot-check";
 
 test("sign-up form requires the age confirmation checkbox before Create account", () => {
@@ -29,6 +29,14 @@ for (const [name, Form, button] of [["SignUpForm", SignUpForm, "Create account"]
     assert.doesNotMatch(html.slice(html.lastIndexOf("<button", html.indexOf(`>${button}</button>`)), html.indexOf(`>${button}</button>`)), /disabled/);
   });
 }
+
+test("SignInForm with a site key shows no bot check until the API asks for one", () => {
+  const html = renderToStaticMarkup(createElement(SignInForm, { siteKey: KEY }));
+  const submit = html.indexOf(">Sign in</button>");
+  assert.ok(submit >= 0);
+  assert.ok(!html.includes("bot-check"));
+  assert.doesNotMatch(html.slice(html.lastIndexOf("<button", submit), submit), /disabled/);
+});
 
 test("botCheckSize is compact below 300px", () => {
   assert.equal(botCheckSize(222), "compact");
