@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useBotCheck } from "./bot-check";
 import { AGE_RULE } from "../../lib/brand";
+import { cleanCode } from "../../lib/two-factor";
 
 type ApiError = Error & { code?: string };
 
@@ -36,13 +37,25 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   const [unverified, setUnverified] = useState(false);
   // Set once the API answers bot_check_required (too many failed sign-ins for this email from elsewhere); later sign-ins carry a token.
   const [checkNeeded, setCheckNeeded] = useState(false);
+  // Set once the API answers two_factor_required; later sign-ins send the email, password and code together.
+  const [codeNeeded, setCodeNeeded] = useState(false);
+  const [code, setCode] = useState("");
+  const codeInput = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (codeNeeded) codeInput.current?.focus(); }, [codeNeeded]);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setUnverified(false);
     const withCheck = checkNeeded;
-    try { await accountRequest("/api/auth/sign-in", withCheck ? { email, password, botCheckToken: bot.token } : { email, password }); location.assign(returnTo()); }
+    const body: Record<string, string> = { email, password };
+    if (withCheck) body.botCheckToken = bot.token;
+    if (codeNeeded) body.code = cleanCode(code);
+    try { await accountRequest("/api/auth/sign-in", body); location.assign(returnTo()); }
     catch (failure) {
-      const problem = failure as ApiError; setError(problem.message); setUnverified(problem.code === "email_unverified");
+      const problem = failure as ApiError;
+      setUnverified(problem.code === "email_unverified");
       if (problem.code === "bot_check_required") setCheckNeeded(true);
+      if (problem.code === "two_factor_required") { setCodeNeeded(true); setError(codeNeeded ? problem.message : ""); }
+      else setError(problem.message);
+      if (problem.code === "invalid_code") setCode("");
       if (withCheck) bot.spent();
       setPending(false);
     }
@@ -57,6 +70,10 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
     <h2>Sign in</h2>
     <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
     <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+    {codeNeeded && <>
+      <label>Authentication code<input ref={codeInput} autoComplete="one-time-code" inputMode="numeric" required maxLength={20} aria-describedby="sign-in-code-hint" value={code} onChange={(event) => setCode(event.target.value)} /></label>
+      <p id="sign-in-code-hint">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+    </>}
     {error && <p role="alert">{error}</p>}
     {checkNeeded && bot.widget}
     <button type="submit" className="primary" disabled={pending || (checkNeeded && !bot.ready)}>Sign in</button>

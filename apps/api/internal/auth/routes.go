@@ -37,6 +37,11 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/account/sessions", s.Middleware(http.HandlerFunc(s.listSessions)))
 	mux.Handle("DELETE /api/account/sessions/{id}", s.Middleware(http.HandlerFunc(s.revokeSession)))
 	mux.Handle("POST /api/account/sessions/revoke-others", s.Middleware(http.HandlerFunc(s.revokeOtherSessions)))
+	mux.Handle("GET /api/account/two-factor", s.Middleware(http.HandlerFunc(s.twoFactorStatus)))
+	mux.Handle("POST /api/account/two-factor/setup", s.Middleware(http.HandlerFunc(s.twoFactorSetup)))
+	mux.Handle("POST /api/account/two-factor/enable", s.Middleware(http.HandlerFunc(s.twoFactorEnable)))
+	mux.Handle("POST /api/account/two-factor/disable", s.Middleware(http.HandlerFunc(s.twoFactorDisable)))
+	mux.Handle("POST /api/account/two-factor/recovery-codes", s.Middleware(http.HandlerFunc(s.twoFactorRecoveryCodes)))
 }
 
 func (s *Service) public(next http.HandlerFunc) http.HandlerFunc {
@@ -362,6 +367,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email, Password string
 		BotCheckToken   string `json:"botCheckToken"`
+		Code            string `json:"code"`
 	}
 	if !readJSON(w, r, &input) {
 		return
@@ -390,7 +396,9 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	var name, hash string
 	var verified *time.Time
-	err := s.db.QueryRow(r.Context(), `SELECT id, display_name, password_hash, email_verified_at FROM users WHERE lower(email) = $1 AND password_hash IS NOT NULL`, email).Scan(&id, &name, &hash, &verified)
+	var totpSecret []byte
+	var totpLastStep *int64
+	err := s.db.QueryRow(r.Context(), `SELECT id, display_name, password_hash, email_verified_at, totp_secret, totp_last_step FROM users WHERE lower(email) = $1 AND password_hash IS NOT NULL`, email).Scan(&id, &name, &hash, &verified, &totpSecret, &totpLastStep)
 	if errors.Is(err, pgx.ErrNoRows) {
 		dummyPasswordCheck(input.Password)
 		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
@@ -406,6 +414,10 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	if verified == nil {
 		writeAuthError(w, 403, "email_unverified", "Verify your email before signing in.")
+		return
+	}
+	// With two-factor sign-in on, the password alone answers two_factor_required and creates no session.
+	if totpSecret != nil && !s.secondFactorPassed(w, r, id, totpSecret, totpLastStep, input.Code, 401) {
 		return
 	}
 	s.clearLimit("login:" + email + "|" + ip)

@@ -50,6 +50,12 @@ type PushSubscription struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type RecoveryCode struct {
+	UserID   int64              `json:"user_id"`
+	CodeHash []byte             `json:"code_hash"`
+	UsedAt   pgtype.Timestamptz `json:"used_at"`
+}
+
 type Session struct {
 	TokenHash   []byte             `json:"token_hash"`
 	UserID      int64              `json:"user_id"`
@@ -77,12 +83,16 @@ type ThoughtType struct {
 }
 
 type User struct {
-	ID              int64              `json:"id"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	Email           pgtype.Text        `json:"email"`
-	DisplayName     pgtype.Text        `json:"display_name"`
-	PasswordHash    pgtype.Text        `json:"password_hash"`
-	EmailVerifiedAt pgtype.Timestamptz `json:"email_verified_at"`
+	ID                int64              `json:"id"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	Email             pgtype.Text        `json:"email"`
+	DisplayName       pgtype.Text        `json:"display_name"`
+	PasswordHash      pgtype.Text        `json:"password_hash"`
+	EmailVerifiedAt   pgtype.Timestamptz `json:"email_verified_at"`
+	TotpSecret        []byte             `json:"totp_secret"`
+	TotpPendingSecret []byte             `json:"totp_pending_secret"`
+	TotpEnabledAt     pgtype.Timestamptz `json:"totp_enabled_at"`
+	TotpLastStep      pgtype.Int8        `json:"totp_last_step"`
 }
 
 type WishlistItem struct {
