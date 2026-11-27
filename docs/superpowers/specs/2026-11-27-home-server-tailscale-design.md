@@ -120,6 +120,8 @@ There is no change. `/privacy` and `/terms` show the `DAYBOOK_LEGAL_*` values th
 
 ## Open questions
 
+**Owner's answer (2026-11-27): the defaults below are accepted for all seven questions.**
+
 1. Does the laptop replace the VPS plan or sit beside it? Default: beside it. The VPS runbook stays as written, and the home section lists the differences.
 2. Socket mount or `tailscale cert` files? Default: the socket (Behavior 1), accepting the local-API exposure described in Security.
 3. Disk encryption: TPM unlock, a passphrase at every boot, or none? Default: LUKS with TPM unlock where the laptop has a TPM 2.0; otherwise a passphrase at boot, accepting that Dearo stays down after a power cut until someone types it.
