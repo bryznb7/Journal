@@ -8,5 +8,5 @@ services:
       - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443"
       - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443/udp"
     volumes:
-      # The directory, not the socket file: tailscaled recreates the socket on restart, and a single-file mount keeps the old one.
+      # The directory, not the socket file, kept across tailscaled restarts by RuntimeDirectoryPreserve=yes (README Home setup).
       - /var/run/tailscale:/var/run/tailscale

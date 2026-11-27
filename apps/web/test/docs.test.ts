@@ -50,7 +50,10 @@ test("README holds the home-server runbook", () => {
   const end = readme.indexOf("\n## ", start + 1);
   const home = readme.slice(start, end < 0 ? undefined : end);
   const alias = "alias dc='docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml'";
-  for (const s of [alias, "DAYBOOK_TAILSCALE_IP", "net.ipv4.ip_nonlocal_bind=1", "HandleLidSwitch=ignore", "compose.home.yaml"]) assert.ok(home.includes(s), s);
+  // Review fixes: socket dir survives tailscaled restarts, no Tailscale SNAT (per-device rate limits), LAN DNAT drop, older checkouts keep the overlay.
+  const fixes = ["RuntimeDirectoryPreserve=yes", "--snat-subnet-routes=false", "--ctorigdst", "git checkout <current> -- deploy/compose.home.yaml", "never start the stack's services"];
+  for (const s of [alias, "DAYBOOK_TAILSCALE_IP", "net.ipv4.ip_nonlocal_bind=1", "HandleLidSwitch=ignore", "compose.home.yaml", ...fixes]) assert.ok(home.includes(s), s);
+  assert.ok(!home.includes("never start containers"), "backup --check does start a throwaway container");
   for (let n = 1; n <= 8; n++) assert.ok(home.includes(`H-${n}:`), `H-${n}`);
   for (const h of ["### Deploy", "### Rollback", "### Operations", "### Breach plan"]) assert.ok(!new RegExp(`^${h}\\r?$`, "m").test(home), h);
 });

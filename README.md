@@ -343,9 +343,16 @@ This variant runs the production stack on your own Linux laptop when it sits on 
 
 1. **Tailscale account.** Create one, then turn on MagicDNS and HTTPS Certificates in the admin console. Choose the laptop's machine name and the tailnet name with care: both are published in public certificate-transparency logs when the certificate is issued, so neither should identify you. The origin is `https://<machine>.<tailnet>.ts.net`.
 2. **Install.** Use a server install with no desktop session, or disable the desktop's listeners such as CUPS and avahi. Encrypt the disk with LUKS at install time. Where the laptop has a TPM 2.0, unlock it with the TPM (`systemd-cryptenroll --tpm2-device=auto` where your initramfs supports it, clevis on Ubuntu) so the laptop boots unattended; without one you type the passphrase after every reboot, and Dearo stays down until you do. Then do O2 as written, except its firewall lines (step 5 here).
-3. **Tailscale and Docker at boot.** Install Tailscale from its Linux packages, run `sudo systemctl enable --now docker tailscaled`, then `sudo tailscale up`. In the admin console, disable key expiry for this machine; otherwise it leaves the tailnet when its key expires (180 days by default) until someone signs in on it again. `tailscale ip -4` prints the address for `DAYBOOK_TAILSCALE_IP`.
+3. **Tailscale and Docker at boot.** Install Tailscale from its Linux packages, run `sudo systemctl enable --now docker tailscaled`, then `sudo tailscale up --snat-subnet-routes=false`. Without that flag Tailscale rewrites the source address of the traffic it hands to Docker, so all your devices would share one rate-limit bucket. Keep tailscaled's socket directory across restarts, or the proxy is left holding a deleted copy of it after an upgrade: run `sudo systemctl edit tailscaled`, add `[Service]` and `RuntimeDirectoryPreserve=yes`, save, then `sudo systemctl restart tailscaled`. In the admin console, disable key expiry for this machine; otherwise it leaves the tailnet when its key expires (180 days by default) until someone signs in on it again. `tailscale ip -4` prints the address for `DAYBOOK_TAILSCALE_IP`.
 4. **Boot order.** Docker can start before Tailscale has its address, and a port bound to an address that does not exist yet fails. Let the bind succeed early: `echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-dearo.conf`, then `sudo sysctl --system`.
-5. **Firewall.** Run `ufw default deny incoming`, `ufw allow in on tailscale0 to any port 22 proto tcp` and `ufw enable`. Add no rule for 22 on the LAN and none for 80 or 443: Docker bypasses ufw, and the home overlay binds the proxy to the Tailscale address only. SSH then works only over the tailnet; a lockout is fixed at the laptop's own keyboard. Tailscale needs no inbound rule.
+5. **Firewall.** Run `ufw default deny incoming`, `ufw allow in on tailscale0 to any port 22 proto tcp` and `ufw enable`. Add no rule for 22 on the LAN and none for 80 or 443: Docker bypasses ufw, and the home overlay binds the proxy to the Tailscale address only. SSH then works only over the tailnet; a lockout is fixed at the laptop's own keyboard. Tailscale needs no inbound rule. Docker's published ports would still answer a LAN host that deliberately routes the Tailscale address to the laptop, so drop that too: append these lines to the end of `/etc/ufw/after.rules`, with the address from step 3, then run `sudo ufw reload`.
+
+   ```text
+   *filter
+   :DOCKER-USER - [0:0]
+   -A DOCKER-USER -m conntrack --ctstate NEW --ctorigdst <tailscale ip> ! -i tailscale0 -j DROP
+   COMMIT
+   ```
 6. **Lid, sleep and power.** Create `/etc/systemd/logind.conf.d/dearo.conf` with a `[Login]` section holding `HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore` and `HandleLidSwitchDocked=ignore`, run `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`, then reboot. Use Ethernet if the room has a port; otherwise set the NetworkManager Wi-Fi connection to connect automatically and to be available to all users, so it comes up without a login. Limit the battery charge to 80% where the firmware or `/sys/class/power_supply/BAT0/charge_control_end_threshold` supports it, and turn on the firmware's "power on when AC is connected" if it has one; otherwise press the power button after an outage longer than the battery lasts.
 
 ### Home dc
@@ -356,7 +363,7 @@ On the laptop, `dc` means three files. Add this line to the `daybook` user's `~/
 alias dc='docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml'
 ```
 
-Every Deploy, Rollback and Restore command above then includes `deploy/compose.home.yaml`. Never run `up` with only `compose.yaml` and `compose.prod.yaml` here: that publishes 80 and 443 to everyone on the LAN. `scripts/backup-postgres.sh` and `scripts/ops-alert.sh` keep their own two-file `dc`, which is fine because they never start containers.
+Every Deploy, Rollback and Restore command above then includes `deploy/compose.home.yaml`. Never run `up` with only `compose.yaml` and `compose.prod.yaml` here: that publishes 80 and 443 to everyone on the LAN. `scripts/backup-postgres.sh` and `scripts/ops-alert.sh` keep their own two-file `dc`, which is fine because they never start the stack's services.
 
 ### Home launch differences
 
@@ -373,16 +380,16 @@ Every Deploy, Rollback and Restore command above then includes `deploy/compose.h
 - **O5:** no UptimeRobot, because it cannot reach the tailnet. The Healthchecks "ops-alert" check reports a dead laptop or internet connection (no ping arrives), a stopped proxy (`cert=unknown`), api errors and the disk. Keep the "backup" and "monthly-patch" checks.
 - **O6:** as written.
 - **O7:** as written; copy the dump with `scp` to the `ts.net` name.
-- **Deploy and Rollback:** as written, with the home `dc`.
+- **Deploy and Rollback:** as written, with the home `dc`. A checkout of a sha from before the home overlay existed (the first AC-22 rehearsal, or Restore step 3) deletes `deploy/compose.home.yaml`, and the home `dc` then fails. Put the file back with `git checkout <current> -- deploy/compose.home.yaml`, where `<current>` is the sha you are leaving, before any other `dc` command; never fall back to the two-file command.
 - **Restore production, lost laptop:** set up the new machine with Home setup, remove the old machine from the tailnet first so the new one can take the same name, and set the new `DAYBOOK_TAILSCALE_IP`. A different name is a different origin: everyone is signed out, and drafts and reminders stay with the old origin (as in O7 step 5).
 
 ### Home gates
 
 These replace AC-14, AC-15, AC-23 and the host parts of AC-13 and AC-16; every other gate applies as written. `<ts host>` is `<machine>.<tailnet>.ts.net`.
 
-- [ ] H-1: `dc config --format json | jq -r '.services.proxy.ports[].host_ip'` prints the Tailscale IP three times, and `dc config --format json | jq -r '.services.proxy.volumes[].target'` includes `/var/run/tailscale`, `/data`, `/config` and `/etc/caddy/Caddyfile`.
+- [ ] H-1: `dc config --format json | jq -r '.services.proxy.ports[].host_ip'` prints the Tailscale IP three times, and `dc config --format json | jq -r '.services.proxy.volumes[].target'` includes `/var/run/tailscale`, `/data`, `/config` and `/etc/caddy/Caddyfile`. After `sudo systemctl restart tailscaled`, `dc exec proxy ls /var/run/tailscale` still lists `tailscaled.sock`.
 - [ ] H-2: `sudo ss -tlnup` shows docker-proxy on 80/tcp, 443/tcp and 443/udp only on the Tailscale IP. Apart from loopback, the only other listeners are sshd 22/tcp, tailscaled's own sockets and the DHCP client.
-- [ ] H-3: from your PC on the same LAN, `Test-NetConnection <laptop LAN IP> -Port 22`, then `-Port 80` and `-Port 443`, each print `TcpTestSucceeded : False`. Over the tailnet, the AC-17 command (with the `ts.net` name as `<host>`) run 31 times from the PC gives 403 thirty times, then 429, and one POST from the phone still gives 403.
+- [ ] H-3: from your PC on the same LAN, `Test-NetConnection <laptop LAN IP> -Port 22`, then `-Port 80` and `-Port 443`, each print `TcpTestSucceeded : False`. Then disconnect Tailscale on the PC and, in an administrator PowerShell, run `route add <tailscale ip> mask 255.255.255.255 <laptop LAN IP>`; `Test-NetConnection <tailscale ip> -Port 443` must print `TcpTestSucceeded : False`; remove the route with `route delete <tailscale ip>` and reconnect. Over the tailnet, the AC-17 command (with the `ts.net` name as `<host>`) run 31 times from the PC gives 403 thirty times, then 429, and one POST from the phone still gives 403.
 - [ ] H-4: from a tailnet device, `curl -sI https://<ts host>/` shows a valid certificate for the `ts.net` name and `strict-transport-security: max-age=31536000`, and `curl -sI http://<ts host>/` returns 308 to https.
 - [ ] H-5: after `dc stop proxy`, the next `ops-alert.sh` run pings `/fail` (`cert=unknown`), and after `dc start proxy` the next run is green. Unplugging the laptop's network turns the "ops-alert" check red after its period and grace.
 - [ ] H-6: `sudo reboot` with the lid closed and nobody signing in. Within 5 minutes the phone, on mobile data with Tailscale on, gets 200 and exactly `{"ok":true}` from `https://<ts host>/api/health`.
