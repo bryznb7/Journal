@@ -9,4 +9,5 @@ services:
       - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443/udp"
     volumes:
       # The directory, not the socket file, kept across tailscaled restarts by RuntimeDirectoryPreserve=yes (README Home setup).
-      - /var/run/tailscale:/var/run/tailscale
+      # Read-only: Caddy only connects to the socket and cannot leave files in the host directory.
+      - /var/run/tailscale:/var/run/tailscale:ro

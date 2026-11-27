@@ -342,10 +342,10 @@ This variant runs the production stack on your own Linux laptop when it sits on 
 ### Home setup
 
 1. **Tailscale account.** Create one, then turn on MagicDNS and HTTPS Certificates in the admin console. Choose the laptop's machine name and the tailnet name with care: both are published in public certificate-transparency logs when the certificate is issued, so neither should identify you. The origin is `https://<machine>.<tailnet>.ts.net`.
-2. **Install.** Use a server install with no desktop session, or disable the desktop's listeners such as CUPS and avahi. Encrypt the disk with LUKS at install time. Where the laptop has a TPM 2.0, unlock it with the TPM (`systemd-cryptenroll --tpm2-device=auto` where your initramfs supports it, clevis on Ubuntu) so the laptop boots unattended; without one you type the passphrase after every reboot, and Dearo stays down until you do. Then do O2 as written, except its firewall lines (step 5 here).
+2. **Install.** Use a server install with no desktop session, or disable the desktop's listeners such as CUPS and avahi. Encrypt the disk with LUKS at install time. Where the laptop has a TPM 2.0, add a TPM key so it boots unattended, and keep the passphrase as a fallback; `lsblk -f` shows the encrypted partition as `crypto_LUKS`. On Ubuntu, run `sudo apt install clevis clevis-luks clevis-tpm2 clevis-initramfs`, `sudo clevis luks bind -d /dev/<luks partition> tpm2 '{}'`, then `sudo update-initramfs -u`. On a distribution with a systemd-based initramfs (dracut, for example), run `sudo systemd-cryptenroll --tpm2-device=auto /dev/<luks partition>`, add `tpm2-device=auto` to that volume's options in `/etc/crypttab`, then rebuild the initramfs. Without a TPM you type the passphrase after every reboot, and Dearo stays down until you do. Then do O2 as written, except its firewall lines (step 5 here).
 3. **Tailscale and Docker at boot.** Install Tailscale from its Linux packages, run `sudo systemctl enable --now docker tailscaled`, then `sudo tailscale up --snat-subnet-routes=false`. Without that flag Tailscale rewrites the source address of the traffic it hands to Docker, so all your devices would share one rate-limit bucket. Keep tailscaled's socket directory across restarts, or the proxy is left holding a deleted copy of it after an upgrade: run `sudo systemctl edit tailscaled`, add `[Service]` and `RuntimeDirectoryPreserve=yes`, save, then `sudo systemctl restart tailscaled`. In the admin console, disable key expiry for this machine; otherwise it leaves the tailnet when its key expires (180 days by default) until someone signs in on it again. `tailscale ip -4` prints the address for `DAYBOOK_TAILSCALE_IP`.
 4. **Boot order.** Docker can start before Tailscale has its address, and a port bound to an address that does not exist yet fails. Let the bind succeed early: `echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-dearo.conf`, then `sudo sysctl --system`.
-5. **Firewall.** Run `ufw default deny incoming`, `ufw allow in on tailscale0 to any port 22 proto tcp` and `ufw enable`. Add no rule for 22 on the LAN and none for 80 or 443: Docker bypasses ufw, and the home overlay binds the proxy to the Tailscale address only. SSH then works only over the tailnet; a lockout is fixed at the laptop's own keyboard. Tailscale needs no inbound rule. Docker's published ports would still answer a LAN host that deliberately routes the Tailscale address to the laptop, so drop that too: append these lines to the end of `/etc/ufw/after.rules`, with the address from step 3, then run `sudo ufw reload`.
+5. **Firewall.** Run `ufw default deny incoming`, `ufw allow in on tailscale0 to any port 22 proto tcp` and `ufw enable`. Add no rule for 22 on the LAN and none for 80 or 443: Docker bypasses ufw, and the home overlay binds the proxy to the Tailscale address only. SSH then works only over the tailnet; a lockout is fixed at the laptop's own keyboard. Tailscale's own `ts-input` firewall chain runs before ufw and accepts everything that arrives on `tailscale0`, so every service on the laptop is reachable from your tailnet devices, not just SSH; the ufw rule matters only if Tailscale's firewall rules are turned off. Tailscale needs no inbound rule. Docker's published ports would still answer a LAN host that deliberately routes the Tailscale address to the laptop, so drop that too: append these lines to the end of `/etc/ufw/after.rules`, with the address from step 3, then run `sudo ufw reload`.
 
    ```text
    *filter
@@ -353,7 +353,7 @@ This variant runs the production stack on your own Linux laptop when it sits on 
    -A DOCKER-USER -m conntrack --ctstate NEW --ctorigdst <tailscale ip> ! -i tailscale0 -j DROP
    COMMIT
    ```
-6. **Lid, sleep and power.** Create `/etc/systemd/logind.conf.d/dearo.conf` with a `[Login]` section holding `HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore` and `HandleLidSwitchDocked=ignore`, run `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`, then reboot. Use Ethernet if the room has a port; otherwise set the NetworkManager Wi-Fi connection to connect automatically and to be available to all users, so it comes up without a login. Limit the battery charge to 80% where the firmware or `/sys/class/power_supply/BAT0/charge_control_end_threshold` supports it, and turn on the firmware's "power on when AC is connected" if it has one; otherwise press the power button after an outage longer than the battery lasts.
+6. **Lid, sleep and power.** Create `/etc/systemd/logind.conf.d/dearo.conf` with a `[Login]` section holding `HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore` and `HandleLidSwitchDocked=ignore`, run `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`, then reboot. Use Ethernet if the room has a port. Otherwise the Wi-Fi must come up at boot without a login: the Ubuntu Server installer writes it to netplan, which already does; on a desktop install, run `nmcli connection modify <name> connection.autoconnect yes connection.permissions ''`. Limit the battery charge to 80% where the laptop supports it (`/sys/class/power_supply/BAT0/charge_control_end_threshold` exists). A value written there resets at boot, so set it with TLP: `sudo apt install tlp`, set `STOP_CHARGE_THRESH_BAT0=80` in `/etc/tlp.conf`, then `sudo systemctl enable --now tlp`. Turn on the firmware's "power on when AC is connected" if it has one; otherwise press the power button after an outage longer than the battery lasts.
 
 ### Home dc
 
@@ -396,7 +396,16 @@ These replace AC-14, AC-15, AC-23 and the host parts of AC-13 and AC-16; every o
 - [ ] H-7: on the phone, on mobile data with Tailscale on: sign in, save an entry, reload and still see it, then install the PWA and save the reminder. The reminder arrives even with Tailscale off, because it travels through the browser's push service.
 - [ ] H-8: `stat -c %a ~/.restic-password ~/.daybook-backup.env deploy/.env` prints `600` three times, and `sysctl net.ipv4.ip_nonlocal_bind` prints `net.ipv4.ip_nonlocal_bind = 1`.
 
-If H-6 fails, add a systemd drop-in that orders `docker.service` after `tailscaled.service` and waits in `ExecStartPre` until `tailscale0` has an address, then reboot and run H-6 again.
+If H-6 fails, make Docker wait for Tailscale's address: run `sudo systemctl edit docker`, add these lines, save, then reboot and run H-6 again. The leading `-` lets Docker start anyway after 60 seconds.
+
+```ini
+[Unit]
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until ip -4 addr show dev tailscale0 | grep -q inet; do sleep 1; done'
+```
 
 ## Google Play
 

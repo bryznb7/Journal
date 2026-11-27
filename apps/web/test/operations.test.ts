@@ -62,7 +62,7 @@ test("home overlay publishes the proxy only on the Tailscale address", () => {
   const ip = "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}";
   const ports = proxy.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- "${DAYBOOK_TAILSCALE_IP'));
   assert.deepEqual(ports, [`- "${ip}:80:80"`, `- "${ip}:443:443"`, `- "${ip}:443:443/udp"`]);
-  assert.ok(/^\s*- \/var\/run\/tailscale:\/var\/run\/tailscale\s*$/m.test(proxy));
+  assert.ok(/^\s*- \/var\/run\/tailscale:\/var\/run\/tailscale:ro\s*$/m.test(proxy));
   assert.ok(!home.includes("0.0.0.0"));
 });
 
