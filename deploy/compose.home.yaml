@@ -1,0 +1,12 @@
+# Home-server overlay (README "Home server (Tailscale)"):
+#   docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml up -d
+# Publishes the proxy only on the laptop's Tailscale address, so tenants on the shared LAN cannot reach it.
+services:
+  proxy:
+    ports: !override
+      - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:80:80"
+      - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443"
+      - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443/udp"
+    volumes:
+      # The directory, not the socket file: tailscaled recreates the socket on restart, and a single-file mount keeps the old one.
+      - /var/run/tailscale:/var/run/tailscale

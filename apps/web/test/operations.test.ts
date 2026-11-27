@@ -54,6 +54,18 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   for (const name of ["proxy", "mailpit"]) assert.ok(/^\s*ports: !reset \[\]\s*$/m.test(block(load, name)), name);
 });
 
+test("home overlay publishes the proxy only on the Tailscale address", () => {
+  const home = root("deploy/compose.home.yaml");
+  assert.deepEqual([...home.matchAll(/^  (\w+):/gm)].map((m) => m[1]), ["proxy"]);
+  const proxy = block(home, "proxy");
+  assert.ok(/^\s*ports: !override\s*$/m.test(proxy));
+  const ip = "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}";
+  const ports = proxy.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- "${DAYBOOK_TAILSCALE_IP'));
+  assert.deepEqual(ports, [`- "${ip}:80:80"`, `- "${ip}:443:443"`, `- "${ip}:443:443/udp"`]);
+  assert.ok(/^\s*- \/var\/run\/tailscale:\/var\/run\/tailscale\s*$/m.test(proxy));
+  assert.ok(!home.includes("0.0.0.0"));
+});
+
 test("AC-9 web code has no console calls", () => {
   for (const dir of ["app", "components", "features", "lib"]) {
     const base = new URL(`../${dir}/`, import.meta.url);
