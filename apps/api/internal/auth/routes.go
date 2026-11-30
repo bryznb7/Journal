@@ -29,7 +29,6 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/reset-password", s.public(s.resetPassword))
 	mux.Handle("POST /api/auth/sign-out", s.Middleware(http.HandlerFunc(s.signOut)))
 	mux.Handle("GET /api/auth/me", s.Middleware(http.HandlerFunc(s.me)))
-	mux.Handle("GET /api/account", s.Middleware(http.HandlerFunc(s.me)))
 	mux.Handle("PUT /api/account/name", s.Middleware(http.HandlerFunc(s.changeName)))
 	mux.Handle("PUT /api/account/password", s.Middleware(http.HandlerFunc(s.changePassword)))
 	mux.Handle("PUT /api/account/email", s.Middleware(http.HandlerFunc(s.changeEmail)))
@@ -89,13 +88,6 @@ func (s *Service) botCheckPassed(w http.ResponseWriter, r *http.Request, token s
 	s.logger.ErrorContext(r.Context(), "bot check", "error", err)
 	writeAuthError(w, 503, "bot_check_unavailable", "The bot check isn't responding. Try again in a minute.")
 	return false
-}
-
-func writeAccount(w http.ResponseWriter, status int, account Account) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(account)
 }
 
 func validEmail(value string) string {
@@ -321,7 +313,8 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		s.tokenError(w, r, err)
 		return
 	}
-	s.startSession(w, r, id, email, name, hash)
+	// Verification never asks for a second factor, so it signs in only while the account has none.
+	s.startSession(w, r, id, email, name, hash, nil)
 }
 
 func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
@@ -345,16 +338,28 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.limited("verify:"+email, mailEmailMax) {
-		var id int64
-		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NULL`, email).Scan(&id); err == nil {
-			if raw, err := s.issueToken(r.Context(), id, "verify", ""); err == nil {
-				if err := s.sendLink(email, "verify", raw); err != nil {
-					s.logger.ErrorContext(r.Context(), "send verification", "error", redactEmails(err.Error()))
-				}
-			}
-		}
+		s.mailLinkLater(r, `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NULL`, email, "verify", "send verification")
 	}
 	w.WriteHeader(http.StatusAccepted)
+}
+
+// mailLinkLater finds the account that find selects for email and mails it a purpose link after the response,
+// so an existing account is answered as fast as an unknown address. Failures are only logged.
+func (s *Service) mailLinkLater(r *http.Request, find, email, purpose, step string) {
+	ctx := context.WithoutCancel(r.Context())
+	s.background.Go(func() {
+		var id int64
+		if err := s.db.QueryRow(ctx, find, email).Scan(&id); err != nil {
+			return
+		}
+		raw, err := s.issueToken(ctx, id, purpose, "")
+		if err != nil {
+			return
+		}
+		if err := s.sendLink(email, purpose, raw); err != nil {
+			s.logger.ErrorContext(ctx, step, "error", redactEmails(err.Error()))
+		}
+	})
 }
 
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
@@ -413,10 +418,10 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearLimit("login:" + email + "|" + ip)
-	s.startSession(w, r, id, email, name, hash)
+	s.startSession(w, r, id, email, name, hash, totpSecret)
 }
 
-func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string) {
+func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string, checkedTOTP []byte) {
 	raw, digest, err := randomToken()
 	if err != nil {
 		s.internalError(w, r, "new session", err)
@@ -424,7 +429,7 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64,
 	}
 	now := s.now()
 	expires := now.Add(30 * 24 * time.Hour)
-	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) FOR SHARE`, digest[:], id, expires, checkedHash, email, now, deviceLabel(r.UserAgent()))
+	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) AND totp_secret IS NOT DISTINCT FROM $8 FOR SHARE`, digest[:], id, expires, checkedHash, email, now, deviceLabel(r.UserAgent()), checkedTOTP)
 	if err != nil {
 		s.internalError(w, r, "store session", err)
 		return
@@ -434,7 +439,7 @@ func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64,
 		return
 	}
 	s.setCookie(w, raw, expires)
-	writeAccount(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
+	writeAuthJSON(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
 }
 
 func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
@@ -458,14 +463,7 @@ func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.limited("reset:"+email, mailEmailMax) {
-		var id int64
-		if err := s.db.QueryRow(r.Context(), `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NOT NULL`, email).Scan(&id); err == nil {
-			if raw, err := s.issueToken(r.Context(), id, "reset", ""); err == nil {
-				if err := s.sendLink(email, "reset", raw); err != nil {
-					s.logger.ErrorContext(r.Context(), "send reset", "error", redactEmails(err.Error()))
-				}
-			}
-		}
+		s.mailLinkLater(r, `SELECT id FROM users WHERE lower(email) = $1 AND email_verified_at IS NOT NULL`, email, "reset", "send reset")
 	}
 	w.WriteHeader(http.StatusAccepted)
 }
@@ -498,21 +496,19 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) signOut(w http.ResponseWriter, r *http.Request) {
-	_, _, digest, err := s.session(r)
-	if err == nil {
-		_, _ = s.db.Exec(r.Context(), `DELETE FROM sessions WHERE token_hash = $1`, digest[:])
+	if digest, ok := cookieDigest(r); ok {
+		// The cookie is kept when the row could not be deleted, so the user sees the failure and can retry.
+		if _, err := s.db.Exec(r.Context(), `DELETE FROM sessions WHERE token_hash = $1`, digest[:]); err != nil {
+			s.internalError(w, r, "sign out", err)
+			return
+		}
 	}
 	s.clearCookie(w)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) me(w http.ResponseWriter, r *http.Request) {
-	account, _, _, err := s.session(r)
-	if err != nil {
-		writeAuthError(w, 401, "UNAUTHENTICATED", "Sign in required.")
-		return
-	}
-	writeAccount(w, 200, account)
+	writeAuthJSON(w, 200, currentSession(r.Context()).account)
 }
 
 var errInvalidToken = errors.New("invalid or expired token")

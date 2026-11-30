@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestPasswordAndToken(t *testing.T) {
@@ -87,6 +89,60 @@ func TestSendLinkSubjects(t *testing.T) {
 		if mail.subject != want || !strings.Contains(mail.body, "Dearo") || strings.Contains(mail.body, "Daybook") {
 			t.Fatalf("%s subject %q body %q", purpose, mail.subject, mail.body)
 		}
+	}
+}
+
+// brokenDatabaseService is a Service whose every query fails, as in a database outage.
+func brokenDatabaseService(t *testing.T) *Service {
+	t.Helper()
+	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/daybook?sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+	return New(pool, "http://127.0.0.1:4318", nil, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false, nil)
+}
+
+func newSessionCookie(t *testing.T) *http.Cookie {
+	t.Helper()
+	raw, _, err := randomToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &http.Cookie{Name: sessionCookie, Value: raw}
+}
+
+// The web app signs the user out on 401, so a session lookup that fails answers 503 instead.
+func TestSessionLookupFailureIsNotUnauthenticated(t *testing.T) {
+	mux := http.NewServeMux()
+	brokenDatabaseService(t).Register(mux)
+	me := func(cookie *http.Cookie) (int, string) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		var got struct{ Error struct{ Code string } }
+		_ = json.Unmarshal(w.Body.Bytes(), &got)
+		return w.Code, got.Error.Code
+	}
+	if status, code := me(newSessionCookie(t)); status != 503 || code != "session_unavailable" {
+		t.Fatalf("lookup failure: %d %q", status, code)
+	}
+	if status, code := me(nil); status != 401 || code != "UNAUTHENTICATED" {
+		t.Fatalf("no cookie: %d %q", status, code)
+	}
+}
+
+func TestSignOutReportsDeleteFailure(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/api/auth/sign-out", nil)
+	r.AddCookie(newSessionCookie(t))
+	w := httptest.NewRecorder()
+	brokenDatabaseService(t).signOut(w, r)
+	if w.Code != 500 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("sign-out whose delete failed: %d %s, cookies %v", w.Code, w.Body.String(), w.Result().Cookies())
 	}
 }
 

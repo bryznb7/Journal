@@ -22,7 +22,7 @@ func (s *Service) changeName(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "change name", err)
 		return
 	}
-	writeAccount(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
+	writeAuthJSON(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
 }
 
 func (s *Service) checkCurrentPassword(ctx context.Context, id int64, password string) (bool, error) {
@@ -43,17 +43,7 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if s.limited("manage:"+strconv.FormatInt(id, 10), manageMax) {
-		writeAuthError(w, 429, "rate_limited", "Try again later.")
-		return
-	}
-	ok, err := s.checkCurrentPassword(r.Context(), id, input.CurrentPassword)
-	if err != nil {
-		s.internalError(w, r, "check password", err)
-		return
-	}
-	if !ok {
-		writeAuthError(w, 401, "invalid_credentials", "Current password is incorrect.")
+	if !s.manageAllowed(w, r, id, &input.CurrentPassword, currentPasswordWrong) {
 		return
 	}
 	hash, err := hashPassword(input.NewPassword)
@@ -105,21 +95,11 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if s.limited("manage:"+strconv.FormatInt(id, 10), manageMax) {
-		writeAuthError(w, 429, "rate_limited", "Try again later.")
-		return
-	}
-	ok, err := s.checkCurrentPassword(r.Context(), id, input.CurrentPassword)
-	if err != nil {
-		s.internalError(w, r, "check password", err)
-		return
-	}
-	if !ok {
-		writeAuthError(w, 401, "invalid_credentials", "Current password is incorrect.")
+	if !s.manageAllowed(w, r, id, &input.CurrentPassword, currentPasswordWrong) {
 		return
 	}
 	var exists bool
-	if err = s.db.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE lower(email) = $1)`, email).Scan(&exists); err != nil {
+	if err := s.db.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM users WHERE lower(email) = $1)`, email).Scan(&exists); err != nil {
 		s.internalError(w, r, "check email", err)
 		return
 	}
@@ -150,20 +130,10 @@ func (s *Service) deleteAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if s.limited("manage:"+strconv.FormatInt(id, 10), manageMax) {
-		writeAuthError(w, 429, "rate_limited", "Try again later.")
+	if !s.manageAllowed(w, r, id, &input.Password, "Password is incorrect.") {
 		return
 	}
-	ok, err := s.checkCurrentPassword(r.Context(), id, input.Password)
-	if err != nil {
-		s.internalError(w, r, "check password", err)
-		return
-	}
-	if !ok {
-		writeAuthError(w, 401, "invalid_credentials", "Password is incorrect.")
-		return
-	}
-	if _, err = s.db.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, id); err != nil {
+	if _, err := s.db.Exec(r.Context(), `DELETE FROM users WHERE id = $1`, id); err != nil {
 		s.internalError(w, r, "delete account", err)
 		return
 	}
