@@ -23,10 +23,6 @@ import type { JournalEntry, JournalVersion, Thought, ThoughtType } from "../../l
 import { useAutosave } from "./use-autosave";
 import { VersionHistoryDialog } from "./version-history-dialog";
 
-export function journalContentAfterGet(loadedDate: string, date: string, content: string, entry: string, draft: string | null): string {
-  return loadedDate === date ? content : draft ?? entry;
-}
-
 export async function putJournalEntry(
   put: (body: { content: string; base: string; snapshot: boolean }) => Promise<JournalEntry>,
   value: string,
@@ -135,7 +131,7 @@ export function JournalPage({ date }: { date: string }) {
       base.current = entry.updatedAt ?? "";
       const draft = saver.restore();
       const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt, entry.content) === "resume";
-      setContent((current) => journalContentAfterGet(loadedDate, date, current, entry.content, resume ? draft : null));
+      setContent(resume ? draft : entry.content);
       setLoadedDate(date);
       if (resume) void resumeJournalDraft(forceSnapshot, saver);
       else if (draft !== null) setConflict(draft);
@@ -143,7 +139,6 @@ export function JournalPage({ date }: { date: string }) {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
     });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, attempt, date, draftKey, saver]);
 
   useResetOn([api, date, thoughtsAttempt], () => { setDayThoughts(null); setThoughtsError(""); });

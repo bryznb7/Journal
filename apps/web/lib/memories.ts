@@ -24,12 +24,7 @@ export function appendMemoryPage(existing: MemoryItem[], next: MemoryItem[]) {
     if (groups.at(-1)?.day !== item.occurredOn) groups.push({ day: item.occurredOn, items: [] });
     groups.at(-1)!.items.push(item);
   }
-  return {
-    items,
-    groups,
-    firstNewDay: next.find((item) => item.occurredOn !== existing.at(-1)?.occurredOn)?.occurredOn ?? null,
-    firstNewFocus
-  };
+  return { items, groups, firstNewFocus };
 }
 
 export function yearsAgoLabel(occurredOn: string, today: string): string {

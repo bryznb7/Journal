@@ -120,6 +120,10 @@ test("watchLocalDay reports the new day when the midnight timer fires", (t) => {
   stop();
 });
 
+test("an unchanged status keeps the same state object, so a keystroke does not re-render the shell", () => {
+  assert.match(read("components/app-shell.tsx"), /setStatusValue\(\(previous\) => previous\.message === message && previous\.state === state \? previous : \{ message, state \}\)/);
+});
+
 test("the shell's today re-checks on wake and pages read it from the shell", () => {
   const shell = read("components/app-shell.tsx");
   assert.ok(shell.includes("watchLocalDay("));

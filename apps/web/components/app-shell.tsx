@@ -143,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const setStatus = useCallback((message: string, state: "default" | "success" | "error" = "default") => {
-    setStatusValue({ message, state });
+    setStatusValue((previous) => previous.message === message && previous.state === state ? previous : { message, state });
   }, []);
 
   const api = useMemo(() => createApiClient({

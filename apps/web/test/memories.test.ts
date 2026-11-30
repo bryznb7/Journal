@@ -29,14 +29,12 @@ test("appended pages preserve server order and group contiguous days", () => {
     ["2026-09-06", ["journal:2026-09-06", "thought:4"]],
     ["2026-09-05", ["journal:2026-09-05", "thought:3"]]
   ]);
-  assert.equal(result.firstNewDay, "2026-09-05");
   assert.deepEqual(result.firstNewFocus, { kind: "item", index: first.length });
   assert.deepEqual(result.items, [...first, ...next]);
 });
 
 test("a page that continues the current day has no new heading", () => {
   const result = appendMemoryPage([journal("2026-09-07")], [thought(5, "2026-09-07")]);
-  assert.equal(result.firstNewDay, null);
   assert.deepEqual(result.firstNewFocus, { kind: "item", index: 1 });
   assert.deepEqual(result.groups[0].items, [journal("2026-09-07"), thought(5, "2026-09-07")]);
 });

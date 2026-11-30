@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createThoughtSave, forgetThoughtCreate, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
 import { createThoughtFilterNavigation } from "../features/thoughts/thought-list-page";
@@ -191,4 +192,22 @@ test("type chip colours cycle through three colours by type order, then fall bac
   assert.deepEqual([10, 11, 12, 13, 14].map((id) => typeChipClass(types, id)), ["chip-0", "chip-1", "chip-2", "", "chip-0"]);
   assert.equal(typeChipClass(types, null), "");
   assert.equal(typeChipClass(types, 99), "");
+});
+
+// The editor page needs the router and the shell context, so these check its source like the other page tests.
+const editorSource = () => readFileSync(new URL("../features/thoughts/thought-editor-page.tsx", import.meta.url), "utf8");
+
+test("after a new thought is created, the editor locks until it leaves, so no keystroke rewrites the new-thought draft", () => {
+  const source = editorSource();
+  assert.match(source, /createdId\.current = null;\s+\/\/[^\n]*\s+setLeaving\(true\);\s+forgetThoughtCreate\(draftKey\);\s+router\.replace\(/);
+  assert.match(source, /const ready = [^;]*&& !leaving;/);
+});
+
+test("a corrupt thought draft can be discarded, which unlocks the editor", () => {
+  const source = editorSource();
+  const notice = source.slice(source.indexOf("Your saved draft could not be read."));
+  assert.match(notice, /<button type="button" onClick=\{discardCorruptDraft\}>Discard draft<\/button>/);
+  const discard = source.slice(source.indexOf("const discardCorruptDraft"), source.indexOf("const discardCorruptDraft") + 300);
+  assert.match(discard, /removeDraft\(localStorage, draftKey\)/);
+  assert.match(discard, /setCorruptDraft\(null\)/);
 });

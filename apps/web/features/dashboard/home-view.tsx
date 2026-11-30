@@ -72,7 +72,7 @@ function Spark({ days }: { days: { date: string; words: number }[] }) {
 
 function Goals({ m }: { m: Model }) {
   if (!m.goals) return null;
-  const list = goalsInProgress(m.goals, m.today).slice(0, 4);
+  const list = goalsInProgress(m.goals).slice(0, 4);
   if (!list.length) return <p className="dx-note">No goals in progress. <Link href="/wishlist">Add a goal</Link> when you’re ready.</p>;
   return (
     <ul className="dx-list">
