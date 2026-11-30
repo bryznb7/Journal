@@ -29,8 +29,11 @@ func TestParseInputValidatesFieldsAndStatuses(t *testing.T) {
 		want      error
 	}{
 		{"title", "title", json.RawMessage(`"` + strings.Repeat("x", 201) + `"`), ErrInvalidTitle},
+		{"NUL title", "title", json.RawMessage(`"a\u0000b"`), ErrInvalidTitle},
 		{"notes", "notes", json.RawMessage(`7`), ErrInvalidItem},
+		{"NUL notes", "notes", json.RawMessage(`"a\u0000b"`), ErrInvalidItem},
 		{"category", "category", json.RawMessage(`" "`), ErrInvalidCategory},
+		{"NUL category", "category", json.RawMessage(`"a\u0000b"`), ErrInvalidCategory},
 		{"progress", "progress", json.RawMessage(`101`), ErrInvalidProgress},
 		{"fractional progress", "progress", json.RawMessage(`1.5`), ErrInvalidProgress},
 		{"start", "startsOn", json.RawMessage(`"2026-02-30"`), ErrInvalidDate},

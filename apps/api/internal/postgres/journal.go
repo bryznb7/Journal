@@ -3,9 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
-	"unicode"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/postgres/gen"
@@ -58,10 +56,10 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	}
 	copied, other := false, false
 	var exempt int64
-	if exists && trimEntry(old.Content) != "" && old.Content != content {
+	if exists && daily.TrimBlank(old.Content) != "" && old.Content != content {
 		other = base != nil && *base != *timestampString(old.UpdatedAt)
-		kept := trimEntry(content)
-		undo := kept == "" || len(kept) < len(trimEntry(old.Content))/2
+		kept := daily.TrimBlank(content)
+		undo := kept == "" || len(kept) < len(daily.TrimBlank(old.Content))/2
 		due := other || snapshot || undo
 		intervalOnly := false
 		if !due {
@@ -150,10 +148,6 @@ func (s *Store) DeleteJournalVersions(ctx context.Context, userID int64, value s
 		return err
 	}
 	return tx.Commit(ctx)
-}
-
-func trimEntry(content string) string {
-	return strings.TrimFunc(content, func(r rune) bool { return unicode.IsSpace(r) || r == 0xFEFF })
 }
 
 func (s *Store) HasJournalEntries(ctx context.Context, userID int64) (bool, error) {

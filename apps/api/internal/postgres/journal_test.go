@@ -398,8 +398,8 @@ func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 			continue
 		}
 		t.Run(fmt.Sprintf("U+%04X", r), func(t *testing.T) {
-			if trimEntry(string(r)) != "" {
-				t.Fatal("trimEntry does not treat the character as blank")
+			if daily.TrimBlank(string(r)) != "" {
+				t.Fatal("daily.TrimBlank does not treat the character as blank")
 			}
 			if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", string(r), nil, false, day); err != nil {
 				t.Fatal(err)

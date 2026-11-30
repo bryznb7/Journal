@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/postgres"
+	"daybook/api/internal/thoughts"
 )
 
 const maxTextLength = 2 * 1024 * 1024
@@ -104,10 +104,10 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 		if err != nil {
 			return postgres.BackupDocument{}, err
 		}
-		if name == "" || name != trim(name) || typeIDs[id] || typeNames[asciiKey(name)] {
+		if name == "" || name != daily.TrimBlank(name) || typeIDs[id] || typeNames[thoughts.ASCIIKey(name)] {
 			return postgres.BackupDocument{}, invalid("Backup contains duplicate or invalid thought types.")
 		}
-		typeIDs[id], typeNames[asciiKey(name)] = true, true
+		typeIDs[id], typeNames[thoughts.ASCIIKey(name)] = true, true
 		document.ThoughtTypes = append(document.ThoughtTypes, postgres.BackupThoughtType{ID: id, Name: name})
 	}
 	thoughtIDs := map[int64]bool{}
@@ -247,7 +247,7 @@ func parseWishlist(item map[string]json.RawMessage, legacy bool) (postgres.Backu
 		if err != nil {
 			return postgres.BackupWishlistItem{}, err
 		}
-		category = trim(category)
+		category = daily.TrimBlank(category)
 		if category == "" || json.Unmarshal(item["progress"], &progress) != nil || progress < 0 || progress > 100 {
 			return postgres.BackupWishlistItem{}, invalid("Backup contains an invalid wishlist item.")
 		}
@@ -264,7 +264,7 @@ func parseWishlist(item map[string]json.RawMessage, legacy bool) (postgres.Backu
 	if err != nil {
 		return postgres.BackupWishlistItem{}, err
 	}
-	if trim(title) == "" {
+	if daily.TrimBlank(title) == "" {
 		return postgres.BackupWishlistItem{}, invalid("Backup contains an invalid wishlist item.")
 	}
 	return postgres.BackupWishlistItem{ID: id, Title: title, Notes: notes, Timeframe: "custom", Category: category, Progress: progress, StartsOn: startsOn, EndsOn: endsOn, CompletedAt: completedAt, DroppedAt: droppedAt, CreatedAt: createdAt, UpdatedAt: updatedAt}, nil
@@ -359,8 +359,7 @@ func timestamp(raw json.RawMessage) (string, error) {
 	if !ok {
 		return "", invalid("Backup contains an invalid timestamp.")
 	}
-	parsed, err := time.Parse("2006-01-02T15:04:05.000Z", value)
-	if err != nil || parsed.UTC().Format("2006-01-02T15:04:05.000Z") != value {
+	if _, ok := daily.Timestamp(value); !ok {
 		return "", invalid("Backup contains an invalid timestamp.")
 	}
 	return value, nil
@@ -386,19 +385,6 @@ func presetEnd(timeframe, startsOn string) string {
 	default:
 		return ""
 	}
-}
-
-func trim(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
-}
-
-func asciiKey(value string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + ('a' - 'A')
-		}
-		return r
-	}, value)
 }
 
 func invalid(message string) error { return invalidBackup{message: message} }

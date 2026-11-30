@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"daybook/api/internal/auth"
+	"daybook/api/internal/thoughts"
 )
 
 type apiError struct {
@@ -36,7 +37,10 @@ func writeJSON(response http.ResponseWriter, status int, body any) {
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response.Header().Set("Cache-Control", "no-store")
 	response.WriteHeader(status)
-	_ = json.NewEncoder(response).Encode(body)
+	encoder := json.NewEncoder(response)
+	// Responses are JSON with nosniff, so HTML escaping only grows each <, > and & to six bytes.
+	encoder.SetEscapeHTML(false)
+	_ = encoder.Encode(body)
 }
 
 func writeJSONBytes(response http.ResponseWriter, status int, body []byte) {
@@ -63,6 +67,15 @@ func userID(response http.ResponseWriter, request *http.Request) (int64, bool) {
 
 func notFound(response http.ResponseWriter) {
 	writeError(response, apiError{Status: http.StatusNotFound, Code: "NOT_FOUND", Message: "Not found"})
+}
+
+func pathID(response http.ResponseWriter, request *http.Request) (int64, bool) {
+	id, err := thoughts.PositiveID(request.PathValue("id"))
+	if err != nil {
+		notFound(response)
+		return 0, false
+	}
+	return id, true
 }
 
 func readJSONObject(request *http.Request, maxBytes int64) (map[string]json.RawMessage, *apiError) {

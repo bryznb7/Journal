@@ -74,6 +74,14 @@ func TestResponseWritesNonCacheableJSONWithSecurityHeaders(t *testing.T) {
 	assertJSONHeaders(t, response)
 }
 
+func TestWriteJSONKeepsHTMLCharactersLiteral(t *testing.T) {
+	response := httptest.NewRecorder()
+	writeJSON(response, http.StatusOK, map[string]string{"content": "<a>&"})
+	if body := response.Body.String(); body != "{\"content\":\"<a>&\"}\n" {
+		t.Fatalf("body = %q", body)
+	}
+}
+
 func TestErrorResponseKeepsJSONAndSecurityHeaders(t *testing.T) {
 	response := httptest.NewRecorder()
 	withSecurityHeaders(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
