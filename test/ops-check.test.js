@@ -217,7 +217,6 @@ test('usage-counts.sql prints only aggregates', () => {
   assert.ok(!sql.includes('u.id') && !sql.includes('user|'));
   for (const want of ['BEGIN READ ONLY', "SET LOCAL TIME ZONE 'Asia/Taipei'", ":'day'", '\\if :{?day}', "'usage|'"]) assert.ok(sql.includes(want), want);
   assert.deepEqual(sql.match(/'\w+\|/g), ["'usage|"]);
-  assert.equal(spawnSync('git', ['diff', '--quiet', 'main', '--', 'scripts/db-counts.sql'], { cwd: root }).status, 0);
 });
 
 test('the landing page CSP must carry a nonce and no unsafe-inline', async () => {

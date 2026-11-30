@@ -24,7 +24,7 @@ A global Caddy `log default { exclude http.log.error http.handlers.reverse_proxy
 
 ## Production overlay and settings
 
-`deploy/compose.prod.yaml` is the production overlay, run as `-f deploy/compose.yaml -f deploy/compose.prod.yaml`: it requires `DAYBOOK_VERSION`, `DAYBOOK_ORIGIN` and `DAYBOOK_SIGNUP_ALLOWLIST` from `deploy/.env` (`config -q` fails if any is empty), runs `daybook-api:` and `daybook-web:` images tagged `DAYBOOK_VERSION`, sets `restart: unless-stopped` and the `journald` log driver (retention is the host's journald config), makes the API depend only on the finished migration, passes `DAYBOOK_ORIGIN` to Caddy as `DAYBOOK_SITE_ADDRESS` so it obtains HTTPS certificates itself (volumes `caddy_data` and `caddy_config`), publishes 80, 443 and 443/udp, probes Caddy's admin endpoint on `127.0.0.1:2019` for health (so the proxy stays healthy through a database outage in production), and moves Mailpit to the `dev-mail` profile so it does not run.
+`deploy/compose.prod.yaml` is the production overlay, run as `-f deploy/compose.yaml -f deploy/compose.prod.yaml`: it requires `DAYBOOK_VERSION`, `DAYBOOK_ORIGIN`, `DAYBOOK_SIGNUP_ALLOWLIST` and `POSTGRES_PASSWORD` from `deploy/.env` (`config -q` fails if any is empty), runs `daybook-api:` and `daybook-web:` images tagged `DAYBOOK_VERSION`, sets `restart: unless-stopped` and the `journald` log driver (retention is the host's journald config), makes the API depend only on the finished migration, passes `DAYBOOK_ORIGIN` to Caddy as `DAYBOOK_SITE_ADDRESS` so it obtains HTTPS certificates itself (volumes `caddy_data` and `caddy_config`), publishes 80, 443 and 443/udp, probes Caddy's admin endpoint on `127.0.0.1:2019` for health (so the proxy stays healthy through a database outage in production), and moves Mailpit to the `dev-mail` profile so it does not run.
 `DAYBOOK_SIGNUP_ALLOWLIST` is passed to the api only.
 `TURNSTILE_SECRET_KEY` is passed to the api only and `TURNSTILE_SITE_KEY` to both api and web (the web container must never get the secret); both are empty in `deploy/.env.example`, and the api and web need a restart after a change.
 The load test runs with Cloudflare's test pair instead (README Operations, **Load test**).
@@ -34,6 +34,7 @@ Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file onl
 The README "Production server" section is the VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation).
 The active PostgreSQL and Mailpit data have separate named volumes.
 `deploy/.env.example` lists every setting with its local default, including the three `VAPID_*` values for reminders (all empty to disable them); the README says how to fill them in for real email and for production.
+Its `POSTGRES_PASSWORD` is empty, so the base file's `daybook-local` default applies locally and the production overlay refuses to load until it is set.
 Real secret values (a production `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `VAPID_PRIVATE_KEY` and `TURNSTILE_SECRET_KEY`) go only in the ignored `deploy/.env`, never in `deploy/.env.example` or Git.
 `SMTP_FROM_NAME` is the sender name inboxes show: one line of at most 64 characters, or the api refuses to start.
 Generate the keys once with the API image's `vapid-keys` command, which prints the two key lines; `VAPID_SUBJECT` is a `mailto:` or `https:` contact.

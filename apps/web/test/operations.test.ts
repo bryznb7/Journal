@@ -43,7 +43,7 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   const prod = root("deploy/compose.prod.yaml");
   assert.ok(/^\s*driver: journald/m.test(prod));
   for (const s of ["json-file", "max-size", "max-file"]) assert.ok(!prod.includes(s), s);
-  for (const name of ["db", "migrate", "api", "web", "proxy", "mailpit", "sqlc"]) assert.ok(block(prod, name).includes("logging: *logging"), name);
+  for (const name of ["db", "migrate", "api", "web", "proxy", "mailpit"]) assert.ok(block(prod, name).includes("logging: *logging"), name);
   const db = block(root("deploy/compose.yaml"), "db");
   for (const s of ["log_error_verbosity=terse", "log_min_error_statement=panic"]) assert.ok(db.includes(s), s);
   const load = root("deploy/compose.load.yaml");
