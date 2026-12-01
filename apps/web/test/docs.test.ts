@@ -43,6 +43,22 @@ test("README holds the production runbook", () => {
   assert.equal(report.split(/\r?\n/)[0], "Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md");
 });
 
+test("README holds the home-server runbook", () => {
+  const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
+  const start = readme.indexOf("## Home server (Tailscale)");
+  assert.ok(start > readme.indexOf("## Production server"), "after Production server");
+  const end = readme.indexOf("\n## ", start + 1);
+  const home = readme.slice(start, end < 0 ? undefined : end);
+  const alias = "alias dc='docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml'";
+  const fixes = ["RuntimeDirectoryPreserve=yes", "--snat-subnet-routes=false", "--ctorigdst", "git checkout <current> -- deploy/compose.home.yaml", "never start the stack's services"];
+  fixes.push("ts-input", "connection.autoconnect yes", "STOP_CHARGE_THRESH_BAT0=80", "clevis luks bind -d", "tpm2-device=auto", "ExecStartPre=-/usr/bin/timeout 60");
+  assert.match(readFileSync(new URL("../../../deploy/.env.example", import.meta.url), "utf8"), /^DAYBOOK_TAILSCALE_IP=\r?$/m, ".env.example lists DAYBOOK_TAILSCALE_IP");
+  for (const s of [alias, "DAYBOOK_TAILSCALE_IP", "net.ipv4.ip_nonlocal_bind=1", "HandleLidSwitch=ignore", "compose.home.yaml", ...fixes]) assert.ok(home.includes(s), s);
+  assert.ok(!home.includes("never start containers"), "backup --check does start a throwaway container");
+  for (let n = 1; n <= 8; n++) assert.ok(home.includes(`H-${n}:`), `H-${n}`);
+  for (const h of ["### Deploy", "### Rollback", "### Operations", "### Breach plan"]) assert.ok(!new RegExp(`^${h}\\r?$`, "m").test(home), h);
+});
+
 test("bot check and email settings reach the right services", () => {
   const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
   const compose = root("deploy/compose.yaml");
