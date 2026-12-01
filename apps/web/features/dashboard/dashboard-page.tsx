@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
 import { wordsByDate } from "../../lib/activity";
+import { browserTimeZone } from "../../lib/api";
 import { onThisDayPath } from "../../lib/memories";
 import { useResetOn } from "../../components/use-reset-on";
 import type { Dashboard, MemoryItem, OnThisDay, WishlistItem } from "../../lib/types";
@@ -32,7 +33,7 @@ export function DashboardPage() {
       .catch((cause: Error) => {
         if (live() && cause.name !== "AbortError") setError(cause.message || "Unable to refresh the home page.");
       });
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const timeZone = browserTimeZone() || "UTC";
     api<OnThisDay>(onThisDayPath(today, timeZone), { signal: controller.signal })
       .then((page) => { if (live()) setMemories(page.items); })
       .catch(() => {});

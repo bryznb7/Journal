@@ -283,8 +283,8 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 }
 
 func backupTimestamp(value string) (pgtype.Timestamptz, error) {
-	parsed, err := time.Parse("2006-01-02T15:04:05.000Z", value)
-	if err != nil || parsed.UTC().Format("2006-01-02T15:04:05.000Z") != value {
+	parsed, ok := daily.Timestamp(value)
+	if !ok {
 		return pgtype.Timestamptz{}, errors.New("invalid backup timestamp")
 	}
 	return pgtype.Timestamptz{Time: parsed, Valid: true}, nil

@@ -14,7 +14,7 @@ func TestParseTypeNameTrimsAndValidates(t *testing.T) {
 	if err != nil || name != "Work" {
 		t.Fatalf("ParseTypeName = %q, %v", name, err)
 	}
-	for _, raw := range []string{`null`, `7`, `"   "`, `"` + strings.Repeat("x", 51) + `"`} {
+	for _, raw := range []string{`null`, `7`, `"   "`, `"` + strings.Repeat("x", 51) + `"`, `"Wo\u0000rk"`} {
 		if _, err := ParseTypeName(map[string]json.RawMessage{"name": json.RawMessage(raw)}); err == nil {
 			t.Fatalf("ParseTypeName(%s) succeeded", raw)
 		}
@@ -47,6 +47,21 @@ func TestParseThoughtMatchesNodeDefaultsAndValidation(t *testing.T) {
 		if _, err := ParseThought(object); err == nil {
 			t.Fatalf("ParseThought(%v) succeeded", object)
 		}
+	}
+	if _, err := ParseThought(map[string]json.RawMessage{"content": json.RawMessage(`"a\u0000b"`)}); err != ErrInvalidThought {
+		t.Fatalf("NUL content error = %v", err)
+	}
+	if _, err := ParseThought(map[string]json.RawMessage{"content": json.RawMessage(`"ok"`), "title": json.RawMessage(`"a\u0000b"`)}); err != ErrInvalidTitle {
+		t.Fatalf("NUL title error = %v", err)
+	}
+}
+
+func TestSearchQueryRejectsNUL(t *testing.T) {
+	if query, err := SearchQuery(" Any text "); err != nil || query != " Any text " {
+		t.Fatalf("SearchQuery = %q, %v", query, err)
+	}
+	if _, err := SearchQuery("a\x00b"); err != ErrInvalidSearch {
+		t.Fatalf("SearchQuery(NUL) error = %v", err)
 	}
 }
 

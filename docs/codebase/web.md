@@ -74,6 +74,7 @@ The public toggle writes only `localStorage["daybook:theme"] = {appearanceMode}`
 ## Search
 
 Search is a window (`apps/web/components/search-palette.tsx`) opened by the header search button or Ctrl/Cmd K; it debounces `GET /api/search` (word-prefix matches first, then substring matches, ranked and without an index; optional `section` and `from`/`timeZone` date filters chosen with the window's Section and Date buttons, `more` flags per group, and up to 50 results in one section; a hashtag is `#` plus a letter then up to 49 letters, digits, `_` or `-`, not preceded by a letter, digit, `_`, `/`, `&` or `#`, matched case-insensitively and checked against `apps/api/internal/readmodels/testdata/hashtags.json` on both sides; the `tag=` parameter filters journal entries and thoughts to those containing the tag, combines with `q`, and returns no wishlist results; `TagList` buttons under thoughts, journal entries and day-thought rows open this window with `#tag` already typed), aborts superseded requests, and with an empty query lists actions, recent entry dates from `GET /api/journal/month/{month}`, and sections.
+While the query is a tag search, a chosen Wishlist section is set aside (`searchSection` in `lib/search.ts`): the request carries no `section`, the window shows All, and Wishlist returns when the tag is removed.
 
 ## Autosave, drafts and version history
 
@@ -88,6 +89,8 @@ A draft with no `:base` (written by the offline page) saves on its own only onto
 A save that succeeds after the editor moved to another day still removes that day's draft and `:base` when storage holds exactly the saved text; when another tab wrote a different draft to the same key during the save, the saving tab reports "Saved securely" and leaves that draft's `:base` alone, so it still opens as a conflict; the shell lists unsaved writing.
 A new thought is retried automatically only when nothing was sent or its POST got a 503 `busy`; a 4xx or busy POST created nothing, so it keeps its error and clears the `:created` marker, and a busy one is then retried like an unreachable save.
 Its created id survives a kill; while the `:created` marker reads "sending" no save posts again, and only "Retry save" clears it.
+Once a new thought is saved, the editor clears the `:created` marker and stays disabled until `/thoughts/{id}` replaces it, so no keystroke can leave a new-thought draft that the next visit would post again.
+A thought draft that cannot be read is shown as text with a "Discard draft" button, which removes the draft with its `:base` and `:created` siblings and unlocks the editor.
 Sign-out asks first when drafts exist, removes drafts only after it succeeds, and stays put on failure; account deletion, thought deletion and restore also remove drafts.
 When a journal day is saved from two open devices the later save wins, and the replaced text is kept in Version history (`GET`/`DELETE /api/journal/versions/{date}`, newest 20 per day).
 A save of a non-blank, changed day copies the replaced text when the sender's `base` (the `updatedAt` it last saw) differs from the stored `updatedAt`, on restore, "Load the other text" and "Use this device's text" (which send `snapshot`), when the new text is empty, when it is shorter than half the old text, or when the latest copy is 10 minutes old.
@@ -115,6 +118,8 @@ Light and dark tones are defined together.
 Users can choose light, dark, or system appearance.
 The API and backups retain the historical `accentColor` setting for compatibility, but the browser ignores the legacy `accentColor` field: it offers no accent customization and never uses that value for styling.
 The landing page shows the Open Planner screens as static previews (`features/landing/mockups.tsx`: the Home spread in the hero, then thoughts, wishlist and memories as ruled rows and the "Your year" page), each section heading carrying its section tab, its hero holds the one Create account button and a Sign in text link under the subhead (the header leaves them out there), and it closes on an ink call-to-action page; the auth pages use a raised page with one primary submit, and the legal pages use hairlines.
+Memories label each day by its distance from today (`yearsAgoLabel` in `lib/memories.ts`: "Yesterday", days, weeks or months inside the first year, then whole years), because the day heading beside it already gives the full date.
+Each card on the thoughts list has a quiet Delete (`.thought-delete`: muted text, red only on hover), because a red button on every card turned the list into a wall of warnings.
 
 ## Installable app and service worker
 

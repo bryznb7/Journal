@@ -26,11 +26,8 @@ func writeAuthJSON(w http.ResponseWriter, status int, value any) {
 }
 
 func (s *Service) listSessions(w http.ResponseWriter, r *http.Request) {
-	_, id, digest, err := s.session(r)
-	if err != nil {
-		writeAuthError(w, 401, "UNAUTHENTICATED", "Sign in required.")
-		return
-	}
+	id, _ := UserID(r.Context())
+	digest := currentSession(r.Context()).digest
 	rows, err := s.db.Query(r.Context(), `SELECT id, device_label, created_at, last_seen_at, token_hash = $2 FROM sessions WHERE user_id = $1 AND expires_at > $3 ORDER BY token_hash = $2 DESC, last_seen_at DESC, id DESC`, id, digest[:], s.now())
 	if err != nil {
 		s.internalError(w, r, "list sessions", err)
@@ -62,11 +59,8 @@ func (s *Service) revokeSession(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 404, "not_found", "That device is no longer signed in.")
 		return
 	}
-	_, id, digest, err := s.session(r)
-	if err != nil {
-		writeAuthError(w, 401, "UNAUTHENTICATED", "Sign in required.")
-		return
-	}
+	id, _ := UserID(r.Context())
+	digest := currentSession(r.Context()).digest
 	var current bool
 	err = s.db.QueryRow(r.Context(), `DELETE FROM sessions WHERE id = $1 AND user_id = $2 AND expires_at > $4 RETURNING token_hash = $3`, sessionID, id, digest[:], s.now()).Scan(&current)
 	if err != nil {
@@ -84,11 +78,8 @@ func (s *Service) revokeSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) revokeOtherSessions(w http.ResponseWriter, r *http.Request) {
-	_, id, digest, err := s.session(r)
-	if err != nil {
-		writeAuthError(w, 401, "UNAUTHENTICATED", "Sign in required.")
-		return
-	}
+	id, _ := UserID(r.Context())
+	digest := currentSession(r.Context()).digest
 	tag, err := s.db.Exec(r.Context(), `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2 AND expires_at > $3`, id, digest[:], s.now())
 	if err != nil {
 		s.internalError(w, r, "revoke other sessions", err)

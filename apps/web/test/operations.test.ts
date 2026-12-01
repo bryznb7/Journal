@@ -43,7 +43,7 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   const prod = root("deploy/compose.prod.yaml");
   assert.ok(/^\s*driver: journald/m.test(prod));
   for (const s of ["json-file", "max-size", "max-file"]) assert.ok(!prod.includes(s), s);
-  for (const name of ["db", "migrate", "api", "web", "proxy", "mailpit", "sqlc"]) assert.ok(block(prod, name).includes("logging: *logging"), name);
+  for (const name of ["db", "migrate", "api", "web", "proxy", "mailpit"]) assert.ok(block(prod, name).includes("logging: *logging"), name);
   const db = block(root("deploy/compose.yaml"), "db");
   for (const s of ["log_error_verbosity=terse", "log_min_error_statement=panic"]) assert.ok(db.includes(s), s);
   const load = root("deploy/compose.load.yaml");
@@ -52,6 +52,18 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   assert.ok(!/^\s*build:/m.test(load));
   assert.equal(load.split(/\r?\n/).filter((l) => /^\s*ports:/.test(l)).length, 2);
   for (const name of ["proxy", "mailpit"]) assert.ok(/^\s*ports: !reset \[\]\s*$/m.test(block(load, name)), name);
+});
+
+test("home overlay publishes the proxy only on the Tailscale address", () => {
+  const home = root("deploy/compose.home.yaml");
+  assert.deepEqual([...home.matchAll(/^  (\w+):/gm)].map((m) => m[1]), ["proxy"]);
+  const proxy = block(home, "proxy");
+  assert.ok(/^\s*ports: !override\s*$/m.test(proxy));
+  const ip = "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}";
+  const ports = proxy.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- "${DAYBOOK_TAILSCALE_IP'));
+  assert.deepEqual(ports, [`- "${ip}:80:80"`, `- "${ip}:443:443"`, `- "${ip}:443:443/udp"`]);
+  assert.ok(/^\s*- \/var\/run\/tailscale:\/var\/run\/tailscale:ro\s*$/m.test(proxy));
+  assert.ok(!home.includes("0.0.0.0"));
 });
 
 test("AC-9 web code has no console calls", () => {

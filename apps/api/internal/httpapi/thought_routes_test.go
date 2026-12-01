@@ -215,6 +215,16 @@ func TestThoughtRangeRouteRejectsBadRanges(t *testing.T) {
 	}
 }
 
+func TestThoughtSearchRejectsNULWithoutStoreCall(t *testing.T) {
+	store := &fakeThoughtStore{items: map[int64]thoughts.Thought{}}
+	handler := thoughtTestHandler(store, time.Now())
+	response := serve(handler, http.MethodGet, "/api/thoughts?q=a%00b", "", "")
+	want := `{"error":{"code":"invalid_input","message":"Invalid search."}}` + "\n"
+	if response.Code != 400 || response.Body.String() != want || store.calls != 0 {
+		t.Fatalf("NUL search = %d %q calls=%d", response.Code, response.Body.String(), store.calls)
+	}
+}
+
 func TestThoughtRouteErrorsMatchNode(t *testing.T) {
 	store := &fakeThoughtStore{items: map[int64]thoughts.Thought{}}
 	handler := thoughtTestHandler(store, time.Now())

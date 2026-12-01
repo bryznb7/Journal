@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { browserTimeZone } from "../../lib/api";
 import { isIosDevice, isStandaloneApp } from "../../lib/install";
 import { localSubscription, reminderCardState, reminderMode, saveAction, saveReminder, turnOffReminder } from "../../lib/push";
 import type { Reminder } from "../../lib/types";
@@ -14,7 +15,7 @@ function readEnv() {
   return {
     hasPush,
     permission: ("Notification" in window ? Notification.permission : "default") as NotificationPermission,
-    deviceZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+    deviceZone: browserTimeZone() || "UTC"
   };
 }
 

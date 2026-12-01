@@ -34,6 +34,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
   const [saveStatus, setSaveStatus] = useState("");
   const [revision, setRevision] = useState(0);
   const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [view, setView] = useState<EditorView>("write");
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
@@ -51,6 +52,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     if (status === "Saved securely" && createdId.current !== null) {
       const thoughtId = createdId.current;
       createdId.current = null;
+      setLeaving(true);
       forgetThoughtCreate(draftKey);
       router.replace(`/thoughts/${thoughtId}`);
     }
@@ -111,14 +113,20 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [saver]);
 
-  const ready = loadedKey === draftKey && !!saver && !error && corruptDraft === null && conflict === null;
+  const ready = loadedKey === draftKey && !!saver && !error && corruptDraft === null && conflict === null && !leaving;
   const change = (next: ThoughtDraft) => { setValue(next); saver?.input(JSON.stringify(next)); };
+  const discardCorruptDraft = () => {
+    removeDraft(localStorage, draftKey);
+    setCorruptDraft(null);
+    setSaveStatus("");
+    setStatus("");
+  };
 
   return <div className="thought-page" data-section="thoughts">
     <PageHeading><span className="tab" aria-hidden="true" />{id === null ? "New thought" : "Edit thought"}</PageHeading>
     <p className="page-intro">Write it down before it slips away.</p>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thought</button></div>}
-    {corruptDraft !== null && <div role="alert" className="thought-draft-error"><p>Your saved draft could not be read. It remains in this browser. Copy it below before editing this thought.</p><pre>{corruptDraft}</pre></div>}
+    {corruptDraft !== null && <div role="alert" className="thought-draft-error"><p>Your saved draft could not be read. It remains in this browser. Copy what you need from it below, then discard it to keep editing this thought.</p><pre>{corruptDraft}</pre><button type="button" onClick={discardCorruptDraft}>Discard draft</button></div>}
     {conflict !== null && <DraftConflict text={[conflict.draft.title, conflict.draft.content].filter(Boolean).join("\n\n")}
       onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
       onUse={() => {

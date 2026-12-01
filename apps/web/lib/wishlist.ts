@@ -76,8 +76,7 @@ export function goalStatus(item: WishlistItem, today: string): { label: string; 
 
 const goalRank: Record<string, number> = { overdue: 0, active: 1, upcoming: 2 };
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function goalsInProgress(items: WishlistItem[], _today: string): WishlistItem[] {
+export function goalsInProgress(items: WishlistItem[]): WishlistItem[] {
   const key = (item: WishlistItem) => item.state === "upcoming" ? item.startsOn : item.endsOn;
   return items.filter((item) => wishlistMatchesFilter(item, "active")).sort((a, b) =>
     goalRank[a.state] - goalRank[b.state] || key(a).localeCompare(key(b)) || a.id - b.id);

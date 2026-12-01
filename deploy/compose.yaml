@@ -94,7 +94,7 @@ services:
       start_period: 5s
 
   proxy:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.9-alpine
     ports:
       - 127.0.0.1:${DAYBOOK_PORT:-4318}:8080
     volumes:
@@ -111,16 +111,8 @@ services:
       retries: 10
       start_period: 5s
 
-  sqlc:
-    image: sqlc/sqlc:1.31.1
-    profiles: [tools]
-    working_dir: /src
-    command: [generate, -f, db/sqlc.yaml]
-    volumes:
-      - ../apps/api:/src
-
   mailpit:
-    image: axllent/mailpit:v1.31.1
+    image: axllent/mailpit:v1.34.0
     ports:
       - 127.0.0.1:8025:8025
     environment:

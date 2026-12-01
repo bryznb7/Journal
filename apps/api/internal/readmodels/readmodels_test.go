@@ -112,7 +112,7 @@ func TestSearchAndExcerptAreLiteralBoundedAndCollapsed(t *testing.T) {
 	if pattern, err := SearchPattern(`  %_\  `); err != nil || pattern != `%\%\_\\%` {
 		t.Fatalf("SearchPattern = %q, %v", pattern, err)
 	}
-	for _, query := range []string{"", "   ", strings.Repeat("x", 201)} {
+	for _, query := range []string{"", "   ", strings.Repeat("x", 201), "a\x00b"} {
 		if _, err := SearchPattern(query); err == nil {
 			t.Fatalf("SearchPattern(%q) succeeded", query)
 		}

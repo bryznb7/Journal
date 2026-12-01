@@ -127,6 +127,7 @@ export function SettingsPage() {
 
     <section className="settings-card" aria-labelledby="backup-heading">
       <h2 id="backup-heading">Backup and restore</h2>
+      <p>Save everything you’ve written to one file. Restoring a file replaces what’s in your account now.</p>
       <a className="button-link" href="/api/backup">Export backup</a>
       <form className="backup-controls" onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
         <label htmlFor="restore-backup">Restore backup file</label>

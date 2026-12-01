@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
+import { browserTimeZone } from "../../lib/api";
 import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { MemoryItem, MemoryPage } from "../../lib/types";
@@ -27,7 +28,7 @@ export function MemoriesPage() {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
-    timeZone.current ??= Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    timeZone.current ??= browserTimeZone() || "UTC";
     setLoading(true);
     setError("");
     try {

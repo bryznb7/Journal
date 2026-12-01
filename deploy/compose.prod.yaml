@@ -5,6 +5,8 @@ services:
   db:
     restart: unless-stopped
     logging: *logging
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
 
   migrate:
     logging: *logging
@@ -42,9 +44,6 @@ services:
 
   mailpit:
     profiles: [dev-mail]
-    logging: *logging
-
-  sqlc:
     logging: *logging
 
 volumes:

@@ -107,7 +107,7 @@ Each run records its result in `data/backups/backup.log`. To verify a copy, set 
 
 ## Production server
 
-This runbook moves Daybook to one small Linux VPS on a real HTTPS domain, with invite-only sign-up and a nightly off-server backup. The design is `docs/superpowers/specs/2026-11-06-private-production-launch-design.md`. The Windows sections above are for your own PC.
+This runbook moves Daybook to one small Linux VPS on a real HTTPS domain, with invite-only sign-up and a nightly off-server backup. The design is `docs/superpowers/specs/2026-11-06-private-production-launch-design.md`. The Windows sections above are for your own PC. For a laptop on a network you do not control, with no public address, see Home server (Tailscale) below.
 
 In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml`, run in `~/daybook`. Never paste full `dc config` output anywhere: it prints every secret in `deploy/.env`.
 
@@ -126,7 +126,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
 3. **O3: code and config.**
    - Clone the repo with a read-only deploy key into `~/daybook`, then run `git checkout <sha>`.
    - Run `cp deploy/.env.example deploy/.env && chmod 600 deploy/.env`.
-   - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
+   - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`; `compose.prod.yaml` refuses to start without it. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
    - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
    - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
    - Set the eight `DAYBOOK_LEGAL_*` values (see `deploy/.env.example`): `DAYBOOK_LEGAL_STATUS`, `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`). A value that does not apply gets explicit text, such as `none; backups stay with <host name>`, never a blank. Each value is at most 120 characters and has no `<` or `>`.
@@ -149,7 +149,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
    - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7; keep it at 7 or less, because `/privacy` says local dumps are kept up to 7 days and a larger value makes that text wrong) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
    - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
-   - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`. The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
+   - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`. The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
 8. **Pre-migration gates:** AC-11, AC-13 to AC-15, AC-17 to AC-20, AC-22 and AC-23. AC-20 includes the "Restore production" rehearsal.
 9. **O7: data migration** (below), then AC-16, AC-21 and AC-24.
 
@@ -259,7 +259,7 @@ Use for an unsafe rollback, a damaged database or a lost VPS.
 The crontab line is in launch step O6:
 
 ```sh
-30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
+30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
 ```
 
 `--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping. The script never starts a stopped database: `dc exec` fails, and so does the run.
@@ -284,7 +284,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 - **Monthly:** run these five steps, then ping the "monthly-patch" check:
   1. Run the restore drill.
   2. Update dependencies: `go get -u ./... && go mod tidy` in `apps/api` through the Docker Go image, and `npm update` in `apps/web` and the repository root.
-  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x`, `caddy`, `migrate`, `mailpit`, `sqlc` and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
+  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x`, `caddy`, `migrate`, `mailpit`, `sqlc` (in `scripts/ci.sh`, `docs/codebase/testing.md` and the `.claude/workflows/` prompts, which Dependabot does not see) and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
   4. Run `govulncheck@v1.9.0 ./...` through Docker in `apps/api` and `npm audit --omit=dev` in `apps/web`, and fix what they report.
   5. Run `bash scripts/ci.sh`, then Deploy. Deploy step 5's `dc build --pull` also picks up base-image fixes; after a postgres bump, Deploy step 6 applies.
 
@@ -334,6 +334,78 @@ The owner and the lawyer review this plan.
 - **Time zones:** dump names and log times are UTC, and cron runs in server UTC. The API's "today" stays Asia/Taipei whatever the host's time zone, so an invitee outside UTC+8 sees streaks and the dashboard's "today" switch on the Taipei day.
 - **Deleted items:** removing an email from the allowlist does not delete that account. Use account deletion or `DELETE FROM users WHERE id = <id>`, which cascades. Deleted content survives in restic for up to 8 weeks, which `/privacy` already discloses.
 - **Concurrent tabs:** open tabs keep their drafts through a deploy. An invited user may change their email to an unlisted one, because the gate covers creation only.
+
+## Home server (Tailscale)
+
+This variant runs the production stack on your own Linux laptop when it sits on a network you do not control, such as a shared boarding-house router behind the ISP's shared addressing, where nothing can forward ports 80 and 443 to it. Dearo is then reachable only from your own devices on your Tailscale network (tailnet), under a `*.ts.net` HTTPS name with no domain to buy. The design is `docs/superpowers/specs/2026-11-27-home-server-tailscale-design.md`. Follow "Production server" above with the changes below.
+
+### Home setup
+
+1. **Tailscale account.** Create one, then turn on MagicDNS and HTTPS Certificates in the admin console. Choose the laptop's machine name and the tailnet name with care: both are published in public certificate-transparency logs when the certificate is issued, so neither should identify you. The origin is `https://<machine>.<tailnet>.ts.net`.
+2. **Install.** Use a server install with no desktop session, or disable the desktop's listeners such as CUPS and avahi. Encrypt the disk with LUKS at install time. Where the laptop has a TPM 2.0, add a TPM key so it boots unattended, and keep the passphrase as a fallback; `lsblk -f` shows the encrypted partition as `crypto_LUKS`. On Ubuntu, run `sudo apt install clevis clevis-luks clevis-tpm2 clevis-initramfs`, `sudo clevis luks bind -d /dev/<luks partition> tpm2 '{}'`, then `sudo update-initramfs -u`. On a distribution with a systemd-based initramfs (dracut, for example), run `sudo systemd-cryptenroll --tpm2-device=auto /dev/<luks partition>`, add `tpm2-device=auto` to that volume's options in `/etc/crypttab`, then rebuild the initramfs. Without a TPM you type the passphrase after every reboot, and Dearo stays down until you do. Then do O2 as written, except its firewall lines (step 5 here).
+3. **Tailscale and Docker at boot.** Install Tailscale from its Linux packages, run `sudo systemctl enable --now docker tailscaled`, then `sudo tailscale up --snat-subnet-routes=false`. Without that flag Tailscale rewrites the source address of the traffic it hands to Docker, so all your devices would share one rate-limit bucket. Keep tailscaled's socket directory across restarts, or the proxy is left holding a deleted copy of it after an upgrade: run `sudo systemctl edit tailscaled`, add `[Service]` and `RuntimeDirectoryPreserve=yes`, save, then `sudo systemctl restart tailscaled`. In the admin console, disable key expiry for this machine; otherwise it leaves the tailnet when its key expires (180 days by default) until someone signs in on it again. `tailscale ip -4` prints the address for `DAYBOOK_TAILSCALE_IP`.
+4. **Boot order.** Docker can start before Tailscale has its address, and a port bound to an address that does not exist yet fails. Let the bind succeed early: `echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-dearo.conf`, then `sudo sysctl --system`.
+5. **Firewall.** Run `ufw default deny incoming`, `ufw allow in on tailscale0 to any port 22 proto tcp` and `ufw enable`. Add no rule for 22 on the LAN and none for 80 or 443: Docker bypasses ufw, and the home overlay binds the proxy to the Tailscale address only. SSH then works only over the tailnet; a lockout is fixed at the laptop's own keyboard. Tailscale's own `ts-input` firewall chain runs before ufw and accepts everything that arrives on `tailscale0`, so every service on the laptop is reachable from your tailnet devices, not just SSH; the ufw rule matters only if Tailscale's firewall rules are turned off. Tailscale needs no inbound rule. Docker's published ports would still answer a LAN host that deliberately routes the Tailscale address to the laptop, so drop that too: append these lines to the end of `/etc/ufw/after.rules`, with the address from step 3, then run `sudo ufw reload`.
+
+   ```text
+   *filter
+   :DOCKER-USER - [0:0]
+   -A DOCKER-USER -m conntrack --ctstate NEW --ctorigdst <tailscale ip> ! -i tailscale0 -j DROP
+   COMMIT
+   ```
+6. **Lid, sleep and power.** Create `/etc/systemd/logind.conf.d/dearo.conf` with a `[Login]` section holding `HandleLidSwitch=ignore`, `HandleLidSwitchExternalPower=ignore` and `HandleLidSwitchDocked=ignore`, run `sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target`, then reboot. Use Ethernet if the room has a port. Otherwise the Wi-Fi must come up at boot without a login: the Ubuntu Server installer writes it to netplan, which already does; on a desktop install, run `nmcli connection modify <name> connection.autoconnect yes connection.permissions ''`. Limit the battery charge to 80% where the laptop supports it (`/sys/class/power_supply/BAT0/charge_control_end_threshold` exists). A value written there resets at boot, so set it with TLP: `sudo apt install tlp`, set `STOP_CHARGE_THRESH_BAT0=80` in `/etc/tlp.conf`, then `sudo systemctl enable --now tlp`. Turn on the firmware's "power on when AC is connected" if it has one; otherwise press the power button after an outage longer than the battery lasts.
+
+### Home dc
+
+On the laptop, `dc` means three files. Add this line to the `daybook` user's `~/.bashrc`:
+
+```sh
+alias dc='docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml'
+```
+
+Every Deploy, Rollback and Restore command above then includes `deploy/compose.home.yaml`. Never run `up` with only `compose.yaml` and `compose.prod.yaml` here: that publishes 80 and 443 to everyone on the LAN. `scripts/backup-postgres.sh` and `scripts/ops-alert.sh` keep their own two-file `dc`, which is fine because they never start the stack's services.
+
+### Home launch differences
+
+- **O1:** no domain and no DNS records; Home setup step 1 replaces them.
+- **O2:** as written, plus Home setup steps 2 to 6, without the `ufw allow 22/tcp`, `ufw allow 80/tcp` and `ufw allow 443` lines.
+- **O3:** as written, except:
+  - `DAYBOOK_ORIGIN=https://<machine>.<tailnet>.ts.net`, lower case, with no port and no slash.
+  - `DAYBOOK_TAILSCALE_IP=` the output of `tailscale ip -4`.
+  - `DAYBOOK_SIGNUP_ALLOWLIST` holds only your email, and both Turnstile keys stay empty.
+  - `DAYBOOK_LEGAL_HOST` and `DAYBOOK_LEGAL_REGION` describe the laptop, for example `the operator, on their own computer`. `DAYBOOK_LEGAL_STATUS` stays `draft` while yours is the only account.
+  - SMTP is the provider the PC stack already uses, on port 587.
+- **O4:** skip it when mail goes out from the provider's own address (Gmail with an app password, for example): SPF, DKIM and DMARC are then the provider's. AC-18 still checks inbox delivery.
+- **Start empty:** `dc up -d --build` with the home `dc`. Caddy asks tailscaled for the `ts.net` certificate; check `dc logs proxy`.
+- **O5:** no UptimeRobot, because it cannot reach the tailnet. The Healthchecks "ops-alert" check reports a dead laptop or internet connection (no ping arrives), a stopped proxy (`cert=unknown`), api errors and the disk. Keep the "backup" and "monthly-patch" checks.
+- **O6:** as written.
+- **O7:** as written; copy the dump with `scp` to the `ts.net` name.
+- **Deploy and Rollback:** as written, with the home `dc`. A checkout of a sha from before the home overlay existed (the first AC-22 rehearsal, or Restore step 3) deletes `deploy/compose.home.yaml`, and the home `dc` then fails. Put the file back with `git checkout <current> -- deploy/compose.home.yaml`, where `<current>` is the sha you are leaving, before any other `dc` command; never fall back to the two-file command.
+- **Restore production, lost laptop:** set up the new machine with Home setup, remove the old machine from the tailnet first so the new one can take the same name, and set the new `DAYBOOK_TAILSCALE_IP`. A different name is a different origin: everyone is signed out, and drafts and reminders stay with the old origin (as in O7 step 5).
+
+### Home gates
+
+These replace AC-14, AC-15, AC-23 and the host parts of AC-13 and AC-16; every other gate applies as written. `<ts host>` is `<machine>.<tailnet>.ts.net`.
+
+- [ ] H-1: `dc config --format json | jq -r '.services.proxy.ports[].host_ip'` prints the Tailscale IP three times, and `dc config --format json | jq -r '.services.proxy.volumes[].target'` includes `/var/run/tailscale`, `/data`, `/config` and `/etc/caddy/Caddyfile`. After `sudo systemctl restart tailscaled`, `dc exec proxy ls /var/run/tailscale` still lists `tailscaled.sock`.
+- [ ] H-2: `sudo ss -tlnup` shows docker-proxy on 80/tcp, 443/tcp and 443/udp only on the Tailscale IP. Apart from loopback, the only other listeners are sshd 22/tcp, tailscaled's own sockets and the DHCP client.
+- [ ] H-3: from your PC on the same LAN, `Test-NetConnection <laptop LAN IP> -Port 22`, then `-Port 80` and `-Port 443`, each print `TcpTestSucceeded : False`. Then disconnect Tailscale on the PC and, in an administrator PowerShell, run `route add <tailscale ip> mask 255.255.255.255 <laptop LAN IP>`; `Test-NetConnection <tailscale ip> -Port 443` must print `TcpTestSucceeded : False`; remove the route with `route delete <tailscale ip>` and reconnect. Over the tailnet, the AC-17 command (with the `ts.net` name as `<host>`) run 31 times from the PC gives 403 thirty times, then 429, and one POST from the phone still gives 403.
+- [ ] H-4: from a tailnet device, `curl -sI https://<ts host>/` shows a valid certificate for the `ts.net` name and `strict-transport-security: max-age=31536000`, and `curl -sI http://<ts host>/` returns 308 to https.
+- [ ] H-5: after `dc stop proxy`, the next `ops-alert.sh` run pings `/fail` (`cert=unknown`), and after `dc start proxy` the next run is green. Unplugging the laptop's network turns the "ops-alert" check red after its period and grace.
+- [ ] H-6: `sudo reboot` with the lid closed and nobody signing in. Within 5 minutes the phone, on mobile data with Tailscale on, gets 200 and exactly `{"ok":true}` from `https://<ts host>/api/health`.
+- [ ] H-7: on the phone, on mobile data with Tailscale on: sign in, save an entry, reload and still see it, then install the PWA and save the reminder. The reminder arrives even with Tailscale off, because it travels through the browser's push service.
+- [ ] H-8: `stat -c %a ~/.restic-password ~/.daybook-backup.env deploy/.env` prints `600` three times, and `sysctl net.ipv4.ip_nonlocal_bind` prints `net.ipv4.ip_nonlocal_bind = 1`.
+
+If H-6 fails, make Docker wait for Tailscale's address: run `sudo systemctl edit docker`, add these lines, save, then reboot and run H-6 again. The leading `-` lets Docker start anyway after 60 seconds.
+
+```ini
+[Unit]
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until ip -4 addr show dev tailscale0 | grep -q inet; do sleep 1; done'
+```
 
 ## Google Play
 

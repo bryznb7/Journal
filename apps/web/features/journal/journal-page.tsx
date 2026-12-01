@@ -14,7 +14,7 @@ import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 import { DayEditor } from "./day-editor";
 
-export { applyJournalOnboardingStatus, countWords, journalContentAfterGet, putJournalEntry, resumeJournalDraft } from "./day-editor";
+export { applyJournalOnboardingStatus, countWords, putJournalEntry, resumeJournalDraft } from "./day-editor";
 
 export function JournalPage({ date }: { date: string }) {
   const { api, setStatus } = useDaybook();

@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { useDaybook } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
 import { addDays } from "../lib/activity";
+import { browserTimeZone } from "../lib/api";
 import { localDateString } from "../lib/dates";
 import { tagQuery } from "../lib/tags";
-import { highlightRange, searchPaletteGroups, searchRequestPath, type PaletteItem } from "../lib/search";
+import { highlightRange, searchPaletteGroups, searchRequestPath, searchSection, type PaletteItem } from "../lib/search";
 import type { SearchResult } from "../lib/types";
 import { useResetOn } from "./use-reset-on";
 
@@ -41,9 +42,10 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const [active, setActive] = useState(0);
   const trimmed = query.trim();
   const tagged = tagQuery(trimmed) !== null;
+  const activeSection = searchSection(trimmed, section);
   const today = localDateString();
   const from = range === "any" ? null : addDays(today, range === "month" ? -30 : -365);
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const timeZone = browserTimeZone() || "UTC";
   const path = trimmed ? searchRequestPath(trimmed, { section, from, timeZone }) : null;
 
   useEffect(() => {
@@ -92,7 +94,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   }, [api, open, path, retry]);
 
   const fresh = found?.path === path;
-  const items = searchPaletteGroups(query, fresh ? found.results : null, recent, { todayWritten, dark, today, section });
+  const items = searchPaletteGroups(query, fresh ? found.results : null, recent, { todayWritten, dark, today, section: activeSection });
   const current = items[Math.min(active, items.length - 1)];
 
   const choose = (item: PaletteItem) => {
@@ -159,16 +161,16 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
           <div role="group" aria-label="Section" className="palette-filter">
             <span aria-hidden="true">Section</span>
             {([[null, "All"], ["journal", "Journal"], ["thoughts", "Thoughts"], ["wishlist", "Wishlist"]] as const).map(([value, label]) => (
-              <button key={label} type="button" aria-pressed={section === value} disabled={tagged && value === "wishlist"} onClick={() => { setSection(value); setActive(0); }}>{label}</button>
+              <button key={label} type="button" aria-pressed={activeSection === value} disabled={tagged && value === "wishlist"} onClick={() => { setSection(value); setActive(0); }}>{label}</button>
             ))}
           </div>
           <div role="group" aria-label="Date" className="palette-filter">
             <span aria-hidden="true">Date</span>
             {([["any", "Any time"], ["month", "Past month"], ["year", "Past year"]] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={range === value} disabled={section === "wishlist"} onClick={() => { setRange(value); setActive(0); }}>{label}</button>
+              <button key={value} type="button" aria-pressed={range === value} disabled={activeSection === "wishlist"} onClick={() => { setRange(value); setActive(0); }}>{label}</button>
             ))}
           </div>
-          {!section && (range !== "any" || tagged) && <p className="note">Date and tag filters don&rsquo;t apply to the wishlist.</p>}
+          {!activeSection && (range !== "any" || tagged) && <p className="note">Date and tag filters don&rsquo;t apply to the wishlist.</p>}
         </div>
         {failed && (
           <p className="palette-error" role="alert">Search is unavailable. Try again. <button type="button" onClick={() => setRetry((count) => count + 1)}>Retry</button></p>
@@ -197,7 +199,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
               ))}
             </div>
           ))}
-          {section && fresh && found.results.more?.[section] && <p className="note palette-more">Showing the first 50 – refine your search.</p>}
+          {activeSection && fresh && found.results.more?.[activeSection] && <p className="note palette-more">Showing the first 50 – refine your search.</p>}
           {!items.length && trimmed && fresh && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
           {!items.length && trimmed && !fresh && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
         </div>

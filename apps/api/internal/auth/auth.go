@@ -42,6 +42,13 @@ const (
 
 type userIDKey struct{}
 
+type sessionKey struct{}
+
+type requestSession struct {
+	account Account
+	digest  [32]byte
+}
+
 type Account struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`
@@ -64,6 +71,7 @@ type Service struct {
 	mu         sync.Mutex
 	attempts   map[string]attempt
 	nextPrune  time.Time
+	background sync.WaitGroup
 }
 
 type attempt struct {
@@ -138,34 +146,48 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			writeAuthError(w, http.StatusForbidden, "FORBIDDEN_ORIGIN", "Request origin is not allowed.")
 			return
 		}
-		_, id, _, err := s.session(r)
-		if err != nil {
-			if !errors.Is(err, pgx.ErrNoRows) {
-				s.logger.ErrorContext(r.Context(), "session lookup", "error", err)
-			}
+		account, id, digest, err := s.session(r)
+		if errors.Is(err, pgx.ErrNoRows) {
 			writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(WithUserID(r.Context(), id)))
+		if err != nil {
+			s.logger.ErrorContext(r.Context(), "session lookup", "error", err)
+			writeAuthError(w, http.StatusServiceUnavailable, "session_unavailable", "We couldn't check your sign-in right now. Try again in a minute.")
+			return
+		}
+		ctx := context.WithValue(WithUserID(r.Context(), id), sessionKey{}, requestSession{account: account, digest: digest})
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
-	var zero [32]byte
+func currentSession(ctx context.Context) requestSession {
+	session, _ := ctx.Value(sessionKey{}).(requestSession)
+	return session
+}
+
+func cookieDigest(r *http.Request) ([32]byte, bool) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {
-		return Account{}, 0, zero, pgx.ErrNoRows
+		return [32]byte{}, false
 	}
 	token, err := base64.RawURLEncoding.DecodeString(cookie.Value)
 	if err != nil || len(token) != 32 {
-		return Account{}, 0, zero, pgx.ErrNoRows
+		return [32]byte{}, false
 	}
-	hash := sha256.Sum256(token)
+	return sha256.Sum256(token), true
+}
+
+func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
+	hash, ok := cookieDigest(r)
+	if !ok {
+		return Account{}, 0, hash, pgx.ErrNoRows
+	}
 	var id int64
 	var account Account
 	var lastSeen time.Time
 	now := s.now()
-	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
+	err := s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
 	account.ID = strconv.FormatInt(id, 10)
 	if err == nil && now.Sub(lastSeen) >= sessionTouchInterval {
 		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil {

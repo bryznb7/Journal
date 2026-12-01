@@ -34,7 +34,7 @@ function WeekDays({ today, week }: { today: string; week: { date: string; words:
 
 function Goals({ m }: { m: Model }) {
   if (!m.goals) return null;
-  const list = goalsInProgress(m.goals, m.today).slice(0, 4);
+  const list = goalsInProgress(m.goals).slice(0, 4);
   if (!list.length) return <p className="note">No goals in progress. <Link href="/wishlist">Add a goal</Link> when you’re ready.</p>;
   return (
     <ul className="home-list">

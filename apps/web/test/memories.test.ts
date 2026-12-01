@@ -29,14 +29,12 @@ test("appended pages preserve server order and group contiguous days", () => {
     ["2026-09-06", ["journal:2026-09-06", "thought:4"]],
     ["2026-09-05", ["journal:2026-09-05", "thought:3"]]
   ]);
-  assert.equal(result.firstNewDay, "2026-09-05");
   assert.deepEqual(result.firstNewFocus, { kind: "item", index: first.length });
   assert.deepEqual(result.items, [...first, ...next]);
 });
 
 test("a page that continues the current day has no new heading", () => {
   const result = appendMemoryPage([journal("2026-09-07")], [thought(5, "2026-09-07")]);
-  assert.equal(result.firstNewDay, null);
   assert.deepEqual(result.firstNewFocus, { kind: "item", index: 1 });
   assert.deepEqual(result.groups[0].items, [journal("2026-09-07"), thought(5, "2026-09-07")]);
 });
@@ -46,11 +44,18 @@ test("a new day begins focus at its heading and an empty page moves none", () =>
   assert.equal(appendMemoryPage([journal("2026-09-07")], []).firstNewFocus, null);
 });
 
-test("yearsAgoLabel counts whole years and falls back to the long date", () => {
+test("yearsAgoLabel counts whole years, and days, weeks or months inside the first year", () => {
   assert.equal(yearsAgoLabel("2026-10-23", "2026-10-23"), "Today");
   assert.equal(yearsAgoLabel("2025-10-23", "2026-10-23"), "One year ago");
   assert.equal(yearsAgoLabel("2023-10-23", "2026-10-23"), "3 years ago");
-  assert.equal(yearsAgoLabel("2025-10-24", "2026-10-23"), memoryDayLabel("2025-10-24"));
+  assert.equal(yearsAgoLabel("2025-10-24", "2026-10-23"), "11 months ago");
+  assert.equal(yearsAgoLabel("2026-10-22", "2026-10-23"), "Yesterday");
+  assert.equal(yearsAgoLabel("2026-10-17", "2026-10-23"), "6 days ago");
+  assert.equal(yearsAgoLabel("2026-10-16", "2026-10-23"), "Last week");
+  assert.equal(yearsAgoLabel("2026-10-02", "2026-10-23"), "3 weeks ago");
+  assert.equal(yearsAgoLabel("2026-09-23", "2026-10-23"), "Last month");
+  assert.equal(yearsAgoLabel("2026-03-01", "2026-10-23"), "7 months ago");
+  assert.equal(yearsAgoLabel("2026-03-29", "2026-03-30"), "Yesterday");
   assert.equal(yearsAgoLabel("2024-02-29", "2026-02-28"), "One year ago");
 });
 

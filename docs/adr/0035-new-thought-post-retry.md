@@ -18,6 +18,7 @@ Any other failure may have created the thought, so it becomes "Save failed." and
 `PUT` errors pass through unchanged and stay auto-retryable.
 On load, a new-thought draft whose marker reads `sending` opens as "Save failed" instead of resuming, and a stale draft never overwrites newer text unasked.
 `localStorage` is read inside the save, so saves without a draft key never touch it.
+Once the create is saved, `ThoughtEditorPage` locks the editor (`setLeaving(true)`) before it forgets the marker and replaces the route, because a keystroke in between would leave a new-thought draft with no `:created` marker, which the next visit posts again.
 
 ## Consequences
 

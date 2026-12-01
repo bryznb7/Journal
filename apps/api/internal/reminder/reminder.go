@@ -79,7 +79,9 @@ func keysAre(object map[string]json.RawMessage, keys ...string) bool {
 	return true
 }
 
-func validEndpoint(value string) bool { return len(value) >= 1 && len(value) <= maxEndpoint }
+func validEndpoint(value string) bool {
+	return len(value) >= 1 && len(value) <= maxEndpoint && !strings.ContainsRune(value, 0)
+}
 
 func keyLen(value string, want int) bool {
 	raw, err := base64.RawURLEncoding.DecodeString(value)

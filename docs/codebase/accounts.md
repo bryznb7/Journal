@@ -10,7 +10,7 @@ Registration also creates an `app_settings` row.
 
 Public account endpoints are `POST /api/auth/register`, `/verify`, `/resend-verification`, `/sign-in`, `/forgot-password`, and `/reset-password`.
 `POST /api/auth/sign-out` and `GET /api/auth/me` require a session.
-Authenticated account endpoints are `GET /api/account`, `PUT /api/account/name`, `/password`, `/email`, and `DELETE /api/account`.
+Authenticated account endpoints are `PUT /api/account/name`, `/password`, `/email`, and `DELETE /api/account`.
 The signed-in devices endpoints are `GET /api/account/sessions`, `DELETE /api/account/sessions/{id}` and `POST /api/account/sessions/revoke-others` (`internal/auth/sessions.go`).
 The two-factor endpoints are `GET /api/account/two-factor` and `POST /api/account/two-factor/setup`, `/enable`, `/disable` and `/recovery-codes` (`internal/auth/twofactor.go`).
 
@@ -21,6 +21,9 @@ Sessions use 32 random bytes in an HttpOnly, SameSite=Lax cookie named `daybook_
 Each session row also has an identity `id` (the only handle the browser sees), `created_at`, `last_seen_at` and `device_label` (migration `000012`).
 `device_label` is a coarse "<browser> on <system>" label from `deviceLabel` in `internal/auth/device.go`, computed from the `User-Agent` when the session starts; the raw header is never stored, and sessions from before `000012` have an empty label, shown as "Unknown device".
 The session lookup moves `last_seen_at` forward when it is at least an hour old (`sessionTouchInterval`), so a busy session writes its row at most once an hour.
+`Middleware` looks the session up once and stores the account and the session's token digest in the request context next to the user ID, so the handlers behind it never look it up again.
+It answers 401 `UNAUTHENTICATED` only when there is no live session; when the lookup itself fails it logs `session lookup` and answers 503 `session_unavailable` ("We couldn't check your sign-in right now. Try again in a minute."), because the web app treats 401 as a lost session.
+Sign-out deletes the session row by the cookie's digest and clears the cookie (204); when the delete fails it answers 500 `storage_error` and keeps the cookie.
 Cookies are Secure for HTTPS origins.
 Sessions expire after 30 days.
 API mutations require the configured exact `Origin`, including registration and account operations.
@@ -40,7 +43,7 @@ Password changes and resets revoke all sessions.
 `DELETE /api/account/sessions/{id}` ends one of the user's live sessions (204, clearing the cookie when it is the current one); any other id, including another user's, answers 404 `not_found`.
 `POST /api/account/sessions/revoke-others` ends every other session of the user and answers 200 `{revoked: n}`.
 Neither write asks for the password, and neither touches push subscriptions, which are not tied to a session.
-A sign-in or verification stores its session only while the account still has the email and password hash it checked (`startSession`, whose `INSERT ... SELECT` locks the user row `FOR SHARE`, so it waits for an uncommitted credential change and then rechecks), so a sign-in racing a reset, password change or email change gets 401 instead of a session that outlives it.
+A sign-in or verification stores its session only while the account still has the email, password hash and two-factor secret it checked (`startSession`, whose `INSERT ... SELECT` locks the user row `FOR SHARE`, so it waits for an uncommitted credential change and then rechecks; verification requires no secret), so a sign-in racing a reset, password change, email change or the turning on of two-factor sign-in gets 401 instead of a session that outlives it or skips the second factor.
 Email changes require the current password, send a confirmation to the new address, and revoke sessions when confirmed.
 Password change, reset and email-change confirmation also delete all of the user's push subscriptions and pending reset and email-change tokens in the same transaction.
 Turning on two-factor sign-in signs out every other session in the same transaction.
@@ -107,6 +110,7 @@ External SMTP uses STARTTLS and optional username/password; implicit TLS on port
 Mailpit is a local capture inbox; no real mail is delivered with defaults.
 To deliver real email during local development, fill the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`, `Dearo` in `deploy/.env.example`) in ignored `deploy/.env`, restart the stack, and resend verification from sign-in for an existing unverified account.
 Resend returns the same accepted response even on mail failure and logs that failure in the API.
+Forgot-password and resend-verification answer 202 after their rate limits and bot check, and look the account up, issue the link and send it in the background (`mailLinkLater` in `routes.go`), so an existing account is answered as fast as an unknown address.
 Links retain `DAYBOOK_ORIGIN`; the default localhost origin works only on the host computer.
 Registration is invite-only when the allowlist holds addresses; an address not listed gets 403 `signup_closed`.
 New accounts must verify by email, so `/` must not be publicised until the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`) and a non-localhost `DAYBOOK_ORIGIN` are set.

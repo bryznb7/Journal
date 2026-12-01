@@ -110,7 +110,7 @@ test("goalsInProgress orders overdue, active by endsOn, upcoming by startsOn, an
     g(10, "overdue", "2026-07-01", "2026-09-01"),
     g(11, "upcoming", "2026-11-20", "2026-11-25")
   ];
-  assert.deepEqual(goalsInProgress(items, "2026-09-16").map((x) => x.id), [10, 4, 8, 6, 9, 3, 7, 11, 1]);
+  assert.deepEqual(goalsInProgress(items).map((x) => x.id), [10, 4, 8, 6, 9, 3, 7, 11, 1]);
 });
 
 test("StatusPill renders visible text and its tone", () => {
