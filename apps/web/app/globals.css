@@ -971,3 +971,52 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .journal-column .paper-foot { bottom: calc(64px + env(safe-area-inset-bottom)); }
   .app-shell:has(textarea:focus) .journal-column .paper-foot { bottom: 0; }
 }
+
+/* Page headings carry their section's index tab. */
+.page-bar h1 { display: flex; align-items: center; gap: 12px; }
+.page-bar h1 .tab { flex: none; }
+
+/* Filters and status tabs are text tabs: an underline marks the chosen one, not a filled pill. */
+.filters, .wishlist-tabs { margin-bottom: 16px; gap: 4px 18px; border-bottom: 1px solid var(--hairline); }
+.filters button, .wishlist-tabs button, [role="tab"] { min-height: 44px; margin-bottom: -1px; padding: 0 2px; color: var(--text-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-size: 15px; font-weight: 600; }
+.filters button:hover, .wishlist-tabs button:hover, [role="tab"]:hover { color: var(--text); background: none; }
+.filters button[aria-pressed="true"], .wishlist-tabs [aria-selected="true"], [role="tab"][aria-selected="true"] { color: var(--text); background: none; border-color: var(--text); }
+.palette-filter button { min-height: 36px; padding: 0 12px; border: 1px solid var(--hairline); border-bottom-width: 1px; border-radius: 999px; }
+.palette-filter button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+
+/* Thoughts: ruled rows on one page, the title in Literata, type and date on the right. */
+.thought-toolbar input { width: min(24rem, 100%); padding-left: 1rem; border-color: var(--hairline); border-radius: 999px; box-shadow: 0 1px 2px var(--shadow); }
+.thought-list { margin: 0; padding: 4px 28px; display: block; list-style: none; }
+.thought-row { min-width: 0; padding: 16px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; border-top: 1px solid var(--hairline); }
+.thought-row:first-child { border-top: 0; }
+.thought-main { min-width: 0; display: grid; align-content: start; gap: 2px; }
+.thought-main h3 { margin: 0; overflow-wrap: anywhere; font: 600 19px/1.35 var(--reading); }
+.thought-main h3 a { color: var(--text); text-decoration: none; }
+.thought-main h3 a:hover { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .2em; }
+.thought-main .thought-excerpt { -webkit-line-clamp: 2; }
+.thought-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.thought-meta .chip { flex: none; }
+.thought-delete { min-height: 44px; margin: -6px -8px -10px 0; padding: 0 .5rem; font-size: 14px; }
+.thought-empty { padding: 2rem 0; display: grid; justify-items: center; gap: .75rem; text-align: center; }
+.thought-empty p { margin: 0; color: var(--text-muted); }
+
+/* The thought editor: the title as a Literata line, the text on the same ruled lines as the journal. */
+.thought-page { max-width: 760px; margin: 0 auto; }
+.thought-page > h1 { display: flex; align-items: center; gap: 12px; }
+.thought-page .page-intro { margin-bottom: 1.25rem; }
+.thought-page .thought-editor { max-width: none; margin: 0; padding: 26px 40px 14px; gap: .35rem; }
+.thought-editor label { margin: .6rem 0 .1rem; color: var(--text-muted); font-size: 13px; font-weight: 700; }
+.thought-editor label:first-child { margin-top: 0; }
+.thought-editor select { width: min(16rem, 100%); }
+.thought-editor #thought-title { width: 100%; padding: .35rem 2px; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; font: 600 24px/1.3 var(--reading); }
+.thought-editor #thought-title:focus-visible { outline: none; border-bottom-color: var(--accent-mark); }
+.thought-editor textarea#thought-content { width: 100%; min-height: 20rem; padding: 0 2px; color: var(--text); background: transparent linear-gradient(transparent 31px, var(--rule) 31px, var(--rule) 32px) 0 0 / 100% 32px local; border: 0; border-radius: 0; font: 19px/32px var(--reading); resize: vertical; }
+.thought-editor textarea#thought-content:focus-visible { outline: none; }
+.thought-editor .editor-footer { padding-top: .5rem; border-top: 1px solid var(--hairline); }
+@media (max-width: 760px) {
+  .thought-list { padding: 4px 18px; }
+  .thought-row { grid-template-columns: minmax(0, 1fr); }
+  .thought-meta { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .thought-delete { margin: 0 0 0 auto; }
+  .thought-page .thought-editor { padding: 18px 18px 10px; }
+}

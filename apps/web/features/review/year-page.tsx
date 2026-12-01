@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
 import type { WishlistItem, YearReview } from "../../lib/types";
 
@@ -31,7 +30,7 @@ export function YearPage({ year }: { year: number }) {
   }, [api, year, attempt]);
 
   const head = (
-    <PageHead icon={sectionIcon("journal")} title={`${year} in review`} sub="Your year of pages at a glance.">
+    <PageHead section="journal" title={`${year} in review`} sub="Your year of pages at a glance.">
       <div className="page-actions">
         <Link className="ghost" href={`/year/${year - 1}`}>Previous year</Link>
         {year < new Date().getFullYear() && <Link className="ghost" href={`/year/${year + 1}`}>Next year</Link>}

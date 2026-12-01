@@ -7,7 +7,6 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { TagList } from "../../components/tag-list";
 import { removeDraft } from "../../lib/drafts";
 import { thoughtLabel } from "../../lib/search";
@@ -81,7 +80,7 @@ export function ThoughtListPage() {
   const submit = (event: FormEvent) => { event.preventDefault(); filters.apply(search, typeId); };
 
   return <>
-    <PageHead icon={sectionIcon("thoughts")} title="Thoughts" sub="Ideas, questions and things you are grateful for">
+    <PageHead section="thoughts" title="Thoughts" sub="Ideas, questions and things you are grateful for">
       <span className="page-actions">
         <ThoughtTypesDialog types={types} onTypesChange={setTypes} onClosed={() => setRevision((value) => value + 1)} />
         <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>
@@ -99,16 +98,19 @@ export function ThoughtListPage() {
     </div>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thoughts</button></div>}
     {!thoughts && !error && <p role="status">Loading thoughts…</p>}
-    {thoughts && <ul className="thought-list">
-      {thoughts.map((thought) => <li className="card thought-card" key={thought.id}>
-        <div className="thought-top">
+    {thoughts && <ul className="sheet thought-list">
+      {thoughts.map((thought) => <li className="thought-row" key={thought.id}>
+        <div className="thought-main">
+          <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
+          {/* An untitled thought is labelled by its own first line, so the excerpt would only repeat it. */}
+          {thought.title && <p className="thought-excerpt">{markdownToPlain(thought.content)}</p>}
+          <TagList text={`${thought.title ?? ""} ${thought.content}`} />
+        </div>
+        <div className="thought-meta">
           <span className={`chip ${typeChipClass(types, thought.typeId)}`}>{thought.typeName}</span>
           <time className="note" dateTime={thought.updatedAt}>{new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
+          <button type="button" className="danger thought-delete" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
         </div>
-        <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
-        <p className="thought-excerpt">{markdownToPlain(thought.content)}</p>
-        <TagList text={`${thought.title ?? ""} ${thought.content}`} />
-        <button type="button" className="danger thought-delete" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
       </li>)}
       {!thoughts.length && <li className="thought-empty"><p>{query || typeId ? "No thoughts match these filters." : "A little room for your next idea."}</p><Link className="button-link" href="/thoughts/new" {...linkGuard}>New thought</Link></li>}
     </ul>}

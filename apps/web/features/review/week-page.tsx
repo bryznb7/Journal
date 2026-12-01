@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { addDays } from "../../lib/activity";
 import { localDayRange } from "../../lib/dates";
 import { goalsDue, weekSummary } from "../../lib/review";
@@ -36,7 +35,7 @@ export function WeekPage() {
     return () => controller.abort();
   }, [api, attempt, today]);
 
-  const head = <PageHead icon={sectionIcon("home")} title="Your week" sub="The last seven days at a glance." />;
+  const head = <PageHead section="home" title="Your week" sub="The last seven days at a glance." />;
   if (error) return <>{head}<div className="dashboard-error" role="alert"><p>Unable to load your week.</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div></>;
   if (!week) return <>{head}<p role="status" className="dashboard-loading">Loading your week…</p></>;
 

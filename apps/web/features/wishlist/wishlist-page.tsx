@@ -6,7 +6,6 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { StatusPill } from "../../components/status-pill";
 import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
@@ -127,7 +126,7 @@ export function WishlistPage() {
 
   const today = localDateString();
   return <>
-    <PageHead icon={sectionIcon("wishlist")} title="Wishlist" sub="Things you are working toward">
+    <PageHead section="wishlist" title="Wishlist" sub="Things you are working toward">
       <button ref={add} type="button" className="primary" onClick={() => setEditing("new")}>Add item</button>
     </PageHead>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry wishlist</button></div>}
