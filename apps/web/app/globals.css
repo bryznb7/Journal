@@ -1241,3 +1241,25 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .landing-hero-row { display: grid; justify-items: start; gap: 1.25rem; }
 .landing-actions { align-items: center; }
 .public-footer-inner { align-items: center; }
+/* Round 3 of the finish review. */
+/* Wishlist status reads as plain muted words in a fixed column, so the progress and date columns line up. */
+.wishlist-list .wishlist-card { grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem) 6.5rem; }
+.wishlist-state .pill.status { padding: 0; color: var(--text-muted); background: none; border: 0; font-size: 13px; font-weight: 600; }
+.wishlist-state .pill.status svg { display: none; }
+/* Home: the left page runs the full spread height with ruled lines to its foot, and its footer stays in view. */
+.spread-today { align-self: stretch; }
+.day-editor.is-home .paper-foot { position: sticky; bottom: 0; z-index: 1; padding-bottom: 12px; background: var(--surface); }
+.home-save { position: absolute; top: 46px; right: 44px; color: var(--text-muted); font-size: 14px; font-weight: 600; }
+/* The phone week strip sits on the desk, not in a card. */
+.strip-phone { padding: 0; background: none; box-shadow: none; }
+/* Landing previews: no frame around the screens; each screen draws its own page. */
+.landing-mock { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.landing-mock-body { padding: 0; background-image: none; }
+@media (max-width: 760px) { .home-save { top: 26px; right: 20px; } .wishlist-list .wishlist-card { grid-template-columns: minmax(0, 1fr) auto; } }
+/* The wishlist status word sits level with the title line. */
+.wishlist-list .wishlist-state { align-self: start; margin-top: 10px; }
+/* The previews still clip their content, so nothing spills past a narrow screen. */
+.landing-mock { overflow: hidden; }
+/* The Plan preview matches the real wishlist: status in plain muted words. */
+.landing-wish .pill.status { padding: 0; color: var(--text-muted); background: none; border: 0; font-size: 12px; font-weight: 600; }
+.landing-wish .pill.status svg { display: none; }

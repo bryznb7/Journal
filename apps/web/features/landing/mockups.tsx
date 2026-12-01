@@ -76,7 +76,7 @@ export function JournalMockup() {
           <ol className="day-strip">{s.days.map(([name, number, written]) => <li key={name}><span className={`day-mark${written ? " written" : ""}${name === "Tue" ? " today" : ""}`}><span className="day-name">{name}</span><span className="day-number">{number}</span><span className="day-dot" /></span></li>)}</ol>
           <div className="home-part" data-section="memories"><p className="landing-part-title"><span className="tab" />{s.memoryTitle}</p><p className="home-quote">{s.memory}</p><span className="note">{s.memoryWhen}</span></div>
           <div className="home-part" data-section="wishlist"><p className="landing-part-title"><span className="tab" />{s.goalsTitle}</p>
-            {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => <div key={title} className="home-goal"><span className="goal-box" /><span className="home-ellipsis">{title}</span><span className="goal-meta">{`${pct}%`}</span><StatusPill status={status} /></div>)}
+            {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => <div key={title} className="home-goal"><span className="goal-box" /><span className="home-ellipsis">{title}</span><span className="goal-meta">{`${pct}% · ${status.label}`}</span></div>)}
           </div>
         </div>
       </div>

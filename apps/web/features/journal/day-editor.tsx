@@ -178,6 +178,8 @@ export function DayEditor({ date, variant = "page", onSaved }: { date: string; v
   }, [home, ready]);
 
   const wordCount = ready ? countWords(content) : 0;
+  // Home shows the page's state beside the date, as a planner page would; the footer's status line still announces changes.
+  const homeSave = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? "Saved" : saveStatus === "Save failed" ? "Not saved" : ready && !content.trim() ? "Not started" : "";
   const canRestore = saveStatus === "" || saveStatus === "Saved securely";
   // Restore and "Load the other text" go through the normal autosaver; the snapshot keeps the replaced text as a version.
   const restoreText = async (text: string) => {
@@ -190,6 +192,7 @@ export function DayEditor({ date, variant = "page", onSaved }: { date: string; v
   const closeHistory = () => { setHistoryOpen(false); historyButton.current?.focus(); };
 
   return <article className={`paper day-editor${home ? " is-home" : ""}`} aria-label={home ? "Today’s page" : undefined}>
+    {home && homeSave && <span className="home-save" aria-hidden="true">{homeSave}</span>}
     {isToday && showOnboarding && !restorePending && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
       <h2 id="journal-onboarding-heading">Welcome to Dearo</h2>
       <p>Your journal is private to your account. It saves as you type.</p>
