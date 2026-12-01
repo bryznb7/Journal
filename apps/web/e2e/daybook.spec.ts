@@ -749,7 +749,7 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   await expect(h1(`${reviewYear(today)} in review`)).toBeFocused();
   for (const [link, title] of [["Settings", "Settings"], ["Account settings", "Account"]]) {
     await page.getByRole("button", { name: /^Account menu for / }).click();
-    await page.getByRole("link", { name: link, exact: true }).click();
+    await page.getByRole("group", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
 });

@@ -20,8 +20,11 @@ Tokens are the only way a module reads a colour, size or font, so the light and 
 Screens can be changed in parallel without touching each other's styles, and a removed component takes its styles with it.
 A rule that two screens need moves into `globals.css` as a primitive rather than being copied.
 `apps/web/test/styles.test.ts` checks the tokens and their contrast in `globals.css`; module files are checked by the build and by the screens' tests.
+Unit tests run under `tsx`, which cannot load CSS, so `apps/web/test/css-modules.mjs` (loaded with `--import`) answers each `*.module.css` with an object that maps every class to its own name; a test asserts a module class by that name.
+The Open Planner token names stay as aliases of the Day Leaf tokens in `:root` until every screen has moved, so unmigrated rules keep working; the last cleanup removes them.
 
 ## Code
 
 - `apps/web/app/globals.css`: tokens, resets, focus ring, shared primitives
 - `apps/web/components/*.module.css` and `apps/web/features/*/*.module.css`: per-component styles
+- `apps/web/test/css-modules.mjs`: the test loader for module files

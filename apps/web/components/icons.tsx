@@ -24,11 +24,16 @@ export const icons = {
   panel: svg(<><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M9.5 4.5v15" /></>),
   alert: svg(<><path d="M12 4 2.8 19.5h18.4z" /><path d="M12 10v4.5M12 17.2v.1" /></>),
   close: svg(<path d="m6 6 12 12M18 6 6 18" />),
+  year: svg(<><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M7.5 9h2M11 9h2M14.5 9h2M7.5 12.5h2M11 12.5h2M14.5 12.5h2M7.5 16h2M11 16h2" /></>),
   settings: svg(<><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" /></>)
 } satisfies Record<string, ReactNode>;
 
 export const sectionIcon = (section: Section): ReactNode => icons[section];
 
-export const logo = (
-  <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" className="brand-logo"><path d="M24 11C18.5 6.5 11 7 7 10.5v26c5-3.5 12-3.5 17 1 5-4.5 12-4.5 17-1v-26C37 7 29.5 6.5 24 11Zm0 0v26.5" /></svg>
+export const leafMark = (
+  <svg viewBox="0 0 20 24" aria-hidden="true" focusable="false" className="leaf-mark">
+    <rect className="leaf-mark-sheet" x="1.25" y="1.25" width="17.5" height="21.5" rx="3" />
+    <path className="leaf-mark-top" d="M.5 4.25A3.75 3.75 0 0 1 4.25.5h11.5a3.75 3.75 0 0 1 3.75 3.75V8H.5Z" />
+    <rect className="leaf-mark-day" x="6" y="11.5" width="8" height="7" rx="1" />
+  </svg>
 );

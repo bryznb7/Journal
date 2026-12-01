@@ -21,8 +21,8 @@ export const metadata: Metadata = { title: "Dearo", appleWebApp: { capable: true
 export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e9eef2" },
-    { media: "(prefers-color-scheme: dark)", color: "#12181d" }
+    { media: "(prefers-color-scheme: light)", color: "#f3f4f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#121417" }
   ]
 };
 export const dynamic = "force-dynamic";
