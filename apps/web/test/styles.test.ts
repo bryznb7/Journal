@@ -9,8 +9,8 @@ test("font aliases are defined where Next font variables exist", () => {
   const root = /^:root\s*\{([\s\S]*?)^\}/m.exec(css)?.[1] ?? "";
   const body = /^body\s*\{([^}]*)\}/m.exec(css)?.[1] ?? "";
   assert.doesNotMatch(root, /--(?:reading|ui):/);
-  assert.match(body, /--reading:\s*var\(--font-newsreader\)/);
-  assert.match(body, /--ui:\s*var\(--font-jakarta\)/);
+  assert.match(body, /--reading:\s*var\(--font-literata\)/);
+  assert.match(body, /--ui:\s*var\(--font-figtree\)/);
 });
 
 test("text inputs keep their size, border and inherited font", () => {
@@ -28,7 +28,7 @@ function block(css: string, selector: string): string {
 }
 
 const TOKENS: Record<string, [string, string]> = {
-  "--page": ["#f7f5f0", "#161616"],
+  "--page": ["#e9eef2", "#12181d"],
   "--surface": ["#ffffff", "#1f1f1f"],
   "--frame": ["#efece4", "#0f0f0f"],
   "--surface-subtle": ["#eae8e3", "#232323"],

@@ -35,7 +35,7 @@ test("savePublicTheme sets the theme and stores only the appearance mode", (t) =
   });
   savePublicTheme("dark");
   assert.equal(doc.documentElement.dataset.theme, "dark");
-  assert.deepEqual(doc.metas.map((meta) => meta.content), ["#161616"]);
+  assert.deepEqual(doc.metas.map((meta) => meta.content), ["#12181d"]);
   assert.deepEqual(store, { "daybook:theme": '{"appearanceMode":"dark"}' });
 });
 

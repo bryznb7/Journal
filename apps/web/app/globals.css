@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --page: #f7f5f0;
+  --page: #e9eef2;
   --surface: #ffffff;
   --frame: #efece4;
   --surface-subtle: #eae8e3;
@@ -30,7 +30,7 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #161616;
+  --page: #12181d;
   --surface: #1f1f1f;
   --frame: #0f0f0f;
   --surface-subtle: #232323;
@@ -58,7 +58,7 @@
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
     color-scheme: dark;
-    --page: #161616;
+    --page: #12181d;
     --surface: #1f1f1f;
     --frame: #0f0f0f;
     --surface-subtle: #232323;
@@ -85,7 +85,7 @@
 }
 
 * { box-sizing: border-box; }
-body { min-width: 0; margin: 0; color: var(--text); background: var(--page); font-family: var(--ui); line-height: 1.5; --reading: var(--font-newsreader), Georgia, serif; --ui: var(--font-jakarta), "Segoe UI", sans-serif; }
+body { min-width: 0; margin: 0; color: var(--text); background: var(--page); font-family: var(--ui); line-height: 1.5; --reading: var(--font-literata), Georgia, serif; --ui: var(--font-figtree), "Segoe UI", system-ui, sans-serif; }
 button { min-height: 44px; max-width: 100%; cursor: pointer; font: inherit; }
 input { max-width: 100%; min-height: 44px; padding: .68rem .8rem; color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-sm); font: inherit; }
 button, a { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }

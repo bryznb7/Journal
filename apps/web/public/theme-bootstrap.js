@@ -9,7 +9,7 @@
         const meta = document.createElement("meta");
         meta.id = "daybook-theme-color";
         meta.name = "theme-color";
-        meta.content = mode === "dark" ? "#161616" : "#f7f5f0";
+        meta.content = mode === "dark" ? "#12181d" : "#e9eef2";
         // Stops React adopting this tag as one of its own; see applyThemeColor.
         meta.setAttribute("property", "daybook-theme-color");
         document.head.prepend(meta);
