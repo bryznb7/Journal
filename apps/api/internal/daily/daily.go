@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
+	"unicode"
 )
 
 var (
@@ -52,10 +54,21 @@ func Content(object map[string]json.RawMessage) (string, error) {
 		return "", ErrInvalidEntry
 	}
 	var content string
-	if json.Unmarshal(raw, &content) != nil {
+	if json.Unmarshal(raw, &content) != nil || strings.ContainsRune(content, 0) {
 		return "", ErrInvalidEntry
 	}
 	return content, nil
+}
+
+func TrimBlank(value string) string {
+	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
+}
+
+const timestampLayout = "2006-01-02T15:04:05.000Z"
+
+func Timestamp(value string) (time.Time, bool) {
+	parsed, err := time.Parse(timestampLayout, value)
+	return parsed, err == nil && parsed.UTC().Format(timestampLayout) == value
 }
 
 func SaveOptions(object map[string]json.RawMessage) (*string, bool, error) {

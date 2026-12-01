@@ -44,7 +44,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	origin, err := webURL(getenv, "DAYBOOK_ORIGIN", true)
+	origin, err := webURL(getenv, "DAYBOOK_ORIGIN")
 	if err != nil {
 		return Config{}, err
 	}
@@ -187,7 +187,7 @@ func required(getenv func(string) string, name string) (string, error) {
 	return value, nil
 }
 
-func webURL(getenv func(string) string, name string, localHTTP bool) (string, error) {
+func webURL(getenv func(string) string, name string) (string, error) {
 	value, err := required(getenv, name)
 	if err != nil {
 		return "", err
@@ -207,7 +207,7 @@ func webURL(getenv func(string) string, name string, localHTTP bool) (string, er
 	host := strings.ToLower(parsed.Host)
 	hostname := strings.ToLower(parsed.Hostname())
 	loopback := hostname == "localhost" || hostname == "127.0.0.1" || hostname == "::1"
-	if parsed.Scheme != "https" && !(localHTTP && parsed.Scheme == "http" && loopback) {
+	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && loopback) {
 		return "", fmt.Errorf("%s must use HTTPS, except for local loopback development", name)
 	}
 	if (parsed.Scheme == "https" && parsed.Port() == "443") || (parsed.Scheme == "http" && parsed.Port() == "80") {

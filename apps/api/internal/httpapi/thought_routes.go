@@ -29,19 +29,12 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 			writeError(response, apiError{Status: http.StatusConflict, Code: "duplicate_type", Message: err.Error()})
 		case errors.Is(err, thoughts.ErrThoughtTypeMissing), errors.Is(err, thoughts.ErrThoughtMissing):
 			notFound(response)
-		case errors.Is(err, thoughts.ErrInvalidThoughtType), errors.Is(err, thoughts.ErrInvalidThought), errors.Is(err, thoughts.ErrInvalidTitle), errors.Is(err, thoughts.ErrInvalidRange):
+		case errors.Is(err, thoughts.ErrInvalidThoughtType), errors.Is(err, thoughts.ErrInvalidThought), errors.Is(err, thoughts.ErrInvalidTitle),
+			errors.Is(err, thoughts.ErrInvalidRange), errors.Is(err, thoughts.ErrInvalidSearch):
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()})
 		default:
 			writeStorageError(response, request, options.Logger, err)
 		}
-	}
-	pathID := func(response http.ResponseWriter, request *http.Request) (int64, bool) {
-		id, err := thoughts.PositiveID(request.PathValue("id"))
-		if err != nil {
-			notFound(response)
-			return 0, false
-		}
-		return id, true
 	}
 
 	mux.HandleFunc("GET /api/thought-types", func(response http.ResponseWriter, request *http.Request) {
@@ -147,7 +140,12 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 			}
 			typeID = &parsed
 		}
-		values, err := options.Store.SearchThoughts(request.Context(), id, request.URL.Query().Get("q"), typeID)
+		query, err := thoughts.SearchQuery(request.URL.Query().Get("q"))
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		values, err := options.Store.SearchThoughts(request.Context(), id, query, typeID)
 		if err != nil {
 			handleError(response, request, err)
 			return

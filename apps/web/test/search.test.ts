@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { highlightRange, searchPaletteGroups, searchRequestPath, searchResultHref, thoughtLabel } from "../lib/search";
+import { highlightRange, searchPaletteGroups, searchRequestPath, searchResultHref, searchSection, thoughtLabel } from "../lib/search";
 import type { SearchResult, Thought } from "../lib/types";
 
 test("thoughtLabel prefers a nonempty title, then first content line, then fallback", () => {
@@ -96,4 +96,11 @@ test("searchRequestPath sends a leading hashtag as tag and the rest as q", () =>
   assert.equal(searchRequestPath("#work", f), "/api/search?tag=work");
   assert.equal(searchRequestPath("#work standup", f), "/api/search?tag=work&q=standup");
   assert.equal(searchRequestPath("#wor", f), "/api/search?tag=wor");
+});
+
+test("a hashtag search ignores a chosen Wishlist section, which has no tags", () => {
+  assert.equal(searchSection("#travel", "wishlist"), null);
+  assert.equal(searchSection("#travel", "thoughts"), "thoughts");
+  assert.equal(searchSection("travel", "wishlist"), "wishlist");
+  assert.equal(searchRequestPath("#travel", { section: "wishlist", from: "2026-10-05", timeZone: "UTC" }), "/api/search?tag=travel&from=2026-10-05&timeZone=UTC");
 });

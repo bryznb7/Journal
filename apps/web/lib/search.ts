@@ -58,13 +58,18 @@ export function highlightRange(text: string, query: string): [start: number, end
 
 export type SearchFilters = { section: "journal" | "thoughts" | "wishlist" | null; from: string | null; timeZone: string };
 
+export function searchSection(query: string, section: SearchFilters["section"]): SearchFilters["section"] {
+  return section === "wishlist" && tagQuery(query) ? null : section;
+}
+
 export function searchRequestPath(query: string, filters: SearchFilters): string {
   const tagged = tagQuery(query);
+  const section = searchSection(query, filters.section);
   const params = new URLSearchParams();
   if (tagged) params.set("tag", tagged.tag);
   if (!tagged || tagged.rest) params.set("q", tagged ? tagged.rest : query);
-  if (filters.section) params.set("section", filters.section);
-  if (filters.from && filters.section !== "wishlist") {
+  if (section) params.set("section", section);
+  if (filters.from && section !== "wishlist") {
     params.set("from", filters.from);
     params.set("timeZone", filters.timeZone);
   }

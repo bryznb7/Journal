@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 
 	"daybook/api/internal/wishlist"
@@ -32,21 +31,6 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		default:
 			writeStorageError(response, request, options.Logger, err)
 		}
-	}
-	pathID := func(response http.ResponseWriter, request *http.Request) (int64, bool) {
-		value := request.PathValue("id")
-		for _, digit := range value {
-			if digit < '0' || digit > '9' {
-				notFound(response)
-				return 0, false
-			}
-		}
-		id, err := strconv.ParseInt(value, 10, 64)
-		if err != nil || id < 1 || id > 9007199254740991 {
-			notFound(response)
-			return 0, false
-		}
-		return id, true
 	}
 	parseInput := func(response http.ResponseWriter, request *http.Request) (wishlist.Input, bool) {
 		object, requestError := readJSONObject(request, maxBodyBytes)

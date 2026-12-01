@@ -65,7 +65,9 @@ func (s *Service) loadTwoFactor(ctx context.Context, userID int64) (twoFactorSta
 	return state, err
 }
 
-func (s *Service) manageAllowed(w http.ResponseWriter, r *http.Request, userID int64, password *string) bool {
+const currentPasswordWrong = "Current password is incorrect."
+
+func (s *Service) manageAllowed(w http.ResponseWriter, r *http.Request, userID int64, password *string, wrongPassword string) bool {
 	if s.limited("manage:"+strconv.FormatInt(userID, 10), manageMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return false
@@ -79,7 +81,7 @@ func (s *Service) manageAllowed(w http.ResponseWriter, r *http.Request, userID i
 		return false
 	}
 	if !ok {
-		writeAuthError(w, 401, "invalid_credentials", "Current password is incorrect.")
+		writeAuthError(w, 401, "invalid_credentials", wrongPassword)
 		return false
 	}
 	return true
@@ -102,7 +104,7 @@ func (s *Service) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if !s.manageAllowed(w, r, id, &input.Password) {
+	if !s.manageAllowed(w, r, id, &input.Password, currentPasswordWrong) {
 		return
 	}
 	secret, err := newTOTPSecret()
@@ -145,12 +147,9 @@ func (s *Service) twoFactorEnable(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &input) {
 		return
 	}
-	_, id, digest, err := s.session(r)
-	if err != nil {
-		writeAuthError(w, 401, "UNAUTHENTICATED", "Sign in required.")
-		return
-	}
-	if !s.manageAllowed(w, r, id, nil) {
+	id, _ := UserID(r.Context())
+	digest := currentSession(r.Context()).digest
+	if !s.manageAllowed(w, r, id, nil, "") {
 		return
 	}
 	state, err := s.loadTwoFactor(r.Context(), id)
@@ -209,7 +208,7 @@ func (s *Service) twoFactorDisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if !s.manageAllowed(w, r, id, &input.Password) {
+	if !s.manageAllowed(w, r, id, &input.Password, currentPasswordWrong) {
 		return
 	}
 	state, err := s.loadTwoFactor(r.Context(), id)
@@ -256,7 +255,7 @@ func (s *Service) twoFactorRecoveryCodes(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	id, _ := UserID(r.Context())
-	if !s.manageAllowed(w, r, id, &input.Password) {
+	if !s.manageAllowed(w, r, id, &input.Password, currentPasswordWrong) {
 		return
 	}
 	tx, err := s.db.Begin(r.Context())

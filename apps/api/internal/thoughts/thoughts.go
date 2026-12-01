@@ -9,8 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
+
+	"daybook/api/internal/daily"
 )
 
 const maxSafeInteger = int64(9007199254740991)
@@ -23,6 +24,7 @@ var (
 	ErrThoughtMissing     = errors.New("Thought not found.")
 	ErrDuplicateType      = errors.New("A thought type with this name already exists.")
 	ErrInvalidRange       = errors.New("Invalid date range.")
+	ErrInvalidSearch      = errors.New("Invalid search.")
 )
 
 type ThoughtType struct {
@@ -51,8 +53,8 @@ func ParseTypeName(object map[string]json.RawMessage) (string, error) {
 	if json.Unmarshal(object["name"], &name) != nil {
 		return "", ErrInvalidThoughtType
 	}
-	name = strings.TrimFunc(name, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
-	if name == "" || utf8.RuneCountInString(name) > 50 {
+	name = daily.TrimBlank(name)
+	if name == "" || utf8.RuneCountInString(name) > 50 || strings.ContainsRune(name, 0) {
 		return "", ErrInvalidThoughtType
 	}
 	return name, nil
@@ -61,12 +63,12 @@ func ParseTypeName(object map[string]json.RawMessage) (string, error) {
 func ParseThought(object map[string]json.RawMessage) (Input, error) {
 	var input Input
 	rawContent, ok := object["content"]
-	if !ok || isNull(rawContent) || json.Unmarshal(rawContent, &input.Content) != nil {
+	if !ok || isNull(rawContent) || json.Unmarshal(rawContent, &input.Content) != nil || strings.ContainsRune(input.Content, 0) {
 		return Input{}, ErrInvalidThought
 	}
 	if raw, ok := object["title"]; ok && !isNull(raw) {
 		var title string
-		if json.Unmarshal(raw, &title) != nil || utf8.RuneCountInString(title) > 200 {
+		if json.Unmarshal(raw, &title) != nil || utf8.RuneCountInString(title) > 200 || strings.ContainsRune(title, 0) {
 			return Input{}, ErrInvalidTitle
 		}
 		if title != "" {
@@ -102,6 +104,13 @@ func NumericID(value string) (int64, error) {
 		return 0, ErrInvalidThoughtType
 	}
 	return int64(number), nil
+}
+
+func SearchQuery(value string) (string, error) {
+	if strings.ContainsRune(value, 0) {
+		return "", ErrInvalidSearch
+	}
+	return value, nil
 }
 
 func LikePattern(query string) string {

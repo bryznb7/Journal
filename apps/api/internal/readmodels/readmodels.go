@@ -197,8 +197,8 @@ func MonthBounds(month string) (time.Time, time.Time, error) {
 }
 
 func SearchPattern(query string) (string, error) {
-	query = strings.TrimFunc(query, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
-	if query == "" || utf8.RuneCountInString(query) > 200 {
+	query = daily.TrimBlank(query)
+	if query == "" || utf8.RuneCountInString(query) > 200 || strings.ContainsRune(query, 0) {
 		return "", ErrInvalidSearch
 	}
 	return thoughts.LikePattern(query), nil
@@ -337,8 +337,10 @@ func DecodeCursor(value, timeZone string) (Cursor, error) {
 			return Cursor{}, ErrInvalidCursor
 		}
 	}
-	if stored.ThoughtBefore != nil && (!canonicalTimestamp(stored.ThoughtBefore.CreatedAt) || stored.ThoughtBefore.ID < 1 || stored.ThoughtBefore.ID > 9007199254740991) {
-		return Cursor{}, ErrInvalidCursor
+	if stored.ThoughtBefore != nil {
+		if _, ok := daily.Timestamp(stored.ThoughtBefore.CreatedAt); !ok || stored.ThoughtBefore.ID < 1 || stored.ThoughtBefore.ID > 9007199254740991 {
+			return Cursor{}, ErrInvalidCursor
+		}
 	}
 	return Cursor{JournalBefore: stored.JournalBefore, ThoughtBefore: stored.ThoughtBefore}, nil
 }
@@ -427,11 +429,6 @@ func base64URL(value string) bool {
 		}
 	}
 	return value != ""
-}
-
-func canonicalTimestamp(value string) bool {
-	parsed, err := time.Parse("2006-01-02T15:04:05.000Z", value)
-	return err == nil && parsed.UTC().Format("2006-01-02T15:04:05.000Z") == value
 }
 
 type DayActivity struct {

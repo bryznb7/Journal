@@ -126,7 +126,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
 3. **O3: code and config.**
    - Clone the repo with a read-only deploy key into `~/daybook`, then run `git checkout <sha>`.
    - Run `cp deploy/.env.example deploy/.env && chmod 600 deploy/.env`.
-   - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
+   - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`; `compose.prod.yaml` refuses to start without it. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
    - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
    - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
    - Set the eight `DAYBOOK_LEGAL_*` values (see `deploy/.env.example`): `DAYBOOK_LEGAL_STATUS`, `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`). A value that does not apply gets explicit text, such as `none; backups stay with <host name>`, never a blank. Each value is at most 120 characters and has no `<` or `>`.
@@ -149,7 +149,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
    - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7; keep it at 7 or less, because `/privacy` says local dumps are kept up to 7 days and a larger value makes that text wrong) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
    - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
-   - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`. The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
+   - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`. The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
 8. **Pre-migration gates:** AC-11, AC-13 to AC-15, AC-17 to AC-20, AC-22 and AC-23. AC-20 includes the "Restore production" rehearsal.
 9. **O7: data migration** (below), then AC-16, AC-21 and AC-24.
 
@@ -259,7 +259,7 @@ Use for an unsafe rollback, a damaged database or a lost VPS.
 The crontab line is in launch step O6:
 
 ```sh
-30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
+30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
 ```
 
 `--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping. The script never starts a stopped database: `dc exec` fails, and so does the run.
@@ -284,7 +284,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 - **Monthly:** run these five steps, then ping the "monthly-patch" check:
   1. Run the restore drill.
   2. Update dependencies: `go get -u ./... && go mod tidy` in `apps/api` through the Docker Go image, and `npm update` in `apps/web` and the repository root.
-  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x`, `caddy`, `migrate`, `mailpit`, `sqlc` and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
+  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x`, `caddy`, `migrate`, `mailpit`, `sqlc` (in `scripts/ci.sh`, `docs/codebase/testing.md` and the `.claude/workflows/` prompts, which Dependabot does not see) and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
   4. Run `govulncheck@v1.9.0 ./...` through Docker in `apps/api` and `npm audit --omit=dev` in `apps/web`, and fix what they report.
   5. Run `bash scripts/ci.sh`, then Deploy. Deploy step 5's `dc build --pull` also picks up base-image fixes; after a postgres bump, Deploy step 6 applies.
 

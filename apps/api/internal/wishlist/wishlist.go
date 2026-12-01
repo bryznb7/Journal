@@ -6,8 +6,6 @@ import (
 	"errors"
 	"math"
 	"strings"
-	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"daybook/api/internal/daily"
@@ -58,20 +56,23 @@ func ParseInput(object map[string]json.RawMessage) (Input, error) {
 	if !ok {
 		return Input{}, ErrInvalidItem
 	}
-	title = trim(title)
-	if title == "" || utf8.RuneCountInString(title) > 200 {
+	title = daily.TrimBlank(title)
+	if title == "" || utf8.RuneCountInString(title) > 200 || strings.ContainsRune(title, 0) {
 		return Input{}, ErrInvalidTitle
 	}
 	notes, err := optionalString(object, "notes", "", ErrInvalidItem)
 	if err != nil {
 		return Input{}, err
 	}
+	if strings.ContainsRune(notes, 0) {
+		return Input{}, ErrInvalidItem
+	}
 	category, err := optionalString(object, "category", "Uncategorized", ErrInvalidCategory)
 	if err != nil {
 		return Input{}, err
 	}
-	category = trim(category)
-	if category == "" || utf8.RuneCountInString(category) > 50 {
+	category = daily.TrimBlank(category)
+	if category == "" || utf8.RuneCountInString(category) > 50 || strings.ContainsRune(category, 0) {
 		return Input{}, ErrInvalidCategory
 	}
 	progress, err := progressValue(object["progress"])
@@ -170,13 +171,8 @@ func timestampValue(raw json.RawMessage, invalid error) (*string, error) {
 	if !ok {
 		return nil, invalid
 	}
-	parsed, err := time.Parse("2006-01-02T15:04:05.000Z", value)
-	if err != nil || parsed.UTC().Format("2006-01-02T15:04:05.000Z") != value {
+	if _, ok := daily.Timestamp(value); !ok {
 		return nil, invalid
 	}
 	return &value, nil
-}
-
-func trim(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
 }

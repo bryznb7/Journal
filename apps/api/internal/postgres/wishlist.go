@@ -55,26 +55,14 @@ func (s *Store) UpdateWishlistItem(ctx context.Context, userID, id int64, input 
 	if _, err := daily.Date(today); err != nil {
 		return wishlist.WishlistItem{}, wishlist.ErrInvalidDate
 	}
-	startsOn, err := dateValue(input.StartsOn)
-	if err != nil {
-		return wishlist.WishlistItem{}, err
-	}
-	endsOn, err := dateValue(input.EndsOn)
-	if err != nil {
-		return wishlist.WishlistItem{}, err
-	}
-	completedAt, err := timestampValue(input.CompletedAt)
-	if err != nil {
-		return wishlist.WishlistItem{}, err
-	}
-	droppedAt, err := timestampValue(input.DroppedAt)
+	fields, err := wishlistCreateParams(userID, input, now)
 	if err != nil {
 		return wishlist.WishlistItem{}, err
 	}
 	err = s.withCap(ctx, userID, func(queries *gen.Queries) error {
 		_, err := queries.UpdateWishlistItem(ctx, gen.UpdateWishlistItemParams{
-			UserID: userID, ID: id, Title: input.Title, Notes: input.Notes, Category: input.Category, Progress: input.Progress,
-			StartsOn: startsOn, EndsOn: endsOn, CompletedAt: completedAt, DroppedAt: droppedAt,
+			UserID: userID, ID: id, Title: fields.Title, Notes: fields.Notes, Category: fields.Category, Progress: fields.Progress,
+			StartsOn: fields.StartsOn, EndsOn: fields.EndsOn, CompletedAt: fields.CompletedAt, DroppedAt: fields.DroppedAt,
 			UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
 		})
 		return err
@@ -159,8 +147,8 @@ func timestampValue(value *string) (pgtype.Timestamptz, error) {
 	if value == nil {
 		return pgtype.Timestamptz{}, nil
 	}
-	parsed, err := time.Parse("2006-01-02T15:04:05.000Z", *value)
-	if err != nil || parsed.UTC().Format("2006-01-02T15:04:05.000Z") != *value {
+	parsed, ok := daily.Timestamp(*value)
+	if !ok {
 		return pgtype.Timestamptz{}, wishlist.ErrInvalidItem
 	}
 	return pgtype.Timestamptz{Time: parsed, Valid: true}, nil

@@ -161,7 +161,7 @@ func TestLocalAccountFlow(t *testing.T) {
 	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
 		t.Fatal("unsafe session cookie")
 	}
-	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 200 {
+	if w = request(http.MethodGet, "/api/auth/me", nil, cookie, ""); w.Code != 200 {
 		t.Fatalf("account: %d", w.Code)
 	}
 	if w = request(http.MethodPut, "/api/account/name", map[string]string{"name": "New Name"}, cookie, "https://attacker.test"); w.Code != 403 {
@@ -170,6 +170,7 @@ func TestLocalAccountFlow(t *testing.T) {
 	if w = post("/api/auth/forgot-password", map[string]string{"email": email}, nil); w.Code != 202 {
 		t.Fatalf("forgot: %d", w.Code)
 	}
+	service.background.Wait()
 	token = regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
 	if len(token) != 2 {
 		t.Fatal("reset token not mailed")
@@ -179,7 +180,7 @@ func TestLocalAccountFlow(t *testing.T) {
 		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
 	}
 	assertPushRevoked("password reset")
-	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+	if w = request(http.MethodGet, "/api/auth/me", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("old session survived reset: %d", w.Code)
 	}
 	if w = post("/api/auth/sign-in", map[string]string{"email": email, "password": "first password 123"}, nil); w.Code != 401 {
@@ -197,7 +198,7 @@ func TestLocalAccountFlow(t *testing.T) {
 		t.Fatalf("password change: %d %s", w.Code, w.Body.String())
 	}
 	assertPushRevoked("password change")
-	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+	if w = request(http.MethodGet, "/api/auth/me", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("session survived password change: %d", w.Code)
 	}
 	if w = post("/api/auth/sign-in", map[string]string{"email": email, "password": "third password 789"}, nil); w.Code != 200 {
@@ -216,7 +217,7 @@ func TestLocalAccountFlow(t *testing.T) {
 		t.Fatalf("email verify: %d %s", w.Code, w.Body.String())
 	}
 	assertPushRevoked("email change")
-	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+	if w = request(http.MethodGet, "/api/auth/me", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("old session survived email change: %d", w.Code)
 	}
 	if w = post("/api/auth/sign-in", map[string]string{"email": newEmail, "password": "third password 789"}, nil); w.Code != 200 {
@@ -226,7 +227,7 @@ func TestLocalAccountFlow(t *testing.T) {
 	if w = request(http.MethodDelete, "/api/account", map[string]string{"password": "third password 789"}, cookie, "http://127.0.0.1:4318"); w.Code != 204 {
 		t.Fatalf("account deletion: %d %s", w.Code, w.Body.String())
 	}
-	if w = request(http.MethodGet, "/api/account", nil, cookie, ""); w.Code != 401 {
+	if w = request(http.MethodGet, "/api/auth/me", nil, cookie, ""); w.Code != 401 {
 		t.Fatalf("session survived account deletion: %d", w.Code)
 	}
 }
@@ -348,6 +349,7 @@ func TestBotCheckPassSendsMail(t *testing.T) {
 		r.Header.Set("Origin", "http://127.0.0.1:4318")
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
+		service.background.Wait()
 		if w.Code != 202 || len(check.tokens) != before+1 || !strings.Contains(mail.body, tc.link) {
 			t.Fatalf("%s: %d %s, tokens %q, mail %q", tc.path, w.Code, w.Body.String(), check.tokens, mail.body)
 		}
@@ -417,6 +419,7 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 		if w := request(http.MethodPost, "/api/auth/forgot-password", map[string]string{"email": email}, nil); w.Code != 202 {
 			t.Fatalf("forgot: %d", w.Code)
 		}
+		service.background.Wait()
 		return mailed("reset")
 	}
 	expectRejected := func(step, path string, body map[string]string) {
@@ -802,7 +805,7 @@ func TestMailFailureIsClear(t *testing.T) {
 	cookie := w.Result().Cookies()[0]
 	mail.fail = true
 	assertUnavailable("change email", request(http.MethodPut, "/api/account/email", map[string]string{"email": newEmail, "currentPassword": "mail fail password"}, cookie))
-	w = request(http.MethodGet, "/api/account", nil, cookie)
+	w = request(http.MethodGet, "/api/auth/me", nil, cookie)
 	var account struct{ Email string }
 	_ = json.Unmarshal(w.Body.Bytes(), &account)
 	if w.Code != 200 || account.Email != email {
@@ -861,6 +864,7 @@ func TestMailErrorsAreRedacted(t *testing.T) {
 	if w := request(http.MethodPost, "/api/auth/resend-verification", map[string]string{"email": emailA}, nil); w.Code != 202 {
 		t.Fatalf("resend A: %d %s", w.Code, w.Body.String())
 	}
+	service.background.Wait()
 	oneError("send verification")
 	mail.fail = false
 	if w := request(http.MethodPost, "/api/auth/register", signUp(emailB), nil); w.Code != 202 {
@@ -880,6 +884,7 @@ func TestMailErrorsAreRedacted(t *testing.T) {
 	if w := request(http.MethodPost, "/api/auth/forgot-password", map[string]string{"email": emailB}, nil); w.Code != 202 {
 		t.Fatalf("forgot B: %d %s", w.Code, w.Body.String())
 	}
+	service.background.Wait()
 	oneError("send reset")
 	if w := request(http.MethodPut, "/api/account/email", map[string]string{"email": "new-" + emailB, "currentPassword": "redact password"}, cookie); w.Code != 503 {
 		t.Fatalf("change email B: %d %s", w.Code, w.Body.String())
@@ -1151,7 +1156,7 @@ func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := httptest.NewRecorder()
-	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked)
+	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked, nil)
 	if w.Code != 401 || len(w.Result().Cookies()) != 0 {
 		t.Fatalf("stale sign-in: %d %s", w.Code, w.Body.String())
 	}
@@ -1163,7 +1168,7 @@ func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	w = httptest.NewRecorder()
-	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", newHash)
+	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", newHash, nil)
 	if w.Code != 401 {
 		t.Fatalf("sign-in by the old email: %d %s", w.Code, w.Body.String())
 	}
@@ -1196,7 +1201,7 @@ func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
 	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		w := httptest.NewRecorder()
-		service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked)
+		service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked, nil)
 		done <- w
 	}()
 	for deadline := time.Now().Add(10 * time.Second); len(done) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
@@ -1221,8 +1226,83 @@ func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
 	}
 }
 
+func TestSessionNotStoredAfterConcurrentTwoFactorEnable(t *testing.T) {
+	pool, service, _, _ := accountMux(t)
+	ctx := context.Background()
+	email := fmt.Sprintf("auth-race-2fa-%d@example.test", time.Now().UnixNano())
+	id := verifiedAccount(t, pool, email, "old password 1234")
+	var checked string
+	if err := pool.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&checked); err != nil {
+		t.Fatal(err)
+	}
+	secret, err := newTOTPSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET totp_secret = $2, totp_enabled_at = now() WHERE id = $1`, id, secret); err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked, nil)
+	if w.Code != 401 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("sign-in that skipped the second factor: %d %s", w.Code, w.Body.String())
+	}
+	var sessions int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM sessions WHERE user_id = $1`, id).Scan(&sessions); err != nil || sessions != 0 {
+		t.Fatalf("sessions = %d, %v", sessions, err)
+	}
+}
+
+type blockingMail struct{ release chan struct{} }
+
+func (mail blockingMail) Send(_, _, _ string) error {
+	<-mail.release
+	return nil
+}
+
+func TestLinkMailDoesNotDelayTheAnswer(t *testing.T) {
+	pool, _, _, _ := accountMux(t)
+	ctx := context.Background()
+	mail := blockingMail{release: make(chan struct{})}
+	service := New(pool, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	stamp := time.Now().UnixNano()
+	verified := fmt.Sprintf("auth-async-reset-%d@example.test", stamp)
+	verifiedAccount(t, pool, verified, "async password 123")
+	unverified := fmt.Sprintf("auth-async-verify-%d@example.test", stamp)
+	if _, err := pool.Exec(ctx, `INSERT INTO users (created_at, email, display_name, password_hash) VALUES (now(),$1,'T','hash')`, unverified); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", unverified) })
+	t.Cleanup(func() {
+		close(mail.release)
+		service.background.Wait()
+	})
+	for path, email := range map[string]string{"/api/auth/forgot-password": verified, "/api/auth/resend-verification": unverified} {
+		body, _ := json.Marshal(map[string]string{"email": email})
+		r := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		done := make(chan int, 1)
+		go func() {
+			w := httptest.NewRecorder()
+			mux.ServeHTTP(w, r)
+			done <- w.Code
+		}()
+		select {
+		case code := <-done:
+			if code != 202 {
+				t.Fatalf("%s: %d", path, code)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s waited for the mail to be sent", path)
+		}
+	}
+}
+
 func TestCredentialChangeLiftsSignInLockout(t *testing.T) {
-	pool, _, mail, request := accountMux(t)
+	pool, service, mail, request := accountMux(t)
 	email := fmt.Sprintf("auth-lockout-%d@example.test", time.Now().UnixNano())
 	verifiedAccount(t, pool, email, "forgotten password 1")
 	const ip = "198.51.100.40"
@@ -1239,6 +1319,7 @@ func TestCredentialChangeLiftsSignInLockout(t *testing.T) {
 	if w := request(http.MethodPost, "/api/auth/forgot-password", ip, map[string]string{"email": email}, nil); w.Code != 202 {
 		t.Fatalf("forgot: %d", w.Code)
 	}
+	service.background.Wait()
 	token := regexp.MustCompile(`#token=([A-Za-z0-9_-]+)`).FindStringSubmatch(mail.body)
 	if len(token) != 2 {
 		t.Fatal("reset token not mailed")

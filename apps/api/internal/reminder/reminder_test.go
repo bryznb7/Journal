@@ -78,6 +78,7 @@ func TestParseRejects(t *testing.T) {
 		{"missing auth", func(_, _, k map[string]any) { delete(k, "auth") }, ErrInvalidReminder, "Invalid reminder."},
 		{"previousEndpoint 5", func(b, _, _ map[string]any) { b["previousEndpoint"] = 5 }, ErrInvalidReminder, "Invalid reminder."},
 		{"previousEndpoint 1025", func(b, _, _ map[string]any) { b["previousEndpoint"] = strings.Repeat("a", 1025) }, ErrInvalidReminder, "Invalid reminder."},
+		{"previousEndpoint NUL", func(b, _, _ map[string]any) { b["previousEndpoint"] = "a\x00b" }, ErrInvalidReminder, "Invalid reminder."},
 		{"time 8:00", func(b, _, _ map[string]any) { b["time"] = "8:00" }, ErrInvalidReminder, "Invalid reminder."},
 		{"time 24:00", func(b, _, _ map[string]any) { b["time"] = "24:00" }, ErrInvalidReminder, "Invalid reminder."},
 		{"time 20:00:00", func(b, _, _ map[string]any) { b["time"] = "20:00:00" }, ErrInvalidReminder, "Invalid reminder."},
@@ -106,7 +107,7 @@ func TestParseDevice(t *testing.T) {
 	if got, err := ParseDevice(good); err != nil || got != "https://example.test/stale" {
 		t.Fatalf("ParseDevice = %q, %v", got, err)
 	}
-	for _, raw := range []string{`{}`, `{"endpoint":""}`, `{"endpoint":5}`, `{"endpoint":"a","x":1}`, `{"endpoint":"` + strings.Repeat("a", 1025) + `"}`} {
+	for _, raw := range []string{`{}`, `{"endpoint":""}`, `{"endpoint":5}`, `{"endpoint":"a","x":1}`, `{"endpoint":"a\u0000b"}`, `{"endpoint":"` + strings.Repeat("a", 1025) + `"}`} {
 		var object map[string]json.RawMessage
 		_ = json.Unmarshal([]byte(raw), &object)
 		if _, err := ParseDevice(object); !errors.Is(err, ErrInvalidReminder) {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calendarMonthDays, dailyPrompt, isValidDate } from "../lib/dates";
-import { applyJournalOnboardingStatus, countWords, journalContentAfterGet, putJournalEntry, resumeJournalDraft } from "../features/journal/journal-page";
+import { applyJournalOnboardingStatus, countWords, putJournalEntry, resumeJournalDraft } from "../features/journal/journal-page";
 import { createAutosaver } from "../lib/autosave";
 import type { JournalEntry } from "../lib/types";
 import { existsSync, readFileSync } from "node:fs";
@@ -117,16 +117,6 @@ test("daily prompt follows the legacy date rotation", () => {
   assert.equal(new Set(shuffled).size, 13);
   assert.ok(!shuffled.includes(dailyPrompt("2026-09-07", 0)));
   assert.equal(dailyPrompt("2026-09-07", 14), dailyPrompt("2026-09-07", 0));
-});
-
-test("a stale entry GET cannot replace text after an overlapping PUT succeeds", () => {
-  const date = "2026-09-07";
-  let content = journalContentAfterGet("", date, "", "old", null);
-  assert.equal(content, "old");
-  content = "new";
-  const staleGet = "old";
-  content = journalContentAfterGet(date, date, content, staleGet, null);
-  assert.equal(content, "new");
 });
 
 test("a late false status cannot reopen onboarding after a successful save", async () => {

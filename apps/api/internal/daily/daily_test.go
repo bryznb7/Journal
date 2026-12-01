@@ -45,9 +45,28 @@ func TestContentRequiresAStringAndIgnoresExtraKeys(t *testing.T) {
 		{},
 		{"content": json.RawMessage(`null`)},
 		{"content": json.RawMessage(`7`)},
+		{"content": json.RawMessage(`"a\u0000b"`)},
 	} {
 		if _, err := Content(object); err == nil {
 			t.Fatalf("Content(%s) succeeded", object["content"])
+		}
+	}
+}
+
+func TestTrimBlankRemovesUnicodeSpaceAndByteOrderMark(t *testing.T) {
+	if got := TrimBlank("\ufeff\u3000 a b\u00a0\t\ufeff"); got != "a b" {
+		t.Fatalf("TrimBlank = %q", got)
+	}
+}
+
+func TestTimestampAcceptsOnlyCanonicalMillisecondUTC(t *testing.T) {
+	got, ok := Timestamp("2026-09-02T12:00:00.123Z")
+	if !ok || !got.Equal(time.Date(2026, 9, 2, 12, 0, 0, 123e6, time.UTC)) {
+		t.Fatalf("Timestamp = %v, %v", got, ok)
+	}
+	for _, value := range []string{"", "2026-09-02T12:00:00Z", "2026-09-02T12:00:00.1234Z", "2026-02-30T12:00:00.000Z", "2026-09-02T12:00:00.000+00:00"} {
+		if _, ok := Timestamp(value); ok {
+			t.Fatalf("Timestamp(%q) succeeded", value)
 		}
 	}
 }

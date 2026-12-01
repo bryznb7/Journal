@@ -39,6 +39,8 @@ A user is never released after any device accepted, and a crash between claim an
 
 Every web API request also carries `X-Daybook-Time-Zone` (the browser's IANA zone, `browserTimeZone` in `apps/web/lib/api.ts`); `Options.today` (`internal/httpapi/today.go`) uses it for "today" in wishlist state, the streak, the dashboard month summary, search dates, the birth-date check, restore and the export file name, and falls back to `Options.Today` (the date in Asia/Taipei) when it is missing or not `UTC` or an Area/City name.
 A thought create or update whose type another device deleted after the type check gets the same 400 as an unknown type.
+PostgreSQL text cannot store NUL, so journal content, thought type names, thought title and content, wishlist title, notes and category, the reminder's push endpoint, and the `q` of `GET /api/search` and `GET /api/thoughts` reject a NUL character before any store call, with the 400 an invalid value of that field already gets (`invalid_entry` for journal content, `invalid_input` otherwise; the thoughts `q` answers "Invalid search.").
+`writeJSON` (`internal/httpapi/response.go`) encodes without HTML escaping, so `<`, `>` and `&` stay one byte each.
 Request and response shapes are defined by route handlers and web types; keep them synchronized.
 `TestResponseShapes` in `apps/api/internal/httpapi/shapes_test.go` writes one JSON fixture per response type to `testdata/shapes/`: the type a store method returns and the handler writes unchanged, or the handler's own `reminderResponse`.
 `apps/web/test/api-shapes.test.ts` type-checks each fixture against the type in `lib/types.ts` that mirrors it, so a removed, renamed or retyped field fails `npm test`; a field the API adds does not.
@@ -82,7 +84,7 @@ Reminder settings and subscriptions are excluded from the per-account export and
 
 ## Storage cap
 
-Each account is capped at 40 MiB (`maxUserStorageMiB` and `MaxUserStorageBytes` in `postgres/storage.go`; `UserStorageBytes` in `db/queries/storage.sql` sums the byte length of `daily_entries.content`, `journal_versions.content`, thought title and content, wishlist title and notes, and thought type names, plus 256 bytes per row).
+Each account is capped at 40 MiB (`maxUserStorageMiB` and `MaxUserStorageBytes` in `postgres/storage.go`; `UserStorageBytes` in `db/queries/storage.sql` sums the byte length of `daily_entries.content`, `journal_versions.content`, thought title and content, wishlist title, notes and category, and thought type names, plus 256 bytes per row).
 The seven covered writes (journal save, thought type create and rename, thought create and update, wishlist create and update) run in a transaction under the user's row lock and return 413 `storage_full`, with a message built from the constant, when they leave the account over the cap and larger than it was; a write that does not grow the account always succeeds, and deletes and restore are not checked.
 In a journal save the 10-minute interval copy is skipped when `before + len(content) + 256` passes the cap, `other` and growing `snapshot` copies are refused, and copies for clear, halving and a `snapshot` whose text is not longer than the old are exempt (so undo works at the cap) only up to twice the cap, with the overshoot bounded by 20 versions per day.
 The transaction sets `lock_timeout` to 3 s, and a lock wait that times out returns 503 `busy` with the transaction rolled back, so autosave retries it, a new thought's first POST included.
