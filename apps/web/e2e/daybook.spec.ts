@@ -701,7 +701,8 @@ test("year in review", async ({ page }) => {
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const year = new Date().getFullYear();
-  const pageHead = new Set(["thoughts", "wishlist", "memories", "settings", "week", "year"]);
+  // Section pages carry their index tab in the heading; Settings and Account have none.
+  const pageHead = new Set(["thoughts", "wishlist", "memories", "week", "year"]);
   const routes = [
     ["dashboard", "/dashboard", "Home"],
     ["journal", "/journal/2026-09-02", "Wednesday, September 2"],
@@ -718,7 +719,7 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
     await page.goto(url);
     await expect(page.getByRole("heading", { name: title, level: 1, exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} horizontal overflow`).toBe(true);
-    if (pageHead.has(name)) await expect(page.locator(".page-bar .badge svg")).toBeVisible();
+    if (pageHead.has(name)) await expect(page.locator(".page-bar h1 .tab")).toBeVisible();
     expect(await page.evaluate(() => [...document.querySelectorAll("[class]")].filter((e) => [...e.classList].some((c) => c.startsWith("s-"))).length), `${name} s-* classes`).toBe(0);
     if (name === "settings") expect((await page.locator('label[for="birth-date"]').boundingBox())?.width, `${name} birth-date label width`).toBeGreaterThan(100);
     const path = testInfo.outputPath(`${name}.png`);
@@ -738,7 +739,8 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
     await nav.getByRole("link", { name: title, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
-  await nav.getByRole("link", { name: "Journal", exact: true }).click();
+  // The Journal link's name grows to "Journal, today not written yet" while today is empty, so find it by address.
+  await nav.locator('a[href="/journal"]').click();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/journal/${today}$`));
   await nav.getByRole("link", { name: "Thoughts", exact: true }).click();

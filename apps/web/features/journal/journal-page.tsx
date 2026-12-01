@@ -94,7 +94,7 @@ export function JournalPage({ date }: { date: string }) {
   return <div className="journal-column" data-section="journal">
     <div className="page-bar journal-bar">
       <div className="page-title">
-        <PageHeading key={date}><span className="tab" aria-hidden="true" />{day.toLocaleDateString(undefined, { weekday: "long" })} <span className="h1-date">{dayDate}</span></PageHeading>
+        <PageHeading key={date}><span className="tab" aria-hidden="true" />{day.toLocaleDateString(undefined, { weekday: "long" })}, <span className="h1-date">{dayDate}</span></PageHeading>
         {when && <p className="day-when">{when}</p>}
       </div>
       <div className="page-actions day-nav">
