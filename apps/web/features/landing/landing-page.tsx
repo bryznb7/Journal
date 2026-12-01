@@ -12,13 +12,13 @@ const STOPS = [
 
 export function LandingPage() {
   return (
-    <PublicShell>
+    <PublicShell accountLinks={false}>
       <h1 className="public-h1">Write a better tomorrow.</h1>
       <div className="landing-hero-row">
         <p className="public-lede">A private daily journal that remembers your past years, keeps your thoughts in order and tracks what you want next.</p>
         <div className="landing-actions">
           <Link className="button-link primary" href="/sign-up">Create account</Link>
-          <Link className="button-link" href="/sign-in">Sign in</Link>
+          <Link className="public-text-link" href="/sign-in">Sign in</Link>
           <InstallButton className="button-link" />
         </div>
       </div>

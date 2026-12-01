@@ -47,7 +47,8 @@ test("AC-19: sign-out confirms before deleting drafts and account deletion clear
 });
 
 test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", () => {
-  for (const file of ["features/thoughts/thought-editor-page.tsx", "features/thoughts/thought-list-page.tsx"]) {
+  // Thoughts are deleted only from their own page now; the list has no Delete.
+  for (const file of ["features/thoughts/thought-editor-page.tsx"]) {
     const source = read(file);
     const deleted = source.indexOf('method: "DELETE"');
     assert.ok(deleted >= 0 && source.indexOf("removeDraft(", deleted) > deleted, file);

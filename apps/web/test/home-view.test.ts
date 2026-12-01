@@ -39,15 +39,18 @@ test("full account: today's page holds the editor, the facing page tells the wee
   assert.equal(count(html, /class="[^"]*\bprimary\b/g), 0);
   assert.ok(html.includes(weeklySummary(dashboardStats(activity, today))));
   assert.ok(html.includes("Write today to make it 3."));
-  assert.equal(count(html, /aria-label="[^"]*(?:\d+ words?|, not written)"/g), 7);
+  // The strip renders twice (phones above today's page, wider screens on the facing page); CSS shows one.
+  assert.equal(count(html, /aria-label="[^"]*(?:\d+ words?|, not written)"/g), 14);
   assert.equal(count(html, /href="\/week"/g), 1);
   assert.ok(html.includes('href="/year/2026"'));
   assert.match(html, /href="\/memories"[^>]*>All memories/);
-  assert.equal(count(html, /class="pill status/g), 4);
+  assert.equal(count(html, /class="goal-meta"/g), 4);
+  assert.equal(count(html, /class="pill status/g), 0);
   assert.ok(html.includes("Open wishlist"));
   assert.equal(count(html, /href="\/thoughts\/\d+"/g), 4);
   assert.match(html, /href="\/thoughts"[^>]*>See all/);
-  assert.ok(html.includes('class="life"'));
+  // The heatmap and Life in weeks live on the year page now.
+  assert.ok(!html.includes('class="life"') && !html.includes("heat-grid"));
   for (const section of ["journal", "memories", "wishlist", "thoughts"]) assert.ok(html.includes(`data-section="${section}"`), section);
   // The KPI band and the words-per-day chart left Home; their facts are sentences now.
   for (const gone of ["Days written", "Words, last 14 days", "Typical entry", "Words per day"]) assert.ok(!html.includes(gone), gone);
@@ -77,9 +80,6 @@ test("optional loads", () => {
   const goalsNull = render({ goals: null });
   assert.ok(goalsNull.includes(">Goals</h3>") && goalsNull.includes("Open wishlist"));
   assert.ok(!goalsNull.includes("Add a goal"));
-  const noBirth = render({ dashboard: dashboard({ birthDate: null }) });
-  assert.match(noBirth, /href="\/settings"[^>]*>Settings<\/a> to see your life in weeks\./);
-  assert.ok(!noBirth.includes('class="life"'));
 });
 
 test("long titles", () => {

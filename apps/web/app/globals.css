@@ -856,7 +856,7 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .spread-page { min-width: 0; padding: 36px 44px 28px; }
 .spread-today { position: relative; display: flex; flex-direction: column; }
 /* The gutter: a soft shade where the two pages meet. */
-.spread-today::after { content: ""; position: absolute; top: 0; right: -20px; bottom: 0; z-index: 1; width: 40px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 6%, transparent) 50%, transparent); pointer-events: none; }
+.spread-today::after { content: ""; position: absolute; top: 0; right: -20px; bottom: 0; z-index: 1; width: 40px; background: linear-gradient(90deg, transparent, var(--shadow) 50%, transparent); pointer-events: none; }
 .spread-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .spread-head h2 { margin: 0; font: 600 38px/1.1 var(--reading); letter-spacing: -.01em; }
 .spread-date { color: var(--text-muted); font-size: 18px; }
@@ -891,7 +891,7 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .home-row { min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
 .home-row:hover .home-ellipsis { text-decoration: underline; text-underline-offset: .2em; }
 .home-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-goal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; }
+.home-goal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
 .goal-box { width: 18px; height: 18px; border: 2px solid var(--control-border); border-radius: 5px; }
 .goal-meta { color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-memory { min-height: 44px; display: grid; gap: 4px; color: var(--text); text-decoration: none; }
@@ -1195,3 +1195,49 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 /* The update banner: a quiet page with a red heading line, not a thick coloured side edge. */
 .update-banner { color: var(--text); background: var(--surface); border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--hairline)); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow); }
 .update-banner p { color: var(--bad); font-weight: 600; }
+
+/* Finish review fixes. */
+/* Home: the today page keeps its own height, so its footer (word count, save state, Open full page) sits in the first screen. */
+.spread-today { align-self: start; }
+.day-editor textarea { resize: none; }
+.day-when { color: var(--text-muted); }
+/* Small labels read as normal text, not uppercase eyebrows. */
+.label { color: var(--text-muted); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+/* The previews show the app, not a fake browser window. */
+.landing-mock-bar { display: none; }
+@media (max-width: 760px) {
+  .home-goal { grid-template-columns: auto minmax(0, 1fr); }
+  .home-goal .goal-meta { grid-column: 2; padding-bottom: 8px; }
+  /* Phone wishlist titles wrap in full instead of being cut off. */
+  .wishlist-text h3 { display: block; -webkit-line-clamp: unset; overflow: visible; }
+}
+/* The gutter shade belongs to the whole spread, so it runs full height even when the today page is shorter. */
+.spread { position: relative; }
+.spread-today::after { display: none; }
+.spread::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(1.08 / 2.08 * 100% - 20px); width: 40px; background: linear-gradient(90deg, transparent, var(--shadow) 50%, transparent); pointer-events: none; }
+@media (max-width: 1000px) { .spread::after { display: none; } }
+/* Home: the week strip sits above today's page on phones and on the facing page elsewhere; one copy shows at each width. */
+.strip-phone { display: none; }
+@media (max-width: 760px) {
+  .strip-phone { display: block; padding: 6px 8px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 10px 24px -18px var(--shadow-lg); }
+  .strip-wide { display: none; }
+}
+/* Home ends with the year as one line; the year page holds the heatmap and Life in weeks. */
+.year-line { padding: 4px 6px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
+.year-line h2 { margin: 0; font: 700 17px/1.3 var(--ui); }
+.year-line .note { margin: 0; }
+.year-pages { max-width: 820px; margin-top: 18px; }
+.year-pages h2 { margin: 0; font: 700 17px/1.3 var(--ui); }
+/* Wishlist rows open their item: one quiet full-row button under the title; the checkbox stays on top. */
+.wishlist-list .wishlist-card { position: relative; }
+.wishlist-open { position: absolute; inset: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 0; cursor: pointer; }
+.wishlist-open:hover { background: none; }
+.wishlist-open:focus-visible { outline-offset: -2px; }
+.wishlist-card .check-control { position: relative; z-index: 1; }
+.wishlist-card:has(.wishlist-open:hover) .wishlist-text h3 { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }
+/* Public pages: Sign in is a text link beside the one primary; the landing hero holds its actions under the subhead. */
+.public-text-link { min-height: 44px; padding: 0 .5rem; display: inline-flex; align-items: center; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .25em; }
+.public-text-link:hover { text-decoration-color: currentColor; }
+.landing-hero-row { display: grid; justify-items: start; gap: 1.25rem; }
+.landing-actions { align-items: center; }
+.public-footer-inner { align-items: center; }

@@ -141,7 +141,6 @@ export function WishlistPage() {
           const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(" to ");
           const achieved = item.completedAt ? `Achieved on ${new Date(item.completedAt).toLocaleDateString()}` : "";
           const completeKey = `${item.id}:complete`;
-          const dropKey = `${item.id}:drop`;
           return <article key={item.id} id={`wishlist-item-${item.id}`} tabIndex={-1} aria-labelledby={`wishlist-heading-${item.id}`} className={`card wishlist-card wishlist-${item.state}`}>
             <div className="wishlist-card-heading"><label className="check-control"><input key={item.completedAt ?? "incomplete"} type="checkbox" aria-label={`Mark ${item.title} ${item.completedAt ? "incomplete" : "complete"}`} defaultChecked={Boolean(item.completedAt)} disabled={pending.has(completeKey)} onChange={async (event) => {
               const checkbox = event.currentTarget;
@@ -158,11 +157,8 @@ export function WishlistPage() {
             <span className="progress"><span className="bar"><i style={{ width: `${item.progress}%` }} /></span>{item.progress}%</span>
             <p className="wishlist-meta">{dateRange}{achieved && <small>{achieved}</small>}</p>
             <p className="wishlist-state"><StatusPill status={goalStatus(item, today)} /></p>
-            <div className="wishlist-actions">
-              <button type="button" onClick={() => setEditing(item)}>Edit</button>
-              <button type="button" disabled={pending.has(dropKey)} onClick={() => { void update(item, dropKey, { droppedAt: item.droppedAt ? null : new Date().toISOString(), completedAt: null }).catch(() => {}); }}>{item.droppedAt ? "Restore" : "Drop"}</button>
-              <button type="button" className="danger" onClick={() => setDeleting(item)}>Delete</button>
-            </div>
+            {/* The whole row opens the item; dropping (Status) and Delete item live in its dialog, so rows carry no buttons. */}
+            <button type="button" className="wishlist-open" onClick={() => setEditing(item)}><span className="visually-hidden">Edit {item.title}</span></button>
           </article>;
         })}
         {!items.some((item) => wishlistMatchesFilter(item, filter)) && <p>{wishlistEmptyText(items.length)}</p>}

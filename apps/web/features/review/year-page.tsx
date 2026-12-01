@@ -5,13 +5,24 @@ import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
+import { LifeWeeks, YearHeatmap } from "../../components/charts";
+import { lifeWeeks } from "../../lib/dates";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
-import type { WishlistItem, YearReview } from "../../lib/types";
+import type { Dashboard, WishlistItem, YearReview } from "../../lib/types";
 
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 
 export function YearPage({ year }: { year: number }) {
-  const { api } = useDaybook();
+  const { api, today } = useDaybook();
+  // The last twelve months and Life in weeks moved here from Home; like Home's optional parts, a failed load just leaves them out.
+  const [recent, setRecent] = useState<Dashboard | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal: controller.signal })
+      .then((value) => { if (!controller.signal.aborted) setRecent(value); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [api, today]);
   const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[] } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -54,6 +65,21 @@ export function YearPage({ year }: { year: number }) {
           <p>{(() => { const done = goalsCompletedIn(data.goals, year); return done ? <>You completed <strong>{done} {done === 1 ? "goal" : "goals"}</strong>.</> : "No goals completed yet."; })()}</p>
         </section>
       )}
+      {recent && (() => { const lived = recent.birthDate ? lifeWeeks(recent.birthDate, today) : null; return (
+        <section className="sheet review-sheet year-pages" aria-labelledby="year-pages">
+          <h2 id="year-pages">Your last twelve months</h2>
+          <YearHeatmap activity={recent.activity} today={today} />
+          <section className="life-part" aria-labelledby="year-life">
+            <h3 id="year-life">Life in weeks</h3>
+            {lived !== null ? (
+              <>
+                <p className="note">{`${lived.toLocaleString()} of 5,200 weeks. Each square is one week; the bright one is this week, still being written.`}</p>
+                <LifeWeeks weeks={lived} />
+              </>
+            ) : <p className="note">Add your birth date in <Link href="/settings">Settings</Link> to see your life in weeks.</p>}
+          </section>
+        </section>
+      ); })()}
     </>
   );
 }

@@ -56,6 +56,9 @@ export async function applyJournalOnboardingStatus(
   if (isCurrent()) setVisible(!hasEntries && canShow());
 }
 
+// Home focuses today's page once per page load (see the effect in DayEditor).
+let homeFocusUsed = false;
+
 // One day's writing: load, draft restore, conflicts, autosave, the other-device note and version history.
 // The journal page shows it as a full page; Home shows today's as the left page of the spread.
 export function DayEditor({ date, variant = "page", onSaved }: { date: string; variant?: "page" | "home"; onSaved?: () => void }) {
@@ -166,9 +169,11 @@ export function DayEditor({ date, variant = "page", onSaved }: { date: string; v
   const ready = loadedDate === date && !!saver && conflict === null;
 
   // On Home the cursor waits on today's page once it has loaded; touch screens skip this so no keyboard pops up.
+  // Only the first Home of a page load does it: on later client navigation, focus stays on the new page's heading.
   useEffect(() => {
-    if (!home || !ready || focused.current) return;
+    if (!home || !ready || focused.current || homeFocusUsed) return;
     focused.current = true;
+    homeFocusUsed = true;
     if (matchMedia("(pointer: fine)").matches && !document.querySelector("dialog[open]")) editor.current?.focus({ preventScroll: true });
   }, [home, ready]);
 

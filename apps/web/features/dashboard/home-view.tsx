@@ -1,10 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LifeWeeks, YearHeatmap } from "../../components/charts";
 import { icons, type Section } from "../../components/icons";
-import { StatusPill } from "../../components/status-pill";
 import { dashboardStats, reviewYear, streakNote, weeklySummary } from "../../lib/dashboard-stats";
-import { lifeWeeks } from "../../lib/dates";
 import { memoryHref, onThisDayLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { Dashboard, MemoryItem, WishlistItem } from "../../lib/types";
@@ -45,8 +42,8 @@ function Goals({ m }: { m: Model }) {
         <li key={goal.id} className="home-goal">
           <span className="goal-box" aria-hidden="true" />
           <Link className="home-row" href="/wishlist"><span className="home-ellipsis">{goal.title}</span></Link>
-          <span className="goal-meta">{`${goal.progress}% · due ${dayLabel(goal.endsOn, { month: "short", day: "numeric" })}`}</span>
-          <StatusPill status={goalStatus(goal, m.today)} />
+          {/* One quiet line per goal: no pill, no second number (the owner asked for fewer boxes and numbers). */}
+          <span className="goal-meta">{`${goal.progress}% · ${goalStatus(goal, m.today).label}`}</span>
         </li>
       ))}
     </ul>
@@ -90,13 +87,14 @@ function Part({ id, title, section, link, children }: { id: string; title: strin
 }
 
 // Home is an open planner: today's page on the left (the editor slot) and the week told in words on the right,
-// then "Your year" below. The editor is passed in so this view stays a plain render.
+// then a one-line "Your year" link below. The editor is passed in so this view stays a plain render.
 export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
   const d = m.dashboard;
   const x = dashboardStats(d.activity, m.today);
-  const lived = d.birthDate ? lifeWeeks(d.birthDate, m.today) : null;
   return (
     <div className="planner">
+      {/* Phones see the week strip first, above today's page; wider screens show it on the facing page. CSS shows one of the two. */}
+      <div className="strip-phone"><WeekDays today={m.today} week={x.week} /></div>
       <div className="spread">
         <section className="spread-page spread-today" data-section="journal" aria-labelledby="home-today">
           <header className="spread-head">
@@ -111,29 +109,18 @@ export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
             <p className="week-sentence">{weeklySummary(x)}</p>
             <p className="week-streak"><span className="streak-mark" aria-hidden="true">{icons.flame}</span>{d.streak.count > 1 && !m.startedToday ? `${d.streak.count} days in a row. ` : ""}{streakNote(d.streak.count, m.startedToday)}</p>
           </header>
-          <WeekDays today={m.today} week={x.week} />
+          <div className="strip-wide"><WeekDays today={m.today} week={x.week} /></div>
           <Link className="home-link week-link" href="/week">Review your week {icons.right}</Link>
           {m.memories && <Part id="home-memory" title="On this day" section="memories" link={{ href: "/memories", label: "All memories" }}><Memory m={m} /></Part>}
           <Part id="home-goals" title="Goals" section="wishlist" link={{ href: "/wishlist", label: "Open wishlist" }}><Goals m={m} /></Part>
           <Part id="home-thoughts" title="Latest thoughts" section="thoughts" link={{ href: "/thoughts", label: "See all" }}><Thoughts m={m} /></Part>
         </section>
       </div>
-      <section className="sheet year-sheet" aria-labelledby="home-year">
-        <div className="home-part-head">
-          <h2 id="home-year">Your year</h2>
-          <Link className="home-link" href={`/year/${reviewYear(m.today)}`}>Year in review {icons.right}</Link>
-        </div>
-        <p className="note">{x.entriesThisYear === 1 ? "1 page so far this year." : `${x.entriesThisYear.toLocaleString()} pages so far this year.`} Every one is a page you can reread.</p>
-        <YearHeatmap activity={d.activity} today={m.today} />
-        <section className="life-part" aria-labelledby="home-life">
-          <h3 id="home-life">Life in weeks</h3>
-          {lived !== null ? (
-            <>
-              <p className="note">{`${lived.toLocaleString()} of 5,200 weeks. Each square is one week; the bright one is this week, still being written.`}</p>
-              <LifeWeeks weeks={lived} />
-            </>
-          ) : <p className="note">Add your birth date in <Link href="/settings">Settings</Link> to see your life in weeks.</p>}
-        </section>
+      {/* The year is one line here; its heatmap and Life in weeks live on the year page. */}
+      <section className="year-line" aria-labelledby="home-year">
+        <h2 id="home-year">Your year</h2>
+        <p className="note">{x.entriesThisYear === 1 ? "1 page so far this year." : `${x.entriesThisYear.toLocaleString()} pages so far this year.`}</p>
+        <Link className="home-link" href={`/year/${reviewYear(m.today)}`}>Year in review {icons.right}</Link>
       </section>
     </div>
   );

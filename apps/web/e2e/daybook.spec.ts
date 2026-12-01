@@ -487,16 +487,22 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   releaseRefresh();
   await refreshed;
   await expect(active).toBeFocused();
-  await active.getByRole("button", { name: "Drop" }).click();
+  // Rows carry no Drop button any more: the row opens its item, and Status in the dialog drops or restores it.
+  const editDialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  await active.getByRole("button", { name: /^Edit / }).click();
+  await editDialog.getByLabel("Status").selectOption("dropped");
+  await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(active.locator(".wishlist-state")).toHaveText("Dropped");
-  await active.getByRole("button", { name: "Restore" }).click();
+  await active.getByRole("button", { name: /^Edit / }).click();
+  await editDialog.getByLabel("Status").selectOption("active");
+  await editDialog.getByRole("button", { name: "Save changes" }).click();
   await expect(active.locator(".wishlist-state")).toHaveText("On track");
 });
 
 test("wishlist dialog stays open and cannot cancel or delete during a held save", async ({ page }) => {
   await page.goto("/wishlist");
   const item = page.getByRole("article", { name: "Synthetic wish search marker" });
-  await item.getByRole("button", { name: "Edit" }).click();
+  await item.getByRole("button", { name: /^Edit / }).click();
   const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Saved after waiting");
   let releaseSave!: () => void;
@@ -534,7 +540,7 @@ test("wishlist edit waits for an earlier quick action and keeps its returned sta
   });
   await item.getByRole("checkbox", { name: "Mark Synthetic wish search marker complete" }).check();
   await pendingQuickAction;
-  await item.getByRole("button", { name: "Edit" }).click();
+  await item.getByRole("button", { name: /^Edit / }).click();
   const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Edited after completion");
   await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -765,11 +771,14 @@ test("Home is a spread: today's page with the editor, then the week, then the ye
   await expect(page.locator(".home-greeting")).toBeVisible();
   await expect(page.getByRole("article", { name: "Today’s page" }).getByRole("textbox", { name: JOURNAL_PROMPT })).toBeVisible();
   await expect(page.getByRole("list", { name: "Last 7 days" }).getByRole("link")).toHaveCount(7);
-  for (const name of ["On this day", "Goals", "Latest thoughts", "Your year", "Life in weeks"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  for (const name of ["On this day", "Goals", "Latest thoughts", "Your year"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  // The heatmap and Life in weeks moved to the year page.
+  await expect(page.getByRole("region", { name: "Life in weeks" })).toHaveCount(0);
   for (const gone of ["At a glance", "Writing streak", "Words per day"]) await expect(page.getByRole("region", { name: gone })).toHaveCount(0);
-  const pills = page.getByRole("region", { name: "Goals", exact: true }).locator(".pill.status");
-  expect(await pills.count()).toBeGreaterThan(0);
-  for (const text of await pills.allTextContents()) expect(text.trim()).not.toBe("");
+  // Each goal says its progress and status in one quiet line, with no pill.
+  const metas = page.getByRole("region", { name: "Goals", exact: true }).locator(".goal-meta");
+  expect(await metas.count()).toBeGreaterThan(0);
+  for (const text of await metas.allTextContents()) expect(text).toMatch(/^\d+% · \S/);
 });
 
 test("Home empty, error, loading and optional states", async ({ page }) => {
@@ -782,7 +791,10 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByText("A fresh start is one line away.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a goal" })).toHaveAttribute("href", "/wishlist");
+  // Without a birth date, the year page's Life in weeks points to Settings (the dashboard route above answers with birthDate null).
+  await page.goto(`/year/${new Date().getFullYear()}`);
   await expect(page.getByRole("region", { name: "Life in weeks" }).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+  await page.goto("/dashboard");
 
   answer = { status: 500, json: { error: { code: "x", message: "Synthetic failure" } } };
   await page.reload();
@@ -870,7 +882,8 @@ test("narrow widths", async ({ page }) => {
     await page.goto("/dashboard");
     const prompt = await page.getByRole("region", { name: "Today’s prompt" }).boundingBox();
     const week = await page.getByRole("list", { name: "Last 7 days" }).boundingBox();
-    expect(prompt!.y, `today’s question above the week at ${width}px`).toBeLessThan(week!.y);
+    // Phones show the week strip first, then today's page with its question (owner's choice).
+    expect(week!.y, `the week above today’s question at ${width}px`).toBeLessThan(prompt!.y);
   }
 });
 
