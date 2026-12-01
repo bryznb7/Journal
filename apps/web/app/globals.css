@@ -249,10 +249,8 @@ button:disabled:hover { box-shadow: none; }
 .bar i, .dx-meter i { display: block; height: 100%; background: var(--text); border-radius: 99px; }
 .dx-meter { display: block; }
 
-/* Stacked cards on a page keep one rhythm. */
 :is(#main-content, .journal-column) > :is(.card, .paper, .two, .strip, .dashboard-error) + :is(.card, .two, section) { margin-top: 20px; }
 
-/* Number rows (week and year reviews) read like Home's KPI band; .strip-3 holds five or six numbers in three columns. */
 .strip { padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .strip.strip-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .strip > div { min-width: 0; padding: 20px 24px; border-left: 1px solid var(--hairline); }
@@ -320,7 +318,6 @@ button:disabled:hover { box-shadow: none; }
 .dx-card-title .dx-note { font-size: 13px; }
 .dx-card-title .dx-h3:has(.dx-icon) + .dx-note { padding-left: 34px; }
 .dx-card-head .dx-link { flex: none; white-space: nowrap; }
-/* Words per day fills the height its row gives it (the goals card beside it sets that height). */
 .dx-grid > .dx-card:has(> .bars-figure) { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
 .dx-grid > .dx-card > .bars-figure { display: flex; flex-direction: column; }
 .dx-grid > .dx-card > .bars-figure .bars { height: auto; min-height: 150px; flex: 1 1 150px; }
@@ -450,7 +447,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--control-bor
 
 .journal-column { max-width: 760px; margin: 0 auto; }
 .page-title { min-width: 0; flex: 1; }
-/* The journal date stays on one line; its buttons wrap below it instead. */
 .journal-column .page-title { min-width: min(100%, 24rem); }
 .page-title h1, .account-profile-text h1 { margin: 0 0 2px; font: 500 32px/1.15 var(--reading); letter-spacing: -.015em; }
 .page-bar { margin: 0 0 24px; padding-top: 16px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
@@ -570,7 +566,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--control-bor
 .tags-in { margin: .5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .6rem; color: var(--text-muted); font-size: .84rem; }
 .tag { position: relative; z-index: 1; width: fit-content; max-width: 100%; min-height: 44px; min-width: 44px; padding: 0 .1rem; display: inline-flex; align-items: center; overflow: hidden; color: var(--text-muted); background: none; border: 0; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .tag:hover .chip { text-decoration: underline; }
-/* Delete stays reachable but quiet: one red button per card turned the list into a wall of warnings. */
 .thought-delete { position: relative; z-index: 1; margin-top: auto; align-self: flex-end; padding: .4rem .7rem; color: var(--text-muted); background: transparent; border-color: transparent; font-size: .84rem; font-weight: 600; }
 .thought-delete:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, var(--surface)); border-color: transparent; }
 .thought-empty { grid-column: 1 / -1; padding: 2rem; text-align: center; border: 1px dashed var(--control-border); border-radius: 16px; }
@@ -616,7 +611,6 @@ dialog::backdrop { background: var(--backdrop); }
 .dialog-form { display: grid; gap: .35rem; }
 .dialog-form label:not(:first-of-type) { margin-top: .5rem; }
 .wishlist-range { margin: .25rem 0 0; color: var(--text-muted); font-size: .88rem; }
-/* Native selects get the same box as inputs, with a drawn chevron. */
 select { min-height: 44px; padding: .68rem 2.4rem .68rem .8rem; appearance: none; color: var(--text); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23807b72' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .8rem center / 16px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); font: inherit; cursor: pointer; }
 .dialog-actions { margin-top: .75rem; display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
 .dialog-error { color: var(--bad); font-weight: 700; }
@@ -737,7 +731,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
   .public-theme-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 }
 
-/* Hero: text and the notebook preview side by side on wide screens, stacked below 1000px. */
 .landing-hero { display: grid; gap: 2rem; }
 .landing-hero > * { min-width: 0; }
 .landing-hero-row { margin-block: 2rem 0; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.5rem 3rem; }
@@ -824,7 +817,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 }
 @media (max-width: 480px) {
   .landing-mock .heat-months { display: none; }
-  /* Wishlist preview rows: title on its own line, progress and status below it, so nothing is cut to "Fi…". */
   .landing-wish-row { padding-block: .65rem; flex-wrap: wrap; gap: .4rem .8rem; }
   .landing-wish-row .ellipsis { flex: 1 1 calc(100% - 2.2rem); white-space: normal; }
   .landing-wish-row .progress { margin-left: 2rem; }

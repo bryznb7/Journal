@@ -36,7 +36,6 @@ export function yearsAgoLabel(occurredOn: string, today: string): string {
   if (occurredOn === today) return "Today";
   const years = Number(today.slice(0, 4)) - Number(occurredOn.slice(0, 4)) - (today.slice(5) < occurredOn.slice(5) ? 1 : 0);
   if (years >= 1) return years === 1 ? "One year ago" : `${years} years ago`;
-  // The day heading beside this label already gives the full date, so the first year reads as a distance.
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${occurredOn}T00:00:00Z`)) / 86_400_000);
   if (days === 1) return "Yesterday";
   if (days < 7) return `${days} days ago`;

@@ -9,7 +9,6 @@ import type { WishlistItem } from "../../lib/types";
 import type { WishlistPayload } from "../../lib/wishlist";
 
 
-// A YYYY-MM-DD value read as a local calendar day, shown the way the wishlist cards show dates.
 function rangeDate(date: string): string {
   const value = new Date(`${date}T00:00:00`);
   return Number.isNaN(value.getTime()) ? date : value.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
