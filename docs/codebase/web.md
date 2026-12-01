@@ -111,7 +111,7 @@ The interface uses Figtree (`--ui`) and what people write and read uses Literata
 Light and dark tones are defined together.
 Users can choose light, dark, or system appearance.
 The API and backups retain the historical `accentColor` setting for compatibility, but the browser ignores the legacy `accentColor` field: it offers no accent customization and never uses that value for styling.
-The landing page is the Moleskine landing (a cover CTA card and a layout D preview), the auth pages use a raised card with one primary submit, and the legal pages use hairlines.
+The landing page shows the Open Planner screens as static previews (`features/landing/mockups.tsx`: the Home spread in the hero, then thoughts, wishlist and memories as ruled rows and the "Your year" page), each section heading carrying its section tab, and closes on an ink call-to-action page; the auth pages use a raised page with one primary submit, and the legal pages use hairlines.
 
 ## Installable app and service worker
 
