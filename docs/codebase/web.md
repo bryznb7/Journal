@@ -110,6 +110,7 @@ Auth pages never redirect on the cookie.
 `--accent-mark` (coral) is the focus ring, caret and small marks; `--heat-0` to `--heat-4` is the coral heat ramp, and `--ok`, `--warn` and `--bad` are for status only.
 Each section has an index tab colour (`--tab-journal`, `--tab-thoughts`, `--tab-memories`, `--tab-wishlist`; Home uses ink), set through a `data-section` attribute and shown as a small `.tab` mark beside the section name, never as a fill.
 The interface uses Figtree (`--ui`) and what people write and read uses Literata (`--reading`), both self-hosted as subset woff2 files in `public/fonts`; `styles.test.ts` checks the token values and their WCAG contrast.
+`apps/web/DESIGN.md` (with `apps/web/.impeccable/design.json`) records this design system as shipped; the root `DESIGN.md` describes the company dashboard, not the web app.
 Light and dark tones are defined together.
 Users can choose light, dark, or system appearance.
 The API and backups retain the historical `accentColor` setting for compatibility, but the browser ignores the legacy `accentColor` field: it offers no accent customization and never uses that value for styling.

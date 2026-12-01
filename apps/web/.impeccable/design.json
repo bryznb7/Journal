@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T00:00:00Z",
+  "title": "Design System: Dearo",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Planner Ink", "canonical": "#1e2a32", "tonalRamp": ["#0f161b", "#1e2a32", "#33414b", "#4a5964", "#56636d", "#7b8893", "#b7c2cb", "#e7edf1"] },
+      "coral-mark": { "role": "primary", "displayName": "Coral Mark", "canonical": "#c8492b", "tonalRamp": ["#4d2f28", "#7d3f30", "#b8553c", "#c8492b", "#d9573a", "#ee7a5c", "#f6a48d", "#fbd3c7"] },
+      "tab-journal": { "role": "secondary", "displayName": "Journal Coral", "canonical": "#ee6a4d", "tonalRamp": ["#4d2f28", "#7d3f30", "#b8553c", "#d9573a", "#ee6a4d", "#f28a6e", "#f6a48d", "#fbd3c7"] },
+      "tab-thoughts": { "role": "secondary", "displayName": "Thoughts Sky", "canonical": "#3ba3d9", "tonalRamp": ["#123247", "#1b4d6c", "#256f9b", "#3ba3d9", "#5bb4e3", "#86c8eb", "#b6ddf3", "#e2f1fa"] },
+      "tab-memories": { "role": "secondary", "displayName": "Memories Mustard", "canonical": "#e9b949", "tonalRamp": ["#4a3a12", "#6f571c", "#a58126", "#e9b949", "#e8c060", "#f0d38c", "#f6e4b8", "#fbf3e0"] },
+      "tab-wishlist": { "role": "secondary", "displayName": "Wishlist Green", "canonical": "#34a37f", "tonalRamp": ["#0f3427", "#18513d", "#22755a", "#34a37f", "#4cb892", "#7fcdb0", "#b4e3d1", "#e1f4ed"] },
+      "desk": { "role": "neutral", "displayName": "Desk", "canonical": "#e9eef2", "tonalRamp": ["#12181d", "#19222a", "#1b242b", "#2a353e", "#dce4eb", "#e1e8ee", "#e9eef2", "#f2f5f8"] },
+      "page": { "role": "neutral", "displayName": "Page", "canonical": "#ffffff" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e1e8ee" },
+      "rule": { "role": "neutral", "displayName": "Writing Rule", "canonical": "#e9eff4" },
+      "control-border": { "role": "neutral", "displayName": "Control Border", "canonical": "#7b8893" },
+      "ink-muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#56636d" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Public hero headline only." },
+      "headline": { "displayName": "Weekday", "purpose": "The weekday on today's page and the journal heading." },
+      "title": { "displayName": "Section title", "purpose": "Section headings inside pages, led by an index tab." },
+      "writing": { "displayName": "Writing", "purpose": "Journal and thought text on 32px ruled lines." },
+      "body": { "displayName": "Body", "purpose": "Interface copy." },
+      "label": { "displayName": "Label", "purpose": "Metadata and form labels, sentence case." }
+    },
+    "shadows": [
+      { "name": "sheet", "value": "0 1px 2px rgb(30 42 50 / .07), 0 14px 34px -20px rgb(30 42 50 / .18)", "purpose": "Every page and sheet on the desk." },
+      { "name": "spread", "value": "0 1px 2px rgb(30 42 50 / .07), 0 24px 52px -26px rgb(30 42 50 / .18)", "purpose": "Home's two-page spread." },
+      { "name": "gutter", "value": "linear-gradient(90deg, transparent, rgb(30 42 50 / .07) 50%, transparent)", "purpose": "40px fold shade where the spread's pages meet." },
+      { "name": "nav-current", "value": "0 1px 2px rgb(30 42 50 / .07), 0 6px 16px -10px rgb(30 42 50 / .18)", "purpose": "Current sidebar row lifted off the desk." },
+      { "name": "menu", "value": "0 2px 4px rgb(30 42 50 / .07), 0 24px 56px -18px rgb(30 42 50 / .18)", "purpose": "Account menu." },
+      { "name": "palette", "value": "0 40px 100px rgb(30 42 50 / .18)", "purpose": "Search palette over a blurred backdrop." }
+    ],
+    "motion": [
+      { "name": "state", "value": "180ms ease", "purpose": "Colour, border, underline and shadow changes on buttons and links." },
+      { "name": "press", "value": "transform 120ms ease, translateY(1px)", "purpose": "Every enabled button on press." },
+      { "name": "pop-in", "value": "160ms ease-out, from opacity 0 translateY(4-6px)", "purpose": "Menus, popovers and the palette." },
+      { "name": "settle", "value": "460ms cubic-bezier(.16, 1, .3, 1), from opacity .55 translateX(-10px)", "purpose": "Home's facing page settles in from the gutter once." },
+      { "name": "reduced", "value": "none", "purpose": "All animation and transitions removed under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "phone", "value": "760px" },
+      { "name": "wishlist-rows", "value": "900px" },
+      { "name": "spread-stack", "value": "1000px" },
+      { "name": "stats", "value": "1100px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one ink-filled action in a view.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary { min-height: 44px; padding: .6rem 1rem; color: var(--on-accent, #fff); background: var(--accent, #1e2a32); border: 1px solid var(--accent, #1e2a32); border-radius: 10px; font: 600 16px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background-color 180ms ease, transform 120ms ease; } .ds-btn-primary:hover { background: color-mix(in srgb, var(--accent, #1e2a32) 86%, var(--page, #e9eef2)); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary actions as underlined text.",
+      "html": "<button class=\"ds-btn-ghost\">Another question</button>",
+      "css": ".ds-btn-ghost { min-height: 44px; padding: .55rem .45rem; color: var(--text, #1e2a32); background: transparent; border: 1px solid transparent; font: 600 14px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .25em; cursor: pointer; transition: text-decoration-color 180ms ease; } .ds-btn-ghost:hover { text-decoration-color: currentColor; } .ds-btn-ghost:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Quiet red text; filled only as a dialog's confirm.",
+      "html": "<button class=\"ds-btn-danger\">Delete</button>",
+      "css": ".ds-btn-danger { min-height: 44px; padding: .6rem 1rem; color: var(--bad, #b3363f); background: transparent; border: 1px solid transparent; border-radius: 10px; font: 600 16px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background-color 180ms ease; } .ds-btn-danger:hover { background: color-mix(in srgb, var(--bad, #b3363f) 8%, transparent); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Tabbed Section Heading",
+      "kind": "custom",
+      "refersTo": "index-tab",
+      "description": "A section heading led by its coloured index tab.",
+      "html": "<h3 class=\"ds-tab-head\"><span class=\"ds-tab\" style=\"--tab:#ee6a4d\"></span>A year ago today</h3>",
+      "css": ".ds-tab-head { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--text, #1e2a32); font: 700 17px/1.3 Figtree, 'Segoe UI', system-ui, sans-serif; } .ds-tab { width: 8px; height: 16px; flex: none; background: var(--tab); border-radius: 3px; }"
+    },
+    {
+      "name": "Ruled Writing Page",
+      "kind": "card",
+      "refersTo": "page-sheet",
+      "description": "A white page on the desk with the question and ruled writing lines.",
+      "html": "<div class=\"ds-page\"><p class=\"ds-question\">What made today different?</p><textarea class=\"ds-ruled\" placeholder=\"Write a line...\"></textarea></div>",
+      "css": ".ds-page { padding: 36px 44px 28px; background: var(--surface, #fff); border-radius: 16px; box-shadow: 0 1px 2px rgb(30 42 50 / .07), 0 14px 34px -20px rgb(30 42 50 / .18); } .ds-question { position: relative; margin: 0 0 10px; padding-left: 22px; color: var(--text, #1e2a32); font: 400 22px/1.4 Literata, Georgia, serif; } .ds-question::before { content: ''; position: absolute; top: .5em; left: 0; width: 10px; height: 10px; background: var(--tab-journal, #ee6a4d); border-radius: 50%; } .ds-ruled { width: 100%; min-height: 192px; padding: 0 2px; color: var(--text, #1e2a32); background: transparent linear-gradient(transparent 31px, var(--rule, #e9eff4) 31px, var(--rule, #e9eff4) 32px) 0 0 / 100% 32px local; border: 0; font: 19px/32px Literata, Georgia, serif; caret-color: var(--accent-mark, #c8492b); resize: none; } .ds-ruled:focus-visible { outline: none; }"
+    },
+    {
+      "name": "Text Tabs",
+      "kind": "nav",
+      "description": "Filters and modes as words with an ink underline on the chosen one.",
+      "html": "<div class=\"ds-text-tabs\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Ideas</button><button aria-pressed=\"false\">Notes</button></div>",
+      "css": ".ds-text-tabs { display: flex; gap: 4px 18px; border-bottom: 1px solid var(--hairline, #e1e8ee); } .ds-text-tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 2px; color: var(--text-muted, #56636d); background: none; border: 0; border-bottom: 2px solid transparent; font: 600 15px Figtree, 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: color 180ms ease; } .ds-text-tabs button:hover { color: var(--text, #1e2a32); } .ds-text-tabs button[aria-pressed='true'] { color: var(--text, #1e2a32); border-bottom-color: var(--text, #1e2a32); } .ds-text-tabs button:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+    },
+    {
+      "name": "Sidebar Nav Row",
+      "kind": "nav",
+      "description": "Tabbed nav rows on the desk; the current row is a lifted page.",
+      "html": "<nav class=\"ds-side\"><a class=\"ds-side-item\" aria-current=\"page\"><span class=\"ds-tab\" style=\"background:#ee6a4d\"></span>Journal</a><a class=\"ds-side-item\"><span class=\"ds-tab\" style=\"background:#3ba3d9\"></span>Thoughts</a></nav>",
+      "css": ".ds-side { display: grid; gap: 4px; width: 200px; padding: 12px; background: var(--page, #e9eef2); } .ds-side-item { min-height: 44px; padding: 0 .75rem; display: flex; align-items: center; gap: .8rem; color: var(--text, #1e2a32); border-radius: 10px; font: 500 16px Figtree, 'Segoe UI', system-ui, sans-serif; text-decoration: none; cursor: pointer; } .ds-side-item:hover { background: color-mix(in srgb, #fff 55%, transparent); } .ds-side-item[aria-current] { background: var(--surface, #fff); box-shadow: 0 1px 2px rgb(30 42 50 / .07), 0 6px 16px -10px rgb(30 42 50 / .18); font-weight: 700; } .ds-side .ds-tab { width: 10px; height: 20px; flex: none; border-radius: 3px; }"
+    },
+    {
+      "name": "Search Pill",
+      "kind": "input",
+      "refersTo": "search-pill",
+      "description": "The top-right search entry that opens the palette.",
+      "html": "<button class=\"ds-search\">Search <kbd>Ctrl K</kbd></button>",
+      "css": ".ds-search { width: 300px; min-height: 42px; padding: .45rem .5rem .45rem .95rem; display: flex; align-items: center; gap: .6rem; color: var(--text-muted, #56636d); background: var(--surface, #fff); border: 0; border-radius: 999px; box-shadow: 0 1px 2px rgb(30 42 50 / .07), 0 0 0 1px var(--hairline, #e1e8ee); font: 500 16px Figtree, 'Segoe UI', system-ui, sans-serif; text-align: left; cursor: pointer; } .ds-search:hover { color: var(--text, #1e2a32); } .ds-search kbd { margin-left: auto; padding: .1rem .5rem; background: var(--surface-subtle, #f2f5f8); border-radius: 999px; font: 600 .72rem Figtree, sans-serif; } .ds-search:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Open Planner",
+    "overview": "Dearo is a one-page-a-day planner left open on a pale blue-grey desk. The desk carries a faint 24px grid; on it lie bright white pages with soft corners and a quiet two-layer shadow. Where two pages meet (Home's spread) a gutter shade runs down the fold. Each section of the planner is marked by a small coloured index tab, the way a paper planner's edge is tabbed, and the tab is the only place section colour lives.\n\nWriting is the point, so the writing surface is the most physical thing on screen: Literata on 32px ruled lines, a coral caret, no box around the text. Everything around it is Figtree in ink and muted ink, set calmly, with underlined text for secondary actions and a single ink-filled button where a view needs a primary. Numbers are said in sentences on facing pages rather than tiled as KPI cards.\n\nDark mode is the same planner at night: a near-black desk with the same grid, slate pages, slightly lifted tab colours.",
+    "keyCharacteristics": [
+      "Gridded desk, white pages, soft two-layer shadows; no card walls.",
+      "Four index-tab colours, one per section, always beside the section's name.",
+      "Literata for what you write and read; Figtree for the interface.",
+      "Ruled 32px writing lines with a coral caret.",
+      "Ink-filled primary, underlined-text secondary, quiet red danger.",
+      "Text tabs with an ink underline for filters and modes."
+    ],
+    "rules": [
+      { "name": "The Tab Is the Colour Rule", "body": "A section colour appears only on its index tab and on that section's own data marks (written days for Journal, progress for Wishlist). Headings, buttons and backgrounds stay neutral.", "section": "colors" },
+      { "name": "The Ink Primary Rule", "body": "The primary fill is ink, never a hue. Coral marks attention (caret, focus, today); it never fills a button.", "section": "colors" },
+      { "name": "The Two Voices Rule", "body": "Literata is for what is written or read as prose (entries, questions, titles of things the user made, the weekday). Figtree is for everything the interface says. Never set a button or label in Literata.", "section": "typography" },
+      { "name": "The Sentence Case Rule", "body": "Labels are 13px sentence case in muted ink. No uppercase tracked eyebrows above headings.", "section": "typography" },
+      { "name": "The Paper Rule", "body": "Only pages cast shadows. Anything inside a page (rows, quotes, goals) is flat and separated by a hairline, never nested in another shadowed card.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do put every surface on the desk as a white page with the Sheet shadow and 16px corners.",
+      "Do lead each section heading with its index tab, and keep section colour on the tab.",
+      "Do set user writing in Literata 19px on 32px ruled lines with the coral caret.",
+      "Do use one ink-filled primary per view and underlined ghost text for the rest.",
+      "Do say numbers in sentences and ruled rows on a page.",
+      "Do keep every target at least 44px and pair colour with a word, shape or icon."
+    ],
+    "donts": [
+      "Don't build a wall of KPI tiles, streak cards or boxed heatmaps on Home.",
+      "Don't fill a button with coral or a tab colour.",
+      "Don't nest shadowed cards inside a page; divide with hairlines.",
+      "Don't use uppercase tracked eyebrows or labels above headings.",
+      "Don't use filled pills for filters or modes in the app; use text tabs.",
+      "Don't add side-stripe borders or a fake browser frame around previews."
+    ]
+  }
+}
