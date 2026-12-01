@@ -3,7 +3,6 @@ import { contactEmail } from "../../lib/contact";
 import { legalShown, legalValues } from "../../lib/legal";
 import { LegalPage } from "./legal-page";
 
-// Owner values render only as React text, through legalShown. Numbers here are pinned to the code by test/legal.test.ts (AC-22).
 export function PrivacyText({ env }: { env: { [name: string]: string | undefined } }) {
   const values = legalValues(env);
   const shown = legalShown(values);

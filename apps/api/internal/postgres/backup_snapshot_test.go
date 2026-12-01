@@ -12,7 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// afterTypesRead runs a hook right after the export reads the thought types, on the pool or inside its transaction.
 type afterTypesRead struct {
 	*pgxpool.Pool
 	hook func()
@@ -51,7 +50,6 @@ func (tx *afterTypesReadTx) Query(ctx context.Context, sql string, args ...any) 
 	return rows, err
 }
 
-// Another device creating a type and a thought in it while the export runs must not produce a file restore rejects.
 func TestExportBackupReadsOneSnapshot(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()

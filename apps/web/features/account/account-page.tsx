@@ -28,7 +28,6 @@ export function AccountPage() {
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
 
-  // One form at a time; closing a row forgets anything typed into it, passwords included.
   const toggle = (row: Row) => {
     setOpen(open === row ? null : row);
     setName(account.name); setEmail(""); setEmailPassword(""); setCurrentPassword(""); setNewPassword(""); setDeletePassword("");
@@ -82,7 +81,7 @@ export function AccountPage() {
       </form>)}
       {row("password", "Password", <span aria-label="Hidden">••••••••••••</span>, "Change", <form className="account-form" onSubmit={(event) => submit(event, async () => {
         await change("/api/account/password", "PUT", { currentPassword, newPassword });
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: the password change ended this session
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         location.assign("/sign-in");
       })}>
         <label>Current password<input type="password" autoComplete="current-password" required autoFocus value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
@@ -108,7 +107,7 @@ export function AccountPage() {
         if (!confirm("Permanently delete your Dearo account and all its data?")) return;
         await change("/api/account", "DELETE", { password: deletePassword });
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: the account is gone
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         location.assign("/sign-up");
       })}>
         <label>Current password<input type="password" autoComplete="current-password" required autoFocus value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} /></label>

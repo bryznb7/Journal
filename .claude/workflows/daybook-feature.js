@@ -15,12 +15,9 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-feature'
-// Nested verify/review runs skip their own retro too when the caller (e.g. the daybook-company CEO) owns the lessons file.
 const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   'clean-check': { model: 'haiku', effort: 'low' },
   scout: { model: 'opus', effort: 'high' },
@@ -41,7 +38,6 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -52,11 +48,9 @@ const tiered = opts => {
 const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS - agentsUsed }
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
-// Each step's difficulty goes into its label (e.g. "impl:hard:store"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
 const level = d => (LEVELS.includes(d) ? d : 'medium')
 
-// Auto-commit of verified work: a branch is created off main/master, nothing is pushed, hooks are never bypassed.
 const COMMIT_SCHEMA = {
   type: 'object',
   properties: {
@@ -76,7 +70,6 @@ const commitPrompt = (prefix, context) =>
   `4. Write a Conventional Commits message in the style of \`git log -15 --format=%B\`: a subject "<type>: <summary>" under 72 characters, then a body saying what changed, why, and the verification evidence below, ending with the line "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>".\n` +
   `5. Commit with \`git commit -F <message file in your scratchpad>\`. Never push, amend, or pass --no-verify. If a hook fails, do not bypass it: return status "failed" with the hook output as the reason.\n\n${context}`
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -89,8 +82,6 @@ const retro = result => agent(
   { ...tier('retro'), label: 'retro', phase: 'Retro' },
 )
 
-// Two code-changing runs on one checkout mix their diffs (verify blames the other run's changes); use one git worktree per run.
-// Accept absolute or backslash plan paths: git status reports repo-relative paths with forward slashes.
 const planPath = args && args.plan && args.plan.replace(/\\/g, '/').replace(/^.*?(?=docs\/superpowers\/plans\/)/, '')
 const allowed = p => p === LESSONS || (planPath && (p === planPath || p.startsWith('docs/superpowers/specs/')))
 
@@ -195,7 +186,6 @@ if (plan.size === 'large' && !PLAN) {
 }
 
 if (plan.openQuestions.length) log(`open questions (decided by default): ${plan.openQuestions.join(' | ')}`)
-// A written plan already orders its tasks; only re-sort steps the scout produced.
 const steps = PLAN ? plan.steps : [...plan.steps].sort((a, b) => LAYER_ORDER.indexOf(a.layer) - LAYER_ORDER.indexOf(b.layer))
 log(`plan: ${steps.map(s => s.layer).join(' -> ')}`)
 
@@ -243,7 +233,6 @@ const docs = await ask(
   { label: 'docs', phase: 'Docs' },
 )
 
-// The clean-tree guard means every change belongs to this run; allowDirty voids that, so it never auto-commits.
 phase('Commit')
 const unverifiedSevere = ((review && review.unverified) || []).filter(f => f.severity === 'critical' || f.severity === 'high')
 const commit = args && args.commit === false ? 'skipped: commit: false'

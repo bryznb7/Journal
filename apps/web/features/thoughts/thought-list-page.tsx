@@ -58,7 +58,6 @@ export function ThoughtListPage() {
   }), [router]);
   const linkGuard = { onPointerDown: filters.prepareLink, onPointerUp: filters.activateLink, onPointerCancel: filters.activateLink, onClick: filters.activateLink };
 
-  // The box follows the URL query when it changes from outside, such as Back or a tag link.
   useResetOn([query], () => setSearch(query));
   useEffect(() => () => filters.cancel(), [filters]);
   useResetOn([api, query, typeId, revision], () => { setError(""); setThoughts(null); });

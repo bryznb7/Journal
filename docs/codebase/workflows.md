@@ -84,4 +84,10 @@ A board row is a decision when it is blocked, waiting for the owner, or its step
 "Merged into main" and "On GitHub" come from merge commits (hash, date and subject) in `git log main` and `git log origin/main`, not from the board, because fix branches are deleted after merging; a held fix found on `main` is listed first as urgent.
 Bug descriptions come from the decision log's `Why` text after `):`.
 Its only action copies a `/daybook-company` instruction for the owner to paste.
+On a narrow screen the tab bar scrolls the current tab into view by moving only the bar, since `scrollIntoView` would scroll the whole page too.
 Its fonts (Public Sans and JetBrains Mono, latin woff2 under the SIL OFL, licences beside them) are committed in `scripts/fonts/` and served from a fixed map at `/fonts/<name>.woff2`, so the page makes no outside requests.
+
+## Comment removal
+
+The `delete-comment` skill (`.claude/skills/delete-comment/SKILL.md`, `/delete-comment [paths]`) clears the comments left in the baseline: it classifies each one, moves decisions into `docs/adr/`, files an issue for each excuse, deletes the rest and lowers `scripts/comments-baseline.json`.
+For a sweep across areas it gives disjoint file sets to parallel agents, with the skill as their brief, and merges their ADR and issue drafts itself.

@@ -1,7 +1,6 @@
 import { connection } from "next/server";
 import { assetLinks } from "../../../lib/assetlinks";
 
-// connection() keeps this dynamic, so the Android settings are read from the environment on every request.
 export async function GET() {
   await connection();
   const statements = assetLinks(process.env);

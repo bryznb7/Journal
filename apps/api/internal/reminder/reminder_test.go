@@ -10,7 +10,6 @@ import (
 
 func b64(n int) string { return base64.RawURLEncoding.EncodeToString(make([]byte, n)) }
 
-// build returns a valid body, then lets the case change the decoded tree.
 func build(t *testing.T, edit func(body, sub, keys map[string]any)) map[string]json.RawMessage {
 	t.Helper()
 	keys := map[string]any{"p256dh": b64(65), "auth": b64(16)}

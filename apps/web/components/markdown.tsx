@@ -1,9 +1,6 @@
 import { createElement, Fragment, type ReactNode } from "react";
 import { parseMarkdown, type Block, type Inline } from "../lib/markdown";
 
-// Renders lib/markdown.ts trees as React elements only, so stored text is never parsed as HTML.
-// Headings start at h3: the page has the h1 and its cards use h2.
-
 function inline(nodes: Inline[]): ReactNode[] {
   return nodes.map((node, index) => {
     switch (node.type) {

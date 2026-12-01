@@ -123,8 +123,6 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	var signupAllowlist []string
 	explicitOpen := false
-	// Not trimmed first, so a whitespace-only value is an error rather than "unset".
-	// "open" is the deliberate public setting: no allowlist.
 	raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST")
 	if raw != "" && strings.EqualFold(strings.TrimSpace(raw), "open") {
 		explicitOpen = true
@@ -141,11 +139,9 @@ func Load(getenv func(string) string) (Config, error) {
 	if explicitOpen && turnstileSecret == "" {
 		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY")
 	}
-	// Open sign-up must not ship placeholder legal text; the web app reads the same value.
 	if explicitOpen && strings.TrimSpace(getenv("DAYBOOK_LEGAL_STATUS")) != "final" {
 		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs DAYBOOK_LEGAL_STATUS=final")
 	}
-	// Mirrors apps/web/lib/legal.ts: with open sign-up, /privacy and /terms must not answer 500.
 	if explicitOpen {
 		for _, name := range legalValueNames {
 			v := strings.TrimSpace(getenv(name))
@@ -158,20 +154,19 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 	return Config{
-		Address:         apiAddress,
-		DatabaseURL:     databaseURL,
-		Origin:          origin,
-		SMTPHost:        smtpHost,
-		SMTPPort:        smtpPort,
-		SMTPFrom:        smtpFrom,
-		SMTPFromName:    smtpFromName,
-		SMTPUsername:    smtpUsername,
-		SMTPPassword:    smtpPassword,
-		SMTPRequireTLS:  !strings.EqualFold(smtpHost, "mailpit"),
-		TrustProxy:      trustProxy,
-		SignupAllowlist: signupAllowlist,
-		TurnstileSecret: turnstileSecret,
-		// Cloudflare's always-pass, always-block and token-spent test secrets.
+		Address:           apiAddress,
+		DatabaseURL:       databaseURL,
+		Origin:            origin,
+		SMTPHost:          smtpHost,
+		SMTPPort:          smtpPort,
+		SMTPFrom:          smtpFrom,
+		SMTPFromName:      smtpFromName,
+		SMTPUsername:      smtpUsername,
+		SMTPPassword:      smtpPassword,
+		SMTPRequireTLS:    !strings.EqualFold(smtpHost, "mailpit"),
+		TrustProxy:        trustProxy,
+		SignupAllowlist:   signupAllowlist,
+		TurnstileSecret:   turnstileSecret,
 		TurnstileTestKeys: turnstileSecret == "1x0000000000000000000000000000000AA" || turnstileSecret == "2x0000000000000000000000000000000AA" || turnstileSecret == "3x0000000000000000000000000000000AA",
 		EmailDailyLimit:   emailDailyLimit,
 		VAPIDPublicKey:    vapidPublic,
@@ -201,7 +196,6 @@ func webURL(getenv func(string) string, name string, localHTTP bool) (string, er
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Hostname() == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.EscapedPath() != "" && parsed.EscapedPath() != "/") {
 		return "", fmt.Errorf("%s must be a valid web URL without credentials, query, or fragment", name)
 	}
-	// A browser never sends an empty or zero-padded port, so such an origin could never match the Origin header.
 	if strings.HasSuffix(parsed.Host, ":") {
 		return "", fmt.Errorf("%s has an empty port", name)
 	}
@@ -216,7 +210,6 @@ func webURL(getenv func(string) string, name string, localHTTP bool) (string, er
 	if parsed.Scheme != "https" && !(localHTTP && parsed.Scheme == "http" && loopback) {
 		return "", fmt.Errorf("%s must use HTTPS, except for local loopback development", name)
 	}
-	// Browsers serialize Origin with a lowercase host and no default port.
 	if (parsed.Scheme == "https" && parsed.Port() == "443") || (parsed.Scheme == "http" && parsed.Port() == "80") {
 		host = strings.TrimSuffix(host, ":"+parsed.Port())
 	}

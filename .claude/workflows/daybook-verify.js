@@ -9,10 +9,8 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-verify'
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   check: { model: 'sonnet', effort: 'medium' },
   'fix:easy': { model: 'sonnet', effort: 'medium' },
@@ -22,14 +20,12 @@ const TIERS = {
   'escalate:hard': { model: 'opus', effort: 'high' },
   retro: { model: 'sonnet', effort: 'low' },
 }
-// The fix agent's label carries the hardest failure's difficulty (e.g. "fix:hard:round1"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
 const tier = label => {
   const parts = label.split(':')
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -41,7 +37,6 @@ const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS -
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -60,7 +55,6 @@ const FIX = opts.fix === true
 const BUILD = opts.build === true
 const ROUNDS = opts.rounds || 3
 
-// Go and sqlc are not installed on the host; they run in Docker. MSYS_NO_PATHCONV stops Git Bash rewriting /src.
 const COMMANDS = `Run from the repository root with the Bash tool:
 1. go: bash scripts/test-api.sh   (staticcheck, go vet and every Go test, including the PostgreSQL integration tests, against a disposable database; it fails if a database test skipped)
 2. sqlc: MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff   (non-zero exit = generated code is stale; regenerate with "generate" instead of "diff")
@@ -117,7 +111,6 @@ for (let round = 1; round <= ROUNDS; round++) {
   if (!report) break
   const oursRaw = report.checks.flatMap(c => c.failures.filter(f => f.causedByChange).map(f => ({ ...f, check: c.name })))
   const ours = oursRaw.map(f => `[${f.check}/${f.difficulty}] ${f.detail}`)
-  // One fix agent handles all failures, so it is sized for the hardest one.
   const hardest = LEVELS[Math.max(-1, ...oursRaw.map(f => LEVELS.indexOf(f.difficulty)))] || 'medium'
   const blocked = report.checks.filter(c => c.status === 'blocked').map(c => c.name)
   log(`round ${round}: ${ours.length} failure(s) from this change${blocked.length ? `, blocked: ${blocked.join(', ')}` : ''}`)
@@ -127,7 +120,6 @@ for (let round = 1; round <= ROUNDS; round++) {
     `These checks fail because of the current uncommitted change in this Daybook repo:\n${ours.join('\n')}\n\n` +
       `Fix the root cause in source with the smallest change. Never delete, skip or loosen a test or assertion to make it pass. ` +
       `If generated sqlc code is stale, regenerate it (sqlc generate) rather than hand-editing gen/. Re-run the failing command to confirm.\n${COMMANDS}`,
-    // The last fix before the final check goes to the stronger model.
     { label: `fix:${hardest}:round${round}`, phase: 'Fix', ...(round === ROUNDS - 1 ? tier(`escalate:${hardest}`) : {}) },
   )
 }

@@ -6,8 +6,6 @@ import { hasInstallPrompt, installMode, isIosDevice, isStandaloneApp, promptInst
 const never = () => () => {};
 const isIos = () => isIosDevice(navigator.userAgent, navigator.maxTouchPoints);
 
-// Chrome, Edge and Android hand over a real install prompt; iOS Safari has none, so it gets a hint.
-// Other browsers (Firefox, desktop Safari) cannot install, so they see nothing.
 export function InstallButton({ className }: { className?: string }) {
   const prompt = useSyncExternalStore(subscribeInstall, hasInstallPrompt, () => false);
   const ios = useSyncExternalStore(never, isIos, () => false);

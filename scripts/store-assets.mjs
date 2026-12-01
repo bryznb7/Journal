@@ -1,7 +1,3 @@
-// Google Play listing images: five 1080x1920 phone screenshots and the 1024x500 feature graphic, written to
-// store/google-play/. It runs the web app's production build with `next start` and answers every /api/* request
-// with the made-up demo account below, so no database, no real account and no journal is ever read.
-// Usage from the repository root: npm --prefix apps/web run build && node scripts/store-assets.mjs
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -13,7 +9,6 @@ const web = join(root, "apps/web");
 const out = join(root, "store/google-play");
 const PORT = 4319;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
-// apps/web's @playwright/test brings playwright; its browsers come from `npx playwright install chromium`.
 const { chromium } = createRequire(join(web, "package.json"))("playwright");
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -21,7 +16,6 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset);
 const at = (offset, hour) => `${day(offset)}T${pad(hour)}:15:00.000Z`;
 const today = day(0);
 
-// Everything below is invented for the store listing; no real person or journal.
 const todayText = `# A slow Sunday
 
 Woke up late, made **proper coffee** and read on the balcony. The *light* was lovely.
@@ -80,7 +74,6 @@ function answer(url) {
   return json({ error: { code: "not_found", message: "Not found." } }, 404);
 }
 
-// top: the element scrolled to just under the sticky header, so the shot shows content rather than page chrome.
 const SHOTS = [
   { name: "1-home", path: "/dashboard" },
   { name: "2-journal", path: `/journal/${today}`, read: true, top: ".editor-mode" },
@@ -101,7 +94,6 @@ async function featureGraphic(browser) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 500 }, deviceScaleFactor: 1 });
   await page.goto(`${ORIGIN}/sign-in`);
   const icon = readFileSync(join(web, "app/icon.svg"), "utf8");
-  // Reuse the app's loaded fonts and colour tokens; only the body is replaced.
   await page.evaluate((svg) => {
     document.documentElement.dataset.theme = "light";
     document.body.innerHTML = `<div style="width:1024px;height:500px;box-sizing:border-box;padding:0 88px;display:flex;align-items:center;gap:56px;background:var(--page);color:var(--text)">
@@ -122,7 +114,6 @@ try {
   const browser = await chromium.launch();
   try {
     await featureGraphic(browser);
-    // 360x640 CSS pixels at 3x is 1080x1920, Play's 9:16 phone size. The worker is blocked so every /api request reaches the route.
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: "light", timezoneId: "Europe/London", locale: "en-GB" });
     await context.addCookies([{ name: "daybook_session", value: "store-screenshot", url: ORIGIN }]);
     await context.route("**/api/**", (route) => route.fulfill(answer(new URL(route.request().url()))));

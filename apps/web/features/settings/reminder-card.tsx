@@ -41,8 +41,6 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     setTime(reminder.time ?? "20:00");
   }, []);
 
-  // quiet keeps the form mounted, so focus stays on Save while the server state is re-read. State is set only once the
-  // requests settle; a visible reload (Retry) clears the card itself before calling this.
   const load = useCallback(async (quiet = false) => {
     const revision = ++loadVersion.current;
     const next = readEnv();
@@ -62,9 +60,9 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   }, [api, apply]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load() sets state only after its requests settle; the rule cannot see past the await
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a counter, not a DOM node: cleanup wants its latest value
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { loadVersion.current++; };
   }, [load]);
 
@@ -93,7 +91,6 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
 
   const mode = data && env ? reminderMode({ configured: data.reminder.publicKey !== null, hasPush: env.hasPush, isIos: ios, standalone, permission: env.permission }) : null;
   const state = data && env ? reminderCardState({ reminder: data.reminder, localSubscribed: data.sub !== null, deviceZone: env.deviceZone }) : null;
-  // "Turn off reminders" unmounts with the summary in the blocked and iOS-install views; hand focus to the heading rather than dropping it on <body>.
   const heading = useRef<HTMLHeadingElement>(null);
   const hadSummary = useRef(false);
   const hasSummary = Boolean(state?.summary);

@@ -71,21 +71,16 @@ func (sender SMTP) Send(to, subject, body string) error {
 	if err != nil {
 		return err
 	}
-	// The server accepted the message when the DATA writer closed, so a failed QUIT must not report the mail as unsent.
 	_ = client.Quit()
 	return nil
 }
 
-// message builds the full RFC 5322 text. Date, Message-ID and MIME-Version keep
-// providers spam filters from penalising the mail.
 func message(from mail.Address, to, subject, body string, date time.Time, id string) string {
 	domain := from.Address[strings.LastIndex(from.Address, "@")+1:]
 	return "From: " + from.String() + "\r\nTo: " + to + "\r\nSubject: " + subject + "\r\nDate: " + date.Format(time.RFC1123Z) +
 		"\r\nMessage-ID: <" + id + "@" + domain + ">\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n" + body + "\r\n"
 }
 
-// DailyCount wraps a Sender and counts accepted messages per UTC day.
-// shortcut: the count lives in memory and restarts at 0 when the api restarts; move it to a table if deploys become frequent.
 type DailyCount struct {
 	Sender Sender
 	Limit  int
@@ -122,7 +117,6 @@ func (c *DailyCount) NearLimit() bool {
 	return c.Limit > 0 && c.today()*5 >= c.Limit*4
 }
 
-// today resets the count when the UTC date changes and returns it; c.mu must be held.
 func (c *DailyCount) today() int {
 	if day := c.Now().UTC().Format(time.DateOnly); day != c.day {
 		c.day, c.sent = day, 0

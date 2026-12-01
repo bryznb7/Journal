@@ -8,10 +8,10 @@ The active browser origin defaults to `http://127.0.0.1:4318`.
 Caddy routes `/api/*` to Go and all other paths to Next.js.
 `DAYBOOK_TRUST_PROXY` defaults to off, so the API uses the connection's `RemoteAddr` and ignores forwarded headers, the right setting for a directly exposed API.
 Compose hard-codes it on (the API publishes no port, so Caddy is its only client): Caddy sets `X-Real-IP` from `{client_ip}`, overwriting any client value, and the API reads that header for its rate limits.
-A CDN or tunnel in front of Caddy needs `trusted_proxies` there (see the comment in `deploy/Caddyfile`), or every visitor shares one bucket.
+A CDN or tunnel in front of Caddy needs a global `servers { trusted_proxies static <its ranges> }` block in `deploy/Caddyfile`, plus `client_ip_headers` when it sends the visitor's address in a header other than `X-Forwarded-For`; without them `{client_ip}` is the CDN's address and every visitor shares one bucket.
 The proxy image is pinned to `caddy:2.11.7-alpine`, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (bumped in the monthly patching routine).
 `.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
-It also opens one grouped pull request a month for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only.
+It also opens one grouped pull request a month, for the monthly patching routine, for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only.
 
 ## Security headers and proxy logs
 
@@ -26,13 +26,16 @@ A global Caddy `log default { exclude http.log.error http.handlers.reverse_proxy
 
 `deploy/compose.prod.yaml` is the production overlay, run as `-f deploy/compose.yaml -f deploy/compose.prod.yaml`: it requires `DAYBOOK_VERSION`, `DAYBOOK_ORIGIN` and `DAYBOOK_SIGNUP_ALLOWLIST` from `deploy/.env` (`config -q` fails if any is empty), runs `daybook-api:` and `daybook-web:` images tagged `DAYBOOK_VERSION`, sets `restart: unless-stopped` and the `journald` log driver (retention is the host's journald config), makes the API depend only on the finished migration, passes `DAYBOOK_ORIGIN` to Caddy as `DAYBOOK_SITE_ADDRESS` so it obtains HTTPS certificates itself (volumes `caddy_data` and `caddy_config`), publishes 80, 443 and 443/udp, probes Caddy's admin endpoint on `127.0.0.1:2019` for health (so the proxy stays healthy through a database outage in production), and moves Mailpit to the `dev-mail` profile so it does not run.
 `DAYBOOK_SIGNUP_ALLOWLIST` is passed to the api only.
-`TURNSTILE_SECRET_KEY` is passed to the api only and `TURNSTILE_SITE_KEY` to both api and web (the web container must never get the secret); both are empty in `deploy/.env.example`, which also lists Cloudflare's load-test key pair, and the api and web need a restart after a change.
-`DAYBOOK_EMAIL_DAILY_LIMIT` (api only) is the provider plan's daily send limit: empty means 0 (off), anything else must be a whole number of at least 1 or the api refuses to start.
+`TURNSTILE_SECRET_KEY` is passed to the api only and `TURNSTILE_SITE_KEY` to both api and web (the web container must never get the secret); both are empty in `deploy/.env.example`, and the api and web need a restart after a change.
+The load test runs with Cloudflare's test pair instead (README Operations, **Load test**).
+`DAYBOOK_EMAIL_DAILY_LIMIT` (api only) is the provider plan's daily send limit (for a monthly plan such as Postmark's, the monthly limit divided by 30): empty means 0 (off), anything else must be a whole number of at least 1 or the api refuses to start.
 `main.go` wraps the SMTP sender in `auth.DailyCount` (`mail.go`), which counts accepted messages per UTC day in memory (the count restarts at 0 with the api), logs `email sending near daily limit` at Warn when a send crosses 80% and `email daily limit reached` at Error at the limit, each once per day, and reports `NearLimit()`.
 Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
 The README "Production server" section is the VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation).
 The active PostgreSQL and Mailpit data have separate named volumes.
-`deploy/.env.example` lists local settings and SMTP replacement instructions, and the three `VAPID_*` values for reminders (all empty to disable them).
+`deploy/.env.example` lists every setting with its local default, including the three `VAPID_*` values for reminders (all empty to disable them); the README says how to fill them in for real email and for production.
+Real secret values (a production `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `VAPID_PRIVATE_KEY` and `TURNSTILE_SECRET_KEY`) go only in the ignored `deploy/.env`, never in `deploy/.env.example` or Git.
+`SMTP_FROM_NAME` is the sender name inboxes show: one line of at most 64 characters, or the api refuses to start.
 Generate the keys once with the API image's `vapid-keys` command, which prints the two key lines; `VAPID_SUBJECT` is a `mailto:` or `https:` contact.
 Changing the keys needs `DELETE FROM push_subscriptions` and a save of the reminder on each device.
 `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256` are passed to the web service only, for `/.well-known/assetlinks.json` (empty in `deploy/.env.example`; restart the web container after a change); the README "Google Play" section is the store runbook.
@@ -57,8 +60,11 @@ Full database backups use custom-format `pg_dump` from `daybook-self-db-1` into 
 Any failure appends a `FAILED` line and pings `/fail` through an exit trap.
 `--dump-only DIR` writes only the dump and counts, and `--check DUMP` restores into a throwaway PostgreSQL container and compares counts.
 `scripts/ops-alert.sh` is the ten-minute server check (cron, from the repository root): it pings `DAYBOOK_ALERT_PING_URL`, or its `/fail` URL when anything is wrong, and prints counts only, never a log line or a secret.
-Its outputs are `errors` (`"level":"ERROR"` lines in the api log of the last 11 minutes), `near_limit` (the `email sending near daily limit` warning), `test_keys` (Cloudflare test secrets in the running api container's environment, read with `docker inspect`, not from logs), `disk_pct` (against `DAYBOOK_BACKUP_MAX_DISK_PCT`, default 85), `logs=unreadable` when the log read fails, `cert_days` or `cert=unknown` (the site certificate of the `DAYBOOK_ORIGIN` host from `deploy/.env`, failing under 14 days) and `restarted` (api, web, db and proxy containers Docker restarted, `RestartCount` above 0, within the last 11 minutes).
+Its outputs are `errors` (`"level":"ERROR"` lines in the api log of the last 11 minutes), `near_limit` (the `email sending near daily limit` warning), `test_keys` (Cloudflare test secrets in the running api container's environment, read with `docker inspect`, not from logs), `disk_pct` (against `DAYBOOK_BACKUP_MAX_DISK_PCT`, default 85), `logs=unreadable` when the log read fails, `cert_days` or `cert=unknown` (the site certificate of the `DAYBOOK_ORIGIN` host from `deploy/.env`, failing under 14 days) and `restarted` (api, web, db and proxy containers Docker restarted, `RestartCount` above 0, within the last 11 minutes; a deploy recreates them with `RestartCount` 0, so it does not count).
 `scripts/usage-counts.sql` prints one `usage|<day>|<created>|<verified>|<wrote>` line of aggregate counts for a calendar day in Asia/Taipei (yesterday unless `-v day=YYYY-MM-DD` is passed).
+`created` counts accounts created that day, so a sign-up redone after its unverified account was purged counts again.
+`verified` is a stock, not a flow: every verified account created up to the end of that day, as seen when the script runs.
+`wrote` counts distinct accounts that created or updated a journal day or created a thought that day; a later edit moves `updated_at`, so a day counted after the fact is a lower bound.
 It is read-only (`BEGIN READ ONLY`) and sets `\set QUIET on` so the daily cron output holds only that line, appended to `data/backups/usage.log` on the server; `node scripts/ops-check.mjs --usage <file>` validates and summarises a pasted log.
 `scripts/backup-postgres.ps1` starts the database if needed, copies each new dump to an existing operator-specified folder, verifies the copy's SHA-256 hash, logs the result, and returns the database to its previous running state.
 The README records manual backup commands, a daily Windows Task Scheduler setup, and an isolated restore check using an ephemeral, network-isolated PostgreSQL 18 container.

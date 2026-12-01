@@ -17,7 +17,6 @@ function greeting(): string {
 }
 
 export function DashboardPage() {
-  // The shell's today, so a tab left open past midnight or woken from sleep refetches for the new day.
   const { api, account, userId, today } = useDaybook();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [memories, setMemories] = useState<MemoryItem[] | null>(null);
@@ -35,7 +34,6 @@ export function DashboardPage() {
       .catch((cause: Error) => {
         if (live() && cause.name !== "AbortError") setError(cause.message || "Unable to refresh the home page.");
       });
-    // The two side cards are optional: when they fail to load they simply stay empty.
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     api<OnThisDay>(onThisDayPath(today, timeZone), { signal: controller.signal })
       .then((page) => { if (live()) setMemories(page.items); })

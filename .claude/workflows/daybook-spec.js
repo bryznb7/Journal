@@ -16,10 +16,8 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-spec'
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   triage: { model: 'sonnet', effort: 'low' },
   'research:easy': { model: 'sonnet', effort: 'low' },
@@ -49,7 +47,6 @@ const TIERS = {
   'gap-fix': { model: 'opus', effort: 'high' },
   retro: { model: 'sonnet', effort: 'low' },
 }
-// Labels carry the request's difficulty (e.g. "draft:hard"), so the lookup below picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
 const level = d => (LEVELS.includes(d) ? d : 'medium')
 const tier = label => {
@@ -57,7 +54,6 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -70,7 +66,6 @@ const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) {
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -205,7 +200,6 @@ const ANGLES = [
   ['data-first', 'the right data model first: constraints, tenant scoping, indexes, backup/restore round-trip, and room for likely follow-up queries'],
   ['user-first', 'the best experience for a person journaling daily: start from the screen and interaction, then shape the API around what the UI needs'],
 ]
-// Easy requests skip the comparison: one obvious design does not need three.
 const approaches = d === 'easy' ? [] : (await parallel(ANGLES.map(([name, angle]) => () =>
   ask(
     `Propose ONE approach for this Daybook request: "${request}". Angle: ${angle}.\nStay true to your angle so it differs from the others; still respect every constraint below.\n\n` +
@@ -255,7 +249,6 @@ const CRITICS = [
   ['data', 'Migration safety (up/down, existing rows, defaults), indexes for new queries, backup/restore round-trip and old-backup compatibility, time zone and date handling.'],
   ['testability', 'Ambiguity: any place two engineers would build different things. Acceptance criteria that are not observable or have no test layer. Behavior with no matching AC.'],
 ]
-// Easy requests keep only the critics that catch the costliest misses.
 const critics = d === 'easy' ? CRITICS.filter(([k]) => k === 'security' || k === 'testability') : CRITICS
 const issues = (await parallel(critics.map(([key, focus]) => () =>
   ask(
@@ -314,7 +307,6 @@ for (let pass = 1; pass <= 2; pass++) {
 }
 
 phase('Gaps')
-// A fresh agent each round, so it does not anchor on what earlier rounds already looked at.
 const GAP_ROUNDS = args && Number.isInteger(args.gapRounds) && args.gapRounds > 0 ? args.gapRounds : 5
 const gapsPerRound = []
 let gapsDry = false

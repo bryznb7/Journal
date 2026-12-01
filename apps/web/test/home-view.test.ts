@@ -106,7 +106,6 @@ test("On this day shows a thought memory by its title and links to it", () => {
 });
 
 test("Typical entry names the clear best weekday", () => {
-  // 2027-01-06 and 2026-12-30 are Wednesdays; every other weekday has at most one entry.
   const busy = [row("2026-12-28", 80), row("2026-12-30", 90), row("2027-01-01", 70), row("2027-01-06", 60)];
   const html = renderToStaticMarkup(createElement(HomeView, { m: model({ today: "2027-01-06", dashboard: dashboard({ activity: busy }) }) }));
   assert.ok(html.includes("You write most on Wednesdays"));

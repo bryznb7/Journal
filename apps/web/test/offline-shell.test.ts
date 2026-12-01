@@ -86,7 +86,6 @@ test("watchLocalDay re-checks the day on wake when the midnight timer slept thro
   const doc = { ...target, visibilityState: "hidden" as DocumentVisibilityState };
   const emit = (type: string) => { for (const listener of [...(listeners.get(type) ?? [])]) listener(); };
   const days: string[] = [];
-  // Timers never fire here: a suspended laptop or PWA.
   const stop = watchLocalDay((day) => days.push(day), {
     now: () => clock, win: target as never, doc: doc as never,
     setTimer: () => { timers.add(++nextTimer); return nextTimer; },

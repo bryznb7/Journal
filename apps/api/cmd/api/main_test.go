@@ -13,7 +13,6 @@ import (
 	"daybook/api/internal/config"
 )
 
-// A 50 MiB restore body must still fit in ReadTimeout on a slow link.
 func TestServerTimeouts(t *testing.T) {
 	server := newServer(config.Config{Address: "127.0.0.1:0"}, http.NotFoundHandler(), slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	if server.ReadHeaderTimeout <= 0 {
@@ -44,7 +43,6 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-// net/http prints a handler panic through Server.ErrorLog; it must land in the JSON log as one ERROR line.
 func TestServerLogsPanicsAsJSONError(t *testing.T) {
 	var logs lockedBuffer
 	server := newServer(config.Config{}, http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic("boom") }),

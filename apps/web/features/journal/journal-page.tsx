@@ -27,13 +27,11 @@ export function journalContentAfterGet(loadedDate: string, date: string, content
   return loadedDate === date ? content : draft ?? entry;
 }
 
-// The flag is read before the request and cleared only after a save that carried it, so a request set mid-save still reaches the next one.
 export async function putJournalEntry(
   put: (body: { content: string; base: string; snapshot: boolean }) => Promise<JournalEntry>,
   value: string,
   base: { current: string },
   forceSnapshot: { current: boolean },
-  // False once the user has moved to another day, whose own load owns base.
   isCurrent: () => boolean = () => true
 ): Promise<JournalEntry> {
   const snap = forceSnapshot.current;
@@ -86,7 +84,6 @@ export function JournalPage({ date }: { date: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [view, setView] = useState<EditorView>("write");
   const historyButton = useRef<HTMLButtonElement>(null);
-  // text: null while the replaced text loads, false when that fetch failed.
   const [otherDevice, setOtherDevice] = useState<{ date: string; text: string | null | false } | null>(null);
   const [offset, nextPrompt] = usePromptOffset(userId, today);
   const [dayThoughts, setDayThoughts] = useState<{ date: string; thoughts: Thought[]; types: ThoughtType[] } | null>(null);
@@ -94,7 +91,6 @@ export function JournalPage({ date }: { date: string }) {
   const [thoughtsAttempt, setThoughtsAttempt] = useState(0);
   const month = monthChoice.date === date ? monthChoice.month : date.slice(0, 7);
   const isToday = today === date;
-  // The restore button is the page's primary action while it shows, so onboarding's Start writing steps aside.
   const restorePending = otherDevice?.date === date && otherDevice.text !== false;
   const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
   const draftKey = `daybook:${userId}:journal:${date}`;
@@ -116,13 +112,11 @@ export function JournalPage({ date }: { date: string }) {
     },
     (status, error) => {
       setSaveStatus(status);
-      // Only a failure pops the toast; saving and saved show inline in the footer.
       setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
     },
     { base: () => base.current, verify: () => checkAccount(userId) }
   );
 
-  // A new load clears the previous one's state in the render that starts it.
   useResetOn([api, attempt, date, draftKey, saver], () => {
     if (!saver) return;
     setError("");
@@ -140,7 +134,6 @@ export function JournalPage({ date }: { date: string }) {
       if (controller.signal.aborted) return;
       base.current = entry.updatedAt ?? "";
       const draft = saver.restore();
-      // A draft written against an older server version must not overwrite newer text without the user choosing.
       const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt, entry.content) === "resume";
       setContent((current) => journalContentAfterGet(loadedDate, date, current, entry.content, resume ? draft : null));
       setLoadedDate(date);
@@ -150,7 +143,7 @@ export function JournalPage({ date }: { date: string }) {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
     });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadedDate is read as it was when this load began; as a dependency it would refetch forever, because this effect sets it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, attempt, date, draftKey, saver]);
 
   useResetOn([api, date, thoughtsAttempt], () => { setDayThoughts(null); setThoughtsError(""); });
@@ -233,7 +226,6 @@ export function JournalPage({ date }: { date: string }) {
   const recentDates = [...marked].sort().reverse().slice(0, 4);
   const wordCount = ready ? countWords(content) : 0;
   const canRestore = saveStatus === "" || saveStatus === "Saved securely";
-  // Restore and "Load the other text" go through the normal autosaver; the snapshot keeps the replaced text as a version.
   const restoreText = async (text: string) => {
     if (!saver) return;
     forceSnapshot.current = true;
@@ -300,14 +292,12 @@ export function JournalPage({ date }: { date: string }) {
         onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
         onUse={() => {
           setContent(conflict);
-          // Recording the current base keeps a later kill from showing the same conflict again.
           localStorage.setItem(`${draftKey}:base`, base.current);
           setConflict(null);
           forceSnapshot.current = true;
           void saver?.flush();
         }}
         onAppend={content.trim() ? () => {
-          // Both texts stay: the saved version first, then this device's text, as one save.
           const merged = `${content.trimEnd()}\n\n${conflict.trim()}`;
           setContent(merged);
           localStorage.setItem(`${draftKey}:base`, base.current);

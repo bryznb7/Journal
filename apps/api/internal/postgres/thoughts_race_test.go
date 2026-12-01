@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// afterTypeCheck runs a hook right after the store checks that a thought type exists.
 type afterTypeCheck struct {
 	*pgxpool.Pool
 	hook func()
@@ -38,7 +37,6 @@ func (r hookedRow) Scan(dest ...any) error {
 	return err
 }
 
-// A type deleted by another device between the check and the write gives the invalid-type error, not a storage error.
 func TestThoughtWriteAfterConcurrentTypeDelete(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()

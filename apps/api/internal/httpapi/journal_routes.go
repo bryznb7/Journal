@@ -72,7 +72,6 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 		}
 		writeJSON(response, http.StatusOK, value)
 	})
-	// shortcut: inlines up to 20 full texts and HTML escaping can grow one response to ~240 MiB; one in-flight read per account now stops parallel GETs from multiplying it; return previews plus per-version GETs before opening sign-up beyond the invite list
 	mux.HandleFunc("GET /api/journal/versions/{date}", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {

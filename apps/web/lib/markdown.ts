@@ -1,9 +1,3 @@
-// A small Markdown reader for journal entries and thoughts. It builds a tree that components/markdown.tsx turns into
-// React elements, so stored text never becomes HTML: a typed <script> stays text, and only http, https and mailto
-// links become links. Covered: paragraphs (a single line break stays a break), # to ###### headings, **bold**,
-// *italic*, ~~strike~~, `code`, fenced code, > quotes, - and 1. lists with [ ] and [x] tasks, --- rules,
-// [links](https://…) and bare https:// addresses. Anything else reads as the text it is.
-
 export type Inline =
   | { type: "text"; text: string }
   | { type: "strong" | "em" | "del"; children: Inline[] }
@@ -31,7 +25,6 @@ const bullet = /^\s*[-*+]\s+(.*)$/;
 const numbered = /^\s*(\d{1,9})[.)]\s+(.*)$/;
 const task = /^\[([ xX])\]\s+(.*)$/;
 
-// A fence closes on a line of only the same character, at least as many as opened it.
 function closesFence(line: string, marker: string): boolean {
   const trimmed = line.trim();
   return trimmed.length >= marker.length && trimmed === marker[0].repeat(trimmed.length);
@@ -55,7 +48,7 @@ export function parseMarkdown(text: string, depth = 0): Block[] {
       const body: string[] = [];
       i++;
       while (i < lines.length && !closesFence(lines[i], marker)) body.push(lines[i++]);
-      i++; // the closing fence, or past the end when it is missing
+      i++;
       blocks.push({ type: "code", text: body.join("\n") });
       continue;
     }
@@ -106,7 +99,6 @@ export function parseMarkdown(text: string, depth = 0): Block[] {
   return blocks;
 }
 
-// Lines of one block, joined with breaks.
 function inlineLines(lines: string[]): Inline[] {
   const out: Inline[] = [];
   lines.forEach((line, index) => {
@@ -116,7 +108,6 @@ function inlineLines(lines: string[]): Inline[] {
   return out;
 }
 
-// build returns the node and how much of the match it used, or null when the match must stay text.
 type Rule = { pattern: RegExp; build(match: RegExpExecArray): { node: Inline; length: number } | null };
 
 export function safeHref(href: string): string | null {
@@ -124,7 +115,6 @@ export function safeHref(href: string): string | null {
   return /^(https?:\/\/|mailto:)[^\s]+$/i.test(value) ? value : null;
 }
 
-// Earlier rules win a tie at the same position, so code and links are read before emphasis inside them.
 const TRAILING = /[.,;:!?'"\]]+$/;
 const whole = (node: Inline, m: RegExpExecArray) => ({ node, length: m[0].length });
 
@@ -138,7 +128,6 @@ const rules: Rule[] = [
     }
   },
   {
-    // A bare address leaves the sentence's closing punctuation outside the link.
     pattern: /https?:\/\/[^\s<>()]+/g,
     build: (m) => {
       const href = m[0].replace(TRAILING, "");
@@ -157,7 +146,6 @@ export function parseInline(text: string): Inline[] {
     const last = out[out.length - 1];
     if (last?.type === "text") last.text += value; else out.push({ type: "text", text: value });
   };
-  // Each rule's next match is cached and only searched again once the cursor passes it, so a long entry is read once per rule.
   const next: (RegExpExecArray | null | undefined)[] = rules.map(() => undefined);
   let position = 0;
   while (position < text.length) {
@@ -174,7 +162,6 @@ export function parseInline(text: string): Inline[] {
     const match = next[best]!;
     const built = rules[best].build(match);
     if (!built) {
-      // Not a safe link: keep its first character as text and look again just after it.
       push(text.slice(position, match.index + 1));
       position = match.index + 1;
       continue;
@@ -187,7 +174,6 @@ export function parseInline(text: string): Inline[] {
   return out;
 }
 
-// Text for one-line or clamped previews: the same words with the Markdown marks taken out, line breaks kept.
 export function markdownToPlain(text: string): string {
   const lines = text.replace(/\r\n?/g, "\n").split("\n").filter((line) => !fence.test(line) && !rule.test(line));
   return lines.map((line) => {

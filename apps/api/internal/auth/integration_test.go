@@ -142,7 +142,6 @@ func TestLocalAccountFlow(t *testing.T) {
 	if w := post("/api/auth/verify", map[string]string{"token": token[1], "password": "first password 123"}, nil); w.Code != 200 {
 		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
 	}
-	// Not the default 192.0.2.1: the attacker's email|IP pair stays locked for the rest of the flow.
 	for range loginPairMax {
 		if w := postFrom("198.51.100.1:1", "/api/auth/sign-in", map[string]string{"email": email, "password": "wrong password 000"}); w.Code != 401 {
 			t.Fatalf("bad password: %d", w.Code)
@@ -436,7 +435,6 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 		t.Fatalf("verify: %d %s", w.Code, w.Body.String())
 	}
 
-	// 1) A password change must revoke a pending email-change token.
 	attacker := "attacker-" + email
 	emailToken := requestEmailChange(attacker)
 	if w := request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": password, "newPassword": "second password 456"}, signIn()); w.Code != 204 {
@@ -449,7 +447,6 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 		t.Fatalf("email changed after password change: %q %v", current, err)
 	}
 
-	// 2) A confirmed email change must revoke a reset token mailed to the old address.
 	resetToken := requestReset()
 	newEmail := "new-" + email
 	if w := request(http.MethodPost, "/api/auth/verify", map[string]string{"token": requestEmailChange(newEmail), "purpose": "email"}, nil); w.Code != 204 {
@@ -458,7 +455,6 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 	email = newEmail
 	expectRejected("reset token after email change", "/api/auth/reset-password", map[string]string{"token": resetToken, "password": "attacker password 000"})
 
-	// 3) A password reset must revoke a pending email-change token.
 	emailToken = requestEmailChange("attacker2-" + email)
 	if w := request(http.MethodPost, "/api/auth/reset-password", map[string]string{"token": requestReset(), "password": "third password 789"}, nil); w.Code != 204 {
 		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
@@ -542,7 +538,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 		return ok
 	}
 
-	// 1-2) The attacker's link does nothing without the attacker's password.
 	if w := register(email, "Attacker", "attacker password 1"); w.Code != 202 {
 		t.Fatalf("attacker register: %d %s", w.Code, w.Body.String())
 	}
@@ -553,7 +548,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	if verified() {
 		t.Fatal("wrong password verified the address")
 	}
-	// consumeToken re-checks the password hash, so a re-registration between verify's SELECT and the consume cannot activate the account.
 	if _, err := service.consumeToken(context.Background(), attackerLink, "verify", "not-the-current-hash"); !errors.Is(err, errInvalidToken) {
 		t.Fatalf("stale hash consume: %v", err)
 	}
@@ -564,7 +558,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	if verified() {
 		t.Fatal("stale hash consume verified the address")
 	}
-	// 3-4) The victim can sign up again; that replaces the pending account and kills the attacker's link.
 	if w := register(email, "Victim", "victim password 12"); w.Code != 202 {
 		t.Fatalf("victim register: %d %s", w.Code, w.Body.String())
 	}
@@ -572,7 +565,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	if w := verify(attackerLink, "attacker password 1"); w.Code != 400 || errorCode(w) != "invalid_token" {
 		t.Fatalf("stale attacker link: %d %s", w.Code, w.Body.String())
 	}
-	// 5) The victim's link with the victim's password verifies and signs in.
 	w := verify(victimLink, "victim password 12")
 	var account Account
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &account) != nil || account.Email != email || account.Name != "Victim" {
@@ -590,7 +582,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	if w := request(http.MethodGet, "/api/auth/me", nil, session); w.Code != 200 {
 		t.Fatalf("me after verify: %d", w.Code)
 	}
-	// 6-7) Only the victim's password works, and a verified address cannot be re-registered.
 	if code := signIn("attacker password 1"); code != 401 {
 		t.Fatalf("attacker sign-in: %d", code)
 	}
@@ -600,7 +591,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	if code := signIn("victim password 12"); code != 200 {
 		t.Fatalf("victim sign-in: %d", code)
 	}
-	// 8) A wrong password keeps the link usable.
 	if w := register(fresh, "Fresh", "right password 12"); w.Code != 202 {
 		t.Fatalf("fresh register: %d %s", w.Code, w.Body.String())
 	}
@@ -613,8 +603,6 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	}
 }
 
-// purgeFixture opens the test database with a Service whose clock is fixed at now; insert adds a user (with settings)
-// that is deleted on cleanup, and exists reports whether table has a row whose column equals id.
 func purgeFixture(t *testing.T) (ctx context.Context, pool *pgxpool.Pool, service *Service, now time.Time, stamp int64, insert func(age time.Duration, email string, verified bool) int64, exists func(table, column string, id int64) bool) {
 	t.Helper()
 	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
@@ -912,7 +900,7 @@ func TestPurgeKeepsAccountWithLiveVerifyLink(t *testing.T) {
 	age := 7*24*time.Hour + time.Hour
 	live := insert(age, fmt.Sprintf("purge-live-%d@example.test", stamp), false)
 	dead := insert(age, fmt.Sprintf("purge-dead-%d@example.test", stamp), false)
-	token(live, now.Add(22*time.Hour)) // a link resent 2 hours ago
+	token(live, now.Add(22*time.Hour))
 	token(dead, now.Add(-time.Hour))
 
 	if _, err := service.PurgeUnverified(ctx); err != nil {
@@ -926,8 +914,6 @@ func TestPurgeKeepsAccountWithLiveVerifyLink(t *testing.T) {
 	}
 }
 
-// runPurgeTicks runs RunPurge until cancel; each send on tick returns once the loop has taken it,
-// so a second send proves the first tick's purge has finished.
 func runPurgeTicks(service *Service) (tick chan time.Time, cancel context.CancelFunc, done chan struct{}) {
 	ctx, cancel := context.WithCancel(context.Background())
 	tick = make(chan time.Time)
@@ -1018,7 +1004,6 @@ func TestRunPurgeOnePurgePerTick(t *testing.T) {
 	}
 }
 
-// verifiedAccount inserts a verified local account and returns its id; the caller's cleanup deletes it.
 func verifiedAccount(t *testing.T, pool *pgxpool.Pool, email, password string) int64 {
 	t.Helper()
 	hash, err := hashPassword(password)
@@ -1075,7 +1060,6 @@ func TestSignInPastEmailCapWithBotCheck(t *testing.T) {
 	email := fmt.Sprintf("auth-cap-%d@example.test", time.Now().UnixNano())
 	password := "owner password 123"
 	verifiedAccount(t, pool, email, password)
-	// Strangers on many addresses spend the per-email cap; each address stays under its own email|IP cap.
 	for i := range loginEmailMax {
 		service.signInLimits(email, fmt.Sprintf("192.0.2.%d", i+10))
 	}
@@ -1128,7 +1112,6 @@ func TestEmailChangeMailBudget(t *testing.T) {
 		accounts[i] = signIn(email)
 	}
 
-	// Per account: every successful request spends the budget, so the sixth new address is refused.
 	for i := range emailChangeMax {
 		if code := change(accounts[0], fmt.Sprintf("auth-target-%d-%d@example.test", i, stamp)); code != 202 {
 			t.Fatalf("change %d: %d", i, code)
@@ -1138,7 +1121,6 @@ func TestEmailChangeMailBudget(t *testing.T) {
 		t.Fatalf("change past the account budget: %d", code)
 	}
 
-	// Per address: two accounts share one target's budget.
 	target := fmt.Sprintf("auth-shared-target-%d@example.test", stamp)
 	for i := range emailChangeMax {
 		if code := change(accounts[1+i%2], target); code != 202 {
@@ -1153,7 +1135,6 @@ func TestEmailChangeMailBudget(t *testing.T) {
 	}
 }
 
-// A sign-in whose password check ran before a reset committed must not store a session that outlives the reset.
 func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 	pool, service, _, _ := accountMux(t)
 	email := fmt.Sprintf("auth-race-%d@example.test", time.Now().UnixNano())
@@ -1162,7 +1143,6 @@ func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 	if err := pool.QueryRow(context.Background(), `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&checked); err != nil {
 		t.Fatal(err)
 	}
-	// The reset commits between the sign-in's password check and its session insert.
 	newHash, err := hashPassword("new password 5678")
 	if err != nil {
 		t.Fatal(err)
@@ -1179,7 +1159,6 @@ func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions WHERE user_id = $1`, id).Scan(&sessions); err != nil || sessions != 0 {
 		t.Fatalf("sessions = %d, %v", sessions, err)
 	}
-	// An email change in the same window is refused the same way.
 	if _, err := pool.Exec(context.Background(), `UPDATE users SET email = $2 WHERE id = $1`, id, "moved-"+email); err != nil {
 		t.Fatal(err)
 	}
@@ -1190,7 +1169,6 @@ func TestSessionNotStoredAfterConcurrentPasswordChange(t *testing.T) {
 	}
 }
 
-// A reset still open when the session insert runs must be waited for, or its DELETE FROM sessions misses the new session.
 func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
 	pool, service, _, _ := accountMux(t)
 	ctx := context.Background()
@@ -1204,7 +1182,6 @@ func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Like consumeToken mid-transaction: the hash is changed and sessions are cleared, but nothing is committed yet.
 	reset, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -1222,7 +1199,6 @@ func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
 		service.startSession(w, httptest.NewRequest(http.MethodPost, "/api/auth/sign-in", nil), id, email, "Test", checked)
 		done <- w
 	}()
-	// Commit once the insert waits on the row lock, or as soon as it has answered without waiting (the bug).
 	for deadline := time.Now().Add(10 * time.Second); len(done) == 0 && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		var waiting bool
 		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO sessions%')`).Scan(&waiting); err != nil {
@@ -1245,7 +1221,6 @@ func TestSessionWaitsForUncommittedPasswordChange(t *testing.T) {
 	}
 }
 
-// A reset or password change proves ownership, so it lifts the email|IP sign-in lockout.
 func TestCredentialChangeLiftsSignInLockout(t *testing.T) {
 	pool, _, mail, request := accountMux(t)
 	email := fmt.Sprintf("auth-lockout-%d@example.test", time.Now().UnixNano())

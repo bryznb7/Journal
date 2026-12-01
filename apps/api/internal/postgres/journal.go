@@ -33,8 +33,6 @@ func (s *Store) GetDailyEntry(ctx context.Context, userID int64, value string) (
 	return journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt), nil
 }
 
-// SaveDailyEntry saves the day and, under the version rules, copies the text it replaces.
-// base is the updatedAt the client last saw; snapshot forces a copy.
 func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content string, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
 	date, err := daily.Date(value)
 	if err != nil {
@@ -56,7 +54,7 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	}
 	now = now.UTC()
 	if exists && old.UpdatedAt.Time.After(now) {
-		now = old.UpdatedAt.Time // never move updated_at backwards
+		now = old.UpdatedAt.Time
 	}
 	copied, other := false, false
 	var exempt int64
@@ -77,13 +75,9 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 			due = now.Sub(ref.Time) >= journalVersionInterval
 			intervalOnly = due
 		}
-		// With the copy, after = before + len(content) + 256, so this skips only copies that would
-		// refuse a save that fits without them: history pauses near the cap, the day's writing does not.
 		if intervalOnly && before+int64(len(content))+256 > MaxUserStorageBytes {
 			due = false
 		}
-		// The copy only moves bytes the account already held, so an accidental clear stays undoable and
-		// a resumed draft (always a snapshot) can shrink the day over the cap; pruning to 20 per day bounds the overshoot.
 		if due && !other && (undo || snapshot && len(content) <= len(old.Content)) {
 			exempt = int64(len(old.Content)) + 256
 		}
@@ -118,7 +112,6 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	return entry, nil
 }
 
-// ListJournalVersions returns the day's earlier versions, newest first; never nil, so it encodes as [].
 func (s *Store) ListJournalVersions(ctx context.Context, userID int64, value string) ([]daily.JournalVersion, error) {
 	date, err := daily.Date(value)
 	if err != nil {
@@ -135,7 +128,6 @@ func (s *Store) ListJournalVersions(ctx context.Context, userID int64, value str
 	return values, nil
 }
 
-// DeleteJournalVersions erases one day's history under the user lock, so it cannot interleave with a save or restore.
 func (s *Store) DeleteJournalVersions(ctx context.Context, userID int64, value string) error {
 	date, err := daily.Date(value)
 	if err != nil {
@@ -160,7 +152,6 @@ func (s *Store) DeleteJournalVersions(ctx context.Context, userID int64, value s
 	return tx.Commit(ctx)
 }
 
-// trimEntry matches the SQL btrim set: Unicode spaces plus the byte order mark, which unicode.IsSpace omits.
 func trimEntry(content string) string {
 	return strings.TrimFunc(content, func(r rune) bool { return unicode.IsSpace(r) || r == 0xFEFF })
 }

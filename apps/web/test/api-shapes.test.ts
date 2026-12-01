@@ -17,10 +17,6 @@ import type thoughtTypes from "../../api/internal/httpapi/testdata/shapes/though
 import type wishlistItem from "../../api/internal/httpapi/testdata/shapes/wishlist-item.json";
 import type yearReview from "../../api/internal/httpapi/testdata/shapes/year-review.json";
 
-// The Go API writes each fixture from a response type (TestResponseShapes in apps/api/internal/httpapi).
-// The type-check fails on a line below when a fixture no longer fits the web type that mirrors it.
-
-// A JSON import types "light" as string, so the web type is widened the same way before the comparison.
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean
   : T extends readonly (infer Item)[] ? Widen<Item>[] : T extends object ? { [Key in keyof T]: Widen<T[Key]> } : T;
 

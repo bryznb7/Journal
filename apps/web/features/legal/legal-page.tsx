@@ -3,7 +3,6 @@ import { PublicShell } from "../landing/public-shell";
 
 export const CONTACT_FALLBACK = "Contact details have not been set up for this installation yet.";
 
-// email undefined leaves out the contact section (Help renders its own); null shows the fallback.
 export function LegalPage({ title, lede, email, effective, draft, children }: {
   title: string; lede?: string; email?: string | null; effective?: string; draft?: boolean; children?: ReactNode;
 }) {

@@ -6,12 +6,15 @@ Dearo is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js a
 
 [`docs/CODEBASE.md`](docs/CODEBASE.md) is the map of the running app, and the facts live in the area files under `docs/codebase/`. Read the map, then the area file it names for each area you change, before changing runtime behavior, authentication, storage, HTTP routes, browser flows, imports, configuration, or tests.
 
+[`docs/adr/`](docs/adr/README.md) holds the architecture decision records: why the code is the way it is. Read the ADRs the index lists for an area before changing a decision there, and add or amend one when you make a decision a careful engineer could otherwise undo.
+
 Source and tests are authoritative when they disagree with documentation. `docs/superpowers/` holds dated specs and plans; read them as history (some describe the removed Clerk and SQLite designs). The README "Production server" section is the server runbook.
 
 ## Workflow
 
 - **Branch**: on `main`, cut `feature/<slug>` or `fix/<slug>` first; otherwise commit on the current branch.
 - **Spec, then build**: a new feature or behaviour change starts as a spec and a plan in `docs/superpowers/`, and code starts once the owner has answered the spec's open questions. A bug starts with a failing regression test, then the root-cause fix.
+- **No comments**: code carries no comments. A decision goes into an ADR, a shortcut or workaround into a GitHub issue, and anything else is deleted. `scripts/comments.mjs`, run by `npm test`, fails when a file holds more comments than `scripts/comments-baseline.json` allows and when the baseline is higher than what is left; the baseline only goes down (`node scripts/comments.mjs update`), and `/delete-comment` (`.claude/skills/delete-comment/`) clears what is left. Tool directives are not comments: shebangs, `//go:` lines, sqlc `-- name:` annotations, Dockerfile parser directives and the `sw.js` precache hash. A lint suppression counts as a comment, since it excuses the code it sits on.
 - **Commit verified work**: once the verification gate is green, commit without waiting to be asked, with a Conventional Commits message whose body gives what changed, why, and the verification evidence.
 - **Owner's call**: push, pull request, merge to `main`, deploy, `start.cmd` or a migration against a stack with real data, and anything on the production server. Do one only on the owner's explicit request in the conversation; otherwise list it as waiting for approval.
 - **Privacy**: treat every running stack as holding real journals. Journal text, email addresses and tokens stay unread, in logs as well as the database; test against the disposable databases and throwaway Compose projects the scripts create.

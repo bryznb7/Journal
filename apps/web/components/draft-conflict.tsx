@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 
-// onAppend, where given, keeps both: the saved text, then this device's text below it.
 export function DraftConflict({ text, onKeep, onUse, onAppend }: { text: string; onKeep: () => void; onUse: () => void; onAppend?: () => void }) {
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => { notice.current?.focus(); }, []);

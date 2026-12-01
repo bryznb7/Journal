@@ -9,7 +9,6 @@ import type { AppearanceMode } from "../../lib/types";
 const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
 
 export function ThemeToggle() {
-  // The bootstrap script already painted the stored theme; the checked radio follows it until a choice is made here.
   const painted = useClientValue<AppearanceMode>(() => {
     const theme = document.documentElement.dataset.theme;
     return theme === "light" || theme === "dark" || theme === "system" ? theme : "system";

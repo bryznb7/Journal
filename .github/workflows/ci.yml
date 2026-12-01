@@ -4,7 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-  # Weekly, so a new advisory for a dependency surfaces even in a week without pull requests.
   schedule:
     - cron: "17 3 * * 1"
 
@@ -21,7 +20,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      # test/ops-check.test.js compares scripts/db-counts.sql with the local main branch.
       - if: github.ref != 'refs/heads/main'
         run: git fetch --depth=1 origin main:main
       - uses: actions/setup-node@v7
@@ -32,7 +30,6 @@ jobs:
       - run: npm --prefix apps/web ci
       - run: bash scripts/ci.sh
 
-  # Known vulnerabilities in what ships: Go modules (govulncheck, in the API's Go image) and the web app's runtime packages.
   security:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -46,7 +43,6 @@ jobs:
           node-version: 24
       - run: npm --prefix apps/web audit --omit=dev
 
-  # Every Playwright test against a throwaway Compose stack with a freshly signed-up account (scripts/e2e-ci.sh).
   e2e:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest

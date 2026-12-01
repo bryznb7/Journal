@@ -27,7 +27,6 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-// Runs offline.js on 2026-11-25 local time with fake elements, storage and location.
 function runPage(storage: ReturnType<typeof memoryStorage>) {
   const elements: Record<string, FakeElement> = { "offline-write": new FakeElement(), "offline-text": new FakeElement(), "offline-status": new FakeElement(), "offline-open": new FakeElement() };
   const retry = new FakeElement();
@@ -64,7 +63,6 @@ test("a remembered account writes today's entry into its draft key without a bas
   assert.equal(storage.getItem(KEY), "Wrote this on the train.");
   assert.equal(storage.getItem(`${KEY}:base`), null);
   assert.equal(page.elements["offline-status"].textContent, "Kept on this device.");
-  // Back online while writing: no reload under the person's fingers, a button to carry the text over instead.
   page.windowListeners.online();
   assert.equal(page.location.reloads, 0);
   assert.equal(page.elements["offline-open"].hidden, false);

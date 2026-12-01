@@ -157,9 +157,7 @@ func TestRankedSearchFindsPrefixAndSubstringMatches(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	bob := newTestUser(t, tx)
-	// U+4ECA U+5929 U+53BB U+516C U+5712 U+6563 U+6B65: "today went to the park for a walk".
 	chinese := string([]rune{0x4eca, 0x5929, 0x53bb, 0x516c, 0x5712, 0x6563, 0x6b65})
-	// Oldest first, so updated_at alone would put the single matches ahead of the ranked ones.
 	for index, content := range []string{"walk walk walk", "a park bench", "Walking to work", "one walk", "skatepark tricks", chinese, "see example.com", "ran 3.5 km"} {
 		stamp := time.Date(2026, 10, index+1, 10, 0, 0, 0, time.UTC)
 		if _, err := store.SaveDailyEntry(ctx, alice, stamp.Format(time.DateOnly), content, nil, false, stamp); err != nil {
@@ -191,7 +189,6 @@ func TestRankedSearchFindsPrefixAndSubstringMatches(t *testing.T) {
 			t.Fatalf("%s = %q, want %q", query, got, want)
 		}
 	}
-	// A lone combining acute accent and a superscript two.
 	for _, query := range []string{string(rune(0x0301)), string(rune(0x00b2))} {
 		result := searchFor(t, store, alice, "q="+url.QueryEscape(query))
 		if len(result.Journal)+len(result.Thoughts)+len(result.Wishlist) != 0 {
@@ -250,7 +247,6 @@ func TestSearchDateFiltersUseTimeZone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// In Asia/Tokyo: 2026-10-31 23:00, 2026-11-01 01:00 and 2026-11-04 00:00.
 	for _, stamp := range []time.Time{time.Date(2026, 10, 31, 14, 0, 0, 0, time.UTC), time.Date(2026, 10, 31, 16, 0, 0, 0, time.UTC), time.Date(2026, 11, 3, 15, 0, 0, 0, time.UTC)} {
 		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "trip thought " + stamp.Format(time.RFC3339)}, stamp); err != nil {
 			t.Fatal(err)
@@ -283,14 +279,13 @@ func TestSearchLargeEntrySavesSearchesAndRoundTrips(t *testing.T) {
 	store := NewStore(tx)
 	alice := newTestUser(t, tx)
 	var builder strings.Builder
-	for index := range 196608 { // 8 bytes each: 1.5 MiB of distinct tokens
+	for index := range 196608 {
 		fmt.Fprintf(&builder, "w%06x ", index)
 	}
 	content := builder.String()
 	if _, err := store.SaveDailyEntry(ctx, alice, "2026-11-01", content, nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	// w000000 is the first token; w02e630 starts at character 1,520,000, past the 200,000 indexed.
 	for _, token := range []string{"w000000", "w02e630"} {
 		if got := searchFor(t, store, alice, "q="+token); len(got.Journal) != 1 || got.Journal[0].Date != "2026-11-01" {
 			t.Fatalf("%s found %d entries", token, len(got.Journal))
@@ -458,7 +453,6 @@ func TestMemoriesCursorKeepsSubMillisecondThoughts(t *testing.T) {
 	for index := range 19 {
 		create(time.Date(2026, 9, 1, 10, 0, index+1, 0, time.UTC))
 	}
-	// Two thoughts share one millisecond across the 20-item page boundary; neither may be skipped.
 	create(time.Date(2026, 9, 1, 10, 0, 0, 123700000, time.UTC))
 	create(time.Date(2026, 9, 1, 10, 0, 0, 123400000, time.UTC))
 

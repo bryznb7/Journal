@@ -37,18 +37,16 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
   const [view, setView] = useState<EditorView>("write");
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
-  // The refs are written only when a save settles, never while rendering.
   const rememberBase = useCallback((thought: Thought) => { base.current = thought.updatedAt; return thought; }, []);
   const rememberCreated = useCallback((thoughtId: number) => { createdId.current = thoughtId; }, []);
   const save = useMemo(() => createThoughtSave(
-    // eslint-disable-next-line react-hooks/refs -- createThoughtSave calls this only when a request settles, never while rendering
+    // eslint-disable-next-line react-hooks/refs
     (path, init) => api<Thought>(path, init).then(rememberBase),
-    // eslint-disable-next-line react-hooks/refs -- called only after a POST created the thought, never while rendering
+    // eslint-disable-next-line react-hooks/refs
     id, rememberCreated, draftKey
   ), [api, draftKey, id, rememberBase, rememberCreated]);
   const saver = useAutosave(draftKey, save, (status, error) => {
     setSaveStatus(status);
-    // Only a failure pops the toast; saving and saved show inline in the footer.
     setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
     if (status === "Saved securely" && createdId.current !== null) {
       const thoughtId = createdId.current;
@@ -58,7 +56,6 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     }
   }, { base: () => base.current, verify: () => checkAccount(userId) });
 
-  // A new load clears the previous one's state in the render that starts it.
   useResetOn([api, draftKey, id, revision, saver, setStatus], () => {
     if (!saver) return;
     setLoadedKey("");
@@ -83,7 +80,6 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
         let draft: ThoughtDraft | null = null;
         try { draft = parseThoughtDraft(rawDraft); }
         catch { setCorruptDraft(rawDraft); }
-        // A POST that may have been sent is never retried automatically, and a stale draft never overwrites newer text unasked.
         const unsure = id === null && localStorage.getItem(`${draftKey}:created`) === "sending";
         if (draft === null || unsure) {
           if (draft) next = draft;
@@ -127,7 +123,6 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
       onUse={() => {
         setValue(conflict.draft);
-        // Recording the current base keeps a later kill from showing the same conflict again.
         localStorage.setItem(`${draftKey}:base`, base.current);
         setConflict(null);
         void saver?.flush();

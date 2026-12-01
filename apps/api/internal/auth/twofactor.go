@@ -9,8 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// spendSecondFactor accepts a TOTP code (moving totp_last_step) or an unused recovery code (marking it used).
-// Each is one conditional update, so two requests racing with the same code cannot both succeed.
 func (s *Service) spendSecondFactor(ctx context.Context, userID int64, secret []byte, lastStep *int64, code string) (bool, error) {
 	code = normalizeCode(code)
 	if isTOTPCode(code) {
@@ -32,8 +30,6 @@ func (s *Service) spendSecondFactor(ctx context.Context, userID int64, secret []
 	return err == nil && tag.RowsAffected() == 1, err
 }
 
-// secondFactorPassed answers and returns false unless code is a good second factor for userID. invalidStatus is
-// 401 at sign-in and 400 on account routes, where the web app treats 401 as a lost session.
 func (s *Service) secondFactorPassed(w http.ResponseWriter, r *http.Request, userID int64, secret []byte, lastStep *int64, code string, invalidStatus int) bool {
 	if normalizeCode(code) == "" {
 		writeAuthError(w, 401, "two_factor_required", "Enter the 6-digit code from your authenticator app.")
@@ -69,7 +65,6 @@ func (s *Service) loadTwoFactor(ctx context.Context, userID int64) (twoFactorSta
 	return state, err
 }
 
-// manageAllowed applies the per-user account-change limiter and, when password is not nil, checks the current password.
 func (s *Service) manageAllowed(w http.ResponseWriter, r *http.Request, userID int64, password *string) bool {
 	if s.limited("manage:"+strconv.FormatInt(userID, 10), manageMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
@@ -129,7 +124,6 @@ func (s *Service) twoFactorSetup(w http.ResponseWriter, r *http.Request) {
 	writeAuthJSON(w, 200, map[string]string{"secret": totpKey(secret), "uri": totpURI(secret, email)})
 }
 
-// storeRecoveryCodes replaces the user's recovery codes inside tx and returns the new display codes.
 func storeRecoveryCodes(ctx context.Context, tx pgx.Tx, userID int64) ([]string, error) {
 	codes, hashes, err := newRecoveryCodes()
 	if err != nil {
@@ -197,7 +191,6 @@ func (s *Service) twoFactorEnable(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "store recovery codes", err)
 		return
 	}
-	// Anyone already holding another session got in without the second factor, so they sign in again.
 	if _, err = tx.Exec(r.Context(), `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2`, id, digest[:]); err != nil {
 		s.internalError(w, r, "revoke other sessions", err)
 		return
@@ -273,7 +266,6 @@ func (s *Service) twoFactorRecoveryCodes(w http.ResponseWriter, r *http.Request)
 	}
 	defer tx.Rollback(r.Context())
 	var enabled bool
-	// FOR UPDATE keeps a concurrent turn-off from leaving codes behind for an account without the feature.
 	if err = tx.QueryRow(r.Context(), `SELECT totp_secret IS NOT NULL FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&enabled); err != nil {
 		s.internalError(w, r, "new recovery codes", err)
 		return

@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// DeviceSession is one live session as the signed-in devices list shows it. The token hash never leaves the server.
 type DeviceSession struct {
 	ID         string    `json:"id"`
 	Label      string    `json:"label"`
@@ -26,7 +25,6 @@ func writeAuthJSON(w http.ResponseWriter, status int, value any) {
 	_ = json.NewEncoder(w).Encode(value)
 }
 
-// listSessions answers this user's live sessions, this device first, then the most recently used.
 func (s *Service) listSessions(w http.ResponseWriter, r *http.Request) {
 	_, id, digest, err := s.session(r)
 	if err != nil {
@@ -58,7 +56,6 @@ func (s *Service) listSessions(w http.ResponseWriter, r *http.Request) {
 	writeAuthJSON(w, 200, map[string]any{"sessions": sessions})
 }
 
-// revokeSession signs one of this user's sessions out; signing out the current one also clears its cookie.
 func (s *Service) revokeSession(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || sessionID < 1 {
@@ -86,14 +83,12 @@ func (s *Service) revokeSession(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// revokeOtherSessions signs out every session of this user except the one making the request.
 func (s *Service) revokeOtherSessions(w http.ResponseWriter, r *http.Request) {
 	_, id, digest, err := s.session(r)
 	if err != nil {
 		writeAuthError(w, 401, "UNAUTHENTICATED", "Sign in required.")
 		return
 	}
-	// Expired rows are left to the hourly purge, so the count is only devices that were still signed in.
 	tag, err := s.db.Exec(r.Context(), `DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2 AND expires_at > $3`, id, digest[:], s.now())
 	if err != nil {
 		s.internalError(w, r, "revoke other sessions", err)

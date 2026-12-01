@@ -10,5 +10,4 @@ apps/web/test-results/
 apps/web/playwright-report/
 .playwright-mcp/
 *.tsbuildinfo
-# next dev and next build each rewrite it with different paths
 apps/web/next-env.d.ts

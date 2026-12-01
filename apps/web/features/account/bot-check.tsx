@@ -13,7 +13,6 @@ const LOAD_FAILED = "The bot check couldn't load. Check your connection, allow c
 
 let loading: Promise<Turnstile> | undefined;
 
-// One script tag per page; a failed load is forgotten so a later mount can try again.
 function loadTurnstile(): Promise<Turnstile> {
   loading ??= new Promise<Turnstile>((resolve, reject) => {
     const script = document.createElement("script");
@@ -26,7 +25,6 @@ function loadTurnstile(): Promise<Turnstile> {
   return loading;
 }
 
-// Cloudflare's flexible size has a 300px minimum, so narrower cards need the compact widget.
 export function botCheckSize(width: number): "compact" | "normal" {
   return width < 300 ? "compact" : "normal";
 }
@@ -35,7 +33,6 @@ export function botCheckTheme(mode: string | undefined): "light" | "dark" | "aut
   return mode === "light" || mode === "dark" ? mode : "auto";
 }
 
-// Tokens are single use: call spent() after every request that carried one.
 export function useBotCheck(siteKey?: string): { token: string; ready: boolean; widget: ReactNode; spent: () => void } {
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const [token, setToken] = useState("");

@@ -1,5 +1,5 @@
-// precache-hash: 19c2a5518c3efcfb7250c60538f0bfd3ebbab66e7121381cecfff0c8fa719080
-const CACHE = "daybook-static-v6"; // bump with precache-hash, and on any sw.js change
+// precache-hash: 82e549c37d9e887575e8108f9e78ccd734759af29f8b07554d2a305a6cff6987
+const CACHE = "daybook-static-v7";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));

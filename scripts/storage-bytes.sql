@@ -1,8 +1,3 @@
--- Read-only storage numbers for checking the per-account cap. Aggregates only: no ids, no per-user rows.
--- Run through stdin (the file is not inside the db container, so never with -f):
---   dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql
--- Output: storage|<max_account_bytes>|<accounts_over_30MiB>|<max_account_version_bytes>
--- Each account's bytes use the same five expressions as UserStorageBytes in apps/api/db/queries/storage.sql.
 \set QUIET on
 BEGIN READ ONLY;
 WITH per_user AS (

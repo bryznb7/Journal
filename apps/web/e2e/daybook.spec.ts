@@ -94,7 +94,6 @@ test("journal draft recovery and thought create then update", async ({ context, 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 
-  // A server error is a plain failure: "Not saved" and a manual retry. A dropped connection is covered by the offline test.
   let writes = 0;
   await context.route("**/api/journal/2026-09-02", async (route) => {
     if (route.request().method() === "PUT") { writes++; await route.fulfill({ status: 500, json: {} }); }
@@ -112,7 +111,6 @@ test("journal draft recovery and thought create then update", async ({ context, 
   expect(writes).toBe(0);
   await expect(notSaved(page)).toBeVisible();
   expect(writes).toBe(1);
-  // A new page has an empty sessionStorage, so the draft can only come back from localStorage.
   await page.close();
   const reopened = await context.newPage();
   await reopened.goto("/journal/2026-09-02");
@@ -156,7 +154,6 @@ test("offline autosave retries on reconnect", async ({ context, page }) => {
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(editor).toBeEnabled();
   await page.clock.install();
-  // Paused time means only the `online` event, never the 2 s backoff timer, can bring the save back.
   await page.clock.pauseAt(Date.now() + 1000);
   await context.setOffline(true);
   await editor.fill("Synthetic offline draft");
@@ -203,7 +200,6 @@ test("stale draft shows a conflict and sends nothing until the user chooses", as
   await expect(editor).toHaveValue("device text");
 });
 
-// The beforeEach restore clears version history, and the fixture has no 2026-09-05 to 09-07 rows.
 const otherDeviceNote = (page: Page) => page.getByRole("status").filter({ hasText: "This day was also edited on another device or tab." });
 const historyDialog = (page: Page) => page.getByRole("dialog", { name: "Version history" });
 const otherDevice = async (page: Page, date: string) => {
@@ -225,7 +221,6 @@ test("version history lists, restores and reopens", async ({ page }) => {
   await expect(dialog.locator("pre")).toHaveText(["Synthetic other device", "Synthetic first version"]);
   await dialog.getByRole("listitem").filter({ hasText: "Synthetic other device" }).getByRole("button", { name: /^Restore version/ }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore", exact: true }).click();
-  // The dialog closes only after the restore save settles.
   await expect(dialog).toBeHidden();
   await expect(editor).toHaveValue("Synthetic other device");
   await expect(savedStatus(page)).toBeVisible();
@@ -315,7 +310,6 @@ test("offline, conflict and unsaved writing notices fit the phone width", async 
   test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
   await page.goto("/dashboard");
   const prefix = `daybook:${await userIdOf(page)}:journal:`;
-  // The 2026-09-01 draft is never opened, so the shell lists it on every other page.
   await seed(page, { [`${prefix}2026-09-01`]: "Synthetic earlier draft", [`${prefix}2026-09-02`]: "device text", [`${prefix}2026-09-02:base`]: STALE_BASE });
   const shellNotice = page.getByRole("status").filter({ hasText: "Unsaved writing on this device:" });
   const offlineLabel = page.getByRole("status").filter({ hasText: OFFLINE });
@@ -814,7 +808,7 @@ test("wishlist cards and pills in every tab", async ({ page }) => {
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: items }) : route.continue());
   await page.goto("/wishlist");
   const tabs = page.getByRole("tablist", { name: "Wishlist status" }).getByRole("tab");
-  await expect(tabs.first()).toBeVisible(); // count() does not wait for the list to load
+  await expect(tabs.first()).toBeVisible();
   const count = await tabs.count();
   expect(count).toBeGreaterThan(1);
   const seen = new Set<string>();
@@ -870,8 +864,6 @@ test("narrow widths", async ({ page }) => {
   }
 });
 
-// sw.js leaves /api/ requests to the network, so page and context routes still see them; no serviceWorkers: "block" needed.
-// The glob "**/api/reminder" does not match "/api/reminder/device", so the device route is never stubbed by accident.
 const reminder = (over = {}) => ({ time: null, timeZone: null, devices: 0, thisDevice: false, publicKey: null, ...over });
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
 const deviceRequests = (on: Page | BrowserContext) => {
@@ -881,7 +873,6 @@ const deviceRequests = (on: Page | BrowserContext) => {
 };
 
 test("reminder card states and retry", async ({ context, page }) => {
-  // Headless Chromium reports Notification.permission as "denied" even after grantPermissions, so stub the undecided state the card must treat as ready.
   await context.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
   const devices = deviceRequests(page);
   let answer: { status: number; json: unknown } = { status: 200, json: reminder() };
@@ -944,12 +935,10 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
   expect(devices).toEqual([]);
 });
 
-// Keep last: it signs a session out.
 test("sign-out confirms and deletes only after success", async ({ browser, baseURL }, testInfo) => {
   const email = process.env.DAYBOOK_E2E_EMAIL;
   const password = process.env.DAYBOOK_E2E_PASSWORD;
   test.skip(!email || !password, "needs the throwaway account's credentials");
-  // Sign-out revokes the session it runs in, so this test signs in a session of its own.
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
     const signedIn = await context.request.post("/api/auth/sign-in", { headers: { origin: new URL(baseURL!).origin }, data: { email, password } });
@@ -974,7 +963,6 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
     await expect(page).toHaveURL(/\/dashboard$/);
     expect(await stored()).toEqual({ draft: "Synthetic unsaved writing", theme: true });
 
-    // A reload starts from a closed menu on both projects.
     await page.reload();
     await signOut();
     await dialog.getByRole("button", { name: "Sign out and delete unsaved writing" }).click();
@@ -985,7 +973,6 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
   }
 });
 
-// Pinned to the 413 text in apps/api/internal/postgres/storage.go (ErrStorageFull); change both together.
 const STORAGE_FULL = "Your Dearo storage is full (40 MiB). Delete or shorten something, or delete a day's version history, to keep saving.";
 const OUTDATED = "Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device.";
 const refuse = (status: number, code: string, message: string) => (route: Route) =>
@@ -1024,7 +1011,6 @@ test("an outdated page shows the reload banner, no Retry save, and Reload runs w
   await expect(banner.locator("p")).toHaveText(OUTDATED);
   await expect(page.getByRole("button", { name: "Retry save" })).toHaveCount(0);
 
-  // The banner sits before <main>, so Tab from the editor wraps around the page to reach it.
   const reload = banner.getByRole("button", { name: "Reload" });
   await editor.focus();
   let reached = false;
@@ -1034,7 +1020,6 @@ test("an outdated page shows the reload banner, no Retry save, and Reload runs w
   }
   expect(reached, "Tab reaches the Reload button").toBe(true);
 
-  // AC-36: the kept draft is the recovery, so leaving the page must not raise a confirm dialog.
   let dialogs = 0;
   page.on("dialog", (dialog) => { dialogs++; void dialog.dismiss(); });
   await Promise.all([page.waitForEvent("load"), reload.click()]);

@@ -50,8 +50,6 @@ function ThoughtTypeRow({ type, types, api, setStatus, onSaved, onDelete, disabl
   </li>;
 }
 
-// "Manage types" button plus the dialog that adds, renames and deletes thought types.
-// `onClosed` lets the Thoughts page reload so card labels pick up renames and deletions.
 export function ThoughtTypesDialog({ types, onTypesChange, onClosed }: {
   types: ThoughtType[];
   onTypesChange(update: (current: ThoughtType[]) => ThoughtType[]): void;

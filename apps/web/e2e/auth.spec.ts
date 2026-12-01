@@ -88,7 +88,6 @@ test("verify link asks for the sign-up password and signs in", async ({ browser,
 
     await page.getByLabel("Password").fill("wrong-password-1");
     await page.getByRole("button", { name: "Verify and sign in" }).click();
-    // Filtered: Next.js also renders an empty role=alert route announcer.
     await expect(page.getByRole("alert").filter({ hasText: "That password doesn't match the one chosen at sign-up." })).toBeVisible();
     await expect(page.getByLabel("Password")).toHaveValue("wrong-password-1");
 
@@ -114,7 +113,6 @@ test("an expired verify link drops the password form and offers a new link", asy
     await expect(page.getByLabel("Password")).toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText("This link has expired.");
     await expect(page.getByText("Enter your email to get a new link.")).toBeVisible();
-    // The password field that had focus is gone, so focus lands on the Email field of the resend form.
     await expect(page.getByLabel("Email")).toBeFocused();
     await page.getByLabel("Email").fill("synthetic@example.test");
     await page.getByRole("button", { name: "Send a new link" }).click();
@@ -143,7 +141,6 @@ test("an email-change link still verifies on load with no password field",async 
   }
 });
 
-// Needs the app running with Cloudflare's always-pass test site key (1x00000000000000000000AA), whose token is XXXX.DUMMY.TOKEN.XXXX.
 test.describe("bot check", () => {
   test.skip(process.env.DAYBOOK_E2E_TURNSTILE !== "1", "needs the app started with the Turnstile test site key");
 
@@ -165,8 +162,6 @@ test.describe("bot check", () => {
       await page.getByLabel(/13 or older/).check();
       const create = page.getByRole("button", { name: "Create account" });
       await expect(create).toBeEnabled();
-      // The always-pass key hands out the same token every time, so count widget resets to prove spent() ran.
-      // Wrapped after load: trapping window.turnstile before Cloudflare's script runs breaks the script.
       await page.evaluate(() => {
         const w = window as unknown as { __resets: number; turnstile: { reset: (id: string) => void } };
         w.__resets = 0;
@@ -178,7 +173,6 @@ test.describe("bot check", () => {
       expect(bodies).toHaveLength(1);
       expect(bodies[0]).toContain("\"botCheckToken\":\"XXXX.DUMMY.TOKEN.XXXX\"");
 
-      // The spent token was cleared and the widget asked for a new one.
       expect(await page.evaluate(() => (window as unknown as { __resets: number }).__resets)).toBe(1);
       fail = false;
       await expect(create).toBeEnabled();
@@ -279,12 +273,11 @@ test.describe("bot check", () => {
         await page.getByLabel(/13 or older/).check();
         await expect(page.getByRole("button", { name: "Create account" })).toBeEnabled();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        // Cloudflare puts its iframe in a closed shadow root, so measure the widget's host element instead.
         const widget = await page.locator(".daybook-auth-form .bot-check > div").boundingBox();
         const form = await page.locator(".daybook-auth-form").boundingBox();
         expect(widget).not.toBeNull();
         expect(form).not.toBeNull();
-        expect(widget!.height).toBeGreaterThan(100); // compact (150×140), not normal (300×65)
+        expect(widget!.height).toBeGreaterThan(100);
         expect(widget!.x).toBeGreaterThanOrEqual(form!.x);
         expect(widget!.x + widget!.width).toBeLessThanOrEqual(form!.x + form!.width);
       } finally {

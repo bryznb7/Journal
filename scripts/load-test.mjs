@@ -1,17 +1,7 @@
 #!/usr/bin/env node
-// Sign-up and journal load test for the Daybook api (and optionally web). Node built-ins and global fetch only.
-// NEVER run it against production: it creates real accounts, sends mail and writes journal entries.
-// It needs a stack with Cloudflare's Turnstile test keys (the dummy bot-check token) and a Mailpit to read the
-// verification links. Use only the throwaway project daybook-1d-load and the three commands below
-// (~/daybook-load.env holds DAYBOOK_VERSION and the Cloudflare test pair, nothing else):
-//   docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build
-//   docker run --rm --network daybook-1d-load_default -v "$PWD/scripts:/s:ro" node:24-alpine node /s/load-test.mjs --api http://api:8080 --web http://web:3000 --mailpit http://mailpit:8025 --origin http://127.0.0.1:4318
-//   docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env down -v
-// Prints {registers,verified,requests,statuses,healthFails,p50Ms,p95Ms}. Exit 0 means no 5xx, no failed health check, no unexpected status,
-// every registered user verified and p95 within --p95-ms; 1 means a failed check; 2 means bad arguments.
 import { randomBytes } from 'node:crypto';
 
-const CONTRACT = '0'; // keep equal to API_CONTRACT in apps/web/lib/api.ts
+const CONTRACT = '0';
 const USAGE = 'usage: node scripts/load-test.mjs --api <http url> --mailpit <url> --origin <url> [--web <url>] [--rate 50] [--minutes 10] [--p95-ms 1500]';
 const usage = () => { console.error(USAGE); process.exit(2); };
 
@@ -46,7 +36,6 @@ let registers = 0;
 let verified = 0;
 let healthFails = 0;
 
-// Records the duration and status of an api or web request; a status outside `expected` is a miss.
 async function timed(url, init, expected) {
   const start = performance.now();
   let status = 'error';
@@ -56,7 +45,7 @@ async function timed(url, init, expected) {
     await res.arrayBuffer();
     status = res.status;
     headers = res.headers;
-  } catch { /* counted as an error status below */ }
+  } catch {}
   durations.push(performance.now() - start);
   statuses[status] = (statuses[status] ?? 0) + 1;
   if (!expected.includes(status)) misses++;
@@ -73,7 +62,7 @@ async function mailToken(email) {
         const { Text } = await (await fetch(`${mailpit}/api/v1/message/${encodeURIComponent(id)}`)).json();
         return decodeURIComponent(/#token=([^\s]+)/.exec(Text)[1]);
       }
-    } catch { /* Mailpit not ready or message not parsable yet: keep polling */ }
+    } catch {}
     await sleep(250);
   }
   return null;

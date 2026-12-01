@@ -171,7 +171,6 @@ func TestSignInLimitKeys(t *testing.T) {
 	if refused, emailCapped := service.signInLimits("target@example.test", "192.0.2.200"); refused || !emailCapped {
 		t.Fatalf("per-email cap: refused %v, emailCapped %v; want false, true", refused, emailCapped)
 	}
-	// One attacker IP hammering a single email must not fill that email's bucket (short-circuit order).
 	for range loginIPMax {
 		signInLimited("owner@example.test", "203.0.113.20")
 	}

@@ -1,4 +1,3 @@
-// Package push sends empty Web Push requests signed with VAPID, using only the standard library.
 package push
 
 import (
@@ -19,7 +18,6 @@ import (
 
 var b64 = base64.RawURLEncoding
 
-// GenerateVAPIDKeys returns a new P-256 key pair as unpadded base64url: 65-byte public, 32-byte private.
 func GenerateVAPIDKeys(random io.Reader) (public, private string, err error) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), random)
 	if err != nil {
@@ -36,7 +34,6 @@ func GenerateVAPIDKeys(random io.Reader) (public, private string, err error) {
 	return b64.EncodeToString(pub), b64.EncodeToString(priv), nil
 }
 
-// ParseKeys decodes a key pair and checks that the public key belongs to the private key.
 func ParseKeys(public, private string) (*ecdsa.PrivateKey, error) {
 	pub, err := b64.DecodeString(public)
 	if err != nil {
@@ -60,7 +57,6 @@ func ParseKeys(public, private string) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-// NewClient never follows redirects and gives up after ten seconds.
 func NewClient() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
@@ -73,7 +69,6 @@ type Sender struct {
 	Key       *ecdsa.PrivateKey
 }
 
-// Send posts an empty, VAPID-signed push to endpoint and returns the push service's status code.
 func (s Sender) Send(ctx context.Context, endpoint string) (int, error) {
 	u, err := url.Parse(endpoint)
 	if err != nil {
@@ -104,7 +99,6 @@ func (s Sender) Send(ctx context.Context, endpoint string) (int, error) {
 	req.Header.Set("Authorization", "vapid t="+signing+"."+b64.EncodeToString(sig)+", k="+s.PublicKey)
 	resp, err := s.Client.Do(req)
 	if err != nil {
-		// url.Error carries the endpoint, which must never reach a log.
 		var urlError *url.Error
 		if errors.As(err, &urlError) {
 			err = urlError.Err

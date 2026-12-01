@@ -36,9 +36,7 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [unverified, setUnverified] = useState(false);
-  // Set once the API answers bot_check_required (too many failed sign-ins for this email from elsewhere); later sign-ins carry a token.
   const [checkNeeded, setCheckNeeded] = useState(false);
-  // Set once the API answers two_factor_required; later sign-ins send the email, password and code together.
   const [codeNeeded, setCodeNeeded] = useState(false);
   const [code, setCode] = useState("");
   const codeInput = useRef<HTMLInputElement>(null);
@@ -97,7 +95,6 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const wasSent = useRef(false);
-  // Swapping views unmounts the focused control; move focus to the new view so keyboard and screen-reader users land on it.
   useEffect(() => {
     if (sentTo) heading.current?.focus();
     else if (wasSent.current) emailInput.current?.focus();
@@ -109,7 +106,6 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
     catch (failure) { setMessage((failure as Error).message); }
     finally { setPending(false); bot.spent(); }
   }
-  // The form is replaced, so a second submit is impossible; name and email stay filled for "Use a different email".
   if (sentTo) return <div className="daybook-auth-form">
     <h2 ref={heading} tabIndex={-1}>Check your email</h2>
     <p role="status" className="auth-notice">We sent a verification link to <strong>{sentTo}</strong>. It lasts 24 hours. Open it and enter your password to finish.</p>
@@ -156,17 +152,14 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   const bot = useBotCheck(siteKey);
   const started = useRef(false);
   const [message, setMessage] = useState("Verifying your email…");
-  // Only verification links can be reissued: resend-verification cannot reissue email-change links.
   const [canResend, setCanResend] = useState(false);
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState("");
   const [pending, setPending] = useState(false);
-  // A sign-up link is not spent on load: the token waits here until the owner types the sign-up password.
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
   const resendEmail = useRef<HTMLInputElement>(null);
   const expired = useRef(false);
-  // Swapping views unmounts the focused control; an expired link moves focus to the resend form (the page-load invalid link does not).
   useEffect(() => {
     if (expired.current && canResend && !token) { expired.current = false; resendEmail.current?.focus(); }
   }, [canResend, token]);
@@ -177,7 +170,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
     const found = values.get("token");
     const purpose = values.get("purpose") ?? "verify";
     history.replaceState(null, "", location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment is read and removed once, after hydration; the server never sees it
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!found) { setMessage("This verification link is invalid."); setCanResend(true); return; }
     if (purpose !== "email") { setToken(found); setMessage(""); return; }
     accountRequest("/api/auth/verify", { token: found, purpose })
@@ -186,7 +179,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   }, []);
   async function verify(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: the shell must start with the new session
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); location.assign("/dashboard"); }
     catch (failure) {
       const error = failure as ApiError;
@@ -225,7 +218,6 @@ export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  // null until hydrated, since the server never sees the fragment; kept once used, because success removes it from the URL.
   const fragmentToken = useClientValue<string | null>(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "", null);
   const [usedToken, setUsedToken] = useState<string | null>(null);
   const token = usedToken ?? fragmentToken;

@@ -11,9 +11,7 @@ import (
 	"time"
 )
 
-// The web app mirrors these JSON shapes by hand in apps/web/lib/types.ts, and apps/web/test/api-shapes.test.ts
-// checks each fixture against its type. A fixture is what one store method returns, which the handlers write unchanged.
-var responseShapes = map[string]any{ // file -> store method name, or a response type a handler builds itself
+var responseShapes = map[string]any{
 	"settings.json":         "GetSettings",
 	"journal-entry.json":    "GetDailyEntry",
 	"journal-versions.json": "ListJournalVersions",
@@ -51,7 +49,6 @@ func TestResponseShapes(t *testing.T) {
 		path := filepath.Join("testdata", "shapes", name)
 		want, err := os.ReadFile(path)
 		if errors.Is(err, os.ErrNotExist) {
-			// A missing fixture is written, and the run still fails so it gets reviewed and committed.
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -61,14 +58,12 @@ func TestResponseShapes(t *testing.T) {
 			t.Errorf("%s was missing and has been written; review it, then run the tests again", name)
 			continue
 		}
-		// A Windows checkout may hold CRLF.
 		if !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), got) {
 			t.Errorf("%s no longer matches what the API sends; delete it and run the tests again to regenerate it", name)
 		}
 	}
 }
 
-// fill makes every field non-zero, so omitempty drops no key and no pointer is null.
 func fill(value reflect.Value) {
 	switch value.Kind() {
 	case reflect.String:

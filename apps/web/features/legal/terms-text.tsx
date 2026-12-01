@@ -3,7 +3,6 @@ import { contactEmail } from "../../lib/contact";
 import { legalShown, legalValues } from "../../lib/legal";
 import { LegalPage } from "./legal-page";
 
-// Owner values render only as React text, through legalShown.
 export function TermsText({ env }: { env: { [name: string]: string | undefined } }) {
   const values = legalValues(env);
   const shown = legalShown(values);

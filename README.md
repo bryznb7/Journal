@@ -15,7 +15,7 @@ The same inbox receives password reset and email change links. Mailpit captures 
 
 ### Send real verification email during local development
 
-1. Open the ignored `deploy/.env` file. Replace its five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`) with your email provider's SMTP hostname, STARTTLS port, authorized sender address, username, and password or API key. `deploy/.env.example` has worked Resend and Postmark examples. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
+1. Open the ignored `deploy/.env` file. Replace its five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`, the sender name inboxes show, at most 64 characters) with your email provider's SMTP hostname (`SMTP_HOST`), STARTTLS port (`SMTP_PORT`), a sender address the provider has authorized on its verified domain (`SMTP_FROM`), username (`SMTP_USERNAME`), and password or API key (`SMTP_PASSWORD`). For Resend: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend` and `SMTP_PASSWORD=<API key>`. For Postmark: `SMTP_HOST=smtp.postmarkapp.com`, `SMTP_PORT=587`, and the Server API token as both `SMTP_USERNAME` and `SMTP_PASSWORD`. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
 2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Dearo with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
 3. For an account already created, try signing in with its email and password, then select **Resend verification email** when the unverified message appears. Check the real inbox and spam folder. The resend endpoint gives the same success response even if delivery fails; if nothing arrives, check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100` and the provider's delivery logs.
 
@@ -113,7 +113,7 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
 
 ### Launch, in order
 
-1. **O1: domain and DNS.** Buy the VPS and the domain. Add an A record for one host, `daybook.<domain>`, and no AAAA record (IPv6 stays off: Docker's IPv4-only network would merge every IPv6 visitor into one rate-limit bucket). Make it DNS-only, with no CDN proxy, and TTL 300. `dig +short <host>` must return the VPS IP before step 5; until it does, ACME validation fails and Let's Encrypt rate-limits the retries.
+1. **O1: domain and DNS.** Buy the VPS and the domain. Add an A record for one host, `daybook.<domain>`, and no AAAA record (IPv6 stays off: Docker's IPv4-only network would merge every IPv6 visitor into one rate-limit bucket). An AAAA record needs `enable_ipv6` on the Compose network first. Make it DNS-only, with no CDN proxy, and TTL 300. `dig +short <host>` must return the VPS IP before step 5; until it does, ACME validation fails and Let's Encrypt rate-limits the retries.
 2. **O2: harden the server.**
    - Run `adduser daybook` and `usermod -aG sudo,docker daybook`. The docker group is root-equivalent, which is accepted for a single operator.
    - Set up SSH keys. Add `/etc/ssh/sshd_config.d/10-daybook.conf` with `PasswordAuthentication no`, `KbdInteractiveAuthentication no` and `PermitRootLogin no`. Run `systemctl reload ssh` only after a second key-based session works.
@@ -262,7 +262,7 @@ The crontab line is in launch step O6:
 30 19 * * * . "$HOME/.daybook-backup.env" && "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
 ```
 
-`--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping.
+`--dump-only <dir>` runs step 1 only, into `<dir>`, with no log, restic, prune or ping. The script never starts a stopped database: `dc exec` fails, and so does the run.
 ### Restore drill
 
 `scripts/backup-postgres.sh --check <dump>` does the following:
@@ -291,7 +291,15 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
   The routine ends with `curl -fsS <monthly-patch check url>`. An urgent advisory (a vulnerability in something Dearo runs) gets the same routine within the week, not at the next month.
 - **Usage:** a daily line of sign-ups, verified accounts and people who wrote, in Asia/Taipei days, with counts only. The crontab line is `30 16 * * * cd ~/daybook && cat scripts/usage-counts.sql | docker exec -i daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' >> data/backups/usage.log`; it appends yesterday's numbers. Add `-v day=YYYY-MM-DD` to the `psql` command to count another day. Check the log with `node scripts/ops-check.mjs --usage <file>`. `usage.log` stays on the server.
 - **Storage:** before a release that changes the cap, and monthly, run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql`. It prints one line, `storage|<largest account bytes>|<accounts over 30 MiB>|<largest account's version bytes>`, with no ids. If any account is above 30 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go` and, in the same release, the Help storage sentence, the tests that pin the 413 text and Help (AC-7, AC-25, AC-31), `docs/codebase/api.md` and this bullet.
-- **Load test:** in a quiet window, never against the live stack. Write `~/daybook-load.env` with `DAYBOOK_VERSION=<deployed sha12>` and the Cloudflare test key pair from `deploy/.env.example`, and nothing else. Then run the three commands from the header of `deploy/compose.load.yaml`: `docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build`, the `node:24-alpine` run of `scripts/load-test.mjs` on the `daybook-1d-load_default` network, and the same `docker compose ... --env-file ~/daybook-load.env down -v`. Watch the live `/api/health` meanwhile. Expect exit 0, p95 under 1500 ms and `verified` equal to `registers`; record `healthFails`, and record that the test skips Caddy, TLS and a full database. After `down -v`, `docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml ps -a` and `docker image ls --filter reference='daybook-1d-load*' -q` must both print nothing. On a failure, record it, raise `pool_max_conns` in `DATABASE_URL` (for example 10) in a release, and rerun once; a second failure goes to the owner before the first public post.
+- **Load test:** in a quiet window, never against the live stack, and only as the throwaway project `daybook-1d-load`. Write `~/daybook-load.env` with `DAYBOOK_VERSION=<deployed sha12>` and Cloudflare's test key pair, `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, and nothing else; that secret accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX` the load test sends, and production keys reject it. Then run these three commands from `~/daybook` (`deploy/compose.load.yaml` runs the built images and publishes no ports; `down` needs the env file too, or the required `DAYBOOK_VERSION` fails):
+
+  ```sh
+  docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build
+  docker run --rm --network daybook-1d-load_default -v "$PWD/scripts:/s:ro" node:24-alpine node /s/load-test.mjs --api http://api:8080 --web http://web:3000 --mailpit http://mailpit:8025 --origin http://127.0.0.1:4318
+  docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env down -v
+  ```
+
+  Watch the live `/api/health` meanwhile. Expect exit 0, p95 under 1500 ms and `verified` equal to `registers`; record `healthFails`, and record that the test skips Caddy, TLS and a full database. After `down -v`, `docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml ps -a` and `docker image ls --filter reference='daybook-1d-load*' -q` must both print nothing. On a failure, record it, raise `pool_max_conns` in `DATABASE_URL` (for example 10) in a release, and rerun once; a second failure goes to the owner before the first public post.
 
 ### Breach plan
 

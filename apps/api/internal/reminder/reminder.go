@@ -20,7 +20,6 @@ var (
 
 const maxEndpoint = 1024
 
-// Parse checks in order: shape, time, keys, zone, endpoint.
 func Parse(object map[string]json.RawMessage) (postgres.ReminderInput, error) {
 	var in postgres.ReminderInput
 	var endpoint, p256dh, auth string
@@ -60,7 +59,6 @@ func Parse(object map[string]json.RawMessage) (postgres.ReminderInput, error) {
 	return in, nil
 }
 
-// ParseDevice has no host check, because sign-out may send a stale endpoint.
 func ParseDevice(object map[string]json.RawMessage) (string, error) {
 	var endpoint string
 	if !keysAre(object, "endpoint") || json.Unmarshal(object["endpoint"], &endpoint) != nil || !validEndpoint(endpoint) {

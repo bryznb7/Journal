@@ -127,7 +127,6 @@ type OnThisDay struct {
 	Items []MemoryItem `json:"items"`
 }
 
-// ParseOnThisDay accepts only IANA "Area/City" names or UTC, so the day boundary is unambiguous.
 func ParseOnThisDay(date, timeZone string) (OnThisDayParams, error) {
 	day, err := daily.Date(date)
 	if err != nil {
@@ -220,14 +219,12 @@ var (
 	searchTag   = regexp.MustCompile(`^\p{L}[\p{L}\p{N}_-]{0,49}$`)
 )
 
-// ParseSearch validates every /api/search parameter; the time zone only shapes CreatedFrom/CreatedTo and never reaches SQL.
 func ParseSearch(query url.Values, today string) (SearchParams, error) {
 	params := SearchParams{Section: query.Get("section"), RowLimit: 11, Today: today}
 	if tag, ok := query["tag"]; ok {
 		if !searchTag.MatchString(tag[0]) {
 			return SearchParams{}, ErrInvalidSearch
 		}
-		// The validated tag holds only letters, digits, _ and -, so it is safe inside the POSIX regex.
 		tagPattern := `(^|[^[:alnum:]_/&#])#` + strings.ToLower(tag[0]) + `($|[^[:alnum:]_-])`
 		params.TagPattern = &tagPattern
 	}
@@ -238,7 +235,6 @@ func ParseSearch(query url.Values, today string) (SearchParams, error) {
 		}
 		params.Pattern = &pattern
 	}
-	// shortcut: 8 tokens bound the tsquery, raise if people paste long phrases
 	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), 8)
 	if len(tokens) > 0 {
 		tsquery := "'" + strings.Join(tokens, "':* & '") + "':*"
@@ -402,7 +398,6 @@ func MergeMemories(entries []JournalRow, thoughtRows []ThoughtRow, timeZone stri
 	return page, nil
 }
 
-// TimeZone accepts only IANA "Area/City" names or UTC, so a local day boundary is unambiguous.
 func TimeZone(value string) (*time.Location, error) {
 	if value != "UTC" && !strings.Contains(value, "/") {
 		return nil, ErrInvalidTimeZone
@@ -483,7 +478,6 @@ func ParseYear(value string) (int, error) {
 	return year, nil
 }
 
-// SummarizeYear expects rows in ascending date order, as ListDashboardEntries returns them; ties keep the earliest.
 func SummarizeYear(year int, rows []JournalRow) YearReview {
 	review := YearReview{Year: year}
 	var weekdays [7]int
@@ -525,7 +519,6 @@ func countWords(content string) int {
 	return len(strings.Fields(strings.ReplaceAll(content, "\ufeff", " ")))
 }
 
-// Activity lists the word count of each non-empty entry, keeping input order.
 func Activity(entries []JournalRow) []DayActivity {
 	out := []DayActivity{}
 	for _, entry := range entries {

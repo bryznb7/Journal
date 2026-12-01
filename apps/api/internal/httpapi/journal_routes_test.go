@@ -181,7 +181,7 @@ func TestJournalPutPassesSaveOptions(t *testing.T) {
 func TestJournalVersionRoutes(t *testing.T) {
 	const invalidDate = `{"error":{"code":"invalid_date","message":"Date must be a real YYYY-MM-DD value."}}` + "\n"
 	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	store := &fakeJournalStore{versions: []daily.JournalVersion{}} // the real store never returns nil
+	store := &fakeJournalStore{versions: []daily.JournalVersion{}}
 	handler := journalTestHandler(store, time.Now())
 	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-02-30", "", ""); response.Code != 400 || response.Body.String() != invalidDate {
 		t.Fatalf("bad date = %d %q", response.Code, response.Body.String())

@@ -90,7 +90,6 @@ test("active goals are On track within 10 points of expected", () => {
   assert.deepEqual(goalStatus({ ...item, progress: 42 }, today), { label: "On track", tone: "ok" });
   assert.deepEqual(goalStatus({ ...item, progress: 41 }, today), { label: "Behind", tone: "warn" });
   assert.deepEqual(goalStatus({ ...item, progress: 0, startsOn: "2026-09-16", endsOn: "2026-09-16" }, today), { label: "On track", tone: "ok" });
-  // before the start expected clamps to 0; after the end it clamps to 100
   assert.deepEqual(goalStatus({ ...item, progress: 0 }, "2026-08-01"), { label: "On track", tone: "ok" });
   assert.deepEqual(goalStatus({ ...item, progress: 90 }, "2027-01-01"), { label: "On track", tone: "ok" });
   assert.deepEqual(goalStatus({ ...item, progress: 89 }, "2027-01-01"), { label: "Behind", tone: "warn" });

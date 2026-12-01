@@ -166,8 +166,6 @@ test('render loads only self-hosted fonts, and each one ships with its file and 
   }
 });
 
-// A notebook larger than every old slice: 7 board actions (the overview shows 5) and 6 cycles (the overview shows 4),
-// with notebook text that must be escaped on every page.
 const BAD = '<img src=x>';
 const big = {
   board: `${board.trim()}\n| ${BAD}-task | Ops${BAD} | fix/bad | done | step ${BAD}; open low review: ${BAD} | 2026-02-01 |\n`,

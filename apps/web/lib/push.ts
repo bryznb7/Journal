@@ -127,7 +127,6 @@ export async function turnOffReminder({ api, setStatus, subscription }: { api: A
   setStatus("Reminder turned off.", "success");
 }
 
-// Runs after a successful sign-out, so there is no session left to DELETE the server row; the scheduler drops the dead endpoint on 404/410.
 export function forgetThisDevice(serviceWorker?: { getRegistration(): Promise<{ pushManager?: Pick<PushManagerLike, "getSubscription"> } | undefined> }, timeoutMs = 2000): Promise<void> {
   const work = async () => { await (await localSubscription(serviceWorker))?.unsubscribe(); };
   return Promise.race([work().catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))]);

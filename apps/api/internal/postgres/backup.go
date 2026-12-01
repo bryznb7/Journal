@@ -70,7 +70,6 @@ type transactionStarter interface {
 	Begin(context.Context) (pgx.Tx, error)
 }
 
-// snapshotStarter is a pool or connection that can open a transaction with options.
 type snapshotStarter interface {
 	BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
 }
@@ -79,9 +78,6 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 	if now.IsZero() {
 		return BackupDocument{}, errors.New("invalid export date")
 	}
-	// All five reads share one snapshot, so a write from another device in between cannot produce
-	// a file that restore rejects (for example a thought whose new type was created after the types were read).
-	// A store already inside a transaction (tests) reads within it.
 	var tx pgx.Tx
 	var err error
 	switch db := s.db.(type) {
@@ -147,7 +143,6 @@ type JournalExport struct {
 	DailyEntries  []BackupDailyEntry `json:"dailyEntries"`
 }
 
-// ExportJournal reads only the journal rows, for the Markdown export.
 func (s *Store) ExportJournal(ctx context.Context, userID int64) (JournalExport, error) {
 	rows, err := gen.New(s.db).BackupDailyEntries(ctx, userID)
 	if err != nil {

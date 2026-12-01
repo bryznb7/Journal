@@ -16,7 +16,7 @@ func TestTurnstileVerify(t *testing.T) {
 		token    string
 		handler  http.HandlerFunc
 		wantNil  bool
-		wantFail bool // errors.Is(err, errBotCheckFailed)
+		wantFail bool
 		requests int32
 		maxTime  time.Duration
 	}{
