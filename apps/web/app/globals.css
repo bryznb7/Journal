@@ -1020,3 +1020,38 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .thought-delete { margin: 0 0 0 auto; }
   .thought-page .thought-editor { padding: 18px 18px 10px; }
 }
+
+/* Week and year reviews: one page, the numbers said in sentences, sections under tabbed headings. */
+.review-sheet { padding: 28px 36px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.review-lede { max-width: 62ch; margin: 0; font: 400 21px/1.55 var(--reading); text-wrap: pretty; }
+.review-part { min-width: 0; padding-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; border-top: 1px solid var(--hairline); }
+.review-part h2 { margin: 0; display: flex; align-items: center; gap: 10px; font: 700 17px/1.3 var(--ui); }
+.review-part h2 .tab { width: 8px; height: 16px; }
+.review-part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; }
+.review-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 36px; }
+.review-part .row-link .chip { flex: none; }
+.year-story { max-width: 820px; gap: 14px; }
+.year-story p { max-width: 58ch; margin: 0; font: 400 22px/1.6 var(--reading); text-wrap: pretty; }
+.year-story strong { font-weight: 700; }
+.year-story a { text-decoration-color: var(--accent-mark); text-decoration-thickness: 2px; }
+
+/* Memories: one page per day, the date as a normal heading with "Today" or "1 year ago" above it, entries as ruled rows. */
+.timeline { max-width: 820px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.timeline-day { padding: 20px 28px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 14px 34px -20px var(--shadow-lg); }
+.timeline-day::before, .timeline-day::after { display: none; }
+.timeline .when { padding: 0; color: var(--accent-mark); font-size: 13px; font-weight: 700; text-align: left; }
+.timeline-body { gap: 0; }
+.memory-day-title { margin: 0 0 6px; font: 600 22px/1.3 var(--reading); letter-spacing: -.005em; }
+.memory-day-title:focus-visible { outline: none; }
+.timeline .memory { padding: 12px 0; background: none; border-top: 1px solid var(--hairline); border-radius: 0; box-shadow: none; }
+.timeline .memory:hover { border-color: var(--hairline); }
+.timeline .memory-toggle strong { font-weight: 700; }
+.timeline .memory-kind { font-size: 12px; font-weight: 600; }
+.memories-controls { max-width: 820px; }
+@media (max-width: 760px) {
+  .review-sheet { padding: 20px 18px 16px; }
+  .review-lede, .year-story p { font-size: 19px; }
+  .review-two { grid-template-columns: minmax(0, 1fr); }
+  .timeline-day { padding: 16px 18px 6px; }
+}
+.timeline, .memories-controls { margin-left: 0; margin-right: 0; }

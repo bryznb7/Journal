@@ -679,10 +679,12 @@ test("weekly review", async ({ page }) => {
   await page.getByRole("link", { name: "Review your week" }).click();
   await expect(page).toHaveURL(/\/week$/);
   await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
-  for (const label of ["Days written", "Words", "Thoughts captured", "Goals due or overdue"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  // The week is told as one sentence over the journal, thoughts and goals sections.
+  await expect(page.getByText(/^You wrote on \d of the last 7 days, /)).toBeVisible();
+  for (const name of ["Journal", "Thoughts", "Goals due or overdue"]) await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
   const today = localDateString();
   await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: /Week in review/ })).toHaveAttribute("href", "/week");
+  await expect(page.getByRole("link", { name: /Review your week/ })).toHaveAttribute("href", "/week");
   await expect(page.getByRole("link", { name: /Year in review/ })).toHaveAttribute("href", `/year/${reviewYear(today)}`);
 });
 

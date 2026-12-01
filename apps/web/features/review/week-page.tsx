@@ -42,47 +42,48 @@ export function WeekPage() {
   const { days, daysWritten, totalWords } = weekSummary(week.dashboard.activity, week.today);
   const due = goalsDue(week.goals, week.today);
 
+  const thoughtCount = week.thoughts.length;
+  // The week in words, not a row of number tiles.
+  const summary = `You wrote on ${daysWritten} of the last 7 days, ${totalWords.toLocaleString()} ${totalWords === 1 ? "word" : "words"} in all. `
+    + `${thoughtCount ? `${thoughtCount} ${thoughtCount === 1 ? "thought" : "thoughts"} captured` : "No thoughts captured"}, `
+    + `${due.length ? `${due.length} ${due.length === 1 ? "goal is" : "goals are"} due or overdue.` : "and no goals are due."}`;
+
   return (
     <>
       {head}
-      <section className="card strip" aria-label="This week">
-        <div><span className="label">Days written</span><strong>{daysWritten}<small> of 7</small></strong></div>
-        <div><span className="label">Words</span><strong>{totalWords.toLocaleString()}</strong></div>
-        <div><span className="label">Thoughts captured</span><strong>{week.thoughts.length}</strong></div>
-        <div><span className="label">Goals due or overdue</span><strong>{due.length}</strong></div>
-      </section>
-
-      <section className="card">
-        <div className="card-head"><h2 className="card-title">Journal</h2></div>
-        <ul className="list">
-          {days.map((day) => (
-            <li key={day.date}><Link className="row-link" href={`/journal/${day.date}`}><span className="ellipsis">{dayLabel(day.date)}</span><span className="note">{day.words ? `${day.words.toLocaleString()} words` : "Not written"}</span></Link></li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="two">
-        <section className="card">
-          <div className="card-head"><h2 className="card-title">Thoughts</h2><span className="note">{week.thoughts.length} this week</span></div>
-          {week.thoughts.length ? (
-            <ul className="list">
-              {week.thoughts.map((thought) => (
-                <li key={thought.id}><Link className="row-link" href={`/thoughts/${thought.id}`}><span className="chip">{thought.typeName}</span><span className="ellipsis">{thoughtLabel(thought)}</span></Link></li>
-              ))}
-            </ul>
-          ) : <p className="note">No thoughts captured this week.</p>}
+      <section className="sheet review-sheet" aria-label="This week">
+        <p className="review-lede">{summary}</p>
+        <section className="review-part" data-section="journal" aria-labelledby="week-journal">
+          <h2 id="week-journal"><span className="tab" aria-hidden="true" />Journal</h2>
+          <ul className="list">
+            {days.map((day) => (
+              <li key={day.date}><Link className="row-link" href={`/journal/${day.date}`}><span className="ellipsis">{dayLabel(day.date)}</span><span className="note">{day.words ? `${day.words.toLocaleString()} words` : "Not written"}</span></Link></li>
+            ))}
+          </ul>
         </section>
-        <section className="card">
-          <div className="card-head"><h2 className="card-title">Goals due or overdue</h2><Link className="link" href="/wishlist">Open wishlist</Link></div>
-          {due.length ? (
-            <ul className="list">
-              {due.map(({ item, overdue }) => (
-                <li key={item.id}><span className="ellipsis">{item.title}</span><span className="note">{overdue ? "Overdue" : dayLabel(item.endsOn)}</span></li>
-              ))}
-            </ul>
-          ) : <p className="note">No goals due this week.</p>}
-        </section>
-      </div>
+        <div className="review-two">
+          <section className="review-part" data-section="thoughts" aria-labelledby="week-thoughts">
+            <h2 id="week-thoughts"><span className="tab" aria-hidden="true" />Thoughts</h2>
+            {thoughtCount ? (
+              <ul className="list">
+                {week.thoughts.map((thought) => (
+                  <li key={thought.id}><Link className="row-link" href={`/thoughts/${thought.id}`}><span className="chip">{thought.typeName}</span><span className="ellipsis">{thoughtLabel(thought)}</span></Link></li>
+                ))}
+              </ul>
+            ) : <p className="note">No thoughts captured this week.</p>}
+          </section>
+          <section className="review-part" data-section="wishlist" aria-labelledby="week-goals">
+            <div className="review-part-head"><h2 id="week-goals"><span className="tab" aria-hidden="true" />Goals due or overdue</h2><Link className="home-link" href="/wishlist">Open wishlist</Link></div>
+            {due.length ? (
+              <ul className="list">
+                {due.map(({ item, overdue }) => (
+                  <li key={item.id}><span className="ellipsis">{item.title}</span><span className="note">{overdue ? "Overdue" : dayLabel(item.endsOn)}</span></li>
+                ))}
+              </ul>
+            ) : <p className="note">No goals due this week.</p>}
+          </section>
+        </div>
+      </section>
     </>
   );
 }

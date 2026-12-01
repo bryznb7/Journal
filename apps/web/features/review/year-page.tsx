@@ -45,13 +45,13 @@ export function YearPage({ year }: { year: number }) {
     <>
       {head}
       {review.daysWritten === 0 ? <p className="note">No entries in {year}.</p> : (
-        <section className="card strip" aria-label={`${year} summary`}>
-          <div><span className="label">Days written</span><strong>{review.daysWritten}</strong></div>
-          <div><span className="label">Total words</span><strong>{review.totalWords.toLocaleString()}</strong></div>
-          {review.longestEntry && <div><span className="label">Longest entry</span><strong>{review.longestEntry.words.toLocaleString()}<small> words</small></strong><Link className="note" href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link></div>}
-          {review.busiestWeekday && <div><span className="label">Busiest weekday</span><strong>{weekdayName(review.busiestWeekday.weekday)}</strong><span className="note">{review.busiestWeekday.days} days</span></div>}
-          {review.longestStreak && <div><span className="label">Longest streak</span><strong>{review.longestStreak.count}<small> days</small></strong><span className="note">{dayLabel(review.longestStreak.startsOn)} to {dayLabel(review.longestStreak.endsOn)}</span></div>}
-          <div><span className="label">Goals completed</span><strong>{goalsCompletedIn(data.goals, year)}</strong></div>
+        // The year told as a short page of sentences, not a grid of number tiles.
+        <section className="sheet review-sheet year-story" aria-label={`${year} summary`}>
+          <p>You wrote on <strong>{review.daysWritten.toLocaleString()} {review.daysWritten === 1 ? "day" : "days"}</strong> in {year}, <strong>{review.totalWords.toLocaleString()} {review.totalWords === 1 ? "word" : "words"}</strong> in all.</p>
+          {review.longestEntry && <p>Your longest entry ran to <strong>{review.longestEntry.words.toLocaleString()} words</strong>, on <Link href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link>.</p>}
+          {review.busiestWeekday && <p>You wrote most on <strong>{weekdayName(review.busiestWeekday.weekday)}s</strong>: {review.busiestWeekday.days} of them.</p>}
+          {review.longestStreak && <p>Your longest run was <strong>{review.longestStreak.count} days in a row</strong>, {dayLabel(review.longestStreak.startsOn)} to {dayLabel(review.longestStreak.endsOn)}.</p>}
+          <p>{(() => { const done = goalsCompletedIn(data.goals, year); return done ? <>You completed <strong>{done} {done === 1 ? "goal" : "goals"}</strong>.</> : "No goals completed yet."; })()}</p>
         </section>
       )}
     </>
