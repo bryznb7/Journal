@@ -29,25 +29,31 @@ function block(css: string, selector: string): string {
 
 const TOKENS: Record<string, [string, string]> = {
   "--page": ["#e9eef2", "#12181d"],
-  "--surface": ["#ffffff", "#1f1f1f"],
-  "--frame": ["#efece4", "#0f0f0f"],
-  "--surface-subtle": ["#eae8e3", "#232323"],
-  "--select": ["#e1dfdb", "#2c2c2b"],
-  "--hairline": ["#e2ddd2", "#2c2c2c"],
-  "--control-border": ["#8c867b", "#827e77"],
-  "--text": ["#1a1a1a", "#f2efe8"],
-  "--text-muted": ["#656463", "#a7a5a1"],
-  "--accent": ["#e8652b", "#f07a43"],
-  "--on-accent": ["#1a1a1a", "#1a1a1a"],
-  "--accent-mark": ["#b9471a", "#f07a43"],
-  "--ok": ["#2f7d55", "#79c79b"],
-  "--warn": ["#a2650f", "#e3b25e"],
+  "--grid": ["#dce4eb", "#19222a"],
+  "--surface": ["#ffffff", "#1b242b"],
+  "--frame": ["#dfe6ec", "#0d1216"],
+  "--surface-subtle": ["#f2f5f8", "#222d35"],
+  "--select": ["#e2eaf1", "#2b3842"],
+  "--hairline": ["#e1e8ee", "#2a353e"],
+  "--rule": ["#e9eff4", "#25303a"],
+  "--control-border": ["#7b8893", "#6d7c88"],
+  "--text": ["#1e2a32", "#e7edf1"],
+  "--text-muted": ["#56636d", "#9dabb5"],
+  "--accent": ["#1e2a32", "#e7edf1"],
+  "--on-accent": ["#ffffff", "#12181d"],
+  "--accent-mark": ["#c8492b", "#f28a6e"],
+  "--tab-journal": ["#ee6a4d", "#f07c62"],
+  "--tab-thoughts": ["#3ba3d9", "#5bb4e3"],
+  "--tab-memories": ["#e9b949", "#e8c060"],
+  "--tab-wishlist": ["#34a37f", "#4cb892"],
+  "--ok": ["#1f7552", "#6fcf9f"],
+  "--warn": ["#8a5a00", "#e3b25e"],
   "--bad": ["#b3363f", "#f0a19c"],
-  "--heat-0": ["#e3e1dd", "#2a2a29"],
-  "--heat-1": ["#f2c7b1", "#5c3624"],
-  "--heat-2": ["#efa482", "#904e2f"],
-  "--heat-3": ["#eb8252", "#c4663a"],
-  "--heat-4": ["#e8652b", "#f07a43"],
+  "--heat-0": ["#e3e9ee", "#24303a"],
+  "--heat-1": ["#fbd3c7", "#4d2f28"],
+  "--heat-2": ["#f6a48d", "#7d3f30"],
+  "--heat-3": ["#ee7a5c", "#b8553c"],
+  "--heat-4": ["#d9573a", "#f07c62"],
 };
 
 function themeBlocks(): Record<string, string> {
@@ -86,6 +92,14 @@ test("colour pairs meet WCAG contrast", () => {
     check("--accent-mark", "--page", 3);
     for (const bg of ["--page", "--surface"]) check("--control-border", bg, 3);
   }
+});
+
+test("each section has an index tab colour in every theme", () => {
+  for (const [mode, text] of Object.entries(themeBlocks())) {
+    for (const section of ["journal", "thoughts", "memories", "wishlist"]) assert.match(text, new RegExp(`[ 	]--tab-${section}: #[0-9a-f]{6};`), `${section} ${mode}`);
+  }
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  for (const section of ["journal", "thoughts", "memories", "wishlist"]) assert.ok(css.includes(`[data-section="${section}"] { --tab: var(--tab-${section}); }`), section);
 });
 
 test("no var() refers to a removed token", () => {

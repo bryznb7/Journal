@@ -10,8 +10,10 @@ Goals in progress use `goalStatus` and `goalsInProgress` from `lib/wishlist.ts` 
 The sidebar and account menu are implemented in `apps/web/components/app-shell.tsx`.
 The shell provides the local date as `today` on `DaybookContext` (`useLocalToday`, built on `watchLocalDay` in `lib/dates.ts`): it changes at local midnight and is re-checked on `visibilitychange`, `focus` and `pageshow`, because timers pause while a device sleeps.
 The sidebar, Home and `/week` use it, and Home and `/week` refetch when it changes; memories only update their labels.
-The menu sits in the sidebar footer and holds the Appearance choice (Light, Dark, Auto), Account settings, Settings, Help and Sign out.
-A header bar with a search button sits above the page, and on phones the sidebar is a drawer opened from a mobile bar.
+The sidebar lists Home, Journal, Thoughts, Memories and Wishlist, each row marked by its section tab, and Journal carries a dot while today has no entry.
+The account menu opens from the account button at the foot of the sidebar (on phones, the avatar in the top bar) and holds the Appearance choice (Light, Dark, Auto), Account settings, Settings, Help and Sign out; Escape closes it and returns focus to the button that opened it.
+A search field sits above the page.
+At 760px and narrower the sidebar gives way to a top bar (wordmark, search, account) and a bottom tab bar with the same five sections, both labelled "Primary navigation"; the tab bar hides while a text field has focus, so the keyboard keeps the space.
 The desktop sidebar can collapse to an icon rail; the preference is stored in `localStorage` as `daybook:sidebar-collapsed`.
 The Home prompt card and today's journal prompt share a "Different prompt" button whose offset is kept per user in `localStorage` as `daybook:${userId}:prompt-shuffle` (`{date, offset}`, reset daily; the server renders offset 0).
 
@@ -90,8 +92,11 @@ Auth pages never redirect on the cookie.
 
 ## Appearance and design tokens
 
-`apps/web/app/globals.css` defines an elevation scale (`--page`, `--surface`, `--frame`, `--hairline`, `--control-border`) and an orange accent: `--accent` with `--on-accent` fills the one primary action per view, and `--accent-mark` marks accents; `--heat-0` to `--heat-4` is the orange heat ramp, and `--ok`, `--warn` and `--bad` are for status only.
-Sections are told apart by icons and labels, not colour, and `PageHead` takes an icon.
+`apps/web/app/globals.css` is the Open Planner design (spec `docs/superpowers/specs/2026-12-01-open-planner-redesign-design.md`): `--page` is a pale desk under a faint 24px `--grid`, and content sits on white `--surface` pages with a soft shadow; `--frame`, `--hairline`, `--rule` and `--control-border` complete the scale.
+`--accent` with `--on-accent` is the ink fill of the one primary action per view; `.ghost` buttons are underlined text and `.danger` is quiet red text, filled only inside a dialog's actions.
+`--accent-mark` (coral) is the focus ring, caret and small marks; `--heat-0` to `--heat-4` is the coral heat ramp, and `--ok`, `--warn` and `--bad` are for status only.
+Each section has an index tab colour (`--tab-journal`, `--tab-thoughts`, `--tab-memories`, `--tab-wishlist`; Home uses ink), set through a `data-section` attribute and shown as a small `.tab` mark beside the section name, never as a fill.
+The interface uses Figtree (`--ui`) and what people write and read uses Literata (`--reading`), both self-hosted as subset woff2 files in `public/fonts`; `styles.test.ts` checks the token values and their WCAG contrast.
 Light and dark tones are defined together.
 Users can choose light, dark, or system appearance.
 The API and backups retain the historical `accentColor` setting for compatibility, but the browser ignores the legacy `accentColor` field: it offers no accent customization and never uses that value for styling.
@@ -101,11 +106,11 @@ The landing page is the Moleskine landing (a cover CTA card and a layout D previ
 
 The web app is installable.
 `apps/web/app/manifest.ts` serves `/manifest.webmanifest` (name Dearo, `start_url` `/dashboard`, standalone, 192 and 512 PNG icons from `apps/web/public/`, the 512 also listed as maskable).
-`apps/web/app/icon.svg` (a 3×3 grid of days with today in teal, a deliberate exception to the orange accent) is the tab icon and the source the PNGs and `app/apple-icon.png` (the 180px iOS icon) were rendered from with `sharp`; nothing regenerates them automatically.
+`apps/web/app/icon.svg` (a 3×3 grid of days with today in teal, its own colours rather than the app palette) is the tab icon and the source the PNGs and `app/apple-icon.png` (the 180px iOS icon) were rendered from with `sharp`; nothing regenerates them automatically.
 `app/layout.tsx` adds `appleWebApp` metadata, the viewport `interactiveWidget: "resizes-content"` (Android shrinks the layout for the keyboard, so the journal footer with word count and save status, sticky at the bottom of the editor card, stays visible) and light and dark `themeColor` tags that start from the OS colour scheme; `applyThemeColor` in `lib/theme.ts` (and `public/theme-bootstrap.js` at load) puts a media-less `theme-color` tag with id `daybook-theme-color` in front of them for an explicit Light or Dark choice, because the first matching tag wins, and removes it for Auto; it does not edit the two React-managed tags, since React then inserts duplicates when it hydrates.
 The tag carries a `property` attribute because React adopts any head meta whose content, name, property, http-equiv and charset match one it renders, and removing an adopted tag makes React throw on the next client navigation.
-The colours are `#f7f5f0` (light) and `#161616` (dark), equal to `--page` in `globals.css` and repeated in `layout.tsx`, `lib/theme.ts`, `app/manifest.ts`, `public/theme-bootstrap.js` and `public/offline.html` (a unit test checks all six).
-The service worker cache is `daybook-static-v6`.
+The colours are `#e9eef2` (light) and `#12181d` (dark), equal to `--page` in `globals.css` and repeated in `layout.tsx`, `lib/theme.ts`, `app/manifest.ts`, `public/theme-bootstrap.js` and `public/offline.html` (a unit test checks all six).
+The service worker cache is `daybook-static-v7`.
 The manifest also lists two `shortcuts` (`/journal` for today's entry and `/thoughts/new`) and two `screenshots` of the public landing page in `public/screenshots/` (1280×720 wide, 390×844 narrow), captured by hand and not regenerated.
 A hand-written service worker, `public/sw.js` (scope `/`), is registered by `components/service-worker.tsx` in production and only in a secure context.
 It precaches `/offline.html`, `/icon-192.png`, `/offline-theme.js` and `/offline.js` (the page has no inline script, so the nonce CSP needs no exception; the two scripts are answered cache-first), serves the offline page for navigations that fail or get 502-504, and caches nothing else; it calls `skipWaiting` and `clients.claim`.

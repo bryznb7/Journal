@@ -23,18 +23,15 @@ test.beforeEach(async ({ page }) => {
   expect(response.ok(), `Synthetic restore failed with HTTP ${response.status()}`).toBeTruthy();
 });
 
-test("shell, search, account, and mobile navigation", async ({ page }, testInfo) => {
+test("shell, search, account, and mobile navigation", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Skip to main content" })).toHaveAttribute("href", "#main-content");
   const dashboardLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Home" });
-  if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(dashboardLink).toHaveAttribute("aria-current", "page");
   const openAccountMenu = async () => {
-    if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
     await page.getByRole("button", { name: /^Account menu for / }).click();
   };
-  if (testInfo.project.name === "mobile") await page.keyboard.press("Escape");
   await openAccountMenu();
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(signOut).toBeVisible();
@@ -64,17 +61,18 @@ test("shell, search, account, and mobile navigation", async ({ page }, testInfo)
   await search.press("Enter");
   await expect(page).toHaveURL(/\/journal\/2026-09-02$/);
 
-  if (testInfo.project.name === "mobile") {
-    const menu = page.getByRole("button", { name: "Menu", exact: true });
-    await menu.click();
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
-    await page.getByRole("button", { name: "Close navigation" }).click({ position: { x: 380, y: 400 } });
-    await expect(menu).toBeFocused();
-    await menu.click();
-    await page.keyboard.press("Escape");
-    await expect(menu).toBeFocused();
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
-  }
+  // Every section is one tap away; Escape closes the account menu and returns focus to the button that opened it.
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await expect(nav.getByRole("link")).toHaveCount(5);
+  await nav.getByRole("link", { name: "Thoughts", exact: true }).click();
+  await expect(page).toHaveURL(/\/thoughts$/);
+  await expect(nav.getByRole("link", { name: "Thoughts", exact: true })).toHaveAttribute("aria-current", "page");
+  const account = page.getByRole("button", { name: /^Account menu for / });
+  await account.click();
+  await expect(account).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
+  await expect(account).toHaveAttribute("aria-expanded", "false");
 });
 
 test("journal draft recovery and thought create then update", async ({ context, page }) => {
@@ -724,7 +722,7 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
 });
 
 test("client navigation focuses each page h1", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "mobile navigation sits behind the menu button");
+  test.skip(testInfo.project.name !== "desktop", "one viewport is enough for the focus checks");
   const today = localDateString();
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
   const h1 = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
@@ -734,7 +732,7 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
     await nav.getByRole("link", { name: title, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
-  await page.locator("a.side-today").click();
+  await nav.getByRole("link", { name: "Journal", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(page).toHaveURL(new RegExp(`/journal/${today}$`));
   await nav.getByRole("link", { name: "Thoughts", exact: true }).click();
@@ -961,7 +959,6 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
     await seed(page, { [key]: "Synthetic unsaved writing", "daybook:theme": JSON.stringify({ appearanceMode: "dark" }) });
     const stored = () => page.evaluate((k) => ({ draft: localStorage.getItem(k), theme: localStorage.getItem("daybook:theme") !== null }), key);
     const signOut = async () => {
-      if (testInfo.project.name === "mobile") await page.getByRole("button", { name: "Menu", exact: true }).click();
       await page.getByRole("button", { name: /^Account menu for / }).click();
       await page.getByRole("button", { name: "Sign out" }).click();
     };
