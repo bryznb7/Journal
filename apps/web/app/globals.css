@@ -938,3 +938,36 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
   .day-editor .prompt-text { font-size: 20px; }
 }
 .home-row .chip { flex: none; }
+
+/* Pointer feedback everywhere (taste-skill rule 5): buttons press, underlines draw darker. */
+button, a { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, text-decoration-color 180ms ease, transform 120ms ease; }
+button:not(:disabled):active, .button-link:active { transform: translateY(1px); }
+
+/* Journal: the weekday once in Literata with its tab, the date beside it, the day controls in one quiet row. */
+.journal-bar { align-items: center; margin-bottom: 18px; }
+.journal-bar h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: clamp(30px, 3vw, 38px); }
+.journal-bar h1 .tab { align-self: center; margin-right: 2px; }
+.h1-date { color: var(--text-muted); font: 500 18px/1.3 var(--ui); letter-spacing: 0; }
+.day-when { margin: 2px 0 0 24px; color: var(--accent-mark); font-size: 14px; font-weight: 700; }
+.day-nav { gap: 2px; }
+.day-nav .icon-btn { background: transparent; border-color: transparent; border-radius: var(--radius-sm); }
+.day-nav .icon-btn:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.day-nav .icon-btn[aria-expanded="true"] { background: var(--surface); box-shadow: 0 1px 2px var(--shadow); }
+.journal-column .day-editor { padding: 26px 40px 0; }
+.journal-column .day-editor .paper-foot { margin-top: 8px; padding-bottom: 6px; }
+/* Write and Read are text tabs, not a pill switch. */
+.editor-mode-switch { padding: 0; gap: 18px; background: none; border-radius: 0; }
+.editor-mode-switch button { min-height: 44px; padding: 0 2px; color: var(--text-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+.editor-mode-switch button[aria-pressed="true"] { color: var(--text); background: none; border-bottom-color: var(--text); box-shadow: none; }
+.day-thoughts { margin-top: 20px; padding: 20px 28px 12px; }
+.day-thoughts h2 { margin: 0 0 4px; display: flex; align-items: center; gap: 10px; font: 700 17px/1.3 var(--ui); }
+.day-thoughts h2 .tab { width: 8px; height: 16px; }
+.day-thoughts .row-link .chip { flex: none; }
+@media (max-width: 760px) {
+  .journal-bar { align-items: flex-start; }
+  .journal-column .day-editor { padding: 18px 18px 0; }
+  .day-thoughts { padding: 16px 18px 8px; }
+  /* The word count and save state stay above the tab bar, and drop to the bottom while the keyboard is up. */
+  .journal-column .paper-foot { bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .app-shell:has(textarea:focus) .journal-column .paper-foot { bottom: 0; }
+}

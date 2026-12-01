@@ -85,20 +85,23 @@ export function JournalPage({ date }: { date: string }) {
   const days = calendarMonthDays(month);
   const marked = new Set(monthDates?.month === month ? monthDates.dates : []);
   const yesterday = today ? localDateString(new Date(new Date(`${today}T12:00:00`).getTime() - 864e5)) : "";
-  const subtitle = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" });
+  const when = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : "";
+  const day = new Date(`${date}T12:00:00`);
+  // The date appears once, in the heading; the year only when it is not this year.
+  const dayDate = day.toLocaleDateString(undefined, { month: "long", day: "numeric", ...(today && date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
   const recentDates = [...marked].sort().reverse().slice(0, 4);
 
   return <div className="journal-column" data-section="journal">
-    <div className="page-bar">
+    <div className="page-bar journal-bar">
       <div className="page-title">
-        <PageHeading key={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</PageHeading>
-        <p className="sub">{subtitle && `${subtitle}, ${date.slice(0, 4)}`}</p>
+        <PageHeading key={date}><span className="tab" aria-hidden="true" />{day.toLocaleDateString(undefined, { weekday: "long" })} <span className="h1-date">{dayDate}</span></PageHeading>
+        {when && <p className="day-when">{when}</p>}
       </div>
-      <div className="page-actions">
+      <div className="page-actions day-nav">
         <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => goToDay(-1)}>{icons.left}</button>
         <span className="pop" ref={picker}>
-          <button ref={dateButton} type="button" className="ghost" aria-expanded={pickerOpen} aria-controls="journal-picker" onClick={() => setPickerOpen(!pickerOpen)}>
-            {icons.calendar}{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          <button ref={dateButton} type="button" className="icon-btn day-pick" title="Choose a day" aria-expanded={pickerOpen} aria-controls="journal-picker" onClick={() => setPickerOpen(!pickerOpen)}>
+            {icons.calendar}<span className="visually-hidden">{day.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
           </button>
           {pickerOpen && <div className="popover" id="journal-picker" role="group" aria-label="Choose a date">
             <div className="popover-head">
@@ -127,8 +130,8 @@ export function JournalPage({ date }: { date: string }) {
     </div>
     <DayEditor date={date} onSaved={() => setMarkerRevision((revision) => revision + 1)} />
     {thoughtsError && <div role="alert" className="journal-load-error"><p>{thoughtsError}</p><button type="button" onClick={() => setThoughtsAttempt((value) => value + 1)}>Retry thoughts</button></div>}
-    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="card" aria-labelledby="day-thoughts-heading">
-      <h2 id="day-thoughts-heading">Thoughts from this day</h2>
+    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="sheet day-thoughts" data-section="thoughts" aria-labelledby="day-thoughts-heading">
+      <h2 id="day-thoughts-heading"><span className="tab" aria-hidden="true" />Thoughts from this day</h2>
       <ul className="list">
         {dayThoughts.thoughts.map((thought) => <li key={thought.id}>
           <Link className="row-link" href={`/thoughts/${thought.id}`}><span className={`chip ${typeChipClass(dayThoughts.types, thought.typeId)}`}>{thought.typeName}</span><span className="ellipsis">{thoughtLabel(thought)}</span></Link>

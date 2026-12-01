@@ -20,6 +20,7 @@ The desktop sidebar can collapse to an icon rail; the preference is stored in `l
 Today's question has an "Another question" button, on Home and on today's journal page alike, whose offset is kept per user in `localStorage` as `daybook:${userId}:prompt-shuffle` (`{date, offset}`, reset daily; the server renders offset 0).
 
 The journal editor is `DayEditor` (`features/journal/day-editor.tsx`): the day's load, draft restore and conflict, autosave, the other-device note, onboarding, today's question, the footer and Version history; `JournalPage` adds the date bar, the date picker and that day's thoughts, and re-exports the editor's helpers.
+The journal page names the day once (the weekday as the heading, the date beside it, "Today" or "Yesterday" under it, the year only for other years), with Previous day, the calendar picker (a button named by the short date) and Next day in one row; Write and Read are text tabs, and that day's thoughts are ruled rows on their own page.
 The shell's unsaved-writing note skips today's draft on `/dashboard` and `/journal`, which both edit it.
 
 ## Markdown reading
