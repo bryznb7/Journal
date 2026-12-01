@@ -1,145 +1,36 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useDaybook, useLocalToday } from "../../components/app-shell";
-import { DraftConflict } from "../../components/draft-conflict";
-import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
-import { Markdown } from "../../components/markdown";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
-import { parseTags } from "../../lib/tags";
-import Link from "next/link";
-import { checkAccount } from "../../lib/api";
-import { accountChanged, saveFailureMessage } from "../../lib/autosave";
-import { calendarMonthDays, dailyPrompt, localDateString, localDayRange } from "../../lib/dates";
-import { removeDraft, restoredDraftState } from "../../lib/drafts";
-import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
+import { calendarMonthDays, localDateString, localDayRange } from "../../lib/dates";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
-import type { JournalEntry, JournalVersion, Thought, ThoughtType } from "../../lib/types";
-import { useAutosave } from "./use-autosave";
-import { VersionHistoryDialog } from "./version-history-dialog";
+import type { Thought, ThoughtType } from "../../lib/types";
+import { DayEditor } from "./day-editor";
 
-export async function putJournalEntry(
-  put: (body: { content: string; base: string; snapshot: boolean }) => Promise<JournalEntry>,
-  value: string,
-  base: { current: string },
-  forceSnapshot: { current: boolean },
-  isCurrent: () => boolean = () => true
-): Promise<JournalEntry> {
-  const snap = forceSnapshot.current;
-  const saved = await put({ content: value, base: base.current, snapshot: snap });
-  if (isCurrent()) base.current = saved.updatedAt ?? "";
-  if (snap) forceSnapshot.current = false;
-  return saved;
-}
-
-export const countWords = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
-
-export function resumeJournalDraft(forceSnapshot: { current: boolean }, saver: { flush(): Promise<void> }) {
-  forceSnapshot.current = true;
-  return saver.flush();
-}
-
-export async function applyJournalOnboardingStatus(
-  request: Promise<{ hasEntries: boolean }>,
-  isCurrent: () => boolean,
-  canShow: () => boolean,
-  setVisible: (visible: boolean) => void
-): Promise<void> {
-  const { hasEntries } = await request;
-  if (isCurrent()) setVisible(!hasEntries && canShow());
-}
+export { applyJournalOnboardingStatus, countWords, putJournalEntry, resumeJournalDraft } from "./day-editor";
 
 export function JournalPage({ date }: { date: string }) {
-  const { api, userId, setStatus, setTodayWritten } = useDaybook();
+  const { api, setStatus } = useDaybook();
   const router = useRouter();
   const monthInput = useRef<HTMLInputElement>(null);
   const dateButton = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLSpanElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const editor = useRef<HTMLTextAreaElement>(null);
-  const savedKeys = useRef(new Set<string>());
   const today = useLocalToday(null);
   const [monthChoice, setMonthChoice] = useState({ date, month: date.slice(0, 7) });
   const [monthDates, setMonthDates] = useState<{ month: string; dates: string[] } | null>(null);
   const [markerRevision, setMarkerRevision] = useState(0);
-  const [loadedDate, setLoadedDate] = useState("");
-  const [content, setContent] = useState("");
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(0);
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [saveStatus, setSaveStatus] = useState("");
-  const base = useRef("");
-  const dateRef = useRef(date);
-  const forceSnapshot = useRef(false);
-  const [conflict, setConflict] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [view, setView] = useState<EditorView>("write");
-  const historyButton = useRef<HTMLButtonElement>(null);
-  const [otherDevice, setOtherDevice] = useState<{ date: string; text: string | null | false } | null>(null);
-  const [offset, nextPrompt] = usePromptOffset(userId, today);
   const [dayThoughts, setDayThoughts] = useState<{ date: string; thoughts: Thought[]; types: ThoughtType[] } | null>(null);
   const [thoughtsError, setThoughtsError] = useState("");
   const [thoughtsAttempt, setThoughtsAttempt] = useState(0);
   const month = monthChoice.date === date ? monthChoice.month : date.slice(0, 7);
-  const isToday = today === date;
-  const restorePending = otherDevice?.date === date && otherDevice.text !== false;
-  const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
-  const draftKey = `daybook:${userId}:journal:${date}`;
-
-  const saver = useAutosave(
-    draftKey,
-    async (value) => {
-      const saved = await putJournalEntry((body) => api<JournalEntry>(`/api/journal/${date}`, {
-        method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
-      }), value, base, forceSnapshot, () => dateRef.current === date);
-      if (saved.otherDevice) {
-        setOtherDevice({ date, text: null });
-        const keep = (text: string | false) => setOtherDevice((current) => current?.date === date ? { date, text } : current);
-        api<JournalVersion[]>(`/api/journal/versions/${date}`).then((list) => keep(list[0]?.content ?? false), () => keep(false));
-      }
-      if (value.trim()) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
-      if (date === localDateString()) setTodayWritten(value.trim() !== "");
-      setMarkerRevision((revision) => revision + 1);
-    },
-    (status, error) => {
-      setSaveStatus(status);
-      setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
-    },
-    { base: () => base.current, verify: () => checkAccount(userId) }
-  );
-
-  useResetOn([api, attempt, date, draftKey, saver], () => {
-    if (!saver) return;
-    setError("");
-    setLoadedDate("");
-    setSaveStatus("");
-    setConflict(null);
-    setOtherDevice(null);
-  });
-  useEffect(() => {
-    forceSnapshot.current = false;
-    dateRef.current = date;
-    if (!saver) return;
-    const controller = new AbortController();
-    api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
-      if (controller.signal.aborted) return;
-      base.current = entry.updatedAt ?? "";
-      const draft = saver.restore();
-      const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt, entry.content) === "resume";
-      setContent(resume ? draft : entry.content);
-      setLoadedDate(date);
-      if (resume) void resumeJournalDraft(forceSnapshot, saver);
-      else if (draft !== null) setConflict(draft);
-    }).catch((cause: Error) => {
-      if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
-    });
-    return () => controller.abort();
-  }, [api, attempt, date, draftKey, saver]);
 
   useResetOn([api, date, thoughtsAttempt], () => { setDayThoughts(null); setThoughtsError(""); });
   useEffect(() => {
@@ -153,19 +44,6 @@ export function JournalPage({ date }: { date: string }) {
     return () => controller.abort();
   }, [api, date, thoughtsAttempt]);
 
-  useResetOn([api, date, draftKey, onboardingKey, today], () => { if (!today || date !== today) setShowOnboarding(false); });
-  useEffect(() => {
-    if (!today || date !== today) return;
-    const controller = new AbortController();
-    void applyJournalOnboardingStatus(
-      api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal }),
-      () => !controller.signal.aborted,
-      () => !savedKeys.current.has(draftKey) && sessionStorage.getItem(onboardingKey) !== "1",
-      setShowOnboarding
-    ).catch(() => {});
-    return () => controller.abort();
-  }, [api, date, draftKey, onboardingKey, today]);
-
   useEffect(() => {
     const controller = new AbortController();
     api<string[]>(`/api/journal/month/${month}`, { signal: controller.signal })
@@ -175,15 +53,6 @@ export function JournalPage({ date }: { date: string }) {
       });
     return () => controller.abort();
   }, [api, markerRevision, month, setStatus]);
-
-  useEffect(() => {
-    if (!saver) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (saver.hasPending()) { event.preventDefault(); event.returnValue = ""; }
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [saver]);
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -215,32 +84,23 @@ export function JournalPage({ date }: { date: string }) {
   const openDay = (target: string) => { setPickerOpen(false); router.push(`/journal/${target}`); };
   const days = calendarMonthDays(month);
   const marked = new Set(monthDates?.month === month ? monthDates.dates : []);
-  const ready = loadedDate === date && !!saver && conflict === null;
   const yesterday = today ? localDateString(new Date(new Date(`${today}T12:00:00`).getTime() - 864e5)) : "";
-  const subtitle = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" });
+  const when = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : "";
+  const day = new Date(`${date}T12:00:00`);
+  const dayDate = day.toLocaleDateString(undefined, { month: "long", day: "numeric", ...(today && date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
   const recentDates = [...marked].sort().reverse().slice(0, 4);
-  const wordCount = ready ? countWords(content) : 0;
-  const canRestore = saveStatus === "" || saveStatus === "Saved securely";
-  const restoreText = async (text: string) => {
-    if (!saver) return;
-    forceSnapshot.current = true;
-    setContent(text);
-    saver.input(text);
-    await saver.flush();
-  };
-  const closeHistory = () => { setHistoryOpen(false); historyButton.current?.focus(); };
 
-  return <div className="journal-column">
-    <div className="page-bar">
+  return <div className="journal-column" data-section="journal">
+    <div className="page-bar journal-bar">
       <div className="page-title">
-    <PageHeading key={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</PageHeading>
-    <p className="sub">{subtitle && `${subtitle}, ${date.slice(0, 4)}`}</p>
+        <PageHeading key={date}><span className="tab" aria-hidden="true" />{day.toLocaleDateString(undefined, { weekday: "long" })}, <span className="h1-date">{dayDate}</span></PageHeading>
+        {when && <p className="day-when">{when}</p>}
       </div>
-      <div className="page-actions">
+      <div className="page-actions day-nav">
         <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => goToDay(-1)}>{icons.left}</button>
         <span className="pop" ref={picker}>
-          <button ref={dateButton} type="button" className="ghost" aria-expanded={pickerOpen} aria-controls="journal-picker" onClick={() => setPickerOpen(!pickerOpen)}>
-            {icons.calendar}{new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          <button ref={dateButton} type="button" className="icon-btn day-pick" title="Choose a day" aria-expanded={pickerOpen} aria-controls="journal-picker" onClick={() => setPickerOpen(!pickerOpen)}>
+            {icons.calendar}<span className="visually-hidden">{day.toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
           </button>
           {pickerOpen && <div className="popover" id="journal-picker" role="group" aria-label="Choose a date">
             <div className="popover-head">
@@ -265,72 +125,12 @@ export function JournalPage({ date }: { date: string }) {
         </span>
         <button type="button" className="icon-btn" aria-label="Next day" disabled={!today || date >= today} onClick={() => goToDay(1)}>{icons.right}</button>
         {today && date !== today && <button type="button" className="ghost" onClick={() => router.push(`/journal/${today}`)}>Back to today</button>}
-        <button ref={historyButton} type="button" className="ghost" aria-haspopup="dialog" disabled={!ready} onClick={() => setHistoryOpen(true)}>Version history</button>
       </div>
     </div>
-    <article className="paper">
-      {isToday && showOnboarding && !restorePending && <section className="journal-onboarding" aria-labelledby="journal-onboarding-heading">
-        <h2 id="journal-onboarding-heading">Welcome to Dearo</h2>
-        <p>Your journal is private to your account. It saves as you type.</p>
-        <div className="journal-onboarding-actions">
-          <button type="button" className="primary" onClick={() => { setView("write"); requestAnimationFrame(() => editor.current?.focus()); }}>Start writing</button>
-          <button type="button" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
-        </div>
-      </section>}
-      {isToday && <section className="prompt-card" aria-label="Today’s prompt">
-        <p className="prompt-text" aria-live="polite">{dailyPrompt(date, offset)}</p>
-        <button type="button" className="ghost" onClick={nextPrompt}>Different prompt</button>
-      </section>}
-      {error && <div role="alert" className="journal-load-error"><p>{error}</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
-      {!ready && !error && conflict === null && <p role="status" className="note">Loading journal…</p>}
-      {conflict !== null && <DraftConflict text={conflict}
-        onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
-        onUse={() => {
-          setContent(conflict);
-          localStorage.setItem(`${draftKey}:base`, base.current);
-          setConflict(null);
-          forceSnapshot.current = true;
-          void saver?.flush();
-        }}
-        onAppend={content.trim() ? () => {
-          const merged = `${content.trimEnd()}\n\n${conflict.trim()}`;
-          setContent(merged);
-          localStorage.setItem(`${draftKey}:base`, base.current);
-          setConflict(null);
-          saver?.input(merged);
-          void saver?.flush();
-        } : undefined} />}
-      <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => editor.current?.focus()); }} />
-      <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
-      <textarea ref={editor} id="journal-content" rows={16} hidden={view === "read"} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={loadedDate === date ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); saver?.input(event.target.value); }} />
-      {view === "read" && (ready && loadedDate === date && content.trim() ? <Markdown className="paper-read" text={content} /> : <p className="note paper-read-empty">Nothing written this day yet.</p>)}
-      <footer className="paper-foot">
-        <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
-        {wordCount > 0 && <span>{Math.max(1, Math.round(wordCount / 200))} min read</span>}
-        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : ""}</span>
-        {saveStatus === "Save failed" && <button type="button" onClick={() => { void saver?.flush(); }}>Retry save</button>}
-      </footer>
-      {otherDevice?.date === date && <div role="status" className="note other-device-note">
-        <p>This day was also edited on another device or tab. The text it replaced is in Version history.</p>
-        {otherDevice.text !== false && <button type="button" className="primary" disabled={otherDevice.text === null || !canRestore} onClick={async () => {
-          if (typeof otherDevice.text !== "string") return;
-          await restoreText(otherDevice.text);
-          setOtherDevice(null);
-          requestAnimationFrame(() => editor.current?.focus());
-        }}>Load the other text</button>}
-        <button type="button" onClick={() => setHistoryOpen(true)}>View</button>
-        <button type="button" onClick={() => setOtherDevice(null)}>Dismiss</button>
-      </div>}
-      {ready && parseTags(content).length > 0 && <p className="tags-in"><span>Tags in this entry</span><TagList text={content} /></p>}
-    </article>
-    {historyOpen && <VersionHistoryDialog api={api} date={date} canRestore={canRestore} onClose={closeHistory} onRestore={async (text) => {
-      await restoreText(text);
-      setHistoryOpen(false);
-      requestAnimationFrame(() => editor.current?.focus());
-    }} />}
+    <DayEditor date={date} onSaved={() => setMarkerRevision((revision) => revision + 1)} />
     {thoughtsError && <div role="alert" className="journal-load-error"><p>{thoughtsError}</p><button type="button" onClick={() => setThoughtsAttempt((value) => value + 1)}>Retry thoughts</button></div>}
-    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="card" aria-labelledby="day-thoughts-heading">
-      <h2 id="day-thoughts-heading">Thoughts from this day</h2>
+    {dayThoughts?.date === date && dayThoughts.thoughts.length > 0 && <section className="sheet day-thoughts" data-section="thoughts" aria-labelledby="day-thoughts-heading">
+      <h2 id="day-thoughts-heading"><span className="tab" aria-hidden="true" />Thoughts from this day</h2>
       <ul className="list">
         {dayThoughts.thoughts.map((thought) => <li key={thought.id}>
           <Link className="row-link" href={`/thoughts/${thought.id}`}><span className={`chip ${typeChipClass(dayThoughts.types, thought.typeId)}`}>{thought.typeName}</span><span className="ellipsis">{thoughtLabel(thought)}</span></Link>

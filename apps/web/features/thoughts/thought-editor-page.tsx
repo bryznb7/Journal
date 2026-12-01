@@ -122,8 +122,8 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     setStatus("");
   };
 
-  return <>
-    <PageHeading>{id === null ? "New thought" : "Edit thought"}</PageHeading>
+  return <div className="thought-page" data-section="thoughts">
+    <PageHeading><span className="tab" aria-hidden="true" />{id === null ? "New thought" : "Edit thought"}</PageHeading>
     <p className="page-intro">Write it down before it slips away.</p>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thought</button></div>}
     {corruptDraft !== null && <div role="alert" className="thought-draft-error"><p>Your saved draft could not be read. It remains in this browser. Copy what you need from it below, then discard it to keep editing this thought.</p><pre>{corruptDraft}</pre><button type="button" onClick={discardCorruptDraft}>Discard draft</button></div>}
@@ -160,5 +160,5 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       try { removeDraft(localStorage, draftKey); } catch {}
       router.push("/thoughts");
     }} />}
-  </>;
+  </div>;
 }

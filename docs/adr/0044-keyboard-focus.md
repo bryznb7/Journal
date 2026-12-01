@@ -14,13 +14,15 @@ Swapping views moves focus to the new view: after sign-up to the "Check your ema
 Disabling the Appearance options while a choice saves drops focus, so the shell puts it back on the checked option afterwards (`refocusTheme`).
 "Turn off reminders" unmounts together with the summary in the blocked and iOS-install views, so `ReminderCard` hands focus to the card heading rather than dropping it on `body`.
 The reminder reload after a save is quiet: it keeps the form mounted, so focus stays on Save while the server state is re-read, and it sets state only once the requests settle; a visible reload (Retry) clears the card itself first.
-`VersionHistoryDialog` is mounted only while open, and the journal page owns focus on close, returning it to the Version history button.
+`VersionHistoryDialog` is mounted only while open, and the day editor owns focus on close, returning it to the Version history button.
 The search window remembers the last focused element outside it while closed, because its input autofocuses before effects run, and returns focus there when it closes.
 Tab wraps between the first and last control in the search window and otherwise moves natively.
 Arrow keys and Enter act on the result list only from the combobox input, so Enter on Retry presses Retry.
 The highlighted result scrolls into view only after a keyboard move, so hovering never scrolls the list, and moving to the first result scrolls to the top so its group heading shows.
 Escape closes the search window wherever focus is: the window closes itself from its input, and the shell's handler covers focus being elsewhere.
 Ctrl or Cmd K does nothing while a native modal dialog is open, because the page behind it is inert and the search window could not take focus.
+Escape closes the account menu and returns focus to the account button that opened it, in the sidebar or in the phone top bar (`AppShell`).
+On Home, today's editor takes focus once its text has loaded, only on a fine pointer, so a touch screen opens no keyboard, and only on the first Home of a page load, so after client navigation focus stays on the new page's heading (`DayEditor`).
 
 ## Consequences
 
@@ -30,8 +32,8 @@ These handlers look redundant in isolation; removing one strands keyboard users.
 ## Code
 
 - `apps/web/features/account/auth-forms.tsx`: `SignUpForm`, `VerifyEmailForm`
-- `apps/web/components/app-shell.tsx`: `AppShell` (`refocusTheme`, the Escape and Ctrl/Cmd K handlers)
+- `apps/web/components/app-shell.tsx`: `AppShell` (`refocusTheme`, the account menu opener, the Escape and Ctrl/Cmd K handlers)
 - `apps/web/features/settings/reminder-card.tsx`: `ReminderCard` (`load`, the heading focus effect)
 - `apps/web/features/journal/version-history-dialog.tsx`: `VersionHistoryDialog`
-- `apps/web/features/journal/journal-page.tsx`: `JournalPage` (`closeHistory`)
+- `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`closeHistory`, the Home focus effect)
 - `apps/web/components/search-palette.tsx`: `SearchPalette` (`onKeyDown`, the opener and scroll effects)

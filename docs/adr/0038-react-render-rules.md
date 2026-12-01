@@ -18,7 +18,7 @@ It never subscribes, so it suits values that change only through the component's
 `ResetPasswordForm` reads its fragment token this way: `null` until hydrated, and kept in state once used, because success removes it from the URL.
 `useResetOn(deps, reset)` calls `reset()` during render whenever a value in `deps` differs (`Object.is`) from the last render's, React's "adjusting state when a prop changes" pattern, so a load's state is cleared in the same render that starts it.
 `reset()` may only set the calling component's state, and the first render never resets, since state starts out reset.
-`JournalPage` and `ThoughtEditorPage` reset each load this way, `SearchPalette` opens on a clean window in the render that opens it, and `ThoughtListPage` makes its search box follow the URL query when Back or a tag link changes it.
+`DayEditor` and `ThoughtEditorPage` reset each load this way, `SearchPalette` opens on a clean window in the render that opens it, and `ThoughtListPage` makes its search box follow the URL query when Back or a tag link changes it.
 The latest callback for a native event is copied into a ref by a `useLayoutEffect` after render, never during it (`closeAction` in `ConfirmDialog` and `WishlistDialog`).
 `useAutosave` updates its callbacks the same way, after every render and before its saver effect: a new draft key gets a new callbacks object, so a saver for the previous key keeps its own, and the same key updates the object its saver already holds.
 
@@ -37,7 +37,7 @@ Passing a fresh object from `read()` on every call makes React re-render forever
 - `apps/web/components/search-palette.tsx`: `SearchPalette`
 - `apps/web/features/account/auth-forms.tsx`: `ResetPasswordForm`
 - `apps/web/features/journal/use-autosave.ts`: `useAutosave`
-- `apps/web/features/journal/journal-page.tsx`: `JournalPage`
+- `apps/web/features/journal/day-editor.tsx`: `DayEditor`
 - `apps/web/features/thoughts/thought-editor-page.tsx`: `ThoughtEditorPage`
 - `apps/web/features/thoughts/thought-list-page.tsx`: `ThoughtListPage`
 - `apps/web/features/wishlist/wishlist-dialog.tsx`: `WishlistDialog`

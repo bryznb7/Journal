@@ -60,8 +60,8 @@ const accentColors: AccentColor[] = ["green", "blue", "plum", "terracotta", "gol
 const navigation: [string, string, Section][] = [
   ["Home", "/dashboard", "home"],
   ["Journal", "/journal", "journal"],
-  ["Memories", "/memories", "memories"],
   ["Thoughts", "/thoughts", "thoughts"],
+  ["Memories", "/memories", "memories"],
   ["Wishlist", "/wishlist", "wishlist"]
 ];
 const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
@@ -101,13 +101,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const userId = account?.id ?? null;
   const pathname = usePathname();
   const identity = useMemo(() => createShellIdentity(), []);
-  const navToggle = useRef<HTMLButtonElement>(null);
-  const firstNavLink = useRef<HTMLAnchorElement>(null);
-  const sidebar = useRef<HTMLElement>(null);
-  const accountWrap = useRef<HTMLDivElement>(null);
-  const accountButton = useRef<HTMLButtonElement>(null);
+  const accountMenu = useRef<HTMLDivElement>(null);
+  const accountButton = useRef<HTMLButtonElement | null>(null);
   const [outdated, setOutdated] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
   const [savingTheme, setSavingTheme] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [settingsLocked, setSettingsLocked] = useState(false);
@@ -170,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !(pathname === "/journal" && l.href === `/journal/${today}`)) : []);
+      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
     } catch {}
   }, [pathname, userId, today]);
 
@@ -249,13 +245,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
 
   useEffect(() => {
-    const media = matchMedia("(max-width: 760px)");
-    const close = () => setNavOpen(false);
-    media.addEventListener("change", close);
-    return () => media.removeEventListener("change", close);
-  }, []);
-
-  useEffect(() => {
     if (!identityValid || !userId) return;
     const controller = new AbortController();
     api<JournalEntry>(`/api/journal/${today}`, { signal: controller.signal })
@@ -267,7 +256,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!menuOpen) return;
     const outside = (event: PointerEvent) => {
-      if (!accountWrap.current?.contains(event.target as Node)) setMenuOpen(false);
+      const target = event.target as Element;
+      if (!accountMenu.current?.contains(target) && !target.closest?.("[data-account-toggle]")) setMenuOpen(false);
     };
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
@@ -281,14 +271,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       } else if (menuOpen) {
         setMenuOpen(false);
         accountButton.current?.focus();
-      } else if (navOpen) {
-        setNavOpen(false);
-        navToggle.current?.focus();
       }
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [menuOpen, navOpen, searchOpen]);
+  }, [menuOpen, searchOpen]);
 
   const setTodayWritten = useCallback((value: boolean) => setTodayWrittenValue(value), []);
   const openSearch = useCallback((query = "") => { setInitialQuery(query); setSearchOpen(true); }, []);
@@ -310,17 +297,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     setCollapsedChoice(next);
     setMenuOpen(false);
     try { writeCollapsed(localStorage, next); } catch {}
-  };
-
-  const toggleNavigation = () => {
-    const open = !navOpen;
-    setNavOpen(open);
-    if (open) requestAnimationFrame(() => firstNavLink.current?.focus());
-  };
-
-  const closeNavigation = (restoreFocus = false) => {
-    setNavOpen(false);
-    if (restoreFocus) navToggle.current?.focus();
   };
 
   const themeDisabled = savingTheme || !settingsLoaded || settingsLocked;
@@ -370,86 +346,54 @@ export function AppShell({ children }: { children: ReactNode }) {
   const visibleDark = settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, openSearch };
 
+  const unwritten = todayWritten === false;
+  const toggleMenu = (button: HTMLButtonElement) => { accountButton.current = button; setMenuOpen(!menuOpen); };
+  const navLinks = (kind: "side" | "tab") => navigation.map(([label, href, section]) => (
+    <Link
+      className={kind === "side" ? "side-item" : "tab-item"}
+      data-section={section}
+      href={href}
+      key={href}
+      title={kind === "side" && collapsed ? label : undefined}
+      aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
+    >
+      <span className="side-icon">{sectionIcon(section)}</span>
+      {kind === "side" && <span className="tab" aria-hidden="true" />}
+      <span className="side-label">{label}</span>
+      {section === "journal" && unwritten && <><span className="visually-hidden">, today not written yet</span><i className="side-dot" aria-hidden="true" /></>}
+    </Link>
+  ));
+  const accountToggle = (className: string, children: ReactNode) => (
+    <button className={className} type="button" data-account-toggle="" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={(event) => toggleMenu(event.currentTarget)}>
+      {children}
+    </button>
+  );
+
   return (
     <ShellContext.Provider value={context}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className="app-shell" data-collapsed={collapsed ? "" : undefined}>
         <header className="mobile-bar">
-          <button ref={navToggle} className="nav-toggle" type="button" aria-controls="app-sidebar" aria-expanded={navOpen} onClick={toggleNavigation}>
-            {icons.menu}<span>Menu</span>
-          </button>
-          <span className="brand-name">Dearo</span>
-          <span className="mobile-actions">
-            <button type="button" className="icon-btn" aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
-            <Link className="icon-btn" href={`/journal/${today}`} aria-label="Write today's entry">{icons.journal}</Link>
-          </span>
+          <Link className="brand" href="/dashboard" aria-label="Dearo home">{logo}<span className="brand-name">Dearo</span></Link>
+          <button type="button" className="icon-btn flat" aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
+          {accountToggle("mobile-account", <span className="side-avatar" aria-hidden="true">{initial}</span>)}
         </header>
-        <aside
-          className="app-sidebar"
-          data-open={navOpen ? "" : undefined}
-          id="app-sidebar"
-          ref={sidebar}
-          onBlur={(event) => {
-            if (navOpen && (!event.relatedTarget || !sidebar.current?.contains(event.relatedTarget))) {
-              closeNavigation(event.relatedTarget?.classList.contains("nav-backdrop"));
-            }
-          }}
-        >
+        <aside className="app-sidebar" id="app-sidebar">
           <div className="side-top">
-            <Link className="brand" href="/dashboard" aria-label="Dearo home" onClick={() => closeNavigation()}>
+            <Link className="brand" href="/dashboard" aria-label="Dearo home">
               {logo}<span className="brand-name side-hide">Dearo</span>
             </Link>
             <button type="button" className="icon-btn flat side-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
-          <Link className="side-item side-today" href={`/journal/${today}`} title={collapsed ? "Today's entry" : undefined} onClick={() => closeNavigation()}>
-            <span className="side-icon">{icons.plus}{todayWritten === false && <i className="side-dot side-dot-badge" aria-hidden="true" />}</span>
-            <span className="side-label">Today&rsquo;s entry</span>
-            {todayWritten === false && <><span className="visually-hidden">, not written yet</span><i className="side-dot side-dot-inline" aria-hidden="true" /></>}
-          </Link>
-          <nav id="primary-nav" aria-label="Primary navigation">
-            {navigation.map(([label, href, section], index) => (
-              <Link
-                className="side-item"
-                href={href}
-                key={href}
-                ref={index === 0 ? firstNavLink : undefined}
-                title={collapsed ? label : undefined}
-                aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
-                onClick={() => closeNavigation()}
-              >
-                <span className="side-icon">{sectionIcon(section)}</span>
-                <span className="side-label">{label}</span>
-              </Link>
-            ))}
-          </nav>
-          <div className="side-account" ref={accountWrap}>
-            {menuOpen && (
-              <div className="side-menu" id="account-menu" role="group" aria-label="Account">
-                <p className="side-menu-head"><strong>{account.name}</strong><small>{email}</small></p>
-                <p className="side-menu-title" id="appearance-label">Appearance</p>
-                <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
-                  {themeChoices.map(([mode, label, icon], index) => (
-                    <button key={mode} type="button" role="radio" tabIndex={index === Math.max(themeChoices.findIndex(([m]) => m === settings.appearanceMode), 0) ? 0 : -1} aria-checked={settings.appearanceMode === mode} disabled={themeDisabled} onClick={() => chooseTheme(mode)}>
-                      {icons[icon]}{label}{settings.appearanceMode === mode && <span className="side-check">{icons.check}</span>}
-                    </button>
-                  ))}
-                </div>
-                <hr />
-                <Link href="/account" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Account settings</Link>
-                <Link href="/settings" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Settings</Link>
-                <Link href="/help" onClick={() => { setMenuOpen(false); closeNavigation(); }}>Help</Link>
-                <InstallButton />
-                <button type="button" onClick={signOut}>Sign out</button>
-              </div>
-            )}
-            <button ref={accountButton} className="side-user" type="button" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={() => setMenuOpen(!menuOpen)}>
+          <nav id="primary-nav" aria-label="Primary navigation">{navLinks("side")}</nav>
+          <div className="side-account">
+            {accountToggle("side-user", <>
               <span className="side-avatar" aria-hidden="true">{initial}</span>
               <span className="side-name"><strong>{name}</strong><small>{email}</small></span>
               <span className="side-chevron" aria-hidden="true">{icons.right}</span>
-            </button>
+            </>)}
           </div>
         </aside>
-        <button className="nav-backdrop" type="button" aria-label="Close navigation" hidden={!navOpen} onClick={() => closeNavigation(true)} />
         <div className="app-content">
           <div className="shell-topbar">
             <button type="button" className="search-field" aria-label="Search your journal" onClick={() => openSearch()}>
@@ -462,7 +406,27 @@ export function AppShell({ children }: { children: ReactNode }) {
             {children}
           </main>
         </div>
+        <nav className="tab-bar" aria-label="Primary navigation">{navLinks("tab")}</nav>
       </div>
+      {menuOpen && (
+        <div className="side-menu account-menu" id="account-menu" ref={accountMenu} role="group" aria-label="Account">
+          <p className="side-menu-head"><strong>{account.name}</strong><small>{email}</small></p>
+          <p className="side-menu-title" id="appearance-label">Appearance</p>
+          <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
+            {themeChoices.map(([mode, label, icon], index) => (
+              <button key={mode} type="button" role="radio" tabIndex={index === Math.max(themeChoices.findIndex(([m]) => m === settings.appearanceMode), 0) ? 0 : -1} aria-checked={settings.appearanceMode === mode} disabled={themeDisabled} onClick={() => chooseTheme(mode)}>
+                {icons[icon]}{label}{settings.appearanceMode === mode && <span className="side-check">{icons.check}</span>}
+              </button>
+            ))}
+          </div>
+          <hr />
+          <Link href="/account" onClick={() => setMenuOpen(false)}>Account settings</Link>
+          <Link href="/settings" onClick={() => setMenuOpen(false)}>Settings</Link>
+          <Link href="/help" onClick={() => setMenuOpen(false)}>Help</Link>
+          <InstallButton />
+          <button type="button" onClick={signOut}>Sign out</button>
+        </div>
+      )}
       {confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
       <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>

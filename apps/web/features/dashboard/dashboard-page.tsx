@@ -5,11 +5,10 @@ import { useDaybook } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
 import { wordsByDate } from "../../lib/activity";
 import { browserTimeZone } from "../../lib/api";
-import { dailyPrompt } from "../../lib/dates";
 import { onThisDayPath } from "../../lib/memories";
-import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
 import type { Dashboard, MemoryItem, OnThisDay, WishlistItem } from "../../lib/types";
+import { DayEditor } from "../journal/day-editor";
 import { HomeView } from "./home-view";
 
 function greeting(): string {
@@ -18,13 +17,12 @@ function greeting(): string {
 }
 
 export function DashboardPage() {
-  const { api, account, userId, today } = useDaybook();
+  const { api, account, today } = useDaybook();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [memories, setMemories] = useState<MemoryItem[] | null>(null);
   const [goals, setGoals] = useState<WishlistItem[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [offset, onNewPrompt] = usePromptOffset(userId, today);
 
   useResetOn([api, attempt, today], () => setError(""));
   useEffect(() => {
@@ -65,7 +63,7 @@ export function DashboardPage() {
   return (
     <>
       {heading}
-      <HomeView m={{ today, name, greeting: greeting(), prompt: dailyPrompt(today, offset), startedToday, onNewPrompt, dashboard, memories, goals }} />
+      <HomeView m={{ today, name, greeting: greeting(), startedToday, dashboard, memories, goals }} editor={<DayEditor date={today} variant="home" />} />
     </>
   );
 }

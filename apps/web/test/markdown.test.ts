@@ -90,7 +90,7 @@ test("previews drop the marks and keep the words", () => {
 
 test("the journal and thought editors offer Write and Read, and previews use the plain text", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  for (const path of ["features/journal/journal-page.tsx", "features/thoughts/thought-editor-page.tsx"]) {
+  for (const path of ["features/journal/day-editor.tsx", "features/thoughts/thought-editor-page.tsx"]) {
     const src = read(path);
     assert.match(src, /<EditorMode /, path);
     assert.match(src, /<Markdown /, path);

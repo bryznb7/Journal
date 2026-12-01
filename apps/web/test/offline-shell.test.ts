@@ -17,7 +17,7 @@ test("the worker is registered in production only", () => {
 });
 
 test("AC-17: both editors label Offline in the footer only, never in the toast", () => {
-  for (const file of ["features/journal/journal-page.tsx", "features/thoughts/thought-editor-page.tsx"]) {
+  for (const file of ["features/journal/day-editor.tsx", "features/thoughts/thought-editor-page.tsx"]) {
     const source = read(file);
     assert.ok(source.includes("Can't reach Dearo. Kept on this device, will retry"), file);
     assert.doesNotMatch(source, /setStatus\([^\n]*Offline/, file);
@@ -47,7 +47,7 @@ test("AC-19: sign-out confirms before deleting drafts and account deletion clear
 });
 
 test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", () => {
-  for (const file of ["features/thoughts/thought-editor-page.tsx", "features/thoughts/thought-list-page.tsx"]) {
+  for (const file of ["features/thoughts/thought-editor-page.tsx"]) {
     const source = read(file);
     const deleted = source.indexOf('method: "DELETE"');
     assert.ok(deleted >= 0 && source.indexOf("removeDraft(", deleted) > deleted, file);

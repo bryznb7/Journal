@@ -38,6 +38,6 @@ Any change to the saver must keep `apps/web/test/autosave.test.ts`, `apps/web/te
 - `apps/web/lib/autosave.ts`: `createAutosaver`, `activeWrites`
 - `apps/web/lib/drafts.ts`: `restoredDraftState`, `adoptSessionDraft`, `userDraftKeys`, `signOutDevice`
 - `apps/web/features/journal/use-autosave.ts`: `useAutosave`
-- `apps/web/features/journal/journal-page.tsx`: `putJournalEntry`, `JournalPage`
+- `apps/web/features/journal/day-editor.tsx`: `putJournalEntry`, `DayEditor`
 - `apps/web/features/thoughts/thought-editor-page.tsx`: `ThoughtEditorPage`
 - `apps/web/components/app-shell.tsx`: `AppShell` (unsaved-writing list)

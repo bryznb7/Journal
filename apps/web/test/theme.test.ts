@@ -16,10 +16,10 @@ test("applyThemeColor keeps one leading theme-color tag for Light or Dark and re
     })
   } as unknown as Document;
   applyThemeColor("dark", doc);
-  assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#161616"]]);
+  assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#12181d"]]);
   assert.equal(head[0].attrs.property, "daybook-theme-color");
   applyThemeColor("light", doc);
-  assert.deepEqual(head.map((meta) => meta.content), ["#f7f5f0"]);
+  assert.deepEqual(head.map((meta) => meta.content), ["#e9eef2"]);
   applyThemeColor("system", doc);
   assert.deepEqual(head, []);
 });
@@ -34,12 +34,12 @@ test("title-bar colours match --page across css, layout, bootstrap, theme, manif
   const css = read("../app/globals.css");
   const files = { layout: read("../app/layout.tsx"), bootstrap: read("../public/theme-bootstrap.js"), theme: read("../lib/theme.ts"), offline: read("../public/offline.html") };
   const manifest = read("../app/manifest.ts");
-  for (const colour of ["#f7f5f0", "#161616"]) {
+  for (const colour of ["#e9eef2", "#12181d"]) {
     assert.ok(css.includes(`--page: ${colour}`), `--page ${colour}`);
     for (const [name, text] of Object.entries(files)) assert.ok(text.includes(colour), `${name} ${colour}`);
   }
-  assert.match(manifest, /background_color: "#f7f5f0"/);
-  assert.match(manifest, /theme_color: "#f7f5f0"/);
+  assert.match(manifest, /background_color: "#e9eef2"/);
+  assert.match(manifest, /theme_color: "#e9eef2"/);
   for (const [name, text] of Object.entries({ css, manifest, ...files })) {
     for (const old of ["#f7f7f5", "#171716"]) assert.ok(!text.includes(old), `${name} still has ${old}`);
   }

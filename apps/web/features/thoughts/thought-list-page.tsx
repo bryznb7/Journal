@@ -4,12 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
-import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { TagList } from "../../components/tag-list";
-import { removeDraft } from "../../lib/drafts";
 import { thoughtLabel } from "../../lib/search";
 import { typeChipClass } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
@@ -38,7 +35,7 @@ export function createThoughtFilterNavigation(
 }
 
 export function ThoughtListPage() {
-  const { api, userId } = useDaybook();
+  const { api } = useDaybook();
   const router = useRouter();
   const searchParams = useSearchParams();
   const query = searchParams.get("q") ?? "";
@@ -48,7 +45,6 @@ export function ThoughtListPage() {
   const [thoughts, setThoughts] = useState<Thought[] | null>(null);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
-  const [deleting, setDeleting] = useState<Thought | null>(null);
   const filters = useMemo(() => createThoughtFilterNavigation((nextQuery, nextType) => {
     const params = new URLSearchParams();
     if (nextQuery) params.set("q", nextQuery);
@@ -80,7 +76,7 @@ export function ThoughtListPage() {
   const submit = (event: FormEvent) => { event.preventDefault(); filters.apply(search, typeId); };
 
   return <>
-    <PageHead icon={sectionIcon("thoughts")} title="Thoughts" sub="Ideas, questions and things you are grateful for">
+    <PageHead section="thoughts" title="Thoughts" sub="Ideas, questions and things you are grateful for">
       <span className="page-actions">
         <ThoughtTypesDialog types={types} onTypesChange={setTypes} onClosed={() => setRevision((value) => value + 1)} />
         <Link className="button-link primary" href="/thoughts/new" {...linkGuard}>New thought</Link>
@@ -98,23 +94,19 @@ export function ThoughtListPage() {
     </div>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thoughts</button></div>}
     {!thoughts && !error && <p role="status">Loading thoughts…</p>}
-    {thoughts && <ul className="thought-list">
-      {thoughts.map((thought) => <li className="card thought-card" key={thought.id}>
-        <div className="thought-top">
+    {thoughts && <ul className="sheet thought-list">
+      {thoughts.map((thought) => <li className="thought-row" key={thought.id}>
+        <div className="thought-main">
+          <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
+          {thought.title && <p className="thought-excerpt">{markdownToPlain(thought.content)}</p>}
+          <TagList text={`${thought.title ?? ""} ${thought.content}`} />
+        </div>
+        <div className="thought-meta">
           <span className={`chip ${typeChipClass(types, thought.typeId)}`}>{thought.typeName}</span>
           <time className="note" dateTime={thought.updatedAt}>{new Date(thought.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</time>
         </div>
-        <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
-        <p className="thought-excerpt">{markdownToPlain(thought.content)}</p>
-        <TagList text={`${thought.title ?? ""} ${thought.content}`} />
-        <button type="button" className="danger thought-delete" aria-label={`Delete ${thoughtLabel(thought)}`} onClick={() => setDeleting(thought)}>Delete</button>
       </li>)}
       {!thoughts.length && <li className="thought-empty"><p>{query || typeId ? "No thoughts match these filters." : "A little room for your next idea."}</p><Link className="button-link" href="/thoughts/new" {...linkGuard}>New thought</Link></li>}
     </ul>}
-    {deleting && <ConfirmDialog title="Please confirm" description="Delete this thought? This cannot be undone." confirmLabel="Delete thought" onClose={() => setDeleting(null)} onConfirm={async () => {
-      await api<null>(`/api/thoughts/${deleting.id}`, { method: "DELETE" });
-      try { removeDraft(localStorage, `daybook:${userId}:thought:${deleting.id}`); } catch {}
-      setRevision((value) => value + 1);
-    }} />}
   </>;
 }

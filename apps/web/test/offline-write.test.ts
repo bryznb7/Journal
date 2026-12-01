@@ -130,7 +130,7 @@ test("offline.js and lib/drafts.ts agree on the keys, and the page wires them up
   assert.match(shell, /rememberOfflineUser\(localStorage, signedIn\.id\)/);
   const account = readFileSync(new URL("../features/account/account-page.tsx", import.meta.url), "utf8");
   assert.match(account, /forgetOfflineUser\(localStorage\)/);
-  const journal = readFileSync(new URL("../features/journal/journal-page.tsx", import.meta.url), "utf8");
+  const journal = readFileSync(new URL("../features/journal/day-editor.tsx", import.meta.url), "utf8");
   assert.match(journal, /restoredDraftState\(localStorage\.getItem\(`\$\{draftKey\}:base`\), entry\.updatedAt, entry\.content\)/);
   assert.match(journal, /onAppend=/);
 });

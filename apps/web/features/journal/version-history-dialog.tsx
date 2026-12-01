@@ -6,7 +6,7 @@ import type { DaybookContext } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
 import type { JournalVersion } from "../../lib/types";
-import { countWords } from "./journal-page";
+import { countWords } from "./day-editor";
 
 export function VersionHistoryDialog({ api, date, canRestore, onRestore, onClose }: {
   api: DaybookContext["api"];

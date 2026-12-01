@@ -6,7 +6,6 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { StatusPill } from "../../components/status-pill";
 import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
@@ -127,7 +126,7 @@ export function WishlistPage() {
 
   const today = localDateString();
   return <>
-    <PageHead icon={sectionIcon("wishlist")} title="Wishlist" sub="Things you are working toward">
+    <PageHead section="wishlist" title="Wishlist" sub="Things you are working toward">
       <button ref={add} type="button" className="primary" onClick={() => setEditing("new")}>Add item</button>
     </PageHead>
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry wishlist</button></div>}
@@ -142,7 +141,6 @@ export function WishlistPage() {
           const dateRange = [item.startsOn, item.endsOn].map((date) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, dateOptions)).join(" to ");
           const achieved = item.completedAt ? `Achieved on ${new Date(item.completedAt).toLocaleDateString(undefined, dateOptions)}` : "";
           const completeKey = `${item.id}:complete`;
-          const dropKey = `${item.id}:drop`;
           return <article key={item.id} id={`wishlist-item-${item.id}`} tabIndex={-1} aria-labelledby={`wishlist-heading-${item.id}`} className={`card wishlist-card wishlist-${item.state}`}>
             <div className="wishlist-card-heading"><label className="check-control"><input key={item.completedAt ?? "incomplete"} type="checkbox" aria-label={`Mark ${item.title} ${item.completedAt ? "incomplete" : "complete"}`} defaultChecked={Boolean(item.completedAt)} disabled={pending.has(completeKey)} onChange={async (event) => {
               const checkbox = event.currentTarget;
@@ -159,11 +157,7 @@ export function WishlistPage() {
             <span className="progress"><span className="bar"><i style={{ width: `${item.progress}%` }} /></span>{item.progress}%</span>
             <p className="wishlist-meta">{dateRange}{achieved && <small>{achieved}</small>}</p>
             <p className="wishlist-state"><StatusPill status={goalStatus(item, today)} /></p>
-            <div className="wishlist-actions">
-              <button type="button" onClick={() => setEditing(item)}>Edit</button>
-              <button type="button" disabled={pending.has(dropKey)} onClick={() => { void update(item, dropKey, { droppedAt: item.droppedAt ? null : new Date().toISOString(), completedAt: null }).catch(() => {}); }}>{item.droppedAt ? "Restore" : "Drop"}</button>
-              <button type="button" className="danger" onClick={() => setDeleting(item)}>Delete</button>
-            </div>
+            <button type="button" className="wishlist-open" onClick={() => setEditing(item)}><span className="visually-hidden">Edit {item.title}</span></button>
           </article>;
         })}
         {!items.some((item) => wishlistMatchesFilter(item, filter)) && <p>{wishlistEmptyText(items.length)}</p>}

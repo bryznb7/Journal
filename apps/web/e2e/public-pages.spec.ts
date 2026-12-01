@@ -285,7 +285,7 @@ async function inspectShell(page: Page) {
       h1Count: all("h1").length,
       overflow: document.documentElement.scrollWidth - window.innerWidth,
       brand: !!q("header a[href='/']"),
-      toggle: !!q("header [role=radiogroup][aria-label=Appearance]"),
+      toggle: !!q("footer [role=radiogroup][aria-label=Appearance]"),
       footerText: (q("footer") as HTMLElement).innerText,
       footerInteractive: all("footer a, footer button, footer [role=radio]").length,
       footerLinks: all("footer a").map((a) => a.getAttribute("href")),
@@ -326,7 +326,7 @@ for (const viewport of [DESKTOP, PHONE]) {
           expect(r.brand && r.toggle, at).toBe(true);
           expect(r.footerText, at).toContain("A private daily journal.");
           expect(r.footerText, at).toContain("©");
-          expect(r.footerInteractive, at).toBe(3);
+          expect(r.footerInteractive, at).toBe(6);
           expect(r.footerLinks, at).toEqual(["/help", "/privacy", "/terms"]);
           expect(r.small, at).toEqual([]);
           expect(r.hiddenFocusable, at).toBe(0);
@@ -423,7 +423,7 @@ test("phone layout", async ({ browser, baseURL }) => {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode);
     try {
       await page.goto("/");
-      await expect(page.locator(".public-nav-links")).toBeVisible();
+      await expect(page.locator(".landing-actions .public-text-link")).toBeVisible();
       await expect(page.locator(".public-theme-label", { hasText: "Light" })).toBeVisible();
       await expect(page.locator(".landing-mock .heat-months").first()).toBeVisible();
       const leftover = await page.evaluate(() => ["journal", "memories", "thoughts", "wishlist"]

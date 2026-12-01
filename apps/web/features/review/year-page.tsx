@@ -5,14 +5,23 @@ import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
+import { LifeWeeks, YearHeatmap } from "../../components/charts";
+import { lifeWeeks } from "../../lib/dates";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
-import type { WishlistItem, YearReview } from "../../lib/types";
+import type { Dashboard, WishlistItem, YearReview } from "../../lib/types";
 
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 
 export function YearPage({ year }: { year: number }) {
-  const { api } = useDaybook();
+  const { api, today } = useDaybook();
+  const [recent, setRecent] = useState<Dashboard | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal: controller.signal })
+      .then((value) => { if (!controller.signal.aborted) setRecent(value); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [api, today]);
   const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[] } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -31,7 +40,7 @@ export function YearPage({ year }: { year: number }) {
   }, [api, year, attempt]);
 
   const head = (
-    <PageHead icon={sectionIcon("journal")} title={`${year} in review`} sub="Your year of pages at a glance.">
+    <PageHead section="journal" title={`${year} in review`} sub="Your year of pages at a glance.">
       <div className="page-actions">
         <Link className="ghost" href={`/year/${year - 1}`}>Previous year</Link>
         {year < new Date().getFullYear() && <Link className="ghost" href={`/year/${year + 1}`}>Next year</Link>}
@@ -46,15 +55,29 @@ export function YearPage({ year }: { year: number }) {
     <>
       {head}
       {review.daysWritten === 0 ? <p className="note">No entries in {year}.</p> : (
-        <section className={`card strip${3 + [review.longestEntry, review.busiestWeekday, review.longestStreak].filter(Boolean).length > 4 ? " strip-3" : ""}`} aria-label={`${year} summary`}>
-          <div><span className="label">Days written</span><strong>{review.daysWritten}</strong></div>
-          <div><span className="label">Total words</span><strong>{review.totalWords.toLocaleString()}</strong></div>
-          {review.longestEntry && <div><span className="label">Longest entry</span><strong>{review.longestEntry.words.toLocaleString()}<small> words</small></strong><Link className="note" href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link></div>}
-          {review.busiestWeekday && <div><span className="label">Busiest weekday</span><strong>{weekdayName(review.busiestWeekday.weekday)}</strong><span className="note">{review.busiestWeekday.days} days</span></div>}
-          {review.longestStreak && <div><span className="label">Longest streak</span><strong>{review.longestStreak.count}<small> days</small></strong><span className="note">{dayLabel(review.longestStreak.startsOn)} to {dayLabel(review.longestStreak.endsOn)}</span></div>}
-          <div><span className="label">Goals completed</span><strong>{goalsCompletedIn(data.goals, year)}</strong></div>
+        <section className="sheet review-sheet year-story" aria-label={`${year} summary`}>
+          <p>You wrote on <strong>{review.daysWritten.toLocaleString()} {review.daysWritten === 1 ? "day" : "days"}</strong> in {year}, <strong>{review.totalWords.toLocaleString()} {review.totalWords === 1 ? "word" : "words"}</strong> in all.</p>
+          {review.longestEntry && <p>Your longest entry ran to <strong>{review.longestEntry.words.toLocaleString()} words</strong>, on <Link href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link>.</p>}
+          {review.busiestWeekday && <p>You wrote most on <strong>{weekdayName(review.busiestWeekday.weekday)}s</strong>: {review.busiestWeekday.days} of them.</p>}
+          {review.longestStreak && <p>Your longest run was <strong>{review.longestStreak.count} days in a row</strong>, {dayLabel(review.longestStreak.startsOn)} to {dayLabel(review.longestStreak.endsOn)}.</p>}
+          <p>{(() => { const done = goalsCompletedIn(data.goals, year); return done ? <>You completed <strong>{done} {done === 1 ? "goal" : "goals"}</strong>.</> : "No goals completed yet."; })()}</p>
         </section>
       )}
+      {recent && (() => { const lived = recent.birthDate ? lifeWeeks(recent.birthDate, today) : null; return (
+        <section className="sheet review-sheet year-pages" aria-labelledby="year-pages">
+          <h2 id="year-pages">Your last twelve months</h2>
+          <YearHeatmap activity={recent.activity} today={today} />
+          <section className="life-part" aria-labelledby="year-life">
+            <h3 id="year-life">Life in weeks</h3>
+            {lived !== null ? (
+              <>
+                <p className="note">{`${lived.toLocaleString()} of 5,200 weeks. Each square is one week; the bright one is this week, still being written.`}</p>
+                <LifeWeeks weeks={lived} />
+              </>
+            ) : <p className="note">Add your birth date in <Link href="/settings">Settings</Link> to see your life in weeks.</p>}
+          </section>
+        </section>
+      ); })()}
     </>
   );
 }

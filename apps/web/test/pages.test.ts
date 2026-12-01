@@ -18,11 +18,11 @@ test("wishlist cards use goalStatus pills", () => {
 });
 
 test("journal prompt matches the dashboard prompt card", () => {
-  const src = read("features/journal/journal-page.tsx");
+  const src = read("features/journal/day-editor.tsx");
   assert.match(src, /<section className="prompt-card" aria-label="Today’s prompt">/);
   assert.match(src, /<p className="prompt-text" aria-live="polite">/);
   assert.match(src, /usePromptOffset\(userId, today\)/);
-  assert.match(read("features/dashboard/dashboard-page.tsx"), /usePromptOffset\(userId, today\)/);
+  assert.match(read("features/dashboard/dashboard-page.tsx"), /<DayEditor date=\{today\} variant="home" \/>/);
   const hook = read("components/use-prompt-offset.ts");
   assert.match(hook, /readPromptOffset\(localStorage, userId, today\)/);
   assert.match(hook, /writePromptOffset\(localStorage, userId, today, offset \+ 1\)/);
@@ -30,10 +30,10 @@ test("journal prompt matches the dashboard prompt card", () => {
 });
 
 test("one primary per page outside dialogs", () => {
-  assert.equal(count(read("features/dashboard/home-view.tsx"), primary), 1);
+  assert.equal(count(read("features/dashboard/home-view.tsx"), primary), 0);
   assert.equal(count(read("features/wishlist/wishlist-page.tsx"), primary), 1);
   assert.equal(count(read("features/thoughts/thought-list-page.tsx"), primary), 1);
-  const journal = read("features/journal/journal-page.tsx");
+  const journal = read("features/journal/day-editor.tsx");
   assert.equal(count(journal, primary), 2);
   assert.match(journal, /isToday && showOnboarding && !restorePending &&/);
   assert.match(journal, /const restorePending = otherDevice\?\.date === date && otherDevice\.text !== false;/);

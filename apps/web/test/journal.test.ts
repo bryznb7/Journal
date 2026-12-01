@@ -79,7 +79,7 @@ test("a resumed draft forces a snapshot and a date change clears the flag", asyn
   await resumeJournalDraft(flag2, saver2);
   assert.deepEqual(bodies, [{ content: "restored", base: "", snapshot: true }]);
 
-  const source = readFileSync(new URL("../features/journal/journal-page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../features/journal/day-editor.tsx", import.meta.url), "utf8");
   const get = source.indexOf("api<JournalEntry>(`/api/journal/${date}`, { signal");
   const effect = source.lastIndexOf("useEffect(", get);
   const reset = source.indexOf("forceSnapshot.current = false;", effect);
@@ -155,11 +155,12 @@ test("current journal status shows an empty journal and hides one with entries",
   assert.equal(visible, false);
 });
 
-test("both prompt pages offer a different prompt and the journal keeps its draft key and today gate", () => {
+test("Home and the journal share one day editor that offers another question, keeps its draft key and today gate", () => {
   const read = (name: string) => readFileSync(new URL(`../features/${name}`, import.meta.url), "utf8");
-  assert.ok(read("dashboard/home-view.tsx").includes("Different prompt"));
-  const journal = read("journal/journal-page.tsx");
-  for (const s of ["Different prompt", "`daybook:${userId}:journal:${date}`", "isToday &&"]) assert.ok(journal.includes(s), s);
+  assert.ok(read("dashboard/dashboard-page.tsx").includes("<DayEditor"));
+  assert.ok(read("journal/journal-page.tsx").includes("<DayEditor"));
+  const journal = read("journal/day-editor.tsx");
+  for (const s of ["Another question", "`daybook:${userId}:journal:${date}`", "isToday &&"]) assert.ok(journal.includes(s), s);
 });
 
 test("the version history dialog and the conflict notice carry the version history copy", () => {
@@ -171,6 +172,6 @@ test("the version history dialog and the conflict notice carry the version histo
 });
 
 test("AC-30 onboarding card copy", () => {
-  const source = readFileSync(new URL("../features/journal/journal-page.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../features/journal/day-editor.tsx", import.meta.url), "utf8");
   for (const s of ["Welcome to Dearo", "Your journal is private to your account. It saves as you type.", "journal-onboarding-dismissed", 'sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false);']) assert.ok(source.includes(s), s);
 });

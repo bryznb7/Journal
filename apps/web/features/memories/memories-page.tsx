@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { PageHead } from "../../components/page-head";
-import { sectionIcon } from "../../components/icons";
 import { browserTimeZone } from "../../lib/api";
 import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
@@ -67,21 +66,21 @@ export function MemoriesPage() {
   let itemIndex = 0;
 
   return <>
-    <PageHead icon={sectionIcon("memories")} title="Memories" sub="Your days and thoughts, kept together." />
+    <PageHead section="memories" title="Memories" sub="Your days and thoughts, kept together." />
     <div ref={timeline} className="timeline" aria-busy={loading}>
       {groups.map(({ day, items: dayItems }) => {
         const start = itemIndex;
         return <section key={start} className="timeline-day" aria-labelledby={`memory-day-${start}`}>
           <span className="when">{today ? yearsAgoLabel(day, today) : ""}</span>
           <div className="timeline-body">
-            <h2 id={`memory-day-${start}`} className="label" tabIndex={-1}>{memoryDayLabel(day)}</h2>
+            <h2 id={`memory-day-${start}`} className="memory-day-title" tabIndex={-1}>{memoryDayLabel(day)}</h2>
             {dayItems.map((item) => {
               const index = itemIndex++;
               const expanded = open.has(index);
-              return <div key={index} className={`card memory memory-${item.kind}`}>
+              return <div key={index} className={`memory memory-${item.kind}`}>
                 <button id={`memory-item-${index}`} type="button" className="memory-toggle" aria-expanded={expanded} onClick={() => setOpen((current) => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })}>
                   <span className="memory-kind">{item.kind === "journal" ? "Journal" : item.typeName}</span>
-                  <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>
+                  {(item.kind === "journal" || item.title) && <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>}
                   <span className={expanded ? "memory-text is-open" : "memory-text"}>{markdownToPlain(item.excerpt)}</span>
                   {item.kind === "thought" && <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}
                 </button>

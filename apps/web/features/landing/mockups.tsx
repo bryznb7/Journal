@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { WordBars, YearHeatmap } from "../../components/charts";
+import { YearHeatmap } from "../../components/charts";
 import { icons } from "../../components/icons";
 import { StatusPill } from "../../components/status-pill";
 import { addDays } from "../../lib/activity";
@@ -15,11 +15,19 @@ export const SAMPLE_ACTIVITY: Dashboard["activity"] = Array.from({ length: 367 }
 
 const SAMPLE_PROMPT = "What is one small thing you want to remember about today?";
 const SAMPLE_BODY = "The market was quiet this morning. I walked home the long way and noticed the plane trees had finally turned. Writing it down now so I remember how calm it felt.";
-const SAMPLE_WORDS = 31;
+
+const SAMPLE_SPREAD = {
+  weekday: "Tuesday", date: "November 3", another: "Another question", words: "31 words", saved: "Saved", open: "Open full page",
+  greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
+  streak: "12 days in a row. Write today to make it 13.",
+  days: [["Wed", "28", true], ["Thu", "29", true], ["Fri", "30", false], ["Sat", "31", true], ["Sun", "1", true], ["Mon", "2", true], ["Tue", "3", false]] as const,
+  memoryTitle: "On this day", memory: "Started the new notebook today. Three pages in, and I already like the habit.", memoryWhen: "One year ago",
+  goalsTitle: "Goals", thoughtsTitle: "Latest thoughts"
+};
 
 const SAMPLE_MEMORIES = [
-  { when: "One year ago", text: "Started the new notebook today. Three pages in, and I already like the habit." },
-  { when: "2 years ago", text: "Long walk, bad coffee, good conversation. Nothing happened, and that was nice." }
+  { when: "One year ago", day: "Monday, November 3", text: "Started the new notebook today. Three pages in, and I already like the habit." },
+  { when: "2 years ago", day: "Sunday, November 3", text: "Long walk, bad coffee, good conversation. Nothing happened, and that was nice." }
 ];
 
 const SAMPLE_THOUGHTS = [
@@ -34,12 +42,10 @@ const SAMPLE_WISHES = [
   { title: "Run a 10k", pct: 70, status: { label: "On track", tone: "ok" } }
 ] as const;
 
-const SAMPLE_HOME_STATS = [
-  { label: "Days written", value: "3", unit: " of 3", note: "This month · 100%", bar: 100 },
-  { label: "Words, last 14 days", value: "1,240", note: "Up 18% on the week before" },
-  { label: "Typical entry", value: "413", unit: " words", note: "You write most on Sundays" },
-  { label: "Entries this year", value: "212", note: "Every one is a page you can reread" }
-];
+const SAMPLE_YEAR = {
+  title: "Your year", link: "Year in review", pages: "212 pages so far this year. Every one is a page you can reread.",
+  story: "You wrote most on Sundays, and your longest run was 12 days in a row."
+};
 
 const Frame = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
   <div className={`landing-mock ${className}`} aria-hidden="true">
@@ -49,12 +55,28 @@ const Frame = ({ children, className = "" }: { children: ReactNode; className?: 
 );
 
 export function JournalMockup() {
+  const s = SAMPLE_SPREAD;
   return (
-    <Frame>
-      <div className="paper">
-        <div className="prompt-card"><p className="dx-label">Today’s prompt</p><p className="prompt-text">{SAMPLE_PROMPT}</p></div>
-        <p className="landing-paper-text">{SAMPLE_BODY}</p>
-        <div className="paper-foot"><span>{SAMPLE_WORDS} words</span><span className="saved">{icons.check}Saved</span></div>
+    <Frame className="landing-spread">
+      <div className="spread">
+        <div className="spread-page spread-today" data-section="journal">
+          <div className="spread-head"><p className="spread-title">{s.weekday}</p><span className="spread-date">{s.date}</span></div>
+          <div className="day-editor landing-day">
+            <div className="prompt-card"><p className="prompt-text">{SAMPLE_PROMPT}</p><span className="landing-quiet">{s.another}</span></div>
+            <p className="landing-ruled">{SAMPLE_BODY}</p>
+            <div className="paper-foot"><span>{s.words}</span><span className="saved">{icons.check}{s.saved}</span><span className="landing-quiet">{s.open}</span></div>
+          </div>
+        </div>
+        <div className="spread-page spread-week landing-week">
+          <p className="home-greeting">{s.greeting}</p>
+          <p className="week-sentence">{s.summary}</p>
+          <p className="week-streak"><span className="streak-mark">{icons.flame}</span>{s.streak}</p>
+          <ol className="day-strip">{s.days.map(([name, number, written]) => <li key={name}><span className={`day-mark${written ? " written" : ""}${name === "Tue" ? " today" : ""}`}><span className="day-name">{name}</span><span className="day-number">{number}</span><span className="day-dot" /></span></li>)}</ol>
+          <div className="home-part" data-section="memories"><p className="landing-part-title"><span className="tab" />{s.memoryTitle}</p><p className="home-quote">{s.memory}</p><span className="note">{s.memoryWhen}</span></div>
+          <div className="home-part" data-section="wishlist"><p className="landing-part-title"><span className="tab" />{s.goalsTitle}</p>
+            {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => <div key={title} className="home-goal"><span className="goal-box" /><span className="home-ellipsis">{title}</span><span className="goal-meta">{`${pct}% · ${status.label}`}</span></div>)}
+          </div>
+        </div>
       </div>
     </Frame>
   );
@@ -64,10 +86,11 @@ export function MemoriesMockup() {
   return (
     <Frame>
       <div className="landing-memories">
-        {SAMPLE_MEMORIES.map(({ when, text }) => (
-          <div key={when} className="timeline-day">
-            <div className="when">{when}</div>
-            <div className="timeline-body"><div className="card memory"><p className="memory-text is-open">{text}</p></div></div>
+        {SAMPLE_MEMORIES.map(({ when, day, text }) => (
+          <div key={when} className="sheet landing-memory-day">
+            <span className="landing-when">{when}</span>
+            <p className="landing-day-title">{day}</p>
+            <p className="landing-memory-text">{text}</p>
           </div>
         ))}
       </div>
@@ -78,13 +101,11 @@ export function MemoriesMockup() {
 export function ThoughtsMockup() {
   return (
     <Frame>
-      <div className="landing-thought-filters">{SAMPLE_THOUGHTS.map(({ chip, type }) => <span key={type} className={`chip ${chip}`}>{type}</span>)}</div>
-      <div className="landing-thought-list">
+      <div className="sheet landing-rows">
         {SAMPLE_THOUGHTS.map(({ chip, type, title, excerpt, date }) => (
-          <div key={title} className="card landing-thought-card">
-            <div className="landing-thought-top"><span className={`chip ${chip}`}>{type}</span><span className="note">{date}</span></div>
-            <strong className="landing-thought-title">{title}</strong>
-            <p className="landing-thought-excerpt">{excerpt}</p>
+          <div key={title} className="landing-row">
+            <div><strong className="landing-row-title">{title}</strong><p className="landing-thought-excerpt">{excerpt}</p></div>
+            <div className="landing-row-meta"><span className={`chip ${chip}`}>{type}</span><span className="note">{date}</span></div>
           </div>
         ))}
       </div>
@@ -95,10 +116,10 @@ export function ThoughtsMockup() {
 export function WishlistMockup() {
   return (
     <Frame>
-      <div className="card landing-wish">
+      <div className="sheet landing-rows landing-wish">
         {SAMPLE_WISHES.map(({ title, pct, status }) => (
           <div key={title} className="landing-wish-row">
-            <span className={`landing-check${pct === 100 ? " is-done" : ""}`}>{pct === 100 && icons.check}</span>
+            <span className={`landing-check${pct === 100 ? " done" : ""}`}>{pct === 100 && icons.check}</span>
             <span className="ellipsis">{title}</span>
             <span className="progress"><span className="bar"><i style={{ width: `${pct}%` }} /></span>{`${pct}%`}</span>
             <StatusPill status={status} />
@@ -109,54 +130,15 @@ export function WishlistMockup() {
   );
 }
 
-const SAMPLE_HOME = {
-  date: "Tuesday, November 3", greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
-  action: "Keep writing", streakLabel: "Writing streak", streak: "12", streakUnit: "days",
-  week: [true, true, false, true, true, true, true]
-};
-
 export function HomeMockup() {
+  const y = SAMPLE_YEAR;
   return (
     <Frame className="landing-home">
-      <div className="landing-home-top">
-        <div className="landing-home-today">
-          <p className="dx-eyebrow">{SAMPLE_HOME.date}</p>
-          <p className="dx-h2">{SAMPLE_HOME.greeting}</p>
-          <p className="dx-note">{SAMPLE_HOME.summary}</p>
-          <div className="dx-prompt">
-            <p className="dx-label">Today’s prompt</p>
-            <p className="dx-prompt-text">{SAMPLE_PROMPT}</p>
-            <div className="dx-actions"><span className="button-link primary">{SAMPLE_HOME.action}</span></div>
-          </div>
-        </div>
-        <div className="dx-card landing-home-streak">
-          <p className="dx-label">{SAMPLE_HOME.streakLabel}</p>
-          <p className="dx-big"><span className="dx-flame">{icons.flame}</span><span>{SAMPLE_HOME.streak}</span><small>{SAMPLE_HOME.streakUnit}</small></p>
-          <ol className="dx-week">{SAMPLE_HOME.week.map((on, i) => <li key={i}><span className={`dx-day${on ? " is-written" : ""}`}><span className="dx-day-dot">{on ? icons.check : null}</span></span></li>)}</ol>
-        </div>
-      </div>
-      <div className="dx-card dx-kpis">
-        {SAMPLE_HOME_STATS.map(({ label, value, unit, note, bar }) => (
-          <div key={label} className="dx-stat">
-            <p className="dx-label">{label}</p>
-            <p className="dx-value">{value}{unit && <small>{unit}</small>}</p>
-            {bar !== undefined && <div className="dx-meter"><i style={{ width: `${bar}%` }} /></div>}
-            {note && <p className="dx-note">{note}</p>}
-          </div>
-        ))}
-      </div>
-      <div className="dx-card"><p className="dx-h3">A year of pages</p><YearHeatmap activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
-      <div className="dx-card landing-home-extra"><p className="dx-h3">Words per day</p><WordBars activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} /></div>
-      <div className="dx-card landing-home-extra">
-        <p className="dx-h3">Goals in progress</p>
-        <ul className="dx-list">
-          {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => (
-            <li key={title} className="dx-goal">
-              <div className="dx-goal-top"><span className="dx-row"><span className="dx-ellipsis">{title}</span></span><StatusPill status={status} /></div>
-              <div className="dx-meter"><i style={{ width: `${pct}%` }} /></div>
-            </li>
-          ))}
-        </ul>
+      <div className="sheet landing-year">
+        <div className="landing-year-head"><p className="landing-part-title">{y.title}</p><span className="landing-quiet">{y.link}</span></div>
+        <p className="note">{y.pages}</p>
+        <YearHeatmap activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} />
+        <p className="landing-year-story">{y.story}</p>
       </div>
     </Frame>
   );
