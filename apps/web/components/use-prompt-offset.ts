@@ -4,7 +4,7 @@ import { useState } from "react";
 import { readPromptOffset, writePromptOffset } from "../lib/prompt-shuffle";
 import { useClientValue } from "./use-client-value";
 
-// Today's "Different prompt" offset, shared by Home and the journal through localStorage (lib/prompt-shuffle.ts).
+// Today's "Another question" offset, used by the shared day editor through localStorage (lib/prompt-shuffle.ts).
 // The server renders offset 0; the browser reads the stored offset, and a choice made here wins until the day changes.
 export function usePromptOffset(userId: string, today: string | null): [number, () => void] {
   const stored = useClientValue(() => {

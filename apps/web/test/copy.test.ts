@@ -32,7 +32,7 @@ test("AC-2: Go mail and README intro say Dearo", () => {
 
 test("AC-5: internal names stay", () => {
   assert.ok(read("app/page.tsx").includes("daybook_session") || read("app/not-found.tsx").includes("daybook_session"));
-  assert.ok(read("features/journal/journal-page.tsx").includes("daybook:${userId}:journal-onboarding-dismissed"));
+  assert.ok(read("features/journal/day-editor.tsx").includes("daybook:${userId}:journal-onboarding-dismissed"));
   assert.ok(read("lib/theme.ts").includes("daybook:theme"));
   assert.ok(read("public/sw.js").includes('key.startsWith("daybook-")'));
 });

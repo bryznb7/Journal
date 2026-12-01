@@ -171,7 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- read after commit, once the page's own effects have restored or removed its drafts
-      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !(pathname === "/journal" && l.href === `/journal/${today}`)) : []);
+      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
     } catch {}
   }, [pathname, userId, today]);
 

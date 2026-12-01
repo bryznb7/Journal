@@ -17,7 +17,7 @@ test("the worker is registered in production only", () => {
 });
 
 test("AC-17: both editors label Offline in the footer only, never in the toast", () => {
-  for (const file of ["features/journal/journal-page.tsx", "features/thoughts/thought-editor-page.tsx"]) {
+  for (const file of ["features/journal/day-editor.tsx", "features/thoughts/thought-editor-page.tsx"]) {
     const source = read(file);
     assert.ok(source.includes("Can't reach Dearo. Kept on this device, will retry"), file);
     assert.doesNotMatch(source, /setStatus\([^\n]*Offline/, file);

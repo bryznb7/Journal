@@ -37,7 +37,7 @@ export type DashboardStats = ReturnType<typeof dashboardStats>;
 export const reviewYear = (today: string) => Number(today.slice(0, 4)) - (today.slice(5, 7) === "01" ? 1 : 0);
 
 export function weeklySummary(stats: DashboardStats): string {
-  if (!stats.weekWords) return "No pages in the last 7 days yet. Today’s prompt is below.";
+  if (!stats.weekWords) return "No pages in the last 7 days yet. Today’s page is open whenever you are.";
   const words = `${stats.weekWords.toLocaleString()} ${stats.weekWords === 1 ? "word" : "words"}`;
   const longest = stats.longest ? `, and your longest entry was on ${weekdayName(weekday(stats.longest.date))}` : "";
   const more = stats.change !== null && stats.change > 0 ? ` That’s ${stats.change}% more than the week before.` : "";

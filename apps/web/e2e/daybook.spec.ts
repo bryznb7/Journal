@@ -424,22 +424,26 @@ test("search filters", async ({ page }) => {
   expect([...urls[0].searchParams.keys()]).toEqual(["q"]);
 });
 
-test("prompt shuffle carries from dashboard to journal", async ({ page }) => {
+test("prompt shuffle carries from dashboard to journal, and Home writes today in place", async ({ page }) => {
   await page.goto("/dashboard");
   const card = page.getByRole("region", { name: "Today’s prompt" });
   const prompt = card.locator(".prompt-text");
   const before = (await prompt.textContent()) ?? "";
-  const todayHref = await card.getByRole("link", { name: "Start today’s entry" }).getAttribute("href");
-  await card.getByRole("button", { name: "Different prompt" }).click();
+  await card.getByRole("button", { name: "Another question" }).click();
   await expect(prompt).not.toHaveText(before);
   const shuffled = (await prompt.textContent()) ?? "";
-  await page.goto(todayHref!);
+  await page.getByRole("link", { name: "Open full page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/journal/${localDateString()}$`));
   await expect(page.getByRole("region", { name: "Today’s prompt" }).locator(".prompt-text")).toHaveText(shuffled);
   await page.getByRole("textbox", { name: JOURNAL_PROMPT }).fill("Synthetic line after shuffle");
   await expect(savedStatus(page)).toBeVisible();
   await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: "Keep writing" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Different prompt" })).toHaveCount(0);
+  const home = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  await expect(home).toHaveValue("Synthetic line after shuffle");
+  await home.fill("Synthetic line written on Home");
+  await expect(savedStatus(page)).toBeVisible();
+  await page.goto(`/journal/${localDateString()}`);
+  await expect(page.getByRole("textbox", { name: JOURNAL_PROMPT })).toHaveValue("Synthetic line written on Home");
 });
 
 test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
@@ -751,16 +755,15 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   }
 });
 
-test("Home renders every layout D card", async ({ page }) => {
+test("Home is a spread: today's page with the editor, then the week, then the year", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeAttached();
   await expect(page.locator(".home-greeting")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today’s prompt" }).locator(".primary")).toHaveCount(1);
-  await expect(page.getByRole("region", { name: "Writing streak" }).locator(".dx-day")).toHaveCount(7);
-  const glance = page.getByRole("region", { name: "At a glance" });
-  for (const label of ["Days written", "Words, last 14 days", "Typical entry", "Entries this year"]) await expect(glance.getByText(label, { exact: true })).toBeVisible();
-  for (const name of ["A year of pages", "On this day", "Words per day", "Goals in progress", "Recent thoughts"]) await expect(page.getByRole("region", { name })).toBeVisible();
-  const pills = page.getByRole("region", { name: "Goals in progress" }).locator(".pill.status");
+  await expect(page.getByRole("article", { name: "Today’s page" }).getByRole("textbox", { name: JOURNAL_PROMPT })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Last 7 days" }).getByRole("link")).toHaveCount(7);
+  for (const name of ["On this day", "Goals", "Latest thoughts", "Your year", "Life in weeks"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+  for (const gone of ["At a glance", "Writing streak", "Words per day"]) await expect(page.getByRole("region", { name: gone })).toHaveCount(0);
+  const pills = page.getByRole("region", { name: "Goals", exact: true }).locator(".pill.status");
   expect(await pills.count()).toBeGreaterThan(0);
   for (const text of await pills.allTextContents()) expect(text.trim()).not.toBe("");
 });
@@ -773,8 +776,7 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.continue());
 
   await page.goto("/dashboard");
-  await expect(page.getByText("A fresh page is waiting")).toBeVisible();
-  await expect(page.getByRole("region", { name: "At a glance" }).locator(".dx-stat").filter({ hasText: "Typical entry" }).locator(".dx-value")).toHaveText("—");
+  await expect(page.getByText("A fresh start is one line away.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a goal" })).toHaveAttribute("href", "/wishlist");
   await expect(page.getByRole("region", { name: "Life in weeks" }).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
 
@@ -796,7 +798,7 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
   await page.unroute("**/api/wishlist");
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ status: 500, json: { error: { code: "x", message: "x" } } }) : route.continue());
   await page.reload();
-  await expect(page.getByRole("region", { name: "Goals in progress" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Goals", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a goal" })).toHaveCount(0);
 });
 
@@ -863,8 +865,8 @@ test("narrow widths", async ({ page }) => {
     }
     await page.goto("/dashboard");
     const prompt = await page.getByRole("region", { name: "Today’s prompt" }).boundingBox();
-    const streak = await page.getByRole("region", { name: "Writing streak" }).boundingBox();
-    expect(prompt!.y, `prompt above streak at ${width}px`).toBeLessThan(streak!.y);
+    const week = await page.getByRole("list", { name: "Last 7 days" }).boundingBox();
+    expect(prompt!.y, `today’s question above the week at ${width}px`).toBeLessThan(week!.y);
   }
 });
 

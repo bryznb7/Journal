@@ -68,7 +68,7 @@ test("copy table strings", () => {
   const today = "2026-11-14";
   const stats = (rows: { date: string; words: number }[]) => dashboardStats(rows, today);
 
-  assert.equal(weeklySummary(stats([])), "No pages in the last 7 days yet. Today’s prompt is below.");
+  assert.equal(weeklySummary(stats([])), "No pages in the last 7 days yet. Today’s page is open whenever you are.");
   assert.equal(weeklySummary(stats([row(today, 1)])), "You wrote on 1 of the last 7 days, 1 word in all, and your longest entry was on Saturday.");
   assert.equal(weeklySummary(stats([row("2026-11-10", 200), row("2026-11-12", 50)])), "You wrote on 2 of the last 7 days, 250 words in all, and your longest entry was on Tuesday.");
   assert.equal(
