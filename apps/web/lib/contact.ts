@@ -1,4 +1,3 @@
-// The address lands in a mailto href, so reject anything that could add mailto parameters.
 const ADDRESS = /^[^\s@<>"?&,;]+@[^\s@<>"?&,;]+\.[^\s@<>"?&,;]+$/;
 
 export function contactEmail(raw: string | undefined): string | null {

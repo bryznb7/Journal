@@ -42,7 +42,6 @@ function Goals({ m }: { m: Model }) {
         <li key={goal.id} className="home-goal">
           <span className="goal-box" aria-hidden="true" />
           <Link className="home-row" href="/wishlist"><span className="home-ellipsis">{goal.title}</span></Link>
-          {/* One quiet line per goal: no pill, no second number (the owner asked for fewer boxes and numbers). */}
           <span className="goal-meta">{`${goal.progress}% · ${goalStatus(goal, m.today).label}`}</span>
         </li>
       ))}
@@ -73,7 +72,6 @@ function Memory({ m }: { m: Model }) {
   );
 }
 
-// One part of the facing page: a tabbed heading, a quiet link and its content. No box around it.
 function Part({ id, title, section, link, children }: { id: string; title: string; section: Section; link: { href: string; label: string }; children: ReactNode }) {
   return (
     <section className="home-part" data-section={section} aria-labelledby={id}>
@@ -86,14 +84,11 @@ function Part({ id, title, section, link, children }: { id: string; title: strin
   );
 }
 
-// Home is an open planner: today's page on the left (the editor slot) and the week told in words on the right,
-// then a one-line "Your year" link below. The editor is passed in so this view stays a plain render.
 export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
   const d = m.dashboard;
   const x = dashboardStats(d.activity, m.today);
   return (
     <div className="planner">
-      {/* Phones see the week strip first, above today's page; wider screens show it on the facing page. CSS shows one of the two. */}
       <div className="strip-phone"><WeekDays today={m.today} week={x.week} /></div>
       <div className="spread">
         <section className="spread-page spread-today" data-section="journal" aria-labelledby="home-today">
@@ -116,7 +111,6 @@ export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
           <Part id="home-thoughts" title="Latest thoughts" section="thoughts" link={{ href: "/thoughts", label: "See all" }}><Thoughts m={m} /></Part>
         </section>
       </div>
-      {/* The year is one line here; its heatmap and Life in weeks live on the year page. */}
       <section className="year-line" aria-labelledby="home-year">
         <h2 id="home-year">Your year</h2>
         <p className="note">{x.entriesThisYear === 1 ? "1 page so far this year." : `${x.entriesThisYear.toLocaleString()} pages so far this year.`}</p>

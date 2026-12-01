@@ -1,8 +1,3 @@
-// Signs up a throwaway account on a disposable stack the way a person does (register, the Mailpit link, verify with the
-// password) and writes the signed-in Playwright storage state the e2e suite reads.
-// Usage: node scripts/e2e-account.mjs --origin http://127.0.0.1:4318 --mailpit http://127.0.0.1:8025 --out apps/web/.auth/e2e.json [--env-out <file>]
-// --env-out appends DAYBOOK_E2E_EMAIL and DAYBOOK_E2E_PASSWORD (the sign-out test signs in on its own) in KEY=VALUE form,
-// which is what $GITHUB_ENV expects. Refuses any origin that is not loopback, so it can never touch a real stack.
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -24,7 +19,6 @@ if (protocol !== "http:" || !["127.0.0.1", "localhost", "[::1]"].includes(hostna
 }
 
 const email = `e2e-${Date.now()}-${randomBytes(3).toString("hex")}@example.test`;
-// No spaces: scripts/e2e-ci.sh sources the --env-out file.
 const password = `e2e-${randomBytes(12).toString("hex")}`;
 const headers = { "Content-Type": "application/json", Origin: origin };
 

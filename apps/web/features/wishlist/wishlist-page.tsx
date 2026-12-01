@@ -61,7 +61,7 @@ export function WishlistPage() {
     router.replace("/wishlist", { scroll: false });
     if (action.openNew) {
       add.current?.focus();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot action from the URL: it also rewrites the URL and moves focus, so it runs after commit
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setEditing("new");
     } else if (action.focusId) {
       setFilter("all");
@@ -157,7 +157,6 @@ export function WishlistPage() {
             <span className="progress"><span className="bar"><i style={{ width: `${item.progress}%` }} /></span>{item.progress}%</span>
             <p className="wishlist-meta">{dateRange}{achieved && <small>{achieved}</small>}</p>
             <p className="wishlist-state"><StatusPill status={goalStatus(item, today)} /></p>
-            {/* The whole row opens the item; dropping (Status) and Delete item live in its dialog, so rows carry no buttons. */}
             <button type="button" className="wishlist-open" onClick={() => setEditing(item)}><span className="visually-hidden">Edit {item.title}</span></button>
           </article>;
         })}

@@ -103,7 +103,6 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const pages = ["app/privacy/page.tsx", "app/terms/page.tsx"];
 const texts = ["features/legal/privacy-text.tsx", "features/legal/terms-text.tsx"];
-// renderToStaticMarkup puts <!-- --> between adjacent text nodes; a browser shows none.
 const render = (component: typeof PrivacyText, env: Record<string, string | undefined>) =>
   renderToStaticMarkup(createElement(component, { env })).replaceAll("<!-- -->", "");
 

@@ -1,16 +1,11 @@
-// Two-factor sign-in (the QR code is drawn by lib/qr.ts, kept apart so the sign-in page does not load it).
-// Account page: GET /api/account/two-factor and POST .../setup, enable, disable, recovery-codes.
-
 export type TwoFactorStatus = { enabled: boolean; recoveryCodesLeft: number };
 export type TwoFactorSetup = { secret: string; uri: string };
 export type RecoveryCodes = { recoveryCodes: string[] };
 
-// The base32 key in groups of four, as authenticator apps show and accept it.
 export function groupedKey(secret: string): string {
   return secret.replace(/(.{4})/g, "$1 ").trim();
 }
 
-// What a user types: digits only for a six-digit code, else the recovery code as written.
 export function cleanCode(input: string): string {
   const trimmed = input.trim();
   const digits = trimmed.replace(/[\s-]/g, "");

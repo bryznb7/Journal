@@ -12,8 +12,6 @@ import (
 	"time"
 )
 
-// Behaviour under test: message() in apps/api/internal/auth/mail.go. No mail test file exists yet.
-// User instruction: "did we miss anything else? if no, start daybook-feature" (plan Task 5 part 1, TestMessageHeaders).
 func TestMessageHeaders(t *testing.T) {
 	date := time.Date(2026, 11, 17, 8, 30, 0, 0, time.UTC)
 	got := message(mail.Address{Name: "Dearo", Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc")
@@ -101,7 +99,6 @@ func TestDailyCount(t *testing.T) {
 	}
 }
 
-// The message is delivered once the server accepts DATA; a failing QUIT afterwards must not report it as unsent.
 func TestSendIgnoresQuitFailureAfterDelivery(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

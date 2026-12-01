@@ -1,4 +1,3 @@
--- Local accounts have no clerk_user_id; dropping the columns below would delete their credentials, so refuse before any DROP.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM users WHERE clerk_user_id IS NULL) THEN
     RAISE EXCEPTION 'cannot roll back 000006: local accounts exist and this would delete their credentials';

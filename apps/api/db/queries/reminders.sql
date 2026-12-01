@@ -42,16 +42,12 @@ DELETE FROM push_subscriptions
 WHERE user_id = $1 AND endpoint = $2;
 
 -- name: UpsertPushSubscription :exec
--- An endpoint belongs to one browser, so a re-subscribe moves it to the signed-in account.
 INSERT INTO push_subscriptions (endpoint, user_id)
 VALUES ($2, $1)
 ON CONFLICT (endpoint) DO UPDATE
 SET user_id = EXCLUDED.user_id;
 
 -- name: ClaimDueReminders :many
--- The only cross-tenant statement: the scheduler claims each due account once per local day and reminder time.
--- The reminder's day is (local time - reminder_time)::date, so a window that crosses local midnight stays on the day it started.
--- shortcut: only the last claimed time is kept, so moving back to an earlier time still inside its window resends; store a set of times per day if that matters.
 UPDATE app_settings s
 SET reminder_sent_on = ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date,
     reminder_sent_time = s.reminder_time
@@ -70,7 +66,6 @@ WHERE s.reminder_time IS NOT NULL
 RETURNING s.user_id;
 
 -- name: ReleaseReminderClaim :exec
--- Hands a claim back after no device accepted, so a later tick in the window retries; the date guard keeps a newer day's claim.
 UPDATE app_settings
 SET reminder_sent_on = NULL
 WHERE user_id = $1

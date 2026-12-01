@@ -18,7 +18,7 @@ import (
 
 const maxBodyBytes = 2 * 1024 * 1024
 
-const minWebContract = 0 // bump with API_CONTRACT in apps/web/lib/api.ts, in one release
+const minWebContract = 0
 
 type settingsStore interface {
 	GetSettings(context.Context, int64) (postgres.Settings, error)
@@ -44,8 +44,8 @@ type Options struct {
 	Logger         *slog.Logger
 	VAPIDPublicKey string
 	MailNearLimit  func() bool
-	DBPing         func(context.Context) error // nil means no database check on /api/health
-	MinWebContract int                         // tests raise it; production uses minWebContract
+	DBPing         func(context.Context) error
+	MinWebContract int
 
 	heavy *heavyReads
 }
@@ -118,7 +118,6 @@ func New(options Options) http.Handler {
 	public.HandleFunc("GET /api/health", func(response http.ResponseWriter, _ *http.Request) {
 		if options.DBPing != nil {
 			healthMu.Lock()
-			// The lock is held during the ping so a flood costs at most one pool connection per 5 s.
 			if healthAt.IsZero() || now().Sub(healthAt) >= 5*time.Second {
 				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 				healthOK = options.DBPing(ctx) == nil
@@ -146,7 +145,6 @@ func New(options Options) http.Handler {
 	return withSecurityHeaders(public)
 }
 
-// requireContract refuses writes from a web client older than minimum; it runs after Origin and session checks.
 func requireContract(minimum int, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch request.Method {
@@ -165,7 +163,6 @@ func requireContract(minimum int, next http.Handler) http.Handler {
 }
 
 func writeStorageError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
-	// Quota and lock-timeout outcomes are user-facing, not storage failures, so they are not logged.
 	switch {
 	case errors.Is(err, postgres.ErrStorageFull):
 		writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "storage_full", Message: err.Error()})
@@ -174,7 +171,6 @@ func writeStorageError(response http.ResponseWriter, request *http.Request, logg
 		writeError(response, apiError{Status: http.StatusServiceUnavailable, Code: "busy", Message: err.Error()})
 		return
 	}
-	// Driver errors can quote row values (Detail), so log only the SQLSTATE and constraint, or the error type.
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		logger.ErrorContext(request.Context(), "storage", "code", pgErr.Code, "constraint", pgErr.ConstraintName)

@@ -8,7 +8,6 @@ import { CONTACT_FALLBACK } from "../features/legal/legal-page";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
-// renderToStaticMarkup puts <!-- --> between adjacent text nodes; a browser shows none.
 const render = (email: string | null) => renderToStaticMarkup(createElement(HelpText, { email })).replaceAll("<!-- -->", "");
 const IDS = ["email", "password", "two-factor", "export", "delete", "feedback"];
 

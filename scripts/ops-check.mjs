@@ -1,17 +1,10 @@
 #!/usr/bin/env node
-// Operations' outside-in check of production: the public health endpoint, response time, the HTTPS certificate and
-// the Content-Security-Policy headers. It sends no cookies or credentials and reads only the health response and the
-// page's CSP header (one GET of `/`, body discarded).
-// `--counts <file>` validates pasted scripts/db-counts.sql output and `--usage <file>` pasted scripts/usage-counts.sql
-// output; both print totals only, never the pasted lines.
-// Usage: node scripts/ops-check.mjs https://<host>   |   node scripts/ops-check.mjs --counts|--usage <file>
 import { readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { pathToFileURL } from 'node:url';
 
 export const LIMITS = { slowMs: 1500, certDays: 14, timeoutMs: 10000, tries: 3 };
 
-// An https origin only: no path, query, fragment or credentials.
 export function parseOrigin(url) {
   try {
     const u = new URL(url);
@@ -25,10 +18,8 @@ function healthGet(origin, { ca, timeoutMs }) {
   return new Promise((resolve) => {
     const start = performance.now();
     let timedOut = false;
-    // One deadline for the whole request, body included; a trickling or endless body cannot hold the check open.
     const timer = setTimeout(() => { timedOut = true; req.destroy(); }, timeoutMs);
     const done = (value) => { clearTimeout(timer); resolve(value); };
-    // agent: false gives every try its own TLS handshake, so the certificate is always read and verified.
     const req = request(new URL('/api/health', origin), { method: 'GET', ca, agent: false, headers: { accept: 'application/json' } }, (res) => {
       const peer = res.socket.getPeerCertificate();
       let body = '';
@@ -36,7 +27,6 @@ function healthGet(origin, { ca, timeoutMs }) {
       res.on('data', (chunk) => { if (body.length < 1024) body += chunk; });
       const csp = Boolean(res.headers['content-security-policy']);
       res.on('end', () => done({ status: res.statusCode, body, ms: Math.round(performance.now() - start), peer, csp }));
-      // A connection dropped mid-body never emits 'end'; settle instead of hanging.
       res.on('close', () => { if (!res.complete) done({ error: timedOut ? 'TIMEOUT' : 'ECONNRESET' }); });
     });
     req.on('error', (e) => done({ error: timedOut ? 'TIMEOUT' : e.code || e.message }));
@@ -44,7 +34,6 @@ function healthGet(origin, { ca, timeoutMs }) {
   });
 }
 
-// One GET of the landing page that reads only its CSP header; the body is never read. Resolves the header or null.
 function pageCspHeader(origin, { ca, timeoutMs }) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => req.destroy(), timeoutMs);
@@ -53,13 +42,11 @@ function pageCspHeader(origin, { ca, timeoutMs }) {
       resolve(res.headers['content-security-policy'] || null);
       res.destroy();
     });
-    // A failed request means no header was received, which is reported as missing.
     req.on('error', () => { clearTimeout(timer); resolve(null); });
     req.end();
   });
 }
 
-// ok, missing, no-nonce or unsafe-inline, judged on the policy's script-src directive.
 export function pageCspStatus(header) {
   if (!header) return 'missing';
   const scriptSrc = header.split(';').map((d) => d.trim()).find((d) => /^script-src\s/i.test(d)) || '';
@@ -87,12 +74,10 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
   if (first.error) {
     result.error = first.error;
   } else {
-    // Every try must be healthy; a later failure or bad status is reported, not hidden behind try 1.
     const bad = tries.find((t) => !healthy(t));
     if (bad && bad.error) result.error = bad.error;
     result.health = { status: bad && !bad.error ? bad.status : first.status, ok: !bad };
     result.mailNearLimit = tries.some((t) => healthy(t) && parsed(t).mailNearLimit === true);
-    // Caddy sets the CSP on every response, so its absence here means the proxy runs an old Caddyfile.
     result.csp = first.csp;
     const ms = tries.filter((t) => !t.error).map((t) => t.ms).sort((a, b) => a - b);
     result.latencyMs = { min: ms[0], median: ms[Math.floor(ms.length / 2)], max: ms.at(-1) };
@@ -104,7 +89,6 @@ export async function checkUrl(url, { ca, timeoutMs = LIMITS.timeoutMs } = {}) {
       };
     }
   }
-  // An unreachable host has no page to check; pageCsp stays null.
   if (!first.error) result.pageCsp = pageCspStatus(await pageCspHeader(origin, { ca, timeoutMs }));
   result.problems = problemsFor(result);
   return result;
@@ -128,7 +112,6 @@ export function problemsFor(r) {
   return problems;
 }
 
-// The documented output of scripts/db-counts.sql (psql -At); anything else is rejected unread.
 const COUNT_LINE = [/^migration\|\d+\|[tf]$/, /^user\|\d+\|[tf](\|\d+){6}$/, /^global\|(sessions|account_tokens|push_subscriptions)\|\d+$/];
 const USER_TABLES = ['daily_entries', 'thought_types', 'thoughts', 'wishlist_items', 'app_settings', 'journal_versions'];
 
@@ -136,7 +119,6 @@ export function checkCounts(text) {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const badLines = lines.filter((l) => !COUNT_LINE.some((re) => re.test(l))).length;
   const migrations = lines.filter((l) => l.startsWith('migration|'));
-  // A partial paste must not turn into zero totals: one migration line and each global line exactly once.
   const globalsOnce = ['sessions', 'account_tokens', 'push_subscriptions'].every((g) => lines.filter((l) => l.startsWith(`global|${g}|`)).length === 1);
   if (badLines || migrations.length !== 1 || !globalsOnce) return { ok: false, badLines };
   const [, version, dirty] = migrations[0].split('|');
@@ -155,7 +137,6 @@ export function checkCounts(text) {
   return { ok: true, migration: { version: Number(version), dirty: dirty === 't' }, users, verifiedUsers, totals };
 }
 
-// The documented output of scripts/usage-counts.sql: usage|<Taipei day>|<created>|<verified>|<wrote>.
 const USAGE_LINE = /^usage\|(\d{4}-\d{2}-\d{2})\|(\d+)\|(\d+)\|(\d+)$/;
 
 export function checkUsage(text) {
@@ -187,7 +168,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = r.ok ? 0 : 1;
   } else {
     if (!arg || !parseOrigin(arg)) usage('usage: node scripts/ops-check.mjs https://<host>   (an https origin, no path)');
-    // shortcut: OPS_CHECK_CA replaces the system roots and exists for the local test server; never set it for production.
     const ca = process.env.OPS_CHECK_CA ? readFileSync(process.env.OPS_CHECK_CA) : undefined;
     const r = await checkUrl(arg, { ca });
     console.log(JSON.stringify(r, null, 2));

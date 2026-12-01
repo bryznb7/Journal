@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Ten-minute health check for the production stack; pings Healthchecks.io, or its /fail URL when anything is wrong.
-# Cron line (owner server, from the repository root):
-#   */10 * * * * cd ~/daybook && . ~/.daybook-backup.env && bash scripts/ops-alert.sh >/dev/null 2>&1
-# Needs DAYBOOK_ALERT_PING_URL; optional DAYBOOK_BACKUP_MAX_DISK_PCT (default 85).
-# Prints counts only (errors, near_limit, test_keys, restarted, cert_days, disk_pct), never a log line or a value.
 set -u
 cd "$(dirname "$0")/.."
 
@@ -13,7 +8,6 @@ max=${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}
 fail=0
 now=$(date +%s)
 
-# Log lines from the last 11 minutes (cron runs every 10).
 if window=$(dc logs --no-log-prefix --since 11m api 2>/dev/null); then
   errors=$(printf '%s\n' "$window" | grep -cF '"level":"ERROR"')
   near=$(printf '%s\n' "$window" | grep -cF 'email sending near daily limit')
@@ -25,7 +19,6 @@ else
   fail=1
 fi
 
-# Cloudflare's always-pass, always-fail and force-interactive test secrets in the running api container.
 api=$(dc ps -q api 2>/dev/null | head -n 1)
 if [ -n "$api" ] && env=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$api" 2>/dev/null); then
   keys=$(printf '%s\n' "$env" | grep -cE '^TURNSTILE_SECRET_KEY=[123]x0000000000000000000000000000000AA$')
@@ -36,7 +29,6 @@ else
   fail=1
 fi
 
-# Containers Docker restarted that started in the last 11 minutes (a deploy recreates them with RestartCount 0).
 restarted=0
 for id in $(dc ps -aq api web db proxy 2>/dev/null); do
   read -r count started < <(docker inspect -f '{{.RestartCount}} {{.State.StartedAt}}' "$id" 2>/dev/null)
@@ -46,7 +38,6 @@ done
 echo "restarted=$restarted"
 if [ "$restarted" -gt 0 ]; then fail=1; fi
 
-# Days left on the site certificate.
 origin=$(grep -m1 '^DAYBOOK_ORIGIN=' deploy/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r')
 hostport=${origin#https://}
 cert_days=

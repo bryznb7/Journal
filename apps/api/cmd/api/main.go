@@ -106,9 +106,7 @@ func main() {
 }
 
 func newServer(cfg config.Config, handler http.Handler, logger *slog.Logger) *http.Server {
-	// ErrorLog sends handler panics (and their stack) to the JSON logger instead of unstructured stderr.
 	return &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
-		ErrorLog: slog.NewLogLogger(logger.Handler(), slog.LevelError),
-		// ReadTimeout covers the body: long enough for a 50 MiB restore on a slow link, finite so trickled bodies free their goroutine.
+		ErrorLog:    slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		ReadTimeout: 5 * time.Minute, IdleTimeout: 120 * time.Second}
 }

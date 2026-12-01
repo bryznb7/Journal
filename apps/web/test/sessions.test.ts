@@ -45,6 +45,5 @@ test("the Account page shows the signed-in devices card through the shell's API 
   assert.match(card, /api<DeviceSessions>\("\/api\/account\/sessions"/);
   assert.match(card, /"\/api\/account\/sessions\/revoke-others", \{ method: "POST" \}/);
   assert.match(card, /`\/api\/account\/sessions\/\$\{encodeURIComponent\(session\.id\)\}`, \{ method: "DELETE" \}/);
-  // This device signs out through the shell, so the unsaved-drafts check still runs.
   assert.match(card, /session\.current \? signOut\(\)/);
 });

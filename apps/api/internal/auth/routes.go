@@ -74,7 +74,6 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any) bool {
 	return true
 }
 
-// botCheckPassed answers 400 or 503 and returns false unless the bot check is off or passes.
 func (s *Service) botCheckPassed(w http.ResponseWriter, r *http.Request, token string) bool {
 	if s.botCheck == nil {
 		return true
@@ -133,7 +132,6 @@ func duplicate(err error) bool {
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
-// tokenLifetime is how long an emailed link stays valid.
 func tokenLifetime(purpose string) time.Duration {
 	if purpose == "reset" {
 		return time.Hour
@@ -230,11 +228,9 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var id int64
-	// Signing up again for a still-unverified address replaces its pending name and password and kills older links.
 	err = tx.QueryRow(r.Context(), `UPDATE users SET display_name = $2, password_hash = $3, created_at = $4 WHERE lower(email) = $1 AND email_verified_at IS NULL AND password_hash IS NOT NULL RETURNING id`, email, name, hash, s.now().UTC()).Scan(&id)
 	switch {
 	case err == nil:
-		// Shares resend-verification's per-email mail budget; returning rolls back the password swap too.
 		if s.limited("verify:"+email, mailEmailMax) {
 			writeAuthError(w, 429, "rate_limited", "Try again later.")
 			return
@@ -301,7 +297,6 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	// The link alone must not activate an account: only the person who chose the pending password can.
 	digest, ok := tokenDigest(input.Token)
 	if !ok {
 		s.tokenError(w, r, errInvalidToken)
@@ -346,7 +341,6 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
-	// Checked before the per-email limiter so a failed check never spends the address's budget.
 	if !s.botCheckPassed(w, r, input.BotCheckToken) {
 		return
 	}
@@ -383,7 +377,6 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
-	// Past the per-email cap, ask for the bot check instead of refusing, so failures from strangers' addresses cannot lock the owner out.
 	if emailCapped {
 		if input.BotCheckToken == "" {
 			writeAuthError(w, 429, "bot_check_required", "Too many sign-in attempts for this email. Complete the bot check, then sign in again.")
@@ -416,7 +409,6 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 403, "email_unverified", "Verify your email before signing in.")
 		return
 	}
-	// With two-factor sign-in on, the password alone answers two_factor_required and creates no session.
 	if totpSecret != nil && !s.secondFactorPassed(w, r, id, totpSecret, totpLastStep, input.Code, 401) {
 		return
 	}
@@ -424,11 +416,6 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	s.startSession(w, r, id, email, name, hash)
 }
 
-// startSession stores a new session, sets its cookie and answers 200 with the account.
-// The insert happens only while the account still has the email and password hash the caller checked,
-// so a password reset, password change or email change that commits during the check cannot be outlived by this session.
-// FOR SHARE waits for an uncommitted credential change on the row and then rechecks it; a plain SELECT would read the
-// old hash, insert, and miss that change's DELETE FROM sessions.
 func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string) {
 	raw, digest, err := randomToken()
 	if err != nil {
@@ -467,7 +454,6 @@ func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusAccepted)
 		return
 	}
-	// Checked before the per-email limiter so a failed check never spends the address's budget.
 	if !s.botCheckPassed(w, r, input.BotCheckToken) {
 		return
 	}
@@ -507,7 +493,6 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 		s.tokenError(w, r, err)
 		return
 	}
-	// The reset proves ownership, so the sign-in lockout for this address from this IP is lifted.
 	s.clearLimit("login:" + email + "|" + s.clientIP(r))
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -532,10 +517,8 @@ func (s *Service) me(w http.ResponseWriter, r *http.Request) {
 
 var errInvalidToken = errors.New("invalid or expired token")
 
-// revokeAccountTokens drops pending reset and email-change tokens after a credential change, so one issued earlier cannot be used.
 const revokeAccountTokens = `DELETE FROM account_tokens WHERE user_id = $1 AND purpose <> 'verify'`
 
-// consumeToken applies a one-time account link. For "reset" it returns the account's lower-cased email.
 func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash string) (string, error) {
 	digest, ok := tokenDigest(raw)
 	if !ok {
@@ -558,7 +541,6 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 	}
 	switch purpose {
 	case "verify":
-		// The hash the caller checked must still be current; a re-registration in between rolls this back.
 		var tag pgconn.CommandTag
 		tag, err = tx.Exec(ctx, `UPDATE users SET email_verified_at = $2 WHERE id = $1 AND password_hash = $3`, id, s.now(), passwordHash)
 		if err == nil && tag.RowsAffected() == 0 {

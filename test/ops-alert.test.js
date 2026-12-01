@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../scripts/ops-alert.sh', import.meta.url));
 const fwd = (p) => p.replaceAll('\\', '/');
 
-// On Windows only Git Bash works (the bash.exe Node finds first is WSL's).
 const findBash = () => {
   if (process.platform === 'win32') {
     const gitRoot = path.resolve(fwd(spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim()), '../../..');
@@ -51,7 +50,7 @@ function run({ window = '', env = 'PATH=/usr/bin\n', restart = `0 ${new Date().t
     mkdirSync(path.join(dir, 'scripts'));
     mkdirSync(path.join(dir, 'deploy'));
     copyFileSync(script, path.join(dir, 'scripts', 'ops-alert.sh'));
-    for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 }); // Linux runs a stub only when it is executable
+    for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
     writeFileSync(path.join(dir, 'window'), window);
     writeFileSync(path.join(dir, 'env'), env);
     writeFileSync(path.join(dir, 'restart'), restart);

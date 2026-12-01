@@ -36,7 +36,6 @@ export function dayLabel(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 }
 
-// Keeps the match visible in a one-line detail by starting up to 40 characters before it.
 function snippet(text: string, query: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   const range = highlightRange(flat, query);
@@ -59,7 +58,6 @@ export function highlightRange(text: string, query: string): [start: number, end
 
 export type SearchFilters = { section: "journal" | "thoughts" | "wishlist" | null; from: string | null; timeZone: string };
 
-// `to` is never sent because the server's default upper bound is open.
 export function searchRequestPath(query: string, filters: SearchFilters): string {
   const tagged = tagQuery(query);
   const params = new URLSearchParams();

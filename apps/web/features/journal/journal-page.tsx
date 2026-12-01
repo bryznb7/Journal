@@ -87,7 +87,6 @@ export function JournalPage({ date }: { date: string }) {
   const yesterday = today ? localDateString(new Date(new Date(`${today}T12:00:00`).getTime() - 864e5)) : "";
   const when = !today ? "" : date === today ? "Today" : date === yesterday ? "Yesterday" : "";
   const day = new Date(`${date}T12:00:00`);
-  // The date appears once, in the heading; the year only when it is not this year.
   const dayDate = day.toLocaleDateString(undefined, { month: "long", day: "numeric", ...(today && date.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}) });
   const recentDates = [...marked].sort().reverse().slice(0, 4);
 

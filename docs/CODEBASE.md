@@ -21,7 +21,13 @@ Users can also set a daily reminder: an opt-in push notification, one per accoun
 | [`codebase/api.md`](codebase/api.md) | product routes, reminders, queries, migrations, release order, backup and restore, the storage cap |
 | [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the proxy and its headers, logs, the backup, alert and usage scripts, the Google Play settings |
 | [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |
-| [`codebase/workflows.md`](codebase/workflows.md) | `.claude/workflows/`, the `daybook-company` skill, the owner dashboard |
+| [`codebase/workflows.md`](codebase/workflows.md) | `.claude/workflows/`, the `daybook-company` and `delete-comment` skills, the owner dashboard |
+
+## Decisions
+
+Code carries no comments; `scripts/comments.mjs` enforces it with a ratchet (see [`codebase/testing.md`](codebase/testing.md)).
+The reasons behind the code live in the architecture decision records under [`adr/`](adr/README.md), and known shortcuts live in GitHub issues.
+Read the ADRs for an area before changing a decision there.
 
 ## Before you finish
 

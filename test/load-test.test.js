@@ -9,7 +9,6 @@ const script = fileURLToPath(new URL('../scripts/load-test.mjs', import.meta.url
 const origin = 'http://127.0.0.1:4318';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date());
 
-// One node:http server that records { method, url, headers, body, at } for every request.
 async function serve(handler) {
   const reqs = [];
   const server = createServer((req, res) => {
@@ -29,7 +28,6 @@ const send = (res, status, body = {}, headers = {}) => {
   res.end(JSON.stringify(body));
 };
 
-// Fake API, Mailpit and web. The register order gives each email the token `ab+cd<n>`.
 async function stack({ register = 202, verify = 'ok', journal = 200, health = 200, delay = 0 } = {}) {
   const users = new Map();
   const api = await serve((req, res, body) => {
@@ -103,7 +101,6 @@ test('load test drives register, verify and journal traffic through the fakes', 
       passwords.set(body.email, body.password);
     }
     assert.equal(new Set(registers.map((q) => q.headers['x-real-ip'])).size, registers.length);
-    // Paced 500 ms apart. The first request is a cold one, so on a busy machine its gap shrinks; 300 still rules out a burst or a doubled rate.
     for (let i = 1; i < registers.length; i++) assert.ok(registers[i].at - registers[i - 1].at >= 300, `register ${i} gap`);
 
     const verifies = s.api.reqs.filter((q) => q.url === '/api/auth/verify');

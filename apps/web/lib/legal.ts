@@ -1,4 +1,3 @@
-// Owner-set values for the privacy and terms pages. One map so the env names never drift.
 const LEGAL_ENV = {
   operator: "DAYBOOK_LEGAL_OPERATOR",
   region: "DAYBOOK_LEGAL_REGION",
@@ -19,14 +18,12 @@ function clean(raw: string | undefined): string | null {
   return value.length === 0 || value.length > 120 || UNSAFE.test(value) ? null : value;
 }
 
-// The date renders as the original string, so it must be a real calendar day in YYYY-MM-DD.
 function calendarDate(value: string | null): string | null {
   if (value === null || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
 }
 
-// Final fails closed: a missing value throws (500) rather than render a placeholder.
 export function legalValues(env: Record<string, string | undefined>): LegalValues {
   const status = env.DAYBOOK_LEGAL_STATUS?.trim() || "draft";
   if (status !== "draft" && status !== "final") throw new Error("Invalid DAYBOOK_LEGAL_STATUS");

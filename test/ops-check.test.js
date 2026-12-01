@@ -15,8 +15,6 @@ const ca = readFileSync(join(fixtures, 'cert.pem'));
 const CSP = "default-src 'self'";
 const PAGE_CSP = "default-src 'self'; script-src 'self' 'nonce-abc' https://challenges.cloudflare.com";
 
-// A local HTTPS server with a self-signed localhost cert; `health` sets the answer, with a CSP header unless `csp: null`.
-// `/` answers with `page` as its CSP (a nonce policy by default, none when `page: null`).
 async function serve(health) {
   const server = createServer({ key: readFileSync(join(fixtures, 'key.pem')), cert: ca }, (req, res) => {
     if (typeof health === 'function') return health(req, res);
@@ -36,7 +34,6 @@ async function serve(health) {
   return { url: `https://localhost:${server.address().port}`, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
 }
 
-// Async so the in-process test server can answer while the CLI runs.
 const cli = (args, env = {}) => new Promise((resolve) => {
   const child = spawn(process.execPath, [script, ...args], { env: { ...process.env, ...env } });
   let stdout = '';
@@ -158,7 +155,6 @@ test('counts rejects an empty paste and a missing migration line', () => {
   assert.equal(checkCounts(PASTE.replace(/^migration.*\n/, '')).ok, false);
 });
 
-// Review fixes: every try counts, and no response shape can hang the check.
 test('a connection dropped mid-body is a problem, not a hang', async () => {
   const s = await serve((req, res) => { res.writeHead(200, { 'content-length': '100' }); res.write('{"ok"'); setTimeout(() => req.socket.destroy(), 20); });
   try {
@@ -197,7 +193,6 @@ test('counts rejects a paste missing a global line', () => {
 test('usage parses the documented format', () => {
   const want = { ok: true, days: 2, first: '2026-11-16', last: '2026-11-17', created: 9, verifiedLast: 6, wroteLast: 3 };
   assert.deepEqual(checkUsage('usage|2026-11-16|5|3|2\nusage|2026-11-17|4|6|3\n'), want);
-  // File order does not matter; "last" is the latest date.
   assert.deepEqual(checkUsage('usage|2026-11-17|4|6|3\r\n\r\nusage|2026-11-16|5|3|2'), want);
 });
 
@@ -225,7 +220,6 @@ test('usage-counts.sql prints only aggregates', () => {
   assert.equal(spawnSync('git', ['diff', '--quiet', 'main', '--', 'scripts/db-counts.sql'], { cwd: root }).status, 0);
 });
 
-// Stage 1e (AC-14): one headers-only GET / checks the landing page's nonce CSP.
 test('the landing page CSP must carry a nonce and no unsafe-inline', async () => {
   const cases = [
     [undefined, 'ok'],

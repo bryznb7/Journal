@@ -13,12 +13,11 @@ var (
 )
 
 type DailyEntry struct {
-	Date      string  `json:"date"`
-	Content   string  `json:"content"`
-	CreatedAt *string `json:"createdAt"`
-	UpdatedAt *string `json:"updatedAt"`
-	// OtherDevice is set only on a save response when another writer replaced the base.
-	OtherDevice bool `json:"otherDevice,omitempty"`
+	Date        string  `json:"date"`
+	Content     string  `json:"content"`
+	CreatedAt   *string `json:"createdAt"`
+	UpdatedAt   *string `json:"updatedAt"`
+	OtherDevice bool    `json:"otherDevice,omitempty"`
 }
 
 type JournalVersion struct {
@@ -59,7 +58,6 @@ func Content(object map[string]json.RawMessage) (string, error) {
 	return content, nil
 }
 
-// SaveOptions reads the optional "base" (string) and "snapshot" (bool) keys; missing or null means absent.
 func SaveOptions(object map[string]json.RawMessage) (*string, bool, error) {
 	var base *string
 	var snapshot bool

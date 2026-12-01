@@ -3,7 +3,6 @@ import Link from "next/link";
 import { logo } from "../../components/icons";
 import { ThemeToggle } from "./theme-toggle";
 
-// The landing page passes accountLinks={false}: its hero carries Create account and Sign in, so the header does not repeat them.
 export function PublicShell({ children, accountLinks = true }: { children: ReactNode; accountLinks?: boolean }) {
   return <>
     <header className="public-nav">

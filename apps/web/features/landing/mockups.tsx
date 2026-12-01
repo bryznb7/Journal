@@ -5,7 +5,6 @@ import { StatusPill } from "../../components/status-pill";
 import { addDays } from "../../lib/activity";
 import type { Dashboard } from "../../lib/types";
 
-// Static, aria-hidden previews of the Open Planner screens. Every sample value is invented and makes no claim.
 export const SAMPLE_TODAY = "2026-11-03";
 const SAMPLE_LEVEL_WORDS = [0, 60, 180, 320, 640];
 export const SAMPLE_ACTIVITY: Dashboard["activity"] = Array.from({ length: 367 }, (_, i) => {
@@ -55,7 +54,6 @@ const Frame = ({ children, className = "" }: { children: ReactNode; className?: 
   </div>
 );
 
-// The hero (JournalMockup): Home as the open spread, today on the left and the week on the right.
 export function JournalMockup() {
   const s = SAMPLE_SPREAD;
   return (
@@ -132,7 +130,6 @@ export function WishlistMockup() {
   );
 }
 
-// Look back (HomeMockup): the Your year page, the heatmap with the year said in a sentence.
 export function HomeMockup() {
   const y = SAMPLE_YEAR;
   return (

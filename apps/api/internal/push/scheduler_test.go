@@ -38,7 +38,6 @@ func (f *fakeStore) ListPushEndpoints(context.Context, int64) ([]string, error) 
 	return f.endpoints, f.listErr
 }
 
-// ReleaseReminderClaim hands a claim back so a later tick in the window can retry that user.
 func (f *fakeStore) ReleaseReminderClaim(ctx context.Context, userID int64, _ time.Time) error {
 	f.releaseCtxErr = ctx.Err()
 	f.released = append(f.released, userID)
@@ -184,7 +183,6 @@ func TestRunCallsOncePerTick(t *testing.T) {
 	}
 	ticks <- time.Now()
 	ticks <- time.Now()
-	// The second send is received only after the first RunOnce returned, so wait for the second one to finish.
 	deadline := time.Now().Add(time.Second)
 	for store.claims.Load() < 2 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)

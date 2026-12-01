@@ -27,7 +27,6 @@ func (s *Store) GetReminder(ctx context.Context, userID int64, endpoint *string)
 	return getReminder(ctx, gen.New(s.db), userID, endpoint)
 }
 
-// SaveReminder turns the reminder on for this device; every step rolls back together.
 func (s *Store) SaveReminder(ctx context.Context, userID int64, input ReminderInput) (Reminder, error) {
 	clock, err := time.Parse("15:04", input.Time)
 	if err != nil {
@@ -90,7 +89,6 @@ func (s *Store) ClearReminder(ctx context.Context, userID int64) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := gen.New(tx)
-	// Wait behind a concurrent SaveReminder so the DELETE sees its new endpoint.
 	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
 		return err
 	}
@@ -103,12 +101,10 @@ func (s *Store) ClearReminder(ctx context.Context, userID int64) error {
 	return tx.Commit(ctx)
 }
 
-// ClaimDueReminders is the scheduler's one cross-tenant call; it returns user IDs only.
 func (s *Store) ClaimDueReminders(ctx context.Context, now time.Time) ([]int64, error) {
 	return gen.New(s.db).ClaimDueReminders(ctx, pgtype.Timestamptz{Time: now, Valid: true})
 }
 
-// ReleaseReminderClaim undoes the claim made at now, only while it still holds that local date.
 func (s *Store) ReleaseReminderClaim(ctx context.Context, userID int64, now time.Time) error {
 	return gen.New(s.db).ReleaseReminderClaim(ctx, gen.ReleaseReminderClaimParams{UserID: userID, Now: pgtype.Timestamptz{Time: now, Valid: true}})
 }

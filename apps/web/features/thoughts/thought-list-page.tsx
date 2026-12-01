@@ -54,7 +54,6 @@ export function ThoughtListPage() {
   }), [router]);
   const linkGuard = { onPointerDown: filters.prepareLink, onPointerUp: filters.activateLink, onPointerCancel: filters.activateLink, onClick: filters.activateLink };
 
-  // The box follows the URL query when it changes from outside, such as Back or a tag link.
   useResetOn([query], () => setSearch(query));
   useEffect(() => () => filters.cancel(), [filters]);
   useResetOn([api, query, typeId, revision], () => { setError(""); setThoughts(null); });
@@ -99,7 +98,6 @@ export function ThoughtListPage() {
       {thoughts.map((thought) => <li className="thought-row" key={thought.id}>
         <div className="thought-main">
           <h3><Link href={`/thoughts/${thought.id}`} {...linkGuard}>{thoughtLabel(thought)}</Link></h3>
-          {/* An untitled thought is labelled by its own first line, so the excerpt would only repeat it. */}
           {thought.title && <p className="thought-excerpt">{markdownToPlain(thought.content)}</p>}
           <TagList text={`${thought.title ?? ""} ${thought.content}`} />
         </div>

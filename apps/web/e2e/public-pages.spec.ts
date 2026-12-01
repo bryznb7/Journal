@@ -1,9 +1,7 @@
 import { expect, request, test, type Browser, type Page } from "@playwright/test";
 
-// The config's default state is signed in; every check here starts signed out.
 test.use({ storageState: { cookies: [], origins: [] } });
 
-// Page globals these checks plant or read.
 type Probe = { __csp: string[]; __theme?: string; turnstile?: { getResponse(): string } };
 
 const HERO = "Write a better tomorrow.";
@@ -17,8 +15,6 @@ const AUTH_PAGES = [
   ["/terms", "Terms of Service"]
 ] as const;
 
-// Turnstile's iframe keeps a blob: request open, so networkidle never comes on a page showing the widget.
-// Its token instead proves the script and iframe loaded.
 const WIDGET_PAGES = ["/sign-up", "/forgot-password", "/verify-email"];
 async function settle(page: Page, path: string) {
   if (process.env.DAYBOOK_E2E_TURNSTILE !== "1" || !WIDGET_PAGES.includes(path)) return page.waitForLoadState("networkidle");
@@ -69,7 +65,6 @@ test("unknown and invalid routes return the branded 404", async ({ baseURL }) =>
   expect(hinted.status).toBe(404);
   expect(hinted.body).toContain('href="/dashboard"');
 
-  // notFound() inside the signed-in shell streams, so the status is 200; the branded page still renders.
   const year = await get("/year/abcd");
   expect(year.body).toContain("Page not found.");
 });
@@ -81,21 +76,18 @@ test("expired verification link offers a new one", async ({ page }) => {
     await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
   });
   await page.goto("/verify-email#token=not-a-real-token");
-  // A sign-up link waits for the sign-up password; the real API then rejects the unknown token.
   await page.getByLabel("Password").fill("synthetic-password-1");
   await page.getByRole("button", { name: "Verify and sign in" }).click();
   await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
   await page.getByLabel("Email").fill("synthetic@example.test");
   await page.getByRole("button", { name: "Send a new link" }).click();
   await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
-  // With the bot check off the form still sends the (empty) token field; the test key's token is fixed.
   const botCheckToken = process.env.DAYBOOK_E2E_TURNSTILE === "1" ? "XXXX.DUMMY.TOKEN.XXXX" : "";
   expect(bodies).toEqual([{ email: "synthetic@example.test", botCheckToken }]);
 
-  await page.goto("about:blank"); // a hash-only goto would not reload, and the first run's message would stay
+  await page.goto("about:blank");
   await page.goto("/verify-email#token=x&purpose=email");
   await expect(page.getByRole("heading", { level: 1, name: "Confirm your email." })).toBeVisible();
-  // Wait for the failed verify to settle, or the absence check below passes before canResend could ever be set.
   await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Send a new link" })).toHaveCount(0);
 });
@@ -128,7 +120,6 @@ test("an offline navigation shows the offline page in the stored theme and Try a
     await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
     expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), "offline page CSP violations").toBe(0);
-    // The reload global proves offline.js ran. offline.html also reloads on `online`; drop that listener so the click is what brings the page back.
     expect(await page.evaluate("typeof reload")).toBe("function");
     await page.evaluate("window.removeEventListener('online', reload)");
     await context.setOffline(false);
@@ -145,7 +136,6 @@ test("the worker caches only the offline page, its icon and its two scripts", as
     const page = await context.newPage();
     await page.goto("/dashboard");
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-    // Visit again once the worker controls the page, so its fetch handler sees these navigations.
     for (const path of ["/dashboard", "/journal"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
@@ -203,7 +193,6 @@ test("stale cookie never redirects an auth page", async ({ context, page, baseUR
 });
 
 test("legal pages render and show the contact or its fallback", async ({ baseURL }) => {
-  // The runner's env says nothing about the server's, so the mailto branch is opt-in: set this to the address the server under test was given.
   const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
   for (const [route, h1] of [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service"]] as const) {
     const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
@@ -230,7 +219,6 @@ test("sign-up notes the terms; its only checkbox is the age confirmation", async
   await expect(form).toContainText("By creating an account you agree to the Terms and the Privacy Policy.");
   await expect(form.getByRole("link", { name: "Terms", exact: true })).toHaveAttribute("href", "/terms");
   await expect(form.getByRole("link", { name: "Privacy Policy", exact: true })).toHaveAttribute("href", "/privacy");
-  // The terms are a notice, not a checkbox; the one checkbox is the 13+ confirmation.
   await expect(page.locator("form input[type=checkbox]")).toHaveCount(1);
   await expect(page.getByLabel(/13 or older/)).toHaveAttribute("type", "checkbox");
 });
@@ -257,9 +245,7 @@ async function open(browser: Browser, baseURL: string | undefined, viewport: { w
   return { context, page: await context.newPage() };
 }
 
-// Runs in the browser: every measurement the shell test compares or asserts.
 async function inspectShell(page: Page) {
-  // Buttons fade colours over 180ms when the toggle hydrates; sampling contrast mid-fade reads about 2.8:1.
   await page.waitForFunction(() => document.getAnimations().length === 0);
   return page.evaluate(() => {
     const parse = (value: string) => {
@@ -287,12 +273,10 @@ async function inspectShell(page: Page) {
     const all = (s: string) => [...document.querySelectorAll(s)];
     const radios = all("[role=radio]");
     const checked = radios.filter((r) => r.getAttribute("aria-checked") === "true");
-    // A checkbox inside its label is tapped through the whole label, so the label's box is its target.
     const target = (el: Element) => (el.matches("input[type=checkbox]") && el.closest("label")) || el;
     const small = all("a, button, input, [role=radio]").filter(visible)
       .filter((el) => box(target(el)).height < 43.5 || (el.getAttribute("role") === "radio" && box(el).width < 43.5))
       .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`);
-    // The visually hidden labels at phone width are 1px boxes, so only count labels with a real box.
     const textEls = [q("h1"), q(".public-lede"), ...all("header nav a").filter(visible), q("footer p"), ...all(".public-theme-label").filter((el) => box(el).width > 2)];
     const h1 = getComputedStyle(q("h1")), main = getComputedStyle(q("main"));
     return {
@@ -342,7 +326,7 @@ for (const viewport of [DESKTOP, PHONE]) {
           expect(r.brand && r.toggle, at).toBe(true);
           expect(r.footerText, at).toContain("A private daily journal.");
           expect(r.footerText, at).toContain("©");
-          expect(r.footerInteractive, at).toBe(6); // three legal links and the three Appearance choices
+          expect(r.footerInteractive, at).toBe(6);
           expect(r.footerLinks, at).toEqual(["/help", "/privacy", "/terms"]);
           expect(r.small, at).toEqual([]);
           expect(r.hiddenFocusable, at).toBe(0);
@@ -410,10 +394,8 @@ test("phone layout", async ({ browser, baseURL }) => {
   try {
     await phone.page.goto("/");
     await expect(phone.page.locator(".public-nav-links")).toBeHidden();
-    // The label is clipped to a 1px box at phone width, which Playwright still counts as visible.
     const labelWidth = await phone.page.locator(".public-theme-label", { hasText: "Light" }).evaluate((el) => el.getBoundingClientRect().width);
     expect(labelWidth).toBeLessThanOrEqual(2);
-    // Sign-up is also linked from the card beside the data strip; sign-in only from the hero.
     for (const [href, total] of [["/sign-up", 2], ["/sign-in", 1]] as const) {
       await expect(phone.page.locator(`main a[href="${href}"]`)).toHaveCount(total);
       await expect(phone.page.locator(`main .landing-hero-row a[href="${href}"]`)).toHaveCount(1);
@@ -441,11 +423,9 @@ test("phone layout", async ({ browser, baseURL }) => {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode);
     try {
       await page.goto("/");
-      // The landing hero carries Sign in itself, so the header leaves its account links out there.
       await expect(page.locator(".landing-actions .public-text-link")).toBeVisible();
       await expect(page.locator(".public-theme-label", { hasText: "Light" })).toBeVisible();
       await expect(page.locator(".landing-mock .heat-months").first()).toBeVisible();
-      // Section colours are retired: none of their tokens may resolve on the page.
       const leftover = await page.evaluate(() => ["journal", "memories", "thoughts", "wishlist"]
         .filter((n) => getComputedStyle(document.documentElement).getPropertyValue(`--c-${n}`).trim() !== ""));
       expect(leftover, mode).toEqual([]);
@@ -471,7 +451,6 @@ test("stops keep their text sticky while in view", async ({ browser, baseURL }) 
         window.scrollBy(0, 320);
         const pinned = rect(text).top;
         window.scrollBy(0, rect(stop).bottom - 100);
-        // The last stop cannot scroll to y=100 (too little page below it), so compare with its real bottom.
         return { ...heights, entering, pinned, textBottom: rect(text).bottom, stopBottom: rect(stop).bottom };
       }, i);
       expect(r.stop, `stop ${i}`).toBeGreaterThanOrEqual(r.text + 160);
@@ -573,7 +552,6 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
     await signedIn.close();
   }
 
-  // The API and the offline page skip the proxy, so they carry Caddy's default policy: one entry, no nonce.
   for (const path of ["/api/health", "/offline.html"]) {
     const res = await request.get(path, { maxRedirects: 0 });
     const csp = await cspHeaders(res);

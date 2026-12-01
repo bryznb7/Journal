@@ -35,7 +35,6 @@ func TestReminderMigrationPairConstraint(t *testing.T) {
 		t.Fatalf("new user's reminder columns = %v, %v, %v, want all NULL", reminderTime, reminderZone, sentOn)
 	}
 
-	// A savepoint keeps the outer transaction usable after the expected failure.
 	savepoint, err := tx.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +132,6 @@ func claimed(ids []int64, user int64) bool {
 	return slices.Contains(ids, user)
 }
 
-// claimedAmong keeps the claim to the test's own users, in their order.
 func claimedAmong(ids []int64, users ...int64) []int64 {
 	var out []int64
 	for _, user := range users {
@@ -156,7 +154,6 @@ func at(zone, value string) time.Time {
 	return instant
 }
 
-// rawReminder reads reminder_time, reminder_time_zone and reminder_sent_on as text.
 func rawReminder(t *testing.T, db pgx.Tx, user int64) [3]string {
 	t.Helper()
 	var row [3]*string
@@ -290,7 +287,6 @@ func TestClaimDueRemindersSkipsWrittenDaysAndRepeats(t *testing.T) {
 		save(t, store, user, "20:00", "Asia/Taipei", endpoint(t, n), nil)
 	}
 	save(t, store, e, "21:00", "Asia/Taipei", endpoint(t, 4), nil)
-	// D is on but has no subscription.
 	if _, err := tx.Exec(ctx, "UPDATE app_settings SET reminder_time = '20:00', reminder_time_zone = 'Asia/Taipei' WHERE user_id = $1", d); err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +321,6 @@ func TestReleaseReminderClaimAllowsRetryOnlyForThatUserAndDay(t *testing.T) {
 	if got := claimedAmong(claim(t, store, first), a, b); !slices.Equal(got, []int64{a, b}) {
 		t.Fatalf("first claim = %v, want both", got)
 	}
-	// A release stamped with another local day must not undo today's claim.
 	if err := store.ReleaseReminderClaim(ctx, a, first.AddDate(0, 0, -1)); err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +352,6 @@ func TestClaimDueRemindersWindow(t *testing.T) {
 	}
 }
 
-// A late-evening reminder keeps its full hour past local midnight and stays tied to its own day D.
 func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 	ctx, tx, store := reminderTx(t)
 	const zone = "Europe/London"
@@ -379,7 +373,6 @@ func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 		}
 	}
 
-	// D is 2026-11-05, so that day's entry counts and the new day's blank one does not.
 	wrote, pending := newTestUser(t, tx), newTestUser(t, tx)
 	save(t, store, wrote, "23:30", zone, endpoint(t, 10), nil)
 	save(t, store, pending, "23:30", zone, endpoint(t, 11), nil)
@@ -395,11 +388,9 @@ func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 	if claimed(ids, wrote) || !claimed(ids, pending) {
 		t.Fatalf("at 00:10 claimed wrote=%v pending=%v, want false true", claimed(ids, wrote), claimed(ids, pending))
 	}
-	// The claim is deduped against D and its time.
 	if claimed(claim(t, store, at(zone, "2026-11-06 00:20:00")), pending) {
 		t.Fatal("second claim at 00:20 resent D's reminder")
 	}
-	// A release stamped a day earlier keeps the claim; one with the claim's own now hands it back.
 	if err := store.ReleaseReminderClaim(ctx, pending, late.AddDate(0, 0, -1)); err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +403,6 @@ func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 	if !claimed(claim(t, store, late.Add(2*time.Minute)), pending) {
 		t.Fatal("after-midnight claim was not released for a retry")
 	}
-	// D's claim leaves 2026-11-06's own reminder due.
 	if !claimed(claim(t, store, at(zone, "2026-11-06 23:31:00")), pending) {
 		t.Fatal("2026-11-06 23:30 reminder suppressed by the cross-midnight claim")
 	}
@@ -423,7 +413,6 @@ func TestClaimDueRemindersAcrossSpringForward(t *testing.T) {
 	halfPast, two := newTestUser(t, tx), newTestUser(t, tx)
 	save(t, store, halfPast, "02:30", "America/New_York", endpoint(t, 1), nil)
 	save(t, store, two, "02:00", "America/New_York", endpoint(t, 2), nil)
-	// 07:00Z is 03:00 EDT, the first instant after the skipped 02:00-03:00 hour.
 	ids := claim(t, store, time.Date(2027, 3, 14, 7, 0, 0, 0, time.UTC))
 	if !claimed(ids, halfPast) || claimed(ids, two) {
 		t.Fatalf("claimed 02:30=%v 02:00=%v, want true false", claimed(ids, halfPast), claimed(ids, two))
@@ -488,9 +477,6 @@ func TestSaveReminderReplacesPreviousEndpoint(t *testing.T) {
 	}
 }
 
-// A sent reminder must not swallow the next one: changing the time re-arms
-// today; saving the same time again, turning reminders off and on at the same
-// time, or saving the same time from a device in another zone does not.
 func TestReminderRearmAfterChange(t *testing.T) {
 	const zone = "Asia/Taipei"
 	t.Run("moved to a later time", func(t *testing.T) {
@@ -557,7 +543,6 @@ func TestReminderRearmAfterChange(t *testing.T) {
 		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
 			t.Fatal("alice not claimed at 08:05")
 		}
-		// Asia/Shanghai shares Taipei's +08 offset, so the local day and window match.
 		save(t, store, alice, "08:00", "Asia/Shanghai", endpoint(t, 2), nil)
 		if claimed(claim(t, store, at("Asia/Shanghai", "2026-11-05 08:10:00")), alice) {
 			t.Fatal("claimed again after a second device saved the same 08:00 in Asia/Shanghai")
@@ -587,7 +572,6 @@ func TestReminderDeviceIsTenantScoped(t *testing.T) {
 	}
 }
 
-// Commits on purpose: two pool connections must race for the same row.
 func TestConcurrentClaimsClaimOnce(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
@@ -626,7 +610,6 @@ func TestConcurrentClaimsClaimOnce(t *testing.T) {
 	}
 }
 
-// Commits on purpose: ClearReminder must wait for a SaveReminder still in flight on another connection.
 func TestClearReminderWaitsForConcurrentSave(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
@@ -635,7 +618,6 @@ func TestClearReminderWaitsForConcurrentSave(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", alice) })
 	device := endpoint(t, 1)
 
-	// Tx A is SaveReminder stopped just before commit.
 	txA, err := pool.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)

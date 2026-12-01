@@ -41,7 +41,6 @@ test("lists, numbered lists and tasks", () => {
   assert.equal(html("3. c\n4. d"), '<div class="markdown"><ol start="3"><li>c</li><li>d</li></ol></div>');
   assert.equal(html("- [ ] call mum\n- [x] water plants"),
     '<div class="markdown"><ul><li class="task"><input type="checkbox" disabled="" aria-label="Not done"/> call mum</li><li class="task"><input type="checkbox" disabled="" aria-label="Done" checked=""/> water plants</li></ul></div>');
-  // Plain items in the same list keep their bullets.
   assert.equal(html("- plain\n- [ ] task"), '<div class="markdown"><ul><li>plain</li><li class="task"><input type="checkbox" disabled="" aria-label="Not done"/> task</li></ul></div>');
   assert.equal(html("- a\n1. b"), '<div class="markdown"><ul><li>a</li></ul><ol><li>b</li></ol></div>');
 });

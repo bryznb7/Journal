@@ -30,9 +30,6 @@ WHERE s.reminder_time IS NOT NULL
 RETURNING s.user_id
 `
 
-// The only cross-tenant statement: the scheduler claims each due account once per local day and reminder time.
-// The reminder's day is (local time - reminder_time)::date, so a window that crosses local midnight stays on the day it started.
-// shortcut: only the last claimed time is kept, so moving back to an earlier time still inside its window resends; store a set of times per day if that matters.
 func (q *Queries) ClaimDueReminders(ctx context.Context, now pgtype.Timestamptz) ([]int64, error) {
 	rows, err := q.db.Query(ctx, claimDueReminders, now)
 	if err != nil {
@@ -183,7 +180,6 @@ type ReleaseReminderClaimParams struct {
 	Now    pgtype.Timestamptz `json:"now"`
 }
 
-// Hands a claim back after no device accepted, so a later tick in the window retries; the date guard keeps a newer day's claim.
 func (q *Queries) ReleaseReminderClaim(ctx context.Context, arg ReleaseReminderClaimParams) error {
 	_, err := q.db.Exec(ctx, releaseReminderClaim, arg.UserID, arg.Now)
 	return err
@@ -223,7 +219,6 @@ type UpsertPushSubscriptionParams struct {
 	Endpoint string `json:"endpoint"`
 }
 
-// An endpoint belongs to one browser, so a re-subscribe moves it to the signed-in account.
 func (q *Queries) UpsertPushSubscription(ctx context.Context, arg UpsertPushSubscriptionParams) error {
 	_, err := q.db.Exec(ctx, upsertPushSubscription, arg.UserID, arg.Endpoint)
 	return err

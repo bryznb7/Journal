@@ -78,7 +78,7 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 }
 
 func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
-	content := strings.Repeat("a", 2000*1024) // just under one 2 MiB journal write
+	content := strings.Repeat("a", 2000*1024)
 	entries := make([]postgres.BackupDailyEntry, 26)
 	for index := range entries {
 		date := time.Date(2026, 8, 1+index, 0, 0, 0, 0, time.UTC).Format("2006-01-02")

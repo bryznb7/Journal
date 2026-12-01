@@ -1,4 +1,2 @@
 #!/usr/bin/env bash
-# Runs the fast local CI before every push. Enable once per clone: git config core.hooksPath .githooks
-# Full gate before merging: bash scripts/ci.sh
 exec bash scripts/ci.sh --fast

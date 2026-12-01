@@ -30,7 +30,6 @@ export function SessionsCard() {
       setMessage(`${deviceName(session)} is signed out.`);
     } catch (reason) {
       const failure = reason as Error & { status?: number };
-      // A 404 means that session already ended, so it leaves the list either way.
       if (failure.status === 404) setSessions((list) => list && withoutSession(list, session.id));
       setError(failure.message);
     } finally { setBusy(""); }

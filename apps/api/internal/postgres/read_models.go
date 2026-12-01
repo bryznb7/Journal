@@ -81,7 +81,6 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	return readmodels.Dashboard{Month: monthSummary, Streak: streak, RecentThoughts: recent, Wishlist: summary, BirthDate: settings.BirthDate, Activity: readmodels.Activity(activity)}, nil
 }
 
-// SearchAll expects params from readmodels.ParseSearch; each query fetches RowLimit rows so one extra row sets the More flag.
 func (s *Store) SearchAll(ctx context.Context, userID int64, params readmodels.SearchParams) (readmodels.SearchResult, error) {
 	queries := gen.New(s.db)
 	result := readmodels.SearchResult{Journal: []daily.DailyEntry{}, Thoughts: []thoughts.Thought{}, Wishlist: []wishlist.WishlistItem{}}
@@ -113,7 +112,6 @@ func (s *Store) SearchAll(ctx context.Context, userID int64, params readmodels.S
 			result.Thoughts = append(result.Thoughts, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt))
 		}
 	}
-	// Wishlist items have no single day and are not tag-searched, so a date or tag filter leaves the group empty.
 	if wants("wishlist") && params.FromDate == nil && params.ToDate == nil && params.TagPattern == nil {
 		rows, err := queries.SearchWishlist(ctx, gen.SearchWishlistParams{UserID: userID, Pattern: *params.Pattern, RowLimit: params.RowLimit})
 		if err != nil {

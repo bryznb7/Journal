@@ -21,7 +21,7 @@ func TestUserStorageBytesIsTenantScoped(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	userA, userB := newTestUser(t, tx), newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
-	big, title := strings.Repeat("B", 10000), strings.Repeat("B", 200) // titles are capped at 200 characters
+	big, title := strings.Repeat("B", 10000), strings.Repeat("B", 200)
 
 	for _, user := range []struct {
 		id                                int64
@@ -50,7 +50,6 @@ func TestUserStorageBytesIsTenantScoped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The untitled thought stores title NULL; its content bytes must still count.
 	if _, err := store.CreateThought(ctx, userA, thoughts.Input{Title: nil, Content: "hello"}, stamp); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +67,6 @@ func TestUserStorageBytesIsTenantScoped(t *testing.T) {
 	}
 }
 
-// lowCap lowers the cap for one test; callers must not use t.Parallel.
 func lowCap(t *testing.T) {
 	old := MaxUserStorageBytes
 	MaxUserStorageBytes = 4096
@@ -123,7 +121,7 @@ func TestCappedWritesRefuseGrowthPastTheCap(t *testing.T) {
 		return value
 	}
 
-	emoji := strings.Repeat("\U0001F600", 50) // 50 runes, 200 bytes: valid, and grows the total by 196
+	emoji := strings.Repeat("\U0001F600", 50)
 	if name, err := thoughts.ParseTypeName(map[string]json.RawMessage{"name": json.RawMessage(`"` + emoji + `"`)}); err != nil || name != emoji {
 		t.Fatalf("ParseTypeName(50 emoji) = %q, %v", name, err)
 	}
@@ -162,7 +160,6 @@ func TestCappedWritesRefuseGrowthPastTheCap(t *testing.T) {
 		}
 	}
 
-	// Push the account over the cap behind the store's back: shrinking and deleting must still work.
 	if _, err := tx.Exec(ctx, "UPDATE daily_entries SET content = content || repeat('f', 1000) WHERE user_id = $1", user); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +223,7 @@ func TestJournalSaveRespectsTheCap(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pad("2026-08-01", 4050-(100+256)-256) // total 4050
+	pad("2026-08-01", 4050-(100+256)-256)
 	content := func() string {
 		entry, err := store.GetDailyEntry(ctx, user, "2026-09-01")
 		if err != nil {
@@ -242,7 +239,7 @@ func TestJournalSaveRespectsTheCap(t *testing.T) {
 		t.Fatalf("growing save changed the day to %d bytes", len(got))
 	}
 
-	pad("2026-08-02", 1000) // over the cap now
+	pad("2026-08-02", 1000)
 	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", strings.Repeat("a", 60), nil, false, stamp); err != nil {
 		t.Fatalf("shrinking save over the cap: %v", err)
 	}
@@ -261,7 +258,6 @@ func TestJournalVersionsNearTheCap(t *testing.T) {
 	old := strings.Repeat("o", 500)
 	stale := "2000-01-01T00:00:00.000Z"
 
-	// setup gives a fresh user a 500-byte day saved 11 minutes ago and pads the account to before bytes.
 	setup := func(t *testing.T, before int64) (context.Context, pgx.Tx, *Store, int64, *string) {
 		ctx, tx, store := journalTx(t)
 		user := newTestUser(t, tx)
@@ -278,7 +274,6 @@ func TestJournalVersionsNearTheCap(t *testing.T) {
 		}
 		return ctx, tx, store, user, entry.UpdatedAt
 	}
-	// refused asserts ErrStorageFull and that neither the day nor its versions changed.
 	refused := func(t *testing.T, before int64, content string, base func(*string) *string, snapshot bool) {
 		t.Helper()
 		ctx, tx, store, user, current := setup(t, before)
@@ -292,7 +287,6 @@ func TestJournalVersionsNearTheCap(t *testing.T) {
 			t.Fatalf("versions = %d, want 0", len(got))
 		}
 	}
-	// copied asserts success and exactly one new version holding the old text.
 	copied := func(t *testing.T, before int64, content string, base func(*string) *string, snapshot bool) daily.DailyEntry {
 		t.Helper()
 		ctx, tx, store, user, current := setup(t, before)

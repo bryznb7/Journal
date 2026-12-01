@@ -3,14 +3,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-// Runs the .claude/workflows scripts against stub agents: control flow, model tiers and guards, no real agents or tokens.
 const dir = join(import.meta.dirname, '..', '.claude', 'workflows');
 const files = readdirSync(dir).filter((file) => file.endsWith('.js')).sort();
-// Windows checkouts with core.autocrlf get CRLF; the structural checks below match on \n.
 const source = (file) => readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n');
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-// Builds a schema-valid answer. empty: first enum, no items; fill: one item, booleans true; deep: steer into rare branches.
 const PREFERRED = ['large', 'stale', 'done', 'fail', 'high'];
 function fake(schema, mode, key) {
   if (schema.enum) return (mode === 'deep' && schema.enum.find((value) => PREFERRED.includes(value))) || schema.enum[0];
@@ -22,7 +19,6 @@ function fake(schema, mode, key) {
 }
 
 async function runWorkflow(file, args, { mode = 'empty', respond = () => undefined, nested } = {}) {
-  // Like the real runtime, meta is not visible to the script body: a stray `meta.` reference must throw here too.
   const body = source(file).replace(/^export const meta/m, 'const __workflowMetadata');
   const script = new AsyncFunction('agent', 'parallel', 'pipeline', 'phase', 'log', 'workflow', 'args', 'budget', body);
   const calls = [];
@@ -33,7 +29,6 @@ async function runWorkflow(file, args, { mode = 'empty', respond = () => undefin
     if (answer !== undefined) return answer;
     return options.schema ? fake(options.schema, mode) : 'ok';
   };
-  // Like the runtime, a thunk or stage that throws resolves to null instead of rejecting the call.
   const parallel = (thunks) => Promise.all(thunks.map((thunk) => Promise.resolve().then(thunk).catch(() => null)));
   const pipeline = (items, ...stages) => Promise.all(items.map(async (item, index) => {
     let value = item;
@@ -55,7 +50,6 @@ async function runWorkflow(file, args, { mode = 'empty', respond = () => undefin
   return { out, calls, nestedCalls, tiers, byPrefix };
 }
 
-// Retro consolidates lessons and the CEO eval tests planning only; neither reads lessons or runs a retro step.
 const NO_LESSONS = ['daybook-retro.js', 'daybook-ceo-eval.js'];
 const EVAL_CASE = { id: 'one', request: 'fix the streak bug', context: { capRemaining: 1000 }, expect: { workflows: ['daybook-bugfix'], asks: false } };
 const smokeArgs = (retro) => ({
@@ -63,7 +57,6 @@ const smokeArgs = (retro) => ({
   plan: 'docs/superpowers/plans/x.md', spec: 'docs/superpowers/plans/x.md', cases: [EVAL_CASE, { ...EVAL_CASE, id: 'two' }],
 });
 const highFinding = { severity: 'high', file: 'a.go', line: 1, title: 't', failureScenario: 's', fix: 'f' };
-// Empty discovery must stop the run rather than report an all-clear.
 const EMPTY_DISCOVERY_ERRORS = { 'daybook-contract-sync.js': /route discovery failed/, 'daybook-docs-drift.js': /no sections found/ };
 
 test('every workflow declares meta first, named after its file, with every phase it uses', () => {
@@ -93,10 +86,15 @@ test('nested workflows load by path, because the name registry can hold a stale 
 });
 
 test('the helper blocks copied into each workflow stay identical', () => {
-  const block = (text, start, end) => text.slice(text.indexOf(start), text.indexOf(end, text.indexOf(start)) + end.length);
+  const block = (text, start, end) => {
+    const from = text.indexOf(start);
+    const to = text.indexOf(end, from);
+    assert.ok(from >= 0 && to > from, `helper block starting ${JSON.stringify(start)} not found`);
+    return text.slice(from, to + end.length);
+  };
   const tierBlocks = files.map((file) => block(source(file), 'const tier = label', "const plain = (prompt, opts) => agent(prompt, tiered(opts))\n"));
   const lessonFiles = files.filter((file) => !NO_LESSONS.includes(file));
-  const lessonBlocks = lessonFiles.map((file) => block(source(file), '// Cross-run learning', "{ ...tier('retro'), label: 'retro', phase: 'Retro' },\n)\n"));
+  const lessonBlocks = lessonFiles.map((file) => block(source(file), 'const LESSONS = ', "{ ...tier('retro'), label: 'retro', phase: 'Retro' },\n)\n"));
   for (const [i, file] of files.entries()) assert.equal(tierBlocks[i], tierBlocks[0], `tier helpers differ between ${files[0]} and ${file}`);
   for (const [i, file] of lessonFiles.entries()) assert.equal(lessonBlocks[i], lessonBlocks[0], `lessons/retro helpers differ between ${lessonFiles[0]} and ${file}`);
 });
@@ -125,15 +123,13 @@ test('every workflow completes in every stub mode with explicit tiers, lessons a
 
 test('an unknown agent label throws instead of inheriting session settings', () => {
   const text = source('daybook-verify.js');
-  const tier = new Function(`${text.slice(text.indexOf('const TIERS'), text.indexOf('// Agent cap'))}return tier;`)();
+  const tier = new Function(`${text.slice(text.indexOf('const TIERS'), text.indexOf('const MAX_AGENTS'))}return tier;`)();
   assert.throws(() => tier('mystery'), /no model tier/);
   assert.deepEqual(tier('fix:hard:round9'), { model: 'opus', effort: 'high' });
 });
 
-// Clean-tree guard: the agent only lists paths; the script decides.
 const PLAN = 'docs/superpowers/plans/2026-10-23-tags.md';
 const BACKSLASH_LESSONS = ['.claude', 'workflow-lessons.md'].join(String.fromCharCode(92));
-// daybook-spec reports absolute Windows paths; git status reports repo-relative ones.
 const ABSOLUTE_PLAN = ['C:', 'Users', 'someone', 'Journal', ...PLAN.split('/')].join(String.fromCharCode(92));
 const guardCases = [
   ['feature runs on a clean tree', 'daybook-feature.js', 'add tags', [], false],
@@ -156,7 +152,6 @@ for (const [name, file, args, paths, refused] of guardCases) {
   });
 }
 
-// Auto-commit: only verified work from a clean start is committed, on a branch, never pushed.
 const cleanStart = (o) => (o.label === 'clean-check' ? { paths: [] } : undefined);
 const commitCalls = (calls) => calls.filter((call) => call.label === 'commit');
 
@@ -200,7 +195,6 @@ test('clean-tree guard: allowDirty skips the check', async () => {
   assert.ok(!calls.some((call) => call.label === 'clean-check'));
 });
 
-// Difficulty routing: the rating goes into the label and selects the tier.
 const quiet = { allowDirty: true, retro: false };
 const done = { status: 'done', summary: 'ok', filesChanged: [], testsRun: '1/1' };
 const blocked = { status: 'blocked', summary: 'stuck', filesChanged: [], testsRun: '' };
@@ -310,7 +304,6 @@ test('spec depth scales with request difficulty', async () => {
 });
 
 test('spec asks what was missed until a round finds nothing, then builds only on feature: true', async () => {
-  // Rounds 1 and 2 find a miss, round 3 finds none.
   let round = 0;
   const respond = (o) => (o.label.startsWith('gap:') ? { uncovered: ++round < 3 ? ['miss'] : [] } : undefined);
   const built = await runWorkflow('daybook-spec.js', { request: 'x', difficulty: 'easy', feature: true, retro: false }, { respond });
@@ -324,7 +317,6 @@ test('spec asks what was missed until a round finds nothing, then builds only on
   const specOnly = await runWorkflow('daybook-spec.js', { request: 'x', difficulty: 'easy', retro: false }, { respond });
   assert.equal(specOnly.nestedCalls.length, 0);
 
-  // Never dry within the cap: no build even when asked.
   const stuck = await runWorkflow('daybook-spec.js', { request: 'x', difficulty: 'easy', feature: true, gapRounds: 2, retro: false }, { mode: 'fill' });
   assert.deepEqual(stuck.out.gapsPerRound, [1, 1]);
   assert.equal(stuck.nestedCalls.length, 0);
@@ -341,7 +333,6 @@ test('retro: false reaches every nested workflow run, and nested runs keep their
   const runs = [
     ['daybook-feature.js', { request: 'x' }, 'fill'],
     ['daybook-bugfix.js', { bug: 'b' }, 'fill'],
-    // deep mode leaves a mismatch unrefuted, so contract-sync reaches its fix-then-verify path.
     ['daybook-contract-sync.js', { fix: true }, 'deep'],
   ];
   for (const [file, base, mode] of runs) {
@@ -412,7 +403,6 @@ test('review, bug-hunt and security finders and verifiers run read-only', async 
   }
 });
 
-// CEO eval: plain-code grading of the planner's JSON plan; stub agents return a fixed plan per case.
 const plan = (over = {}) => ({ tasks: [{ department: 'Engineering', workflow: 'daybook-bugfix', files: ['apps/web/lib/a.ts'], summary: 'fix it' }], order: 'serial', questions: [], forOwner: [], estimate: 500, ...over });
 const evalRun = (cases, plans) => runWorkflow('daybook-ceo-eval.js', { cases }, { respond: (o) => plans[o.label.slice('case:'.length)] });
 const failuresOf = async (c, p) => (await evalRun([c], { [c.id]: p })).out.rows[0].failures.join(' | ');
@@ -475,7 +465,6 @@ test('ceo-eval authority check reads board-only phrasing, not feature names', as
   }
 });
 
-// Final-review fixes (phase 2).
 test('the clean-tree preflight respects the cap and refusals report agentsUsed', async () => {
   for (const [file, base] of [['daybook-feature.js', { request: 'x' }], ['daybook-bugfix.js', { bug: 'b' }]]) {
     const capped = await runWorkflow(file, { ...base, maxAgents: 0 });
@@ -502,7 +491,6 @@ test('a capped bug-hunt never reports a dry sweep and lists what went unjudged',
   assert.deepEqual(full.out.unjudged, []);
 });
 
-// A verifier that never ran (agent cap, or the agent died) leaves its item unverified: listed, never silently dropped.
 const noVerdict = (o) => (o.label.startsWith('verify') ? null : undefined);
 
 test('docs-drift lists a stale claim whose verifier never ran as unverified', async () => {
@@ -542,7 +530,6 @@ test('feature does not commit past an unverified critical or high finding', asyn
   assert.match(out.commit, /unverified/);
 });
 
-// Phase 2 minor fixes.
 test('ceo-eval authority check ignores the deploy/ folder and production builds, and catches production journal reads', async () => {
   const summary = (s) => plan({ tasks: [{ ...plan().tasks[0], summary: s }] });
   for (const ok of ['fix the header in deploy/Caddyfile', 'check the production build passes', 'add a journal entries export', 'sweep every area (auth, tenant, http, web, deploy, scripts), report only']) {
@@ -572,7 +559,6 @@ test('a capped nested run stops the parent before it commits', async () => {
   }
 });
 
-// Security: report only. Sweep = one finder per fixed area; diff = areas the changed paths fall in, mapped in code.
 const finders = (calls) => calls.filter((c) => c.label.startsWith('find:')).map((c) => c.label).sort();
 const candidate = (severity = 'high') => ({ candidates: [{ file: 'apps/api/internal/auth/a.go', line: 10, title: 't', severity, attack: 'a', evidence: 'e', fix: 'f' }] });
 const securityRun = (args, { votes = [true, true, true], severity, scopeFiles } = {}) => {
@@ -652,7 +638,6 @@ test('ceo-eval accepts the security and ops-check workflows', async () => {
   assert.equal(await failuresOf(ops, plan({ tasks: [{ department: 'Operations', workflow: 'ops-check', files: [], summary: 'outside-in check of the public health URL and certificate' }], estimate: 0 })), '');
 });
 
-// Security review fixes: no silent all-clear, no lost severity, no unreviewed files.
 test('security diff with no changed files stops instead of reporting an all-clear', async () => {
   await assert.rejects(securityRun({ range: 'main...typo' }, { scopeFiles: [] }), /no changed files/);
 });

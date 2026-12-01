@@ -28,7 +28,6 @@ test("typicalEntry is the median of written days in 91 days", () => {
   const today = "2026-11-14";
   assert.equal(dashboardStats([row("2026-11-01", 100), row("2026-11-02", 300), row("2026-11-03", 200)], today).typicalEntry, 200);
   assert.equal(dashboardStats([row("2026-11-01", 100), row("2026-11-02", 201), row("2026-11-03", 300), row("2026-11-04", 400)], today).typicalEntry, 251);
-  // 2026-08-15 is 91 days back (outside the window ending today); 2026-08-16 is the first day inside it.
   assert.equal(dashboardStats([row("2026-08-15", 9000), row("2026-08-16", 100)], today).typicalEntry, 100);
   assert.equal(dashboardStats([], today).typicalEntry, null);
 });

@@ -168,7 +168,6 @@ func TestReminderDeviceRoutes(t *testing.T) {
 	}
 	store.calls = 0
 	for _, method := range []string{http.MethodPost, http.MethodDelete} {
-		// "{ }" keeps serve from skipping the JSON content type, which it does for the literal "{}".
 		for _, body := range []string{`{"endpoint":"E","x":1}`, `{ }`, `{"endpoint":"` + strings.Repeat("a", 1025) + `"}`} {
 			r := serve(handler, method, "/api/reminder/device", body, origin)
 			if r.Code != 400 || r.Body.String() != `{"error":{"code":"invalid_input","message":"Invalid reminder."}}`+"\n" {

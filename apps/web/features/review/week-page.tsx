@@ -43,7 +43,6 @@ export function WeekPage() {
   const due = goalsDue(week.goals, week.today);
 
   const thoughtCount = week.thoughts.length;
-  // The week in words, not a row of number tiles.
   const summary = `You wrote on ${daysWritten} of the last 7 days, ${totalWords.toLocaleString()} ${totalWords === 1 ? "word" : "words"} in all. `
     + `${thoughtCount ? `${thoughtCount} ${thoughtCount === 1 ? "thought" : "thoughts"} captured` : "No thoughts captured"}, `
     + `${due.length ? `${due.length} ${due.length === 1 ? "goal is" : "goals are"} due or overdue.` : "and no goals are due."}`;

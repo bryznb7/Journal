@@ -18,7 +18,6 @@ const figtree = localFont({
 });
 
 export const metadata: Metadata = { title: "Dearo", appleWebApp: { capable: true, title: "Dearo" } };
-// Follows the OS colour scheme, not the in-app Appearance choice: a manifest and meta tag cannot read localStorage.
 export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
   themeColor: [
@@ -33,7 +32,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" data-theme="system" suppressHydrationWarning>
       <head>
-        {/* eslint-disable-next-line @next/next/no-sync-scripts -- must block: it sets the theme before first paint */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/theme-bootstrap.js" nonce={nonce} />
       </head>
       <body className={`${literata.variable} ${figtree.variable}`}>

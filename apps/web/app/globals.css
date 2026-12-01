@@ -1,4 +1,3 @@
-/* Open Planner: a pale desk under a faint grid, white pages, small coloured index tabs. */
 :root {
   color-scheme: light;
   --page: #e9eef2;
@@ -118,17 +117,14 @@ a:hover { text-decoration-color: currentColor; }
 svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.75; }
 [hidden] { display: none !important; }
 
-/* Pages are white sheets on the desk with a soft two-layer shadow. */
 .sheet, .card, .dx-card, .settings-card, .thought-card, .memory, .paper, .wishlist-card, .thought-editor, .landing-mock .card { background: var(--surface); border: 0; border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 14px 34px -20px var(--shadow-lg); }
 
-/* Index tabs: one small coloured mark per section, always beside its name. */
 .tab { width: 10px; height: 20px; flex: none; display: inline-block; background: var(--tab, var(--text)); border-radius: 3px; }
 [data-section="journal"] { --tab: var(--tab-journal); }
 [data-section="thoughts"] { --tab: var(--tab-thoughts); }
 [data-section="memories"] { --tab: var(--tab-memories); }
 [data-section="wishlist"] { --tab: var(--tab-wishlist); }
 [data-section="home"] { --tab: var(--text); }
-
 
 .daybook-auth-form { width: 100%; max-width: 29rem; padding: 32px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 20px; }
 .daybook-auth-form h2 { font: 500 26px/1.2 var(--reading); letter-spacing: -.01em; }
@@ -145,7 +141,6 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .daybook-auth-form button.secondary { margin-top: .8rem; }
 .daybook-auth-form a, .public-legal a, .landing-data-text a { text-decoration-color: var(--accent-mark); text-decoration-thickness: 2px; }
 
-/* Shell: the sidebar sits on the desk; on phones a top bar and a bottom tab bar replace it. */
 .app-shell { min-height: 100dvh; display: grid; grid-template-columns: 232px minmax(0, 1fr); transition: grid-template-columns 200ms ease-out; }
 .mobile-bar, .tab-bar { display: none; }
 .w-icon { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
@@ -175,7 +170,6 @@ a.icon-btn { min-height: 44px; background: var(--surface); border: 1px solid var
 .side-name strong { font-size: .9rem; }
 .side-name small { color: var(--text-muted); font-size: .76rem; font-weight: 500; }
 .side-chevron { display: grid; color: var(--text-muted); transform: rotate(-90deg); }
-/* The account menu: above the sidebar's account button on laptops, under the avatar on phones. */
 .account-menu { position: fixed; z-index: 45; bottom: 4.6rem; left: 1rem; width: 200px; padding: .35rem; box-shadow: 0 2px 4px var(--shadow), 0 24px 56px -18px var(--shadow-lg); animation: menu-in 160ms ease-out; }
 @keyframes menu-in { from { opacity: 0; transform: translateY(4px); } }
 .side-menu button, .side-menu a { width: 100%; min-height: 44px; padding: .5rem .6rem; display: flex; align-items: center; gap: .6rem; color: var(--text); background: transparent; border: 0; border-radius: 8px; font-size: .92rem; font-weight: 500; text-align: left; text-decoration: none; }
@@ -230,12 +224,10 @@ a.icon-btn { min-height: 44px; background: var(--surface); border: 1px solid var
   .tab-item[aria-current] .w-icon { stroke-width: 2.1; }
   .tab-item .side-label { max-width: 100%; }
   .tab-item .side-dot { position: absolute; top: 9px; left: calc(50% + 7px); margin: 0; box-shadow: 0 0 0 2px var(--surface); }
-  /* While typing, the keyboard needs the space more than the tabs do. */
 }
 @media (max-width: 760px) and (pointer: coarse) {
   .app-shell:has(:is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="file"])):focus) .tab-bar { display: none; }
 }
-
 
 .palette-scrim { position: fixed; z-index: 60; inset: 0; display: grid; place-items: start center; padding: 14vh 1rem 1rem; background: var(--backdrop); backdrop-filter: blur(4px); }
 .palette { width: min(40rem, 100%); overflow: hidden; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--radius-lg); box-shadow: 0 40px 100px var(--shadow-lg); animation: pop-in 160ms ease-out; }
@@ -272,7 +264,6 @@ h1[tabindex="-1"]:focus-visible { outline: none; }
 h2 { margin-bottom: .65rem; font: 700 1.25rem/1.25 var(--ui); letter-spacing: -.01em; }
 .page-intro { max-width: 42rem; margin-bottom: 2rem; color: var(--text-muted); }
 
-/* Buttons: outlined by default; .primary is the one ink fill per view; .ghost is underlined text; .danger is quiet red. */
 button, .button-link { padding: .6rem 1rem; color: var(--text); background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-sm); font-weight: 600; text-decoration: none; }
 .button-link { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 button:hover, .button-link:hover { color: var(--text); background: var(--surface-subtle); }
@@ -282,13 +273,10 @@ button:hover, .button-link:hover { color: var(--text); background: var(--surface
 .ghost:hover { background: transparent; text-decoration-color: currentColor; }
 .danger { color: var(--bad); background: transparent; border-color: transparent; }
 .danger:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
-/* Inside a dialog's actions the destructive confirm is the strong, filled choice. */
 .dialog-actions .danger, .dialog-actions .danger:hover { color: var(--surface); background: var(--bad); border-color: var(--bad); }
 button:disabled { opacity: .55; cursor: default; }
 button:disabled:hover { box-shadow: none; }
 
-
-/* Shared page pieces: cards, chips, bars and charts */
 .card { min-width: 0; padding: 24px; }
 .card-head { margin-bottom: 1rem; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
 .card-title, .settings-card h2 { margin: 0; display: flex; align-items: center; gap: .6rem; font: 700 16px/1.3 var(--ui); }
@@ -314,7 +302,6 @@ button:disabled:hover { box-shadow: none; }
 .bar i, .dx-meter i { display: block; height: 100%; background: var(--text); border-radius: 99px; }
 .dx-meter { display: block; }
 
-/* Number rows (week and year reviews) read like Home's KPI band. */
 .strip { padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .strip > div { min-width: 0; padding: 20px 24px; border-left: 1px solid var(--hairline); }
 .strip > div:first-child { border-left: 0; }
@@ -322,7 +309,6 @@ button:disabled:hover { box-shadow: none; }
 .strip strong small { color: var(--text-muted); font-size: .9rem; font-weight: 500; }
 .strip .bar { display: block; width: 100%; margin-top: .55rem; }
 
-/* Charts: one accent ramp, recessive axes, a hover title on every mark */
 .heat, .bars-figure { margin: 0; }
 .heat-months { margin-bottom: .35rem; display: grid; color: var(--text-muted); font-size: .72rem; }
 .heat-months span { overflow: visible; white-space: nowrap; }
@@ -350,7 +336,6 @@ button:disabled:hover { box-shadow: none; }
 .life i.is-on { background: color-mix(in srgb, var(--accent) 42%, var(--surface)); }
 .life i.is-now { background: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 
-/* Home: layout D, a 12-column overview. The grid collapses to one column in DOM order at 760px. */
 .dx { padding-top: 16px; display: grid; gap: 24px; color: var(--text); }
 .dx p { margin: 0; }
 .dx-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
@@ -377,17 +362,14 @@ button:disabled:hover { box-shadow: none; }
 .dx-card-head .dx-h3 { min-width: 0; }
 .dx-card-head .dx-link { flex: none; white-space: nowrap; }
 
-/* The one focal point: today's prompt, shared by Home and the journal page. */
 .dx-prompt, .prompt-card { padding: 32px; display: grid; gap: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--hairline)); border-radius: 20px; }
 .dx-prompt-text, .prompt-text { max-width: 30ch; margin: 0; font: italic 400 28px/1.25 var(--reading); letter-spacing: -.01em; text-wrap: balance; }
-/* On the journal page the same card is quieter. */
 .prompt-card:not(.dx-prompt) { margin: 0 0 1.6rem; padding: 16px 20px; border-radius: 14px; }
 .prompt-card:not(.dx-prompt) .prompt-text { max-width: none; font-size: 20px; line-height: 1.35; }
 .dx-actions { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .dx-quiet { min-height: 44px; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 14px; font-weight: 600; text-decoration: none; }
 .dx-quiet:hover { color: var(--text); }
 
-/* Streak: labelled day marks, a check for written and an outline for today; colour is never the only signal. */
 .dx-streak { align-content: space-between; }
 .dx-streak .dx-link { justify-self: start; }
 .dx-big { display: flex; align-items: center; gap: 8px; font: 700 48px/1 var(--ui); font-variant-numeric: tabular-nums; }
@@ -403,7 +385,6 @@ button:disabled:hover { box-shadow: none; }
 .dx-day.is-today { color: var(--text); }
 .dx-day.is-today .dx-day-dot { outline: 2px solid var(--text); outline-offset: 2px; }
 
-/* KPI band: stats, meter and sparkline use the accent ramp; the latest value is the solid accent. */
 .dx-kpis { padding: 0; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
 .dx-stat { min-width: 0; padding: 20px 24px; display: grid; gap: 6px; align-content: start; border-left: 1px solid var(--hairline); }
 .dx-stat:first-child { border-left: 0; }
@@ -411,7 +392,6 @@ button:disabled:hover { box-shadow: none; }
 .dx-spark i { flex: 1; background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 2px 2px 0 0; }
 .dx-spark i.is-last { background: var(--accent); }
 
-/* Lists */
 .dx-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .dx-row { min-height: 44px; display: flex; align-items: center; gap: 12px; color: var(--text); border-radius: 10px; text-decoration: none; }
 .dx-row:hover .dx-ellipsis { text-decoration: underline; }
@@ -424,7 +404,6 @@ button:disabled:hover { box-shadow: none; }
 .dx-memory:hover { background: var(--select); }
 .dx-quote { display: -webkit-box; overflow: hidden; font: italic 400 18px/1.45 var(--reading); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 
-/* Account: one column of rows; each row's form opens in place. */
 .account-page { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .account-profile { padding-top: 16px; display: flex; align-items: center; gap: 1rem; }
 .account-profile h1 { margin: 0; }
@@ -452,7 +431,6 @@ button:disabled:hover { box-shadow: none; }
 .two-factor-body { padding: 0 24px 20px; }
 .two-factor-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
 .two-factor-scan { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
-/* The QR code stays black on white in both themes: scanners need the contrast. */
 .two-factor-qr { width: 176px; height: 176px; flex: none; border-radius: var(--radius-sm); }
 .two-factor-key { font-size: .9rem; letter-spacing: .04em; overflow-wrap: anywhere; }
 .two-factor-codes { margin: 0; padding: 12px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: .35rem 2rem; list-style: none; background: var(--surface-subtle); border-radius: var(--radius-sm); }
@@ -468,7 +446,6 @@ button:disabled:hover { box-shadow: none; }
 .account-device-name { font-weight: 500; overflow-wrap: anywhere; }
 .account-device-current { color: var(--text); font-weight: 600; }
 .account-devices-foot { padding: 12px 24px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--hairline); }
-/* Thought types dialog, opened from the Thoughts page. */
 .types-dialog { width: min(34rem, calc(100vw - 2rem)); padding: 1.4rem; box-shadow: 0 30px 80px var(--shadow-lg); }
 .types-dialog[open] { display: grid; gap: 1rem; }
 .types-dialog::backdrop { background: var(--backdrop); }
@@ -498,7 +475,6 @@ button:disabled:hover { box-shadow: none; }
 .dashboard-error p { margin-bottom: .5rem; }
 .dashboard-loading { margin-top: 1rem; color: var(--text-muted); }
 
-/* Journal */
 .journal-column { max-width: 760px; margin: 0 auto; }
 .page-title { min-width: 0; flex: 1 1 16rem; }
 .page-title h1, .account-profile-text h1 { margin: 0 0 2px; font: 500 32px/1.15 var(--reading); letter-spacing: -.015em; }
@@ -528,7 +504,6 @@ button:disabled:hover { box-shadow: none; }
 .journal-column .paper-foot { position: sticky; bottom: 0; z-index: 1; background: var(--surface); }
 .paper-foot .saved { margin-left: auto; display: flex; align-items: center; gap: .3rem; font-weight: 600; }
 .paper-foot .saved .w-icon { width: 15px; height: 15px; }
-/* Write / Read switch above the journal and thought text, and the Markdown the Read view shows. */
 .editor-mode { margin-bottom: .75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .editor-mode-switch { padding: 3px; display: inline-flex; gap: 2px; background: var(--surface-subtle); border-radius: 999px; }
 .editor-mode-switch button { min-height: 44px; padding: .3rem 1rem; color: var(--text-muted); background: transparent; border: 0; border-radius: 999px; }
@@ -565,18 +540,15 @@ button:disabled:hover { box-shadow: none; }
 .journal-onboarding-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .85rem; }
 .journal-load-error { margin-bottom: 1rem; color: var(--bad); }
 
-/* Page header shared by Memories, Thoughts, Wishlist, reviews and Settings */
 .badge { width: 40px; height: 40px; flex: none; align-self: center; display: grid; place-items: center; color: var(--text); background: var(--surface-subtle); border-radius: 12px; }
 .badge .w-icon { width: 20px; height: 20px; }
 .account-profile .sub, .account-profile .note { color: var(--text-muted); }
 
-/* Tabs and filters: one pill; the selected one is ink, not accent. */
 .filters, .wishlist-tabs { margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 8px; }
 .filters button, .wishlist-tabs button, .palette-filter button, [role="tab"] { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; gap: .45rem; background: var(--surface); border: 1px solid var(--control-border); border-radius: 99px; font-size: 14px; font-weight: 600; }
 .filters button[aria-pressed="true"], .wishlist-tabs [aria-selected="true"], .palette-filter button[aria-pressed="true"], [role="tab"][aria-selected="true"] { color: var(--page); background: var(--text); border-color: var(--text); }
 .swatch { width: 8px; height: 8px; display: inline-block; background: var(--text-muted); border-radius: 50%; }
 
-/* Status pill: text and icon in the tone colour, never colour alone. */
 .pill { width: fit-content; margin: 0; padding: 2px 10px; display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; font-size: 12px; font-weight: 700; }
 .pill svg { width: 12px; height: 12px; }
 .pill.status { color: var(--tone); background: transparent; border: 1px solid var(--tone); }
@@ -585,7 +557,6 @@ button:disabled:hover { box-shadow: none; }
 .pill.is-bad { --tone: var(--bad); }
 .pill.is-neutral { --tone: var(--text-muted); }
 
-/* Memories */
 .timeline { max-width: 860px; margin: 0 auto; }
 .timeline-day { position: relative; padding-bottom: 1.1rem; display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .3rem 2rem; }
 .timeline-day::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(8.5rem + 1rem - 1px); width: 2px; background: var(--hairline); }
@@ -606,7 +577,6 @@ button:disabled:hover { box-shadow: none; }
 .memories-error { margin: 0; color: var(--bad); }
 .memories-empty { padding: 2rem; text-align: center; }
 
-/* Thoughts */
 .thought-toolbar { margin-bottom: 16px; }
 .thought-toolbar input { width: min(24rem, 100%); border-radius: 12px; }
 .thought-editor label { display: block; margin-bottom: .35rem; font-weight: 700; }
@@ -628,7 +598,6 @@ button:disabled:hover { box-shadow: none; }
 .thought-delete { position: relative; z-index: 1; margin-top: auto; align-self: flex-start; }
 .thought-empty { grid-column: 1 / -1; padding: 2rem; text-align: center; border: 1px dashed var(--control-border); border-radius: 16px; }
 
-/* Wishlist: each goal is its own card; status in words, icon and colour. */
 .wishlist-list { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; list-style: none; }
 .wishlist-list > p { grid-column: 1 / -1; }
 .wishlist-card { padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head state" "prog prog" "meta meta" "tag actions"; align-items: center; gap: 12px 16px; }
@@ -656,7 +625,6 @@ button:disabled:hover { box-shadow: none; }
 .version-list li p, .version-list pre { flex-basis: 100%; min-width: 0; margin: 0; }
 .other-device-note { margin-top: .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .other-device-note p { flex-basis: 100%; margin: 0; }
-/* Dialogs and menus are the only elevated surfaces. */
 dialog { width: min(32rem, calc(100% - 2rem)); padding: 1.25rem; box-shadow: 0 12px 32px var(--shadow); }
 dialog, .side-menu { color: var(--text); background: var(--surface); border: 1px solid var(--hairline); border-radius: 16px; }
 dialog::backdrop { background: var(--backdrop); }
@@ -686,7 +654,6 @@ dialog::backdrop { background: var(--backdrop); }
   .account-row-main { grid-template-columns: minmax(0, 1fr) auto; gap: .2rem .8rem; }
   .account-row-label { grid-column: 1 / -1; }
   .account-row-form { padding: 0 1rem 1rem; }
-  /* The cards keep the rows' 24px inset, as the sign-in details card does; only the two-factor buttons move under the text. */
   .account-two-factor .two-factor-head { grid-template-columns: minmax(0, 1fr); }
   .account-two-factor .two-factor-head .account-actions { flex-wrap: wrap; justify-content: flex-start; }
   .two-factor-codes { grid-template-columns: minmax(0, max-content); }
@@ -786,14 +753,12 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .landing-data-text { display: grid; gap: 1.2rem; }
 .landing-data h2 { font-size: clamp(1.7rem, 3.2vw, 2.5rem); }
 .landing-data p { margin: 0; color: var(--text-muted); font-size: 1.1rem; }
-/* The closing call to action is the black cover, with its band. */
 .landing-cta { position: relative; padding: clamp(1.4rem, 3vw, 2rem); display: grid; justify-items: start; gap: 1rem; overflow: hidden; color: #f2efe8; background: #1a1a1a; border: 1px solid var(--hairline); border-radius: 20px; }
 .landing-cta h3 { color: #f2efe8; font-size: clamp(1.5rem, 2.6vw, 2rem); }
 .landing-cta::after { content: ""; position: absolute; top: 0; bottom: 0; right: 28px; width: 10px; background: var(--accent); }
 .landing-cta .button-link { padding-inline: 1.6rem; }
 .landing-data .landing-cta p { color: color-mix(in srgb, #f2efe8 70%, #1a1a1a); font-size: .92rem; }
 
-/* App previews: a raised window with the app's own chrome, cards and colours. */
 .landing-mock { position: relative; min-width: 0; max-width: 100%; overflow: hidden; background: var(--page); border: 1px solid var(--hairline); border-radius: 20px; box-shadow: 0 40px 80px -40px var(--shadow-lg); }
 .landing-mock-bar { padding: .7rem .9rem; display: flex; gap: 6px; background: var(--frame); border-bottom: 1px solid var(--hairline); }
 .landing-mock-bar i { width: 9px; height: 9px; background: color-mix(in srgb, var(--text-muted) 40%, transparent); border-radius: 50%; }
@@ -801,7 +766,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .landing-mock .paper { padding: 1.4rem 1.6rem .8rem; }
 .landing-mock .bars { height: 96px; }
 .landing-mock .strip strong { font-size: 1.5rem; }
-/* The hero notebook wears an elastic band. */
 .landing-page-mock .landing-mock::after { content: ""; position: absolute; top: 0; bottom: 0; right: 6px; width: 8px; background: var(--accent); pointer-events: none; }
 .landing-paper-text { margin: 0 0 1rem; font: 1.12rem/1.8 var(--reading); }
 .landing-memories .memory { display: grid; gap: .25rem; }
@@ -817,7 +781,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .landing-check { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border: 2px solid var(--text-muted); border-radius: 5px; }
 .landing-check.is-done { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 .landing-check .w-icon { width: 14px; height: 14px; stroke-width: 3; }
-/* Home preview: layout D in miniature. */
 .landing-home .landing-mock-body { gap: 12px; }
 .landing-home-top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .landing-home-today { display: grid; gap: 6px; align-content: start; }
@@ -850,12 +813,10 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
   .dx-stat:first-child, .strip > div:first-child { border-top: 0; }
 }
 
-/* Home: an open planner. A two-page spread (today, then the week told in words), then "Your year". */
 .planner { padding-top: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 .spread { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 24px 52px -26px var(--shadow-lg); }
 .spread-page { min-width: 0; padding: 36px 44px 28px; }
 .spread-today { position: relative; display: flex; flex-direction: column; }
-/* The gutter: a soft shade where the two pages meet. */
 .spread-today::after { content: ""; position: absolute; top: 0; right: -20px; bottom: 0; z-index: 1; width: 40px; background: linear-gradient(90deg, transparent, var(--shadow) 50%, transparent); pointer-events: none; }
 .spread-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .spread-head h2 { margin: 0; font: 600 38px/1.1 var(--reading); letter-spacing: -.01em; }
@@ -872,7 +833,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .day-mark { flex: 1; min-width: 0; min-height: 64px; padding: 8px 0 10px; display: grid; justify-items: center; gap: 3px; color: var(--text-muted); border-radius: 12px; font-size: 13px; font-weight: 600; text-decoration: none; }
 .day-mark:hover { color: var(--text); background: var(--surface-subtle); }
 .day-number { color: var(--text); font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* Written days are filled, unwritten ones outlined: shape carries the meaning, colour only repeats it. */
 .day-dot { width: 12px; height: 12px; border: 1.5px solid var(--control-border); border-radius: 50%; }
 .day-mark.is-written .day-dot { background: var(--tab-journal); border-color: var(--tab-journal); }
 .day-mark.is-today { color: var(--text); background: color-mix(in srgb, var(--tab-journal) 12%, var(--surface)); }
@@ -902,7 +862,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .life-part { margin-top: 12px; padding-top: 18px; display: grid; gap: 10px; border-top: 1px solid var(--hairline); }
 .life-part .note { margin: 0; }
 
-/* The day editor: the question after a coral dot, then ruled lines the text sits on. */
 .day-editor .prompt-card { margin: 14px 0 10px; padding: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; background: none; border: 0; border-radius: 0; }
 .day-editor .prompt-text { position: relative; flex: 1 1 20rem; max-width: none; margin: 0; padding-left: 22px; color: var(--text); font: 400 22px/1.4 var(--reading); font-style: normal; text-wrap: pretty; }
 .day-editor .prompt-text::before { content: ""; position: absolute; top: .5em; left: 0; width: 10px; height: 10px; background: var(--tab-journal); border-radius: 50%; }
@@ -915,7 +874,6 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 .day-editor.is-home { flex: 1; padding: 0; display: flex; flex-direction: column; background: none; border-radius: 0; box-shadow: none; }
 .day-editor.is-home textarea { flex: 1; min-height: 352px; resize: none; }
 
-/* The facing page settles in from the gutter once, from an already-visible state. */
 @media (prefers-reduced-motion: no-preference) {
   .spread-week { animation: settle 460ms cubic-bezier(.16, 1, .3, 1) backwards; }
 }
@@ -941,11 +899,9 @@ main.public-wrap { padding-block: clamp(1.5rem, 5vw, 4rem) 3rem; }
 }
 .home-row .chip { flex: none; }
 
-/* Pointer feedback everywhere (taste-skill rule 5): buttons press, underlines draw darker. */
 button, a { transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, text-decoration-color 180ms ease, transform 120ms ease; }
 button:not(:disabled):active, .button-link:active { transform: translateY(1px); }
 
-/* Journal: the weekday once in Literata with its tab, the date beside it, the day controls in one quiet row. */
 .journal-bar { align-items: center; margin-bottom: 18px; }
 .journal-bar h1 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: clamp(30px, 3vw, 38px); }
 .journal-bar h1 .tab { align-self: center; margin-right: 2px; }
@@ -957,7 +913,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .day-nav .icon-btn[aria-expanded="true"] { background: var(--surface); box-shadow: 0 1px 2px var(--shadow); }
 .journal-column .day-editor { padding: 26px 40px 0; }
 .journal-column .day-editor .paper-foot { margin-top: 8px; padding-bottom: 6px; }
-/* Write and Read are text tabs, not a pill switch. */
 .editor-mode-switch { padding: 0; gap: 18px; background: none; border-radius: 0; }
 .editor-mode-switch button { min-height: 44px; padding: 0 2px; color: var(--text-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
 .editor-mode-switch button[aria-pressed="true"] { color: var(--text); background: none; border-bottom-color: var(--text); box-shadow: none; }
@@ -969,18 +924,15 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .journal-bar { align-items: flex-start; }
   .journal-column .day-editor { padding: 18px 18px 0; }
   .day-thoughts { padding: 16px 18px 8px; }
-  /* The word count and save state stay above the tab bar, and drop to the bottom while the keyboard is up. */
   .journal-column .paper-foot { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) and (pointer: coarse) {
   .app-shell:has(textarea:focus) .journal-column .paper-foot { bottom: 0; }
 }
 
-/* Page headings carry their section's index tab. */
 .page-bar h1 { display: flex; align-items: center; gap: 12px; }
 .page-bar h1 .tab { flex: none; }
 
-/* Filters and status tabs are text tabs: an underline marks the chosen one, not a filled pill. */
 .filters, .wishlist-tabs { margin-bottom: 16px; gap: 4px 18px; border-bottom: 1px solid var(--hairline); }
 .filters button, .wishlist-tabs button, [role="tab"] { min-height: 44px; margin-bottom: -1px; padding: 0 2px; color: var(--text-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; font-size: 15px; font-weight: 600; }
 .filters button:hover, .wishlist-tabs button:hover, [role="tab"]:hover { color: var(--text); background: none; }
@@ -988,7 +940,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .palette-filter button { min-height: 36px; padding: 0 12px; border: 1px solid var(--hairline); border-bottom-width: 1px; border-radius: 999px; }
 .palette-filter button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 
-/* Thoughts: ruled rows on one page, the title in Literata, type and date on the right. */
 .thought-toolbar input { width: min(24rem, 100%); padding-left: 1rem; border-color: var(--hairline); border-radius: 999px; box-shadow: 0 1px 2px var(--shadow); }
 .thought-list { margin: 0; padding: 4px 28px; display: block; list-style: none; }
 .thought-row { min-width: 0; padding: 16px 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; border-top: 1px solid var(--hairline); }
@@ -1004,7 +955,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .thought-empty { padding: 2rem 0; display: grid; justify-items: center; gap: .75rem; text-align: center; }
 .thought-empty p { margin: 0; color: var(--text-muted); }
 
-/* The thought editor: the title as a Literata line, the text on the same ruled lines as the journal. */
 .thought-page { max-width: 760px; margin: 0 auto; }
 .thought-page > h1 { display: flex; align-items: center; gap: 12px; }
 .thought-page .page-intro { margin-bottom: 1.25rem; }
@@ -1025,7 +975,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .thought-page .thought-editor { padding: 18px 18px 10px; }
 }
 
-/* Week and year reviews: one page, the numbers said in sentences, sections under tabbed headings. */
 .review-sheet { padding: 28px 36px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
 .review-lede { max-width: 62ch; margin: 0; font: 400 21px/1.55 var(--reading); text-wrap: pretty; }
 .review-part { min-width: 0; padding-top: 18px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; border-top: 1px solid var(--hairline); }
@@ -1039,7 +988,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .year-story strong { font-weight: 700; }
 .year-story a { text-decoration-color: var(--accent-mark); text-decoration-thickness: 2px; }
 
-/* Memories: one page per day, the date as a normal heading with "Today" or "1 year ago" above it, entries as ruled rows. */
 .timeline { max-width: 820px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .timeline-day { padding: 20px 28px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 14px 34px -20px var(--shadow-lg); }
 .timeline-day::before, .timeline-day::after { display: none; }
@@ -1060,7 +1008,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 }
 .timeline, .memories-controls { margin-left: 0; margin-right: 0; }
 
-/* Wishlist: one page of ruled goal rows instead of a grid of cards. The markup keeps its card classes; the list draws them as rows. */
 .wishlist-list { padding: 4px 28px; display: block; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 14px 34px -20px var(--shadow-lg); }
 .wishlist-list:focus-visible { outline-offset: 4px; }
 .wishlist-list > p { margin: 0; padding: 2rem 0; color: var(--text-muted); text-align: center; }
@@ -1094,13 +1041,10 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .wishlist-actions { justify-content: flex-start; margin-left: calc(44px - .2rem); }
 }
 @media (max-width: 760px) {
-  /* Status and type tabs stay on one line and scroll sideways rather than wrapping under each other. */
   .wishlist-tabs, .filters { flex-wrap: nowrap; gap: 4px 16px; overflow-x: auto; scrollbar-width: none; }
   .wishlist-tabs button, .filters button { flex: none; white-space: nowrap; }
 }
 
-/* Settings and Account: their sections join into one page with hairlines between them, on the heading's left edge.
-   Each section keeps the soft shadow; the next section paints over it, so only the page's outer edge shows one. */
 .settings-card, .account-page > .card { max-width: 860px; margin: 0; padding: 26px 32px; border-radius: 0; }
 .settings-card:not(.settings-card + .settings-card), .account-page > .card:not(.card + .card) { margin-top: 4px; border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
 .settings-card:not(:has(+ .settings-card)), .account-page > .card:not(:has(+ .card)) { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
@@ -1129,7 +1073,6 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .account-row-form { padding-left: 0; padding-right: 0; }
 }
 
-/* Landing: the previews are small copies of the real Open Planner screens; the Moleskine bands are gone. */
 .landing-page-mock { width: min(100%, 1000px); }
 .landing-page-mock .landing-mock::after, .landing-cta::after { display: none; }
 .landing-mock { background: var(--page); border: 1px solid var(--hairline); border-radius: var(--radius-lg); box-shadow: 0 2px 4px var(--shadow), 0 40px 80px -40px var(--shadow-lg); }
@@ -1177,10 +1120,8 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .landing-year { padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .landing-year-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .landing-year-story { margin: 0; font: 16px/1.5 var(--reading); }
-/* Section headings carry their tab, as inside the app; no label above them. */
 .landing-verb { display: flex; align-items: center; gap: 14px; }
 .landing-verb .tab { width: 10px; height: 26px; }
-/* The closing call to action is an ink page. */
 .landing-cta { color: var(--surface); background: var(--text); border: 0; border-radius: var(--radius-lg); box-shadow: 0 2px 4px var(--shadow), 0 30px 60px -30px var(--shadow-lg); }
 .landing-cta h3 { color: var(--surface); }
 .landing-data .landing-cta p { color: color-mix(in srgb, var(--surface) 78%, var(--text)); }
@@ -1189,81 +1130,60 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .landing-spread .spread-page { padding: 16px 16px 12px; }
   .landing-ruled { min-height: 130px; }
 }
-/* The heading tabs mark each section now, so the Moleskine spine and its dots go. */
 .landing-stop { padding-left: 0; }
 .landing-stop::before, .landing-stop::after { display: none; }
-/* The update banner: a quiet page with a red heading line, not a thick coloured side edge. */
 .update-banner { color: var(--text); background: var(--surface); border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--hairline)); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow); }
 .update-banner p { color: var(--bad); font-weight: 600; }
 
-/* Finish review fixes. */
-/* Home: the today page keeps its own height, so its footer (word count, save state, Open full page) sits in the first screen. */
 .spread-today { align-self: start; }
 .day-editor textarea { resize: none; }
 .day-when { color: var(--text-muted); }
-/* Small labels read as normal text, not uppercase eyebrows. */
 .label { color: var(--text-muted); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-/* The previews show the app, not a fake browser window. */
 .landing-mock-bar { display: none; }
 @media (max-width: 760px) {
   .home-goal { grid-template-columns: auto minmax(0, 1fr); }
   .home-goal .goal-meta { grid-column: 2; padding-bottom: 8px; }
-  /* Phone wishlist titles wrap in full instead of being cut off. */
   .wishlist-text h3 { display: block; -webkit-line-clamp: unset; overflow: visible; }
 }
-/* The gutter shade belongs to the whole spread, so it runs full height even when the today page is shorter. */
 .spread { position: relative; }
 .spread-today::after { display: none; }
 .spread::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc(1.08 / 2.08 * 100% - 20px); width: 40px; background: linear-gradient(90deg, transparent, var(--shadow) 50%, transparent); pointer-events: none; }
 @media (max-width: 1000px) { .spread::after { display: none; } }
-/* Home: the week strip sits above today's page on phones and on the facing page elsewhere; one copy shows at each width. */
 .strip-phone { display: none; }
 @media (max-width: 760px) {
   .strip-phone { display: block; padding: 6px 8px; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 10px 24px -18px var(--shadow-lg); }
   .strip-wide { display: none; }
 }
-/* Home ends with the year as one line; the year page holds the heatmap and Life in weeks. */
 .year-line { padding: 4px 6px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 16px; }
 .year-line h2 { margin: 0; font: 700 17px/1.3 var(--ui); }
 .year-line .note { margin: 0; }
 .year-pages { max-width: 820px; margin-top: 18px; }
 .year-pages h2 { margin: 0; font: 700 17px/1.3 var(--ui); }
-/* Wishlist rows open their item: one quiet full-row button under the title; the checkbox stays on top. */
 .wishlist-list .wishlist-card { position: relative; }
 .wishlist-open { position: absolute; inset: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 0; cursor: pointer; }
 .wishlist-open:hover { background: none; }
 .wishlist-open:focus-visible { outline-offset: -2px; }
 .wishlist-card .check-control { position: relative; z-index: 1; }
 .wishlist-card:has(.wishlist-open:hover) .wishlist-text h3 { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: .2em; }
-/* Public pages: Sign in is a text link beside the one primary; the landing hero holds its actions under the subhead. */
 .public-text-link { min-height: 44px; padding: 0 .5rem; display: inline-flex; align-items: center; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .25em; }
 .public-text-link:hover { text-decoration-color: currentColor; }
 .landing-hero-row { display: grid; justify-items: start; gap: 1.25rem; }
 .landing-actions { align-items: center; }
 .public-footer-inner { align-items: center; }
-/* Round 3 of the finish review. */
-/* Wishlist status reads as plain muted words in a fixed column, so the progress and date columns line up. */
 .wishlist-list .wishlist-card { grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem) 6.5rem; }
 .wishlist-state .pill.status { padding: 0; color: var(--text-muted); background: none; border: 0; font-size: 13px; font-weight: 600; }
 .wishlist-state .pill.status svg { display: none; }
-/* Home: the left page runs the full spread height with ruled lines to its foot, and its footer stays in view. */
 .spread-today { align-self: stretch; }
 .day-editor.is-home .paper-foot { position: sticky; bottom: 0; z-index: 1; padding-bottom: 12px; background: var(--surface); }
 .home-save { position: absolute; top: 46px; right: 44px; color: var(--text-muted); font-size: 14px; font-weight: 600; }
-/* The phone week strip sits on the desk, not in a card. */
 .strip-phone { padding: 0; background: none; box-shadow: none; }
-/* Landing previews: no frame around the screens; each screen draws its own page. */
 .landing-mock { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
 .landing-mock-body { padding: 0; background-image: none; }
 @media (max-width: 760px) { .home-save { top: 26px; right: 20px; } .wishlist-list .wishlist-card { grid-template-columns: minmax(0, 1fr) auto; } }
-/* The wishlist status word sits level with the title line. */
 .wishlist-list .wishlist-state { align-self: start; margin-top: 10px; }
-/* The previews still clip their content, so nothing spills past a narrow screen. */
 .landing-mock { overflow: hidden; }
-/* The Plan preview matches the real wishlist: status in plain muted words. */
 .landing-wish .pill.status { padding: 0; color: var(--text-muted); background: none; border: 0; font-size: 12px; font-weight: 600; }
 .landing-wish .pill.status svg { display: none; }
-/* Plan preview rows: a fixed status column so the bars line up; on phones each row wraps (title, then bar and status) to fit. */
 .landing-wish .pill.status { width: 5.5rem; flex: none; justify-content: flex-end; }
 @media (max-width: 760px) {
   .landing-wish .landing-wish-row { min-height: 0; padding: 10px 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }

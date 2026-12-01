@@ -1,0 +1,75 @@
+# Architecture decision records
+
+Each record holds one decision about the code, why it was made, what it costs, and where it lives, named by path and symbol.
+Code carries no comments (ADR 0001), so this is where the reasons are.
+Read the records for an area before changing a decision there.
+
+## Writing one
+
+Number the next record `NNNN-kebab-title.md` and add its row below.
+Use the sections Context, Decision, Consequences and Code, put each sentence on its own line, and name code by path and symbol, never by line number.
+A record that no longer holds is not deleted: set its status to `Superseded by NNNN` and write the new record.
+`/delete-comment` (`.claude/skills/delete-comment/`) moves a decision found in a code comment into a record.
+
+## Index
+
+| ADR | Area | Decision |
+|---|---|---|
+| [0001](0001-code-carries-no-comments.md) | Repository | Code carries no comments; decisions live in ADRs and shortcuts in issues |
+| [0002](0002-verify-needs-signup-password.md) | Accounts | A sign-up link verifies an account only together with the sign-up password |
+| [0003](0003-session-start-rechecks-credentials.md) | Accounts | A new session is stored only while the credentials it checked are still current |
+| [0004](0004-credential-change-revokes.md) | Accounts | A credential change ends every session and pending link issued before it |
+| [0005](0005-sign-in-lockout.md) | Accounts | Sign-in limits slow guessing without letting strangers lock the owner out |
+| [0006](0006-mail-and-signup-budgets.md) | Accounts | Mail and sign-up budgets are per address and spent only by the requests they guard |
+| [0007](0007-client-address.md) | Accounts | Rate limits key on X-Real-IP only behind Caddy, and on an IPv6 client's /64 |
+| [0008](0008-turnstile-verdicts.md) | Accounts | The Turnstile check blames the visitor only for visitor error codes and fails closed otherwise |
+| [0009](0009-totp-codes.md) | Accounts | TOTP codes use the authenticator-app defaults, work once, and are limited per account |
+| [0010](0010-recovery-codes.md) | Accounts | Recovery codes are hand-copyable, hashed, single-use and replaced as a set |
+| [0011](0011-purge-unverified-and-expired.md) | Accounts | An hourly purge deletes never-verified accounts after seven days and expired sessions and links |
+| [0012](0012-signed-in-devices.md) | Accounts | The signed-in devices list shows coarse labels and hourly last-seen times |
+| [0013](0013-smtp-delivery.md) | Accounts | The api writes its own mail headers and counts a message as sent once DATA is accepted |
+| [0014](0014-redact-email-shapes.md) | Accounts | Auth error logs redact anything shaped like an email address |
+| [0015](0015-tenant-isolation.md) | API | Every product query is scoped to one user, and cross-tenant statements are named exceptions |
+| [0016](0016-request-resource-bounds.md) | API | Expensive requests are bounded per account and across the server |
+| [0017](0017-api-error-logging.md) | API | API logs carry codes and types, never row values or push endpoints |
+| [0018](0018-local-day-time-zone.md) | API | "Today" is the user's local date in the browser's IANA zone, and only Area/City names or UTC are accepted |
+| [0019](0019-blank-entry-charset.md) | API | Go and SQL agree on which entries are blank |
+| [0020](0020-storage-cap.md) | API | The storage cap refuses only growth past it, and keeps undo working at the cap |
+| [0021](0021-journal-version-history.md) | API | A journal save copies the text it replaces under fixed version rules |
+| [0022](0022-backup-round-trip.md) | API | Every backup the API hands out can be restored |
+| [0023](0023-thought-timestamps-milliseconds.md) | API | Thought timestamps are stored at millisecond precision |
+| [0024](0024-search-validated-sql.md) | API | Search runs in SQL on parameters validated in Go |
+| [0025](0025-year-review-row-order.md) | API | Year review and dashboard activity read date-ordered rows |
+| [0026](0026-reminder-claims.md) | API | Reminders are claimed once per local reminder day before sending, and released only for a retry |
+| [0027](0027-web-push-vapid.md) | API | Reminders are empty Web Push requests signed with VAPID by the standard library, sent only to known push services |
+| [0028](0028-response-shape-fixtures.md) | API | Web types mirror Go response shapes by hand, checked by generated fixtures |
+| [0029](0029-runtime-settings-per-request.md) | Web | Server pages read runtime settings per request |
+| [0030](0030-page-csp-proxy.md) | Web | Page CSP comes from proxy.ts with a per-request nonce and no strict-dynamic |
+| [0031](0031-owner-values-public-pages.md) | Web | Owner-set values on public pages are validated, rendered only as text, and final legal pages fail closed |
+| [0032](0032-markdown-react-only.md) | Web | Markdown is parsed in-house and rendered as React elements only |
+| [0033](0033-full-page-load-at-account-boundaries.md) | Web | Account boundaries use a full page load, never client navigation |
+| [0034](0034-autosave-drafts.md) | Web | Autosave keeps every draft on the device until the server confirms it, and never overwrites newer text unasked |
+| [0035](0035-new-thought-post-retry.md) | Web | A new thought's POST is retried automatically only when it surely created nothing |
+| [0036](0036-offline-page.md) | Web | The service worker caches only a static offline page, which can write today's entry as a draft |
+| [0037](0037-browser-local-day.md) | Web | Days are the browser's local days, re-checked when the device wakes |
+| [0038](0038-react-render-rules.md) | Web | Browser-only values go through useClientValue and per-load state is reset during render |
+| [0039](0039-appearance-before-first-paint.md) | Web | The stored appearance is applied before first paint, and the title-bar colour tag lives outside React |
+| [0040](0040-account-page-forms.md) | Web | Account page forms use plain fetch and forget what was typed when they close |
+| [0041](0041-two-factor-qr.md) | Web | The two-factor setup QR code is drawn in the browser as a black-on-white SVG path |
+| [0042](0042-turnstile-widget.md) | Web | The bot check loads Turnstile once per page and uses the compact widget below 300px |
+| [0043](0043-install-detection.md) | Web | The install button follows what each browser offers |
+| [0044](0044-keyboard-focus.md) | Web | Focus moves on purpose whenever the UI removes, disables or swaps the focused control |
+| [0045](0045-colour-never-only-signal.md) | Web | Colour is never the only signal |
+| [0046](0046-e2e-prove-the-named-path.md) | Web tests | An e2e test rules out every other path to the outcome it asserts |
+| [0047](0047-e2e-shared-throwaway-account.md) | Web tests | E2E tests share one throwaway account and leave it usable |
+| [0048](0048-e2e-turnstile-test-key.md) | Web tests | The bot check e2e tests work around Cloudflare's test key and widget |
+| [0049](0049-settings-write-keeps-accent-color.md) | Web tests | Every settings write still sends the legacy accentColor |
+| [0050](0050-db-counts-hash-pin.md) | Web tests | The web tests pin db-counts.sql by an LF-normalised hash |
+| [0051](0051-logs-carry-no-personal-data.md) | Operations | Server logs and operator output carry no personal data |
+| [0052](0052-runtime-contract.md) | Workflows | Workflow scripts are self-contained and written to the Workflow runtime's contract |
+| [0053](0053-commit-only-own-work.md) | Workflows | Code-changing workflows commit only verified work they can prove is their own |
+| [0054](0054-no-silent-all-clear.md) | Workflows | Audit workflows report what they could not check, never a silent all-clear |
+| [0055](0055-spec-review-depth.md) | Workflows | daybook-spec scales its review to difficulty and repeats a fresh gap check until one finds nothing |
+| [0056](0056-ceo-eval-plain-code-grading.md) | Workflows | daybook-ceo-eval grades plans in plain code and reads authority from board-only phrasing |
+| [0057](0057-root-tests-cross-platform.md) | Workflows | Root tests run on the owner's Windows checkout as well as on Linux CI |
+| [0058](0058-root-cli-tests.md) | Workflows | Root script tests run the real CLI asynchronously against in-process fake servers |

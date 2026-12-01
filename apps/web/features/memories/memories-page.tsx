@@ -79,7 +79,6 @@ export function MemoriesPage() {
               return <div key={index} className={`memory memory-${item.kind}`}>
                 <button id={`memory-item-${index}`} type="button" className="memory-toggle" aria-expanded={expanded} onClick={() => setOpen((current) => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })}>
                   <span className="memory-kind">{item.kind === "journal" ? "Journal" : item.typeName}</span>
-                  {/* An untitled thought's label is its first line, which the text below already shows. */}
                   {(item.kind === "journal" || item.title) && <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>}
                   <span className={expanded ? "memory-text is-open" : "memory-text"}>{markdownToPlain(item.excerpt)}</span>
                   {item.kind === "thought" && <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}

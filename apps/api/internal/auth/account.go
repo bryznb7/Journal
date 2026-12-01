@@ -89,7 +89,6 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.clearLimit("manage:" + strconv.FormatInt(id, 10))
-	// Knowing the current password proves ownership, so the sign-in lockout for this address from this IP is lifted.
 	s.clearLimit("login:" + email + "|" + s.clientIP(r))
 	s.clearCookie(w)
 	w.WriteHeader(http.StatusNoContent)
@@ -128,7 +127,6 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 409, "email_in_use", "This email already has an account.")
 		return
 	}
-	// The manage limiter is cleared on success, so the mail itself needs its own per-account and per-address budget.
 	if s.limitedFor("email-change:"+strconv.FormatInt(id, 10), emailChangeMax, emailChangeWindow) || s.limitedFor("email-change-to:"+email, emailChangeMax, emailChangeWindow) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return

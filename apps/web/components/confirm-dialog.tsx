@@ -13,7 +13,6 @@ export function ConfirmDialog({ title, description, confirmLabel, onConfirm, onC
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeAction = useRef(onClose);
-  // The latest onClose, for the dialog's close event; set after render, never during it.
   useLayoutEffect(() => { closeAction.current = onClose; });
   const mounted = useIsClient();
   const [pending, setPending] = useState(false);

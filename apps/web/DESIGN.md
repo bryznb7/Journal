@@ -271,7 +271,7 @@ Seven day marks with weekday, number and a 12px dot: filled Journal coral when w
 Chips are small muted pills on surface-subtle. Status reads as words: outlined pills in the tone colour with an icon, or in the wishlist plain muted words in a fixed column.
 
 ### Motion
-Short and calm: 180ms ease on colour, border, underline and shadow; 120ms press; menus and palette rise 4-6px in 160ms; the spread's facing page settles 10px over 460ms (cubic-bezier(.16, 1, .3, 1)). All animation and transitions are removed under prefers-reduced-motion.
+Short and calm: 180ms ease on colour, border, underline and shadow; 120ms press; menus and palette rise 4-6px in 160ms; the spread's facing page settles 10px over 460ms (cubic-bezier(.16, 1, .3, 1)), starting from 55% opacity and filling backwards only, so it is never invisible and keeps no transform once it settles. All animation and transitions are removed under prefers-reduced-motion.
 
 ## Do's and Don'ts
 

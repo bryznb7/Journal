@@ -24,7 +24,6 @@ const (
 	androidFirefox = "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0"
 )
 
-// sessionsFixture registers verified accounts directly and signs them in through the real route.
 type sessionsFixture struct {
 	t       *testing.T
 	pool    *pgxpool.Pool
@@ -162,7 +161,6 @@ func TestSignedInDevices(t *testing.T) {
 		t.Fatalf("list: other devices not newest first: %+v", sessions[1:])
 	}
 
-	// Another account's session id is not this user's to see or end.
 	strangerID := f.list(stranger)[0].ID
 	if w := f.request(http.MethodDelete, "/api/account/sessions/"+strangerID, nil, phone, ""); w.Code != 404 {
 		t.Fatalf("revoke another user's session: %d %s", w.Code, w.Body.String())
@@ -176,7 +174,6 @@ func TestSignedInDevices(t *testing.T) {
 		}
 	}
 
-	// Ending the laptop's session from the phone signs the laptop out and leaves the phone in.
 	var laptopID string
 	for _, s := range sessions {
 		if s.Label == "Chrome on Windows" {
@@ -193,7 +190,6 @@ func TestSignedInDevices(t *testing.T) {
 		t.Fatalf("revoke laptop twice: %d", w.Code)
 	}
 
-	// Sign out of all other devices keeps only the phone.
 	w := f.request(http.MethodPost, "/api/account/sessions/revoke-others", nil, phone, "")
 	if w.Code != 200 || w.Body.String() != "{\"revoked\":1}\n" {
 		t.Fatalf("revoke others: %d %s", w.Code, w.Body.String())
@@ -208,7 +204,6 @@ func TestSignedInDevices(t *testing.T) {
 		t.Fatalf("revoke others reached another account: %d", w.Code)
 	}
 
-	// Writes need the exact Origin like every other account route.
 	r := httptest.NewRequest(http.MethodPost, "/api/account/sessions/revoke-others", nil)
 	r.AddCookie(phone)
 	rec := httptest.NewRecorder()
@@ -217,7 +212,6 @@ func TestSignedInDevices(t *testing.T) {
 		t.Fatalf("revoke others without Origin: %d", rec.Code)
 	}
 
-	// Ending this device's own session clears its cookie.
 	own := f.list(phone)[0].ID
 	if w := f.request(http.MethodDelete, "/api/account/sessions/"+own, nil, phone, ""); w.Code != 204 || len(w.Result().Cookies()) != 1 || w.Result().Cookies()[0].MaxAge >= 0 {
 		t.Fatalf("revoke own session: %d cookies=%v", w.Code, w.Result().Cookies())

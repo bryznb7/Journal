@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// Behaviour under test: redactEmails (new redact.go) and Service.internalError in routes.go. No redact test file exists yet.
-// User instruction: "you can start the docker by yourself" (plan Task 1, redactEmails at the four auth log sites).
 func TestRedactEmails(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"550 5.1.1 <user@example.test>: rejected", "550 5.1.1 <<email>>: rejected"},

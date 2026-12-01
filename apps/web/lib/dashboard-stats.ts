@@ -7,7 +7,6 @@ type Day = { date: string; words: number };
 const sum = (days: Day[]) => days.reduce((total, day) => total + day.words, 0);
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
-// Missing dates count as 0 words, so a browser today one day ahead of the server's activity is safe.
 export function dashboardStats(activity: Dashboard["activity"], today: string) {
   const week = lastDays(activity, today, 7);
   const weekWords = sum(week);

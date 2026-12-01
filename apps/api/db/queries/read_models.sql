@@ -20,7 +20,6 @@ FROM wishlist_items
 WHERE user_id = $1;
 
 -- name: SearchJournal :many
--- shortcut: per-user to_tsvector at query time; add expression GIN indexes on these exact expressions if one account's search passes ~200 ms
 SELECT date, content, created_at, updated_at
 FROM daily_entries
 WHERE user_id = sqlc.arg(user_id)
@@ -36,7 +35,6 @@ ORDER BY coalesce(ts_rank(to_tsvector('simple'::regconfig, left(content, 200000)
 LIMIT sqlc.arg(row_limit)::int;
 
 -- name: SearchAllThoughts :many
--- shortcut: per-user to_tsvector at query time; add expression GIN indexes on these exact expressions if one account's search passes ~200 ms
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
        thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
 FROM thoughts
@@ -108,7 +106,6 @@ ORDER BY thoughts.created_at DESC, thoughts.id DESC
 LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListOnThisDayEntries :many
--- shortcut: per-user scan, switch to per-year range ORs if one account passes ~10k rows
 SELECT date, content
 FROM daily_entries
 WHERE user_id = sqlc.arg(user_id) AND date < sqlc.arg(before_date)
@@ -118,7 +115,6 @@ ORDER BY date DESC
 LIMIT 21;
 
 -- name: ListOnThisDayThoughts :many
--- shortcut: per-user scan, switch to per-year range ORs if one account passes ~10k rows
 SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at,
        coalesce(thought_types.name, 'Uncategorized')::text AS type_name
 FROM thoughts

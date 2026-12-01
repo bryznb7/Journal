@@ -11,10 +11,8 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-docs-drift'
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   sections: { model: 'haiku', effort: 'low' },
   check: { model: 'sonnet', effort: 'medium' },
@@ -27,7 +25,6 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -39,7 +36,6 @@ const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS -
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -100,7 +96,6 @@ const results = await pipeline(
     { label: `check:${section}`, phase: 'Check', schema: CLAIMS_SCHEMA },
   ),
   (r, section) => parallel((r ? r.claims : []).filter(c => c.status === 'stale').map(c => () =>
-    // Any failure to get a verdict (agent cap, dead agent) counts as no verdict, so the claim stays listed.
     Promise.resolve().then(() => ask(
       `Try to REFUTE that this sentence in "${section}" is stale. Read the cited code and search for other code that might make the doc correct. Default refuted=true if uncertain.\n\n` +
         `Doc: "${c.quote}"\nClaimed evidence: ${c.evidence}\nClaimed reality: ${c.correction}`,
@@ -110,7 +105,6 @@ const results = await pipeline(
 
 const kept = results.filter(Boolean).flat().filter(Boolean)
 const stale = kept.filter(c => !c.unverified)
-// A verifier that never ran (agent cap or a dead agent) leaves its claim unverified, never silently dropped.
 const unverified = kept.filter(c => c.unverified).map(({ unverified: _, ...c }) => c)
 const checked = results.filter(Boolean).length
 log(`${checked}/${s.sections.length} sections checked, ${stale.length} stale claim(s) confirmed${unverified.length ? `, ${unverified.length} unverified` : ''}`)

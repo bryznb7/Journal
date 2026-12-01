@@ -1,6 +1,5 @@
 import { CONTACT_FALLBACK, LegalPage } from "../legal/legal-page";
 
-// Numbers here are pinned to the code by test/help.test.ts (AC-23).
 export function HelpText({ email }: { email: string | null }) {
   return <LegalPage title="Help" lede="Answers about emails that do not arrive, passwords, two-factor sign-in, exporting your journal and deleting your account.">
     <section aria-labelledby="email">

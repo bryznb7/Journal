@@ -21,24 +21,20 @@ import (
 
 const sessionCookie = "daybook_session"
 
-// limitWindow is the rate-limit window; Help states it as "15 minutes".
 const limitWindow = 15 * time.Minute
 
-// Attempts allowed per key in each limitWindow.
 const (
-	registerIPMax = 10
-	loginIPMax    = 50
-	loginPairMax  = 10
-	loginEmailMax = 50
-	mailIPMax     = 20
-	mailEmailMax  = 10
-	tokenIPMax    = 20
-	manageMax     = 10
-	// Refused sign-ups only; separate from register so strangers never spend an invitee's budget.
+	registerIPMax     = 10
+	loginIPMax        = 50
+	loginPairMax      = 10
+	loginEmailMax     = 50
+	mailIPMax         = 20
+	mailEmailMax      = 10
+	tokenIPMax        = 20
+	manageMax         = 10
 	signupClosedIPMax = 30
 )
 
-// Email-change mail allowed per account and per new address in each emailChangeWindow, so a signed-in user cannot mail strangers without limit.
 const (
 	emailChangeMax    = 5
 	emailChangeWindow = 24 * time.Hour
@@ -86,24 +82,18 @@ func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, log
 	return service
 }
 
-// RequireBotCheck turns on the bot check for the mail-sending public endpoints; nil turns it off.
 func (s *Service) RequireBotCheck(check BotCheck) {
 	s.botCheck = check
 }
 
-// unverifiedLifetime is how long a sign-up may stay unverified; re-registering resets created_at, which restarts it.
 const unverifiedLifetime = 7 * 24 * time.Hour
 
-// PurgeUnverified deletes never-verified local accounts; app_settings and the rest go by cascade.
-// An account with a live verify link is kept, so a resent link keeps it for that link's 24 hours.
 func (s *Service) PurgeUnverified(ctx context.Context) (int64, error) {
 	now := s.now()
 	tag, err := s.db.Exec(ctx, `DELETE FROM users WHERE email_verified_at IS NULL AND password_hash IS NOT NULL AND created_at < $1 AND NOT EXISTS (SELECT 1 FROM account_tokens t WHERE t.user_id = users.id AND t.purpose = 'verify' AND t.expires_at > $2)`, now.Add(-unverifiedLifetime), now)
 	return tag.RowsAffected(), err
 }
 
-// PurgeExpired deletes expired sessions and account tokens. Like ClaimDueReminders it is cross-tenant;
-// live rows are never touched.
 func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	now := s.now()
 	sessions, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE expires_at < $1`, now)
@@ -114,7 +104,6 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	return sessions.RowsAffected() + tokens.RowsAffected(), err
 }
 
-// RunPurge purges on every tick until ctx is done, logging errors and carrying on.
 func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {
 	for {
 		select {
@@ -179,7 +168,6 @@ func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	err = s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
 	account.ID = strconv.FormatInt(id, 10)
 	if err == nil && now.Sub(lastSeen) >= sessionTouchInterval {
-		// The guard on last_seen_at keeps concurrent requests from writing the row more than once.
 		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil {
 			s.logger.ErrorContext(r.Context(), "touch session", "error", touchErr)
 		}
@@ -187,8 +175,6 @@ func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	return account, id, hash, err
 }
 
-// sessionTouchInterval is how stale a session's last_seen_at may get before a request moves it forward,
-// so a busy session writes its row at most once an hour.
 const sessionTouchInterval = time.Hour
 
 func (s *Service) validOrigin(r *http.Request) bool {
@@ -216,13 +202,11 @@ func (s *Service) clearCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
-// clientIP is the visitor's address, with IPv6 grouped by /64 so one host cannot rotate addresses.
 func (s *Service) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
-	// X-Real-IP is trusted only because Caddy overwrites it with {client_ip} (deploy/Caddyfile).
 	if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); s.trustProxy && net.ParseIP(real) != nil {
 		host = real
 	}
@@ -258,12 +242,9 @@ func (s *Service) limitedFor(key string, max int, window time.Duration) bool {
 	}
 	value.count++
 	s.attempts[key] = value
-	// ponytail: process-local limit; use shared storage if Daybook runs multiple API replicas.
 	return value.count > max
 }
 
-// signInLimits reports whether the per-IP or email|IP cap refuses a sign-in, and else whether the per-email cap is reached.
-// It short-circuits, so a locked email|IP pair does not burn the per-email cap.
 func (s *Service) signInLimits(email, ip string) (refused, emailCapped bool) {
 	if s.limited("login-ip:"+ip, loginIPMax) || s.limited("login:"+email+"|"+ip, loginPairMax) {
 		return true, false

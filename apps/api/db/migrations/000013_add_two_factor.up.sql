@@ -1,4 +1,3 @@
--- Two-factor sign-in: a TOTP secret per user, a pending one during setup, the last used time step, and recovery codes.
 ALTER TABLE users ADD COLUMN totp_secret bytea CHECK (length(totp_secret) = 20);
 ALTER TABLE users ADD COLUMN totp_pending_secret bytea CHECK (length(totp_pending_secret) = 20);
 ALTER TABLE users ADD COLUMN totp_enabled_at timestamptz;

@@ -10,10 +10,8 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-bug-hunt'
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   map: { model: 'sonnet', effort: 'low' },
   'hunt:easy': { model: 'sonnet', effort: 'low' },
@@ -29,7 +27,6 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -41,7 +38,6 @@ const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS -
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -120,7 +116,6 @@ if (!map) throw new Error('area mapping failed')
 const areas = map.areas.filter(a => !ONLY || ONLY.includes(a.name))
 log(`areas: ${areas.map(a => `${a.name} (${a.difficulty})`).join(', ')}`)
 
-// Fuzzy key: same file, lines within the same 10-line bucket count as the same bug.
 const key = b => `${b.file.replace(/\\/g, '/')}:${Math.floor(b.line / 10)}`
 const order = ['critical', 'high', 'medium', 'low']
 const seen = new Map()

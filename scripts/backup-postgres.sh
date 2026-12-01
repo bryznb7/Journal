@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Backs up the production Postgres (deploy/compose.yaml + deploy/compose.prod.yaml) from one consistent snapshot.
-# Usage from the repository root:
-#   bash scripts/backup-postgres.sh                 nightly: dump, restic copy, prune, disk check, OK line, heartbeat ping
-#   bash scripts/backup-postgres.sh --dump-only DIR  dump and counts into DIR only (no log, restic, prune or ping)
-#   bash scripts/backup-postgres.sh --check DUMP     restore DUMP into a throwaway container and diff with DUMP.counts
-# Normal mode needs RESTIC_REPOSITORY (plus restic's password and backend variables) and DAYBOOK_BACKUP_PING_URL;
-# optional DAYBOOK_BACKUP_KEEP_DAYS (default 7) and DAYBOOK_BACKUP_MAX_DISK_PCT (default 85).
-# It never starts a stopped database: `exec` fails instead.
 set -eu
 umask 077
-export MSYS_NO_PATHCONV=1 # stop Git Bash from rewriting container paths
+export MSYS_NO_PATHCONV=1
 cd "$(dirname "$0")/.."
 
 usage() { echo "usage: $0 [--dump-only <dir> | --check <dump>]" >&2; exit 2; }
@@ -41,7 +33,6 @@ on_exit() {
 }
 trap on_exit EXIT
 
-# Writes $dump and $dump.counts into $1. pg_dump and db-counts.sql read one exported snapshot, held open by a psql coprocess.
 snapshot_dump() {
   dump=$1/daybook-$(date -u +%Y%m%d-%H%M%S).dump
   coproc PSQL { dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -q -v ON_ERROR_STOP=1'; }
@@ -75,7 +66,6 @@ case $mode in
     img=$(docker compose -f deploy/compose.yaml config --images | grep -m1 '^postgres:') || { echo "no postgres image in deploy/compose.yaml" >&2; exit 1; }
     c=daybook-check-$$
     docker run -d --name "$c" --network none -e POSTGRES_USER=daybook -e POSTGRES_PASSWORD=check -e POSTGRES_DB=daybook "$img" >/dev/null
-    # TCP check: during first start the image runs a socket-only temporary server that would look ready too early.
     for _ in $(seq 1 60); do
       docker exec "$c" pg_isready -h 127.0.0.1 -U daybook -d daybook >/dev/null 2>&1 && break
       sleep 1

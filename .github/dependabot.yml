@@ -12,7 +12,6 @@ updates:
     directory: "/deploy"
     schedule:
       interval: "weekly"
-  # Monthly and grouped, so each arrives as one pull request for the monthly patch routine.
   - package-ecosystem: "gomod"
     directory: "/apps/api"
     schedule:
@@ -28,7 +27,6 @@ updates:
       npm-packages:
         patterns: ["*"]
     ignore:
-      # The plugins eslint-config-next pulls in accept ESLint 9 only.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"

@@ -90,7 +90,6 @@ func TestParseUsesSQLiteASCIIOnlyTypeUniqueness(t *testing.T) {
 	}
 }
 
-// The services and Postgres char_length count code points, so a backup must too.
 func TestParseCountsCodePointsLikeServices(t *testing.T) {
 	emoji := func(count int) string { return strings.Repeat("\U0001F600", count) }
 	fields := []struct {
@@ -129,7 +128,6 @@ func TestParsePreservesBackupErrorMessages(t *testing.T) {
 	}{
 		{"identifier", strings.Replace(validBackup, `"wishlistItems":[{"id":1`, `"wishlistItems":[{"id":0`, 1), "Backup contains an invalid identifier."},
 		{"text", strings.Replace(validBackup, `"category":"Work"`, `"category":"`+strings.Repeat("x", 51)+`"`, 1), "Backup contains invalid text."},
-		// PostgreSQL text cannot store NUL, so it must be a 400, not a storage error at insert time.
 		{"NUL in text", strings.Replace(validBackup, `"category":"Work"`, `"category":"Wo\u0000rk"`, 1), "Backup contains invalid text."},
 		{"date", strings.Replace(validBackup, `"endsOn":"2026-09-03"`, `"endsOn":"2026-02-30"`, 1), "Backup contains an invalid date."},
 		{"completed timestamp", strings.Replace(validBackup, `"completedAt":null`, `"completedAt":"bad"`, 1), "Backup contains an invalid timestamp."},

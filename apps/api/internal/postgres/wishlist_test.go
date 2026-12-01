@@ -139,7 +139,6 @@ func TestWishlistCreateAndUpdateStateMatchesListForCompatibilityZoneToday(t *tes
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
 	store := NewStore(tx)
 	userID := newTestUser(t, tx)
-	// 01:00 on 2026-11-14 in a UTC+8 CompatibilityZone is still 2026-11-13 in UTC.
 	now := time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
 	const today = "2026-11-14"
 	created, err := store.CreateWishlistItem(ctx, userID, wishlist.Input{

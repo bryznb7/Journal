@@ -47,7 +47,6 @@ test("AC-19: sign-out confirms before deleting drafts and account deletion clear
 });
 
 test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", () => {
-  // Thoughts are deleted only from their own page now; the list has no Delete.
   for (const file of ["features/thoughts/thought-editor-page.tsx"]) {
     const source = read(file);
     const deleted = source.indexOf('method: "DELETE"');
@@ -87,7 +86,6 @@ test("watchLocalDay re-checks the day on wake when the midnight timer slept thro
   const doc = { ...target, visibilityState: "hidden" as DocumentVisibilityState };
   const emit = (type: string) => { for (const listener of [...(listeners.get(type) ?? [])]) listener(); };
   const days: string[] = [];
-  // Timers never fire here: a suspended laptop or PWA.
   const stop = watchLocalDay((day) => days.push(day), {
     now: () => clock, win: target as never, doc: doc as never,
     setTimer: () => { timers.add(++nextTimer); return nextTimer; },

@@ -46,7 +46,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const path = trimmed ? searchRequestPath(trimmed, { section, from, timeZone }) : null;
 
-  // The input autofocuses before effects run, so remember the last focused element while the window is closed.
   useEffect(() => {
     if (open) return;
     const remember = (event: FocusEvent) => { if (event.target instanceof HTMLElement && !event.target.closest(".palette")) opener.current = event.target; };
@@ -54,7 +53,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     return () => document.removeEventListener("focusin", remember);
   }, [open]);
 
-  // Opening starts from a clean window, in the same render that opens it.
   useResetOn([api, initialQuery, open], () => {
     if (!open) return;
     setQuery(initialQuery);
@@ -85,7 +83,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   useEffect(() => {
     if (!open || !path) return;
     const controller = new AbortController();
-    // Each keystroke aborts the previous request, so a slow response can never replace a newer one.
     const timer = setTimeout(() => {
       api<SearchResult>(path, { signal: controller.signal })
         .then((results) => { if (!controller.signal.aborted) setFound({ path, results }); })
@@ -105,18 +102,16 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     else if (item.href) router.push(item.href);
   };
 
-  // Keep the highlighted option visible, but only after a keyboard move so hovering never scrolls the list.
   useEffect(() => {
     if (!keyMoved.current) return;
     keyMoved.current = false;
-    if (active === 0) results.current?.scrollTo({ top: 0 }); // reveals the first group heading too
+    if (active === 0) results.current?.scrollTo({ top: 0 });
     else document.getElementById(`palette-${current?.id}`)?.scrollIntoView({ block: "nearest" });
   }, [active, current?.id]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
     if (event.key === "Tab") {
-      // Focus trap: wrap between the first and last control in the window, otherwise let Tab move natively.
       const controls = dialog.current?.querySelectorAll<HTMLElement>("input, button:not([disabled])");
       if (!controls?.length) return;
       const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
@@ -126,7 +121,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
       }
       return;
     }
-    // List navigation belongs to the combobox only; Enter on Retry must press Retry.
     if (event.target !== input.current) return;
     if (event.key === "ArrowDown") { event.preventDefault(); keyMoved.current = true; setActive((index) => Math.min(index + 1, items.length - 1)); }
     else if (event.key === "ArrowUp") { event.preventDefault(); keyMoved.current = true; setActive((index) => Math.max(index - 1, 0)); }

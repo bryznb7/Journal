@@ -1,5 +1,3 @@
--- Signed-in devices: a public handle per session, when it started and was last used, and a coarse browser label.
--- Existing sessions were made 30 days before they expire, and their device is unknown.
 ALTER TABLE sessions ADD COLUMN id bigint NOT NULL GENERATED ALWAYS AS IDENTITY;
 ALTER TABLE sessions ADD CONSTRAINT sessions_id_unique UNIQUE (id);
 ALTER TABLE sessions ADD COLUMN created_at timestamptz;

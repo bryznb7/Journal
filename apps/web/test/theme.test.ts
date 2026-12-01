@@ -17,7 +17,6 @@ test("applyThemeColor keeps one leading theme-color tag for Light or Dark and re
   } as unknown as Document;
   applyThemeColor("dark", doc);
   assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#12181d"]]);
-  // React adopts a head meta whose content, name, property, http-equiv and charset match one it renders, then crashes when we remove it.
   assert.equal(head[0].attrs.property, "daybook-theme-color");
   applyThemeColor("light", doc);
   assert.deepEqual(head.map((meta) => meta.content), ["#e9eef2"]);
@@ -53,7 +52,6 @@ test("appearance choice waits for loaded settings, skips an unchanged mode and o
   assert.equal(createAppearanceChoice(settings, "system"), null);
   assert.deepEqual(createAppearanceChoice(settings, "dark"), {
     next: { appearanceMode: "dark", accentColor: "plum", birthDate: "1990-04-12" },
-    // The API requires accentColor in every settings write.
     body: { appearanceMode: "dark", accentColor: "plum" }
   });
 });

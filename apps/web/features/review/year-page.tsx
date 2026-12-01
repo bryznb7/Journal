@@ -14,7 +14,6 @@ const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateStri
 
 export function YearPage({ year }: { year: number }) {
   const { api, today } = useDaybook();
-  // The last twelve months and Life in weeks moved here from Home; like Home's optional parts, a failed load just leaves them out.
   const [recent, setRecent] = useState<Dashboard | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -56,7 +55,6 @@ export function YearPage({ year }: { year: number }) {
     <>
       {head}
       {review.daysWritten === 0 ? <p className="note">No entries in {year}.</p> : (
-        // The year told as a short page of sentences, not a grid of number tiles.
         <section className="sheet review-sheet year-story" aria-label={`${year} summary`}>
           <p>You wrote on <strong>{review.daysWritten.toLocaleString()} {review.daysWritten === 1 ? "day" : "days"}</strong> in {year}, <strong>{review.totalWords.toLocaleString()} {review.totalWords === 1 ? "word" : "words"}</strong> in all.</p>
           {review.longestEntry && <p>Your longest entry ran to <strong>{review.longestEntry.words.toLocaleString()} words</strong>, on <Link href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link>.</p>}

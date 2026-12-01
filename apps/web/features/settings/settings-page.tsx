@@ -59,11 +59,11 @@ export function SettingsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- load() sets state only after its request settles; the rule cannot see past the await
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(controller.signal).catch((error: Error) => {
       if (!controller.signal.aborted && error.name !== "AbortError") setLoadingError(error.message || "Unable to load settings.");
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- counters, not DOM nodes: cleanup wants their latest values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     return () => { controller.abort(); loadVersion.current++; fileRead.current++; };
   }, [load]);
 

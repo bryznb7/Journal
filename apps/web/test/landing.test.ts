@@ -123,7 +123,6 @@ const PAGE_COPY = [
   "Page not found.", "Page not found – Dearo", "Nothing here", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
 ];
 
-// Legal pages: every sentence is a piece of JSX text, kept on one line in the source.
 const LEGAL_COPY = [
   "Privacy", "Terms", "Privacy Policy", "Terms of Service", "Effective", "Draft, pending legal review. Not yet in effect.", "Contact",
   "Questions or requests about your data or these terms go to", "Contact details have not been set up for this installation yet.",
@@ -173,9 +172,6 @@ const LEGAL_COPY = [
   "Changes to these terms", "When these terms change, the date on this page changes. Material changes are announced on this page and, where practical, by email.",
 ];
 
-
-// Each {…} expression is replaced by a line break so text on either side stays a separate piece.
-// Between components the regex also catches code (`=> {`, `);`), so pieces holding code characters are not text.
 function jsxText(src: string) {
   return [...src.matchAll(/>([^<>]*)</g)].flatMap(([, text]) => {
     let t = text;
@@ -206,7 +202,6 @@ test("auth forms have exactly one primary submit each", () => {
   const forms = all.split(/^export (?:async )?function /m).slice(1).filter((f) => f.includes('className="daybook-auth-form"'));
   assert.equal(forms.length, 5);
   for (const form of forms) {
-    // The verify page has two forms (password, then resend) that never show together.
     const expected = form.startsWith("VerifyEmailForm") ? 2 : 1;
     const primaries = [...form.matchAll(/<button[^>]*className="primary"[^>]*>/g)].map((m) => m[0]);
     assert.equal(primaries.length, expected, form.slice(0, 30));

@@ -6,7 +6,6 @@ type Activity = Dashboard["activity"];
 const day = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
 const plural = (words: number) => `${words.toLocaleString()} ${words === 1 ? "word" : "words"}`;
 
-// One sequential hue (--heat-0..4). Every cell has a hover title and the legend explains the steps.
 export function YearHeatmap({ activity, today }: { activity: Activity; today: string }) {
   const days = heatmapDays(activity, today);
   const weeks = days.length / 7;
