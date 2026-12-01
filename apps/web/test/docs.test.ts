@@ -50,11 +50,9 @@ test("README holds the home-server runbook", () => {
   const end = readme.indexOf("\n## ", start + 1);
   const home = readme.slice(start, end < 0 ? undefined : end);
   const alias = "alias dc='docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml'";
-  // Review fixes: socket dir survives tailscaled restarts, no Tailscale SNAT (per-device rate limits), LAN DNAT drop, older checkouts keep the overlay.
   const fixes = ["RuntimeDirectoryPreserve=yes", "--snat-subnet-routes=false", "--ctorigdst", "git checkout <current> -- deploy/compose.home.yaml", "never start the stack's services"];
-  // Runbook details: ts-input note, Wi-Fi at boot, persistent charge limit, TPM unlock commands, the H-6 drop-in.
   fixes.push("ts-input", "connection.autoconnect yes", "STOP_CHARGE_THRESH_BAT0=80", "clevis luks bind -d", "tpm2-device=auto", "ExecStartPre=-/usr/bin/timeout 60");
-  assert.ok(readFileSync(new URL("../../../deploy/.env.example", import.meta.url), "utf8").includes("add -f deploy/compose.home.yaml"), ".env.example start line");
+  assert.match(readFileSync(new URL("../../../deploy/.env.example", import.meta.url), "utf8"), /^DAYBOOK_TAILSCALE_IP=\r?$/m, ".env.example lists DAYBOOK_TAILSCALE_IP");
   for (const s of [alias, "DAYBOOK_TAILSCALE_IP", "net.ipv4.ip_nonlocal_bind=1", "HandleLidSwitch=ignore", "compose.home.yaml", ...fixes]) assert.ok(home.includes(s), s);
   assert.ok(!home.includes("never start containers"), "backup --check does start a throwaway container");
   for (let n = 1; n <= 8; n++) assert.ok(home.includes(`H-${n}:`), `H-${n}`);
