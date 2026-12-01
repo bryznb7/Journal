@@ -1055,3 +1055,42 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
   .timeline-day { padding: 16px 18px 6px; }
 }
 .timeline, .memories-controls { margin-left: 0; margin-right: 0; }
+
+/* Wishlist: one page of ruled goal rows instead of a grid of cards. The markup keeps its card classes; the list draws them as rows. */
+.wishlist-list { padding: 4px 28px; display: block; background: var(--surface); border-radius: var(--radius-lg); box-shadow: 0 1px 2px var(--shadow), 0 14px 34px -20px var(--shadow-lg); }
+.wishlist-list:focus-visible { outline-offset: 4px; }
+.wishlist-list > p { margin: 0; padding: 2rem 0; color: var(--text-muted); text-align: center; }
+.wishlist-list .wishlist-card { padding: 16px 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 13rem) auto; grid-template-areas: "head prog state" "tag meta actions"; align-items: center; gap: 4px 28px; background: none; border-top: 1px solid var(--hairline); border-radius: 0; box-shadow: none; }
+.wishlist-list .wishlist-card:first-child { border-top: 0; }
+.wishlist-list .wishlist-card:focus-visible { outline-offset: 2px; }
+.wishlist-card-heading { gap: .35rem; }
+.wishlist-text h3 { font: 600 19px/1.35 var(--reading); }
+.wishlist-card .tag { min-height: 0; padding-left: calc(44px + .35rem); justify-self: start; color: var(--text-muted); font-size: 13px; cursor: default; }
+.wishlist-card .tag:empty { display: none; }
+.wishlist-card .progress { gap: 10px; color: var(--text-muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wishlist-card .progress .bar { height: 6px; background: var(--heat-0); }
+.wishlist-card .progress .bar i { background: var(--tab-wishlist); }
+.wishlist-meta { font-size: 13px; }
+.wishlist-state { justify-self: end; }
+.wishlist-actions { gap: 0; }
+.wishlist-actions button { min-height: 44px; padding: 0 .55rem; color: var(--text); background: none; border-color: transparent; font-size: 14px; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: .25em; }
+.wishlist-actions button:hover { background: none; text-decoration-color: currentColor; }
+.wishlist-actions button.danger { color: var(--bad); }
+.wishlist-list input[type="checkbox"] { accent-color: var(--tab-wishlist); }
+.wishlist-dropped, .wishlist-complete { background: none; }
+.wishlist-dropped .wishlist-text h3 { color: var(--text-muted); }
+.wishlist-complete .wishlist-text h3 { color: var(--text-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, currentColor 50%, transparent); }
+@media (max-width: 900px) {
+  .wishlist-list .wishlist-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "head state" "prog prog" "meta meta" "tag actions"; }
+}
+@media (max-width: 760px) {
+  .wishlist-list { padding: 4px 18px; }
+  .wishlist-list .wishlist-card { grid-template-areas: "head state" "prog prog" "meta meta" "tag tag" "actions actions"; }
+  .wishlist-card .progress, .wishlist-meta { padding-left: calc(44px + .35rem); }
+  .wishlist-actions { justify-content: flex-start; margin-left: calc(44px - .2rem); }
+}
+@media (max-width: 760px) {
+  /* Status and type tabs stay on one line and scroll sideways rather than wrapping under each other. */
+  .wishlist-tabs, .filters { flex-wrap: nowrap; gap: 4px 16px; overflow-x: auto; scrollbar-width: none; }
+  .wishlist-tabs button, .filters button { flex: none; white-space: nowrap; }
+}

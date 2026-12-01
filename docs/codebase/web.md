@@ -24,6 +24,7 @@ The journal page names the day once (the weekday as the heading, the date beside
 `PageHead` takes the page's `section` and draws its index tab in the heading (Settings and Account have none); the thought list is one page of ruled rows (title in Literata, an excerpt only when the thought has its own title, tags, then the type, date and a quiet Delete), type filters and the wishlist status tabs are underlined text tabs, and the thought editor sets the title as a Literata line above the same ruled writing lines as the journal.
 The week review opens with one sentence (days written, words, thoughts captured, goals due or overdue) above the journal days, thoughts and due goals on one page; the year review tells the year as sentences (days and words, the longest entry with a link to its day, the busiest weekday, the longest run, goals completed) instead of number tiles.
 Memories shows one page per day: "Today" or "N years ago" above the date as a Literata heading, then the entries as ruled rows, with the bold title kept for journal days and titled thoughts.
+The wishlist is one page of ruled goal rows (the markup keeps its `card wishlist-card` articles): the check and title in Literata with notes and category, a green progress bar and the dates, the status pill, and Edit, Drop and Delete as quiet text actions; on phones the status and type tabs stay on one line and scroll sideways.
 The shell's unsaved-writing note skips today's draft on `/dashboard` and `/journal`, which both edit it.
 
 ## Markdown reading
