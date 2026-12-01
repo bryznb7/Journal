@@ -1263,3 +1263,13 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 /* The Plan preview matches the real wishlist: status in plain muted words. */
 .landing-wish .pill.status { padding: 0; color: var(--text-muted); background: none; border: 0; font-size: 12px; font-weight: 600; }
 .landing-wish .pill.status svg { display: none; }
+/* Plan preview rows: a fixed status column so the bars line up; on phones each row wraps (title, then bar and status) to fit. */
+.landing-wish .pill.status { width: 5.5rem; flex: none; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .landing-wish .landing-wish-row { min-height: 0; padding: 10px 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; }
+  .landing-wish .landing-wish-row .ellipsis { grid-column: 2 / -1; }
+  .landing-wish .landing-wish-row .progress { grid-column: 2; }
+  .landing-wish .landing-wish-row .pill.status { grid-column: 3; width: auto; }
+  .landing-wish .bar { width: 64px; }
+}
+@media (min-width: 761px) { .landing-wish .landing-wish-row .progress { width: 9rem; flex: none; } }
