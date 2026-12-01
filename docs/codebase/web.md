@@ -6,6 +6,7 @@
 Its authenticated shell calls `GET /api/auth/me` before loading private data and redirects unsigned users to `/sign-in` with a same-origin return URL.
 The app implements dashboard, year in review (`/year/{year}`, four digits only: `GET /api/review/year/{year}` and `GET /api/wishlist`; "Previous year" always, "Next year" only before the current year; linked from the dashboard "A year of pages" card, to the previous year in January), week review (`/week`: the last seven days from `GET /api/dashboard`, `GET /api/thoughts?from=&to=` and `GET /api/wishlist`, linked from the Home streak card ("Review your week") and the words-per-day card ("Week in review")), journal, memories, thoughts, wishlist, settings, search, account, sign-in, sign-up, verification, and password recovery routes.
 Home (`features/dashboard/home-view.tsx`, fed by `dashboard-page.tsx`) is the Moleskine "layout D": a greeting, a prompt card, a KPI band and week rows, with the statistics and copy computed by pure helpers in `lib/dashboard-stats.ts` from the browser's today (a one-day skew with the server is accepted; missing dates count as 0 words).
+Home's "On this day" and goals cards are optional: when their requests fail they stay empty, and only a failed `GET /api/dashboard` shows an error.
 Goals in progress use `goalStatus` and `goalsInProgress` from `lib/wishlist.ts` (which also holds `wishlistEmptyText`, the `/wishlist` empty-state text) and `components/status-pill.tsx`, which `/wishlist` and the landing preview also use.
 The sidebar and account menu are implemented in `apps/web/components/app-shell.tsx`.
 The shell provides the local date as `today` on `DaybookContext` (`useLocalToday`, built on `watchLocalDay` in `lib/dates.ts`): it changes at local midnight and is re-checked on `visibilitychange`, `focus` and `pageshow`, because timers pause while a device sleeps.
@@ -13,6 +14,7 @@ The sidebar, Home and `/week` use it, and Home and `/week` refetch when it chang
 The menu sits in the sidebar footer and holds the Appearance choice (Light, Dark, Auto), Account settings, Settings, Help and Sign out.
 A header bar with a search button sits above the page, and on phones the sidebar is a drawer opened from a mobile bar.
 The desktop sidebar can collapse to an icon rail; the preference is stored in `localStorage` as `daybook:sidebar-collapsed`.
+The collapsed rail keeps `overflow: visible`, so the account menu flies out to its right instead of being clipped.
 The Home prompt card and today's journal prompt share a "Different prompt" button whose offset is kept per user in `localStorage` as `daybook:${userId}:prompt-shuffle` (`{date, offset}`, reset daily; the server renders offset 0).
 
 ## Markdown reading
@@ -105,7 +107,7 @@ The web app is installable.
 `app/layout.tsx` adds `appleWebApp` metadata, the viewport `interactiveWidget: "resizes-content"` (Android shrinks the layout for the keyboard, so the journal footer with word count and save status, sticky at the bottom of the editor card, stays visible) and light and dark `themeColor` tags that start from the OS colour scheme; `applyThemeColor` in `lib/theme.ts` (and `public/theme-bootstrap.js` at load) puts a media-less `theme-color` tag with id `daybook-theme-color` in front of them for an explicit Light or Dark choice, because the first matching tag wins, and removes it for Auto; it does not edit the two React-managed tags, since React then inserts duplicates when it hydrates.
 The tag carries a `property` attribute because React adopts any head meta whose content, name, property, http-equiv and charset match one it renders, and removing an adopted tag makes React throw on the next client navigation.
 The colours are `#f7f5f0` (light) and `#161616` (dark), equal to `--page` in `globals.css` and repeated in `layout.tsx`, `lib/theme.ts`, `app/manifest.ts`, `public/theme-bootstrap.js` and `public/offline.html` (a unit test checks all six).
-The service worker cache is `daybook-static-v6`.
+The service worker cache is `daybook-static-v7`.
 The manifest also lists two `shortcuts` (`/journal` for today's entry and `/thoughts/new`) and two `screenshots` of the public landing page in `public/screenshots/` (1280×720 wide, 390×844 narrow), captured by hand and not regenerated.
 A hand-written service worker, `public/sw.js` (scope `/`), is registered by `components/service-worker.tsx` in production and only in a secure context.
 It precaches `/offline.html`, `/icon-192.png`, `/offline-theme.js` and `/offline.js` (the page has no inline script, so the nonce CSP needs no exception; the two scripts are answered cache-first), serves the offline page for navigations that fail or get 502-504, and caches nothing else; it calls `skipWaiting` and `clients.claim`.

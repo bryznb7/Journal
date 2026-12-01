@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# End-to-end tests on a throwaway Compose project: builds the stack, signs up a fresh account through Mailpit,
-# runs every Playwright test with the production build behind Caddy, then deletes the project and its volumes.
-# Usage from the repository root: bash scripts/e2e-ci.sh [playwright args]
-# Needs Docker, Node, `npm --prefix apps/web ci` and `npx --prefix apps/web playwright install --with-deps chromium`.
-# It never touches the daybook-self stack: project daybook-e2e, its own volumes, ports 4318 and 8025 on loopback.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,6 +26,5 @@ node scripts/e2e-account.mjs --origin "$origin" --mailpit http://127.0.0.1:8025 
 set -a; . "$env_file"; set +a
 
 cd apps/web
-# No trailing slash: the specs send this value as the Origin header.
 DAYBOOK_E2E_ALLOW_RESTORE=1 DAYBOOK_E2E_BASE_URL="$origin" DAYBOOK_E2E_STORAGE_STATE=.auth/e2e.json DAYBOOK_E2E_EXPECT_CONTACT=$contact \
   npx playwright test --trace off "$@"

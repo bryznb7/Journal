@@ -20,7 +20,6 @@ const blankText = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u
 
 func strp(value string) *string { return &value }
 
-// versions returns the raw stored copies for one day, newest first.
 func versions(t *testing.T, db gen.DBTX, userID int64, date string) []string {
 	t.Helper()
 	rows, err := db.Query(context.Background(), "SELECT content FROM journal_versions WHERE user_id = $1 AND date = $2 ORDER BY id DESC", userID, date)
@@ -116,7 +115,6 @@ func TestConcurrentDailySavesCreateOneRow(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM daily_entries WHERE user_id = $1 AND date = DATE '2026-09-01'", userID).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("count = %d, %v", count, err)
 	}
-	// Every worker after the first replaces another writer's text, so each one copies it.
 	if got := versions(t, pool, userID, "2026-09-01"); len(got) != workers-1 {
 		t.Fatalf("versions = %v, want %d", got, workers-1)
 	}
@@ -232,7 +230,6 @@ func TestPruneKeepsNewestTwenty(t *testing.T) {
 	alice := newTestUser(t, tx)
 	t0 := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
 
-	// Another day's copy must survive pruning of this one.
 	for i := range 2 {
 		if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-02", fmt.Sprintf("other %d", i), nil, true, t0.Add(time.Duration(i-5)*time.Minute)); err != nil {
 			t.Fatal(err)
@@ -364,7 +361,6 @@ func TestJournalVersionsFollowTheirDay(t *testing.T) {
 		return n
 	}
 
-	// A savepoint keeps the outer transaction usable after the expected failure.
 	savepoint, err := tx.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -390,8 +386,6 @@ func TestJournalVersionsFollowTheirDay(t *testing.T) {
 	}
 }
 
-// Every character Go treats as blank (trimEntry's set) must also be blank to the SQL btrim predicates,
-// or the streak, calendar and dashboard disagree with the word counts.
 func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)
@@ -426,7 +420,6 @@ func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 	}
 }
 
-// AC-20: U+0085 alone is blank in every query the merge changed.
 func TestNELIsBlankInEveryQuery(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)

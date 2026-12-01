@@ -1,4 +1,4 @@
-export const API_CONTRACT = 0; // bump with minWebContract in apps/api/internal/httpapi/handler.go
+export const API_CONTRACT = 0;
 
 const fail = (message: string, status: number, code: string) => Object.assign(new Error(message), { status, code });
 
@@ -44,7 +44,6 @@ export function createApiClient(options: {
 
     const headers = new Headers(init?.headers);
     headers.set("X-Daybook-Contract", String(API_CONTRACT));
-    // The API dates goal state, the streak and the month summary by this zone instead of the server's.
     const timeZone = browserTimeZone();
     if (timeZone) headers.set("X-Daybook-Time-Zone", timeZone);
     const response = await request(path, { ...init, headers });

@@ -131,10 +131,8 @@ func isNull(raw json.RawMessage) bool {
 	return bytes.Equal(bytes.TrimSpace(raw), []byte("null"))
 }
 
-// CreatedRange is a half-open [From, To) window on createdAt.
 type CreatedRange struct{ From, To time.Time }
 
-// ParseCreatedRange returns nil, nil when neither from nor to is present.
 func ParseCreatedRange(query url.Values) (*CreatedRange, error) {
 	from, to := query.Get("from"), query.Get("to")
 	if from == "" && to == "" {

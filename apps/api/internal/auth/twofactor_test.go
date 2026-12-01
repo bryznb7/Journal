@@ -60,7 +60,6 @@ func (c *twoFactorClient) status(cookie *http.Cookie) (bool, int) {
 	return body.Enabled, body.RecoveryCodesLeft
 }
 
-// turnOn runs setup and enable for cookie's account and returns the recovery codes.
 func (c *twoFactorClient) turnOn(cookie *http.Cookie) []string {
 	c.f.t.Helper()
 	w := c.f.request(http.MethodPost, "/api/account/two-factor/setup", map[string]string{"password": c.password}, cookie, "")
@@ -93,7 +92,6 @@ func TestTwoFactorSignIn(t *testing.T) {
 		t.Fatalf("new account: enabled=%v left=%d", enabled, left)
 	}
 
-	// Setup needs the current password, and only a code from the pending secret turns it on.
 	if w := f.request(http.MethodPost, "/api/account/two-factor/setup", map[string]string{"password": "wrong password 123"}, laptop, ""); w.Code != 401 {
 		t.Fatalf("setup with a wrong password: %d", w.Code)
 	}
@@ -114,7 +112,6 @@ func TestTwoFactorSignIn(t *testing.T) {
 	if enabled, left := c.status(laptop); !enabled || left != recoveryCodeCount {
 		t.Fatalf("after enable: enabled=%v left=%d", enabled, left)
 	}
-	// Turning it on signs the other device out; this one stays.
 	if w := f.request(http.MethodGet, "/api/auth/me", nil, phone, ""); w.Code != 401 {
 		t.Fatalf("other device kept its session: %d", w.Code)
 	}
@@ -122,11 +119,9 @@ func TestTwoFactorSignIn(t *testing.T) {
 		t.Fatalf("setup while on: %d", w.Code)
 	}
 
-	// The password alone creates no session.
 	if status, code, cookie := c.signIn(""); status != 401 || code != "two_factor_required" || cookie != nil {
 		t.Fatalf("sign-in without a code: %d %s cookie=%v", status, code, cookie)
 	}
-	// The code that confirmed setup cannot sign in again in the same step.
 	if status, code, _ := c.signIn(c.code()); status != 401 || code != "invalid_code" {
 		t.Fatalf("replayed setup code: %d %s", status, code)
 	}
@@ -139,7 +134,6 @@ func TestTwoFactorSignIn(t *testing.T) {
 		t.Fatalf("same code twice: %d %s", status, code)
 	}
 
-	// Each recovery code signs in once, typed in any case with spaces.
 	typed := strings.ToUpper(strings.ReplaceAll(codes[0], "-", " "))
 	if status, _, cookie := c.signIn(typed); status != 200 || cookie == nil {
 		t.Fatalf("recovery code: %d", status)
@@ -151,7 +145,6 @@ func TestTwoFactorSignIn(t *testing.T) {
 		t.Fatalf("recovery codes left %d, want %d", left, recoveryCodeCount-1)
 	}
 
-	// A new set replaces every old code.
 	w = f.request(http.MethodPost, "/api/account/two-factor/recovery-codes", map[string]string{"password": c.password}, laptop, "")
 	if w.Code != 200 {
 		t.Fatalf("new recovery codes: %d %s", w.Code, w.Body.String())
@@ -164,7 +157,6 @@ func TestTwoFactorSignIn(t *testing.T) {
 		t.Fatalf("after a new set: %d left", left)
 	}
 
-	// Turning it off needs the password and a code, and a recovery code counts.
 	if w := f.request(http.MethodPost, "/api/account/two-factor/disable", map[string]string{"password": c.password}, laptop, ""); w.Code != 400 {
 		t.Fatalf("disable without a code: %d", w.Code)
 	}
@@ -196,7 +188,6 @@ func TestTwoFactorCodeGuessesAreLimited(t *testing.T) {
 			t.Fatalf("guess %d: %d %s", i+1, status, code)
 		}
 	}
-	// Past the limit even the right code is refused until the window ends.
 	if status, code, _ := c.signIn(c.code()); status != 429 || code != "rate_limited" {
 		t.Fatalf("right code past the limit: %d %s", status, code)
 	}

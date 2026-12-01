@@ -31,7 +31,6 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 		}
 		defer release()
 		if request.URL.Query().Get("markdown") == "1" {
-			// Journal only, compact and unescaped so it stays about the stored size; no size guard because nothing restores it.
 			document, err := options.Store.ExportJournal(request.Context(), id)
 			if err != nil {
 				writeStorageError(response, request, options.Logger, err)
@@ -55,7 +54,6 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			writeStorageError(response, request, options.Logger, err)
 			return
 		}
-		// A file restore would turn away is no backup, so refuse it here instead of handing it out.
 		if len(body) > maxRestoreBodyBytes {
 			writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "backup_too_large", Message: "This backup is larger than the 50 MiB a restore accepts, so it cannot be exported. Ask the server operator for a database backup."})
 			return
@@ -68,7 +66,6 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		// Both slots are taken before the body is read, since reading and decoding it is what uses the memory.
 		release, ok := options.heavy.acquire(response, request, id)
 		if !ok {
 			return

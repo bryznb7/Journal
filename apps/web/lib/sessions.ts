@@ -1,6 +1,3 @@
-// Signed-in devices on the Account page: GET /api/account/sessions, DELETE /api/account/sessions/{id},
-// POST /api/account/sessions/revoke-others.
-
 export type DeviceSession = {
   id: string;
   label: string;
@@ -25,7 +22,6 @@ function shortDate(iso: string, now: Date): string {
   return date.toLocaleDateString("en-US", options);
 }
 
-// The server moves lastSeenAt forward at most once an hour, so anything under an hour reads as "in the last hour".
 export function lastActiveText(session: Pick<DeviceSession, "lastSeenAt" | "current">, now: Date): string {
   if (session.current) return "This device";
   const age = now.getTime() - new Date(session.lastSeenAt).getTime();

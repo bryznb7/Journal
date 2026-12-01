@@ -5,8 +5,6 @@ import { useDaybook } from "../../components/app-shell";
 import { qrMatrix, qrPath } from "../../lib/qr";
 import { cleanCode, groupedKey, recoveryCodesFile, type RecoveryCodes, type TwoFactorSetup, type TwoFactorStatus } from "../../lib/two-factor";
 
-// Plain fetch, like the rest of the Account page: a wrong password answers 401, which the shell's API client
-// would treat as a lost session.
 async function post<T>(path: string, body: object): Promise<T> {
   const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const result = response.status === 204 ? null : await response.json().catch(() => ({}));
@@ -46,7 +44,6 @@ export function TwoFactorCard() {
     return () => { active = false; };
   }, [api]);
 
-  // Leaving a step forgets what was typed into it, the password included.
   function go(next: Step) {
     setStep(next); setPassword(""); setCode(""); setError(""); setMessage("");
     if (next === "idle") { setSetup(null); setCodes([]); }

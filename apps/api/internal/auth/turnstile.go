@@ -14,7 +14,6 @@ import (
 
 const turnstileSiteverifyURL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
-// errBotCheckFailed means the visitor's token is bad; any other error means the check could not run.
 var errBotCheckFailed = errors.New("bot check failed")
 
 type BotCheck interface {
@@ -38,7 +37,6 @@ func (t Turnstile) Verify(ctx context.Context, token string) error {
 	if client == nil {
 		client = &http.Client{Timeout: 5 * time.Second}
 	}
-	// remoteip is optional and clientIP masks IPv6 to /64, so it is left out.
 	form := url.Values{"secret": {t.Secret}, "response": {token}}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(form.Encode()))
 	if err != nil {
@@ -63,7 +61,6 @@ func (t Turnstile) Verify(ctx context.Context, token string) error {
 	if result.Success {
 		return nil
 	}
-	// hostname and action are not checked: the widget's hostname list in the Cloudflare dashboard binds the key to the domain.
 	for _, code := range result.Codes {
 		switch code {
 		case "missing-input-response", "invalid-input-response", "timeout-or-duplicate":

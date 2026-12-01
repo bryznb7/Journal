@@ -313,7 +313,6 @@ type ListOnThisDayEntriesRow struct {
 	Content string      `json:"content"`
 }
 
-// shortcut: per-user scan, switch to per-year range ORs if one account passes ~10k rows
 func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEntriesParams) ([]ListOnThisDayEntriesRow, error) {
 	rows, err := q.db.Query(ctx, listOnThisDayEntries, arg.UserID, arg.BeforeDate, arg.Days)
 	if err != nil {
@@ -363,7 +362,6 @@ type ListOnThisDayThoughtsRow struct {
 	TypeName  string             `json:"type_name"`
 }
 
-// shortcut: per-user scan, switch to per-year range ORs if one account passes ~10k rows
 func (q *Queries) ListOnThisDayThoughts(ctx context.Context, arg ListOnThisDayThoughtsParams) ([]ListOnThisDayThoughtsRow, error) {
 	rows, err := q.db.Query(ctx, listOnThisDayThoughts,
 		arg.UserID,
@@ -485,7 +483,6 @@ type SearchAllThoughtsRow struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
-// shortcut: per-user to_tsvector at query time; add expression GIN indexes on these exact expressions if one account's search passes ~200 ms
 func (q *Queries) SearchAllThoughts(ctx context.Context, arg SearchAllThoughtsParams) ([]SearchAllThoughtsRow, error) {
 	rows, err := q.db.Query(ctx, searchAllThoughts,
 		arg.UserID,
@@ -555,7 +552,6 @@ type SearchJournalRow struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
-// shortcut: per-user to_tsvector at query time; add expression GIN indexes on these exact expressions if one account's search passes ~200 ms
 func (q *Queries) SearchJournal(ctx context.Context, arg SearchJournalParams) ([]SearchJournalRow, error) {
 	rows, err := q.db.Query(ctx, searchJournal,
 		arg.UserID,

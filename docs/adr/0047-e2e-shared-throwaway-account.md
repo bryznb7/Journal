@@ -1,0 +1,27 @@
+# 0047. E2E tests share one throwaway account and leave it usable
+
+Status: Accepted.
+Recorded: 2026-12-01, from code comments.
+
+## Context
+
+`scripts/e2e-ci.sh` signs up one throwaway account, and the signed-in Playwright tests of both projects run on its storage state (`DAYBOOK_E2E_STORAGE_STATE`), one worker at a time.
+A test that changes the account's data or its session changes the starting point of every later test.
+Signing out revokes the session it runs in, so a sign-out test run on the shared state would sign every later test out.
+
+## Decision
+
+`test.beforeEach` in `daybook.spec.ts` restores the synthetic backup `e2e/fixtures/daybook-backup.json` through `POST /api/restore`, which also clears version history.
+The version history tests (`otherDevice`) write to 2026-09-05, 2026-09-06 and 2026-09-07, which the fixture leaves empty, so each starts from a blank day with no versions.
+The sign-out test signs in a session of its own in a fresh context, with the throwaway account's credentials (`DAYBOOK_E2E_EMAIL`, `DAYBOOK_E2E_PASSWORD`), and never uses the shared storage state, so its place in the file does not matter.
+
+## Consequences
+
+The fixture must not gain rows for 2026-09-05 to 2026-09-07.
+A new test that revokes sessions, changes the password or deletes data the restore does not bring back gets a session or account of its own.
+
+## Code
+
+- `apps/web/e2e/daybook.spec.ts`: `test.beforeEach`, `otherDevice`, test "sign-out confirms and deletes only after success"
+- `apps/web/e2e/fixtures/daybook-backup.json`
+- `scripts/e2e-account.mjs`

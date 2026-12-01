@@ -46,7 +46,6 @@ export type DaybookContext = {
   suspendSettings(): void;
   resumeSettings(settings: Settings, ticket: number): boolean;
   setStatus(message: string, state?: "default" | "success" | "error"): void;
-  // The local date (YYYY-MM-DD) shared by the sidebar and pages; it changes at midnight and on wake.
   today: string;
   todayWritten: boolean | null;
   setTodayWritten(value: boolean): void;
@@ -87,7 +86,6 @@ function validSettings(value: Settings): Settings {
   };
 }
 
-// Moves to the new day at each local midnight, and on wake (visible, focus, pageshow) since timers pause while the device sleeps.
 export function useLocalToday(): string;
 export function useLocalToday(initial: null): string | null;
 export function useLocalToday(initial: string | null = localDateString()): string | null {
@@ -115,7 +113,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settingsLocked, setSettingsLocked] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [status, setStatusValue] = useState({ message: "", state: "default" as "default" | "success" | "error" });
-  // The stored preference is read in the browser only; a toggle here wins from then on.
   const storedCollapsed = useClientValue(() => { try { return readCollapsed(localStorage); } catch { return false; } }, false);
   const [collapsedChoice, setCollapsedChoice] = useState<boolean | null>(null);
   const collapsed = collapsedChoice ?? storedCollapsed;
@@ -155,12 +152,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     onOutdated: () => setOutdated(true)
   }), [identity]);
 
-  // Drafts are removed only after the server confirms the sign-out; a failure keeps the user here.
   const signOutNow = useCallback(async () => {
     await signOutDevice(fetch, localStorage, userId!);
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load on purpose: it drops the signed-out account's client state
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     location.assign("/sign-in");
   }, [identity, userId]);
 
@@ -173,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- read after commit, once the page's own effects have restored or removed its drafts
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !(pathname === "/journal" && l.href === `/journal/${today}`)) : []);
     } catch {}
   }, [pathname, userId, today]);
@@ -224,7 +220,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [identity, settingsWriter]);
 
   const identityValid = isLoaded ? identity.sync(userId ?? null) : false;
-  // Another account signed in under this shell (another tab): the page reloads rather than mix two accounts.
   const invalidated = isLoaded && identity.getShellUserId() !== null && identity.getShellUserId() !== userId;
 
   useEffect(() => {
@@ -282,7 +277,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (searchOpen) {
-        // The palette closes itself from its input; this covers focus being elsewhere.
         setSearchOpen(false);
       } else if (menuOpen) {
         setMenuOpen(false);
@@ -303,7 +297,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     const shortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        // A native modal makes the page inert, so the palette behind it could not take focus.
         if (document.querySelector("dialog:modal")) return;
         setSearchOpen((open) => !open);
       }
@@ -350,7 +343,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   };
 
-  // Disabling the buttons while saving drops keyboard focus; put it back on the checked option.
   useEffect(() => {
     if (savingTheme || !refocusTheme.current) return;
     refocusTheme.current = false;

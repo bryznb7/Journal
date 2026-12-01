@@ -2,7 +2,6 @@
 
 export type EditorView = "write" | "read";
 
-// Write shows the text box; Read shows the same text with its Markdown formatting. Autosave is unaffected.
 export function EditorMode({ view, onChange, disabled }: { view: EditorView; onChange(view: EditorView): void; disabled?: boolean }) {
   return <div className="editor-mode">
     <div className="editor-mode-switch" role="group" aria-label="Editor view">

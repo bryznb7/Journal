@@ -2,8 +2,6 @@ import Link from "next/link";
 import { CONTACT_FALLBACK, LegalPage } from "../legal/legal-page";
 import { PRODUCT_NAME } from "../../lib/brand";
 
-// The account deletion page Google Play links to from the store listing: it must name the app, give the steps and say
-// what is deleted and what is kept for how long. The numbers are pinned to the code by test/delete-account.test.ts.
 export function DeleteAccountText({ email }: { email: string | null }) {
   return <LegalPage title={`Delete your ${PRODUCT_NAME} account`} lede={`How to delete your ${PRODUCT_NAME} account and everything in it, in the app or by email.`}>
     <section aria-labelledby="steps">

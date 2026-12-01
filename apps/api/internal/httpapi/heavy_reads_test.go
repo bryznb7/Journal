@@ -18,7 +18,6 @@ import (
 	"daybook/api/internal/postgres"
 )
 
-// blockingStore holds user 1's heavy reads until release is closed; other users answer at once.
 type blockingStore struct {
 	*fakeBackupStore
 	started chan struct{}
@@ -92,7 +91,6 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 		t.Fatalf("after release = %d %q", response.Code, response.Body.String())
 	}
 
-	// A failed read frees the slot too.
 	store.failure = errors.New("boom")
 	if response := get("1", "/api/backup"); response.Code != http.StatusInternalServerError {
 		t.Fatalf("failing read = %d %q", response.Code, response.Body.String())
@@ -102,7 +100,6 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 		t.Fatalf("after failure = %d %q", response.Code, response.Body.String())
 	}
 
-	// A second read queues for the slot and succeeds once the first finishes.
 	store.release = make(chan struct{})
 	heavyReadWait = 5 * time.Second
 	queuedFirst := make(chan *httptest.ResponseRecorder, 1)
@@ -119,7 +116,6 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 	}
 }
 
-// restoreGate holds every restore until open is closed.
 type restoreGate struct {
 	*blockingStore
 	restoring chan int64
@@ -160,7 +156,6 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 	restore := func(user string) *httptest.ResponseRecorder {
 		return send(user, http.MethodPost, "/api/restore", minimalBackupJSON)
 	}
-	// refusedRestore fails fast instead of hanging when a restore that should be refused reaches the store.
 	refusedRestore := func(user string) *httptest.ResponseRecorder {
 		t.Helper()
 		answer := make(chan *httptest.ResponseRecorder, 1)
@@ -180,7 +175,6 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 	defer func(old time.Duration) { heavyReadWait = old }(heavyReadWait)
 	heavyReadWait = 20 * time.Millisecond
 
-	// An export holds user 1's slot, so user 1's restore is refused without reaching the store.
 	exporting := make(chan *httptest.ResponseRecorder, 1)
 	go func() { exporting <- send("1", http.MethodGet, "/api/backup", "") }()
 	<-store.started
@@ -192,7 +186,6 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 		t.Fatalf("export = %d %q", response.Code, response.Body.String())
 	}
 
-	// Two restores fill the server-wide slots, so a third account's restore is busy.
 	results := make(chan *httptest.ResponseRecorder, maxConcurrentRestores)
 	for user := range maxConcurrentRestores {
 		go func() { results <- restore(strconv.Itoa(user + 2)) }()

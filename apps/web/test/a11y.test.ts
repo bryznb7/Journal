@@ -12,7 +12,7 @@ import { TermsText } from "../features/legal/terms-text";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const pages: Record<string, string> = {
   landing: renderToStaticMarkup(createElement(LandingPage)),
-  // eslint-disable-next-line react/no-children-prop -- AuthPage's props type requires children
+  // eslint-disable-next-line react/no-children-prop
   auth: renderToStaticMarkup(createElement(AuthPage, { title: "T", children: null })),
   privacy: renderToStaticMarkup(createElement(PrivacyText, { env: {} })),
   terms: renderToStaticMarkup(createElement(TermsText, { env: {} })),

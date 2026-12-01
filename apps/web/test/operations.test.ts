@@ -89,15 +89,13 @@ test("AC-27 storage-bytes.sql matches the quota query", () => {
   const parts = quota.match(/\(SELECT coalesce\(.*? FROM (\w+) WHERE \1\.user_id = u\.id\)/g) ?? [];
   assert.equal(parts.length, 5);
   for (const p of parts) assert.ok(flat.includes(p), p);
-  const header = script.split(/\r?\n/).filter((l) => l.startsWith("--")).join("\n");
-  assert.ok(header.includes("storage|<max_account_bytes>|<accounts_over_30MiB>|<max_account_version_bytes>"));
+  assert.ok(root("docs/codebase/operations.md").includes("storage|<largest account bytes>|<accounts over 30 MiB>|<largest account's version bytes>"));
   assert.ok(flat.includes("BEGIN READ ONLY;"));
   assert.ok(script.includes("\set QUIET on"));
   assert.equal(flat.split("SELECT 'storage'").length - 1, 1);
   const last = flat.slice(flat.indexOf("SELECT 'storage'"), flat.indexOf("FROM per_user;"));
   assert.ok(last.length > 0);
   for (const s of ["email", "u.id"]) assert.ok(!last.includes(s), s);
-  // db-counts.sql must stay as on main; LF-normalised because autocrlf changes the raw bytes.
   const counts = createHash("sha256").update(root("scripts/db-counts.sql").replaceAll("\r\n", "\n")).digest("hex");
   assert.equal(counts, "8e867c1770d23afd45af25db47bc297322d42f1579e1122ab6675406488e7122");
 });

@@ -21,7 +21,6 @@ test("journal prompt matches the dashboard prompt card", () => {
   const src = read("features/journal/journal-page.tsx");
   assert.match(src, /<section className="prompt-card" aria-label="Today’s prompt">/);
   assert.match(src, /<p className="prompt-text" aria-live="polite">/);
-  // Home and the journal share one offset through usePromptOffset, which reads and writes it per user and day.
   assert.match(src, /usePromptOffset\(userId, today\)/);
   assert.match(read("features/dashboard/dashboard-page.tsx"), /usePromptOffset\(userId, today\)/);
   const hook = read("components/use-prompt-offset.ts");
@@ -36,7 +35,6 @@ test("one primary per page outside dialogs", () => {
   assert.equal(count(read("features/thoughts/thought-list-page.tsx"), primary), 1);
   const journal = read("features/journal/journal-page.tsx");
   assert.equal(count(journal, primary), 2);
-  // Start writing hides whenever the restore button (otherDevice.text !== false) is showing.
   assert.match(journal, /isToday && showOnboarding && !restorePending &&/);
   assert.match(journal, /const restorePending = otherDevice\?\.date === date && otherDevice\.text !== false;/);
   assert.match(journal, /\{otherDevice\.text !== false && <button type="button" className="primary"/);

@@ -30,7 +30,6 @@ func (s *Store) CreateThoughtType(ctx context.Context, userID int64, name string
 		row, err = queries.CreateThoughtType(ctx, gen.CreateThoughtTypeParams{UserID: userID, Name: name})
 		return err
 	})
-	// ON CONFLICT DO NOTHING RETURNING yields no rows on a name conflict.
 	if errors.Is(err, pgx.ErrNoRows) || isDuplicateThoughtType(err) {
 		return thoughts.ThoughtType{}, thoughts.ErrDuplicateType
 	}
@@ -88,7 +87,7 @@ func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.
 	err := s.withCap(ctx, userID, func(queries *gen.Queries) (err error) {
 		id, err = queries.CreateThought(ctx, gen.CreateThoughtParams{
 			UserID: userID, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
-			CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true}, // API timestamps and memory cursors are millisecond precision
+			CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true},
 		})
 		return missingThoughtType(err)
 	})
@@ -207,8 +206,6 @@ func textPointer(value pgtype.Text) *string {
 	return &value.String
 }
 
-// missingThoughtType maps a foreign-key failure on the thought's type to ErrInvalidThoughtType:
-// the type can be deleted by another device between validateThoughtType and the write.
 func missingThoughtType(err error) error {
 	var databaseError *pgconn.PgError
 	if errors.As(err, &databaseError) && databaseError.Code == "23503" && databaseError.ConstraintName == "thoughts_user_id_type_id_fkey" {

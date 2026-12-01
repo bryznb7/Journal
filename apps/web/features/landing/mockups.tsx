@@ -5,7 +5,6 @@ import { StatusPill } from "../../components/status-pill";
 import { addDays } from "../../lib/activity";
 import type { Dashboard } from "../../lib/types";
 
-// Static, aria-hidden previews. Every sample value is invented and makes no claim.
 export const SAMPLE_TODAY = "2026-11-03";
 const SAMPLE_LEVEL_WORDS = [0, 60, 180, 320, 640];
 export const SAMPLE_ACTIVITY: Dashboard["activity"] = Array.from({ length: 367 }, (_, i) => {
@@ -110,7 +109,6 @@ export function WishlistMockup() {
   );
 }
 
-// Mirrors Home layout D; all of its sample text lives in SAMPLE_HOME.
 const SAMPLE_HOME = {
   date: "Tuesday, November 3", greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
   action: "Keep writing", streakLabel: "Writing streak", streak: "12", streakUnit: "days",

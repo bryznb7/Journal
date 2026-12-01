@@ -11,7 +11,6 @@ test("the QR matrix is square with the three finder patterns in place", () => {
   const size = matrix.length;
   assert.ok(size >= 21 && (size - 17) % 4 === 0, `size ${size} is a QR version size`);
   assert.ok(matrix.every((row) => row.length === size));
-  // A finder pattern is a 7x7 dark ring around a light ring around a 3x3 dark centre.
   const finder = (top: number, left: number) => {
     for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) {
       const ring = Math.max(Math.abs(y - 3), Math.abs(x - 3));
@@ -49,7 +48,6 @@ test("sign-in asks for the code only after the API says two-factor sign-in is on
   assert.match(forms, /problem\.code === "two_factor_required"/);
   assert.match(forms, /autoComplete="one-time-code"/);
   assert.match(forms, /body\.code = cleanCode\(code\)/);
-  // The QR library stays out of the sign-in bundle.
   assert.doesNotMatch(readFileSync(new URL("../lib/two-factor.ts", import.meta.url), "utf8"), /qrcode-generator/);
 });
 

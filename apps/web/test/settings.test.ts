@@ -105,14 +105,14 @@ test("restore locks new settings writes before draining the existing queue and u
   await Promise.resolve();
   saver.lock();
   const drain = saver.idle();
-  await saver.update({ appearanceMode: "dark" }); // topbar click while restore drains
+  await saver.update({ appearanceMode: "dark" });
   assert.equal(writes.length, 1);
   finishFirst({ ...initial, accentColor: "blue" });
   await Promise.all([first, drain]);
-  await saver.update({ appearanceMode: "dark" }); // topbar click after drain, before POST
+  await saver.update({ appearanceMode: "dark" });
   assert.equal(writes.length, 1);
   assert.deepEqual(saver.current(), { ...initial, accentColor: "blue" });
-  saver.unlock(); // failed POST
+  saver.unlock();
   const next = saver.update({ appearanceMode: "dark" });
   await Promise.resolve();
   assert.equal(writes.length, 2);

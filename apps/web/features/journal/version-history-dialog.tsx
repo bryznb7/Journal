@@ -8,7 +8,6 @@ import { useResetOn } from "../../components/use-reset-on";
 import type { JournalVersion } from "../../lib/types";
 import { countWords } from "./journal-page";
 
-// Lists the earlier versions of one journal day. Mounted only while open; the page owns focus on close.
 export function VersionHistoryDialog({ api, date, canRestore, onRestore, onClose }: {
   api: DaybookContext["api"];
   date: string;

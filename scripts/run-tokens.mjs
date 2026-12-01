@@ -1,10 +1,7 @@
-// Measures one Workflow run's real spend from its agent transcripts, in price-weighted tokens (input-token equivalents).
-// Usage: node scripts/run-tokens.mjs <transcript dir>   (the "Transcript dir" a Workflow result names)
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// API list-price ratios to an uncached input token.
 export const WEIGHTS = { input: 1, cacheWrite: 1.25, cacheRead: 0.1, output: 5 };
 
 export function measure(dir) {
@@ -12,7 +9,7 @@ export function measure(dir) {
   if (!files.length) throw new Error(`no agent-*.jsonl in ${dir}`);
   const raw = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
   for (const file of files) {
-    const seen = new Set(); // a streamed reply repeats its message id on several lines
+    const seen = new Set();
     for (const line of readFileSync(join(dir, file), 'utf8').split('\n')) {
       let entry;
       try { entry = JSON.parse(line); } catch { continue; }

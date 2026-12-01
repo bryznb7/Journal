@@ -1,0 +1,16 @@
+{
+  "apps/web/app/layout.tsx": 1,
+  "apps/web/components/app-shell.tsx": 2,
+  "apps/web/features/account/account-page.tsx": 2,
+  "apps/web/features/account/auth-forms.tsx": 2,
+  "apps/web/features/journal/journal-page.tsx": 1,
+  "apps/web/features/settings/reminder-card.tsx": 2,
+  "apps/web/features/settings/settings-page.tsx": 2,
+  "apps/web/features/thoughts/thought-editor-page.tsx": 2,
+  "apps/web/features/wishlist/wishlist-page.tsx": 1,
+  "apps/web/lib/wishlist.ts": 1,
+  "apps/web/public/offline.js": 1,
+  "apps/web/test/a11y.test.ts": 1,
+  "apps/web/test/autosave.test.ts": 1,
+  "scripts/db-counts.sql": 2
+}

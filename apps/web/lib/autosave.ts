@@ -47,7 +47,6 @@ export function createAutosaver(options: {
   let outdated = false;
   const active = () => !cancelled;
   const stopTimer = () => { if (timer !== undefined) clearTimer(timer); timer = undefined; };
-  // Another tab (sign-out, deletion) removed the draft we wrote: drop it rather than resurrect it.
   const purged = () => dirty && stored && !inFlight && storage.getItem(key) === null;
 
   async function attempt(check: boolean): Promise<void> {
@@ -74,10 +73,8 @@ export function createAutosaver(options: {
         await verify();
         verifying = false;
       }
-      // No active() check here: an attempt that has its turn finishes even if cancelled meanwhile, as before verify existed.
       await options.save(savingValue);
       const savedOwnDraft = value === savingValue && (!stored || storage.getItem(key) === savingValue);
-      // A cancelled saver (the user moved to another draft) still clears the draft it just saved, or the next visit shows a false conflict; it skips UI callbacks, and base() now belongs to another draft.
       if (savedOwnDraft) {
         storage.removeItem(key);
         storage.removeItem(baseKey);
@@ -89,11 +86,10 @@ export function createAutosaver(options: {
       if (savedOwnDraft) {
         options.onStatus("Saved securely");
       } else if (value === savingValue) {
-        // Another tab wrote its own draft while this value was saving: this tab's value is saved, but that draft keeps its old base so it still opens as a conflict.
         dirty = false;
         options.onStatus("Saved securely");
       } else if (stored && storage.getItem(key) !== null) {
-        try { storage.setItem(baseKey, base()); } catch { /* the draft itself is kept; a stale base only means a conflict prompt */ }
+        try { storage.setItem(baseKey, base()); } catch {}
       }
     } catch (error) {
       dirty = true;
@@ -119,7 +115,6 @@ export function createAutosaver(options: {
       if (activeWrites.get(key) === turn) activeWrites.delete(key);
       release();
       inFlight = false;
-      // While offline the backoff timer owns the next attempt.
       if (active() && !offline && (needsSave || (dirty && value !== savingValue))) void attempt(false);
     }
   }
@@ -148,7 +143,6 @@ export function createAutosaver(options: {
       void attempt(true);
     },
     restore: () => active() ? storage.getItem(key) : null,
-    // A stored draft survives the update banner's Reload and nothing more can be sent, so the beforeunload guard must not block it; an unstored one would be lost, so the guard still warns.
     hasPending: () => active() && !purged() && (dirty || inFlight) && !(outdated && stored),
     cancel() { cancelled = true; stopTimer(); }
   };

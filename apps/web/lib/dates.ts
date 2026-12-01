@@ -2,7 +2,6 @@ export function localDateString(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-// Fires onTick with the new local day at each local midnight; setHours(24) stays correct on DST days.
 export function scheduleMidnight(
   now: () => Date,
   setTimer: (callback: () => void, delay: number) => unknown,
@@ -25,7 +24,6 @@ export function scheduleMidnight(
 
 type DayEvents = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
-// Reports each change of the local day. Timers pause while a laptop sleeps or a PWA is suspended, so the day is also re-checked (and the midnight timer re-armed) when the page becomes visible, gains focus or is shown again.
 export function watchLocalDay(
   onChange: (day: string) => void,
   options: {
@@ -64,7 +62,6 @@ export function watchLocalDay(
   };
 }
 
-// Local midnight to next local midnight; never add 24 hours, DST days are 23 or 25 hours.
 export function localDayRange(date: string): { from: string; to: string } {
   const [y, m, d] = date.split("-").map(Number);
   return { from: new Date(y, m - 1, d).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };

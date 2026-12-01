@@ -179,9 +179,7 @@ func wishlistTestHandler(store *fakeWishlistStore, now time.Time) http.Handler {
 	})
 }
 
-// "Today" follows the browser's time zone header, so goal state matches the user's local date.
 func TestTodayFollowsTimeZoneHeader(t *testing.T) {
-	// 2026-09-05 03:00 UTC is still 2026-09-04 in New York and already 2026-09-05 in Tokyo.
 	now := time.Date(2026, 9, 5, 3, 0, 0, 0, time.UTC)
 	store := &fakeWishlistStore{items: map[int64]wishlist.WishlistItem{}}
 	handler := wishlistTestHandler(store, now)
@@ -189,8 +187,8 @@ func TestTodayFollowsTimeZoneHeader(t *testing.T) {
 		"America/New_York": "2026-09-04",
 		"Asia/Tokyo":       "2026-09-05",
 		"UTC":              "2026-09-05",
-		"":                 "2026-09-02", // no header: the server's date
-		"EST":              "2026-09-02", // not an Area/City name
+		"":                 "2026-09-02",
+		"EST":              "2026-09-02",
 		"Nowhere/Fake":     "2026-09-02",
 	} {
 		request := httptest.NewRequest(http.MethodGet, "/api/wishlist", nil)

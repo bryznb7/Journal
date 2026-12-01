@@ -10,10 +10,8 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-review'
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   scope: { model: 'haiku', effort: 'low' },
   'find:easy': { model: 'sonnet', effort: 'medium' },
@@ -34,7 +32,6 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -46,7 +43,6 @@ const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS -
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -129,7 +125,6 @@ const scope = await ask(
 if (!scope || scope.empty) return { confirmed: [], note: 'nothing to review' }
 
 const lenses = Object.entries(LENSES).filter(([, l]) => l.when(scope.layers))
-// The diff's difficulty goes into each finder label (e.g. "find:hard:tenant"), so the TIERS lookup picks the tier for it.
 const diffLevel = ['easy', 'medium', 'hard'].includes(scope.difficulty) ? scope.difficulty : 'medium'
 log(`${scope.files.length} file(s), ${diffLevel} diff, layers [${scope.layers.join(', ')}] -> lenses: ${lenses.map(([k]) => k).join(', ')}`)
 
@@ -154,7 +149,6 @@ const results = await pipeline(
       )).then(votes => {
         const v = votes.filter(Boolean)
         const upheld = v.filter(x => !x.refuted).length
-        // A missing vote (agent cap or a dead agent) leaves the finding unverified rather than deciding it on fewer skeptics.
         const unverified = v.length < n
         return { ...f, lens: key, upheld, votes: v.length, unverified, survives: !unverified && upheld * 2 > n }
       })

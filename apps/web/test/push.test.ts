@@ -281,7 +281,6 @@ test("the reminder card follows Life in weeks", () => {
   const source = read("reminder-card.tsx");
   assert.ok(source.includes('aria-labelledby="reminder-heading"'));
   assert.ok(!source.includes("createSettingsSaver"));
-  // Turning reminders off in the blocked view unmounts the focused button; the heading takes focus.
   assert.ok(source.includes('id="reminder-heading" ref={heading} tabIndex={-1}'));
   assert.ok(source.includes("heading.current?.focus()"));
 });

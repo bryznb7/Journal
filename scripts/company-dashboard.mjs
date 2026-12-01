@@ -1,7 +1,3 @@
-// The owner's briefing for the daybook-company AI company: what needs a decision, whether work is shipping, quality and spend.
-// Read-only. Reads the CEO notebook (board.md, scorecard.md, decisions.md) and git merge history on every page load.
-// One overview page plus one page per section, each showing everything the notebook records about it.
-// Usage: node scripts/company-dashboard.mjs [notebook dir]   (default: <repo>/.worktrees/company-notebook/company)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,7 +6,6 @@ import { pathToFileURL } from 'node:url';
 
 export const PORT = 4400;
 
-// Every page, in tab order. Any other path is a 404.
 export const PAGES = {
   '/': 'Overview', '/agenda': 'Agenda', '/release': 'Release', '/spend': 'Spend', '/trust': 'Trust',
   '/departments': 'Departments', '/minutes': 'Minutes', '/follow-ups': 'Follow-ups', '/tasks': 'Tasks',
@@ -18,8 +13,6 @@ export const PAGES = {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-// Every Markdown pipe table in `md`, as {head, rows}. A lone row followed by prose is its own (empty) table, so a stray row
-// above the real header never shifts the columns.
 export function parseTables(md) {
   const out = [];
   let cur = null;
@@ -36,13 +29,10 @@ export function parseTables(md) {
 const rowsWith = (md, col) => parseTables(md).find((t) => t.head.includes(col))?.rows ?? [];
 const STATUSES = ['in progress', 'waiting for owner', 'blocked', 'done'];
 
-// One task per board row, classified for the owner: decide (blocked, waiting, or held for owner review), running,
-// review (finished with an open review finding) or done.
 export function readNotebook({ board, scorecard, decisions }) {
   const log = rowsWith(decisions, 'Why');
   const tables = parseTables(board);
   const main = tables.find((t) => t.head.includes('Status'));
-  // a row written above the header parses as its own empty table; it is still a task, so read it under the real columns
   const strays = !main ? [] : tables
     .filter((t) => !t.rows.length && t.head.length === main.head.length && STATUSES.includes(t.head[main.head.indexOf('Status')]))
     .map((t) => ({ ...Object.fromEntries(main.head.map((h, i) => [h, t.head[i]])), stray: true }));
@@ -70,8 +60,6 @@ export function readNotebook({ board, scorecard, decisions }) {
   return { tasks, cycles, log, rates: rowsWith(scorecard, 'Workflow') };
 }
 
-// Branch -> {hash, date} of its newest merge commit, from `git log --format=%h%x09%ad%x09%s` (a bare subject also works).
-// Fix branches are deleted after merging, so history is the record, not refs.
 export function parseMergeSubjects(text) {
   const out = new Map();
   for (const line of text.split(/\r?\n/)) {
@@ -84,18 +72,15 @@ export function parseMergeSubjects(text) {
 
 function mergedBranches(cwd, ref) {
   try { return parseMergeSubjects(execFileSync('git', ['log', ref, '--merges', '--date=short', '--format=%h%x09%ad%x09%s'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); }
-  catch { return new Map(); } // ref missing (no origin yet): nothing counts as merged there
+  catch { return new Map(); }
 }
 
 const say = (n) => ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][n] ?? String(n);
 const title = (s) => { const t = s.replace(/-/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); };
-// The bug in plain words, from the CEO's decision log ("... (bug hunt wf_x, item 3/16): <bug>. maxAgents 25").
 const problem = (t) => (t.why.match(/\):\s*(.+?)(?:\.?\s*maxAgents.*)?$/)?.[1] ?? t.note).replace(/\.$/, '');
 const HOLD = /do not merge|without owner review/i;
-// the merge record for a branch: {hash, date} (empty when only the subject is known), or null when not merged there
 const at = (merges, branch) => (merges.has(branch) ? merges.get?.(branch) ?? {} : null);
 
-// The latest cycle that ran fixes against the one before it: first-pass rate and tokens per task.
 function trend(cycles) {
   const graded = cycles.filter((c) => c.of && c.tasks);
   if (graded.length < 2) return null;
@@ -103,8 +88,6 @@ function trend(cycles) {
   return { last: pick(graded.at(-1)), prev: pick(graded.at(-2)) };
 }
 
-// Everything the pages show, computed from the notebook and the branches merged into main and origin/main
-// (Maps from parseMergeSubjects, or Sets when only membership is known).
 export function briefing({ tasks, cycles, log = [], rates = [] }, { onMain, onGitHub }) {
   const where = (t) => (onGitHub.has(t.branch) ? 'On main and on GitHub' : onMain.has(t.branch) ? 'On main, not pushed' : 'Not merged');
   const fixes = tasks.filter((t) => t.branch.startsWith('fix/'));
@@ -117,7 +100,6 @@ export function briefing({ tasks, cycles, log = [], rates = [] }, { onMain, onGi
       : redesign ? 'Choose a new approach, or drop it.'
       : waiting ? 'Give the go-ahead, or stop it.' : 'Unblock it, or drop it.';
     const status = urgent ? 'Merged before your review' : held ? 'Held for your review' : redesign ? 'Needs a new approach' : waiting ? 'Waiting for you' : 'Blocked';
-    // the two choices the ask names, each as the command the owner pastes into Claude
     const verbs = urgent ? ['review', 'revert'] : held ? ['review', 'drop'] : redesign ? ['redesign', 'drop'] : waiting ? ['approve', 'stop'] : ['unblock', 'drop'];
     return {
       task: t.task, title: title(t.task), problem: problem(t), ask, urgent, status, where: where(t),
@@ -136,7 +118,6 @@ export function briefing({ tasks, cycles, log = [], rates = [] }, { onMain, onGi
   const green = cycles.reduce((s, c) => s + c.green, 0), of = cycles.reduce((s, c) => s + c.of, 0);
   const spent = cycles.reduce((s, c) => s + c.spent, 0);
   const trust = { reverted: cycles.reduce((s, c) => s + c.reverted, 0), overruled: cycles.reduce((s, c) => s + c.overruled, 0) };
-  // "healthy" is earned, not printed: anything here replaces it in the headline
   const last = cycles.at(-1), high = followUps.filter((f) => f.severity === 'high').length;
   const health = [
     last?.cap && last.spent / last.cap > 0.9 ? `the latest cycle used ${Math.round((100 * last.spent) / last.cap)}% of its cap` : '',
@@ -152,11 +133,9 @@ export function briefing({ tasks, cycles, log = [], rates = [] }, { onMain, onGi
     merged: fixes.filter((t) => onMain.has(t.branch)).length, onGitHub: fixes.filter((t) => onGitHub.has(t.branch)).length,
     quality: of ? Math.round((100 * green) / of) : null, spent, budget: cycles.reduce((s, c) => s + c.cap, 0),
     perFix: finished.length ? spent / finished.length : null,
-    // closed without the owner: finished tasks over all settled ones (running work is not settled yet)
     autonomy: { closed: tasks.filter((t) => t.kind === 'done' || t.kind === 'review').length, of: tasks.filter((t) => t.kind !== 'running').length },
     trust,
     trend: trend(cycles),
-    // every board action, newest first
     minutes: log.filter((d) => /^Board/.test(d.Department)).reverse().map((d) => ({
       date: d.Date, what: d.Task, dept: d.Department,
       said: d.Department.match(/owner instruction "([^"]+)"/)?.[1] ?? d.Why.match(/Owner: "([^"]+)"/)?.[1] ?? '',
@@ -164,12 +143,10 @@ export function briefing({ tasks, cycles, log = [], rates = [] }, { onMain, onGi
     })),
     ledger: cycles.map((c) => ({ ...c, name: c.cycle.replace(/^\d{4}-\d{2}-\d{2}\s*/, '') || c.cycle.slice(5) })),
     rates,
-    // a task waiting on the owner carries the agenda's label, so its mark and its word agree
     tasks: tasks.map((t) => ({
       ...t, urgent: HOLD.test(t.step) && onMain.has(t.branch), label: decisions.find((d) => d.task === t.task)?.status ?? cap(t.status || 'no status'),
       main: at(onMain, t.branch), github: at(onGitHub, t.branch),
     })),
-    // decision-log rows that belong to no board task and are not board actions
     otherLog: log.filter((d) => !/^Board/.test(d.Department) && !tasks.some((t) => t.log.includes(d))),
   };
 }
@@ -185,11 +162,9 @@ const taskLink = (t) => `<a href="/tasks#${anchor(t.task)}">${esc(title(t.task))
 const empty = (text) => `<p class="empty">${text}</p>`;
 const page = (head, lede, ...parts) => `<h1 id="page-h">${esc(head)}</h1><p class="lede">${lede}</p>${parts.join('')}`;
 const sheet = (h2, caption, inner) => `<section class="sheet" aria-label="${esc(h2)}"><div class="sec-h"><h2>${esc(h2)}</h2><span>${caption}</span></div>${inner}</section>`;
-// a table that scrolls inside its own region on narrow screens, so the page never scrolls sideways
 const table = (label, cols, rows, cls = '') => (rows.length ? `<div class="tbl" role="region" aria-label="${esc(label)}" tabindex="0"><table${cls ? ` class="${cls}"` : ''}>
   <thead><tr>${cols.map(([h, c]) => `<th scope="col"${c ? ` class="${c}"` : ''}>${h}</th>`).join('')}</tr></thead>
   <tbody>${rows.map((r) => `<tr>${r.map((v, i) => `<td${cols[i][1] ? ` class="${cols[i][1]}"` : ''}>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '');
-// a status as shape plus word: ringed red held, filled brass open, struck pine done, dashed ring running or not merged
 const MARK = { decide: 'open', running: 'no', review: 'done', done: 'done' };
 const mark = (cls, text) => `<span class="st"><i class="${cls}" aria-hidden="true"></i>${text}</span>`;
 const taskMark = (t) => mark(t.urgent ? 'held' : MARK[t.kind], esc(t.label));
@@ -222,7 +197,6 @@ const followCount = (b) => `${b.followUps.length} open${b.followUps.length ? (b.
 const VIEWS = {
   '/': (b) => {
     const n = b.decisions.length;
-    // a scoped claim, not "healthy": health issues are named when the data shows any
     const lead = (b.health.length ? `Worth a look: ${b.health.join('; ')}. ` : 'Everything else ran without you: ')
       + `${b.autonomy.closed} of ${plural(b.autonomy.of, 'task', 'tasks')} closed on their own, and ${b.onGitHub} of ${plural(b.finished, 'finished fix is', 'finished fixes are')} on GitHub.`
       + (b.running ? ` ${plural(b.running, 'task is', 'tasks are')} in progress right now.` : '');
@@ -451,7 +425,6 @@ const CSS = `
   @media (max-width:360px){.tabs a{padding:0 6px;font-size:13px}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
 
-// One page: the shared meeting bar, then that page's view. Returns null for a path that is not a page.
 export function renderPage(path, b, now = new Date()) {
   if (!Object.hasOwn(PAGES, path)) return null;
   const n = b.decisions.length;
@@ -471,7 +444,6 @@ export function renderPage(path, b, now = new Date()) {
     navigator.clipboard.writeText(b.dataset.c).then(()=>{b.textContent='Copied';say.textContent='Copied: '+b.dataset.c;},
       ()=>{b.textContent='Copy failed';say.textContent='Copy failed. Select the command text and copy it yourself.';})
     .finally(()=>setTimeout(()=>{b.textContent='Copy';},2000));});
-  // on a narrow bar, bring the current tab into view; scrollIntoView would scroll the page too, so move only the bar
   const bar=document.querySelector('.bar'),cur=bar.querySelector('[aria-current]');
   if(cur&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=Math.max(0,cur.offsetLeft-16);
   </script></body></html>`;
@@ -479,18 +451,15 @@ export function renderPage(path, b, now = new Date()) {
 
 export const render = (b, now) => renderPage('/', b, now);
 
-// The notebook lives on the company/notebook branch, checked out beside the main repository; fall back to this checkout's copy.
 function defaultNotebook() {
   const here = resolve(import.meta.dirname, '..');
   let repo = here;
-  try { repo = dirname(resolve(here, execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: here, encoding: 'utf8' }).trim())); } catch { /* not a git checkout */ }
+  try { repo = dirname(resolve(here, execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: here, encoding: 'utf8' }).trim())); } catch {}
   const live = join(repo, '.worktrees', 'company-notebook', 'company');
   return existsSync(live) ? live : join(here, 'company');
 }
 
-// The read-only server for a notebook directory: fonts from a fixed map, the pages in PAGES, 404 for anything else.
 export function createDashboard(dir) {
-  // self-hosted (SIL OFL, licences beside them) so the page renders the same offline; a fixed map, so no path reaches the disk
   const fonts = new Map(['public-sans', 'jetbrains-mono'].map((f) => [`/fonts/${f}.woff2`, readFileSync(join(import.meta.dirname, 'fonts', `${f}.woff2`))]));
   return createServer((req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;

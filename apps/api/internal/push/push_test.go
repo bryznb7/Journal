@@ -43,7 +43,6 @@ func decode(t *testing.T, s string) []byte {
 	return b
 }
 
-// AC-14
 func TestSenderPostsEmptyVAPIDRequest(t *testing.T) {
 	var got *http.Request
 	var body []byte

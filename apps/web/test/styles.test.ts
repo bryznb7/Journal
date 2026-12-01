@@ -20,7 +20,6 @@ test("text inputs keep their size, border and inherited font", () => {
   assert.match(css, /input\s*\{[^}]*border:\s*1px solid var\(--control-border\)/);
 });
 
-// Token blocks contain no nested braces, so the first "}" ends the block.
 function block(css: string, selector: string): string {
   const start = css.indexOf(`${selector} {`);
   assert.notEqual(start, -1, `${selector} block exists`);

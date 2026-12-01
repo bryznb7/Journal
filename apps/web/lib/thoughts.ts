@@ -25,7 +25,6 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
   let id = initialId;
   return async (value: string): Promise<void> => {
     const draft = parseThoughtDraft(value);
-    // Read lazily so saves without a draft key never touch localStorage.
     const store = draftKey ? storage ?? localStorage : null;
     const createdKey = `${draftKey}:created`;
     if (id === null && store) {
@@ -35,11 +34,9 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
         onCreated(id);
       }
     }
-    // The editor's Retry save clears the marker; any other save must not risk a duplicate.
     if (id === null && store?.getItem(createdKey) === "sending") throw new Error("Save failed.");
     const init = { headers: { "content-type": "application/json" }, body: JSON.stringify(draft) };
     if (id !== null) {
-      // PUTs are idempotent, so their errors stay as-is and remain auto-retryable.
       await request(`/api/thoughts/${id}`, { ...init, method: "PUT" });
       return;
     }
@@ -49,8 +46,6 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
     try {
       result = await request("/api/thoughts", { ...init, method: "POST" });
     } catch (error) {
-      // A 4xx or a busy 503 created nothing (the capped transaction rolled back), so the marker goes and autosave may retry the busy one;
-      // any other failure may have created the thought, so it is never retried automatically.
       const failure = error as { status?: unknown; code?: unknown } | null;
       const status = failure?.status;
       if ((typeof status === "number" && status >= 400 && status <= 499) || (status === 503 && failure?.code === "busy")) {
@@ -66,7 +61,6 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
   };
 }
 
-// Types are user-defined, so chip colours follow the order of the user's types: three colours, then muted.
 export function typeChipClass(types: { id: number }[], typeId: number | null): string {
   const index = typeId === null ? -1 : types.findIndex((type) => type.id === typeId);
   return index >= 0 && index % 4 < 3 ? `chip-${index % 4}` : "";

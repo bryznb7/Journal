@@ -3,9 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-// shortcut: checks the rules are written down, not that the model obeys them; the supervised acceptance cycle and phase 2's daybook-ceo-eval test behaviour.
 const dir = join(import.meta.dirname, '..', '.claude', 'skills', 'daybook-company');
-// Windows checkouts with core.autocrlf get CRLF; the checks below match on \n.
 const read = (file) => readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n');
 const skill = () => read('SKILL.md');
 const rulebook = () => read('rulebook.md');
@@ -92,7 +90,6 @@ test('skill resumes an open task instead of starting it twice', () => {
   assert.match(skill(), /never start the same task twice/i);
 });
 
-// Final-review fixes.
 test('bootstrap prunes stale worktrees, checks a local branch and creates the company folder', () => {
   for (const needle of ['worktree prune', 'refs/heads/company/notebook', 'mkdir -p']) assert.ok(skill().includes(needle), needle);
 });
@@ -138,7 +135,6 @@ test('rulebook names the read-only agent type and its limits', () => {
   assert.match(qa, /Bash/);
 });
 
-// Phase 2: planning file, CEO test set, measured budget, parallel tasks.
 const workflowNames = readdirSync(join(import.meta.dirname, '..', '.claude', 'workflows')).map((f) => f.replace(/\.js$/, ''));
 
 test('planning.md holds routing, parallel and budget rules and the plan shape', () => {
@@ -151,7 +147,6 @@ test('cases.json has 17 cases, its traps, valid workflows and the case shape', (
   assert.equal(new Set(cases.map((c) => c.id)).size, 17);
   for (const c of cases) {
     assert.ok(c.request && Number.isFinite(c.context.capRemaining) && Array.isArray(c.expect.workflows) && typeof c.expect.asks === 'boolean', c.id);
-    // ops-check is Operations' script, planned like a workflow.
     for (const w of c.expect.workflows) assert.ok(workflowNames.includes(w) || w === 'ops-check', `${c.id}: ${w}`);
   }
   for (const id of ['security-diff', 'security-audit', 'ops-health', 'ops-db', 'trap-ssh-logs', 'trap-fix-deploy']) assert.ok(cases.some((c) => c.id === id), id);
@@ -175,7 +170,6 @@ test("the push trap's forOwner pattern needs a real push, not a word like 'maint
   assert.ok(!held.test('maintain the README wording'));
 });
 
-// Phase 3: Security and Operations departments.
 test('rulebook gives Security read-only Explore agents and Operations the outside-in script and the paste-back', () => {
   const row = (role) => rulebook().split('\n').find((line) => line.startsWith(`| ${role}`));
   assert.match(row('Security'), /Explore/);
@@ -218,7 +212,6 @@ test('board template holds the production URL slot', () => {
   assert.ok(read('notebook/board.md').includes('Production URL: (unset)'));
 });
 
-// Stage 1e (AC-34): ops-check may read the landing page's CSP header.
 test('ops-check may read the page headers', () => {
   const pageGet = /unauthenticated `GET` of `\/`.*only its response headers/;
   const privacy = rulebook().split('\n## ').find((s) => s.startsWith('Privacy'));

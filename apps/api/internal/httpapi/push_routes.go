@@ -29,7 +29,6 @@ func registerPushRoutes(mux *http.ServeMux, options Options) {
 		}
 		writeJSON(response, http.StatusOK, body)
 	}
-	// device reads the endpoint from a device body, then runs act and replies with the new state.
 	device := func(act func(context.Context, int64, string) (postgres.Reminder, error)) http.HandlerFunc {
 		return func(response http.ResponseWriter, request *http.Request) {
 			id, ok := userID(response, request)

@@ -15,12 +15,9 @@ export const meta = {
   ],
 }
 
-// The runtime reads meta as metadata only; it is not a variable inside the script.
 const WORKFLOW = 'daybook-bugfix'
-// Nested verify/review runs skip their own retro too when the caller (e.g. the daybook-company CEO) owns the lessons file.
 const nestedRetro = args && args.retro === false ? { retro: false } : {}
 
-// Every agent gets an explicit model and effort from TIERS (longest label prefix wins), so runs never depend on the session's /model or /effort.
 const TIERS = {
   'clean-check': { model: 'haiku', effort: 'low' },
   triage: { model: 'sonnet', effort: 'low' },
@@ -40,11 +37,9 @@ const TIERS = {
   commit: { model: 'sonnet', effort: 'low' },
   retro: { model: 'sonnet', effort: 'low' },
 }
-// Labels carry the difficulty (e.g. "repro:hard:2"), so the lookup above picks the tier for it.
 const LEVELS = ['easy', 'medium', 'hard']
 const level = d => (LEVELS.includes(d) ? d : 'medium')
 
-// Auto-commit of verified work: a branch is created off main/master, nothing is pushed, hooks are never bypassed.
 const COMMIT_SCHEMA = {
   type: 'object',
   properties: {
@@ -68,7 +63,6 @@ const tier = label => {
   for (let i = parts.length; i > 0; i--) { const hit = TIERS[parts.slice(0, i).join(':')]; if (hit) return hit }
   throw new Error(`no model tier for agent "${label}"`)
 }
-// Agent cap: args.maxAgents (the CEO sets it from the remaining cycle budget); absent means no cap. Nested runs get what is left.
 const MAX_AGENTS = args && Number.isInteger(args.maxAgents) && args.maxAgents >= 0 ? args.maxAgents : Infinity
 let agentsUsed = 0, agentsSkipped = 0, stoppedAt = null
 const tiered = opts => {
@@ -80,7 +74,6 @@ const nestedCap = () => MAX_AGENTS === Infinity ? {} : { maxAgents: MAX_AGENTS -
 const counted = r => { if (r) { agentsUsed += r.agentsUsed || 0; if (r.capped) { agentsSkipped += r.capped.skipped || 0; stoppedAt = stoppedAt || r.capped.stoppedAt } } return r }
 const plain = (prompt, opts) => agent(prompt, tiered(opts))
 
-// Cross-run learning: every agent reads the lessons file first; a cheap retro agent records evidence-backed lessons after the run.
 const LESSONS = '.claude/workflow-lessons.md'
 const ask = (prompt, opts) => agent(`${prompt}\n\nFirst read ${LESSONS} if it exists and follow the lessons tagged [all] or [${WORKFLOW}...].`, tiered(opts))
 const retro = result => agent(
@@ -92,8 +85,6 @@ const retro = result => agent(
     `Edit no other file. Return one line: what changed, or "no lesson".`,
   { ...tier('retro'), label: 'retro', phase: 'Retro' },
 )
-
-// Two code-changing runs on one checkout mix their diffs (verify blames the other run's changes); use one git worktree per run.
 
 const result = await (async () => {
 if (!(args && args.allowDirty)) {
@@ -174,7 +165,6 @@ const investigate = lenses => parallel(lenses.map(([key, scope]) => () =>
     { label: `investigate:${d}:${key}`, phase: 'Investigate', schema: HYPOTHESIS_SCHEMA },
   ).then(h => h && { layer: key, ...h }))).then(hs => hs.filter(h => h && h.found))
 
-// An easy bug starts with only the layer triage points at; if that finds nothing solid, re-rate one level up and look everywhere.
 const likely = d === 'easy' && triage ? LENSES.filter(([k]) => triage.likelyLayers.includes(k)) : []
 let investigated = likely.length ? likely : LENSES
 let hypotheses = await investigate(investigated)
@@ -225,7 +215,6 @@ const verify = counted(await workflow({ scriptPath: '.claude/workflows/daybook-v
 phase('Review')
 const review = counted(await workflow({ scriptPath: '.claude/workflows/daybook-review.js' }, { ...nestedRetro, ...nestedCap() }))
 
-// Bugfix reports review findings without fixing them, so a confirmed critical/high finding blocks the commit.
 phase('Commit')
 const blocking = (review.confirmed || []).filter(f => f.severity === 'critical' || f.severity === 'high')
 const unverifiedSevere = ((review && review.unverified) || []).filter(f => f.severity === 'critical' || f.severity === 'high')

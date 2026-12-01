@@ -19,7 +19,6 @@ export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: 
   const dialog = useRef<HTMLDialogElement>(null);
   const invoker = useRef<HTMLElement | null>(null);
   const closeAction = useRef(onClose);
-  // The latest onClose, for the dialog's close event; set after render, never during it.
   useLayoutEffect(() => { closeAction.current = onClose; });
   const mounted = useIsClient();
   const [title, setTitle] = useState(item?.title ?? "");

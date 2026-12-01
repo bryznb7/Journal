@@ -2,8 +2,6 @@ package auth
 
 import "strings"
 
-// deviceLabel turns a User-Agent into a coarse "<browser> on <system>" label for the signed-in devices list.
-// Only the families below are named, so the stored label never carries versions or other detail from the header.
 func deviceLabel(userAgent string) string {
 	ua := strings.ToLower(userAgent)
 	if ua == "" {
@@ -24,7 +22,6 @@ func deviceLabel(userAgent string) string {
 	case strings.Contains(ua, "safari/") && strings.Contains(ua, "version/"):
 		browser = "Safari"
 	case strings.Contains(ua, "applewebkit/") && (strings.Contains(ua, "iphone") || strings.Contains(ua, "ipad")):
-		// A Home Screen app on iOS sends WebKit without the Safari token.
 		browser = "Safari"
 	}
 	system := ""
