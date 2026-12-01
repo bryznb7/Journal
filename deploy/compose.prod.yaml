@@ -5,7 +5,6 @@ services:
   db:
     restart: unless-stopped
     logging: *logging
-    # A failed guard stops the whole project loading, so migrate and api cannot start with the base file's local default either.
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
 

@@ -79,7 +79,6 @@ func keysAre(object map[string]json.RawMessage, keys ...string) bool {
 	return true
 }
 
-// PostgreSQL text cannot hold NUL, so it is refused here rather than failing the write with a 500.
 func validEndpoint(value string) bool {
 	return len(value) >= 1 && len(value) <= maxEndpoint && !strings.ContainsRune(value, 0)
 }

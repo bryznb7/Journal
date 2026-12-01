@@ -52,7 +52,6 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     if (status === "Saved securely" && createdId.current !== null) {
       const thoughtId = createdId.current;
       createdId.current = null;
-      // Typing before the route changes would leave a new-thought draft with no :created marker, which the next visit posts again.
       setLeaving(true);
       forgetThoughtCreate(draftKey);
       router.replace(`/thoughts/${thoughtId}`);

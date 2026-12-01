@@ -38,7 +38,6 @@ func writeJSON(response http.ResponseWriter, status int, body any) {
 	response.Header().Set("Cache-Control", "no-store")
 	response.WriteHeader(status)
 	encoder := json.NewEncoder(response)
-	// Responses are JSON with nosniff, so HTML escaping only grows each <, > and & to six bytes.
 	encoder.SetEscapeHTML(false)
 	_ = encoder.Encode(body)
 }

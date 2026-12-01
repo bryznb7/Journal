@@ -54,7 +54,6 @@ func Content(object map[string]json.RawMessage) (string, error) {
 		return "", ErrInvalidEntry
 	}
 	var content string
-	// PostgreSQL text cannot store NUL, so it would fail every autosave as a storage error.
 	if json.Unmarshal(raw, &content) != nil || strings.ContainsRune(content, 0) {
 		return "", ErrInvalidEntry
 	}

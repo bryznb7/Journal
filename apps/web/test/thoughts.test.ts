@@ -194,12 +194,11 @@ test("type chip colours cycle through three colours by type order, then fall bac
   assert.equal(typeChipClass(types, 99), "");
 });
 
-// The editor page needs the router and the shell context, so these check its source like the other page tests.
 const editorSource = () => readFileSync(new URL("../features/thoughts/thought-editor-page.tsx", import.meta.url), "utf8");
 
 test("after a new thought is created, the editor locks until it leaves, so no keystroke rewrites the new-thought draft", () => {
   const source = editorSource();
-  assert.match(source, /createdId\.current = null;\s+\/\/[^\n]*\s+setLeaving\(true\);\s+forgetThoughtCreate\(draftKey\);\s+router\.replace\(/);
+  assert.match(source, /createdId\.current = null;\s+setLeaving\(true\);\s+forgetThoughtCreate\(draftKey\);\s+router\.replace\(/);
   assert.match(source, /const ready = [^;]*&& !leaving;/);
 });
 

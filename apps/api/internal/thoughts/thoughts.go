@@ -106,7 +106,6 @@ func NumericID(value string) (int64, error) {
 	return int64(number), nil
 }
 
-// SearchQuery checks the GET /api/thoughts q value, which PostgreSQL would refuse if it held NUL.
 func SearchQuery(value string) (string, error) {
 	if strings.ContainsRune(value, 0) {
 		return "", ErrInvalidSearch

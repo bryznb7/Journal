@@ -44,7 +44,6 @@ type userIDKey struct{}
 
 type sessionKey struct{}
 
-// requestSession is the session Middleware found for a request.
 type requestSession struct {
 	account Account
 	digest  [32]byte
@@ -72,7 +71,6 @@ type Service struct {
 	mu         sync.Mutex
 	attempts   map[string]attempt
 	nextPrune  time.Time
-	// background tracks link mail sent after the response.
 	background sync.WaitGroup
 }
 
@@ -154,7 +152,6 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			return
 		}
 		if err != nil {
-			// Not 401: the web app signs the user out on 401, and a database outage has not ended the session.
 			s.logger.ErrorContext(r.Context(), "session lookup", "error", err)
 			writeAuthError(w, http.StatusServiceUnavailable, "session_unavailable", "We couldn't check your sign-in right now. Try again in a minute.")
 			return
@@ -164,13 +161,11 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// currentSession is the session Middleware stored for this request; handlers behind Middleware always have one.
 func currentSession(ctx context.Context) requestSession {
 	session, _ := ctx.Value(sessionKey{}).(requestSession)
 	return session
 }
 
-// cookieDigest is the SHA-256 digest of the request's session token, as the sessions table stores it.
 func cookieDigest(r *http.Request) ([32]byte, bool) {
 	cookie, err := r.Cookie(sessionCookie)
 	if err != nil {

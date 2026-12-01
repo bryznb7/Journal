@@ -92,7 +92,6 @@ func TestSendLinkSubjects(t *testing.T) {
 	}
 }
 
-// brokenDatabaseService is a Service whose every query fails, as in a database outage.
 func brokenDatabaseService(t *testing.T) *Service {
 	t.Helper()
 	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/daybook?sslmode=disable")
@@ -112,7 +111,6 @@ func newSessionCookie(t *testing.T) *http.Cookie {
 	return &http.Cookie{Name: sessionCookie, Value: raw}
 }
 
-// The web app signs the user out on 401, so a session lookup that fails answers 503 instead.
 func TestSessionLookupFailureIsNotUnauthenticated(t *testing.T) {
 	mux := http.NewServeMux()
 	brokenDatabaseService(t).Register(mux)

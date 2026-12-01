@@ -313,7 +313,6 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		s.tokenError(w, r, err)
 		return
 	}
-	// Verification never asks for a second factor, so it signs in only while the account has none.
 	s.startSession(w, r, id, email, name, hash, nil)
 }
 
@@ -343,8 +342,6 @@ func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusAccepted)
 }
 
-// mailLinkLater finds the account that find selects for email and mails it a purpose link after the response,
-// so an existing account is answered as fast as an unknown address. Failures are only logged.
 func (s *Service) mailLinkLater(r *http.Request, find, email, purpose, step string) {
 	ctx := context.WithoutCancel(r.Context())
 	s.background.Go(func() {
@@ -497,7 +494,6 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) signOut(w http.ResponseWriter, r *http.Request) {
 	if digest, ok := cookieDigest(r); ok {
-		// The cookie is kept when the row could not be deleted, so the user sees the failure and can retry.
 		if _, err := s.db.Exec(r.Context(), `DELETE FROM sessions WHERE token_hash = $1`, digest[:]); err != nil {
 			s.internalError(w, r, "sign out", err)
 			return

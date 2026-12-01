@@ -34,7 +34,7 @@ Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file onl
 The README "Production server" section is the VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation).
 The active PostgreSQL and Mailpit data have separate named volumes.
 `deploy/.env.example` lists every setting with its local default, including the three `VAPID_*` values for reminders (all empty to disable them); the README says how to fill them in for real email and for production.
-Its `POSTGRES_PASSWORD` is empty, so the base file's `daybook-local` default applies locally and the production overlay refuses to load until it is set.
+Its `POSTGRES_PASSWORD` is empty, so the base file's `daybook-local` default applies locally and the production overlay refuses to load until it is set: its guard sits on the `db` service, and a failed guard stops the whole project loading, so `migrate` and `api` cannot start with the local default either.
 Real secret values (a production `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `VAPID_PRIVATE_KEY` and `TURNSTILE_SECRET_KEY`) go only in the ignored `deploy/.env`, never in `deploy/.env.example` or Git.
 `SMTP_FROM_NAME` is the sender name inboxes show: one line of at most 64 characters, or the api refuses to start.
 Generate the keys once with the API image's `vapid-keys` command, which prints the two key lines; `VAPID_SUBJECT` is a `mailto:` or `https:` contact.

@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 const script = fileURLToPath(new URL('../scripts/backup-postgres.sh', import.meta.url));
 const fwd = (p) => p.replaceAll('\\', '/');
 
-// On Windows only Git Bash works (the bash.exe Node finds first is WSL's).
 const findBash = () => {
   if (process.platform === 'win32') {
     const gitRoot = path.resolve(fwd(spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim()), '../../..');
@@ -20,7 +19,6 @@ const findBash = () => {
 const bash = findBash();
 const skip = bash ? false : 'bash not found';
 
-// docker answers the psql coprocess (snapshot id, then the counts up to __end__) and pg_dump.
 const stubs = {
   docker: `case "$*" in
   *pg_dump*) echo dump-bytes ;;
@@ -46,7 +44,7 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0 } = {}) {
     for (const d of ['stubs', 'scripts', 'data/backups']) mkdirSync(path.join(dir, d), { recursive: true });
     copyFileSync(script, path.join(dir, 'scripts', 'backup-postgres.sh'));
     writeFileSync(path.join(dir, 'scripts', 'db-counts.sql'), 'SELECT 1;\n');
-    for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 }); // Linux runs a stub only when it is executable
+    for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
     const old = path.join(dir, 'data', 'backups', oldDump);
     writeFileSync(old, 'old');
     const aged = new Date(Date.now() - 30 * 86400000);
