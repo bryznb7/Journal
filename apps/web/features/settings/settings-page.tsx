@@ -109,7 +109,7 @@ export function SettingsPage() {
       <h2 id="appearance-heading">Appearance</h2>
       <p>Choose the look that feels easiest to write in.</p>
       <fieldset className="settings-control-group" disabled={!settingsReady || settingsLocked || restoring}>
-        <legend>Appearance</legend>
+        <legend className="visually-hidden">Appearance</legend>
         <div className="settings-options">{modes.map(({ value, label }) => <label className="settings-option" key={value}><input type="radio" name="appearance-mode" value={value} checked={settingsReady && settings.appearanceMode === value} onChange={() => change({ appearanceMode: value })} /><span>{label}</span></label>)}</div>
       </fieldset>
     </section>
