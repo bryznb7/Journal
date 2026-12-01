@@ -101,6 +101,9 @@ Light and dark tones are defined together.
 Users can choose light, dark, or system appearance.
 The API and backups retain the historical `accentColor` setting for compatibility, but the browser ignores the legacy `accentColor` field: it offers no accent customization and never uses that value for styling.
 The landing page is the Moleskine landing (a cover CTA card and a layout D preview), the auth pages use a raised card with one primary submit, and the legal pages use hairlines.
+From 1000px wide the landing hero puts its text and the notebook preview side by side; below that they stack, and at 480px and under the Home preview drops its "Words per day" and "Goals in progress" cards (`.landing-home-extra`).
+Memories label each day by its distance from today (`yearsAgoLabel` in `lib/memories.ts`: "Yesterday", days, weeks or months inside the first year, then whole years), because the day heading beside it already gives the full date.
+Each card on the thoughts list has a quiet Delete (`.thought-delete`: muted text, red only on hover), because a red button on every card turned the list into a wall of warnings.
 
 ## Installable app and service worker
 
