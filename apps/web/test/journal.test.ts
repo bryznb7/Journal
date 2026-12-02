@@ -238,7 +238,7 @@ test("the journal page keeps its day navigation, calendar and margin contracts",
   assert.match(css, /scroll-padding-bottom/);
   assert.match(css, /\.foot \{[^}]*position: sticky;[^}]*bottom: 0;/);
   assert.match(css, /bottom: calc\(61px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(css, /min-height: 224px;\s*background-image: repeating-linear-gradient\(to bottom, transparent 0 31px, var\(--hairline\) 31px 32px\);\s*line-height: 32px;/);
+  assert.match(css, /min-height: 224px;\s*background-image: repeating-linear-gradient\(to bottom, transparent 0 29px, var\(--hairline\) 29px 30px\);\s*line-height: 30px;/);
 });
 
 test("restore previews in the dialog, keeps the confirm and offers Undo with the replaced text", () => {

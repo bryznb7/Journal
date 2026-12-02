@@ -378,14 +378,14 @@ test("journal day lists that day's thoughts", async ({ page }) => {
   await page.goto(`/journal/${today}`);
   await openThisDay(page);
   await expect(page.getByRole("heading", { level: 3, name: "Thoughts", exact: true })).toBeVisible();
-  await expect(page.locator(`a[href="/thoughts/${id}"]`)).toBeVisible();
+  await expect(page.locator(`a[href="/thoughts/${id}"]`).filter({ visible: true })).toHaveCount(1);
 
   const loaded = page.waitForResponse(isDayThoughts);
   await page.goto(`/journal/${yesterday}`);
   await loaded;
   await openThisDay(page);
   await expect(page.getByRole("heading", { level: 3, name: "Thoughts", exact: true })).toBeVisible();
-  await expect(page.getByText("No thoughts noted on this day.")).toBeVisible();
+  await expect(page.getByText("No thoughts noted on this day.").filter({ visible: true })).toHaveCount(1);
 
   await page.route(/\/api\/thoughts\?from=/, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "internal", message: "Synthetic failure." } }) }));
   await page.goto(`/journal/${today}`);
@@ -520,7 +520,8 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   releaseRefresh();
   await refreshed;
   await expect(page.getByRole("button", { name: "Undo for Synthetic wish search marker" })).toBeFocused();
-  await expect(page.getByRole("status").filter({ hasText: "Moved to Done" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Moved to Done" })).toHaveCount(1);
+  await expect(page.getByText("Moved to Done", { exact: true })).toBeVisible();
   const editDialog = page.getByRole("dialog", { name: "Edit wishlist item" });
   await openRow(page, "Synthetic wish search marker");
   await active.getByRole("button", { name: /^Edit / }).click();

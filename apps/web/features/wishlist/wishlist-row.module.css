@@ -245,7 +245,7 @@
   margin: 0;
   color: var(--ink-2);
   font-family: var(--reading);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 26px;
   white-space: pre-wrap;
   text-wrap: pretty;

@@ -26,13 +26,13 @@
 .leafFoot { min-height: 56px; display: flex; align-items: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .screenFigure { min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
-.screen { display: grid; grid-template-columns: 224px minmax(0, 1fr); grid-template-areas: "sidebar main"; overflow: hidden; background: var(--ground); border: 1px solid var(--rule); border-radius: 16px; box-shadow: 0 2px 4px var(--shadow-near), 0 40px 80px -48px var(--shadow-far); }
+.screen { display: grid; grid-template-columns: 224px minmax(0, 1fr); grid-template-areas: "sidebar main"; overflow: hidden; background: var(--ground); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: 0 2px 4px var(--shadow-near), 0 40px 80px -48px var(--shadow-far); }
 .sidebar { grid-area: sidebar; padding: 20px 14px 14px; display: flex; flex-direction: column; gap: 14px; background: var(--ground-2); border-right: 1px solid var(--hairline); }
 .screenBrand { min-height: 40px; padding: 0 8px; display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .search { min-height: 42px; padding: 0 8px 0 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); background: var(--leaf); border: 1px solid var(--rule); border-radius: 10px; }
 .search svg { width: 16px; height: 16px; }
 .searchLabel { flex: 1; }
-.kbd { padding: 0 6px; background: var(--ground); border: 1px solid var(--rule); border-radius: 6px; font-size: 13px; font-weight: 600; line-height: 20px; }
+.kbd { padding: 0 6px; background: var(--ground); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; font-weight: 600; line-height: 20px; }
 .navList, .navGroup { display: flex; flex-direction: column; gap: 2px; }
 .navGroup { padding-top: 12px; border-top: 1px solid var(--hairline); }
 .account { margin-top: auto; }
@@ -65,7 +65,7 @@
 .pileLine { overflow: hidden; font-family: var(--reading); text-overflow: ellipsis; white-space: nowrap; }
 
 .week { margin: 0 -6px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.weekDay { padding: 6px 0 4px; display: flex; flex-direction: column; align-items: center; border: 1px solid transparent; border-radius: 4px 4px 8px 8px; }
+.weekDay { padding: 6px 0 4px; display: flex; flex-direction: column; align-items: center; border: 1px solid transparent; border-radius: var(--radius-leaf); }
 .weekToday { padding-top: 4px; background: var(--ground); border-color: var(--hairline); border-top: 3px solid var(--red); }
 .weekName { color: var(--muted); font-size: 13px; line-height: 18px; }
 .weekNumber { font-size: 20px; font-weight: 800; line-height: 26px; }
@@ -122,7 +122,7 @@
 }
 
 @container (max-width: 639px) {
-  .screen { grid-template-areas: "bar" "main" "tabs"; border-radius: 14px; }
+  .screen { grid-template-areas: "bar" "main" "tabs"; border-radius: var(--radius); }
   .screenMain { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
   .sLeaf { padding-inline: 16px; }
   .sNumeral { font-size: 84px; }

@@ -207,7 +207,7 @@ a.today:hover .dayNum {
   position: relative;
   padding-left: 18px;
   color: var(--ink-2);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -330,6 +330,6 @@ a.today:hover .dayNum {
   .dayNum {
     width: 34px;
     height: 34px;
-    font-size: 14px;
+    font-size: 13px;
   }
 }

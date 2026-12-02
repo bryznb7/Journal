@@ -451,7 +451,7 @@
   max-width: 36em;
   margin: 0;
   color: var(--ink-2);
-  font: 400 17px/26px var(--ui);
+  font: 400 17px/24px var(--ui);
   text-wrap: pretty;
 }
 
@@ -791,8 +791,8 @@
   }
 
   .entryText {
-    font-size: 19px;
-    line-height: 31px;
+    font-size: 18px;
+    line-height: 30px;
   }
 
   .leafFoot {

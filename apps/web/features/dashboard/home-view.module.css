@@ -186,7 +186,7 @@
   align-items: center;
   color: var(--ink);
   border: 1px solid transparent;
-  border-radius: 4px 4px 8px 8px;
+  border-radius: var(--radius-leaf);
   text-decoration: none;
 }
 
@@ -233,7 +233,7 @@
   margin-top: 11px;
   display: block;
   background: var(--faint);
-  border-radius: 1px;
+  border-radius: 2px;
 }
 
 .today {

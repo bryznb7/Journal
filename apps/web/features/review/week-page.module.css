@@ -31,7 +31,7 @@
 .cellWritten {
   background: var(--leaf);
   border: 1px solid var(--hairline);
-  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -24px var(--shadow-far);
+  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far);
 }
 
 .cellWritten:hover {
@@ -52,7 +52,7 @@
 .cellToday:hover {
   background: var(--leaf);
   border: 1px solid var(--hairline);
-  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -24px var(--shadow-far);
+  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far);
 }
 
 .cellToday::before {
@@ -393,7 +393,7 @@
 
   .cellToday .wide {
     display: inline;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .phoneWrite {

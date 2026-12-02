@@ -363,7 +363,7 @@
   background: var(--leaf);
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -18px var(--shadow-far);
+  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far);
 }
 
 .popNote {
@@ -402,7 +402,7 @@
   padding: 1px 6px;
   color: var(--ink);
   background: var(--ground);
-  border-radius: 5px;
+  border-radius: 4px;
   font-family: var(--ui);
   font-size: 13px;
   font-weight: 600;
@@ -676,8 +676,8 @@
 
   .writing {
     min-height: 224px;
-    background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--hairline) 31px 32px);
-    line-height: 32px;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--hairline) 29px 30px);
+    line-height: 30px;
   }
 
   .home .writing {

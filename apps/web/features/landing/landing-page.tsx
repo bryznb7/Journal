@@ -83,7 +83,6 @@ export function LandingPage({ env = process.env }: { env?: { [name: string]: str
 
       <section className={`${styles.section} ${styles.privacy}`} aria-labelledby="landing-privacy">
         <div className={styles.privacyText}>
-          <p className={styles.kicker}>Private</p>
           <h2 id="landing-privacy" className={styles.h2}>Run by an individual, not a company.</h2>
           <p className={styles.body}>Free to use. For ages 13 and up. Here is what happens to what you write.</p>
           <Link className="button-link secondary" href="/privacy">Read the Privacy Policy{icons.right}</Link>

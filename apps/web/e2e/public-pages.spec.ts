@@ -80,7 +80,7 @@ test("expired verification link offers a new one", async ({ page }) => {
   await page.getByLabel("Password").fill("synthetic-password-1");
   await page.getByRole("button", { name: "Verify and sign in" }).click();
   await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
-  await page.getByLabel("Email").fill("synthetic@example.test");
+  await page.getByLabel("Email", { exact: true }).fill("synthetic@example.test");
   await page.getByRole("button", { name: "Send a new link" }).click();
   await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
   const botCheckToken = process.env.DAYBOOK_E2E_TURNSTILE === "1" ? "XXXX.DUMMY.TOKEN.XXXX" : "";

@@ -15,7 +15,7 @@ export function ReviewNav({ period, year, currentYear }: { period: "week" | "yea
           <Link className={`button-link secondary ${styles.step}`} href={`/year/${year - 1}`}>{icons.left}Previous year</Link>
           {year < currentYear
             ? <Link className={`button-link secondary ${styles.step}`} href={`/year/${year + 1}`}>Next year{icons.right}</Link>
-            : <button type="button" className={`secondary ${styles.step} ${styles.notYet}`} aria-disabled="true">Next year<span className="visually-hidden">, not yet</span>{icons.right}</button>}
+            : <button type="button" className={`secondary ${styles.step} ${styles.notYet}`} aria-disabled="true" aria-label="Next year, not yet">Next year{icons.right}</button>}
         </nav>
       )}
     </div>

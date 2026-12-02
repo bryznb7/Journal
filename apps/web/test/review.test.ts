@@ -178,7 +178,7 @@ test("review navigation: Week and Year switch, Previous year always, Next year o
   assert.match(now, /aria-current="page" href="\/year\/2026">Year/);
   assert.match(now, /href="\/year\/2025">.*Previous year<\/a>/);
   assert.ok(!now.includes('href="/year/2027"'));
-  assert.match(now, /<button[^>]*aria-disabled="true">Next year<span class="visually-hidden">, not yet<\/span>/);
+  assert.match(now, /<button[^>]*aria-disabled="true" aria-label="Next year, not yet">Next year</);
   const past = nav(2024);
   assert.match(past, /href="\/year\/2025">Next year/);
   assert.match(past, /aria-current="true" href="\/year\/2026">Year/);

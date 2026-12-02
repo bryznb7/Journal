@@ -40,7 +40,7 @@ section.leaf {
   color: var(--ink-2);
   background: var(--leaf);
   border: 1px solid var(--rule);
-  border-radius: 22px;
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
   line-height: 18px;
@@ -129,7 +129,7 @@ section.leaf {
   background: var(--leaf);
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
-  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -18px var(--shadow-far);
+  box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far);
 }
 
 .menu[hidden] {
@@ -285,7 +285,7 @@ section.leaf {
   align-items: center;
   color: var(--ink-2);
   background: var(--ground);
-  border-radius: 22px;
+  border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--hairline);
   font-size: 13px;
   font-weight: 600;
@@ -298,7 +298,7 @@ section.leaf {
   display: inline-flex;
   align-items: center;
   color: var(--ink-2);
-  border-radius: 22px 0 0 22px;
+  border-radius: 999px 0 0 999px;
   text-decoration: none;
 }
 
@@ -361,7 +361,7 @@ section.leaf {
   color: var(--ink);
   background: transparent;
   border: 1px dashed var(--control);
-  border-radius: 22px;
+  border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -477,8 +477,8 @@ section.leaf {
 
   .title {
     margin-top: 10px;
-    font-size: 26px;
-    line-height: 32px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   .foot {

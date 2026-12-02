@@ -114,7 +114,7 @@ const PAGE_COPY = [
   "Look back", "Your week and your year, in plain sentences.", "See which days you wrote and how much, as totals. No streaks to keep.",
   "Saved as you type", "Today’s page, with its question.", "Two thoughts and a wish.", "What you wrote on this date in an earlier year.",
   "Shorter pages", "Longer pages", "Each dot is a day, and each month counts the days you wrote.",
-  "Private", "Run by an individual, not a company.", "Free to use. For ages 13 and up. Here is what happens to what you write.", "Read the Privacy Policy",
+  "Run by an individual, not a company.", "Free to use. For ages 13 and up. Here is what happens to what you write.", "Read the Privacy Policy",
   "Appearance", "Two-factor sign-in", "Authenticator app and recovery codes", "On", "Backup and restore", "Everything you’ve written, in one file",
   "Export backup", "Export as Markdown", "Plain text to read, cannot be restored", "Export",
   "Settings, where you export a backup and turn on two-factor sign-in.",
