@@ -12,7 +12,7 @@ import type { MemoryItem } from "../../lib/types";
 import styles from "./memories-view.module.css";
 
 export type DayState = { status: "loading" | "error" | "ready"; items: MemoryItem[]; error: string };
-export type TimelineState = { items: MemoryItem[]; loaded: boolean; loading: boolean; error: string; cursor: string | null };
+type TimelineState ={ items: MemoryItem[]; loaded: boolean; loading: boolean; error: string; cursor: string | null };
 
 export type MemoriesModel = { today: string; date: string; year: string | null; day: DayState; timeline: TimelineState };
 

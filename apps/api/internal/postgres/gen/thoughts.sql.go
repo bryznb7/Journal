@@ -136,29 +136,6 @@ func (q *Queries) GetThought(ctx context.Context, arg GetThoughtParams) (GetThou
 	return i, err
 }
 
-const getThoughtType = `-- name: GetThoughtType :one
-SELECT id, name
-FROM thought_types
-WHERE user_id = $1 AND id = $2
-`
-
-type GetThoughtTypeParams struct {
-	UserID int64 `json:"user_id"`
-	ID     int64 `json:"id"`
-}
-
-type GetThoughtTypeRow struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-}
-
-func (q *Queries) GetThoughtType(ctx context.Context, arg GetThoughtTypeParams) (GetThoughtTypeRow, error) {
-	row := q.db.QueryRow(ctx, getThoughtType, arg.UserID, arg.ID)
-	var i GetThoughtTypeRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
-}
-
 const listThoughtTypes = `-- name: ListThoughtTypes :many
 SELECT id, name
 FROM thought_types

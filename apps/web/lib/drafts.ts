@@ -1,7 +1,7 @@
 import { dayMonth } from "./dates";
 import { isThoughtId } from "./thoughts";
 
-export type KeyStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
+type KeyStorage =Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 type ValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export function userDraftKeys(storage: KeyStorage, userId: string): string[] {

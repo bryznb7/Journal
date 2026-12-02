@@ -39,12 +39,12 @@ export function createThoughtFilterNavigation(
   };
 }
 
-export function useThoughtFilters(): ThoughtFilters {
+function useThoughtFilters(): ThoughtFilters {
   const searchParams = useSearchParams();
   return { q: searchParams.get("q") ?? "", typeId: searchParams.get("typeId") ?? "", tag: searchParams.get("tag") ?? "" };
 }
 
-export function ThoughtDeleteToast() {
+function ThoughtDeleteToast() {
   const router = useRouter();
   const state = useSyncExternalStore(thoughtDeletes.subscribe, thoughtDeletes.snapshot, thoughtDeletes.snapshot);
   if (state.pending === null || !state.undoable) return null;
@@ -56,7 +56,7 @@ export function ThoughtDeleteToast() {
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-export type ThoughtScreenEditor = (props: { types: ThoughtType[]; typesVersion: number; filters: ThoughtFilters; onSaved(thought: Thought): void }) => ReactNode;
+type ThoughtScreenEditor =(props: { types: ThoughtType[]; typesVersion: number; filters: ThoughtFilters; onSaved(thought: Thought): void }) => ReactNode;
 
 export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: number | null; capture: boolean; editor?: ThoughtScreenEditor }) {
   const { api, today } = useDaybook();

@@ -1,6 +1,6 @@
 import type { Reminder } from "./types";
 
-export type ReminderMode = "not-configured" | "ios-install" | "unsupported" | "denied" | "ready";
+type ReminderMode ="not-configured" | "ios-install" | "unsupported" | "denied" | "ready";
 
 export function reminderMode(input: { configured: boolean; hasPush: boolean; isIos: boolean; standalone: boolean; permission: NotificationPermission }): ReminderMode {
   if (!input.configured) return "not-configured";
@@ -25,11 +25,6 @@ export function reminderCardState({ reminder, localSubscribed, deviceZone }: { r
     zoneNote: on && timeZone !== deviceZone ? `Reminders are sent in ${timeZone}, not ${deviceZone}.` : null,
     summary: on ? `Reminders are on for ${devices} device(s) at ${time} in ${timeZone}.` : null
   };
-}
-
-export function saveAction(startTicked: boolean, ticked: boolean): "save" | "turn-off" | "none" {
-  if (ticked) return "save";
-  return startTicked ? "turn-off" : "none";
 }
 
 export function base64UrlBytes(value: string) {

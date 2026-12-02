@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changeNote, dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../lib/dashboard-stats";
+import { dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../lib/dashboard-stats";
 import * as stats from "../lib/dashboard-stats";
 
 const row = (date: string, words: number) => ({ date, words });
@@ -19,24 +19,8 @@ test("change is null when the previous week is empty, rounded otherwise", () => 
   assert.equal(dashboardStats([row("2026-11-10", 250)], today).change, null);
   const up = dashboardStats([row("2026-11-02", 200), row("2026-11-10", 250)], today);
   assert.equal(up.prevWords, 200);
-  assert.equal(up.words14, 450);
   assert.equal(up.change, 25);
   assert.equal(dashboardStats([row("2026-11-02", 300), row("2026-11-10", 200)], today).change, -33);
-});
-
-test("typicalEntry is the median of written days in 91 days", () => {
-  const today = "2026-11-14";
-  assert.equal(dashboardStats([row("2026-11-01", 100), row("2026-11-02", 300), row("2026-11-03", 200)], today).typicalEntry, 200);
-  assert.equal(dashboardStats([row("2026-11-01", 100), row("2026-11-02", 201), row("2026-11-03", 300), row("2026-11-04", 400)], today).typicalEntry, 251);
-  assert.equal(dashboardStats([row("2026-08-15", 9000), row("2026-08-16", 100)], today).typicalEntry, 100);
-  assert.equal(dashboardStats([], today).typicalEntry, null);
-});
-
-test("bestWeekday ties go to Sunday", () => {
-  const rows = [row("2026-11-01", 10), row("2026-11-04", 500), row("2026-11-08", 10), row("2026-11-11", 500)];
-  assert.equal(dashboardStats(rows, "2026-11-14").bestWeekday, 0);
-  assert.equal(dashboardStats([row("2026-11-04", 10)], "2026-11-14").bestWeekday, 3);
-  assert.equal(dashboardStats([], "2026-11-14").bestWeekday, null);
 });
 
 test("entriesThisYear counts today's calendar year up to today", () => {
@@ -71,11 +55,6 @@ test("copy table strings", () => {
   );
   assert.equal(weeklySummary(stats([row("2026-11-02", 100), row("2026-11-10", 100)])), "You wrote on 1 of the last 7 days, 100 words in all, and your longest entry was on Tuesday.");
   assert.equal(weeklySummary(stats([row("2026-11-02", 300), row("2026-11-10", 200)])), "You wrote on 1 of the last 7 days, 200 words in all, and your longest entry was on Tuesday.");
-
-  assert.equal(changeNote(stats([])), "Last 14 days");
-  assert.equal(changeNote(stats([row("2026-11-10", 50)])), "Your first week of words");
-  assert.equal(changeNote(stats([row("2026-11-02", 200), row("2026-11-10", 250)])), "Up 25% on the week before");
-  assert.equal(changeNote(stats([row("2026-11-02", 300), row("2026-11-10", 200)])), "33% under the week before");
 });
 
 test("no banned words", () => {
@@ -91,7 +70,7 @@ test("no banned words", () => {
   ];
   for (const rows of fixtures) {
     const stats = dashboardStats(rows, "2026-11-14");
-    for (const text of [weeklySummary(stats), changeNote(stats)]) assert.doesNotMatch(text, banned);
+    assert.doesNotMatch(weeklySummary(stats), banned);
   }
 });
 

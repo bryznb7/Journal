@@ -5,7 +5,7 @@ export type Inline =
   | { type: "link"; href: string; children: Inline[] }
   | { type: "br" };
 
-export type ListItem = { task: null | "open" | "done"; children: Inline[] };
+type ListItem ={ task: null | "open" | "done"; children: Inline[] };
 
 export type Block =
   | { type: "p"; children: Inline[] }

@@ -223,7 +223,7 @@ export function Pane({ id, title, text, headingRef, children }: { id: string; ti
   </section>;
 }
 
-export function PaneHead({ id, title, text, headingRef }: { id: string; title: string; text: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
+function PaneHead({ id, title, text, headingRef }: { id: string; title: string; text: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
   return <div className={styles.paneHead}>
     <h2 id={id} ref={headingRef} tabIndex={-1} className={styles.paneTitle}>{title}</h2>
     <p className={styles.paneText}>{text}</p>

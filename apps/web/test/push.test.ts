@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test, { mock } from "node:test";
-import { base64UrlBytes, forgetThisDevice, reminderBody, reminderCardState, reminderMode, saveAction, saveReminder, sameKey, turnOffReminder } from "../lib/push";
+import { base64UrlBytes, forgetThisDevice, reminderBody, reminderCardState, reminderMode, saveReminder, sameKey, turnOffReminder } from "../lib/push";
 import type { Reminder } from "../lib/types";
 
 test("reminderMode picks the first blocking state", () => {
@@ -74,13 +74,6 @@ test("reminderCardState notes, tick, zone and summary", () => {
   assert.equal(state(off, false, "Asia/Taipei").zoneNote, null);
 
   assert.equal(state(r({ devices: 2 })).summary, "Reminders are on for 2 device(s) at 20:00 in Europe/London.");
-});
-
-test("saveAction", () => {
-  assert.equal(saveAction(false, true), "save");
-  assert.equal(saveAction(true, true), "save");
-  assert.equal(saveAction(true, false), "turn-off");
-  assert.equal(saveAction(false, false), "none");
 });
 
 const KEY = "-_-_ao-02f4jSG2St9wBJktwlbrfBClOc5i94gcsUXabwOUKL1R5nsPoDTJXfKHG6xA1Wn-kye4TOF2Cp8zxFjs";

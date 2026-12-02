@@ -45,7 +45,7 @@ export function monthSentence(written: number, monthName: string, current: boole
   return current ? `Nothing written in ${monthName} yet` : `Nothing written in ${monthName}`;
 }
 
-export type DayShortcut = "previous" | "next" | "today";
+type DayShortcut ="previous" | "next" | "today";
 
 export function dayShortcut(event: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; key: string; code: string }): DayShortcut | null {
   if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;

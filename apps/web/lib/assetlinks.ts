@@ -1,4 +1,4 @@
-export type AssetStatement = {
+type AssetStatement = {
   relation: string[];
   target: { namespace: "android_app"; package_name: string; sha256_cert_fingerprints: string[] };
 };
