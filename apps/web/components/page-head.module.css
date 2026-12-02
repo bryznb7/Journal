@@ -1,0 +1,45 @@
+.head .title {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 28px/34px var(--ui);
+  letter-spacing: -.02em;
+}
+
+.sectionMark {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.head[data-section="journal"] .sectionMark {
+  background: var(--red);
+}
+
+.head[data-section="thoughts"] .sectionMark {
+  background: var(--blue);
+}
+
+.head[data-section="memories"] .sectionMark {
+  background: var(--amber);
+}
+
+.head[data-section="wishlist"] .sectionMark {
+  background: var(--green);
+}
+
+.head .sub {
+  color: var(--muted);
+  font-size: 15px;
+  text-wrap: pretty;
+}
+
+@media (max-width: 767px) {
+  .head .title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+}

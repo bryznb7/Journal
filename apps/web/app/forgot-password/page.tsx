@@ -6,5 +6,5 @@ export const metadata = { title: "Reset password – Dearo" };
 
 export default async function ForgotPasswordPage() {
   await connection();
-  return <AuthPage title="Find your way back."><ForgotPasswordForm siteKey={process.env.TURNSTILE_SITE_KEY?.trim() || undefined} /></AuthPage>;
+  return <AuthPage><ForgotPasswordForm siteKey={process.env.TURNSTILE_SITE_KEY?.trim() || undefined} /></AuthPage>;
 }

@@ -53,14 +53,14 @@ test("reminderCardState notes, tick, zone and summary", () => {
   const state = (reminder: Reminder, localSubscribed = false, deviceZone = "Europe/London") => reminderCardState({ reminder, localSubscribed, deviceZone });
 
   const stopped = state(r({ devices: 0, thisDevice: false }), true);
-  assert.equal(stopped.note, "Reminders stopped on every device. Tick the box and save on each device you want reminded.");
+  assert.equal(stopped.note, "Reminders stopped on every device. Turn them on here, and on each device you want reminded.");
   assert.equal(stopped.on, false);
   assert.equal(stopped.ticked, false);
   assert.equal(stopped.summary, null);
 
-  assert.equal(state(r({ devices: 2, thisDevice: false }), true).note, "This device stopped receiving reminders. Tick the box and save to turn them back on.");
-  assert.equal(state(r({ devices: 2, thisDevice: false })).note, "Reminders are on for 2 other device(s). Tick the box and save to add this device.");
-  assert.equal(state(r({ devices: 3 })).note, "Unticking and saving turns reminders off on all 3 devices.");
+  assert.equal(state(r({ devices: 2, thisDevice: false }), true).note, "This device stopped receiving reminders. Turn them on to start them again here.");
+  assert.equal(state(r({ devices: 2, thisDevice: false })).note, "Reminders are on for 2 other device(s). Turn them on to add this device.");
+  assert.equal(state(r({ devices: 3 })).note, "Turning them off stops reminders on all 3 devices.");
   assert.equal(state(r({})).note, null);
   assert.equal(state(off).note, null);
 
@@ -69,7 +69,7 @@ test("reminderCardState notes, tick, zone and summary", () => {
   assert.equal(local.ticked, false);
   assert.equal(state(r({})).ticked, true);
 
-  assert.equal(state(r({}), false, "Asia/Taipei").zoneNote, "Save to switch to Asia/Taipei.");
+  assert.equal(state(r({}), false, "Asia/Taipei").zoneNote, "Reminders are sent in Europe/London, not Asia/Taipei.");
   assert.equal(state(r({})).zoneNote, null);
   assert.equal(state(off, false, "Asia/Taipei").zoneNote, null);
 

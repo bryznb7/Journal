@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { EditorMode } from "../components/editor-mode";
 import { Markdown } from "../components/markdown";
 import { markdownToPlain, parseInline, parseMarkdown, safeHref } from "../lib/markdown";
 
@@ -96,6 +97,17 @@ test("the journal and thought editors offer Write and Read, and previews use the
     assert.match(src, /<Markdown /, path);
   }
   assert.match(read("features/thoughts/thought-list-page.tsx"), /markdownToPlain\(thought\.content\)/);
-  assert.match(read("features/memories/memories-page.tsx"), /markdownToPlain\(item\.excerpt\)/);
+  assert.match(read("features/memories/memories-view.tsx"), /markdownToPlain\(item\.excerpt\)/);
   assert.match(read("features/dashboard/home-view.tsx"), /markdownToPlain\(first\.excerpt\)/);
+});
+
+test("the journal draws its own formatting popover and the thought editor keeps the built-in note", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const mode = (formatting?: boolean) => renderToStaticMarkup(createElement(EditorMode, { view: "write", onChange: () => {}, formatting }));
+  assert.match(mode(), /<summary>Formatting<\/summary>/);
+  assert.ok(!mode(false).includes("Formatting"));
+  assert.match(mode(false), /aria-label="Editor view"/);
+  assert.match(read("features/journal/day-editor.tsx"), /<EditorMode [^>]*formatting=\{false\}/);
+  assert.ok(!read("features/thoughts/thought-editor-page.tsx").includes("formatting={false}"));
+  assert.ok(!/\.modes details/.test(read("features/journal/day-editor.module.css")));
 });

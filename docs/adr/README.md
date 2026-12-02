@@ -75,3 +75,5 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0058](0058-root-cli-tests.md) | Workflows | Root script tests run the real CLI asynchronously against in-process fake servers |
 | [0059](0059-database-errors-keep-sessions.md) | Accounts | A database error never ends a session in the browser |
 | [0060](0060-home-overlay-tailscale-socket-directory.md) | Operations | The home overlay mounts tailscaled's runtime directory read-only, not its socket file |
+| [0061](0061-feature-css-modules.md) | Web | Feature styles live in CSS modules beside their components; globals.css keeps tokens and shared primitives |
+| [0062](0062-thought-delete-undo-and-flush.md) | Web | A thought delete waits behind Undo and is flushed when the page is left |

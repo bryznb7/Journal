@@ -1,27 +1,28 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { logo } from "../../components/icons";
+import { leafMark } from "../../components/icons";
+import styles from "./public-shell.module.css";
 import { ThemeToggle } from "./theme-toggle";
 
 export function PublicShell({ children, accountLinks = true }: { children: ReactNode; accountLinks?: boolean }) {
   return <>
-    <header className="public-nav">
-      <div className="public-wrap">
-        <Link className="brand" href="/"><span aria-hidden="true">{logo}</span><span className="brand-name">Dearo</span></Link>
-        {accountLinks && <nav aria-label="Account" className="public-nav-links">
-          <Link className="public-text-link" href="/sign-in">Sign in</Link>
-          <Link className="button-link primary" href="/sign-up">Create account</Link>
+    <header className={styles.bar}>
+      <div className={`${styles.wrap} ${styles.barInner}`}>
+        <Link className={styles.brand} href="/"><span aria-hidden="true">{leafMark}</span><span>Dearo</span></Link>
+        {accountLinks && <nav aria-label="Account" className={styles.nav}>
+          <Link className={`plain ${styles.signIn}`} href="/sign-in">Sign in</Link>
+          <Link className={`button-link secondary ${styles.create}`} href="/sign-up">Create account</Link>
         </nav>}
       </div>
     </header>
-    <main className="public-wrap">{children}</main>
-    <footer className="public-footer">
-      <div className="public-wrap public-footer-inner">
-        <div className="brand"><span aria-hidden="true">{logo}</span><span className="brand-name">Dearo</span></div>
-        <p>A private daily journal.</p>
-        <nav aria-label="Legal" className="public-footer-links"><a href="/help">Help</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
+    <main className={`${styles.wrap} ${styles.main}`}>{children}</main>
+    <footer className={styles.footer}>
+      <div className={`${styles.wrap} ${styles.footerInner}`}>
+        <div className={styles.footerBrand}><span aria-hidden="true">{leafMark}</span><span>Dearo</span></div>
+        <p className={styles.note}>A private daily journal.</p>
+        <nav aria-label="Legal" className={styles.links}><a className={styles.link} href="/help">Help</a><a className={styles.link} href="/privacy">Privacy</a><a className={styles.link} href="/terms">Terms</a></nav>
         <ThemeToggle />
-        <p>© {new Date().getFullYear()} Dearo</p>
+        <p className={styles.copy}>© {new Date().getFullYear()} Dearo</p>
       </div>
     </footer>
   </>;

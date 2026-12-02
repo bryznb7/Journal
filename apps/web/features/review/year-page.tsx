@@ -5,12 +5,22 @@ import { useEffect, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
-import { LifeWeeks, YearHeatmap } from "../../components/charts";
-import { lifeWeeks } from "../../lib/dates";
+import { icons } from "../../components/icons";
+import { dayRange, localDateString, longDay, monthName, monthYear, shortDay } from "../../lib/dates";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
+import { lastTwelveMonths, type CalendarMonth } from "../../lib/review-calendar";
 import type { Dashboard, WishlistItem, YearReview } from "../../lib/types";
+import { Proof, ReviewError, ReviewLoading, ReviewNav } from "./review-nav";
+import shared from "./review.module.css";
+import styles from "./year-page.module.css";
 
-const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+export type YearModel = { year: number; today: string; review: YearReview; goals: WishlistItem[]; recent: Dashboard | null };
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
+const initials = [["M", ""], ["T", ""], ["W", ""], ["T", ""], ["F", ""], ["S", "sat"], ["S", "sun"]] as const;
+
+const dayOfYear = (date: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${date.slice(0, 4)}-01-01T00:00:00Z`)) / 86_400_000) + 1;
 
 export function YearPage({ year }: { year: number }) {
   const { api, today } = useDaybook();
@@ -39,45 +49,115 @@ export function YearPage({ year }: { year: number }) {
     return () => controller.abort();
   }, [api, year, attempt]);
 
+  const currentYear = Number(today.slice(0, 4));
+  const sub = year === currentYear ? dayRange(`${year}-01-01`, today, today) : year < currentYear ? dayRange(`${year}-01-01`, `${year}-12-31`, today) : "Your year of pages at a glance.";
   const head = (
-    <PageHead section="journal" title={`${year} in review`} sub="Your year of pages at a glance.">
-      <div className="page-actions">
-        <Link className="ghost" href={`/year/${year - 1}`}>Previous year</Link>
-        {year < new Date().getFullYear() && <Link className="ghost" href={`/year/${year + 1}`}>Next year</Link>}
-      </div>
+    <PageHead section="journal" title={`${year} in review`} sub={sub}>
+      <ReviewNav period="year" year={year} currentYear={currentYear} />
     </PageHead>
   );
-  if (error) return <>{head}<div className="dashboard-error" role="alert"><p>Unable to load this year.</p><button type="button" onClick={() => setAttempt((value) => value + 1)}>Retry</button></div></>;
-  if (!data) return <>{head}<p role="status" className="dashboard-loading">Loading {year}…</p></>;
+  if (error) return <>{head}<ReviewError message="Unable to load this year." retry={() => setAttempt((value) => value + 1)} /></>;
+  if (!data) return <>{head}<ReviewLoading>Loading {year}…</ReviewLoading></>;
+  return <>{head}<YearView m={{ year, today, review: data.review, goals: data.goals, recent }} /></>;
+}
 
-  const { review } = data;
+export function YearView({ m }: { m: YearModel }) {
+  const { review, year } = m;
+  const currentYear = Number(m.today.slice(0, 4));
+  const done = goalsCompletedIn(m.goals, year);
+  const finished = m.goals.filter((item) => item.completedAt && new Date(item.completedAt).getFullYear() === year);
+  const average = review.daysWritten ? Math.round(review.totalWords / review.daysWritten) : 0;
+  const streak = review.longestStreak;
+
   return (
-    <>
-      {head}
-      {review.daysWritten === 0 ? <p className="note">No entries in {year}.</p> : (
-        <section className="sheet review-sheet year-story" aria-label={`${year} summary`}>
-          <p>You wrote on <strong>{review.daysWritten.toLocaleString()} {review.daysWritten === 1 ? "day" : "days"}</strong> in {year}, <strong>{review.totalWords.toLocaleString()} {review.totalWords === 1 ? "word" : "words"}</strong> in all.</p>
-          {review.longestEntry && <p>Your longest entry ran to <strong>{review.longestEntry.words.toLocaleString()} words</strong>, on <Link href={`/journal/${review.longestEntry.date}`}>{dayLabel(review.longestEntry.date)}</Link>.</p>}
-          {review.busiestWeekday && <p>You wrote most on <strong>{weekdayName(review.busiestWeekday.weekday)}s</strong>: {review.busiestWeekday.days} of them.</p>}
-          {review.longestStreak && <p>Your longest run was <strong>{review.longestStreak.count} days in a row</strong>, {dayLabel(review.longestStreak.startsOn)} to {dayLabel(review.longestStreak.endsOn)}.</p>}
-          <p>{(() => { const done = goalsCompletedIn(data.goals, year); return done ? <>You completed <strong>{done} {done === 1 ? "goal" : "goals"}</strong>.</> : "No goals completed yet."; })()}</p>
-        </section>
-      )}
-      {recent && (() => { const lived = recent.birthDate ? lifeWeeks(recent.birthDate, today) : null; return (
-        <section className="sheet review-sheet year-pages" aria-labelledby="year-pages">
-          <h2 id="year-pages">Your last twelve months</h2>
-          <YearHeatmap activity={recent.activity} today={today} />
-          <section className="life-part" aria-labelledby="year-life">
-            <h3 id="year-life">Life in weeks</h3>
-            {lived !== null ? (
-              <>
-                <p className="note">{`${lived.toLocaleString()} of 5,200 weeks. Each square is one week; the bright one is this week, still being written.`}</p>
-                <LifeWeeks weeks={lived} />
-              </>
-            ) : <p className="note">Add your birth date in <Link href="/settings">Settings</Link> to see your life in weeks.</p>}
+    <div className={shared.page}>
+      <section className={`leaf ${shared.leaf}`} aria-label={`${year} summary`}>
+        {review.daysWritten === 0 ? <p className={styles.none}>No entries in {year}.</p> : (
+          <>
+            <h2 className="visually-hidden">Totals</h2>
+            <ul className={styles.totals}>
+              <li><p className={styles.total}>{plural(review.daysWritten, "day", "days")} written</p><p className={styles.totalNote}>{year === currentYear ? `of ${dayOfYear(m.today)} so far` : `in ${year}`}</p></li>
+              <li><p className={styles.total}>{plural(review.totalWords, "word", "words")}</p><p className={styles.totalNote}>about {average.toLocaleString()} on a day you wrote</p></li>
+              {review.busiestWeekday && <li><p className={styles.total}>Most on {weekdayName(review.busiestWeekday.weekday)}s</p><p className={styles.totalNote}>{review.busiestWeekday.days} of them</p></li>}
+              <li><p className={styles.total}>{done ? `${plural(done, "goal", "goals")} finished` : year < currentYear ? "No goals finished" : "No goals finished yet"}</p><p className={styles.totalNote}>in {year}</p></li>
+            </ul>
+          </>
+        )}
+
+        {m.recent && <Months months={lastTwelveMonths(m.recent.activity, m.today)} today={m.today} />}
+
+        {(review.longestEntry || streak) && (
+          <section className={shared.section} aria-labelledby="year-lines">
+            <div className={shared.sectionHead}><h2 id="year-lines" className={shared.sectionTitle}>The year in a few lines</h2></div>
+            <ul className={styles.sentences}>
+              {review.longestEntry && <li>Your longest page ran to {plural(review.longestEntry.words, "word", "words")}, on <Proof href={`/journal/${review.longestEntry.date}`}>{longDay(review.longestEntry.date, m.today)}</Proof>.</li>}
+              {streak && <li>Your longest stretch: {streak.count > 1 ? `${streak.count} days in a row` : "1 day"}, <Proof href={`/journal/${streak.startsOn}`}>{streak.startsOn === streak.endsOn ? shortDay(streak.startsOn, m.today) : dayRange(streak.startsOn, streak.endsOn, m.today)}</Proof>.</li>}
+            </ul>
           </section>
-        </section>
-      ); })()}
-    </>
+        )}
+
+        {finished.length > 0 && (
+          <section className={shared.section} data-section="wishlist" aria-labelledby="year-goals">
+            <div className={shared.sectionHead}>
+              <h2 id="year-goals" className={cx(shared.sectionTitle, shared.markWishlist)}>Goals finished</h2>
+              <Link className={`plain ${shared.action}`} href="/wishlist">Open wishlist{icons.right}</Link>
+            </div>
+            <ul className={styles.finished}>
+              {finished.map((item) => (
+                <li key={item.id}>
+                  <span className={styles.check} aria-hidden="true">{icons.check}</span>
+                  <span className={styles.finishedBody}>
+                    <span className={styles.finishedTitle}>{item.title}</span>
+                    <span className={styles.finishedMeta}>Finished {shortDay(localDateString(new Date(item.completedAt ?? "")), m.today)}{item.category ? ` · ${item.category}` : ""}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Months({ months, today }: { months: CalendarMonth[]; today: string }) {
+  const thisYear = today.slice(0, 4);
+  return (
+    <section className={shared.section} data-section="journal" aria-labelledby="year-pages">
+      <div className={styles.monthsHead}>
+        <h2 id="year-pages" className={cx(shared.sectionTitle, shared.markJournal)}>Your last twelve months</h2>
+        <p className={styles.legend}>
+          <span className={styles.legendItem}><span className={cx(styles.swatch, styles.tint1)} aria-hidden="true" />Shorter pages</span>
+          <span className={styles.legendItem}><span className={cx(styles.swatch, styles.tint2)} aria-hidden="true" />Longer pages</span>
+        </p>
+      </div>
+      <ol className={styles.months}>
+        {months.map((month) => {
+          const name = month.month.startsWith(thisYear) ? monthName(month.month) : monthYear(month.month);
+          return (
+            <li key={month.month} className={styles.month}>
+              <h3 className={styles.monthHead}>
+                <Link className={styles.monthLink} href={`/journal/${month.month}-01`}>
+                  <span className={styles.monthName}>{name}</span>
+                  <span className={styles.monthCount}>{month.written ? plural(month.written, "day", "days") : "No pages"}</span>
+                </Link>
+              </h3>
+              <span className={styles.initials} aria-hidden="true">
+                {initials.map(([letter, kind], index) => <span key={index} className={cx(kind === "sat" && styles.sat, kind === "sun" && styles.sun)}>{letter}</span>)}
+              </span>
+              <span className={styles.grid}>
+                {Array.from({ length: month.lead }, (_, index) => <span key={`lead-${index}`} aria-hidden="true" />)}
+                {month.days.map((day) => {
+                  const className = cx(styles.day, day.tint === 1 && styles.tint1, day.tint === 2 && styles.tint2, day.today && styles.today);
+                  return day.words > 0
+                    ? <Link key={day.date} className={className} href={`/journal/${day.date}`} aria-label={`${longDay(day.date, today)}, ${plural(day.words, "word", "words")}${day.today ? ", today" : ""}`}><span className={styles.dayNum}>{day.day}</span></Link>
+                    : <span key={day.date} className={className} aria-hidden="true"><span className={styles.dayNum}>{day.day}</span></span>;
+                })}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

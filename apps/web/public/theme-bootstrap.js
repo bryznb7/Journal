@@ -8,7 +8,7 @@
         const meta = document.createElement("meta");
         meta.id = "daybook-theme-color";
         meta.name = "theme-color";
-        meta.content = mode === "dark" ? "#12181d" : "#e9eef2";
+        meta.content = mode === "dark" ? "#121417" : "#f3f4f6";
         meta.setAttribute("property", "daybook-theme-color");
         document.head.prepend(meta);
       }

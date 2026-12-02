@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useDaybook } from "../../components/app-shell";
 import { browserTimeZone } from "../../lib/api";
 import { isIosDevice, isStandaloneApp } from "../../lib/install";
-import { localSubscription, reminderCardState, reminderMode, saveAction, saveReminder, turnOffReminder } from "../../lib/push";
+import { localSubscription, reminderCardState, reminderMode, saveReminder, turnOffReminder } from "../../lib/push";
 import type { Reminder } from "../../lib/types";
+import { Row, SaveNote, frameStyles, useSettingsSummary, type SaveState } from "./settings-frame";
+import { parseTime } from "./settings-model";
+import styles from "./reminder-card.module.css";
 
 const never = () => () => {};
 const isIos = () => isIosDevice(navigator.userAgent, navigator.maxTouchPoints);
@@ -23,16 +26,21 @@ type Loaded = { reminder: Reminder; sub: PushSubscription | null };
 
 export function ReminderCard({ restoring }: { restoring: boolean }) {
   const { api, setStatus } = useDaybook();
+  const { reportReminder } = useSettingsSummary();
   const ios = useSyncExternalStore(never, isIos, () => false);
   const standalone = useSyncExternalStore(never, isStandaloneApp, () => false);
   const loadVersion = useRef(0);
+  const saveRun = useRef(0);
   const [env, setEnv] = useState<ReturnType<typeof readEnv> | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [startTicked, setStartTicked] = useState(false);
   const [ticked, setTicked] = useState(false);
   const [time, setTime] = useState("20:00");
+  const [timeError, setTimeError] = useState("");
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState<SaveState>(null);
+  const [testNote, setTestNote] = useState("");
 
   const apply = useCallback((reminder: Reminder, sub: PushSubscription | null, deviceZone: string) => {
     const start = reminderCardState({ reminder, localSubscribed: sub !== null, deviceZone }).ticked;
@@ -40,7 +48,9 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     setStartTicked(start);
     setTicked(start);
     setTime(reminder.time ?? "20:00");
-  }, []);
+    setTimeError("");
+    reportReminder(reminder);
+  }, [reportReminder]);
 
   const load = useCallback(async (quiet = false) => {
     const revision = ++loadVersion.current;
@@ -61,10 +71,10 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   }, [api, apply]);
 
   useEffect(() => {
+    const versions = loadVersion;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { loadVersion.current++; };
+    return () => { versions.current++; };
   }, [load]);
 
   const turnOff = async (subscription: PushSubscription | null) => {
@@ -75,19 +85,54 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     } finally { setPending(false); }
   };
 
-  const submit = async () => {
+  const save = async (nextTime: string) => {
     if (!data || !env) return;
-    const action = saveAction(startTicked, ticked);
-    if (action === "none") return;
+    const mine = ++saveRun.current;
     setPending(true);
+    setSaved("saving");
+    let ok = false;
     try {
-      if (action === "turn-off") await turnOff(data.sub);
-      else {
-        const saved = await saveReminder({ notification: Notification, serviceWorker: navigator.serviceWorker, api, setStatus }, { time, timeZone: env.deviceZone, publicKey: data.reminder.publicKey ?? "" });
-        setEnv(readEnv());
-        if (saved) apply(saved, await localSubscription(navigator.serviceWorker), env.deviceZone);
-      }
-    } finally { setPending(false); }
+      const result = await saveReminder({ notification: Notification, serviceWorker: navigator.serviceWorker, api, setStatus }, { time: nextTime, timeZone: env.deviceZone, publicKey: data.reminder.publicKey ?? "" });
+      setEnv(readEnv());
+      if (result) { apply(result, await localSubscription(navigator.serviceWorker), env.deviceZone); ok = true; }
+      else setTicked(startTicked);
+    } finally {
+      setPending(false);
+      if (mine === saveRun.current) setSaved(ok ? "saved" : null);
+    }
+  };
+
+  const toggle = (checked: boolean) => {
+    setTestNote("");
+    if (checked) {
+      const parsed = parseTime(time);
+      if (!parsed) { setTimeError("Enter a time like 21:30."); return; }
+      setTicked(true);
+      void save(parsed);
+    } else {
+      setTicked(false);
+      setSaved(null);
+      if (startTicked && data) void turnOff(data.sub);
+    }
+  };
+
+  const commitTime = () => {
+    const parsed = parseTime(time);
+    if (!parsed) { setTimeError("Enter a time like 21:30, from 00:00 to 23:59."); return; }
+    setTimeError("");
+    setTime(parsed);
+    if (startTicked && parsed !== data?.reminder.time) void save(parsed);
+  };
+
+  const sendTest = async () => {
+    setTestNote("");
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      await registration.showNotification("Dearo", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" });
+      setTestNote("Test sent. It should appear in a moment.");
+    } catch {
+      setTestNote("This browser could not show the test.");
+    }
   };
 
   const mode = data && env ? reminderMode({ configured: data.reminder.publicKey !== null, hasPush: env.hasPush, isIos: ios, standalone, permission: env.permission }) : null;
@@ -104,28 +149,49 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     unsupported: "This browser can't show reminders.",
     denied: "Notifications are blocked for Dearo. Allow them in this browser's site settings, then reload this page."
   };
+  const busy = pending || restoring;
+  const permissionText = env?.permission === "granted" ? "Allowed in this browser" : "Not asked yet. Dearo asks when you turn reminders on.";
 
-  return <section className="settings-card" aria-labelledby="reminder-heading">
-    <h2 id="reminder-heading" ref={heading} tabIndex={-1}>Daily reminder</h2>
-    <p>One nudge a day to write, sent only when today&apos;s entry is still empty. Your browser&apos;s push service can tell which days a reminder was sent.</p>
-    {failed && <div role="alert"><p>Could not load the reminder.</p><button type="button" onClick={() => { setData(null); setFailed(false); void load(); }}>Retry reminder</button></div>}
-    {!data && !failed && <p role="status">Loading reminder…</p>}
-    {mode && mode !== "ready" && <>
+  return <section className={`leaf ${frameStyles.pane}`} aria-labelledby="reminder-heading">
+    <div className={frameStyles.paneHead}>
+      <h2 id="reminder-heading" ref={heading} tabIndex={-1} className={frameStyles.paneTitle}>Daily reminder</h2>
+      <p className={frameStyles.paneText}>One nudge a day, sent only when today&apos;s page is still empty.</p>
+    </div>
+    {failed && <div role="alert" className={styles.notice}><p>Could not load the reminder.</p><button className="secondary" type="button" onClick={() => { setData(null); setFailed(false); void load(); }}>Retry reminder</button></div>}
+    {!data && !failed && <p className={frameStyles.saveNote} role="status">Loading reminder…</p>}
+    {mode && mode !== "ready" && <div className={styles.notice}>
       {mode === "ios-install"
-        ? <p className="install-hint">Add Dearo to your Home Screen (iOS 16.4 or later), open it from there and sign in, then turn reminders on.</p>
+        ? <p>Add Dearo to your Home Screen (iOS 16.4 or later), open it from there and sign in, then turn reminders on.</p>
         : <p>{blocked[mode]}</p>}
       {state?.summary && <>
         <p>{state.summary}</p>
-        <button type="button" disabled={pending || restoring} onClick={() => { void turnOff(null); }}>Turn off reminders</button>
+        <div className={frameStyles.actions}><button className="secondary" type="button" disabled={busy} onClick={() => { void turnOff(null); }}>Turn off reminders</button></div>
       </>}
+    </div>}
+    {mode === "ready" && state && env && <>
+      <Row label="Remind me to write" htmlFor="reminder-on" help="Turn it off any time; nothing you wrote is touched.">
+        <span className={styles.switch}>
+          <input id="reminder-on" type="checkbox" role="switch" className={styles.switchInput} checked={ticked} disabled={busy} aria-describedby="reminder-saved" onChange={(event) => toggle(event.currentTarget.checked)} />
+          <span className={styles.switchTrack} aria-hidden="true" />
+          <span className={styles.switchState} aria-hidden="true">{ticked ? "On" : "Off"}</span>
+        </span>
+      </Row>
+      <Row label="Reminder time" htmlFor="reminder-time" help={<>24-hour time, sent at this time in {env.deviceZone}. It never includes what you wrote.</>}>
+        <div className={styles.timeField}>
+          <input id="reminder-time" className={styles.time} inputMode="numeric" autoComplete="off" maxLength={5} value={time} aria-invalid={timeError ? true : undefined} aria-describedby={timeError ? "reminder-time-error" : undefined} disabled={busy} onChange={(event) => { setTime(event.currentTarget.value); setTimeError(""); }} onBlur={commitTime} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitTime(); } }} />
+          {timeError && <p id="reminder-time-error" className="field-error" role="alert">{timeError}</p>}
+        </div>
+      </Row>
+      {state.zoneNote && <Row label="Time zone" help={state.zoneNote}>
+        <button className="secondary" type="button" disabled={busy || !ticked} onClick={() => { const parsed = parseTime(time); if (parsed) void save(parsed); }}>Switch to {env.deviceZone}</button>
+      </Row>}
+      <Row label="Notifications on this device" help="Your browser's push service can tell which days a reminder was sent.">
+        <p className={styles.permission}>{permissionText}</p>
+        {startTicked && env.permission === "granted" && <button className="secondary" type="button" disabled={busy} onClick={() => { void sendTest(); }}>Send a test</button>}
+      </Row>
+      {testNote && <p className={frameStyles.saveNote} role="status">{testNote}</p>}
+      {state.note && <p className={styles.note}>{state.note}</p>}
+      <SaveNote id="reminder-saved" state={saved} />
     </>}
-    {mode === "ready" && state && env && <form className="type-form" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <label><input type="checkbox" checked={ticked} onChange={(event) => setTicked(event.currentTarget.checked)} disabled={pending || restoring} /> Remind me to write</label>
-      <label>Reminder time <input type="time" value={time} onChange={(event) => setTime(event.currentTarget.value)} required disabled={pending || restoring} /></label>
-      <button className="primary" type="submit" disabled={saveAction(startTicked, ticked) === "none" || pending || restoring}>Save reminder</button>
-      <p>Sent at this time in {env.deviceZone}. Never includes what you wrote.</p>
-      {state.note && <p>{state.note}</p>}
-      {state.zoneNote && <p>{state.zoneNote}</p>}
-    </form>}
   </section>;
 }

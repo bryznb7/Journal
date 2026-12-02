@@ -21,11 +21,12 @@ It pings the database through `Options.DBPing` (`pool.Ping` in `main.go`) with a
 The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with a version list and per-day delete (`/api/journal/versions/{date}`) and month/status/streak views, thoughts and thought types, wishlist, dashboard, global search, memories, backup export, and restore.
 All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID.
 `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route.
-`GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `q` or `typeId`; `/journal/{date}` uses it for its "Thoughts from this day" card.
+`GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `q` or `typeId`; `/journal/{date}` uses it for the thoughts under "This day" in its margin, and `/week` for the week's thoughts.
 `GET /api/memories/on-this-day?date=&timeZone=` returns `{items}`: at most the 20 newest earlier-year entries and thoughts on the same month and day as `date` (a Feb 28 request in a non-leap year also matches Feb 29), a thought's day being its `createdAt` in `timeZone`; `timeZone` must be `UTC` or contain `/`.
-The home page "On this day" card uses it.
+Home's memory part and the Memories page (for the chosen `?date=`, its "Earlier years" rail and reading leaf) use it.
 `GET /api/review/year/{year}` returns aggregates only (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint.
-`GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first.
+`GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first; Home, `/week` and the year page's last twelve months read it.
+The week review also reads `GET /api/journal/{date}` for up to eight days (the week's written days and the year-ago day) for first lines and an excerpt, and leaves out any that fails.
 
 ## Reminders
 

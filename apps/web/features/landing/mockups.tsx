@@ -1,145 +1,328 @@
-import type { ReactNode } from "react";
-import { YearHeatmap } from "../../components/charts";
-import { icons } from "../../components/icons";
-import { StatusPill } from "../../components/status-pill";
-import { addDays } from "../../lib/activity";
-import type { Dashboard } from "../../lib/types";
+import type { CSSProperties, ReactNode } from "react";
+import { icons, leafMark } from "../../components/icons";
+import { calendarMonthDays } from "../../lib/dates";
+import { HeroDate } from "./local-date";
+import styles from "./mockups.module.css";
 
-export const SAMPLE_TODAY = "2026-11-03";
-const SAMPLE_LEVEL_WORDS = [0, 60, 180, 320, 640];
-export const SAMPLE_ACTIVITY: Dashboard["activity"] = Array.from({ length: 367 }, (_, i) => {
-  const r = (Math.imul(i + 1, 2654435761) >>> 0) / 2 ** 32;
-  const level = Math.floor(Math.min(Math.max((r - 0.28) / 0.72, 0), 0.999) * 4);
-  return { date: addDays(SAMPLE_TODAY, i - 366), words: r < 0.28 && i < 355 ? 0 : SAMPLE_LEVEL_WORDS[1 + level] };
-});
+export const SAMPLE_TODAY = "2026-12-02";
 
-const SAMPLE_PROMPT = "What is one small thing you want to remember about today?";
-const SAMPLE_BODY = "The market was quiet this morning. I walked home the long way and noticed the plane trees had finally turned. Writing it down now so I remember how calm it felt.";
-
-const SAMPLE_SPREAD = {
-  weekday: "Tuesday", date: "November 3", another: "Another question", words: "31 words", saved: "Saved", open: "Open full page",
-  greeting: "Good evening, Sam", summary: "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
-  streak: "12 days in a row. Write today to make it 13.",
-  days: [["Wed", "28", true], ["Thu", "29", true], ["Fri", "30", false], ["Sat", "31", true], ["Sun", "1", true], ["Mon", "2", true], ["Tue", "3", false]] as const,
-  memoryTitle: "On this day", memory: "Started the new notebook today. Three pages in, and I already like the habit.", memoryWhen: "One year ago",
-  goalsTitle: "Goals", thoughtsTitle: "Latest thoughts"
+const SAMPLE_HERO = {
+  question: "What would make tomorrow gentler?",
+  lines: [
+    "Leaving my phone in the kitchen tonight, for a start.",
+    "Packing lunch before bed so the morning has one less decision in it.",
+    "And saying no to the Thursday call, kindly, because I keep agreeing to things I do not have room for.",
+    "Tomorrow I want to walk to work the long way, past the bakery, and notice one small good thing before nine."
+  ]
 };
 
-const SAMPLE_MEMORIES = [
-  { when: "One year ago", day: "Monday, November 3", text: "Started the new notebook today. Three pages in, and I already like the habit." },
-  { when: "2 years ago", day: "Sunday, November 3", text: "Long walk, bad coffee, good conversation. Nothing happened, and that was nice." }
+const SAMPLE_HOME = {
+  name: "Alex", day: 2, weekday: "Wednesday", monthWeek: "December 2026 · Week 49", dayOfYear: "Day 336 of 365",
+  question: "What surprised you today?",
+  lines: [
+    "The bus driver waited while I ran for it, then waved me on as if it were nothing.",
+    "Mei sent a photo of the lemon tree with its first fruit at last.",
+    "Soup from whatever was left in the fridge, and it was better than it had any right to be."
+  ]
+};
+
+const SAMPLE_WEEK = [
+  { iso: "2026-11-26", short: "Thu", day: 26, words: 36, weekend: "" },
+  { iso: "2026-11-27", short: "Fri", day: 27, words: 32, weekend: "" },
+  { iso: "2026-11-28", short: "Sat", day: 28, words: 62, weekend: "sat" },
+  { iso: "2026-11-29", short: "Sun", day: 29, words: 44, weekend: "sun" },
+  { iso: "2026-11-30", short: "Mon", day: 30, words: 64, weekend: "" },
+  { iso: "2026-12-01", short: "Tue", day: 1, words: 0, weekend: "" },
+  { iso: SAMPLE_TODAY, short: "Wed", day: 2, words: wordCount(SAMPLE_HOME.lines), weekend: "" }
 ];
+
+const SAMPLE_EARLIER = [
+  { day: 30, weekday: "Monday", words: 64, line: "Walked home the long way through the park.", weekend: "" },
+  { day: 29, weekday: "Sunday", words: 44, line: "Slow morning, pancakes and the crossword.", weekend: "sun" },
+  { day: 28, weekday: "Saturday", words: 62, line: "Sourdough attempt number four.", weekend: "sat" }
+];
+
+const SAMPLE_YEAR_AGO = { date: "2 Dec 2025", text: "First snow of the year. Walked to the bakery and back just to see the street go quiet." };
+
+const SAMPLE_MEMORY = { year: 2024, when: "Monday · Two years ago", text: "Started the advent calendar Mei made. Day two was a tiny drawing of the cat." };
 
 const SAMPLE_THOUGHTS = [
-  { chip: "chip-0", type: "Idea", title: "A weekly walk with no phone", excerpt: "Start small: one hour on Sunday, same route, and see what I notice.", date: "2 Nov" },
-  { chip: "chip-1", type: "Question", title: "Ask about the evening class", excerpt: "Is there a beginner group? Check the days before the term starts.", date: "2 Nov" },
-  { chip: "chip-2", type: "To read", title: "Book to read next", excerpt: "The one my sister mentioned, about keeping a commonplace book.", date: "2 Nov" }
+  { title: "Small good things", type: "Gratitude", mark: "markAmber", tags: [] as string[] },
+  { title: "Weekend project", type: "Idea", mark: "markBlue", tags: ["home"] }
 ];
 
-const SAMPLE_WISHES = [
-  { title: "Visit the coast in spring", pct: 100, status: { label: "Completed", tone: "ok" } },
-  { title: "Finish the pottery course", pct: 40, status: { label: "Behind", tone: "warn" } },
-  { title: "Run a 10k", pct: 70, status: { label: "On track", tone: "ok" } }
+const SAMPLE_WISH = { title: "Run 5 km without stopping", progress: 80 };
+
+const SAMPLE_WRITE_QUESTION = "What moment would you like to remember?";
+
+const SAMPLE_LONG_PAGE = 44;
+
+const SAMPLE_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((name, index) => {
+  const days = calendarMonthDays(`2026-${String(index + 1).padStart(2, "0")}`);
+  const cells = days.map(({ date, day }) => ({ date, words: sampleWords(date, index * 31 + day), future: date > SAMPLE_TODAY }));
+  return { name, lead: (days[0].weekday + 6) % 7, cells, written: cells.filter((cell) => cell.words > 0).length };
+});
+
+const SAMPLE_NAV = [
+  { key: "home", label: "Home", current: true },
+  { key: "journal", label: "Journal", current: false },
+  { key: "thoughts", label: "Thoughts", current: false },
+  { key: "memories", label: "Memories", current: false },
+  { key: "wishlist", label: "Wishlist", current: false }
 ] as const;
 
-const SAMPLE_YEAR = {
-  title: "Your year", link: "Year in review", pages: "212 pages so far this year. Every one is a page you can reread.",
-  story: "You wrote most on Sundays, and your longest run was 12 days in a row."
-};
+function wordCount(lines: string[]) {
+  return lines.join(" ").split(/\s+/).length;
+}
 
-const Frame = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <div className={`landing-mock ${className}`} aria-hidden="true">
-    <div className="landing-mock-bar"><i /><i /><i /></div>
-    <div className="landing-mock-body">{children}</div>
-  </div>
-);
+function sampleWords(date: string, index: number) {
+  const fixed = SAMPLE_WEEK.find((day) => day.iso === date);
+  if (fixed) return fixed.words;
+  if (date > SAMPLE_TODAY) return 0;
+  const r = (Math.imul(index + 7, 2654435761) >>> 0) / 2 ** 32;
+  return r >= 0.75 ? 66 : r >= 0.4 ? 28 : 0;
+}
 
-export function JournalMockup() {
-  const s = SAMPLE_SPREAD;
+function cx(...names: (string | false | undefined)[]) {
+  return names.filter(Boolean).join(" ");
+}
+
+function weekendClass(weekend: string) {
+  return weekend === "sat" ? styles.sat : weekend === "sun" ? styles.sun : undefined;
+}
+
+function weekSummary() {
+  const written = SAMPLE_WEEK.filter((day) => day.words > 0);
+  return `You wrote on ${written.length} of the last 7 days, ${written.reduce((sum, day) => sum + day.words, 0)} words in all.`;
+}
+
+const Example = () => <span className={styles.example}>Example</span>;
+
+function WeekStrip() {
   return (
-    <Frame className="landing-spread">
-      <div className="spread">
-        <div className="spread-page spread-today" data-section="journal">
-          <div className="spread-head"><p className="spread-title">{s.weekday}</p><span className="spread-date">{s.date}</span></div>
-          <div className="day-editor landing-day">
-            <div className="prompt-card"><p className="prompt-text">{SAMPLE_PROMPT}</p><span className="landing-quiet">{s.another}</span></div>
-            <p className="landing-ruled">{SAMPLE_BODY}</p>
-            <div className="paper-foot"><span>{s.words}</span><span className="saved">{icons.check}{s.saved}</span><span className="landing-quiet">{s.open}</span></div>
-          </div>
+    <span className={styles.week}>
+      {SAMPLE_WEEK.map((day) => (
+        <span key={day.iso} className={cx(styles.weekDay, day.iso === SAMPLE_TODAY && styles.weekToday)}>
+          <span className={styles.weekName}>{day.short}</span>
+          <span className={cx(styles.weekNumber, weekendClass(day.weekend))}>{day.day}</span>
+          <span className={styles.weekWords}>{day.words > 0 ? day.words : "–"}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function Crop({ title, caption, className, children }: { title: string; caption: string; className?: string; children: ReactNode }) {
+  return (
+    <figure className={styles.cropFigure}>
+      <div className={cx(styles.crop, className)} aria-hidden="true">
+        <span className={styles.cropHead}>
+          <span className={styles.cropTitle}>{title}</span>
+          <Example />
+        </span>
+        {children}
+      </div>
+      <figcaption className={styles.caption}>{caption}</figcaption>
+    </figure>
+  );
+}
+
+export function HeroLeaf() {
+  const words = wordCount(SAMPLE_HERO.lines);
+  return (
+    <figure className={styles.heroFigure}>
+      <div className="leaf-stack" aria-hidden="true">
+        <div className={cx("leaf leaf-perforated", styles.heroLeaf)}>
+          <span className={styles.leafCorner}>
+            <span className={styles.todayTag}>Today</span>
+            <Example />
+          </span>
+          <HeroDate />
+          <span className={styles.questionBlock}>
+            <span className={styles.questionLabel}>Today’s question</span>
+            <span className={styles.questionText}>{SAMPLE_HERO.question}</span>
+          </span>
+          <span className={styles.writing}>
+            {SAMPLE_HERO.lines.map((line) => <span key={line} className={styles.writingLine}>{line}</span>)}
+          </span>
+          <span className={styles.leafFoot}>{`${words} words · Saved just now`}</span>
         </div>
-        <div className="spread-page spread-week landing-week">
-          <p className="home-greeting">{s.greeting}</p>
-          <p className="week-sentence">{s.summary}</p>
-          <p className="week-streak"><span className="streak-mark">{icons.flame}</span>{s.streak}</p>
-          <ol className="day-strip">{s.days.map(([name, number, written]) => <li key={name}><span className={`day-mark${written ? " written" : ""}${name === "Tue" ? " today" : ""}`}><span className="day-name">{name}</span><span className="day-number">{number}</span><span className="day-dot" /></span></li>)}</ol>
-          <div className="home-part" data-section="memories"><p className="landing-part-title"><span className="tab" />{s.memoryTitle}</p><p className="home-quote">{s.memory}</p><span className="note">{s.memoryWhen}</span></div>
-          <div className="home-part" data-section="wishlist"><p className="landing-part-title"><span className="tab" />{s.goalsTitle}</p>
-            {SAMPLE_WISHES.filter(({ pct }) => pct !== 100).map(({ title, pct, status }) => <div key={title} className="home-goal"><span className="goal-box" /><span className="home-ellipsis">{title}</span><span className="goal-meta">{`${pct}% · ${status.label}`}</span></div>)}
-          </div>
-        </div>
       </div>
-    </Frame>
-  );
-}
-
-export function MemoriesMockup() {
-  return (
-    <Frame>
-      <div className="landing-memories">
-        {SAMPLE_MEMORIES.map(({ when, day, text }) => (
-          <div key={when} className="sheet landing-memory-day">
-            <span className="landing-when">{when}</span>
-            <p className="landing-day-title">{day}</p>
-            <p className="landing-memory-text">{text}</p>
-          </div>
-        ))}
-      </div>
-    </Frame>
-  );
-}
-
-export function ThoughtsMockup() {
-  return (
-    <Frame>
-      <div className="sheet landing-rows">
-        {SAMPLE_THOUGHTS.map(({ chip, type, title, excerpt, date }) => (
-          <div key={title} className="landing-row">
-            <div><strong className="landing-row-title">{title}</strong><p className="landing-thought-excerpt">{excerpt}</p></div>
-            <div className="landing-row-meta"><span className={`chip ${chip}`}>{type}</span><span className="note">{date}</span></div>
-          </div>
-        ))}
-      </div>
-    </Frame>
-  );
-}
-
-export function WishlistMockup() {
-  return (
-    <Frame>
-      <div className="sheet landing-rows landing-wish">
-        {SAMPLE_WISHES.map(({ title, pct, status }) => (
-          <div key={title} className="landing-wish-row">
-            <span className={`landing-check${pct === 100 ? " done" : ""}`}>{pct === 100 && icons.check}</span>
-            <span className="ellipsis">{title}</span>
-            <span className="progress"><span className="bar"><i style={{ width: `${pct}%` }} /></span>{`${pct}%`}</span>
-            <StatusPill status={status} />
-          </div>
-        ))}
-      </div>
-    </Frame>
+      <figcaption className={styles.caption}>Today’s page, dated today where you are. The writing is made up.</figcaption>
+    </figure>
   );
 }
 
 export function HomeMockup() {
-  const y = SAMPLE_YEAR;
+  const h = SAMPLE_HOME;
   return (
-    <Frame className="landing-home">
-      <div className="sheet landing-year">
-        <div className="landing-year-head"><p className="landing-part-title">{y.title}</p><span className="landing-quiet">{y.link}</span></div>
-        <p className="note">{y.pages}</p>
-        <YearHeatmap activity={SAMPLE_ACTIVITY} today={SAMPLE_TODAY} />
-        <p className="landing-year-story">{y.story}</p>
+    <figure className={styles.screenFigure}>
+      <div className={styles.screen} aria-hidden="true">
+        <span className={styles.sidebar}>
+          <span className={styles.screenBrand}>{leafMark}Dearo</span>
+          <span className={styles.search}>{icons.search}<span className={styles.searchLabel}>Search</span><span className={styles.kbd}>Ctrl K</span></span>
+          <span className={styles.navList}>
+            {SAMPLE_NAV.map((item) => <span key={item.key} className={cx(styles.navItem, item.current && styles.navCurrent)}>{icons[item.key]}{item.label}</span>)}
+          </span>
+          <span className={styles.navGroup}>
+            <span className={styles.groupTitle}>Reviews</span>
+            <span className={styles.navItem}>{icons.calendar}This week</span>
+            <span className={styles.navItem}>{icons.year}This year</span>
+          </span>
+          <span className={cx(styles.navGroup, styles.account)}>
+            <span className={styles.navItem}>{icons.settings}Settings</span>
+            <span className={styles.navItem}><span className={styles.avatar}>{h.name[0]}</span>{h.name}</span>
+          </span>
+        </span>
+        <span className={styles.phoneBar}>
+          <span className={styles.screenBrand}>{leafMark}Dearo</span>
+          <span className={styles.phoneActions}>{icons.search}<span className={styles.avatar}>{h.name[0]}</span></span>
+        </span>
+        <span className={styles.screenMain}>
+          <span className={cx("leaf leaf-perforated", styles.sLeaf)}>
+            <span className={styles.leafCorner}>
+              <span className={styles.todayTag}>Today</span>
+              <span className={styles.muted}>{h.dayOfYear}</span>
+            </span>
+            <span className={cx(styles.dateRow, styles.sDateRow)}>
+              <span className={cx(styles.numeral, styles.sNumeral)}>{h.day}</span>
+              <span className={styles.dateMeta}>
+                <span className={styles.weekday}>{h.weekday}</span>
+                <span className={styles.muted}>{h.monthWeek}</span>
+              </span>
+            </span>
+            <span className={styles.sQuestionRow}>
+              <span className={styles.dateMeta}>
+                <span className={styles.questionLabel}>Today’s question</span>
+                <span className={styles.sQuestion}>{h.question}</span>
+              </span>
+              <span className={styles.sQuiet}>Another question</span>
+            </span>
+            <span className={styles.writing}>
+              {h.lines.map((line) => <span key={line} className={cx(styles.writingLine, styles.sLine)}>{line}</span>)}
+            </span>
+            <span className={styles.leafFoot}>{`${wordCount(h.lines)} words · Saved just now`}</span>
+          </span>
+          <span className={cx("leaf", styles.rail)}>
+            <span className={cx(styles.railPart, styles.railWeek)}>
+              <span className={cx(styles.railTitle, styles.markRed)}>Last 7 days</span>
+              <WeekStrip />
+              <span className={styles.railText}>{weekSummary()}</span>
+            </span>
+            <span className={cx(styles.railPart, styles.railMemory)}>
+              <span className={styles.railHead}>
+                <span className={cx(styles.railTitle, styles.markAmber)}>A year ago today</span>
+                <span className={styles.muted}>{SAMPLE_YEAR_AGO.date}</span>
+              </span>
+              <span className={styles.memoryText}>{SAMPLE_YEAR_AGO.text}</span>
+            </span>
+            <span className={cx(styles.railPart, styles.railEarlier)}>
+              <span className={cx(styles.railTitle, styles.markRed)}>Earlier days</span>
+              {SAMPLE_EARLIER.map((entry) => (
+                <span key={entry.day} className={styles.pileRow}>
+                  <span className={cx(styles.pileNumber, weekendClass(entry.weekend))}>{entry.day}</span>
+                  <span className={styles.pileText}>
+                    <span className={styles.pileMeta}><span>{entry.weekday}</span><span className={styles.muted}>{`${entry.words} words`}</span></span>
+                    <span className={styles.pileLine}>{entry.line}</span>
+                  </span>
+                </span>
+              ))}
+            </span>
+          </span>
+        </span>
+        <span className={styles.tabBar}>
+          {SAMPLE_NAV.map((item) => <span key={item.key} className={cx(styles.tab, item.current && styles.tabCurrent)}>{icons[item.key]}{item.label}</span>)}
+        </span>
       </div>
-    </Frame>
+      <figcaption className={styles.caption}><Example />The Home screen. Alex and every line of writing are made up.</figcaption>
+    </figure>
+  );
+}
+
+export function WriteCrop() {
+  return (
+    <Crop title="Today" caption="Today’s page, with its question.">
+      <span className={styles.questionLabel}>Today’s question</span>
+      <span className={styles.cropQuestion}>{SAMPLE_WRITE_QUESTION}</span>
+      <span className={styles.cropRule} />
+      <span className={styles.cropRule} />
+      <span className={styles.cropFoot}>Saved as you type</span>
+    </Crop>
+  );
+}
+
+export function KeepCrop() {
+  return (
+    <Crop title="Thoughts" caption="Two thoughts and a wish.">
+      <span className={styles.rows}>
+        {SAMPLE_THOUGHTS.map((thought) => (
+          <span key={thought.title} className={styles.row}>
+            <span className={styles.rowTitle}>{thought.title}</span>
+            <span className={styles.rowMeta}>
+              <span className={cx(styles.typeDot, styles[thought.mark])} />
+              {thought.type}
+              {thought.tags.map((tag) => <span key={tag} className={styles.tag}>{`#${tag}`}</span>)}
+            </span>
+          </span>
+        ))}
+        <span className={styles.row}>
+          <span className={styles.wishTop}><span className={styles.rowTitle}>{SAMPLE_WISH.title}</span><span className={styles.percent}>{`${SAMPLE_WISH.progress}%`}</span></span>
+          <span className={styles.track}><span className={styles.trackFill} style={{ "--progress": `${SAMPLE_WISH.progress}%` } as CSSProperties} /></span>
+        </span>
+      </span>
+    </Crop>
+  );
+}
+
+export function RememberCrop() {
+  return (
+    <Crop title="Memories" caption="What you wrote on this date in an earlier year.">
+      <span className={styles.memDate}><span className={styles.memYear}>{SAMPLE_MEMORY.year}</span><span className={styles.muted}>{SAMPLE_MEMORY.when}</span></span>
+      <span className={styles.memoryText}>{SAMPLE_MEMORY.text}</span>
+    </Crop>
+  );
+}
+
+export function LookBackCrop() {
+  return (
+    <Crop title="This year" caption="Each dot is a day, and each month counts the days you wrote." className={styles.yearCrop}>
+      <span className={styles.legend}>
+        <span className={styles.legendItem}><span className={cx(styles.swatch, styles.tint1)} />Shorter pages</span>
+        <span className={styles.legendItem}><span className={cx(styles.swatch, styles.tint2)} />Longer pages</span>
+      </span>
+      <span className={styles.months}>
+        {SAMPLE_MONTHS.map((month) => (
+          <span key={month.name} className={styles.month}>
+            <span className={styles.monthHead}><span className={styles.monthName}>{month.name}</span><span className={styles.muted}>{month.written > 0 ? month.written : "–"}</span></span>
+            <span className={styles.monthGrid}>
+              {Array.from({ length: month.lead }, (_, i) => <span key={`lead-${i}`} />)}
+              {month.cells.map((cell) => (
+                <span key={cell.date} className={cx(styles.dot, cell.words > 0 && (cell.words < SAMPLE_LONG_PAGE ? styles.tint1 : styles.tint2), cell.future && styles.future, cell.date === SAMPLE_TODAY && styles.dotToday)} />
+              ))}
+            </span>
+          </span>
+        ))}
+      </span>
+    </Crop>
+  );
+}
+
+export function SettingsCrop() {
+  return (
+    <Crop title="Settings" caption="Settings, where you export a backup and turn on two-factor sign-in." className={styles.settingsCrop}>
+      <span className={styles.settingRow}><span className={styles.rowTitle}>Appearance</span><span className={styles.settingValue}>System</span></span>
+      <span className={styles.settingRow}>
+        <span className={styles.settingName}><span className={styles.rowTitle}>Two-factor sign-in</span><span className={styles.rowMeta}>Authenticator app and recovery codes</span></span>
+        <span className={styles.settingValue}>On</span>
+      </span>
+      <span className={styles.settingRow}>
+        <span className={styles.settingName}><span className={styles.rowTitle}>Backup and restore</span><span className={styles.rowMeta}>Everything you’ve written, in one file</span></span>
+        <span className={styles.fakeButton}>Export backup</span>
+      </span>
+      <span className={styles.settingRow}>
+        <span className={styles.settingName}><span className={styles.rowTitle}>Export as Markdown</span><span className={styles.rowMeta}>Plain text to read, cannot be restored</span></span>
+        <span className={styles.fakeButton}>Export</span>
+      </span>
+    </Crop>
   );
 }

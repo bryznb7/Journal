@@ -1,7 +1,6 @@
+import { MONTH_NAMES, WEEKDAY_NAMES } from "./dates";
 import type { BackupDocument } from "./types";
 
-const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 const nonBlank = (doc: BackupDocument) => doc.dailyEntries.filter((entry) => entry.content.trim() !== "");
 
@@ -15,7 +14,7 @@ export function toMarkdown(doc: BackupDocument, year: string | null): string {
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .map((entry) => {
       const d = new Date(`${entry.date}T00:00:00Z`);
-      return `## ${weekdays[d.getUTCDay()]}, ${d.getUTCDate()} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}\n\n${entry.content.trimEnd()}`;
+      return `## ${WEEKDAY_NAMES[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}\n\n${entry.content.trimEnd()}`;
     });
   return [year === null ? "# Dearo journal" : `# Dearo journal – ${year}`, ...blocks].join("\n\n") + "\n";
 }

@@ -1,39 +1,129 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { PageHead } from "../../components/page-head";
+import { useResetOn } from "../../components/use-reset-on";
 import { backupPreview, loadMarkdownDocument } from "../../lib/backup";
 import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
 import { ReminderCard } from "./reminder-card";
+import { Pane, Row, SaveNote, SettingsFrame, frameStyles, type SaveState } from "./settings-frame";
+import { dateParts, longDate, monthNames, partsDate, type DateParts } from "./settings-model";
 import type { AppearanceMode, BackupDocument, Settings } from "../../lib/types";
+import styles from "./settings-page.module.css";
 
-const modes: { value: AppearanceMode; label: string }[] = [
-  { value: "light", label: "Light" }, { value: "dark", label: "Dark" }, { value: "system", label: "System" }
+const modes: { value: AppearanceMode; label: string; note: string }[] = [
+  { value: "light", label: "Light", note: "White pages on a pale desk" },
+  { value: "dark", label: "Dark", note: "Softer in a dim room" },
+  { value: "system", label: "System", note: "Follows this device" }
 ];
+const restorePrompt = "Choose a backup to see what it holds before anything changes.";
 function countText(counts: { dailyEntries: number; thoughtTypes: number; thoughts: number; wishlistItems: number }) {
   return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
 }
 
+function MiniApp({ tone }: { tone: "light" | "dark" }) {
+  return <span className={`${styles.mini} ${tone === "dark" ? styles.miniDark : styles.miniLight}`}>
+    <span className={styles.miniSide}><span className={styles.miniMark} /><span className={styles.miniBar} /><span className={styles.miniBar} /><span className={styles.miniBar} /></span>
+    <span className={styles.miniLeaf}><span className={styles.miniNum} /><span className={styles.miniLine} /><span className={styles.miniLine} /><span className={`${styles.miniLine} ${styles.miniLineShort}`} /></span>
+  </span>;
+}
+
+function useSaveState() {
+  const run = useRef(0);
+  const [state, setState] = useState<SaveState>(null);
+  const track = useCallback((work: Promise<boolean>) => {
+    const mine = ++run.current;
+    setState("saving");
+    void work.then((ok) => { if (mine === run.current) setState(ok ? "saved" : null); });
+  }, []);
+  const clear = useCallback(() => { run.current++; setState(null); }, []);
+  return { state, track, clear };
+}
+
+function AppearancePane({ mode, disabled, change }: { mode: AppearanceMode | null; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
+  const save = useSaveState();
+  return <Pane id="appearance-heading" title="Appearance" text="Choose the look that feels easiest to write in. Your choice is saved as soon as you pick it.">
+    <fieldset className={styles.themes} disabled={disabled} aria-describedby="appearance-saved">
+      <legend className="visually-hidden">Appearance</legend>
+      {modes.map(({ value, label, note }) => <label key={value} className={styles.theme}>
+        <span className={styles.preview} aria-hidden="true">
+          <MiniApp tone={value === "dark" ? "dark" : "light"} />
+          {value === "system" && <span className={styles.split}><MiniApp tone="dark" /></span>}
+        </span>
+        <span className={styles.themeChoice}>
+          <input type="radio" name="appearance-mode" value={value} className={styles.radio} checked={mode === value} aria-labelledby={`appearance-${value}`} aria-describedby={`appearance-${value}-note`} onChange={() => save.track(change({ appearanceMode: value }))} />
+          <span className={styles.themeText}>
+            <span id={`appearance-${value}`} className={styles.themeName}>{label}</span>
+            <span id={`appearance-${value}-note`} className={styles.themeNote}>{note}</span>
+          </span>
+        </span>
+      </label>)}
+    </fieldset>
+    <SaveNote id="appearance-saved" state={save.state} />
+  </Pane>;
+}
+
+function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | null; ready: boolean; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
+  const save = useSaveState();
+  const [parts, setParts] = useState<DateParts>(() => dateParts(ready ? birthDate : null));
+  const [error, setError] = useState("");
+  const fields = useRef<HTMLFieldSetElement>(null);
+  useResetOn([ready, birthDate], () => {
+    const result = partsDate(parts, localDateString());
+    if (!result || "error" in result || result.value !== birthDate) { setParts(dateParts(ready ? birthDate : null)); setError(""); }
+  });
+
+  const update = (part: keyof DateParts, value: string) => { setParts({ ...parts, [part]: value }); setError(""); save.clear(); };
+  const commit = (next: DateParts, leaving: boolean) => {
+    const result = partsDate(next, localDateString());
+    if (!result) return;
+    if ("error" in result) { if (leaving) setError(result.error); return; }
+    setError("");
+    if (result.value !== birthDate) save.track(change({ birthDate: result.value }));
+  };
+  const leave = () => {
+    requestAnimationFrame(() => { if (!fields.current?.contains(document.activeElement)) commit(parts, true); });
+  };
+  const enter = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); commit(parts, true); } };
+  const help = birthDate && ready ? `Home counts your weeks from ${longDate(birthDate)}.` : "Not set yet. The grid appears on Home once you add it.";
+
+  return <Pane id="life-heading" title="Life in weeks" text="Home can show your life as a grid, one dot for every seven days.">
+    <fieldset ref={fields} className={styles.dateFields} disabled={disabled} onBlur={leave} aria-describedby="birth-date-help birth-date-saved">
+      <legend className={styles.dateLegend}>Birth date</legend>
+      <p id="birth-date-help" className={frameStyles.settingHelp}>{help} Saved as soon as the date is complete.</p>
+      <div className={styles.dateRow}>
+        <div className={`field ${styles.dayField}`}>
+          <label htmlFor="birth-day">Day</label>
+          <input id="birth-day" inputMode="numeric" autoComplete="bday-day" maxLength={2} value={parts.day} aria-invalid={error ? true : undefined} onChange={(event) => update("day", event.currentTarget.value)} onKeyDown={enter} />
+        </div>
+        <div className={`field ${styles.monthField}`}>
+          <label htmlFor="birth-month">Month</label>
+          <select id="birth-month" autoComplete="bday-month" value={parts.month} aria-invalid={error ? true : undefined} onChange={(event) => { const next = { ...parts, month: event.currentTarget.value }; setParts(next); setError(""); commit(next, false); }}>
+            <option value="">Month</option>
+            {monthNames.map((name, index) => <option key={name} value={String(index + 1)}>{name}</option>)}
+          </select>
+        </div>
+        <div className={`field ${styles.yearField}`}>
+          <label htmlFor="birth-year">Year</label>
+          <input id="birth-year" inputMode="numeric" autoComplete="bday-year" maxLength={4} value={parts.year} aria-invalid={error ? true : undefined} onChange={(event) => update("year", event.currentTarget.value)} onKeyDown={enter} />
+        </div>
+      </div>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </fieldset>
+    <SaveNote id="birth-date-saved" state={save.state} />
+  </Pane>;
+}
+
 export function SettingsPage() {
-  const { api, userId, settings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus } = useDaybook();
-  const fileRead = useRef(0);
-  const restoreFile = useRef<HTMLInputElement>(null);
+  const { api, settings, settingsWriter, settingsLocked, acceptSettings, resumeSettings } = useDaybook();
   const loadVersion = useRef(0);
   const [settingsReady, setSettingsReady] = useState(false);
   const [loadingError, setLoadingError] = useState("");
-  const [selectedBackup, setSelectedBackup] = useState<unknown>(null);
-  const [preview, setPreview] = useState("Choose a backup to preview its record counts.");
   const [restoring, setRestoring] = useState(false);
-  const [confirmRestore, setConfirmRestore] = useState(false);
-  const [markdownDoc, setMarkdownDoc] = useState<BackupDocument | null>(null);
-  const [markdownState, setMarkdownState] = useState<"idle" | "loading" | "error">("idle");
-  const [markdownError, setMarkdownError] = useState("");
-  const [markdownYear, setMarkdownYear] = useState("");
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const revision = ++loadVersion.current;
@@ -59,32 +149,115 @@ export function SettingsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    const versions = loadVersion;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(controller.signal).catch((error: Error) => {
       if (!controller.signal.aborted && error.name !== "AbortError") setLoadingError(error.message || "Unable to load settings.");
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    return () => { controller.abort(); loadVersion.current++; fileRead.current++; };
+    return () => { controller.abort(); versions.current++; };
   }, [load]);
 
-  const change = (changes: Partial<Settings>) => {
-    if (settingsReady && !settingsWriter.isLocked()) void settingsWriter.update(changes);
+  const change = async (changes: Partial<Settings>) => {
+    if (!settingsReady || settingsWriter.isLocked()) return false;
+    await settingsWriter.update(changes);
+    const current = settingsWriter.current();
+    return (Object.keys(changes) as (keyof Settings)[]).every((key) => current[key] === changes[key]);
   };
+  const disabled = !settingsReady || settingsLocked || restoring;
+
+  return <SettingsFrame page="settings">{(open) => <>
+    {loadingError && <div role="alert" className={styles.alert}><p>{loadingError}</p><button className="secondary" type="button" onClick={() => { void load().catch((error: Error) => setLoadingError(error.message)); }}>Retry settings</button></div>}
+    {!settingsReady && !loadingError && <p className={frameStyles.saveNote} role="status">Loading settings…</p>}
+    {open === "appearance" && <AppearancePane mode={settingsReady ? settings.appearanceMode : null} disabled={!settingsReady || settingsLocked || restoring} change={change} />}
+    {open === "life" && <LifePane birthDate={settings.birthDate ?? null} ready={settingsReady} disabled={disabled} change={change} />}
+    {open === "reminder" && <ReminderCard restoring={restoring} />}
+    {open === "backup" && <BackupPane settingsReady={settingsReady} setSettingsReady={setSettingsReady} restoring={restoring} setRestoring={setRestoring} load={() => load()} setLoadingError={setLoadingError} />}
+    {open === "markdown" && <MarkdownPane />}
+  </>}</SettingsFrame>;
+}
+
+function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, load, setLoadingError }: {
+  settingsReady: boolean;
+  setSettingsReady(value: boolean): void;
+  restoring: boolean;
+  setRestoring(value: boolean): void;
+  load(): Promise<void>;
+  setLoadingError(message: string): void;
+}) {
+  const { api, userId, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useDaybook();
+  const fileRead = useRef(0);
+  const restoreFile = useRef<HTMLInputElement>(null);
+  const [selectedBackup, setSelectedBackup] = useState<unknown>(null);
+  const [preview, setPreview] = useState(restorePrompt);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+
+  useEffect(() => () => { fileRead.current++; }, []);
 
   const selectFile = async (file?: File) => {
     const version = ++fileRead.current;
     setSelectedBackup(null);
-    if (!file) { setPreview("Choose a backup to preview its record counts."); return; }
+    if (!file) { setPreview(restorePrompt); return; }
     try {
       const backup: unknown = JSON.parse(await file.text());
       const counts = backupPreview(backup);
       if (version !== fileRead.current) return;
       setSelectedBackup(backup);
-      setPreview(countText(counts));
+      setPreview(`This file holds ${countText(counts)}`);
     } catch (cause) {
       if (version === fileRead.current) setPreview(cause instanceof Error ? cause.message : "Backup file is not valid JSON.");
     }
   };
+
+  return <Pane id="backup-heading" title="Backup and restore" text="Keep a copy of everything you have written, and bring it back if you ever need to.">
+    <Row label="Download a backup" help="One file with every entry, thought, wish and setting. Version history is not included.">
+      <a className="button-link primary" href="/api/backup">Download a backup</a>
+    </Row>
+    <Row label="Restore a backup" help="Replaces what is in your account with the file. You see what it holds before anything changes." wide>
+      <form className={styles.restore} onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
+        <div className="field">
+          <label htmlFor="restore-backup">Restore backup file</label>
+          <input ref={restoreFile} id="restore-backup" type="file" accept=".json,application/json" aria-describedby="restore-preview" disabled={settingsLocked || restoring} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); }} />
+          <p id="restore-preview" className="field-hint" aria-live="polite">{preview}</p>
+        </div>
+        <div className={frameStyles.actions}>
+          <button className="secondary" type="submit" disabled={!selectedBackup || !settingsReady || restoring || settingsLocked}>Restore backup</button>
+        </div>
+      </form>
+    </Row>
+
+    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+      lockSettings();
+      setRestoring(true);
+      try {
+        await settingsWriter.idle();
+        await restoreAndReload(
+          () => api("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(selectedBackup) }),
+          (counts) => {
+            try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
+            suspendSettings();
+            setSettingsReady(false);
+            setSelectedBackup(null);
+            if (restoreFile.current) restoreFile.current.value = "";
+            setPreview(restorePrompt);
+            setStatus(`Restored ${countText(counts)}`, "success");
+          },
+          () => load(),
+          (error) => setLoadingError(error.message)
+        );
+      } catch (cause) {
+        unlockSettings();
+        throw cause;
+      } finally { setRestoring(false); }
+    }} />}
+  </Pane>;
+}
+
+function MarkdownPane() {
+  const { api } = useDaybook();
+  const [markdownDoc, setMarkdownDoc] = useState<BackupDocument | null>(null);
+  const [markdownState, setMarkdownState] = useState<"idle" | "loading" | "error">("idle");
+  const [markdownError, setMarkdownError] = useState("");
+  const [markdownYear, setMarkdownYear] = useState("");
 
   const loadMarkdown = async () => {
     setMarkdownState("loading");
@@ -100,83 +273,19 @@ export function SettingsPage() {
   };
   const years = markdownDoc ? entryYears(markdownDoc) : [];
 
-  return <>
-    <PageHead title="Settings" sub="Set up your writing space and keep it safely backed up." />
-    {loadingError && <div role="alert"><p>{loadingError}</p><button type="button" onClick={() => { void load().catch((error: Error) => setLoadingError(error.message)); }}>Retry settings</button></div>}
-    {!settingsReady && !loadingError && <p role="status">Loading settings…</p>}
-
-    <section className="settings-card" aria-labelledby="appearance-heading">
-      <h2 id="appearance-heading">Appearance</h2>
-      <p>Choose the look that feels easiest to write in.</p>
-      <fieldset className="settings-control-group" disabled={!settingsReady || settingsLocked || restoring}>
-        <legend className="visually-hidden">Appearance</legend>
-        <div className="settings-options">{modes.map(({ value, label }) => <label className="settings-option" key={value}><input type="radio" name="appearance-mode" value={value} checked={settingsReady && settings.appearanceMode === value} onChange={() => change({ appearanceMode: value })} /><span>{label}</span></label>)}</div>
-      </fieldset>
-    </section>
-
-    <section className="settings-card" aria-labelledby="life-heading">
-      <h2 id="life-heading">Life in weeks</h2>
-      <p>Your dashboard fills one dot for every seven days since you were born.</p>
-      <form className="type-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get("birth-date"); if (typeof value === "string" && value) change({ birthDate: value }); }}>
-        <label htmlFor="birth-date">Birth date<input id="birth-date" name="birth-date" type="date" max={localDateString()} key={settingsReady ? settings.birthDate ?? "" : ""} defaultValue={settingsReady ? settings.birthDate ?? "" : ""} required disabled={!settingsReady || settingsLocked || restoring} /></label>
-        <button className="primary" type="submit" disabled={!settingsReady || settingsLocked || restoring}>Save birth date</button>
-      </form>
-    </section>
-
-    <ReminderCard restoring={restoring} />
-
-    <section className="settings-card" aria-labelledby="backup-heading">
-      <h2 id="backup-heading">Backup and restore</h2>
-      <p>Save everything you’ve written to one file. Restoring a file replaces what’s in your account now.</p>
-      <a className="button-link" href="/api/backup">Export backup</a>
-      <form className="backup-controls" onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
-        <label htmlFor="restore-backup">Restore backup file</label>
-        <input ref={restoreFile} id="restore-backup" type="file" accept=".json,application/json" disabled={settingsLocked || restoring} onChange={(event) => { void selectFile(event.currentTarget.files?.[0]); }} />
-        <p aria-live="polite">{preview}</p>
-        <button className="danger" type="submit" disabled={!selectedBackup || !settingsReady || restoring || settingsLocked}>Restore backup</button>
-      </form>
-    </section>
-
-    <section className="settings-card" aria-labelledby="markdown-heading">
-      <h2 id="markdown-heading">Export as Markdown</h2>
-      <p>Markdown files are readable plain text, like the JSON backup, and cannot be restored. Use Export backup to keep a restorable copy.</p>
-      {!markdownDoc && markdownState !== "loading" && markdownState !== "error" && <button type="button" onClick={() => { void loadMarkdown(); }}>Load entries</button>}
-      {markdownState === "loading" && <p role="status">Loading entries…</p>}
-      {markdownState === "error" && <div role="alert"><p>{markdownError}</p><button type="button" onClick={() => { void loadMarkdown(); }}>Retry</button></div>}
-      {markdownDoc && years.length === 0 && <p>No journal entries to export yet.</p>}
-      {markdownDoc && years.length > 0 && <div className="backup-controls">
-        <label htmlFor="markdown-year">Year</label>
-        <select id="markdown-year" value={markdownYear} onChange={(event) => setMarkdownYear(event.currentTarget.value)}>
-          <option value="">All entries</option>
-          {years.map((year) => <option key={year} value={year}>{year}</option>)}
-        </select>
-        <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`dearo-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download Markdown</button>
-      </div>}
-    </section>
-
-    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
-      lockSettings();
-      setRestoring(true);
-      try {
-        await settingsWriter.idle();
-        await restoreAndReload(
-          () => api("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(selectedBackup) }),
-          (counts) => {
-            try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
-            suspendSettings();
-            setSettingsReady(false);
-            setSelectedBackup(null);
-            if (restoreFile.current) restoreFile.current.value = "";
-            setPreview("Choose a backup to preview its record counts.");
-            setStatus(`Restored ${countText(counts)}`, "success");
-          },
-          () => load(),
-          (error) => setLoadingError(error.message)
-        );
-      } catch (cause) {
-        unlockSettings();
-        throw cause;
-      } finally { setRestoring(false); }
-    }} />}
-  </>;
+  return <Pane id="markdown-heading" title="Export as Markdown" text="Plain text you can read anywhere. It cannot be restored, so keep a backup too.">
+    {!markdownDoc && <Row label="Your entries" help="Dearo gathers your journal first, then you choose a year.">
+      {markdownState === "idle" && <button className="secondary" type="button" onClick={() => { void loadMarkdown(); }}>Load entries</button>}
+      {markdownState === "loading" && <p className={frameStyles.saveNote} role="status">Loading entries…</p>}
+      {markdownState === "error" && <div role="alert" className={frameStyles.actions}><p className={frameStyles.error}>{markdownError}</p><button className="secondary" type="button" onClick={() => { void loadMarkdown(); }}>Retry</button></div>}
+    </Row>}
+    {markdownDoc && years.length === 0 && <Row label="Nothing to export yet" help="No journal entries to export yet." />}
+    {markdownDoc && years.length > 0 && <Row label="Year" htmlFor="markdown-year" help="All entries in one file, or one year at a time.">
+      <select id="markdown-year" className={styles.select} value={markdownYear} onChange={(event) => setMarkdownYear(event.currentTarget.value)}>
+        <option value="">All entries</option>
+        {years.map((year) => <option key={year} value={year}>{year}</option>)}
+      </select>
+      <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`dearo-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download Markdown</button>
+    </Row>}
+  </Pane>;
 }

@@ -1,7 +1,14 @@
 import { CONTACT_FALLBACK, LegalPage } from "../legal/legal-page";
+import { PRODUCT_NAME } from "../../lib/brand";
 
 export function HelpText({ email }: { email: string | null }) {
-  return <LegalPage title="Help" lede="Answers about emails that do not arrive, passwords, two-factor sign-in, exporting your journal and deleting your account.">
+  return <LegalPage title="Help" lede="Answers about invitations, emails that do not arrive, passwords, two-factor sign-in, exporting your journal and deleting your account.">
+    <section aria-labelledby="invitation">
+      <h2 id="invitation">Ask for an invitation</h2>
+      <p>Each {PRODUCT_NAME} is run by one person, who decides who can join. When it is invite-only, they add your exact email address to its list, and you create your account with that same address.</p>
+      <p>If sign-up says your address isn’t on the list, check it is typed exactly as you gave it, then ask to be added.</p>
+      {email ? <p>To ask for an invitation, write to <a href={`mailto:${email}?subject=${encodeURIComponent(`Invitation to ${PRODUCT_NAME}`)}`}>{email}</a> from the address you want to use.</p> : <p>To ask for an invitation, ask the person who runs this {PRODUCT_NAME} to add your email address.</p>}
+    </section>
     <section aria-labelledby="email">
       <h2 id="email">Didn’t get the email?</h2>
       <p>Check your spam folder first. Verification and email-change links last 24 hours; reset links last 1 hour.</p>
@@ -24,22 +31,22 @@ export function HelpText({ email }: { email: string | null }) {
     <section aria-labelledby="two-factor">
       <h2 id="two-factor">Lost the phone with your authenticator app?</h2>
       <p>When you turned on two-factor sign-in you got 10 recovery codes. Enter one in the Authentication code box when you sign in; each code works once.</p>
-      <p>Then open Account settings &gt; Two-factor sign-in, select Turn off, and turn it on again with your new phone. New recovery codes replace all the old ones.</p>
+      <p>Then open Account settings &gt; Security &gt; Two-factor sign-in, select Turn off, and turn it on again with your new phone. New recovery codes replace all the old ones.</p>
       <p>A wrong code can be tried 10 times in 15 minutes. After that, wait and try again.</p>
       <p>No recovery codes left? Write to the contact address below from the email on your account. Without the codes, getting back in can take a while, because we have to be sure it is you.</p>
     </section>
     <section aria-labelledby="export">
       <h2 id="export">How do I export my journal?</h2>
-      <p>Settings &gt; Backup and restore &gt; Export backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
+      <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
       <p>Restoring replaces everything currently in your journal and clears version history.</p>
       <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
       <p>Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day&apos;s version history and choose Delete history for this day.</p>
     </section>
     <section aria-labelledby="delete">
       <h2 id="delete">How do I delete my account?</h2>
-      <p><a href="#export">Export a backup first</a>, because deleting cannot be undone.</p>
+      <p><a href="#export">Download a backup first</a>, because deleting cannot be undone.</p>
       <p>The deletion is immediate and permanent, and unsent drafts on this device are cleared.</p>
-      <p>Account settings &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
+      <p>Account settings &gt; Profile &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
       <p>Unsent drafts on your other devices stay in those browsers until you clear the site’s data there. Backups can keep data for about 8 weeks.</p>
       <p>Can’t sign in to delete it? See <a href="/delete-account">Delete your Dearo account</a>.</p>
     </section>

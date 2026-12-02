@@ -4,10 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useIsClient } from "./use-client-value";
 
-export function ConfirmDialog({ title, description, confirmLabel, onConfirm, onClose }: {
+export function ConfirmDialog({ title, description, confirmLabel, tone = "danger", onConfirm, onClose }: {
   title: string;
   description: string;
   confirmLabel: string;
+  tone?: "danger" | "neutral";
   onConfirm(): Promise<void>;
   onClose(): void;
 }) {
@@ -46,7 +47,7 @@ export function ConfirmDialog({ title, description, confirmLabel, onConfirm, onC
       {error && <p role="alert" className="dialog-error">{error}</p>}
       <div className="dialog-actions">
         <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
-        <button type="submit" className="danger" disabled={pending}>{confirmLabel}</button>
+        <button type="submit" className={tone === "neutral" ? "primary" : "danger"} disabled={pending}>{confirmLabel}</button>
       </div>
     </form>
   </dialog>, document.body) : null;

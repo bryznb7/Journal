@@ -109,7 +109,51 @@ export function dailyPrompt(date: string, offset = 0): string {
   return dailyPrompts[((day % dailyPrompts.length) + dailyPrompts.length) % dailyPrompts.length];
 }
 
-export function lifeWeeks(birthDate: string, today = localDateString()): number {
-  const elapsed = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${birthDate}T00:00:00Z`);
-  return Math.min(5200, Math.max(0, Math.floor(elapsed / 604800000)));
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+function dayParts(date: string) {
+  const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+  return { year, month, day, weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay() };
+}
+
+const yearSuffix = (date: string, today: string) => (date.slice(0, 4) === today.slice(0, 4) ? "" : ` ${date.slice(0, 4)}`);
+
+export function weekdayOf(date: string, form: "long" | "short" = "long"): string {
+  const name = WEEKDAY_NAMES[dayParts(date).weekday];
+  return form === "long" ? name : name.slice(0, 3);
+}
+
+export function dayMonth(date: string, today: string): string {
+  const { month, day } = dayParts(date);
+  return `${day} ${MONTH_NAMES[month - 1]}${yearSuffix(date, today)}`;
+}
+
+export function longDay(date: string, today: string): string {
+  return `${weekdayOf(date)} ${dayMonth(date, today)}`;
+}
+
+export function shortDay(date: string, today: string): string {
+  const { month, day } = dayParts(date);
+  return `${day} ${MONTH_NAMES[month - 1].slice(0, 3)}${yearSuffix(date, today)}`;
+}
+
+export function dayRange(from: string, to: string, today: string): string {
+  return `${shortDay(from, today)} to ${shortDay(to, today)}`;
+}
+
+export function monthName(month: string): string {
+  return MONTH_NAMES[Number(month.slice(5, 7)) - 1];
+}
+
+export function monthYear(month: string): string {
+  return `${monthName(month)} ${month.slice(0, 4)}`;
+}
+
+export function clockTime(at: Date): string {
+  return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+}
+
+export function dayTime(at: Date, today: string): string {
+  return `${shortDay(localDateString(at), today)}, ${clockTime(at)}`;
 }

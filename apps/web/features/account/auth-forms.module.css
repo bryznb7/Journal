@@ -1,0 +1,381 @@
+.head {
+  display: flex;
+  flex-direction: column;
+}
+
+.date {
+  min-height: 18px;
+  margin: 0 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--red);
+  border-radius: 50%;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font: 800 28px/34px var(--ui);
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+
+.lede {
+  margin: 6px 0 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.address {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.back {
+  align-self: flex-start;
+  margin: -12px 0 6px -12px;
+  padding: 0 12px 0 6px;
+}
+
+.signingAs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.signingAs strong {
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.change {
+  min-height: 44px;
+  margin-left: -4px;
+  padding: 0 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.change:hover {
+  background: var(--soft);
+}
+
+.allowlist {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  color: var(--ink-2);
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.form {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.form > :global(.primary),
+.form > :global(.secondary),
+.actions > :global(.secondary) {
+  width: 100%;
+  min-height: 44px;
+}
+
+.form > :global(.primary) {
+  font-weight: 700;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.group[hidden] {
+  display: none;
+}
+
+.formLede {
+  margin: 0;
+  color: var(--muted);
+}
+
+.input {
+  font-size: 15px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.secret {
+  position: relative;
+}
+
+.secretInput {
+  padding-right: 76px;
+}
+
+.reveal {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  min-width: 64px;
+  min-height: 0;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reveal:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.reveal:focus-visible {
+  outline-offset: -2px;
+}
+
+.codeInput {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.recoveryInput {
+  letter-spacing: .06em;
+}
+
+.passwordGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.passwordGroup > :global(.field) {
+  align-self: stretch;
+}
+
+.forgot {
+  min-height: 44px;
+  margin-left: -10px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-2);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.forgot:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+
+.alert {
+  margin: 0;
+  padding: 10px 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--red) 9%, var(--leaf));
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.alert svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: none;
+  color: var(--red-text);
+  stroke-width: 2;
+}
+
+.notice {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+}
+
+.form .notice {
+  margin: 0;
+}
+
+.check {
+  min-height: 44px;
+  padding: 2px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  display: grid;
+  place-content: center;
+  appearance: none;
+  background: var(--leaf);
+  border: 1.5px solid var(--control);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.check input::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--on-ink);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transform: scale(0);
+}
+
+.check input:checked {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.check input:checked::before {
+  transform: scale(1);
+}
+
+.check input:hover {
+  border-color: var(--ink-2);
+}
+
+.terms {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+
+.inlineLink {
+  padding-block: 15px;
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 3px;
+}
+
+.inlineLink:hover {
+  text-decoration-color: currentColor;
+}
+
+.form :global(.bot-check) {
+  min-height: 65px;
+  max-width: 100%;
+}
+
+.form :global(.bot-check) p {
+  margin: 0;
+  color: var(--red-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.actions {
+  margin-top: 22px;
+  display: flex;
+  flex-direction: column;
+}
+
+.quiet {
+  align-self: center;
+}
+
+.switch {
+  margin: 16px 0 0;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 2px;
+  color: var(--muted);
+  border-top: 1px solid var(--hairline);
+}
+
+.switchLink {
+  min-height: 44px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  border-radius: 8px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.switchLink:hover {
+  background: var(--soft);
+}
+
+@media (forced-colors: active) {
+  .check input::before {
+    background: CanvasText;
+  }
+}
+
+@media (max-width: 520px) {
+  .title {
+    font-size: 24px;
+    line-height: 30px;
+  }
+
+  .form {
+    margin-top: 20px;
+    gap: 16px;
+  }
+}

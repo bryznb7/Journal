@@ -6,8 +6,8 @@ export function createAppearanceChoice(settings: Settings | null, mode: Appearan
   return { next, body: { appearanceMode: mode, accentColor: next.accentColor } };
 }
 
-const PAGE_LIGHT = "#e9eef2";
-const PAGE_DARK = "#12181d";
+const PAGE_LIGHT = "#f3f4f6";
+const PAGE_DARK = "#121417";
 
 export function applyThemeColor(mode: AppearanceMode, doc: Document = document) {
   doc.getElementById("daybook-theme-color")?.remove();

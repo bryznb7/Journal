@@ -1,0 +1,24 @@
+.dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  display: inline-block;
+  background: var(--faint);
+  border-radius: 50%;
+}
+
+.tone0 {
+  background: var(--blue);
+}
+
+.tone1 {
+  background: var(--amber);
+}
+
+.tone2 {
+  background: var(--green);
+}
+
+.none {
+  background: var(--faint);
+}

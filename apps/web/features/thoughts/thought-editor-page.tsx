@@ -1,44 +1,61 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
-import { ConfirmDialog } from "../../components/confirm-dialog";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
 import { useResetOn } from "../../components/use-reset-on";
-import { PageHeading } from "../../components/page-heading";
-import { TagList } from "../../components/tag-list";
 import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
-import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, type ThoughtDraft } from "../../lib/thoughts";
+import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, thoughtDeletes, type ThoughtDraft } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 import { useAutosave } from "../journal/use-autosave";
+import { ThoughtsScreen } from "./thought-list-page";
+import { addTagToLine, createdLabel, dropTag, joinTagLine, savedAtLabel, splitTagLine, thoughtsHref, type ThoughtFilters } from "./thought-view";
+import { TypeDot } from "./type-dot";
+import styles from "./thought-editor.module.css";
 
 const emptyThought: ThoughtDraft = { typeId: null, title: null, content: "" };
+const chevron = <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="w-icon"><path d="m6 9 6 6 6-6" /></svg>;
 
 export function ThoughtEditorPage({ id }: { id: number | null }) {
-  const { api, userId, setStatus } = useDaybook();
+  return <Suspense fallback={<p role="status">Loading thought…</p>}>
+    <ThoughtsScreen selectedId={id} capture={id !== null} editor={(props) => <ThoughtEditor id={id} typesVersion={props.typesVersion} filters={props.filters} onSaved={props.onSaved} />} />
+  </Suspense>;
+}
+
+function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | null; typesVersion: number; filters: ThoughtFilters; onSaved(thought: Thought): void }) {
+  const { api, userId, setStatus, today } = useDaybook();
   const router = useRouter();
   const draftKey = `daybook:${userId}:thought:${id ?? "new"}`;
   const createdId = useRef<number | null>(null);
   const [types, setTypes] = useState<ThoughtType[]>([]);
   const [value, setValue] = useState<ThoughtDraft>(emptyThought);
+  const [parts, setParts] = useState({ body: "", tagLine: "" });
+  const [createdAt, setCreatedAt] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState("");
   const [error, setError] = useState("");
   const [corruptDraft, setCorruptDraft] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("");
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [savedFresh, setSavedFresh] = useState(true);
   const [revision, setRevision] = useState(0);
-  const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [view, setView] = useState<EditorView>("write");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [newTag, setNewTag] = useState("");
+  const [tagError, setTagError] = useState("");
+  const more = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
-  const rememberBase = useCallback((thought: Thought) => { base.current = thought.updatedAt; return thought; }, []);
+  const rememberBase = useCallback((thought: Thought) => { base.current = thought.updatedAt; onSaved(thought); return thought; }, [onSaved]);
   const rememberCreated = useCallback((thoughtId: number) => { createdId.current = thoughtId; }, []);
   const save = useMemo(() => createThoughtSave(
     // eslint-disable-next-line react-hooks/refs
@@ -48,6 +65,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
   ), [api, draftKey, id, rememberBase, rememberCreated]);
   const saver = useAutosave(draftKey, save, (status, error) => {
     setSaveStatus(status);
+    if (status === "Saved securely") { setSavedAt(new Date()); setSavedFresh(true); }
     setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
     if (status === "Saved securely" && createdId.current !== null) {
       const thoughtId = createdId.current;
@@ -96,6 +114,8 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
       }
       setTypes(loadedTypes);
       setValue(next);
+      setParts(splitTagLine(next.content));
+      setCreatedAt(saved?.createdAt ?? null);
       setLoadedKey(draftKey);
       if (resume) void saver.flush();
     }).catch((cause: Error) => {
@@ -103,6 +123,13 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     });
     return () => controller.abort();
   }, [api, draftKey, id, revision, saver, setStatus]);
+
+  useEffect(() => {
+    if (typesVersion === 0) return;
+    const controller = new AbortController();
+    api<ThoughtType[]>("/api/thought-types", { signal: controller.signal }).then((loaded) => { if (!controller.signal.aborted) setTypes(loaded); }, () => {});
+    return () => controller.abort();
+  }, [api, typesVersion]);
 
   useEffect(() => {
     if (!saver) return;
@@ -113,52 +140,129 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [saver]);
 
+  useEffect(() => {
+    if (!savedAt) return;
+    const timer = window.setTimeout(() => setSavedFresh(false), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [savedAt]);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const outside = (event: PointerEvent) => { if (!more.current?.contains(event.target as Node)) setMoreOpen(false); };
+    const escape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") { setMoreOpen(false); moreButton.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [moreOpen]);
+
   const ready = loadedKey === draftKey && !!saver && !error && corruptDraft === null && conflict === null && !leaving;
   const change = (next: ThoughtDraft) => { setValue(next); saver?.input(JSON.stringify(next)); };
+  const changeBody = (body: string) => { setParts({ ...parts, body }); change({ ...value, content: joinTagLine(body, parts.tagLine) }); };
   const discardCorruptDraft = () => {
     removeDraft(localStorage, draftKey);
     setCorruptDraft(null);
     setSaveStatus("");
     setStatus("");
   };
+  const tags = ready ? parseTags(`${value.title ?? ""} ${value.content}`) : [];
+  const removeTag = (tag: string) => {
+    const next = dropTag({ title: value.title ?? "", body: parts.body, tagLine: parts.tagLine }, tag);
+    setParts({ body: next.body, tagLine: next.tagLine });
+    change({ ...value, title: next.title || null, content: joinTagLine(next.body, next.tagLine) });
+  };
+  const addTag = () => {
+    if (!newTag.trim()) { setTagError(""); return; }
+    const tagLine = addTagToLine(parts.tagLine, newTag);
+    if (tagLine === null) { setTagError("A tag starts with a letter and uses letters, digits, - or _."); return; }
+    setTagError("");
+    setNewTag("");
+    if (tagLine === parts.tagLine) return;
+    setParts({ ...parts, tagLine });
+    change({ ...value, content: joinTagLine(parts.body, tagLine) });
+  };
+  const onTagKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); addTag(); }
+  };
+  const deleteThought = () => {
+    if (id === null) return;
+    const thoughtId = id;
+    const key = draftKey;
+    setMoreOpen(false);
+    const forgetDraft = () => { try { removeDraft(localStorage, key); } catch {} };
+    thoughtDeletes.schedule(thoughtId, async (leaving) => {
+      if (leaving) forgetDraft();
+      try {
+        await api<null>(`/api/thoughts/${thoughtId}`, { method: "DELETE", keepalive: true });
+        forgetDraft();
+      } catch (cause) {
+        setStatus(cause instanceof Error && cause.message ? cause.message : "Unable to delete thought.", "error");
+        throw cause;
+      }
+    });
+    router.push(thoughtsHref("/thoughts", filters));
+  };
+  const saveText = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? (savedFresh || !savedAt ? "Saved just now" : savedAtLabel(savedAt)) : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : "";
 
-  return <div className="thought-page" data-section="thoughts">
-    <PageHeading><span className="tab" aria-hidden="true" />{id === null ? "New thought" : "Edit thought"}</PageHeading>
-    <p className="page-intro">Write it down before it slips away.</p>
-    {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRevision((value) => value + 1)}>Retry thought</button></div>}
-    {corruptDraft !== null && <div role="alert" className="thought-draft-error"><p>Your saved draft could not be read. It remains in this browser. Copy what you need from it below, then discard it to keep editing this thought.</p><pre>{corruptDraft}</pre><button type="button" onClick={discardCorruptDraft}>Discard draft</button></div>}
+  return <section className={`leaf ${styles.leaf}`} aria-labelledby="thought-leaf-title">
+    <h2 id="thought-leaf-title" className="visually-hidden">{id === null ? "New thought" : "Edit thought"}</h2>
+    <div className={styles.top}>
+      <Link href={thoughtsHref("/thoughts", filters)} className={styles.back}>{icons.left}Thoughts</Link>
+      <div className={styles.typeChips} role="group" aria-label="Thought type">
+        {types.map((type) => <button key={type.id} type="button" className={styles.typeChip} aria-pressed={ready && value.typeId === type.id} disabled={!ready}
+          onClick={() => change({ ...value, typeId: value.typeId === type.id ? null : type.id })}>
+          <TypeDot types={types} typeId={type.id} />{type.name}
+        </button>)}
+      </div>
+      <div className={styles.status}>
+        <p className={styles.saveState} role="status">{saveStatus === "Saved securely" && icons.check}{saveText}</p>
+        {saveStatus === "Save failed" && corruptDraft === null && <button type="button" className="secondary" disabled={!ready} onClick={() => { if (id === null) forgetThoughtCreate(draftKey); void saver?.flush(); }}>Retry save</button>}
+        {id !== null && <div className={styles.more} ref={more}>
+          <button ref={moreButton} type="button" className={styles.moreToggle} aria-expanded={moreOpen} aria-controls="thought-more" disabled={!ready} onClick={() => setMoreOpen((open) => !open)}>More{chevron}</button>
+          <div id="thought-more" className={styles.menu} hidden={!moreOpen}>
+            <button type="button" className={styles.menuItem} aria-describedby="thought-undo-note" onClick={deleteThought}>Delete thought</button>
+            <p id="thought-undo-note" className={styles.menuNote}>You can undo this for a few seconds.</p>
+          </div>
+        </div>}
+      </div>
+    </div>
+    {error && <div role="alert" className={styles.notice}><p>{error}</p><button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>Retry thought</button></div>}
+    {corruptDraft !== null && <div role="alert" className={styles.notice}><p>Your saved draft could not be read. It remains in this browser. Copy what you need from it below, then discard it to keep editing this thought.</p><pre>{corruptDraft}</pre><button type="button" onClick={discardCorruptDraft}>Discard draft</button></div>}
     {conflict !== null && <DraftConflict text={[conflict.draft.title, conflict.draft.content].filter(Boolean).join("\n\n")}
       onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
       onUse={() => {
         setValue(conflict.draft);
+        setParts(splitTagLine(conflict.draft.content));
         localStorage.setItem(`${draftKey}:base`, base.current);
         setConflict(null);
         void saver?.flush();
       }} />}
-    {!ready && !error && corruptDraft === null && conflict === null && <p role="status">Loading thought…</p>}
-    <div className="thought-editor">
-      <label htmlFor="thought-type">Thought type</label>
-      <select id="thought-type" disabled={!ready} value={ready ? value.typeId ?? "" : ""} onChange={(event) => change({ ...value, typeId: event.target.value ? Number(event.target.value) : null })}>
-        <option value="">Uncategorized</option>
-        {types.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-      </select>
-      <label htmlFor="thought-title">Title (optional)</label>
-      <input id="thought-title" maxLength={200} disabled={!ready} value={ready ? value.title ?? "" : ""} onChange={(event) => change({ ...value, title: event.target.value || null })} />
-      <label htmlFor="thought-content">Thought</label>
-      <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => document.getElementById("thought-content")?.focus()); }} />
-      <textarea id="thought-content" rows={16} hidden={view === "read"} disabled={!ready} value={ready ? value.content : ""} onChange={(event) => change({ ...value, content: event.target.value })} />
-      {view === "read" && (ready && value.content.trim() ? <Markdown className="thought-read" text={value.content} /> : <p className="note">Nothing written yet.</p>)}
-      {ready && parseTags(`${value.title ?? ""} ${value.content}`).length > 0 && <p className="tags-in"><span>Tags in this thought</span><TagList text={`${value.title ?? ""} ${value.content}`} /></p>}
-      <div className="editor-footer">
-        <span className="saved" role="status">{saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? <>{icons.check}Saved</> : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : ""}</span>
-        {saveStatus === "Save failed" && corruptDraft === null && <button type="button" disabled={!ready} onClick={() => { if (id === null) forgetThoughtCreate(draftKey); void saver?.flush(); }}>Retry save</button>}
-        {id !== null && <button type="button" className="danger" disabled={!ready} onClick={() => setDeleting(true)}>Delete thought</button>}
+    {!ready && !error && corruptDraft === null && conflict === null && <p role="status" className={styles.loading}>Loading thought…</p>}
+    <label htmlFor="thought-title" className="visually-hidden">Title (optional)</label>
+    <input id="thought-title" className={styles.title} maxLength={200} placeholder="Title" disabled={!ready} value={ready ? value.title ?? "" : ""} onChange={(event) => change({ ...value, title: event.target.value || null })} />
+    <label htmlFor="thought-content" className="visually-hidden">Thought</label>
+    <textarea id="thought-content" className={styles.body} aria-describedby="thought-content-hint" hidden={view === "read"} disabled={!ready} value={ready ? parts.body : ""} onChange={(event) => changeBody(event.target.value)} />
+    <p id="thought-content-hint" className="visually-hidden">A #word you type becomes a tag.</p>
+    {view === "read" && (ready && parts.body.trim() ? <Markdown className={styles.read} text={parts.body} /> : <p className={styles.nothing}>Nothing written yet.</p>)}
+    <div className={styles.foot}>
+      <div className={styles.tags} role="group" aria-label="Tags">
+        {tags.length > 0 && <ul className={styles.chips}>
+          {tags.map((tag) => <li key={tag} className={styles.chip}>
+            <Link href={thoughtsHref("/thoughts", { q: "", typeId: "", tag })} className={styles.chipLink}><span className="visually-hidden">Show thoughts tagged </span>#{tag}</Link>
+            <button type="button" className={styles.chipRemove} aria-label={`Remove tag ${tag}`} disabled={!ready} onClick={() => removeTag(tag)}>{icons.close}</button>
+          </li>)}
+        </ul>}
+        <span className={styles.addTag}>
+          <label htmlFor="thought-add-tag" className="visually-hidden">Add a tag</label>
+          <span className={styles.hash} aria-hidden="true">#</span>
+          <input id="thought-add-tag" placeholder="Add a tag" maxLength={51} disabled={!ready} value={newTag} aria-invalid={tagError ? true : undefined} aria-describedby={tagError ? "thought-tag-error" : undefined}
+            onChange={(event) => { setNewTag(event.target.value); setTagError(""); }} onKeyDown={onTagKey} onBlur={addTag} />
+        </span>
+        {tagError && <p id="thought-tag-error" className={`field-error ${styles.tagError}`}>{tagError}</p>}
+      </div>
+      <div className={styles.footRow}>
+        {createdAt && <p className={styles.created}>{createdLabel(createdAt, today)}</p>}
+        <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => document.getElementById("thought-content")?.focus()); }} />
       </div>
     </div>
-    {deleting && id !== null && <ConfirmDialog title="Please confirm" description="Delete this thought? This cannot be undone." confirmLabel="Delete thought" onClose={() => setDeleting(false)} onConfirm={async () => {
-      await api<null>(`/api/thoughts/${id}`, { method: "DELETE" });
-      try { removeDraft(localStorage, draftKey); } catch {}
-      router.push("/thoughts");
-    }} />}
-  </div>;
+  </section>;
 }

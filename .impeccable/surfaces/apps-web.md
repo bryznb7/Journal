@@ -13,7 +13,7 @@ The whole signed-in app (shell, Home, Journal, Thoughts, Memories, Wishlist, wee
 
 ## Audience and job
 
-One person keeping a private daily journal, usually in the evening, on a laptop at a desk or a phone in bed. The job is to write today's page in as few steps as possible, then glance at the week, a past-year memory, goals and recent thoughts. Owner feedback on the Moleskine build: too many boxes and numbers, hard to move around on the phone (drawer, no tabs), cold or plain, confusing buttons and words.
+One person keeping a private daily journal, usually in the evening, on a laptop at a desk or a phone in bed. The job is to write today's page in as few steps as possible, then glance at the week, a past-year memory, goals and recent thoughts. Owner feedback on the earlier Moleskine and Open Planner builds: too many boxes and numbers, hard to move around on the phone, cold or plain, confusing buttons and words; the owner asked for professional, attractive, friendly and modern.
 
 ## Constraints
 
@@ -21,22 +21,22 @@ Keep every behaviour, route, autosave/draft/conflict rule, accessibility contrac
 
 ## Direction contract
 
-THESIS: Home is an open two-page spread: today's page on the left, already writable, and your week told in words on the right. It refuses the category's card wall of KPI tiles, streak card and heatmap boxes that the Moleskine Home shipped.
+THESIS: Every day is one leaf of a tear-off desk day calendar: Home opens on today's leaf, already writable, with the week and the earlier days as a rail beside it. It refuses the category's card wall of KPI tiles, streak counters and heatmap boxes, and the Open Planner's gridded desk, index tabs and underlined text actions.
 
-OWN-WORLD: A pale blue-grey desk (#E9EEF2) under a faint 24px grid; bright white pages (radius 16, soft two-layer shadow, a gutter shade where two pages meet); ink #1E2A32, muted #5E6B75. Small coloured index tabs (10x20, radius 3) mark sections: Journal coral #EE6A4D, Thoughts sky #3BA3D9, Memories mustard #E9B949, Wishlist green #34A37F; beyond tabs, colour appears only as the coral caret, focus ring and today marker. Figtree for the interface, Literata for what you write and read, on 32px ruled lines. Primary buttons are ink-filled; secondary actions are underlined text. Dark: a night desk with the same grid, slate pages, the same tabs.
+OWN-WORLD: A cool neutral ground (#f3f4f6) with a flat panel grey (#eceef1) for the sidebar and secondary panels; white leaves (#ffffff, 1px hairline #e5e7eb, radius 4px top and 12px bottom, one soft two-layer shadow) with a perforated top edge and stacked edges beneath; ink #1c1c1e, muted #5f6672, field outlines #7d8490. Calendar colour with real jobs: red #d93a3f for today, written-day dots and Sundays (text #b42a30), blue #2a64cf for Saturdays and the 2px focus ring. Section accents (Journal red, Thoughts blue, Memories amber #c98a12, Wishlist green #2f8a5f) are 6 to 8px dots only; no side stripes. Figtree for the interface and the 800-weight date numeral, Literata for what people write and read, on 36px ruled lines. One ink-filled primary per view; secondary actions are outlined or plain buttons with chevrons. Night: ground #121417, leaves #1c1f24, ink #eceef1, red and blue lifted for contrast.
 
-STORY: The visitor sees today's question and a page with the cursor in it, writes a line without going anywhere, and reads on the facing page how the week went, what they wrote a year ago, their goals and latest thoughts. Writing today takes one step.
+STORY: The visitor sees today's numeral, today's question and a ruled leaf with the cursor in it, writes a line without going anywhere, and reads beside it how the last seven days went in words, what they wrote a year ago and the earlier days, with goals and latest thoughts below. Writing today takes one step; nothing counts streaks.
 
-FIRST VIEWPORT: Laptop: a 232px sidebar on the desk (wordmark, five tabbed nav rows, account at the foot), a pill search at top right, then one spread filling the content area. Left page: weekday in Literata 38/600 with the date and save state beside it, the question after a coral dot, the ruled writing area with the caret, a footer with word count, "Another question" and "Open full page". Right page: greeting, one sentence, a 7-day strip, then "A year ago today", "Goals", "Latest thoughts", each headed by its tab. Phone: top bar (wordmark, search, account), the day strip, today's page full width, the facing page's sections stacked below, and a five-tab bottom bar.
+FIRST VIEWPORT: Laptop: a 248px labelled sidebar on the panel grey (leaf mark and wordmark, search with Ctrl K, Home, Journal, Thoughts, Memories, Wishlist, a Reviews group, Settings and the account at the foot), then today's perforated leaf: "Week 49 · Day 336 of 365", the 128px numeral with weekday, month and a red Today mark, today's question with "Another question", the ruled Literata writing area, the save state and an outlined "Open full page". Beside it a leaf rail: "Last 7 days" (day strip with Saturday blue, Sunday red, today topped in red, word totals, one sentence), "A year ago today", "Earlier days". Goals and Latest thoughts sit below. 768 to 1023px: an 88px labelled icon rail. Phone: a 56px top bar (wordmark, search, account), today's leaf full width with an 88px numeral, the rail stacked below, and a fixed five-tab bottom bar.
 
-FORM: Open Planner, a one-page-a-day planner with index tabs; second on the ordered list (Impeccable's pick, chosen by the owner over the assigned Line Map). seed:ec6c998958018996
+FORM: Day Leaf, a tear-off desk day calendar (himekuri) with one leaf per day; chosen by the owner from Impeccable's decision round, per-screen variants picked by reviewer and picker agents (docs/superpowers/specs/2026-12-02-day-leaf-redesign-design.md); seed:8b1dbc999ce5e66a.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 
 ## Memorable moment
 
-Opening Dearo with the cursor already on today's ruled page, the question waiting above it.
+Opening Dearo to today's torn-off leaf, the big date numeral in the corner and the cursor already on its ruled lines.
 
 ## Unresolved decisions
 
-None open. Builder calls are listed in docs/superpowers/specs/2026-12-01-open-planner-redesign-design.md.
+None open. Builder calls are listed in docs/superpowers/specs/2026-12-02-day-leaf-redesign-design.md.

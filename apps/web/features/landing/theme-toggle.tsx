@@ -5,8 +5,9 @@ import { icons } from "../../components/icons";
 import { useClientValue } from "../../components/use-client-value";
 import { savePublicTheme } from "../../lib/theme";
 import type { AppearanceMode } from "../../lib/types";
+import styles from "./theme-toggle.module.css";
 
-const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
+const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "System", "system"]];
 
 export function ThemeToggle() {
   const painted = useClientValue<AppearanceMode>(() => {
@@ -32,10 +33,10 @@ export function ThemeToggle() {
   };
 
   return (
-    <div role="radiogroup" aria-label="Appearance" className="public-theme" onKeyDown={move}>
+    <div role="radiogroup" aria-label="Appearance" className={styles.group} onKeyDown={move}>
       {themeChoices.map(([m, label, icon]) => (
-        <button key={m} type="button" role="radio" aria-checked={m === mode} tabIndex={m === mode ? 0 : -1} onClick={() => choose(m)}>
-          {icons[icon]}<span className="public-theme-label">{label}</span>
+        <button key={m} type="button" role="radio" aria-checked={m === mode} tabIndex={m === mode ? 0 : -1} className={styles.option} onClick={() => choose(m)}>
+          {icons[icon]}<span className={styles.label}>{label}</span>
         </button>
       ))}
     </div>

@@ -4,5 +4,5 @@ import { ResetPasswordForm } from "../../features/account/auth-forms";
 export const metadata = { title: "Choose a new password – Dearo" };
 
 export default function ResetPasswordPage() {
-  return <AuthPage title="Start again securely."><ResetPasswordForm /></AuthPage>;
+  return <AuthPage><ResetPasswordForm /></AuthPage>;
 }

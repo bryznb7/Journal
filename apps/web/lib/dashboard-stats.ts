@@ -1,3 +1,4 @@
+import { shortDay } from "./dates";
 import { addDays, lastDays } from "./activity";
 import { weekdayName } from "./review";
 import type { Dashboard } from "./types";
@@ -43,9 +44,17 @@ export function weeklySummary(stats: DashboardStats): string {
   return `You wrote on ${stats.daysThisWeek} of the last 7 days, ${words} in all${longest}.${more}`;
 }
 
-export function streakNote(count: number, startedToday: boolean): string {
-  if (startedToday) return count > 1 ? `${count} days in a row.` : "Today is written.";
-  return count > 0 ? `Write today to make it ${count + 1}.` : "A fresh start is one line away.";
+export function earlierDays(activity: Dashboard["activity"], today: string) {
+  const written = activity.filter((day) => day.words > 0 && day.date < today).sort((a, b) => b.date.localeCompare(a.date));
+  const first = written.at(-1)?.date;
+  const open = first ? lastDays(activity, addDays(today, -1), 6).filter((day) => !day.words && day.date > first).reverse().slice(0, 2).map((day) => day.date) : [];
+  return { written: written.slice(0, 3), open };
+}
+
+export function relativeDay(date: string, today: string): string {
+  if (date === today) return "Today";
+  if (date === addDays(today, -1)) return "Yesterday";
+  return shortDay(date, today);
 }
 
 export function changeNote(stats: DashboardStats): string {

@@ -4,7 +4,7 @@ import test from "node:test";
 import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import type { Settings } from "../lib/types";
 
-test("applyThemeColor keeps one leading theme-color tag for Light or Dark and removes it for Auto", () => {
+test("applyThemeColor keeps one leading theme-color tag for Light or Dark and removes it for System", () => {
   const head: { id: string; name: string; content: string; attrs: Record<string, string>; setAttribute(k: string, v: string): void; remove(): void }[] = [];
   const doc = {
     head: { prepend: (meta: (typeof head)[number]) => { head.unshift(meta); } },
@@ -16,10 +16,10 @@ test("applyThemeColor keeps one leading theme-color tag for Light or Dark and re
     })
   } as unknown as Document;
   applyThemeColor("dark", doc);
-  assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#12181d"]]);
+  assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#121417"]]);
   assert.equal(head[0].attrs.property, "daybook-theme-color");
   applyThemeColor("light", doc);
-  assert.deepEqual(head.map((meta) => meta.content), ["#e9eef2"]);
+  assert.deepEqual(head.map((meta) => meta.content), ["#f3f4f6"]);
   applyThemeColor("system", doc);
   assert.deepEqual(head, []);
 });
@@ -29,19 +29,19 @@ test("the bootstrap script marks its theme-color tag so React cannot adopt it", 
   assert.match(bootstrap, /meta\.setAttribute\("property", "daybook-theme-color"\)/);
 });
 
-test("title-bar colours match --page across css, layout, bootstrap, theme, manifest and offline page", () => {
+test("title-bar colours match --ground across css, layout, bootstrap, theme, manifest and offline page", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const css = read("../app/globals.css");
   const files = { layout: read("../app/layout.tsx"), bootstrap: read("../public/theme-bootstrap.js"), theme: read("../lib/theme.ts"), offline: read("../public/offline.html") };
   const manifest = read("../app/manifest.ts");
-  for (const colour of ["#e9eef2", "#12181d"]) {
-    assert.ok(css.includes(`--page: ${colour}`), `--page ${colour}`);
+  for (const colour of ["#f3f4f6", "#121417"]) {
+    assert.ok(css.includes(`--ground: ${colour}`), `--ground ${colour}`);
     for (const [name, text] of Object.entries(files)) assert.ok(text.includes(colour), `${name} ${colour}`);
   }
-  assert.match(manifest, /background_color: "#e9eef2"/);
-  assert.match(manifest, /theme_color: "#e9eef2"/);
+  assert.match(manifest, /background_color: "#f3f4f6"/);
+  assert.match(manifest, /theme_color: "#f3f4f6"/);
   for (const [name, text] of Object.entries({ css, manifest, ...files })) {
-    for (const old of ["#f7f7f5", "#171716"]) assert.ok(!text.includes(old), `${name} still has ${old}`);
+    for (const old of ["#f7f7f5", "#171716", "#e9eef2", "#12181d"]) assert.ok(!text.includes(old), `${name} still has ${old}`);
   }
   assert.ok(files.offline.includes("--hairline:") && !files.offline.includes("--border:"), "offline page uses --hairline");
 });

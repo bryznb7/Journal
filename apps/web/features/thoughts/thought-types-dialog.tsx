@@ -6,8 +6,9 @@ import { useDaybook, type DaybookContext } from "../../components/app-shell";
 import { useIsClient } from "../../components/use-client-value";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { createTypeRenamer } from "../../lib/settings";
-import { typeChipClass } from "../../lib/thoughts";
 import type { ThoughtType } from "../../lib/types";
+import { TypeDot } from "./type-dot";
+import styles from "./thought-types-dialog.module.css";
 
 function ThoughtTypeRow({ type, types, api, setStatus, onSaved, onDelete, disabled }: {
   type: ThoughtType;
@@ -40,12 +41,12 @@ function ThoughtTypeRow({ type, types, api, setStatus, onSaved, onDelete, disabl
     } finally { setSaving(false); }
   };
 
-  return <li>
-    <i className={`swatch ${typeChipClass(types, type.id)}`} aria-hidden="true" />
-    <input ref={input} aria-label={`Thought type ${type.name}`} maxLength={50} value={name} disabled={saving || disabled}
+  return <li className={styles.row}>
+    <TypeDot types={types} typeId={type.id} />
+    <input ref={input} className={styles.input} aria-label={`Thought type ${type.name}`} maxLength={50} value={name} disabled={saving || disabled}
       onChange={(event) => { if (!renamer.pending() && !disabled) setName(event.target.value); }}
       onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void rename(); } }} />
-    <button type="button" disabled={saving || disabled} onClick={() => { void rename(); }}>Rename</button>
+    <button type="button" className="secondary" disabled={saving || disabled} onClick={() => { void rename(); }}>Rename</button>
     <button className="danger" type="button" disabled={saving || disabled} onClick={() => onDelete(type)}>Delete</button>
   </li>;
 }
@@ -99,23 +100,23 @@ export function ThoughtTypesDialog({ types, onTypesChange, onClosed }: {
   };
 
   return <>
-    <button ref={trigger} type="button" className="ghost" aria-haspopup="dialog" onClick={() => setOpen(true)}>Manage types</button>
-    {mounted && createPortal(<dialog ref={dialog} className="types-dialog" aria-labelledby="types-dialog-title" onClose={() => { if (open) close(); }}>
-      <div className="types-dialog-head">
-        <h2 id="types-dialog-title">Thought types</h2>
-        <button type="button" className="ghost" onClick={close}>Done</button>
+    <button ref={trigger} type="button" className={`secondary ${styles.trigger}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>Manage types</button>
+    {mounted && createPortal(<dialog ref={dialog} className={styles.dialog} aria-labelledby="types-dialog-title" onClose={() => { if (open) close(); }}>
+      <div className={styles.head}>
+        <h2 id="types-dialog-title" className={styles.title}>Thought types</h2>
+        <button type="button" className="secondary" onClick={close}>Done</button>
       </div>
-      <p className="note">Deleting a type keeps its thoughts; they become Uncategorized.</p>
-      <form className="types-add" onSubmit={(event) => { void addType(event); }}>
+      <p className={styles.note}>Deleting a type keeps its thoughts; they become Uncategorized.</p>
+      <form className={styles.add} onSubmit={(event) => { void addType(event); }}>
         <label className="visually-hidden" htmlFor="new-thought-type">New thought type</label>
-        <input ref={addInput} id="new-thought-type" placeholder="New type, e.g. Dream" maxLength={50} value={newName} disabled={adding || settingsLocked} onChange={(event) => setNewName(event.target.value)} />
+        <input ref={addInput} className={styles.input} id="new-thought-type" placeholder="New type, e.g. Dream" maxLength={50} value={newName} disabled={adding || settingsLocked} onChange={(event) => setNewName(event.target.value)} />
         <button className="primary" type="submit" disabled={adding || settingsLocked}>Add type</button>
       </form>
       {types.length
-        ? <ul className="type-list">{types.map((type) => <ThoughtTypeRow key={type.id} type={type} types={types} api={api} setStatus={setStatus} disabled={settingsLocked}
+        ? <ul className={styles.list}>{types.map((type) => <ThoughtTypeRow key={type.id} type={type} types={types} api={api} setStatus={setStatus} disabled={settingsLocked}
             onSaved={(saved) => { onTypesChange((current) => current.map((item) => item.id === saved.id ? saved : item)); setChanged(true); }}
             onDelete={setDeleting} />)}</ul>
-        : <p className="note">No types yet. Add one to start sorting your thoughts.</p>}
+        : <p className={styles.note}>No types yet. Add one to start sorting your thoughts.</p>}
     </dialog>, document.body)}
     {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.name}? Its writing will become Uncategorized.`} confirmLabel="Delete type" onClose={() => setDeleting(null)} onConfirm={async () => {
       if (settingsLocked) return;

@@ -6,5 +6,5 @@ export const metadata = { title: "Confirm your email – Dearo" };
 
 export default async function VerifyEmailPage() {
   await connection();
-  return <AuthPage title="Confirm your email."><VerifyEmailForm siteKey={process.env.TURNSTILE_SITE_KEY?.trim() || undefined} /></AuthPage>;
+  return <AuthPage><VerifyEmailForm siteKey={process.env.TURNSTILE_SITE_KEY?.trim() || undefined} /></AuthPage>;
 }

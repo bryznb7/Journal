@@ -65,3 +65,63 @@ export function typeChipClass(types: { id: number }[], typeId: number | null): s
   const index = typeId === null ? -1 : types.findIndex((type) => type.id === typeId);
   return index >= 0 && index % 4 < 3 ? `chip-${index % 4}` : "";
 }
+
+export type DeleteRun = (leaving: boolean) => Promise<void>;
+
+export function createDeleteQueue(schedule: (run: () => void, delay: number) => number, clear: (timer: number) => void, delay = 6000) {
+  type Snapshot = { pending: number | null; undoable: boolean; deleted: readonly number[] };
+  let snapshot: Snapshot = { pending: null, undoable: false, deleted: [] };
+  let current: { id: number; timer: number; run: DeleteRun } | null = null;
+  const listeners = new Set<() => void>();
+  const set = (next: Snapshot) => { snapshot = next; for (const listener of listeners) listener(); };
+  const commit = (entry: { id: number; run: DeleteRun }, leaving: boolean) => entry.run(leaving).then(
+    () => set({ ...snapshot, pending: snapshot.pending === entry.id ? null : snapshot.pending, deleted: [...snapshot.deleted, entry.id] }),
+    () => set({ ...snapshot, pending: snapshot.pending === entry.id ? null : snapshot.pending })
+  );
+  return {
+    schedule(id: number, run: DeleteRun) {
+      if (current) { clear(current.timer); void commit(current, false); current = null; }
+      const entry = { id, run, timer: 0 };
+      entry.timer = schedule(() => {
+        if (current === entry) { current = null; set({ ...snapshot, undoable: false }); }
+        void commit(entry, false);
+      }, delay);
+      current = entry;
+      set({ ...snapshot, pending: id, undoable: true });
+    },
+    undo() {
+      if (!current) return null;
+      const id = current.id;
+      clear(current.timer);
+      current = null;
+      set({ ...snapshot, pending: null, undoable: false });
+      return id;
+    },
+    flush(): Promise<void> {
+      if (!current) return Promise.resolve();
+      const entry = current;
+      clear(entry.timer);
+      current = null;
+      set({ ...snapshot, undoable: false });
+      return commit(entry, true);
+    },
+    snapshot: () => snapshot,
+    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; }
+  };
+}
+
+export const thoughtDeletes = createDeleteQueue((run, delay) => window.setTimeout(run, delay), (timer) => window.clearTimeout(timer));
+
+type LeaveTarget = Pick<Window, "addEventListener" | "removeEventListener">;
+type LeaveDocument = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+
+export function flushOnLeave(win: LeaveTarget, doc: LeaveDocument, flush: () => unknown): () => void {
+  const leave = () => { void flush(); };
+  const hidden = () => { if (doc.visibilityState === "hidden") void flush(); };
+  win.addEventListener("pagehide", leave);
+  doc.addEventListener("visibilitychange", hidden);
+  return () => {
+    win.removeEventListener("pagehide", leave);
+    doc.removeEventListener("visibilitychange", hidden);
+  };
+}

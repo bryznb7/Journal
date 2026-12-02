@@ -27,13 +27,13 @@ function files(dir: string): string[] {
 test("AC-32 one public h1 and labelled sections", () => {
   for (const [name, html] of Object.entries(pages)) {
     assert.equal(html.split("<h1").length - 1, 1, `${name} h1 count`);
-    assert.ok(html.includes('<h1 class="public-h1"'), `${name} public-h1`);
+    assert.match(html, /<h1\b[^>]*\sclass="[^"]+"/, `${name} styled h1`);
     for (const m of html.matchAll(/aria-labelledby="([^"]+)"/g)) assert.ok(html.includes(`id="${m[1]}"`), `${name} id ${m[1]}`);
   }
   for (const f of ["forgot-password", "reset-password", "sign-in/[[...sign-in]]", "sign-up/[[...sign-up]]", "verify-email"]) {
     assert.ok(read(`app/${f}/page.tsx`).includes("import { AuthPage }"), f);
   }
-  assert.ok(read("app/not-found.tsx").includes("import { AuthPage }"));
+  assert.ok(read("app/not-found.tsx").includes("import { PublicShell }"));
   for (const f of files("app")) if (/\.tsx?$/.test(f)) assert.ok(!read(f).includes("PageHeading"), f);
   assert.ok(read("app/layout.tsx").includes('lang="en"'));
 });

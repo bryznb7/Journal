@@ -18,6 +18,7 @@ import {
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
 import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
+import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
 import { localDateString, watchLocalDay } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
@@ -26,9 +27,10 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { UpdateBanner } from "./update-banner";
 import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
-import { icons, logo, sectionIcon, type Section } from "./icons";
+import { icons, leafMark, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
 import { useClientValue } from "./use-client-value";
+import styles from "./app-shell.module.css";
 
 export type DaybookContext = {
   userId: string;
@@ -64,7 +66,7 @@ const navigation: [string, string, Section][] = [
   ["Memories", "/memories", "memories"],
   ["Wishlist", "/wishlist", "wishlist"]
 ];
-const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
+const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "System", "system"]];
 
 export function useDaybook(): DaybookContext {
   const value = useContext(ShellContext);
@@ -149,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }), [identity]);
 
   const signOutNow = useCallback(async () => {
+    await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
@@ -163,10 +166,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     } catch (e) { setStatus((e as Error).message, "error"); }
   }, [setStatus, signOutNow, userId]);
 
+  useEffect(() => flushOnLeave(window, document, thoughtDeletes.flush), []);
+
   useEffect(() => {
     try {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
+      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId, today).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
     } catch {}
   }, [pathname, userId, today]);
 
@@ -348,81 +353,93 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const unwritten = todayWritten === false;
   const toggleMenu = (button: HTMLButtonElement) => { accountButton.current = button; setMenuOpen(!menuOpen); };
+  const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const page = (active: boolean) => active ? "page" as const : undefined;
+  const yearHref = `/year/${today.slice(0, 4)}`;
+  const shortcut = isMac ? "⌘ K" : "Ctrl K";
   const navLinks = (kind: "side" | "tab") => navigation.map(([label, href, section]) => (
-    <Link
-      className={kind === "side" ? "side-item" : "tab-item"}
-      data-section={section}
-      href={href}
-      key={href}
-      title={kind === "side" && collapsed ? label : undefined}
-      aria-current={pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined}
-    >
-      <span className="side-icon">{sectionIcon(section)}</span>
-      {kind === "side" && <span className="tab" aria-hidden="true" />}
-      <span className="side-label">{label}</span>
-      {section === "journal" && unwritten && <><span className="visually-hidden">, today not written yet</span><i className="side-dot" aria-hidden="true" /></>}
-    </Link>
+    <li key={href}>
+      <Link className={kind === "side" ? styles.navLink : styles.tab} href={href} aria-current={page(isCurrent(href))}>
+        {sectionIcon(section)}
+        <span className={styles.navLabel}>{label}</span>
+        {section === "journal" && unwritten && <><span className="visually-hidden">, today not written yet</span><i className={styles.dot} aria-hidden="true" /></>}
+      </Link>
+    </li>
   ));
+  const reviewLinks = (close?: () => void) => <ul className={styles.navList}>
+    <li><Link className={styles.navLink} href="/week" aria-current={page(pathname === "/week")} onClick={close}>{icons.calendar}<span className={styles.navLabel}>This week</span></Link></li>
+    <li><Link className={styles.navLink} href={yearHref} aria-current={page(pathname.startsWith("/year/"))} onClick={close}>{icons.year}<span className={styles.navLabel}>This year</span></Link></li>
+  </ul>;
   const accountToggle = (className: string, children: ReactNode) => (
     <button className={className} type="button" data-account-toggle="" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={(event) => toggleMenu(event.currentTarget)}>
       {children}
     </button>
   );
+  const avatar = <span className={styles.avatar} aria-hidden="true">{initial}</span>;
+  const closeMenu = () => setMenuOpen(false);
 
   return (
     <ShellContext.Provider value={context}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <div className="app-shell" data-collapsed={collapsed ? "" : undefined}>
-        <header className="mobile-bar">
-          <Link className="brand" href="/dashboard" aria-label="Dearo home">{logo}<span className="brand-name">Dearo</span></Link>
-          <button type="button" className="icon-btn flat" aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
-          {accountToggle("mobile-account", <span className="side-avatar" aria-hidden="true">{initial}</span>)}
-        </header>
-        <aside className="app-sidebar" id="app-sidebar">
-          <div className="side-top">
-            <Link className="brand" href="/dashboard" aria-label="Dearo home">
-              {logo}<span className="brand-name side-hide">Dearo</span>
-            </Link>
-            <button type="button" className="icon-btn flat side-collapse" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} onClick={toggleCollapsed}>{icons.panel}</button>
+      <div className={`app-shell ${styles.shell}`} data-collapsed={collapsed ? "" : undefined}>
+        <header className={styles.topBar}>
+          <Link className={styles.brand} href="/dashboard" aria-label="Dearo home">{leafMark}<span className={styles.brandName}>Dearo</span></Link>
+          <div className={styles.topActions}>
+            <button type="button" className={styles.iconButton} aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
+            {accountToggle(styles.iconButton, avatar)}
           </div>
-          <nav id="primary-nav" aria-label="Primary navigation">{navLinks("side")}</nav>
-          <div className="side-account">
-            {accountToggle("side-user", <>
-              <span className="side-avatar" aria-hidden="true">{initial}</span>
-              <span className="side-name"><strong>{name}</strong><small>{email}</small></span>
-              <span className="side-chevron" aria-hidden="true">{icons.right}</span>
+        </header>
+        <aside className={styles.sidebar} id="app-sidebar" aria-label="Sidebar">
+          <div className={styles.sideTop}>
+            <Link className={styles.brand} href="/dashboard" aria-label="Dearo home">{leafMark}<span className={styles.brandName}>Dearo</span></Link>
+            <button type="button" className={styles.collapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="app-sidebar" onClick={toggleCollapsed}>{icons.panel}</button>
+          </div>
+          <button type="button" className={styles.searchButton} aria-label="Search your journal" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={() => openSearch()}>
+            {icons.search}<span className={styles.searchLabel}>Search</span><kbd className={styles.kbd}>{shortcut}</kbd>
+          </button>
+          <nav aria-label="Primary navigation"><ul className={styles.navList}>{navLinks("side")}</ul></nav>
+          <nav className={styles.group} aria-labelledby="shell-reviews">
+            <p className={styles.groupTitle} id="shell-reviews">Reviews</p>
+            {reviewLinks()}
+          </nav>
+          <div className={styles.foot}>
+            <Link className={styles.navLink} href="/settings" aria-current={page(isCurrent("/settings"))}>{icons.settings}<span className={styles.navLabel}>Settings</span></Link>
+            {accountToggle(styles.accountButton, <>
+              {avatar}
+              <span className={styles.accountName}><strong>{name}</strong><small>{email}</small></span>
+              <span className={styles.chevron} aria-hidden="true">{icons.right}</span>
             </>)}
           </div>
         </aside>
-        <div className="app-content">
-          <div className="shell-topbar">
-            <button type="button" className="search-field" aria-label="Search your journal" onClick={() => openSearch()}>
-              {icons.search}<span>Search your journal</span><kbd>{isMac ? "⌘ K" : "Ctrl K"}</kbd>
-            </button>
-          </div>
-          {outdated && <UpdateBanner />}
+        <div className={styles.content}>
+          {outdated && <div className={styles.banner}><UpdateBanner /></div>}
           <main id="main-content" tabIndex={-1}>
             {drafts.length > 0 && <p role="status" className="note">Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
             {children}
           </main>
         </div>
-        <nav className="tab-bar" aria-label="Primary navigation">{navLinks("tab")}</nav>
+        <nav className={styles.tabBar} aria-label="Primary navigation"><ul className={styles.tabList}>{navLinks("tab")}</ul></nav>
       </div>
       {menuOpen && (
-        <div className="side-menu account-menu" id="account-menu" ref={accountMenu} role="group" aria-label="Account">
-          <p className="side-menu-head"><strong>{account.name}</strong><small>{email}</small></p>
-          <p className="side-menu-title" id="appearance-label">Appearance</p>
+        <div className={styles.menu} id="account-menu" ref={accountMenu} role="group" aria-label="Account">
+          <p className={styles.menuHead}><strong>{account.name}</strong><small>{email}</small></p>
+          <p className={styles.menuTitle} id="appearance-label">Appearance</p>
           <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
             {themeChoices.map(([mode, label, icon], index) => (
               <button key={mode} type="button" role="radio" tabIndex={index === Math.max(themeChoices.findIndex(([m]) => m === settings.appearanceMode), 0) ? 0 : -1} aria-checked={settings.appearanceMode === mode} disabled={themeDisabled} onClick={() => chooseTheme(mode)}>
-                {icons[icon]}{label}{settings.appearanceMode === mode && <span className="side-check">{icons.check}</span>}
+                {icons[icon]}{label}{settings.appearanceMode === mode && <span className={styles.check}>{icons.check}</span>}
               </button>
             ))}
           </div>
+          <div className={styles.menuReviews}>
+            <hr />
+            <p className={styles.menuTitle} id="menu-reviews">Reviews</p>
+            <nav aria-labelledby="menu-reviews">{reviewLinks(closeMenu)}</nav>
+          </div>
           <hr />
-          <Link href="/account" onClick={() => setMenuOpen(false)}>Account settings</Link>
-          <Link href="/settings" onClick={() => setMenuOpen(false)}>Settings</Link>
-          <Link href="/help" onClick={() => setMenuOpen(false)}>Help</Link>
+          <Link href="/account" onClick={closeMenu}>Account settings</Link>
+          <Link href="/settings" onClick={closeMenu}>Settings</Link>
+          <Link href="/help" onClick={closeMenu}>Help</Link>
           <InstallButton />
           <button type="button" onClick={signOut}>Sign out</button>
         </div>

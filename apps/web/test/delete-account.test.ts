@@ -20,7 +20,7 @@ test("the deletion page Play links to is a dynamic server page", () => {
 
 test("it names the app, gives the steps and says what is deleted and kept", () => {
   const html = render("help@example.com");
-  assert.match(html, /<h1 class="public-h1">Delete your Dearo account<\/h1>/);
+  assert.match(html, /<h1 class="title">Delete your Dearo account<\/h1>/);
   for (const id of ["steps", "deleted", "kept", "no-access"]) assert.ok(html.includes(`<section aria-labelledby="${id}"`), id);
   for (const href of ["/sign-in", "/account", "/help#export", "/forgot-password"]) assert.ok(html.includes(`href="${href}"`), href);
   for (const s of ["Delete my account", "current password", "cannot be undone", "journal entries", "version history", "thoughts", "wishlist", "reminders", "two-factor", "recovery codes", "sessions"]) assert.ok(html.includes(s), s);

@@ -23,13 +23,13 @@ test("last active text follows the hourly granularity of lastSeenAt", () => {
   assert.equal(lastActiveText(session({ lastSeenAt: at(23 * HOUR) }), now), "Active 23 hours ago");
   assert.equal(lastActiveText(session({ lastSeenAt: at(DAY + HOUR) }), now), "Active yesterday");
   assert.equal(lastActiveText(session({ lastSeenAt: at(3 * DAY) }), now), "Active 3 days ago");
-  assert.equal(lastActiveText(session({ lastSeenAt: "2026-11-10T12:00:00Z" }), now), "Active Nov 10");
-  assert.equal(lastActiveText(session({ lastSeenAt: "2025-12-30T12:00:00Z" }), now), "Active Dec 30, 2025");
+  assert.equal(lastActiveText(session({ lastSeenAt: "2026-11-10T12:00:00Z" }), now), "Active 10 November");
+  assert.equal(lastActiveText(session({ lastSeenAt: "2025-12-30T12:00:00Z" }), now), "Active 30 December 2025");
 });
 
 test("signed-in text names the day the session started", () => {
-  assert.equal(signedInText({ createdAt: "2026-11-02T12:00:00Z" }, now), "Signed in Nov 2");
-  assert.equal(signedInText({ createdAt: "2025-11-02T12:00:00Z" }, now), "Signed in Nov 2, 2025");
+  assert.equal(signedInText({ createdAt: "2026-11-02T12:00:00Z" }, now), "Signed in 2 November");
+  assert.equal(signedInText({ createdAt: "2025-11-02T12:00:00Z" }, now), "Signed in 2 November 2025");
 });
 
 test("revoking removes one row, and revoking the others keeps only this device", () => {
@@ -41,9 +41,14 @@ test("revoking removes one row, and revoking the others keeps only this device",
 test("the Account page shows the signed-in devices card through the shell's API client", () => {
   const page = readFileSync(new URL("../features/account/account-page.tsx", import.meta.url), "utf8");
   const card = readFileSync(new URL("../features/account/sessions-card.tsx", import.meta.url), "utf8");
-  assert.match(page, /<SessionsCard \/>/);
-  assert.match(card, /api<DeviceSessions>\("\/api\/account\/sessions"/);
+  const frame = readFileSync(new URL("../features/settings/settings-frame.tsx", import.meta.url), "utf8");
+  assert.match(page, /open === "devices" && <SessionsCard \/>/);
+  assert.match(frame, /api<DeviceSessions>\("\/api\/account\/sessions"/);
+  assert.match(card, /useSettingsSummary\(\)/);
   assert.match(card, /"\/api\/account\/sessions\/revoke-others", \{ method: "POST" \}/);
   assert.match(card, /`\/api\/account\/sessions\/\$\{encodeURIComponent\(session\.id\)\}`, \{ method: "DELETE" \}/);
   assert.match(card, /session\.current \? signOut\(\)/);
+  assert.match(card, /<ConfirmDialog[\s\S]*?title="Sign out of all other devices\?"/);
+  assert.match(card, /className="secondary"[^\n]*>Sign out of all other devices</);
+  assert.match(card, /<span className=\{styles\.badge\}>This device<\/span>/);
 });

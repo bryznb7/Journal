@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { createThoughtSave, forgetThoughtCreate, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
+import { createDeleteQueue, createThoughtSave, flushOnLeave, forgetThoughtCreate, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
 import { createThoughtFilterNavigation } from "../features/thoughts/thought-list-page";
+import { addTagToLine, countLine, createdLabel, dayHeading, dropTag, endLine, filterCounts, groupByDay, joinCapture, joinTagLine, newestTypeId, savedAtLabel, splitCapture, splitTagLine, starters, thoughtsHref, upsertThought } from "../features/thoughts/thought-view";
+import type { Thought } from "../lib/types";
 
 test("search blur to the unchanged type selector applies the edited query once", () => {
   const visited: string[] = [];
@@ -209,4 +211,199 @@ test("a corrupt thought draft can be discarded, which unlocks the editor", () =>
   const discard = source.slice(source.indexOf("const discardCorruptDraft"), source.indexOf("const discardCorruptDraft") + 300);
   assert.match(discard, /removeDraft\(localStorage, draftKey\)/);
   assert.match(discard, /setCorruptDraft\(null\)/);
+});
+
+const thought = (id: number, fields: Partial<Thought> = {}): Thought => ({
+  id, typeId: null, typeName: "Uncategorized", title: null, content: "", createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-01T10:00:00.000Z", ...fields
+});
+
+test("quick capture: the first line becomes the title and the rest the body", () => {
+  assert.deepEqual(splitCapture("  Weekend project\nBuild a shelf\n\nAsk Mei  "), { title: "Weekend project", content: "Build a shelf\n\nAsk Mei" });
+  assert.deepEqual(splitCapture("One line"), { title: "One line", content: "" });
+  const long = "x".repeat(201);
+  assert.deepEqual(splitCapture(`${long}\nmore`), { title: null, content: `${long}\nmore` });
+  assert.equal(joinCapture({ title: "Weekend project", content: "Build a shelf" }), "Weekend project\nBuild a shelf");
+  assert.equal(joinCapture({ title: null, content: "Only body" }), "Only body");
+});
+
+test("filter links keep q, typeId and tag on the current path", () => {
+  assert.equal(thoughtsHref("/thoughts", { q: "", typeId: "", tag: "" }), "/thoughts");
+  assert.equal(thoughtsHref("/thoughts/4", { q: "oak shelf", typeId: "2", tag: "home" }), "/thoughts/4?q=oak+shelf&typeId=2&tag=home");
+});
+
+test("trailing tag-only lines become chips and join back without loss", () => {
+  assert.deepEqual(splitTagLine("Build a shelf\n\n#home #diy\n"), { body: "Build a shelf", tagLine: "#home #diy" });
+  assert.deepEqual(splitTagLine("Plan the sprint #work"), { body: "Plan the sprint #work", tagLine: "" });
+  assert.deepEqual(splitTagLine("#home"), { body: "", tagLine: "#home" });
+  assert.equal(joinTagLine("Build a shelf", "#home #diy"), "Build a shelf\n\n#home #diy");
+  assert.equal(joinTagLine("Typing \n", ""), "Typing \n");
+  assert.equal(joinTagLine("", "#home"), "#home");
+  const content = "Build a shelf\n\n#home";
+  const parts = splitTagLine(content);
+  assert.equal(joinTagLine(parts.body, parts.tagLine), content);
+});
+
+test("tags are added once and removed from the tag line and the text", () => {
+  assert.equal(addTagToLine("", "#home"), "#home");
+  assert.equal(addTagToLine("#home", "diy"), "#home #diy");
+  assert.equal(addTagToLine("#home", "Home"), "#home");
+  assert.equal(addTagToLine("#home", "3d"), null);
+  assert.equal(addTagToLine("#home", "two words"), null);
+  assert.deepEqual(dropTag({ title: "#Home plans", body: "Fix the #home shelf, not #homework", tagLine: "#home #diy" }, "home"),
+    { title: "Home plans", body: "Fix the home shelf, not #homework", tagLine: "#diy" });
+});
+
+test("days are headed Today, Yesterday, then one long format", () => {
+  assert.equal(dayHeading("2026-12-02", "2026-12-02"), "Today");
+  assert.equal(dayHeading("2026-12-01", "2026-12-02"), "Yesterday");
+  assert.equal(dayHeading("2026-11-30", "2026-12-02"), "Monday 30 November");
+  assert.equal(dayHeading("2025-11-30", "2026-12-02"), "Sunday 30 November 2025");
+  assert.equal(dayHeading("2025-12-31", "2026-01-01"), "Yesterday");
+  assert.equal(createdLabel(new Date(2026, 10, 30, 7, 5).toISOString(), "2026-12-02"), "Created Monday 30 November, 07:05");
+  assert.equal(createdLabel(new Date(2025, 10, 30, 23, 59).toISOString(), "2026-12-02"), "Created Sunday 30 November 2025, 23:59");
+  assert.equal(savedAtLabel(new Date(2026, 11, 2, 0, 5)), "Saved at 00:05");
+  assert.match(createdLabel("2026-12-01T12:14:00.000Z", "2026-12-02"), /^Created (Monday|Tuesday|Wednesday) \d+ December, \d{2}:\d{2}$/);
+});
+
+test("rows group by their local day in list order", () => {
+  const groups = groupByDay([thought(1, { updatedAt: "2026-12-02T12:00:00" }), thought(2, { updatedAt: "2026-12-02T08:00:00" }), thought(3, { updatedAt: "2026-11-30T12:00:00" })], "2026-12-02");
+  assert.deepEqual(groups.map((group) => [group.heading, group.thoughts.map((item) => item.id)]), [["Today", [1, 2]], ["Monday 30 November", [3]]]);
+});
+
+test("one count line follows the active filter, and the list ends kindly", () => {
+  const none = { q: "", typeId: "", tag: "" };
+  assert.equal(countLine(5, none, undefined), "5 thoughts, newest first");
+  assert.equal(countLine(1, { ...none, tag: "home" }, undefined), "1 thought tagged #home");
+  assert.equal(countLine(3, { ...none, typeId: "2" }, { id: 2, name: "Idea" }), "3 thoughts in Idea");
+  assert.equal(countLine(0, { ...none, q: "oak" }, undefined), "0 thoughts matching “oak”");
+  assert.equal(endLine(5), "That is all 5 thoughts.");
+  assert.equal(endLine(1), "That is the only thought.");
+});
+
+test("filter counts cover types and tags, busiest tag first", () => {
+  const counts = filterCounts([thought(1, { typeId: 2, content: "#home #diy" }), thought(2, { typeId: 2, title: "#home" }), thought(3, { content: "plain" })]);
+  assert.equal(counts.types.get(2), 2);
+  assert.equal(counts.types.get(null), 1);
+  assert.deepEqual(counts.tags, [{ tag: "home", count: 2 }, { tag: "diy", count: 1 }]);
+});
+
+test("the capture defaults to the type of the newest thought that still exists", () => {
+  const types = [{ id: 1, name: "Gratitude" }, { id: 2, name: "Idea" }];
+  assert.equal(newestTypeId([thought(1, { typeId: 1, createdAt: "2026-12-01T00:00:00Z" }), thought(2, { typeId: 2, createdAt: "2026-12-02T00:00:00Z" })], types), 2);
+  assert.equal(newestTypeId([thought(1, { typeId: 9 })], types), null);
+  assert.equal(newestTypeId([], types), null);
+  assert.deepEqual(starters([...types, { id: 3, name: "Dream" }]).map((item) => item.name), ["Gratitude", "Idea"]);
+});
+
+test("a saved thought moves to the top of the list in place", () => {
+  const list = [thought(1, { updatedAt: "2026-12-02T10:00:00Z" }), thought(2, { updatedAt: "2026-12-01T10:00:00Z" })];
+  assert.deepEqual(upsertThought(list, thought(2, { updatedAt: "2026-12-03T10:00:00Z", title: "Renamed" })).map((item) => [item.id, item.title]), [[2, "Renamed"], [1, null]]);
+});
+
+const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+
+test("Delete waits for Undo before it sends, and a newer delete sends the older one", async () => {
+  const timers = new Map<number, () => void>();
+  let next = 0;
+  const queue = createDeleteQueue((run) => { timers.set(++next, run); return next; }, (timer) => { timers.delete(timer); });
+  const sent: number[] = [];
+  const run = (id: number) => async () => { sent.push(id); };
+
+  queue.schedule(4, run(4));
+  assert.deepEqual(queue.snapshot(), { pending: 4, undoable: true, deleted: [] });
+  assert.equal(queue.undo(), 4);
+  assert.equal(timers.size, 0);
+  assert.deepEqual(sent, []);
+  assert.equal(queue.snapshot().pending, null);
+
+  queue.schedule(5, run(5));
+  queue.schedule(6, run(6));
+  await settle();
+  assert.deepEqual(sent, [5]);
+  assert.deepEqual(queue.snapshot(), { pending: 6, undoable: true, deleted: [5] });
+
+  [...timers.values()].at(-1)?.();
+  assert.equal(queue.snapshot().undoable, false);
+  assert.equal(queue.undo(), null);
+  await settle();
+  assert.deepEqual(queue.snapshot(), { pending: null, undoable: false, deleted: [5, 6] });
+});
+
+test("a failed delete brings the thought back", async () => {
+  const timers: (() => void)[] = [];
+  const queue = createDeleteQueue((run) => timers.push(run), () => {});
+  queue.schedule(7, async () => { throw new Error("offline"); });
+  timers[0]();
+  await settle();
+  assert.deepEqual(queue.snapshot(), { pending: null, undoable: false, deleted: [] });
+});
+
+test("a pending delete is sent at once, marked as leaving, when the page is left", async () => {
+  const timers = new Map<number, () => void>();
+  let next = 0;
+  const queue = createDeleteQueue((run) => { timers.set(++next, run); return next; }, (timer) => { timers.delete(timer); });
+  const sent: [number, boolean][] = [];
+  await queue.flush();
+  queue.schedule(8, async (leaving) => { sent.push([8, leaving]); });
+  await queue.flush();
+  assert.deepEqual(sent, [[8, true]]);
+  assert.equal(timers.size, 0);
+  assert.equal(queue.undo(), null);
+  assert.deepEqual(queue.snapshot(), { pending: null, undoable: false, deleted: [8] });
+  await queue.flush();
+  assert.deepEqual(sent, [[8, true]]);
+
+  queue.schedule(9, async (leaving) => { sent.push([9, leaving]); });
+  [...timers.values()][0]();
+  await settle();
+  assert.deepEqual(sent, [[8, true], [9, false]]);
+});
+
+test("leaving the page flushes on pagehide and when the tab is hidden, and stops after cleanup", () => {
+  const listen = () => {
+    const handlers = new Map<string, () => void>();
+    return { handlers, addEventListener: (type: string, handler: () => void) => { handlers.set(type, handler); }, removeEventListener: (type: string) => { handlers.delete(type); } };
+  };
+  const win = listen();
+  const doc = { ...listen(), visibilityState: "visible" as DocumentVisibilityState };
+  let flushed = 0;
+  const stop = flushOnLeave(win as unknown as Window, doc as unknown as Document, () => { flushed++; });
+  doc.handlers.get("visibilitychange")?.();
+  assert.equal(flushed, 0);
+  doc.visibilityState = "hidden";
+  doc.handlers.get("visibilitychange")?.();
+  win.handlers.get("pagehide")?.();
+  assert.equal(flushed, 2);
+  stop();
+  assert.equal(win.handlers.size + doc.handlers.size, 0);
+});
+
+test("thought deletion still sends on leave or sign-out and removes the thought's drafts", () => {
+  const editor = readFileSync(new URL("../features/thoughts/thought-editor-page.tsx", import.meta.url), "utf8");
+  const run = editor.slice(editor.indexOf("const deleteThought"));
+  assert.match(run, /if \(leaving\) forgetDraft\(\);/);
+  assert.match(run, /api<null>\(`\/api\/thoughts\/\$\{thoughtId\}`, \{ method: "DELETE", keepalive: true \}\);\s*forgetDraft\(\);/);
+  assert.match(run, /const forgetDraft = \(\) => \{ try \{ removeDraft\(localStorage, key\); \} catch \{\} \};/);
+  const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  assert.match(shell, /useEffect\(\(\) => flushOnLeave\(window, document, thoughtDeletes\.flush\), \[\]\);/);
+  assert.match(shell, /const signOutNow = useCallback\(async \(\) => \{\s*await thoughtDeletes\.flush\(\);\s*await signOutDevice\(/);
+});
+
+const listSource = () => readFileSync(new URL("../features/thoughts/thought-list-page.tsx", import.meta.url), "utf8");
+const captureSource = () => readFileSync(new URL("../features/thoughts/quick-capture.tsx", import.meta.url), "utf8");
+
+test("quick capture saves through createThoughtSave on the new-thought draft key, Enter saves and Shift+Enter adds a line", () => {
+  const source = captureSource();
+  assert.match(source, /const draftKey = `daybook:\$\{userId\}:thought:new`;/);
+  assert.match(source, /createThoughtSave\(\(path, init\) => api<Thought>\(path, init\)[^\n]*, null, \(\) => \{\}, draftKey\);/);
+  assert.match(source, /event\.key === "Enter" && !event\.shiftKey && !event\.nativeEvent\.isComposing/);
+  assert.match(source, /aria-keyshortcuts="N"/);
+  assert.match(source, /placeholder="Jot a thought…"/);
+});
+
+test("the list keeps the search label and the one Filters button", () => {
+  const source = listSource();
+  assert.match(source, /placeholder="Search titles, text and tags"/);
+  assert.match(source, /<ThoughtFilterMenu /);
+  assert.match(source, /<ThoughtTypesDialog /);
 });

@@ -14,7 +14,8 @@ Swapping views moves focus to the new view: after sign-up to the "Check your ema
 Disabling the Appearance options while a choice saves drops focus, so the shell puts it back on the checked option afterwards (`refocusTheme`).
 "Turn off reminders" unmounts together with the summary in the blocked and iOS-install views, so `ReminderCard` hands focus to the card heading rather than dropping it on `body`.
 The reminder reload after a save is quiet: it keeps the form mounted, so focus stays on Save while the server state is re-read, and it sets state only once the requests settle; a visible reload (Retry) clears the card itself first.
-`VersionHistoryDialog` is mounted only while open, and the day editor owns focus on close, returning it to the Version history button.
+`VersionHistoryDialog` is mounted only while open, and the day editor owns focus on close, returning it to the control that opened it (History, a version's Preview, or the other-device note's View) while that control is still on the page and enabled, and to the writing field otherwise.
+Below 768px, opening a Settings or Account category from the list moves focus to the pane's heading, and going back moves it to that category's row in the list (`SettingsFrame`).
 The search window remembers the last focused element outside it while closed, because its input autofocuses before effects run, and returns focus there when it closes.
 Tab wraps between the first and last control in the search window and otherwise moves natively.
 Arrow keys and Enter act on the result list only from the combobox input, so Enter on Retry presses Retry.
@@ -35,5 +36,6 @@ These handlers look redundant in isolation; removing one strands keyboard users.
 - `apps/web/components/app-shell.tsx`: `AppShell` (`refocusTheme`, the account menu opener, the Escape and Ctrl/Cmd K handlers)
 - `apps/web/features/settings/reminder-card.tsx`: `ReminderCard` (`load`, the heading focus effect)
 - `apps/web/features/journal/version-history-dialog.tsx`: `VersionHistoryDialog`
-- `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`closeHistory`, the Home focus effect)
+- `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`openHistory`, `closeHistory`, the Home focus effect)
+- `apps/web/features/settings/settings-frame.tsx`: `SettingsFrame` (`select`, the focus effect)
 - `apps/web/components/search-palette.tsx`: `SearchPalette` (`onKeyDown`, the opener and scroll effects)

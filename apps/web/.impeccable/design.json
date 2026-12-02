@@ -1,50 +1,89 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-01T00:00:00Z",
+  "generatedAt": "2026-12-02T00:00:00Z",
   "title": "Design System: Dearo",
   "extensions": {
     "colorMeta": {
-      "ink": { "role": "primary", "displayName": "Planner Ink", "canonical": "#1e2a32", "tonalRamp": ["#0f161b", "#1e2a32", "#33414b", "#4a5964", "#56636d", "#7b8893", "#b7c2cb", "#e7edf1"] },
-      "coral-mark": { "role": "primary", "displayName": "Coral Mark", "canonical": "#c8492b", "tonalRamp": ["#4d2f28", "#7d3f30", "#b8553c", "#c8492b", "#d9573a", "#ee7a5c", "#f6a48d", "#fbd3c7"] },
-      "tab-journal": { "role": "secondary", "displayName": "Journal Coral", "canonical": "#ee6a4d", "tonalRamp": ["#4d2f28", "#7d3f30", "#b8553c", "#d9573a", "#ee6a4d", "#f28a6e", "#f6a48d", "#fbd3c7"] },
-      "tab-thoughts": { "role": "secondary", "displayName": "Thoughts Sky", "canonical": "#3ba3d9", "tonalRamp": ["#123247", "#1b4d6c", "#256f9b", "#3ba3d9", "#5bb4e3", "#86c8eb", "#b6ddf3", "#e2f1fa"] },
-      "tab-memories": { "role": "secondary", "displayName": "Memories Mustard", "canonical": "#e9b949", "tonalRamp": ["#4a3a12", "#6f571c", "#a58126", "#e9b949", "#e8c060", "#f0d38c", "#f6e4b8", "#fbf3e0"] },
-      "tab-wishlist": { "role": "secondary", "displayName": "Wishlist Green", "canonical": "#34a37f", "tonalRamp": ["#0f3427", "#18513d", "#22755a", "#34a37f", "#4cb892", "#7fcdb0", "#b4e3d1", "#e1f4ed"] },
-      "desk": { "role": "neutral", "displayName": "Desk", "canonical": "#e9eef2", "tonalRamp": ["#12181d", "#19222a", "#1b242b", "#2a353e", "#dce4eb", "#e1e8ee", "#e9eef2", "#f2f5f8"] },
-      "page": { "role": "neutral", "displayName": "Page", "canonical": "#ffffff" },
-      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e1e8ee" },
-      "rule": { "role": "neutral", "displayName": "Writing Rule", "canonical": "#e9eff4" },
-      "control-border": { "role": "neutral", "displayName": "Control Border", "canonical": "#7b8893" },
-      "ink-muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#56636d" }
+      "red": { "role": "primary", "displayName": "Calendar Red", "canonical": "#d93a3f", "tonalRamp": ["#3d1012", "#6b1a1d", "#b42a30", "#d93a3f", "#e5686c", "#f09a9c", "#f8cbcc", "#fdeced"] },
+      "red-text": { "role": "primary", "displayName": "Deep Calendar Red", "canonical": "#b42a30" },
+      "blue": { "role": "secondary", "displayName": "Saturday Blue", "canonical": "#2a64cf", "tonalRamp": ["#0d1f42", "#163a7a", "#2a64cf", "#4b80e0", "#7aa7f5", "#a8c5f8", "#d3e2fb", "#edf3fe"] },
+      "focus": { "role": "secondary", "displayName": "Focus Blue", "canonical": "#2a64cf" },
+      "amber": { "role": "tertiary", "displayName": "Memory Amber", "canonical": "#c98a12", "tonalRamp": ["#3a2804", "#6b4a07", "#8a5a00", "#c98a12", "#e0a83a", "#ecc677", "#f5e0b5", "#fbf3e2"] },
+      "amber-text": { "role": "tertiary", "displayName": "Deep Amber", "canonical": "#8a5a00" },
+      "green": { "role": "tertiary", "displayName": "Progress Green", "canonical": "#2f8a5f", "tonalRamp": ["#0b2a1c", "#164e35", "#1f7552", "#2f8a5f", "#4cb892", "#86d2b2", "#c3e9d8", "#ebf7f1"] },
+      "green-text": { "role": "tertiary", "displayName": "Deep Green", "canonical": "#1f7552" },
+      "ground": { "role": "neutral", "displayName": "Desk Ground", "canonical": "#f3f4f6" },
+      "ground-2": { "role": "neutral", "displayName": "Panel Grey", "canonical": "#eceef1" },
+      "leaf": { "role": "neutral", "displayName": "Leaf White", "canonical": "#ffffff" },
+      "edge": { "role": "neutral", "displayName": "Leaf Edge", "canonical": "#fbfbfc" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#e5e7eb" },
+      "rule": { "role": "neutral", "displayName": "Rule", "canonical": "#dcdfe4" },
+      "line": { "role": "neutral", "displayName": "Button Line", "canonical": "#c9cdd4" },
+      "control": { "role": "neutral", "displayName": "Control Grey", "canonical": "#7d8490" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1c1c1e", "tonalRamp": ["#1c1c1e", "#3d434d", "#5f6672", "#7d8490", "#9aa1ab", "#c9cdd4", "#e5e7eb", "#f3f4f6"] },
+      "ink-2": { "role": "neutral", "displayName": "Ink 2", "canonical": "#3d434d" },
+      "on-ink": { "role": "neutral", "displayName": "On Ink", "canonical": "#ffffff" },
+      "muted": { "role": "neutral", "displayName": "Muted", "canonical": "#5f6672" },
+      "faint": { "role": "neutral", "displayName": "Faint (decoration only)", "canonical": "#9aa1ab" },
+      "night-ground": { "role": "neutral", "displayName": "Night Ground", "canonical": "#121417" },
+      "night-ground-2": { "role": "neutral", "displayName": "Night Panel", "canonical": "#181b1f" },
+      "night-leaf": { "role": "neutral", "displayName": "Night Leaf", "canonical": "#1c1f24" },
+      "night-edge": { "role": "neutral", "displayName": "Night Leaf Edge", "canonical": "#191c20" },
+      "night-hairline": { "role": "neutral", "displayName": "Night Hairline", "canonical": "#2c3038" },
+      "night-rule": { "role": "neutral", "displayName": "Night Rule", "canonical": "#2a2e35" },
+      "night-line": { "role": "neutral", "displayName": "Night Button Line", "canonical": "#3d434d" },
+      "night-control": { "role": "neutral", "displayName": "Night Control Grey", "canonical": "#737b88" },
+      "night-ink": { "role": "neutral", "displayName": "Night Ink", "canonical": "#eceef1" },
+      "night-ink-2": { "role": "neutral", "displayName": "Night Ink 2", "canonical": "#c9ced6" },
+      "night-on-ink": { "role": "neutral", "displayName": "Night On Ink", "canonical": "#121417" },
+      "night-muted": { "role": "neutral", "displayName": "Night Muted", "canonical": "#a3aab5" },
+      "night-faint": { "role": "neutral", "displayName": "Night Faint", "canonical": "#5c636e" },
+      "night-red": { "role": "primary", "displayName": "Night Calendar Red", "canonical": "#f07174" },
+      "night-red-text": { "role": "primary", "displayName": "Night Red Text", "canonical": "#f58d90" },
+      "night-blue": { "role": "secondary", "displayName": "Night Saturday Blue", "canonical": "#7aa7f5" },
+      "night-amber": { "role": "tertiary", "displayName": "Night Amber", "canonical": "#e0a83a" },
+      "night-amber-text": { "role": "tertiary", "displayName": "Night Amber Text", "canonical": "#e3b25e" },
+      "night-green": { "role": "tertiary", "displayName": "Night Green", "canonical": "#4cb892" },
+      "night-green-text": { "role": "tertiary", "displayName": "Night Green Text", "canonical": "#6fcf9f" }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display", "purpose": "Public hero headline only." },
-      "headline": { "displayName": "Weekday", "purpose": "The weekday on today's page and the journal heading." },
-      "title": { "displayName": "Section title", "purpose": "Section headings inside pages, led by an index tab." },
-      "writing": { "displayName": "Writing", "purpose": "Journal and thought text on 32px ruled lines." },
-      "body": { "displayName": "Body", "purpose": "Interface copy." },
-      "label": { "displayName": "Label", "purpose": "Metadata and form labels, sentence case." }
+      "numeral": { "displayName": "Numeral", "purpose": "The day numeral on today's leaf: 140px, 128px on Home, 88px below 768px. Calendar numerals elsewhere use the same 800 voice at 26 to 46px." },
+      "headline": { "displayName": "Headline", "purpose": "Every page head; 24px below 768px." },
+      "title": { "displayName": "Title", "purpose": "The weekday beside the numeral and today's question; 18 to 19px/26px on phones." },
+      "title-sm": { "displayName": "Title small", "purpose": "Dialog titles and section headings in settings and wishlist." },
+      "heading": { "displayName": "Heading", "purpose": "Rail, panel and row titles; 17px/24px where a row needs more presence." },
+      "body": { "displayName": "Body", "purpose": "Interface default on body." },
+      "label": { "displayName": "Label", "purpose": "Field labels, captions, meta lines, group titles, chips. Sentence case, no tracking." },
+      "writing": { "displayName": "Writing", "purpose": "Day and thought editors on a 36px ruled background." },
+      "reading": { "displayName": "Reading", "purpose": "Excerpts of the person's writing on Home, week review, memories, thoughts and wishlist." }
     },
     "shadows": [
-      { "name": "sheet", "value": "0 1px 2px rgb(30 42 50 / .07), 0 14px 34px -20px rgb(30 42 50 / .18)", "purpose": "Every page and sheet on the desk." },
-      { "name": "spread", "value": "0 1px 2px rgb(30 42 50 / .07), 0 24px 52px -26px rgb(30 42 50 / .18)", "purpose": "Home's two-page spread." },
-      { "name": "gutter", "value": "linear-gradient(90deg, transparent, rgb(30 42 50 / .07) 50%, transparent)", "purpose": "40px fold shade where the spread's pages meet." },
-      { "name": "nav-current", "value": "0 1px 2px rgb(30 42 50 / .07), 0 6px 16px -10px rgb(30 42 50 / .18)", "purpose": "Current sidebar row lifted off the desk." },
-      { "name": "menu", "value": "0 2px 4px rgb(30 42 50 / .07), 0 24px 56px -18px rgb(30 42 50 / .18)", "purpose": "Account menu." },
-      { "name": "palette", "value": "0 40px 100px rgb(30 42 50 / .18)", "purpose": "Search palette over a blurred backdrop." }
+      { "name": "leaf", "value": "0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far)", "purpose": "Every leaf; screens tune the far offset between -18px and -24px." },
+      { "name": "stack-edge", "value": "0 18px 30px -24px var(--shadow-far)", "purpose": "The farther stacked edge behind a leaf; the nearer edge takes 0 1px 2px var(--shadow-near)." },
+      { "name": "overlay", "value": "0 1px 2px var(--shadow-near), 0 30px 60px -24px var(--shadow-far)", "purpose": "Dialogs and the command palette." },
+      { "name": "menu", "value": "0 1px 2px var(--shadow-near), 0 24px 48px -20px var(--shadow-far)", "purpose": "The account menu." },
+      { "name": "toast", "value": "0 18px 36px -18px var(--shadow-far)", "purpose": "The status toast." },
+      { "name": "raised-control", "value": "0 0 0 1px var(--hairline), 0 1px 2px var(--shadow-near)", "purpose": "The pressed segment of a segmented switch." },
+      { "name": "shadow-near", "value": "rgb(17 24 39 / .05) light, rgb(0 0 0 / .3) dark", "purpose": "Contact shadow token." },
+      { "name": "shadow-far", "value": "rgb(17 24 39 / .28) light, rgb(0 0 0 / .6) dark", "purpose": "Cast shadow token." }
     ],
     "motion": [
-      { "name": "state", "value": "180ms ease", "purpose": "Colour, border, underline and shadow changes on buttons and links." },
-      { "name": "press", "value": "transform 120ms ease, translateY(1px)", "purpose": "Every enabled button on press." },
-      { "name": "pop-in", "value": "160ms ease-out, from opacity 0 translateY(4-6px)", "purpose": "Menus, popovers and the palette." },
-      { "name": "settle", "value": "460ms cubic-bezier(.16, 1, .3, 1), from opacity .55 translateX(-10px)", "purpose": "Home's facing page settles in from the gutter once." },
-      { "name": "reduced", "value": "none", "purpose": "All animation and transitions removed under prefers-reduced-motion." }
+      { "name": "state-transition", "value": "180ms ease (color, background-color, border-color, box-shadow, text-decoration-color); transform 120ms ease", "purpose": "Every button and link." },
+      { "name": "press", "value": "translateY(1px) on :active", "purpose": "Enabled buttons and button links." },
+      { "name": "pop-in", "value": "160ms ease-out, from opacity 0 translateY(6px) scale(.98)", "purpose": "The command palette entrance." },
+      { "name": "menu-in", "value": "160ms ease-out", "purpose": "The account menu entrance." },
+      { "name": "reduced-motion", "value": "@media (prefers-reduced-motion: reduce) { animation: none; transition: none; scroll-behavior: auto }", "purpose": "Removes all motion for people who ask for less." }
     ],
     "breakpoints": [
-      { "name": "phone", "value": "760px" },
-      { "name": "wishlist-rows", "value": "900px" },
-      { "name": "spread-stack", "value": "1000px" },
-      { "name": "stats", "value": "1100px" }
+      { "name": "phone-narrow", "value": "479px" },
+      { "name": "phone-compact", "value": "520px" },
+      { "name": "phone-wide", "value": "639px" },
+      { "name": "phone", "value": "767px" },
+      { "name": "rail", "value": "768px to 1023px" },
+      { "name": "sidebar", "value": "1024px" },
+      { "name": "wide", "value": "1100px" },
+      { "name": "wider", "value": "1200px" },
+      { "name": "widest", "value": "1280px" }
     ]
   },
   "components": [
@@ -52,98 +91,112 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one ink-filled action in a view.",
-      "html": "<button class=\"ds-btn-primary\">Save</button>",
-      "css": ".ds-btn-primary { min-height: 44px; padding: .6rem 1rem; color: var(--on-accent, #fff); background: var(--accent, #1e2a32); border: 1px solid var(--accent, #1e2a32); border-radius: 10px; font: 600 16px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background-color 180ms ease, transform 120ms ease; } .ds-btn-primary:hover { background: color-mix(in srgb, var(--accent, #1e2a32) 86%, var(--page, #e9eef2)); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+      "description": "The one ink-filled action of a view.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Write today's page</button>",
+      "css": ".ds-btn{min-height:44px;padding:.6rem 1rem;display:inline-flex;align-items:center;gap:.3rem;border:1px solid #c9cdd4;border-radius:10px;font:600 15px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif;cursor:pointer;transition:color 180ms ease,background-color 180ms ease,border-color 180ms ease,transform 120ms ease}.ds-btn:focus-visible{outline:2px solid #2a64cf;outline-offset:2px}.ds-btn:active{transform:translateY(1px)}.ds-btn-primary{color:#fff;background:#1c1c1e;border-color:#1c1c1e}.ds-btn-primary:hover{background:color-mix(in srgb,#1c1c1e 86%,#f3f4f6)}"
     },
     {
-      "name": "Ghost Button",
+      "name": "Secondary Button",
       "kind": "button",
-      "refersTo": "button-ghost",
-      "description": "Secondary actions as underlined text.",
-      "html": "<button class=\"ds-btn-ghost\">Another question</button>",
-      "css": ".ds-btn-ghost { min-height: 44px; padding: .55rem .45rem; color: var(--text, #1e2a32); background: transparent; border: 1px solid transparent; font: 600 14px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .25em; cursor: pointer; transition: text-decoration-color 180ms ease; } .ds-btn-ghost:hover { text-decoration-color: currentColor; } .ds-btn-ghost:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+      "refersTo": "button-secondary",
+      "description": "Outlined action with a chevron; every non-primary button that needs a frame.",
+      "html": "<button class=\"ds-btn2\">Open full page<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn2{min-height:44px;padding:.6rem 1rem;display:inline-flex;align-items:center;gap:.3rem;color:#1c1c1e;background:transparent;border:1px solid #c9cdd4;border-radius:10px;font:600 15px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif;cursor:pointer;transition:background-color 180ms ease,border-color 180ms ease}.ds-btn2:hover{background:#f3f4f6;border-color:#7d8490}.ds-btn2:focus-visible{outline:2px solid #2a64cf;outline-offset:2px}.ds-btn2:active{transform:translateY(1px)}"
     },
     {
-      "name": "Danger Button",
+      "name": "Plain Button",
       "kind": "button",
-      "refersTo": "button-danger",
-      "description": "Quiet red text; filled only as a dialog's confirm.",
-      "html": "<button class=\"ds-btn-danger\">Delete</button>",
-      "css": ".ds-btn-danger { min-height: 44px; padding: .6rem 1rem; color: var(--bad, #b3363f); background: transparent; border: 1px solid transparent; border-radius: 10px; font: 600 16px/1.5 Figtree, 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: background-color 180ms ease; } .ds-btn-danger:hover { background: color-mix(in srgb, var(--bad, #b3363f) 8%, transparent); } .ds-btn-danger:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+      "refersTo": "button-plain",
+      "description": "Borderless action such as Another question or Previous day.",
+      "html": "<button class=\"ds-plain\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 12a9 9 0 1 1-3-6.7L21 8\"/><path d=\"M21 3v5h-5\"/></svg>Another question</button>",
+      "css": ".ds-plain{min-height:44px;padding:0 .6rem;display:inline-flex;align-items:center;gap:.3rem;color:#1c1c1e;background:transparent;border:1px solid transparent;border-radius:10px;font:600 15px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 180ms ease}.ds-plain:hover{background:rgb(28 28 30 / .05)}.ds-plain:focus-visible{outline:2px solid #2a64cf;outline-offset:2px}"
     },
     {
-      "name": "Tabbed Section Heading",
-      "kind": "custom",
-      "refersTo": "index-tab",
-      "description": "A section heading led by its coloured index tab.",
-      "html": "<h3 class=\"ds-tab-head\"><span class=\"ds-tab\" style=\"--tab:#ee6a4d\"></span>A year ago today</h3>",
-      "css": ".ds-tab-head { margin: 0; display: flex; align-items: center; gap: 10px; color: var(--text, #1e2a32); font: 700 17px/1.3 Figtree, 'Segoe UI', system-ui, sans-serif; } .ds-tab { width: 8px; height: 16px; flex: none; background: var(--tab); border-radius: 3px; }"
-    },
-    {
-      "name": "Ruled Writing Page",
-      "kind": "card",
-      "refersTo": "page-sheet",
-      "description": "A white page on the desk with the question and ruled writing lines.",
-      "html": "<div class=\"ds-page\"><p class=\"ds-question\">What made today different?</p><textarea class=\"ds-ruled\" placeholder=\"Write a line...\"></textarea></div>",
-      "css": ".ds-page { padding: 36px 44px 28px; background: var(--surface, #fff); border-radius: 16px; box-shadow: 0 1px 2px rgb(30 42 50 / .07), 0 14px 34px -20px rgb(30 42 50 / .18); } .ds-question { position: relative; margin: 0 0 10px; padding-left: 22px; color: var(--text, #1e2a32); font: 400 22px/1.4 Literata, Georgia, serif; } .ds-question::before { content: ''; position: absolute; top: .5em; left: 0; width: 10px; height: 10px; background: var(--tab-journal, #ee6a4d); border-radius: 50%; } .ds-ruled { width: 100%; min-height: 192px; padding: 0 2px; color: var(--text, #1e2a32); background: transparent linear-gradient(transparent 31px, var(--rule, #e9eff4) 31px, var(--rule, #e9eff4) 32px) 0 0 / 100% 32px local; border: 0; font: 19px/32px Literata, Georgia, serif; caret-color: var(--accent-mark, #c8492b); resize: none; } .ds-ruled:focus-visible { outline: none; }"
-    },
-    {
-      "name": "Text Tabs",
-      "kind": "nav",
-      "description": "Filters and modes as words with an ink underline on the chosen one.",
-      "html": "<div class=\"ds-text-tabs\"><button aria-pressed=\"true\">All</button><button aria-pressed=\"false\">Ideas</button><button aria-pressed=\"false\">Notes</button></div>",
-      "css": ".ds-text-tabs { display: flex; gap: 4px 18px; border-bottom: 1px solid var(--hairline, #e1e8ee); } .ds-text-tabs button { min-height: 44px; margin-bottom: -1px; padding: 0 2px; color: var(--text-muted, #56636d); background: none; border: 0; border-bottom: 2px solid transparent; font: 600 15px Figtree, 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: color 180ms ease; } .ds-text-tabs button:hover { color: var(--text, #1e2a32); } .ds-text-tabs button[aria-pressed='true'] { color: var(--text, #1e2a32); border-bottom-color: var(--text, #1e2a32); } .ds-text-tabs button:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
-    },
-    {
-      "name": "Sidebar Nav Row",
-      "kind": "nav",
-      "description": "Tabbed nav rows on the desk; the current row is a lifted page.",
-      "html": "<nav class=\"ds-side\"><a class=\"ds-side-item\" aria-current=\"page\"><span class=\"ds-tab\" style=\"background:#ee6a4d\"></span>Journal</a><a class=\"ds-side-item\"><span class=\"ds-tab\" style=\"background:#3ba3d9\"></span>Thoughts</a></nav>",
-      "css": ".ds-side { display: grid; gap: 4px; width: 200px; padding: 12px; background: var(--page, #e9eef2); } .ds-side-item { min-height: 44px; padding: 0 .75rem; display: flex; align-items: center; gap: .8rem; color: var(--text, #1e2a32); border-radius: 10px; font: 500 16px Figtree, 'Segoe UI', system-ui, sans-serif; text-decoration: none; cursor: pointer; } .ds-side-item:hover { background: color-mix(in srgb, #fff 55%, transparent); } .ds-side-item[aria-current] { background: var(--surface, #fff); box-shadow: 0 1px 2px rgb(30 42 50 / .07), 0 6px 16px -10px rgb(30 42 50 / .18); font-weight: 700; } .ds-side .ds-tab { width: 10px; height: 20px; flex: none; border-radius: 3px; }"
-    },
-    {
-      "name": "Search Pill",
+      "name": "Field",
       "kind": "input",
-      "refersTo": "search-pill",
-      "description": "The top-right search entry that opens the palette.",
-      "html": "<button class=\"ds-search\">Search <kbd>Ctrl K</kbd></button>",
-      "css": ".ds-search { width: 300px; min-height: 42px; padding: .45rem .5rem .45rem .95rem; display: flex; align-items: center; gap: .6rem; color: var(--text-muted, #56636d); background: var(--surface, #fff); border: 0; border-radius: 999px; box-shadow: 0 1px 2px rgb(30 42 50 / .07), 0 0 0 1px var(--hairline, #e1e8ee); font: 500 16px Figtree, 'Segoe UI', system-ui, sans-serif; text-align: left; cursor: pointer; } .ds-search:hover { color: var(--text, #1e2a32); } .ds-search kbd { margin-left: auto; padding: .1rem .5rem; background: var(--surface-subtle, #f2f5f8); border-radius: 999px; font: 600 .72rem Figtree, sans-serif; } .ds-search:focus-visible { outline: 2px solid var(--accent-mark, #c8492b); outline-offset: 2px; }"
+      "refersTo": "input",
+      "description": "Label, control, hint; the control has a 3:1 outline and the blue focus ring.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-f\">Display name</label><input id=\"ds-f\" value=\"Alex\"><p>Shown in the sidebar.</p></div>",
+      "css": ".ds-field{display:grid;gap:6px;max-width:320px;font-family:Figtree,\"Segoe UI\",system-ui,sans-serif}.ds-field label{color:#1c1c1e;font-size:13px;font-weight:600;line-height:18px}.ds-field input{min-height:44px;padding:.68rem .8rem;color:#1c1c1e;background:#fff;border:1px solid #7d8490;border-radius:10px;font:15px/1.5 inherit;caret-color:#d93a3f}.ds-field input:hover{border-color:#3d434d}.ds-field input:focus-visible{outline:2px solid #2a64cf;outline-offset:2px}.ds-field p{margin:0;color:#5f6672;font-size:13px;line-height:18px}"
+    },
+    {
+      "name": "Chip Button",
+      "kind": "chip",
+      "refersTo": "chip-button",
+      "description": "44px pill for filters and choices; pressed flips to ink.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">All</button><button class=\"ds-chip\" aria-pressed=\"false\">Ideas</button><button class=\"ds-chip\" aria-pressed=\"false\">Quotes</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px;flex-wrap:wrap}.ds-chip{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;color:#3d434d;background:#fff;border:1px solid #dcdfe4;border-radius:999px;font:500 15px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif;cursor:pointer;transition:border-color 180ms ease}.ds-chip:hover{color:#1c1c1e;border-color:#7d8490}.ds-chip[aria-pressed=\"true\"]{color:#fff;background:#1c1c1e;border-color:#1c1c1e}.ds-chip:focus-visible{outline:2px solid #2a64cf;outline-offset:2px}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link-current",
+      "description": "Labelled section rows on the panel-grey column; the current row is a leaf tile, a red dot marks an empty today.",
+      "html": "<nav class=\"ds-side\"><a href=\"#\">Home</a><a href=\"#\" aria-current=\"page\">Journal<i></i></a><a href=\"#\">Thoughts</a><a href=\"#\">Memories</a><a href=\"#\">Wishlist</a></nav>",
+      "css": ".ds-side{width:216px;padding:16px;display:grid;gap:2px;background:#eceef1;font:15px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif}.ds-side a{min-height:44px;padding:0 12px 0 10px;display:flex;align-items:center;gap:10px;color:#3d434d;border-radius:10px;font-weight:500;text-decoration:none;transition:background-color 180ms ease}.ds-side a:hover{color:#1c1c1e;background:color-mix(in srgb,#fff 60%,transparent)}.ds-side a[aria-current]{color:#1c1c1e;background:#fff;box-shadow:0 0 0 1px #dcdfe4;font-weight:600}.ds-side a:focus-visible{outline:2px solid #2a64cf;outline-offset:2px}.ds-side i{width:8px;height:8px;margin-left:auto;background:#d93a3f;border-radius:50%}"
+    },
+    {
+      "name": "Day Leaf",
+      "kind": "card",
+      "refersTo": "leaf",
+      "description": "Today's leaf: perforated top, stacked edges beneath, Figtree 800 numeral, Literata ruled writing.",
+      "html": "<div class=\"ds-stack\"><article class=\"ds-leaf\"><p class=\"ds-meta\">Week 49 · Day 336 of 365</p><div class=\"ds-date\"><span class=\"ds-num\">2</span><span><b>Wednesday</b> <em>Today</em><br><small>December 2026</small></span></div><p class=\"ds-q\"><small>Today's question</small><br>What is one thing you do not want to forget?</p><div class=\"ds-write\">Begin with one honest line.</div></article></div>",
+      "css": ".ds-stack{position:relative;isolation:isolate;margin-bottom:14px;max-width:520px;font-family:Figtree,\"Segoe UI\",system-ui,sans-serif;color:#1c1c1e}.ds-stack:before,.ds-stack:after{content:\"\";position:absolute;z-index:-1;background:#fbfbfc;border:1px solid #e5e7eb;border-radius:4px 4px 12px 12px}.ds-stack:before{top:24px;right:16px;bottom:-14px;left:16px;box-shadow:0 18px 30px -24px rgb(17 24 39 / .28)}.ds-stack:after{top:12px;right:8px;bottom:-7px;left:8px;box-shadow:0 1px 2px rgb(17 24 39 / .05)}.ds-leaf{position:relative;padding:22px 32px 28px;background:#fff;border:1px solid #e5e7eb;border-radius:4px 4px 12px 12px;box-shadow:0 1px 2px rgb(17 24 39 / .05),0 18px 36px -22px rgb(17 24 39 / .28)}.ds-leaf:before{content:\"\";position:absolute;top:-1px;right:6px;left:6px;height:5px;background:radial-gradient(circle at 6px 0,#f3f4f6 3px,transparent 3.5px) 0 0/12px 5px repeat-x}.ds-leaf:after{content:\"\";position:absolute;top:12px;right:0;left:0;border-top:1px dashed #e5e7eb}.ds-meta{margin:8px 0 0;color:#5f6672;font-size:13px;line-height:18px}.ds-date{margin-top:16px;display:flex;align-items:flex-end;gap:18px}.ds-num{margin-left:-6px;font-size:104px;font-weight:800;line-height:.78;letter-spacing:-.06em;font-variant-numeric:lining-nums}.ds-date b{font-size:22px;line-height:30px;letter-spacing:-.015em}.ds-date em{color:#b42a30;font-size:13px;font-style:normal;font-weight:700}.ds-date small{color:#5f6672;font-size:15px}.ds-q{margin:24px 0 0;padding-top:18px;border-top:1px solid #e5e7eb;font-size:20px;font-weight:700;line-height:28px}.ds-q small{color:#5f6672;font-size:13px;font-weight:600}.ds-write{min-height:144px;margin-top:12px;color:#5f6672;background:repeating-linear-gradient(to bottom,transparent 0 35px,#e5e7eb 35px 36px);font:18px/36px Literata,Georgia,serif}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "Flat secondary surface beside a leaf: no border, no shadow.",
+      "html": "<section class=\"ds-panel\"><h3><i></i>Last 7 days</h3><p>You wrote on 3 of the last 7 days, 233 words in all.</p></section>",
+      "css": ".ds-panel{max-width:340px;padding:16px 18px;background:#eceef1;border-radius:12px;font:15px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif;color:#3d434d}.ds-panel h3{margin:0 0 6px;display:flex;align-items:center;gap:8px;color:#1c1c1e;font:700 15px/22px Figtree,\"Segoe UI\",system-ui,sans-serif}.ds-panel i{width:6px;height:6px;background:#d93a3f;border-radius:50%}.ds-panel p{margin:0}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "refersTo": "toast",
+      "description": "Ink status toast with an optional action; errors invert to leaf with red text.",
+      "html": "<div class=\"ds-toast\">Saved just now<button>Undo</button></div>",
+      "css": ".ds-toast{min-height:44px;max-width:28rem;padding:.6rem 1rem;display:inline-flex;align-items:center;gap:.75rem;color:#fff;background:#1c1c1e;border:1px solid #1c1c1e;border-radius:10px;box-shadow:0 18px 36px -18px rgb(17 24 39 / .28);font:600 14px/1.5 Figtree,\"Segoe UI\",system-ui,sans-serif}.ds-toast button{min-height:44px;margin:-.6rem -.6rem -.6rem auto;padding:0 .75rem;color:inherit;background:transparent;border:0;font:700 14px/1.5 inherit;cursor:pointer}.ds-toast button:hover{background:color-mix(in srgb,currentColor 14%,transparent)}.ds-toast button:focus-visible{outline:2px solid #7aa7f5;outline-offset:2px}"
     }
   ],
   "narrative": {
-    "northStar": "The Open Planner",
-    "overview": "Dearo is a one-page-a-day planner left open on a pale blue-grey desk. The desk carries a faint 24px grid; on it lie bright white pages with soft corners and a quiet two-layer shadow. Where two pages meet (Home's spread) a gutter shade runs down the fold. Each section of the planner is marked by a small coloured index tab, the way a paper planner's edge is tabbed, and the tab is the only place section colour lives.\n\nWriting is the point, so the writing surface is the most physical thing on screen: Literata on 32px ruled lines, a coral caret, no box around the text. Everything around it is Figtree in ink and muted ink, set calmly, with underlined text for secondary actions and a single ink-filled button where a view needs a primary. Numbers are said in sentences on facing pages rather than tiled as KPI cards.\n\nDark mode is the same planner at night: a near-black desk with the same grid, slate pages, slightly lifted tab colours.",
+    "northStar": "The Day Leaf",
+    "overview": "Every day is one leaf of a tear-off desk day calendar, the Japanese himekuri. Today's leaf is a white sheet on a cool neutral ground, with a perforated top edge where it was torn from the block, a heavy Figtree date numeral in the corner, and ruled lines in Literata waiting for the day's writing. The days already written sit beneath it as stacked leaf edges. Everything else in the app (the week, the year, memories, thoughts, goals) is either another leaf or a flat grey panel beside one.\n\nThe palette is neutral on purpose. Colour comes from the calendar itself: red marks today, written days and Sundays; blue marks Saturdays and the focus ring. Section accents (red Journal, blue Thoughts, amber Memories, green Wishlist) appear only as small dots. Each view has one ink-filled primary action; everything else is outlined or plain. Density is calm: one leaf, one rail, generous whitespace, totals rather than counters, and no streak mechanics anywhere in the visual language.\n\nLight and dark are both shipped and follow the Appearance setting (`data-theme` light, dark or system). Night is a dark ground with charcoal leaves, the same structure and the same calendar colours lifted for contrast.",
     "keyCharacteristics": [
-      "Gridded desk, white pages, soft two-layer shadows; no card walls.",
-      "Four index-tab colours, one per section, always beside the section's name.",
-      "Literata for what you write and read; Figtree for the interface.",
-      "Ruled 32px writing lines with a coral caret.",
-      "Ink-filled primary, underlined-text secondary, quiet red danger.",
-      "Text tabs with an ink underline for filters and modes."
+      "A white leaf (radius 4px top, 12px bottom) with one soft shadow, a perforated top edge and stacked edges behind it.",
+      "A Figtree 800 date numeral (140px, 128px on Home, 88px on phones) as the signature mark.",
+      "Figtree for the interface, Literata only for what people write and read, on 36px ruled lines.",
+      "Calendar colour with real jobs: red today and written days and Sunday, blue Saturday and focus.",
+      "One ink-filled primary per view; outlined, plain and chip buttons for everything else.",
+      "44px minimum targets everywhere, including tabs, tags and the toast's action."
     ],
     "rules": [
-      { "name": "The Tab Is the Colour Rule", "body": "A section colour appears only on its index tab and on that section's own data marks (written days for Journal, progress for Wishlist). Headings, buttons and backgrounds stay neutral.", "section": "colors" },
-      { "name": "The Ink Primary Rule", "body": "The primary fill is ink, never a hue. Coral marks attention (caret, focus, today); it never fills a button.", "section": "colors" },
-      { "name": "The Two Voices Rule", "body": "Literata is for what is written or read as prose (entries, questions, titles of things the user made, the weekday). Figtree is for everything the interface says. Never set a button or label in Literata.", "section": "typography" },
-      { "name": "The Sentence Case Rule", "body": "Labels are 13px sentence case in muted ink. No uppercase tracked eyebrows above headings.", "section": "typography" },
-      { "name": "The Paper Rule", "body": "Only pages cast shadows. Anything inside a page (rows, quotes, goals) is flat and separated by a hairline, never nested in another shadowed card.", "section": "elevation" }
+      { "name": "The Calendar Colour Rule", "body": "Red means today, written, Sunday or error; blue means Saturday or focus. Neither is used to decorate a heading, a card or a button fill.", "section": "colors" },
+      { "name": "The Small Marks Rule", "body": "Section colour appears only as a 6 to 8px dot (page heads, sidebar, rail titles, thought types). No section is ever washed in its hue, and no surface carries a coloured side stripe.", "section": "colors" },
+      { "name": "The Two Faces Rule", "body": "Literata is only for words the person wrote or will write (and the legal text body). Every heading, label, numeral and control is Figtree.", "section": "typography" },
+      { "name": "The Weight Ladder Rule", "body": "Rank comes from weight before size: 800 for numerals and page heads, 700 for titles, 600 for labels and controls, 400 to 500 for body. Labels stay 13px sentence case; there is no uppercase tracked text.", "section": "typography" },
+      { "name": "The One Leaf Rule", "body": "A view has one leaf that carries the main act (today's page, the chosen memory, the thought being edited). Secondary content is a flat panel or a rail, never a second competing leaf of equal weight.", "section": "layout" },
+      { "name": "The One Shadow Rule", "body": "Only a leaf or an overlay casts a shadow. A panel, a row, a chip or anything placed inside a leaf stays flat; separate it with a hairline instead.", "section": "elevation" }
     ],
     "dos": [
-      "Do put every surface on the desk as a white page with the Sheet shadow and 16px corners.",
-      "Do lead each section heading with its index tab, and keep section colour on the tab.",
-      "Do set user writing in Literata 19px on 32px ruled lines with the coral caret.",
-      "Do use one ink-filled primary per view and underlined ghost text for the rest.",
-      "Do say numbers in sentences and ruled rows on a page.",
-      "Do keep every target at least 44px and pair colour with a word, shape or icon."
+      "Do keep one ink-filled primary button per view; make every other action secondary, plain or a chip button.",
+      "Do put the day's main act on one leaf (white, hairline, radius 4/4/12/12, one soft shadow) over the `ground` desk, and secondary content on flat `ground-2` panels.",
+      "Do use the perforated top and the leaf stack only on a leaf that stands for a page.",
+      "Do set the day numeral in Figtree 800 with lining figures and tight tracking (-0.06em).",
+      "Do keep Literata for the person's own writing and reading, on 36px ruled lines in the editors.",
+      "Do use red for today, written days, Sundays and errors, and blue for Saturdays and the 2px focus ring with 2px offset.",
+      "Do show section identity with a 6 to 8px dot only.",
+      "Do keep every target at least 44px and honour `prefers-reduced-motion` (all animation and transition removed)."
     ],
     "donts": [
-      "Don't build a wall of KPI tiles, streak cards or boxed heatmaps on Home.",
-      "Don't fill a button with coral or a tab colour.",
-      "Don't nest shadowed cards inside a page; divide with hairlines.",
-      "Don't use uppercase tracked eyebrows or labels above headings.",
-      "Don't use filled pills for filters or modes in the app; use text tabs.",
-      "Don't add side-stripe borders or a fake browser frame around previews."
+      "Don't give a panel, row or anything inside a leaf its own shadow.",
+      "Don't use coloured side stripes, washed section backgrounds, or a hue on a heading for decoration.",
+      "Don't use underlined text links as secondary actions; use a plain or outlined button with a chevron.",
+      "Don't set headings, labels or controls in Literata.",
+      "Don't set labels in uppercase or with letter-spacing, and don't put a small label above a heading as an eyebrow.",
+      "Don't show streaks, flames or \"behind\" counts; show totals (\"233 words in all\") and calm empty states (\"Add a few lines\").",
+      "Don't read a colour, size or font in a module except through the `globals.css` tokens."
     ]
   }
 }
