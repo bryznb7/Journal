@@ -4,7 +4,7 @@ import type { Dashboard } from "./types";
 
 type Activity = Dashboard["activity"];
 
-export type CalendarDay = { date: string; day: number; words: number; tint: 0 | 1 | 2; today: boolean; future: boolean };
+type CalendarDay ={ date: string; day: number; words: number; tint: 0 | 1 | 2; today: boolean; future: boolean };
 export type CalendarMonth = { month: string; lead: number; days: CalendarDay[]; written: number };
 
 export function mondayIndex(date: string): number {

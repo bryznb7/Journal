@@ -10,7 +10,7 @@ import type { Dashboard, MemoryItem, WishlistItem } from "../../lib/types";
 import { goalsInProgress } from "../../lib/wishlist";
 import styles from "./home-view.module.css";
 
-export type Model = { today: string; dashboard: Dashboard; memories: MemoryItem[] | null; goals: WishlistItem[] | null };
+type Model ={ today: string; dashboard: Dashboard; memories: MemoryItem[] | null; goals: WishlistItem[] | null };
 
 const words = (count: number) => `${count.toLocaleString()} ${count === 1 ? "word" : "words"}`;
 const weekend = (date: string) => ({ 0: styles.sun, 6: styles.sat })[new Date(`${date}T12:00:00`).getDay()];

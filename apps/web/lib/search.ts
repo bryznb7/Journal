@@ -53,7 +53,7 @@ export function highlightRange(text: string, query: string): [start: number, end
   return best;
 }
 
-export type SearchFilters = { section: "journal" | "thoughts" | "wishlist" | null; from: string | null; timeZone: string };
+type SearchFilters ={ section: "journal" | "thoughts" | "wishlist" | null; from: string | null; timeZone: string };
 
 export function searchSection(query: string, section: SearchFilters["section"]): SearchFilters["section"] {
   return section === "wishlist" && tagQuery(query) ? null : section;

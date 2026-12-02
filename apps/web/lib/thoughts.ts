@@ -66,7 +66,7 @@ export function typeChipClass(types: { id: number }[], typeId: number | null): s
   return index >= 0 && index % 4 < 3 ? `chip-${index % 4}` : "";
 }
 
-export type DeleteRun = (leaving: boolean) => Promise<void>;
+type DeleteRun =(leaving: boolean) => Promise<void>;
 
 export function createDeleteQueue(schedule: (run: () => void, delay: number) => number, clear: (timer: number) => void, delay = 6000) {
   type Snapshot = { pending: number | null; undoable: boolean; deleted: readonly number[] };

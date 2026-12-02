@@ -4,11 +4,6 @@ FROM thought_types
 WHERE user_id = $1
 ORDER BY translate(name, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') COLLATE "C", id;
 
--- name: GetThoughtType :one
-SELECT id, name
-FROM thought_types
-WHERE user_id = $1 AND id = $2;
-
 -- name: CreateThoughtType :one
 INSERT INTO thought_types (user_id, name)
 VALUES ($1, $2)

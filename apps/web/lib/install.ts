@@ -1,5 +1,5 @@
-export type InstallPrompt = Event & { prompt(): Promise<unknown> };
-export type InstallMode = "prompt" | "ios-hint" | "none";
+type InstallPrompt = Event & { prompt(): Promise<unknown> };
+type InstallMode ="prompt" | "ios-hint" | "none";
 
 export function isIosDevice(userAgent: string, maxTouchPoints: number): boolean {
   return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);

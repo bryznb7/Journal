@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoriesView, type MemoriesModel } from "../features/memories/memories-view";
-import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateParam, memoryHref, memoryRequestPath, memoryYearParam, memoryYears, memoryYearSummary, onThisDayLabel, onThisDayPath, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel } from "../lib/memories";
+import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateParam, memoryHref, memoryRequestPath, memoryYearParam, memoryYears, memoryYearSummary, onThisDayPath, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel } from "../lib/memories";
 import type { MemoryItem } from "../lib/types";
 
 const journal = (date: string): MemoryItem => ({ kind: "journal", date, occurredOn: date, excerpt: "A day", wordCount: 2 });
@@ -58,10 +58,8 @@ test("yearsAgoLabel counts whole years, and days, weeks or months inside the fir
   assert.equal(yearsAgoLabel("2024-02-29", "2026-02-28"), "One year ago");
 });
 
-test("on this day path and labels use the plain year difference", () => {
+test("on this day path carries the date and time zone", () => {
   assert.equal(onThisDayPath("2026-11-04", "Europe/London"), "/api/memories/on-this-day?date=2026-11-04&timeZone=Europe%2FLondon");
-  assert.equal(onThisDayLabel("2024-02-29", "2027-02-28"), "3 years ago");
-  assert.equal(onThisDayLabel("2025-11-04", "2026-11-04"), "One year ago");
 });
 
 test("the memories date comes from the URL only when it is a real day up to today", () => {

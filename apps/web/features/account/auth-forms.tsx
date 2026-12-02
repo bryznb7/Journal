@@ -13,7 +13,7 @@ import styles from "./auth-forms.module.css";
 
 type ApiError = Error & { code?: string };
 
-export async function accountRequest<T = void>(path: string, body: object): Promise<T> {
+async function accountRequest<T = void>(path: string, body: object): Promise<T> {
   const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const result = response.status === 204 || response.status === 202 ? null : await response.json().catch(() => ({}));
   if (!response.ok) {

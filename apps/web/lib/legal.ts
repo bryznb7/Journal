@@ -9,7 +9,7 @@ const LEGAL_ENV = {
 } as const;
 
 type LegalKey = keyof typeof LEGAL_ENV;
-export type LegalValues = { status: "draft" | "final" } & Record<LegalKey, string | null>;
+type LegalValues ={ status: "draft" | "final" } & Record<LegalKey, string | null>;
 
 const UNSAFE = /[\u0000-\u001f\u007f<>]/;
 
