@@ -166,8 +166,10 @@ function OtherDays({ timeline, today, onLoadOlder, timelineRef }: { timeline: Ti
                 <Link id={`memory-item-${index}`} href={memoryHref(item)} className={styles.otherRow}>
                   <span className={styles.otherText}>
                     <span className={styles.otherKind}>
-                      <span>{item.kind === "journal" ? "Journal" : item.typeName}</span>
-                      {(item.kind === "journal" || item.title) && <><span aria-hidden="true">·</span><strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong></>}
+                      {item.kind === "thought" && item.title
+                        ? <><span className="visually-hidden">{item.typeName}, </span><strong>{thoughtLabel({ title: item.title, content: item.excerpt })}</strong></>
+                        : <span>{item.kind === "journal" ? "Journal" : item.typeName}</span>}
+                      {item.kind === "journal" && <><span aria-hidden="true">·</span><strong>{`${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}`}</strong></>}
                       {item.kind === "thought" && <><span aria-hidden="true">·</span><time dateTime={item.createdAt}>{timeOf(item.createdAt)}</time></>}
                     </span>
                     <span className={styles.otherLine}>{markdownToPlain(item.excerpt)}</span>

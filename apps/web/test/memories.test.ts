@@ -190,7 +190,7 @@ test("Write about it today is a plain button link with a chevron, not an underli
 test("an other-days row keeps type, title and time on one meta line above the preview", () => {
   const item = { ...thought(4, "2026-11-30"), title: "A titled idea", createdAt: new Date(2026, 10, 30, 7, 52).toISOString() };
   const html = render({ timeline: { ...model().timeline, items: [item] } });
-  assert.match(html, /<span class="otherKind"><span>Uncategorized<\/span><span aria-hidden="true">·<\/span><strong>A titled idea<\/strong><span aria-hidden="true">·<\/span><time dateTime="[^"]*">07:52<\/time><\/span><span class="otherLine">/);
+  assert.match(html, /<span class="otherKind"><span class="visually-hidden">Uncategorized, <\/span><strong>A titled idea<\/strong><span aria-hidden="true">·<\/span><time dateTime="[^"]*">07:52<\/time><\/span><span class="otherLine">/);
   assert.ok(html.includes(">Monday 30 November<span"));
 });
 
