@@ -1,48 +1,130 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { icons, type Section } from "../../components/icons";
-import { dashboardStats, reviewYear, streakNote, weeklySummary } from "../../lib/dashboard-stats";
-import { memoryHref, onThisDayLabel } from "../../lib/memories";
+import { localDateString } from "../../lib/dates";
+import { dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../../lib/dashboard-stats";
+import { markdownToPlain } from "../../lib/markdown";
+import { memoryHref } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { Dashboard, MemoryItem, WishlistItem } from "../../lib/types";
-import { goalStatus, goalsInProgress } from "../../lib/wishlist";
-import { markdownToPlain } from "../../lib/markdown";
+import { goalsInProgress } from "../../lib/wishlist";
+import styles from "./home-view.module.css";
 
-export type Model = {
-  today: string; name: string; greeting: string; startedToday: boolean;
-  dashboard: Dashboard; memories: MemoryItem[] | null; goals: WishlistItem[] | null;
-};
+export type Model = { today: string; dashboard: Dashboard; memories: MemoryItem[] | null; goals: WishlistItem[] | null };
 
 const dayLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
+const words = (count: number) => `${count.toLocaleString()} ${count === 1 ? "word" : "words"}`;
+const weekend = (date: string) => ({ 0: styles.sun, 6: styles.sat })[new Date(`${date}T12:00:00`).getDay()];
+const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
+const shortDate = (date: string, today: string) => dayLabel(date, { day: "numeric", month: "short", ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
+const yearsAgo = (date: string, today: string) => Number(today.slice(0, 4)) - Number(date.slice(0, 4));
 
-function WeekDays({ today, week }: { today: string; week: { date: string; words: number }[] }) {
+function Part({ id, title, section, note, link, children }: {
+  id: string; title: string; section: Section; note?: ReactNode; link?: { href: string; label: string }; children: ReactNode;
+}) {
   return (
-    <ol className="day-strip" aria-label="Last 7 days">
-      {week.map((day) => (
-        <li key={day.date}>
-          <Link href={`/journal/${day.date}`} className={`day-mark${day.words ? " is-written" : ""}${day.date === today ? " is-today" : ""}`}
-            aria-label={`${dayLabel(day.date, { weekday: "long", month: "long", day: "numeric" })}${day.words ? `, ${day.words.toLocaleString()} ${day.words === 1 ? "word" : "words"}` : ", not written"}`}>
-            <span className="day-name">{dayLabel(day.date, { weekday: "short" })}</span>
-            <span className="day-number">{dayLabel(day.date, { day: "numeric" })}</span>
-            <span className="day-dot" aria-hidden="true" />
-          </Link>
-        </li>
-      ))}
-    </ol>
+    <section className={styles.part} data-section={section} aria-labelledby={id}>
+      <div className={styles.head}>
+        <h2 id={id} className={styles.title}>{title}</h2>
+        {note && <span className={styles.headNote}>{note}</span>}
+        {link && <Link className={`plain ${styles.action} ${styles.headAction}`} href={link.href}>{link.label}{icons.right}</Link>}
+      </div>
+      {children}
+    </section>
   );
 }
 
+function Week({ m }: { m: Model }) {
+  const x = dashboardStats(m.dashboard.activity, m.today);
+  return (
+    <Part id="home-week" title="Last 7 days" section="journal" note={`${shortDate(x.week[0].date, m.today)} to ${shortDate(m.today, m.today)}`}>
+      <ol className={styles.week} aria-label="Last 7 days">
+        {x.week.map((day) => (
+          <li key={day.date}>
+            <Link href={`/journal/${day.date}`} className={cx(styles.day, weekend(day.date), day.date === m.today && styles.today)} aria-current={day.date === m.today ? "date" : undefined}
+              aria-label={`${dayLabel(day.date, { weekday: "long", month: "long", day: "numeric" })}${day.words ? `, ${words(day.words)}` : ", not written"}`}>
+              <span className={styles.dayName}>{dayLabel(day.date, { weekday: "short" })}</span>
+              <span className={styles.dayNum}>{dayLabel(day.date, { day: "numeric" })}</span>
+              {day.words ? <span className={styles.dayWords}>{day.words.toLocaleString()}</span> : <span className={styles.dayDash} />}
+            </Link>
+          </li>
+        ))}
+      </ol>
+      <p className={styles.weekUnit} aria-hidden="true">Words written each day</p>
+      <p className={styles.summary}>{weeklySummary(x)}</p>
+      <Link className={`plain ${styles.action}`} href="/week">Review your week{icons.right}</Link>
+    </Part>
+  );
+}
+
+function Memory({ m }: { m: Model }) {
+  if (!m.memories) return null;
+  const [first, also] = m.memories;
+  const link = { href: "/memories", label: "All memories" };
+  if (!first) {
+    return (
+      <Part id="home-memory" title="On this day" section="memories" link={link}>
+        <p className={styles.note}>Nothing from this day in earlier years yet. Today’s entry will be here next year.</p>
+      </Part>
+    );
+  }
+  const years = yearsAgo(first.occurredOn, m.today);
+  return (
+    <Part id="home-memory" title={years === 1 ? "A year ago today" : `${years} years ago today`} section="memories" note={shortDate(first.occurredOn, m.today)} link={link}>
+      <blockquote className={styles.quote}>{first.kind === "journal" ? markdownToPlain(first.excerpt) : thoughtLabel({ title: first.title, content: markdownToPlain(first.excerpt) })}</blockquote>
+      <div className={styles.actions}>
+        <Link className={`plain ${styles.action}`} href={memoryHref(first)}>{first.kind === "journal" ? "Open that day" : "Open that thought"}{icons.right}</Link>
+        {also && <Link className={`plain ${styles.action}`} href={memoryHref(also)}>{`Also on this day in ${also.occurredOn.slice(0, 4)}`}{icons.right}</Link>}
+      </div>
+    </Part>
+  );
+}
+
+function Earlier({ m }: { m: Model }) {
+  const { written, open } = earlierDays(m.dashboard.activity, m.today);
+  return (
+    <Part id="home-earlier" title="Earlier days" section="journal">
+      {!written.length ? <p className={styles.note}>Your earlier pages gather here once you have written a few.</p> : (
+        <ul className={styles.pile}>
+          {written.map((day) => (
+            <li key={day.date}>
+              <Link href={`/journal/${day.date}`} className={styles.pastRow}>
+                <span className={cx(styles.pastNumeral, weekend(day.date))} aria-hidden="true">{Number(day.date.slice(8))}</span>
+                <span className={styles.pastDay}>{dayLabel(day.date, { weekday: "long" })}<span className={styles.pastDate}>{` ${shortDate(day.date, m.today)}`}</span></span>
+                <span className={styles.pastWords}>{words(day.words)}</span>
+              </Link>
+            </li>
+          ))}
+          {open.map((date) => (
+            <li key={date}>
+              <Link href={`/journal/${date}`} className={styles.openRow}>
+                <span className={styles.openDate}>{dayLabel(date, { weekday: "short", day: "numeric" })}</span>
+                <span className={styles.openText}>Add a few lines</span>
+                {icons.plus}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Part>
+  );
+}
+
+const ends = (goal: WishlistItem, today: string) => `${goal.endsOn < today ? "Ended" : "Ends"} ${shortDate(goal.endsOn, today)}`;
+
 function Goals({ m }: { m: Model }) {
   if (!m.goals) return null;
-  const list = goalsInProgress(m.goals).slice(0, 4);
-  if (!list.length) return <p className="note">No goals in progress. <Link href="/wishlist">Add a goal</Link> when you’re ready.</p>;
+  const list = goalsInProgress(m.goals).slice(0, 3);
+  if (!list.length) return <p className={styles.note}>No goals in progress. <Link href="/wishlist">Add a goal</Link> when you’re ready.</p>;
   return (
-    <ul className="home-list">
+    <ul className={styles.goals}>
       {list.map((goal) => (
-        <li key={goal.id} className="home-goal">
-          <span className="goal-box" aria-hidden="true" />
-          <Link className="home-row" href="/wishlist"><span className="home-ellipsis">{goal.title}</span></Link>
-          <span className="goal-meta">{`${goal.progress}% · ${goalStatus(goal, m.today).label}`}</span>
+        <li key={goal.id}>
+          <Link className={styles.goal} href="/wishlist">
+            <span className={styles.goalTop}><span className={styles.goalTitle}>{goal.title}</span><span className={styles.percent}>{`${goal.progress}%`}</span></span>
+            <span className={styles.bar} aria-hidden="true"><span className={styles.barFill} style={{ "--progress": `${Math.min(100, Math.max(0, goal.progress))}%` } as CSSProperties} /></span>
+            {goal.endsOn && <span className={styles.goalEnd}>{ends(goal, m.today)}</span>}
+          </Link>
         </li>
       ))}
     </ul>
@@ -50,72 +132,43 @@ function Goals({ m }: { m: Model }) {
 }
 
 function Thoughts({ m }: { m: Model }) {
-  const list = m.dashboard.recentThoughts.slice(0, 4);
-  if (!list.length) return <p className="note">Your next idea can start here. <Link href="/thoughts/new">New thought</Link></p>;
+  const list = m.dashboard.recentThoughts.slice(0, 3);
+  if (!list.length) return <p className={styles.note}>Your next idea can start here. <Link href="/thoughts/new">New thought</Link></p>;
   return (
-    <ul className="home-list">
+    <ul className={styles.thoughts}>
       {list.map((thought) => (
-        <li key={thought.id}><Link className="home-row" href={`/thoughts/${thought.id}`}><span className="chip">{thought.typeName ?? "Thought"}</span><span className="home-ellipsis">{thoughtLabel(thought)}</span></Link></li>
+        <li key={thought.id}>
+          <Link className={styles.thought} href={`/thoughts/${thought.id}`}>
+            <span className={styles.thoughtTitle}>{thoughtLabel(thought)}</span>
+            <span className={styles.thoughtMeta}>{thought.typeName || "Thought"}{thought.createdAt && <span className={styles.when}>{relativeDay(localDateString(new Date(thought.createdAt)), m.today)}</span>}</span>
+          </Link>
+        </li>
       ))}
     </ul>
   );
 }
 
-function Memory({ m }: { m: Model }) {
-  const first = m.memories?.[0];
-  if (!first) return <p className="note">Nothing from this day in earlier years yet. Today’s entry will be here next year.</p>;
-  return (
-    <Link className="home-memory" href={memoryHref(first)}>
-      <span className="home-quote">{first.kind === "journal" ? markdownToPlain(first.excerpt) : thoughtLabel({ title: first.title, content: markdownToPlain(first.excerpt) })}</span>
-      <span className="note">{onThisDayLabel(first.occurredOn, m.today)}</span>
-    </Link>
-  );
-}
-
-function Part({ id, title, section, link, children }: { id: string; title: string; section: Section; link: { href: string; label: string }; children: ReactNode }) {
-  return (
-    <section className="home-part" data-section={section} aria-labelledby={id}>
-      <div className="home-part-head">
-        <h3 id={id}><span className="tab" aria-hidden="true" />{title}</h3>
-        <Link className="home-link" href={link.href}>{link.label} {icons.right}</Link>
-      </div>
-      {children}
-    </section>
-  );
-}
-
 export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
-  const d = m.dashboard;
-  const x = dashboardStats(d.activity, m.today);
+  const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
   return (
-    <div className="planner">
-      <div className="strip-phone"><WeekDays today={m.today} week={x.week} /></div>
-      <div className="spread">
-        <section className="spread-page spread-today" data-section="journal" aria-labelledby="home-today">
-          <header className="spread-head">
-            <h2 id="home-today">{dayLabel(m.today, { weekday: "long" })}</h2>
-            <span className="spread-date">{dayLabel(m.today, { month: "long", day: "numeric" })}</span>
-          </header>
-          {editor}
-        </section>
-        <section className="spread-page spread-week" aria-labelledby="home-week">
-          <header className="spread-week-head">
-            <h2 id="home-week" className="home-greeting">{`${m.greeting}, ${m.name}`}</h2>
-            <p className="week-sentence">{weeklySummary(x)}</p>
-            <p className="week-streak"><span className="streak-mark" aria-hidden="true">{icons.flame}</span>{d.streak.count > 1 && !m.startedToday ? `${d.streak.count} days in a row. ` : ""}{streakNote(d.streak.count, m.startedToday)}</p>
-          </header>
-          <div className="strip-wide"><WeekDays today={m.today} week={x.week} /></div>
-          <Link className="home-link week-link" href="/week">Review your week {icons.right}</Link>
-          {m.memories && <Part id="home-memory" title="On this day" section="memories" link={{ href: "/memories", label: "All memories" }}><Memory m={m} /></Part>}
+    <div className={styles.home}>
+      <div className={styles.grid}>
+        <div className={styles.slot}>{editor}</div>
+        <div className={`leaf ${styles.rail}`}>
+          <Week m={m} />
+          <Memory m={m} />
+          <Earlier m={m} />
+        </div>
+        <div className={`leaf ${styles.below}`}>
           <Part id="home-goals" title="Goals" section="wishlist" link={{ href: "/wishlist", label: "Open wishlist" }}><Goals m={m} /></Part>
           <Part id="home-thoughts" title="Latest thoughts" section="thoughts" link={{ href: "/thoughts", label: "See all" }}><Thoughts m={m} /></Part>
-        </section>
+          <section className={styles.year} data-section="home" aria-labelledby="home-year">
+            <h2 id="home-year" className={styles.title}>Your year</h2>
+            <p className={styles.note}>{pages === 1 ? "1 page so far this year." : `${pages.toLocaleString()} pages so far this year.`}</p>
+            <Link className={`plain ${styles.action}`} href={`/year/${reviewYear(m.today)}`}>Year in review{icons.right}</Link>
+          </section>
+        </div>
       </div>
-      <section className="year-line" aria-labelledby="home-year">
-        <h2 id="home-year">Your year</h2>
-        <p className="note">{x.entriesThisYear === 1 ? "1 page so far this year." : `${x.entriesThisYear.toLocaleString()} pages so far this year.`}</p>
-        <Link className="home-link" href={`/year/${reviewYear(m.today)}`}>Year in review {icons.right}</Link>
-      </section>
     </div>
   );
 }

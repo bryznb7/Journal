@@ -17,9 +17,9 @@ export function deviceName(session: Pick<DeviceSession, "label">): string {
 
 function shortDate(iso: string, now: Date): string {
   const date = new Date(iso);
-  const options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" };
   if (date.getFullYear() !== now.getFullYear()) options.year = "numeric";
-  return date.toLocaleDateString("en-US", options);
+  return date.toLocaleDateString("en-GB", options);
 }
 
 export function lastActiveText(session: Pick<DeviceSession, "lastSeenAt" | "current">, now: Date): string {

@@ -5,6 +5,7 @@ import { applyJournalOnboardingStatus, countWords, putJournalEntry, resumeJourna
 import { createAutosaver } from "../lib/autosave";
 import type { JournalEntry } from "../lib/types";
 import { existsSync, readFileSync } from "node:fs";
+import { dayOfYear, daySummary, daysInYear, dayShortcut, isoWeek, mondayFirst, monthSentence, shiftDate, shiftMonth } from "../features/journal/leaf-date";
 
 type PutBody = { content: string; base: string; snapshot: boolean };
 const entry = (updatedAt: string): JournalEntry => ({ date: "2026-11-07", content: "text", createdAt: null, updatedAt });
@@ -174,4 +175,79 @@ test("the version history dialog and the conflict notice carry the version histo
 test("AC-30 onboarding card copy", () => {
   const source = readFileSync(new URL("../features/journal/day-editor.tsx", import.meta.url), "utf8");
   for (const s of ["Welcome to Dearo", "Your journal is private to your account. It saves as you type.", "journal-onboarding-dismissed", 'sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false);']) assert.ok(source.includes(s), s);
+});
+
+test("the leaf corner counts the ISO week and the day of the shown date", () => {
+  assert.equal(isoWeek("2026-12-02"), 49);
+  assert.equal(isoWeek("2026-11-30"), 49);
+  assert.equal(isoWeek("2027-01-01"), 53);
+  assert.equal(isoWeek("2024-12-30"), 1);
+  assert.equal(dayOfYear("2026-12-02"), 336);
+  assert.equal(dayOfYear("2024-12-31"), 366);
+  assert.equal(daysInYear(2026), 365);
+  assert.equal(daysInYear(2024), 366);
+  assert.equal(daysInYear(1900), 365);
+  assert.equal(daysInYear(2000), 366);
+});
+
+test("day and month steps cross month and year edges", () => {
+  assert.equal(shiftDate("2026-12-01", -1), "2026-11-30");
+  assert.equal(shiftDate("2026-12-31", 1), "2027-01-01");
+  assert.equal(shiftDate("2024-02-28", 1), "2024-02-29");
+  assert.equal(shiftMonth("2026-01", -1), "2025-12");
+  assert.equal(shiftMonth("2026-12", 1), "2027-01");
+  assert.equal(mondayFirst(0), 6);
+  assert.equal(mondayFirst(1), 0);
+});
+
+test("the month total and the phone summary row read calmly", () => {
+  assert.equal(monthSentence(21, "November", false), "You wrote on 21 days in November");
+  assert.equal(monthSentence(1, "December", true), "You wrote on 1 day in December");
+  assert.equal(monthSentence(0, "December", true), "Nothing written in December yet");
+  assert.equal(monthSentence(0, "June", false), "Nothing written in June");
+  assert.equal(daySummary({ thoughts: 1, tags: 3, versions: 3 }), "1 thought · 3 tags · 3 versions");
+  assert.equal(daySummary({ thoughts: 0, tags: 1, versions: 0 }), "No thoughts · 1 tag · No versions");
+  assert.equal(daySummary({ thoughts: null, tags: 0, versions: null }), "No tags");
+});
+
+test("Alt+Left, Alt+Right and Alt+T step through days and nothing else does", () => {
+  const key = (over: Partial<Parameters<typeof dayShortcut>[0]>) => dayShortcut({ altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, key: "", code: "", ...over });
+  assert.equal(key({ key: "ArrowLeft" }), "previous");
+  assert.equal(key({ key: "ArrowRight" }), "next");
+  assert.equal(key({ key: "†", code: "KeyT" }), "today");
+  assert.equal(key({ key: "ArrowLeft", altKey: false }), null);
+  assert.equal(key({ key: "ArrowLeft", ctrlKey: true }), null);
+  assert.equal(key({ key: "ArrowRight", shiftKey: true }), null);
+  assert.equal(key({ key: "x", code: "KeyX" }), null);
+});
+
+test("the journal page keeps its day navigation, calendar and margin contracts", () => {
+  const read = (name: string) => readFileSync(new URL(`../features/journal/${name}`, import.meta.url), "utf8");
+  const page = read("journal-page.tsx");
+  for (const s of ['aria-label="Days"', 'aria-keyshortcuts="Alt+ArrowLeft"', 'aria-keyshortcuts="Alt+ArrowRight"', 'aria-keyshortcuts="Alt+T"', 'title="Previous day (Alt+Left arrow)"', 'title="Next day (Alt+Right arrow)"', 'aria-current="date"', "Back to today", "Choose a date", "Month", "/api/journal/month/${month}", "Unable to load this day's thoughts."]) assert.ok(page.includes(s), s);
+  assert.match(page, /const canNext = !!today && date < today;/);
+  assert.match(page, /if \(target > today\) return;/);
+  const margin = read("journal-margin.tsx");
+  for (const s of ["aria-label={`Journal dates for ${month}`}", 'aria-label="Previous month"', 'aria-label="Next month"', "Retry thoughts", "New thought", "Version history", "Preview", 'className="chip-button"', "aria-label={`Search for #${tag}`}", 'aria-label="Month and this day"', "This day"]) assert.ok(margin.includes(s), s);
+  const editor = read("day-editor.tsx");
+  for (const s of ['className={`leaf leaf-perforated', "<PageHeading key={date}", "Another question", "History", 'aria-haspopup="dialog"', "Version restored", "Undo", "Not started", "Retry save", "Open full page", "What’s on your mind today?"]) assert.ok(editor.includes(s), s);
+  const css = read("day-editor.module.css");
+  assert.match(css, /field-sizing: content/);
+  assert.match(css, /@supports not \(field-sizing: content\)/);
+  assert.match(css, /\.writing\[hidden\] \{\s*display: none;/);
+  assert.match(css, /scroll-padding-bottom/);
+  assert.match(css, /\.foot \{[^}]*position: sticky;[^}]*bottom: 0;/);
+  assert.match(css, /bottom: calc\(61px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.match(css, /min-height: 224px;\s*background-image: repeating-linear-gradient\(to bottom, transparent 0 31px, var\(--hairline\) 31px 32px\);\s*line-height: 32px;/);
+});
+
+test("restore previews in the dialog, keeps the confirm and offers Undo with the replaced text", () => {
+  const editor = readFileSync(new URL("../features/journal/day-editor.tsx", import.meta.url), "utf8");
+  const restore = editor.slice(editor.indexOf("onRestore={async (text) => {"));
+  assert.ok(restore.indexOf("const before = content;") < restore.indexOf("await restoreText(text);"));
+  assert.match(restore, /setUndo\(\{ date, text: before \}\)/);
+  assert.match(editor, /const text = undo\.text;\s*setUndo\(null\);\s*await restoreText\(text\);/);
+  const dialog = readFileSync(new URL("../features/journal/version-history-dialog.tsx", import.meta.url), "utf8");
+  assert.match(dialog, /<ConfirmDialog title="Please confirm"[^>]*confirmLabel="Restore"/);
+  assert.match(dialog, /data-saved-at=\{version\.savedAt\}/);
 });

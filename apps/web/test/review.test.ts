@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ReviewNav } from "../features/review/review-nav";
+import { WeekView, weekTextDates, type WeekModel } from "../features/review/week-page";
+import { YearView, type YearModel } from "../features/review/year-page";
 import { goalsCompletedIn, goalsDue, weekdayName, weekSummary } from "../lib/review";
-import type { WishlistItem } from "../lib/types";
+import type { Dashboard, Thought, WishlistItem, YearReview } from "../lib/types";
 
 test("weekSummary covers the last seven days oldest first", () => {
   const s = weekSummary(
@@ -51,4 +56,133 @@ test("weekdayName follows Go time.Weekday, Sunday first", () => {
   assert.equal(weekdayName(0), "Sunday");
   assert.equal(weekdayName(1), "Monday");
   assert.equal(weekdayName(6), "Saturday");
+});
+
+const dashboardWith = (activity: { date: string; words: number }[]): Dashboard => ({
+  month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 1, completionPercent: 0 },
+  streak: { count: 0, endsOn: null },
+  recentThoughts: [],
+  wishlist: { active: 0, completed: 0, dropped: 0 },
+  birthDate: null,
+  activity,
+});
+const goal = (id: number, over: Partial<WishlistItem> = {}): WishlistItem => ({
+  id, title: `Goal ${id}`, notes: "", category: "", progress: 40, startsOn: "2026-11-01", endsOn: "2026-12-05",
+  completedAt: null, droppedAt: null, createdAt: "", updatedAt: "", state: "active", ...over,
+});
+const thought = (id: number): Thought => ({ id, typeId: null, typeName: "Idea", title: `Thought ${id}`, content: "body", createdAt: "2026-11-30T10:00:00", updatedAt: "" });
+const count = (html: string, text: string) => html.split(text).length - 1;
+const weekActivity = [{ date: "2025-12-02", words: 50 }, { date: "2026-11-26", words: 36 }, { date: "2026-11-27", words: 32 }, { date: "2026-11-30", words: 64 }];
+const week = (over: Partial<WeekModel> = {}): WeekModel => ({
+  today: "2026-12-02", dashboard: dashboardWith(weekActivity), thoughts: [thought(1), thought(2)], goals: [goal(1), goal(2, { endsOn: "2027-03-01" })],
+  texts: { "2026-11-26": "# Rain all afternoon\nmore", "2025-12-02": "First snow of the year." }, ...over,
+});
+const renderWeek = (over: Partial<WeekModel> = {}) => renderToStaticMarkup(createElement(WeekView, { m: week(over) }));
+
+test("week review keeps the sentence and the three headings, with proofs that jump to them", () => {
+  const html = renderWeek();
+  assert.match(html, /You wrote on <a[^>]*href="#week-journal"[^>]*>3 of the last 7 days<\/a>, 132 words in all\./);
+  assert.match(html, /<a[^>]*href="#week-thoughts"[^>]*>2 thoughts<\/a> captured/);
+  assert.match(html, /<a[^>]*href="#week-goals"[^>]*>1 goal<\/a> is due or overdue\./);
+  for (const [id, name] of [["week-journal", "Journal"], ["week-thoughts", "Thoughts"], ["week-goals", "Goals due or overdue"]]) assert.match(html, new RegExp(`<h2 id="${id}"[^>]*>${name}</h2>`));
+  assert.ok(html.includes('href="/wishlist"'));
+  assert.ok(html.includes("Goal 1") && !html.includes("Goal 2"));
+});
+
+test("week strip: seven leaves, today marked once, word counts only in the ledger", () => {
+  const html = renderWeek();
+  const strip = html.slice(html.indexOf('id="week-days"'), html.indexOf('aria-label="This week"'));
+  assert.equal(count(strip, "<li>"), 7);
+  assert.equal(count(html, 'aria-current="date"'), 1);
+  assert.ok(strip.includes('aria-label="Today, Wednesday, December 2, write today’s page"'));
+  assert.ok(!strip.includes("words"));
+  assert.equal(count(html, "36 words"), 1);
+  assert.equal(count(html, "64 words"), 1);
+});
+
+test("week ledger: written days show their first line, open days invite, one write link per layout", () => {
+  const html = renderWeek();
+  const ledger = html.slice(html.indexOf('id="week-journal"'), html.indexOf('id="week-thoughts"'));
+  assert.ok(ledger.includes("Rain all afternoon") && !ledger.includes("more"));
+  assert.equal(count(ledger, "Add a few lines"), 3);
+  assert.equal(count(ledger, 'href="/journal/'), 7);
+  assert.equal(count(ledger, "Write today’s page"), 1);
+  assert.equal(count(html, "button-link primary"), 2);
+});
+
+test("week with today written has no write link", () => {
+  const html = renderWeek({ dashboard: dashboardWith([...weekActivity, { date: "2026-12-02", words: 10 }]) });
+  assert.ok(!html.includes("Write today’s page"));
+  assert.ok(!html.includes("button-link primary"));
+});
+
+test("a year ago this week quotes the latest written day 52 weeks back, and hides when there is none", () => {
+  const html = renderWeek();
+  assert.match(html, /<h2 id="week-ago"[^>]*>A year ago this week<\/h2>/);
+  assert.ok(html.includes("First snow of the year."));
+  assert.ok(html.includes('href="/journal/2025-12-02"'));
+  assert.ok(!renderWeek({ texts: null }).includes("First snow"));
+  assert.ok(renderWeek({ texts: null }).includes("A year ago this week"));
+  assert.ok(!renderWeek({ dashboard: dashboardWith(weekActivity.slice(1)) }).includes("A year ago this week"));
+});
+
+test("weekTextDates asks for this week's written days and the year-ago day", () => {
+  assert.deepEqual(weekTextDates(week()), ["2026-11-26", "2026-11-27", "2026-11-30", "2025-12-02"]);
+});
+
+const review: YearReview = {
+  year: 2026, daysWritten: 183, totalWords: 7972,
+  longestEntry: { date: "2026-11-30", words: 64 },
+  busiestWeekday: { weekday: 1, days: 27 },
+  longestStreak: { count: 6, startsOn: "2026-11-19", endsOn: "2026-11-24" },
+};
+const yearModel = (over: Partial<YearModel> = {}): YearModel => ({
+  year: 2026, today: "2026-12-02", review,
+  goals: [goal(1, { state: "complete", completedAt: new Date(2026, 5, 10).toISOString(), title: "Paint the hallway" }), goal(2, { state: "complete", completedAt: new Date(2025, 5, 10).toISOString() })],
+  recent: dashboardWith([{ date: "2026-01-05", words: 20 }, { date: "2026-11-30", words: 64 }, { date: "2026-12-02", words: 30 }]), ...over,
+});
+const renderYear = (over: Partial<YearModel> = {}) => renderToStaticMarkup(createElement(YearView, { m: yearModel(over) }));
+
+test("year review says the totals as words and the longest stretch once", () => {
+  const html = renderYear();
+  for (const text of ["183 days written", "of 336 so far", "7,972 words", "about 44 on a day you wrote", "Most on Mondays", "27 of them", "1 goal finished"]) assert.ok(html.includes(text), text);
+  assert.equal(count(html, "in a row"), 1);
+  assert.match(html, /Your longest stretch: 6 days in a row, <a[^>]*href="\/journal\/2026-11-19"/);
+  assert.match(html, /Your longest page ran to 64 words, on <a[^>]*href="\/journal\/2026-11-30"/);
+  assert.ok(html.includes("Paint the hallway") && !html.includes("Goal 2"));
+  assert.ok(!html.includes("Life in weeks"));
+});
+
+test("year review shows twelve months with headings that open each month and written days that open their page", () => {
+  const html = renderYear();
+  const months = html.slice(html.indexOf('id="year-pages"'));
+  assert.ok(months.indexOf("Shorter pages") < months.indexOf("Longer pages"));
+  assert.ok(months.indexOf("Longer pages") < months.indexOf("<h3"));
+  assert.equal(count(months, "<h3"), 12);
+  assert.ok(months.includes('href="/journal/2026-01-01"') && months.includes('href="/journal/2026-12-01"'));
+  assert.ok(months.includes('aria-label="Monday, January 5, 20 words" href="/journal/2026-01-05"'));
+  assert.ok(months.includes('aria-label="Wednesday, December 2, 30 words, today"'));
+  assert.ok(!renderYear({ recent: null }).includes("Your last twelve months"));
+});
+
+test("an empty year keeps its note", () => {
+  const html = renderYear({ year: 2025, review: { year: 2025, daysWritten: 0, totalWords: 0, longestEntry: null, busiestWeekday: null, longestStreak: null }, goals: [], recent: null });
+  assert.ok(html.includes("No entries in 2025."));
+  assert.ok(!html.includes("The year in a few lines"));
+});
+
+test("review navigation: Week and Year switch, Previous year always, Next year only before the current year", () => {
+  const nav = (year: number) => renderToStaticMarkup(createElement(ReviewNav, { period: "year", year, currentYear: 2026 }));
+  const now = nav(2026);
+  assert.match(now, /<nav[^>]*aria-label="Review period"/);
+  assert.match(now, /aria-current="page" href="\/year\/2026">Year/);
+  assert.match(now, /href="\/year\/2025">.*Previous year<\/a>/);
+  assert.ok(!now.includes('href="/year/2027"'));
+  assert.match(now, /<button[^>]*aria-disabled="true">Next year<span class="visually-hidden">, not yet<\/span>/);
+  const past = nav(2024);
+  assert.match(past, /href="\/year\/2025">Next year/);
+  assert.match(past, /aria-current="true" href="\/year\/2026">Year/);
+  const weekNav = renderToStaticMarkup(createElement(ReviewNav, { period: "week", year: 2026, currentYear: 2026 }));
+  assert.match(weekNav, /aria-current="page" href="\/week">Week/);
+  assert.ok(!weekNav.includes("Previous year"));
 });

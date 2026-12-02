@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lifeWeeks, localDateString, localDayRange } from "../lib/dates";
+import { localDateString, localDayRange } from "../lib/dates";
 
 test("localDayRange spans local midnights across a 23-hour DST day", () => {
   const zone = process.env.TZ;
@@ -18,9 +18,3 @@ test("localDateString uses local calendar fields", () => {
   assert.equal(localDateString(new Date(2026, 0, 1, 0, 15)), "2026-01-01");
 });
 
-test("lifeWeeks counts complete weeks and clamps outside the grid", () => {
-  assert.equal(lifeWeeks("2026-09-01", "2026-09-07"), 0);
-  assert.equal(lifeWeeks("2026-08-31", "2026-09-07"), 1);
-  assert.equal(lifeWeeks("2026-09-08", "2026-09-07"), 0);
-  assert.equal(lifeWeeks("1900-01-01", "2026-09-07"), 5200);
-});

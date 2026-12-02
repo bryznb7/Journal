@@ -12,7 +12,9 @@ The page's forms take the current password, and typed secrets should not outlive
 ## Decision
 
 The Account page's own requests (`change` in `account-page.tsx`, `post` in `two-factor-card.tsx`) use plain `fetch` and show the server's error message, so a wrong password is just an error on the form.
-Only one row's form is open at a time, and closing a row forgets everything typed into it, passwords included (`toggle`).
+The display name has no form: it saves through `change` when the field loses focus or on Enter (`saveName`).
+In the Profile pane only one of the email change and account deletion forms is open at a time, and opening or closing either forgets everything typed into both, passwords included (`toggle` in `ProfilePane`).
+The Security pane's password form forgets both passwords whenever it opens or closes (`toggle` in `PasswordBlock`).
 The two-factor card forgets the password and code whenever it leaves a step (`go`).
 
 ## Consequences
@@ -22,5 +24,5 @@ A form that reopens always starts empty.
 
 ## Code
 
-- `apps/web/features/account/account-page.tsx`: `change`, `AccountPage` (`toggle`)
+- `apps/web/features/account/account-page.tsx`: `change`, `ProfilePane` (`toggle`, `saveName`), `PasswordBlock` (`toggle`)
 - `apps/web/features/account/two-factor-card.tsx`: `post`, `TwoFactorCard` (`go`)

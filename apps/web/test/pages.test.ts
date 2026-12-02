@@ -6,21 +6,22 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const count = (source: string, needle: RegExp) => (source.match(needle) ?? []).length;
 const primary = /className="(?:button-link )?primary"/g;
 
-test("wishlist cards use goalStatus pills", () => {
+test("wishlist rows are ruled articles with the end column and no status pill", () => {
   const src = read("features/wishlist/wishlist-page.tsx");
-  assert.match(src, /import \{[^}]*\bgoalStatus\b[^}]*\} from "..\/..\/lib\/wishlist"/);
-  assert.match(src, /import \{ StatusPill \}/);
-  assert.match(src, /<StatusPill status=\{goalStatus\(item, today\)\} \/>/);
-  assert.match(src, /<article [^>]*className=\{`card wishlist-card /);
-  assert.match(src, /<section className="wishlist-list"/);
+  const row = read("features/wishlist/wishlist-row.tsx");
+  assert.match(src, /<WishlistRow item=\{item\}/);
+  assert.match(src, /<section className=\{`leaf \$\{styles\.list\}`\} id="wishlist-panel" role="tabpanel"/);
+  assert.match(row, /<article id=\{`wishlist-item-\$\{item\.id\}`\} tabIndex=\{-1\} aria-labelledby=\{titleId\}/);
+  assert.match(row, /<p className=\{styles\.when\}>\{wishlistWhen\(item, today\)\}<\/p>/);
+  assert.ok(!src.includes("StatusPill") && !row.includes("StatusPill"));
   assert.ok(!src.includes("item.state[0].toUpperCase()"));
-  assert.ok(src.includes('className="wishlist-state"'));
 });
 
-test("journal prompt matches the dashboard prompt card", () => {
+test("the day leaf labels its question and shuffles it only on today", () => {
   const src = read("features/journal/day-editor.tsx");
-  assert.match(src, /<section className="prompt-card" aria-label="Today’s prompt">/);
-  assert.match(src, /<p className="prompt-text" aria-live="polite">/);
+  assert.match(src, /\{isToday \? "Today’s question" : "This day’s question"\}/);
+  assert.match(src, /<p className=\{styles\.questionText\} aria-live="polite">\{dailyPrompt\(date, isToday \? offset : 0\)\}<\/p>/);
+  assert.match(src, /\{isToday && <button type="button" className=\{`plain \$\{styles\.another\}`\} onClick=\{nextPrompt\}>/);
   assert.match(src, /usePromptOffset\(userId, today\)/);
   assert.match(read("features/dashboard/dashboard-page.tsx"), /<DayEditor date=\{today\} variant="home" \/>/);
   const hook = read("components/use-prompt-offset.ts");
@@ -32,7 +33,8 @@ test("journal prompt matches the dashboard prompt card", () => {
 test("one primary per page outside dialogs", () => {
   assert.equal(count(read("features/dashboard/home-view.tsx"), primary), 0);
   assert.equal(count(read("features/wishlist/wishlist-page.tsx"), primary), 1);
-  assert.equal(count(read("features/thoughts/thought-list-page.tsx"), primary), 1);
+  assert.equal(count(read("features/thoughts/thought-list-page.tsx"), primary), 0);
+  assert.equal(count(read("features/thoughts/quick-capture.tsx"), /`primary \$\{styles\.save\}`/g), 1);
   const journal = read("features/journal/day-editor.tsx");
   assert.equal(count(journal, primary), 2);
   assert.match(journal, /isToday && showOnboarding && !restorePending &&/);
@@ -40,7 +42,22 @@ test("one primary per page outside dialogs", () => {
   assert.match(journal, /\{otherDevice\.text !== false && <button type="button" className="primary"/);
 });
 
-test("destructive confirm uses --bad", () => {
-  assert.match(read("app/globals.css"), /^\.danger \{[^}]*var\(--bad\)/m);
-  assert.ok(read("components/confirm-dialog.tsx").includes('className="danger"'));
+test("destructive confirm uses the dark red text colour", () => {
+  assert.match(read("app/globals.css"), /^\.danger \{[^}]*var\(--red-text\)/m);
+  const dialog = read("components/confirm-dialog.tsx");
+  assert.match(dialog, /tone = "danger"/);
+  assert.match(dialog, /className=\{tone === "neutral" \? "primary" : "danger"\}/);
+});
+
+test("only deletions confirm in red; other confirmations use the neutral tone", () => {
+  for (const path of ["features/account/sessions-card.tsx", "features/journal/version-history-dialog.tsx", "features/settings/settings-page.tsx"]) {
+    assert.match(read(path), /<ConfirmDialog[^>]*?tone="neutral"/, path);
+  }
+  for (const [path, label] of [["features/journal/version-history-dialog.tsx", "Delete history"], ["features/thoughts/thought-types-dialog.tsx", "Delete type"], ["features/wishlist/wishlist-page.tsx", "Delete item"], ["components/app-shell.tsx", "Sign out and delete unsaved writing"]]) {
+    const src = read(path);
+    const at = src.indexOf(`confirmLabel="${label}"`);
+    assert.ok(at > 0, label);
+    const call = src.slice(src.lastIndexOf("<ConfirmDialog", at), src.indexOf("/>", at));
+    assert.ok(!call.includes("tone="), label);
+  }
 });

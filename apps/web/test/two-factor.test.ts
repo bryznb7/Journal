@@ -59,3 +59,13 @@ test("the Account page shows the two-factor card, and the QR code is drawn inlin
   assert.doesNotMatch(card, /<img|dangerouslySetInnerHTML/);
   for (const path of ["setup", "enable", "disable", "recovery-codes"]) assert.match(card, new RegExp(`"/api/account/two-factor/${path}"`));
 });
+
+test("two-factor actions that weaken sign-in are neutral and ask for the password first", () => {
+  const card = readFileSync(new URL("../features/account/two-factor-card.tsx", import.meta.url), "utf8");
+  assert.ok(!card.includes('"danger"'));
+  assert.match(card, /className="secondary" onClick=\{\(\) => go\("disable"\)\}>Turn off</);
+  assert.match(card, /step === "disable"[\s\S]*?\{passwordField\}/);
+  assert.match(card, />Turn on two-factor</);
+  assert.match(card, /Recovery codes: \{status\.recoveryCodesLeft\} left of 10/);
+  assert.match(card, /<path d=\{qrPath\(matrix\)\} fill="#000" stroke="none" \/>/);
+});

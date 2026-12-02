@@ -1,38 +1,60 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
-import { PageHead } from "../../components/page-head";
 import { browserTimeZone } from "../../lib/api";
-import { appendMemoryPage, memoryDayLabel, memoryHref, memoryRequestPath, yearsAgoLabel } from "../../lib/memories";
-import { thoughtLabel } from "../../lib/search";
-import type { MemoryItem, MemoryPage } from "../../lib/types";
-import { markdownToPlain } from "../../lib/markdown";
+import { appendMemoryPage, memoriesHref, memoryDateParam, memoryRequestPath, onThisDayPath } from "../../lib/memories";
+import type { MemoryItem, MemoryPage, OnThisDay } from "../../lib/types";
+import { MemoriesView, type DayState } from "./memories-view";
+
+const zoneOf = (ref: { current: string | null }) => ref.current ??= browserTimeZone() || "UTC";
 
 export function MemoriesPage() {
+  return <Suspense fallback={<p role="status">Loading memories…</p>}><Memories /></Suspense>;
+}
+
+function Memories() {
   const { api, setStatus, today } = useDaybook();
+  const router = useRouter();
+  const params = useSearchParams();
+  const date = memoryDateParam(params.get("date"), today);
+  const year = params.get("year");
+  const [retry, setRetry] = useState(0);
+  const dayKey = `${date}|${retry}`;
+  const [result, setResult] = useState<DayState & { key: string } | null>(null);
+  const day: DayState = result?.key === dayKey ? result : { status: "loading", items: [], error: "" };
   const [items, setItems] = useState<MemoryItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState<Set<number>>(() => new Set());
   const timeZone = useRef<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const currentItems = useRef<MemoryItem[]>([]);
   const pendingFocus = useRef<{ kind: "day" | "item"; index: number } | null>(null);
   const timeline = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    api<OnThisDay>(onThisDayPath(date, zoneOf(timeZone)), { signal: controller.signal })
+      .then((value) => { if (!controller.signal.aborted) setResult({ key: dayKey, status: "ready", items: value.items, error: "" }); })
+      .catch((cause: Error) => {
+        if (controller.signal.aborted || cause.name === "AbortError") return;
+        setResult({ key: dayKey, status: "error", items: [], error: cause.message || "Unable to load memories." });
+        setStatus("Unable to load memories.", "error");
+      });
+    return () => controller.abort();
+  }, [api, date, dayKey, setStatus]);
+
   const load = useCallback(async (after: string | null, fromLoadButton: boolean) => {
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
-    timeZone.current ??= browserTimeZone() || "UTC";
     setLoading(true);
     setError("");
     try {
-      const page = await api<MemoryPage>(memoryRequestPath(timeZone.current, after), { signal: controller.signal });
+      const page = await api<MemoryPage>(memoryRequestPath(zoneOf(timeZone), after), { signal: controller.signal });
       if (controller.signal.aborted) return;
       const appended = appendMemoryPage(currentItems.current, page.items);
       currentItems.current = appended.items;
@@ -62,45 +84,11 @@ export function MemoriesPage() {
     pendingFocus.current = null;
   }, [items]);
 
-  const groups = appendMemoryPage([], items).groups;
-  let itemIndex = 0;
-
-  return <>
-    <PageHead section="memories" title="Memories" sub="Your days and thoughts, kept together." />
-    <div ref={timeline} className="timeline" aria-busy={loading}>
-      {groups.map(({ day, items: dayItems }) => {
-        const start = itemIndex;
-        return <section key={start} className="timeline-day" aria-labelledby={`memory-day-${start}`}>
-          <span className="when">{today ? yearsAgoLabel(day, today) : ""}</span>
-          <div className="timeline-body">
-            <h2 id={`memory-day-${start}`} className="memory-day-title" tabIndex={-1}>{memoryDayLabel(day)}</h2>
-            {dayItems.map((item) => {
-              const index = itemIndex++;
-              const expanded = open.has(index);
-              return <div key={index} className={`memory memory-${item.kind}`}>
-                <button id={`memory-item-${index}`} type="button" className="memory-toggle" aria-expanded={expanded} onClick={() => setOpen((current) => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })}>
-                  <span className="memory-kind">{item.kind === "journal" ? "Journal" : item.typeName}</span>
-                  {(item.kind === "journal" || item.title) && <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>}
-                  <span className={expanded ? "memory-text is-open" : "memory-text"}>{markdownToPlain(item.excerpt)}</span>
-                  {item.kind === "thought" && <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>}
-                </button>
-                {expanded && <Link className="link" href={memoryHref(item)}>{item.kind === "journal" ? "Open this day in the journal" : "Open this thought"}</Link>}
-              </div>;
-            })}
-          </div>
-        </section>;
-      })}
-      {loaded && !items.length && !error && today && <section className="card memories-empty">
-        <h2>Your memories will gather here.</h2>
-        <p>Write about today or capture a thought to begin.</p>
-        <Link className="button-link" href={`/journal/${today}`}>Write today</Link> <Link className="button-link" href="/thoughts/new">Capture a thought</Link>
-      </section>}
-    </div>
-    <div className="memories-controls">
-      {error && <p className="memories-error" role="alert">{error}</p>}
-      {(!loaded || cursor) && <button type="button" disabled={loading} onClick={() => void load(cursor, loaded && !error)}>
-        {loading ? "Loading older memories…" : error ? "Retry" : "Load older memories"}
-      </button>}
-    </div>
-  </>;
+  return <MemoriesView
+    m={{ today, date, year, day, timeline: { items, loaded, loading, error, cursor } }}
+    timelineRef={timeline}
+    onPickDate={(value) => router.push(memoriesHref(value, today), { scroll: false })}
+    onRetryDay={() => setRetry((value) => value + 1)}
+    onLoadOlder={() => void load(cursor, loaded && !error)}
+  />;
 }

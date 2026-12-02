@@ -67,7 +67,7 @@ test("mockups are aria-hidden, static and deterministic", () => {
 
 test("mockup data lives only in SAMPLE_ constants", () => {
   const names = [...mockups().matchAll(/^(?:export )?const (\w+)/gm)].map((m) => m[1]);
-  assert.ok(names.includes("SAMPLE_ACTIVITY"));
+  assert.ok(names.includes("SAMPLE_TODAY"));
   for (const name of names) assert.match(name, /^(?:SAMPLE_|[A-Z][a-z0-9])/, `${name} is neither SAMPLE_ nor PascalCase`);
 });
 
@@ -96,31 +96,37 @@ test("old auth layout rules are gone", () => {
   for (const s of [".auth-page", ".auth-intro", ".auth-brand"]) assert.ok(!css.includes(s), s);
 });
 
-test("phones hide the mockup month labels", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /@media \(max-width: 480px\)\s*\{[^@]*\.landing-mock \.heat-months\s*\{\s*display:\s*none/);
-});
-
 const PAGE_COPY = [
   "Dearo", "Sign in", "Create account", "A private daily journal.", "©", "Help",
-  "Light", "Dark", "Auto",
-  "Free to use. For ages 13 and up. Run by an individual, not a company. Read the ", "Privacy Policy", ".",
-  "Write a better tomorrow.",
-  "A private daily journal that remembers your past years, keeps your thoughts in order and tracks what you want next.",
-  "One page a day, saved as you type.", "words", "Saved",
-  "Thoughts", "Capture.", "Capture ideas and sort them by types you define.", "Jot a thought down when it arrives. Make your own types, then filter by them later.",
-  "Wishlist", "Plan.", "Keep the things you want, and tick them off when they’re done.", "List what you want to do or have, track your progress, and check items off as you finish them.",
-  "Memories", "Remember.", "See what you wrote on this day in past years.", "Each day, Dearo gathers what you wrote on the same date in earlier years into one timeline.",
-  "Home", "Look back.", "See your whole year at a glance.", "A heatmap of every day you wrote, and your year told in a few plain sentences.",
-  "One year ago", "2 years ago",
- 
-  "Good evening, Sam", "You wrote on 5 of the last 7 days, 1,240 words in all, and your longest entry was on Sunday.",
-  "Every one is a page you can reread",
-  "On track", "Behind", "Completed",
-  "Your data stays yours.", "Export everything you’ve written to a backup file, and restore it later. Restoring replaces what’s there.", "Delete your account with your current password, and everything you wrote goes with it.",
-  "Start your journal.", "We’ll email you a link to confirm your address.",
-  "Your journal, thoughts, and plans are here when you are.",
-  "Page not found.", "Page not found – Dearo", "Nothing here", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
+  "Light", "Dark", "System",
+  "A private daily journal, one page a day.",
+  "Write a few lines under the day’s question, keep your thoughts and wishlist beside them, and read what you wrote on this date in earlier years.",
+  "Ask for an invitation", "Invited already? Create your account",
+  "Accounts are by invitation: the person who runs this Dearo adds your email address.",
+  "Example", "Today", "Today’s question", "Today’s page, dated today where you are. The writing is made up.", "words · Saved just now",
+  "Home is where today’s page opens.", "Write straight onto today’s page. Beside it: your last seven days, what you wrote a year ago and the days before this one.",
+  "Search", "Ctrl K", "Home", "Journal", "Thoughts", "Memories", "Wishlist", "Reviews", "This week", "This year", "Settings",
+  "Another question", "Last 7 days", "A year ago today", "Earlier days", "The Home screen. Alex and every line of writing are made up.",
+  "Write, keep, remember, look back.",
+  "Write", "One page a day, saved as you type.", "Start from the day’s question or ask for another. Each day keeps its earlier versions, and today’s page can be written without a connection.",
+  "Keep", "Thoughts and a wishlist beside your days.", "Jot a thought down with a type you define and a few tags. List what you want to do or have, and track your progress.",
+  "Remember", "This date, in the years before.", "Each day, Dearo gathers what you wrote on the same date in earlier years, so you can read it again.",
+  "Look back", "Your week and your year, in plain sentences.", "See which days you wrote and how much, as totals. No streaks to keep.",
+  "Saved as you type", "Today’s page, with its question.", "Two thoughts and a wish.", "What you wrote on this date in an earlier year.",
+  "Shorter pages", "Longer pages", "Each dot is a day, and each month counts the days you wrote.",
+  "Private", "Run by an individual, not a company.", "Free to use. For ages 13 and up. Here is what happens to what you write.", "Read the Privacy Policy",
+  "Appearance", "Two-factor sign-in", "Authenticator app and recovery codes", "On", "Backup and restore", "Everything you’ve written, in one file",
+  "Export backup", "Export as Markdown", "Plain text to read, cannot be restored", "Export",
+  "Settings, where you export a backup and turn on two-factor sign-in.",
+  "Where it is kept", "In a PostgreSQL database on a server run by", ". Every page is served over HTTPS.",
+  "Who can read it", "Entries are not end-to-end encrypted. The operator can technically read them but does not.",
+  "No tracking", "No analytics, ads or tracking. Nothing is sold or used for advertising.",
+  "Yours to take or delete", "Export a backup or Markdown whenever you like. Deleting your account deletes your data, and backup copies expire within about 8 weeks.",
+  "Tomorrow", "A new page is waiting.",
+  "Ask for an invitation. Once the person who runs this Dearo has added your email address, sign up with it and we will email you a link to confirm it.",
+  "Put it on your phone or computer", "Open Dearo in the browser on your phone or computer.", "Choose Install app where your browser offers it.",
+  "In Settings, pick Light, Dark or System, and a reminder time if you would like one.",
+  "Page not found.", "Page not found – Dearo", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
 ];
 
 const LEGAL_COPY = [
@@ -181,7 +187,7 @@ function jsxText(src: string) {
 }
 
 test("public copy comes only from the Copy claims table", () => {
-  const files = ["landing-page", "public-shell", "mockups", "theme-toggle"].map((f) => readFileSync(new URL(`../features/landing/${f}.tsx`, import.meta.url), "utf8"));
+  const files = ["landing-page", "public-shell", "mockups", "local-date", "theme-toggle"].map((f) => readFileSync(new URL(`../features/landing/${f}.tsx`, import.meta.url), "utf8"));
   files.push(readFileSync(new URL("../features/account/auth-page.tsx", import.meta.url), "utf8"));
   files.push(readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8"));
   for (const f of ["features/legal/legal-page.tsx", "features/legal/privacy-text.tsx", "features/legal/terms-text.tsx"]) files.push(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
@@ -199,7 +205,7 @@ test("public copy comes only from the Copy claims table", () => {
 
 test("auth forms have exactly one primary submit each", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
-  const forms = all.split(/^export (?:async )?function /m).slice(1).filter((f) => f.includes('className="daybook-auth-form"'));
+  const forms = all.split(/^export (?:async )?function /m).slice(1).filter((f) => /^(?:SignIn|SignUp|ForgotPassword|VerifyEmail|ResetPassword)Form\b/.test(f));
   assert.equal(forms.length, 5);
   for (const form of forms) {
     const expected = form.startsWith("VerifyEmailForm") ? 2 : 1;
@@ -210,21 +216,56 @@ test("auth forms have exactly one primary submit each", () => {
   }
 });
 
-test("landing previews carry no section class and use the status pill", () => {
+test("landing previews carry no old global classes", () => {
   const src = mockups();
-  assert.ok(!/s-[a-z]+/.test(src) && !src.includes("PROTOTYPE") && !src.includes("dx-pill"));
-  assert.ok(src.includes("StatusPill"));
+  assert.ok(!/\bs-[a-z]+/.test(src) && !src.includes("PROTOTYPE") && !src.includes("dx-pill") && !src.includes("StatusPill"));
+  assert.ok(!src.includes('className="landing-') && !src.includes("landing-mock"));
+  assert.ok(!/streak|behind/i.test(src));
+});
+
+test("each landing figure shows one Example marker and the hero and Home use different writing", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const m = await import("../features/landing/mockups");
+  for (const Figure of [m.HeroLeaf, m.HomeMockup, m.WriteCrop, m.KeepCrop, m.RememberCrop, m.LookBackCrop, m.SettingsCrop]) {
+    const html = renderToStaticMarkup(createElement(Figure));
+    assert.equal(html.split(">Example<").length - 1, 1, Figure.name);
+    assert.equal(html.split("<figcaption").length - 1, 1, Figure.name);
+  }
+  const hero = renderToStaticMarkup(createElement(m.HeroLeaf));
+  const home = renderToStaticMarkup(createElement(m.HomeMockup));
+  const lines = (html: string) => [...html.matchAll(/class="writingLine[^"]*">([^<]+)</g)].map((x) => x[1]);
+  assert.ok(lines(hero).length > 0 && lines(home).length > 0);
+  for (const line of lines(hero)) assert.ok(!home.includes(line), line);
+  const homeWords = lines(home).join(" ").split(/\s+/).length;
+  assert.ok(home.includes(`${homeWords} words · Saved just now`));
+  assert.ok(home.includes(`You wrote on 6 of the last 7 days, ${36 + 32 + 62 + 44 + 64 + homeWords} words in all.`));
+});
+
+test("the hero date is read on the client, and the server renders no date", async () => {
+  const src = readFileSync(new URL("../features/landing/local-date.tsx", import.meta.url), "utf8");
+  assert.ok(src.startsWith('"use client"') && src.includes("useClientValue") && src.includes("localDateString()"));
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { HeroDate, TomorrowDate, describeDay } = await import("../features/landing/local-date");
+  const hero = renderToStaticMarkup(createElement(HeroDate));
+  assert.ok(!/\d/.test(hero.replace(/<[^>]*>/g, "")), hero);
+  assert.equal(renderToStaticMarkup(createElement(TomorrowDate)), "Tomorrow");
+  assert.deepEqual(describeDay("2026-12-02"), { day: 2, weekday: "Wednesday", month: "December", year: 2026, week: 49 });
+  assert.equal(describeDay("2027-01-01").week, 53);
+  assert.equal(describeDay("2026-01-01").week, 1);
+  assert.equal(describeDay("2024-12-30").week, 1);
 });
 
 test("not-found uses the public shell and the cookie hint", () => {
   const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
   assert.ok(!src.includes("use client") && !src.includes("redirect("));
-  for (const s of ["import { AuthPage }", '.has("daybook_session")', 'href="/dashboard"', 'href="/"', "<title>Page not found – Dearo</title>"]) assert.ok(src.includes(s), s);
+  for (const s of ["import { PublicShell }", '.has("daybook_session")', 'href="/dashboard"', 'href="/"', "<title>Page not found – Dearo</title>"]) assert.ok(src.includes(s), s);
 });
 
 test("sign-up success replaces the form", () => {
   const src = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
-  for (const s of ['setPassword("")', "setSentTo(", 'role="status" className="auth-notice"', "It lasts 24 hours.", "Open it and enter your password to finish."]) assert.ok(src.includes(s), s);
+  for (const s of ['setPassword("")', "setSentTo(", 'role="status" className={styles.lede}>We sent a verification link to', "It lasts 24 hours.", "Open it and enter your password to finish."]) assert.ok(src.includes(s), s);
   assert.ok(!src.includes("Open it, then sign in."));
 });
 
@@ -242,12 +283,60 @@ test("verify-email offers resend only for invalid links", () => {
   for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'purpose !== "email"', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
 });
 
-test("landing page links to sign-in once and to sign-up twice: the hero and the card beside the data strip", () => {
+test("landing asks for an invitation, signs in and creates an account in the hero and the closing card", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LandingPage } = await import("../features/landing/landing-page");
+  const html = renderToStaticMarkup(createElement(LandingPage, { env: {} }));
+  const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g)].map(([, href, text]) => [href, text.replace(/<[^>]*>/g, "")]);
+  const count = (href: string, text: string) => links.filter(([h, t]) => h === href && t === text).length;
+  assert.equal(count("/help#invitation", "Ask for an invitation"), 2);
+  assert.equal(count("/sign-in", "Sign in"), 2);
+  assert.equal(count("/sign-up", "Invited already? Create your account"), 2);
+  assert.equal(html.split('class="button-link primary"').length - 1, 2);
+  assert.ok(html.includes('class="plain inviteLink"'));
+  for (const s of ["A new page is waiting.", "Tomorrow", "Write, keep, remember, look back.", "Run by an individual, not a company.", "backup copies expire within about 8 weeks"]) assert.ok(html.includes(s), s);
+  const close = html.slice(html.indexOf("A new page is waiting."));
+  assert.ok(!close.includes("Add to Home Screen") && !close.includes("Shown only"));
   const src = readFileSync(new URL("../features/landing/landing-page.tsx", import.meta.url), "utf8");
-  const count = (href: string) => src.split(`href="${href}"`).length - 1;
-  assert.equal(count("/sign-in"), 1);
-  assert.equal(count("/sign-up"), 2);
-  assert.ok(!src.includes("landing-final"));
+  assert.ok(src.includes('<InstallButton className="secondary" />'));
+});
+
+test("the landing names the server host from the owner value the privacy page reads", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LandingPage } = await import("../features/landing/landing-page");
+  const html = renderToStaticMarkup(createElement(LandingPage, { env: { DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" } }));
+  assert.ok(html.includes("In a PostgreSQL database on a server run by Example Hosting Ltd. Every page is served over HTTPS."));
+  const draft = renderToStaticMarkup(createElement(LandingPage, { env: {} }));
+  assert.ok(draft.includes("server run by [owner to set: DAYBOOK_LEGAL_HOST]."));
+  for (const bad of ["their own server", "not a company’s cloud", "as it looks today"]) assert.ok(!html.includes(bad), bad);
+});
+
+test("the landing falls back to a plain host when the legal owner values cannot be read", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { LandingPage, landingHost } = await import("../features/landing/landing-page");
+  const fallback = "the person who runs this Dearo";
+  assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "final" }), fallback);
+  assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "published", DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" }), fallback);
+  assert.equal(landingHost({ DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" }), "Example Hosting Ltd");
+  for (const env of [{ DAYBOOK_LEGAL_STATUS: "final" }, { DAYBOOK_LEGAL_STATUS: "bogus" }]) {
+    const html = renderToStaticMarkup(createElement(LandingPage, { env }));
+    assert.ok(html.includes("In a PostgreSQL database on a server run by the person who runs this Dearo. Every page is served over HTTPS."), env.DAYBOOK_LEGAL_STATUS);
+  }
+});
+
+test("landing styles stay in CSS modules with 44px links and both themes from tokens", () => {
+  for (const f of ["landing-page.module.css", "mockups.module.css"]) {
+    const css = readFileSync(new URL(`../features/landing/${f}`, import.meta.url), "utf8");
+    assert.ok(!/#[0-9a-f]{3,8}\b|rgb\(/i.test(css), `${f} reads colours only from tokens`);
+  }
+  const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(globals, /^\.plain \{[^}]*min-height: 44px/m);
+  assert.match(globals, /^\.button-link \{[^}]*min-height: 44px/m);
+  const css = readFileSync(new URL("../features/landing/landing-page.module.css", import.meta.url), "utf8");
+  assert.match(css, /\.lede \{[^}]*text-wrap: pretty/);
 });
 
 test("root route branches on the session cookie hint", () => {
@@ -284,10 +373,3 @@ test("AC-29 landing states the basics", async () => {
   for (const s of ["A private daily journal.", "Free to use.", "For ages 13 and up.", "Run by an individual, not a company.", 'href="/privacy"']) assert.ok(html.includes(s), s);
 });
 
-test("landing data paragraph link gets the 44px public link rule", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  const rule = css.match(/^([^{}\n]*\.public-footer-links a[^{}]*)\{([^}]*)\}/m);
-  assert.ok(rule, "44px public link rule exists");
-  assert.ok(rule[1].includes(".landing-data-text a"), "landing link in 44px rule selector");
-  assert.match(rule[2], /min-height:\s*44px/);
-});

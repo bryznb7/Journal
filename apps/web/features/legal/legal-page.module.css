@@ -1,0 +1,142 @@
+.page {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.leaf {
+  padding: 40px 48px 44px;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  color: var(--ink);
+  font: 800 32px/38px var(--ui);
+  letter-spacing: -.02em;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 36rem;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 26px;
+  text-wrap: pretty;
+}
+
+.draft {
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  background: var(--ground);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.draftMark {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: var(--amber);
+  border-radius: 50%;
+}
+
+.body {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline);
+  color: var(--ink);
+  font-family: var(--reading);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+.body h2 {
+  margin: 40px 0 10px;
+  color: var(--ink);
+  font: 700 20px/28px var(--ui);
+  letter-spacing: -.01em;
+  text-wrap: balance;
+  scroll-margin-top: 24px;
+}
+
+.body section {
+  scroll-margin-top: 24px;
+}
+
+.body > h2:first-child,
+.body > section:first-child > h2:first-child {
+  margin-top: 0;
+}
+
+.body > :last-child > :last-child,
+.body > :last-child:not(section) {
+  margin-bottom: 0;
+}
+
+.body p {
+  margin: 0 0 14px;
+  text-wrap: pretty;
+}
+
+.body :is(ul, ol) {
+  margin: 0 0 14px;
+  padding-left: 1.3em;
+}
+
+.body li {
+  padding-left: 4px;
+  text-wrap: pretty;
+}
+
+.body li + li {
+  margin-top: 8px;
+}
+
+.body li::marker {
+  color: var(--muted);
+  font-family: var(--ui);
+  font-weight: 600;
+}
+
+.body a {
+  padding-block: 12px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+
+.body a:hover {
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 767px) {
+  .leaf {
+    padding: 32px 20px 32px;
+  }
+
+  .title {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .body {
+    font-size: 16px;
+  }
+
+  .body h2 {
+    margin-top: 32px;
+    font-size: 18px;
+    line-height: 26px;
+  }
+}

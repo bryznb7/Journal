@@ -17,7 +17,7 @@ test("text inputs keep their size, border and inherited font", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /input\s*\{[^}]*font:\s*inherit/);
   assert.match(css, /input\s*\{[^}]*padding:\s*\.68rem\s+\.8rem/);
-  assert.match(css, /input\s*\{[^}]*border:\s*1px solid var\(--control-border\)/);
+  assert.match(css, /input\s*\{[^}]*border:\s*1px solid var\(--control\)/);
 });
 
 function block(css: string, selector: string): string {
@@ -48,36 +48,9 @@ const TOKENS: Record<string, [string, string]> = {
   "--amber-text": ["#8a5a00", "#e3b25e"],
   "--green": ["#2f8a5f", "#4cb892"],
   "--green-text": ["#1f7552", "#6fcf9f"],
-  "--heat-0": ["#e3e9ee", "#24303a"],
-  "--heat-1": ["#fbd3c7", "#4d2f28"],
-  "--heat-2": ["#f6a48d", "#7d3f30"],
-  "--heat-3": ["#ee7a5c", "#b8553c"],
-  "--heat-4": ["#d9573a", "#f07c62"],
 };
 
-const ALIASES: Record<string, string> = {
-  "--page": "--ground",
-  "--grid": "--hairline",
-  "--surface": "--leaf",
-  "--frame": "--ground-2",
-  "--surface-subtle": "--ground",
-  "--select": "--ground-2",
-  "--control-border": "--control",
-  "--text": "--ink",
-  "--text-muted": "--muted",
-  "--accent": "--ink",
-  "--on-accent": "--on-ink",
-  "--accent-mark": "--red",
-  "--tab-journal": "--red",
-  "--tab-thoughts": "--blue",
-  "--tab-memories": "--amber",
-  "--tab-wishlist": "--green",
-  "--ok": "--green-text",
-  "--warn": "--amber-text",
-  "--bad": "--red-text",
-  "--shadow": "--shadow-near",
-  "--shadow-lg": "--shadow-far",
-};
+const OLD_NAMES = ["--page", "--grid", "--surface", "--frame", "--surface-subtle", "--select", "--control-border", "--text", "--text-muted", "--accent", "--on-accent", "--accent-mark", "--tab-journal", "--tab-thoughts", "--tab-memories", "--tab-wishlist", "--ok", "--warn", "--bad", "--shadow", "--shadow-lg", "--radius-lg", "--heat-0", "--heat-1", "--heat-2", "--heat-3", "--heat-4"];
 
 function themeBlocks(): Record<string, string> {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
@@ -96,14 +69,27 @@ test("Day Leaf tokens match the spec in light, dark and system dark", () => {
   assert.doesNotMatch(css, /plum|#73506d/i);
 });
 
-test("the old token names alias the Day Leaf tokens once, in :root", () => {
+test("the Open Planner token names are gone from globals.css and every module", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  const blocks = themeBlocks();
-  for (const [alias, token] of Object.entries(ALIASES)) {
-    assert.match(blocks.light, new RegExp(`[ \t]${alias}: var\\(${token}\\);`), alias);
-    for (const mode of ["dark", "system dark"]) assert.doesNotMatch(blocks[mode], new RegExp(`[ \t]${alias}:`), `${alias} ${mode}`);
+  const hits: string[] = [];
+  for (const dir of ["app", "components", "features"]) {
+    for (const rel of readdirSync(join(root, dir), { recursive: true }) as string[]) {
+      const file = `${dir}/${rel.replaceAll("\\", "/")}`;
+      if (!/\.(tsx|css)$/.test(file)) continue;
+      const text = readFileSync(join(root, file), "utf8");
+      for (const name of OLD_NAMES) if (new RegExp(`${name}(?![\\w-])`).test(text)) hits.push(`${file} ${name}`);
+    }
   }
+  assert.deepEqual(hits, []);
   assert.doesNotMatch(/^body\s*\{([^}]*)\}/m.exec(css)?.[1] ?? "", /background-image/, "the desk grid is gone");
+});
+
+test("globals.css keeps no screen styles that moved into modules", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  for (const prefix of ["dx-", "landing-", "public-", "account-", "settings-", "two-factor-", "review-", "year-", "life", "heat", "spread", "journal-", "paper", "thought-card", "thought-list", "thought-editor", "memory", "timeline", "wishlist-card", "daybook-auth-form", "legal-draft", "brand"]) {
+    assert.doesNotMatch(css, new RegExp(`\\.${prefix}`), prefix);
+  }
 });
 
 function luminance(hex: string): number {
@@ -141,7 +127,8 @@ test("the shared primitives are defined once in globals.css", () => {
 
 test("each section's mark colour is a calendar colour", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  for (const section of ["journal", "thoughts", "memories", "wishlist"]) assert.ok(css.includes(`[data-section="${section}"] { --tab: var(--tab-${section}); }`), section);
+  const colour: Record<string, string> = { journal: "red", thoughts: "blue", memories: "amber", wishlist: "green" };
+  for (const [section, token] of Object.entries(colour)) assert.ok(css.includes(`[data-section="${section}"] { --tab: var(--${token}); }`), section);
 });
 
 test("no var() refers to a removed token", () => {
@@ -150,9 +137,9 @@ test("no var() refers to a removed token", () => {
 });
 
 test("journal footer sticks above the keyboard and the sign-up notice is styled", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /\.journal-column \.paper-foot\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0/);
-  assert.ok(css.includes(".daybook-auth-form .auth-notice"));
+  const editor = readFileSync(new URL("../features/journal/day-editor.module.css", import.meta.url), "utf8");
+  assert.match(editor, /^\.foot\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0/m);
+  assert.match(readFileSync(new URL("../features/account/auth-forms.module.css", import.meta.url), "utf8"), /\.notice\s*\{/);
   assert.ok(readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8").includes('interactiveWidget: "resizes-content"'));
 });
 

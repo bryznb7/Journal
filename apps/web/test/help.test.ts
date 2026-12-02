@@ -9,7 +9,7 @@ import { CONTACT_FALLBACK } from "../features/legal/legal-page";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const render = (email: string | null) => renderToStaticMarkup(createElement(HelpText, { email })).replaceAll("<!-- -->", "");
-const IDS = ["email", "password", "two-factor", "export", "delete", "feedback"];
+const IDS = ["invitation", "email", "password", "two-factor", "export", "delete", "feedback"];
 
 test("AC-25 help page is a server page", () => {
   const page = read("app/help/page.tsx");
@@ -32,7 +32,7 @@ test("AC-26 help answers", () => {
     "The reply is the same whether or not an account exists.", "The verify page asks for the sign-up password.",
     "Only verified accounts get a link, and it lasts 1 hour.", "The deletion is immediate and permanent, and unsent drafts on this device are cleared.", "wait 15 minutes",
     "not Forgot password", "already has an account", 'href="/forgot-password"', "12 characters", "signs you out on every device",
-    "turns off reminders", "Export backup", "replaces everything", "version history", "cannot be restored", "Export a backup first",
+    "turns off reminders", "Download a backup gives", "replaces everything", "version history", "cannot be restored", "Download a backup first",
     'href="#export"', "Delete account", "current password", "other devices"]) assert.ok(html.includes(s), s);
 });
 
@@ -66,17 +66,30 @@ test("AC-28 help is linked", () => {
   assert.ok(read("components/app-shell.tsx").includes('href="/help"'));
 });
 
-test("help renders one lede right after the h1 (e2e public-pages shell needs .public-lede)", () => {
+test("help renders one lede right after the h1", () => {
   const html = render(null);
-  assert.equal((html.match(/class="public-lede"/g) ?? []).length, 1);
-  assert.match(html, /<\/h1><p class="public-lede">Answers about/);
+  assert.equal((html.match(/class="lede"/g) ?? []).length, 1);
+  assert.match(html, /<\/h1><p class="lede">Answers about invitations/);
 });
 
-test("public-legal wraps unbreakable tokens so 360px never scrolls sideways", () => {
-  const css = read("app/globals.css");
-  const rule = /\.public-legal\s*\{([^}]*)\}/.exec(css);
-  assert.ok(rule, ".public-legal rule exists");
+test("the legal leaf wraps unbreakable tokens so 360px never scrolls sideways", () => {
+  const css = read("features/legal/legal-page.module.css");
+  const rule = /^\.leaf\s*\{([^}]*)\}/m.exec(css);
+  assert.ok(rule, ".leaf rule exists");
   assert.match(rule[1], /overflow-wrap:\s*anywhere/);
+});
+
+test("help explains invitations and how to ask for one", () => {
+  const section = (html: string) => html.slice(html.indexOf('<section aria-labelledby="invitation"'), html.indexOf("</section>", html.indexOf('<section aria-labelledby="invitation"')));
+  const none = section(render(null).replaceAll("&#x27;", "'"));
+  assert.ok(render(null).indexOf('aria-labelledby="invitation"') < render(null).indexOf('aria-labelledby="email"'), "first section");
+  assert.ok(none.includes('<h2 id="invitation">Ask for an invitation</h2>'));
+  assert.ok(none.includes("add your exact email address to its list"));
+  assert.ok(none.includes("ask the person who runs this Dearo to add your email address"));
+  assert.ok(!none.includes("mailto:"));
+  const withEmail = section(render("help@example.com"));
+  assert.ok(withEmail.includes('href="mailto:help@example.com?subject=Invitation%20to%20Dearo"'));
+  assert.ok(!withEmail.includes("ask the person who runs this"));
 });
 
 test("AC-25 help has no Contact section and states the storage limit", () => {

@@ -4,7 +4,7 @@ import test from "node:test";
 import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import type { Settings } from "../lib/types";
 
-test("applyThemeColor keeps one leading theme-color tag for Light or Dark and removes it for Auto", () => {
+test("applyThemeColor keeps one leading theme-color tag for Light or Dark and removes it for System", () => {
   const head: { id: string; name: string; content: string; attrs: Record<string, string>; setAttribute(k: string, v: string): void; remove(): void }[] = [];
   const doc = {
     head: { prepend: (meta: (typeof head)[number]) => { head.unshift(meta); } },

@@ -14,15 +14,15 @@ export function reminderCardState({ reminder, localSubscribed, deviceZone }: { r
   const { time, timeZone, devices, thisDevice } = reminder;
   const on = time !== null && devices > 0;
   let note: string | null = null;
-  if (time !== null && devices === 0) note = "Reminders stopped on every device. Tick the box and save on each device you want reminded.";
-  else if (on && !thisDevice && localSubscribed) note = "This device stopped receiving reminders. Tick the box and save to turn them back on.";
-  else if (on && !thisDevice) note = `Reminders are on for ${devices} other device(s). Tick the box and save to add this device.`;
-  else if (on && devices > 1) note = `Unticking and saving turns reminders off on all ${devices} devices.`;
+  if (time !== null && devices === 0) note = "Reminders stopped on every device. Turn them on here, and on each device you want reminded.";
+  else if (on && !thisDevice && localSubscribed) note = "This device stopped receiving reminders. Turn them on to start them again here.";
+  else if (on && !thisDevice) note = `Reminders are on for ${devices} other device(s). Turn them on to add this device.`;
+  else if (on && devices > 1) note = `Turning them off stops reminders on all ${devices} devices.`;
   return {
     on,
     ticked: on && thisDevice,
     note,
-    zoneNote: on && timeZone !== deviceZone ? `Save to switch to ${deviceZone}.` : null,
+    zoneNote: on && timeZone !== deviceZone ? `Reminders are sent in ${timeZone}, not ${deviceZone}.` : null,
     summary: on ? `Reminders are on for ${devices} device(s) at ${time} in ${timeZone}.` : null
   };
 }

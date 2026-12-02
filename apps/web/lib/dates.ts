@@ -108,8 +108,3 @@ export function dailyPrompt(date: string, offset = 0): string {
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000) + offset;
   return dailyPrompts[((day % dailyPrompts.length) + dailyPrompts.length) % dailyPrompts.length];
 }
-
-export function lifeWeeks(birthDate: string, today = localDateString()): number {
-  const elapsed = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${birthDate}T00:00:00Z`);
-  return Math.min(5200, Math.max(0, Math.floor(elapsed / 604800000)));
-}

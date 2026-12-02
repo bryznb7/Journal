@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type FormEventHandler, type ReactNode, type Ref } from "react";
+import { flushSync } from "react-dom";
 import { useBotCheck } from "./bot-check";
+import { icons } from "../../components/icons";
 import { useClientValue } from "../../components/use-client-value";
 import { AGE_RULE } from "../../lib/brand";
 import { cleanCode } from "../../lib/two-factor";
+import styles from "./auth-forms.module.css";
 
 type ApiError = Error & { code?: string };
 
@@ -29,20 +32,106 @@ function returnTo() {
   } catch { return "/dashboard"; }
 }
 
+const SIGN_IN_WORDS: Record<string, string> = {
+  invalid_credentials: "That email and password don’t match.",
+};
+
+const SIGN_UP_WORDS: Record<string, string> = {
+  signup_closed: "This Dearo is invite-only and that address isn’t on its list. Ask the person who runs it to add you.",
+  email_in_use: "That email already has an account. Sign in, or reset your password if you’ve forgotten it.",
+};
+
+const WEAK_PASSWORD = "Use at least 12 characters for your password.";
+
+function calm(problem: ApiError, words: Record<string, string>) {
+  return (problem.code && words[problem.code]) || problem.message;
+}
+
+function joinIds(...ids: (string | false | undefined)[]) {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
+
+function weakPassword(onWeak: () => void): FormEventHandler<HTMLInputElement> {
+  return (event) => {
+    if (!event.currentTarget.validity.tooShort) return;
+    event.preventDefault();
+    onWeak();
+    event.currentTarget.focus();
+  };
+}
+
+function AuthDate() {
+  const label = useClientValue(() => new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }), "");
+  return <p className={styles.date} aria-hidden="true">{label && <><span className={styles.dot} />{label}</>}</p>;
+}
+
+export function AuthHead({ title, lede, date = true, headingRef }: { title: string; lede?: ReactNode; date?: boolean; headingRef?: Ref<HTMLHeadingElement> }) {
+  return <div className={styles.head}>
+    {date && <AuthDate />}
+    <h1 id="auth-title" ref={headingRef} tabIndex={-1} className={styles.title}>{title}</h1>
+    {lede && <p className={styles.lede}>{lede}</p>}
+  </div>;
+}
+
+function FormError({ id, children }: { id: string; children: ReactNode }) {
+  return <p id={id} role="alert" className={styles.alert}>{icons.alert}<span>{children}</span></p>;
+}
+
+function EmailField({ id, autoComplete, value, onChange, inputRef, invalid, errorId }: {
+  id: string; autoComplete: "username" | "email"; value: string; onChange: (value: string) => void;
+  inputRef?: Ref<HTMLInputElement>; invalid?: boolean; errorId?: string;
+}) {
+  return <div className="field">
+    <label htmlFor={id}>Email</label>
+    <input ref={inputRef} id={id} type="email" autoComplete={autoComplete} autoCapitalize="none" autoCorrect="off" spellCheck={false} required
+      aria-invalid={invalid || undefined} aria-describedby={invalid ? errorId : undefined}
+      className={styles.input} value={value} onChange={(event) => onChange(event.target.value)} />
+  </div>;
+}
+
+function PasswordField({ id, label = "Password", autoComplete, value, onChange, inputRef, hint, minLength, invalid, errorId, onInvalid }: {
+  id: string; label?: string; autoComplete: "current-password" | "new-password"; value: string; onChange: (value: string) => void;
+  inputRef?: Ref<HTMLInputElement>; hint?: string; minLength?: number; invalid?: boolean; errorId?: string; onInvalid?: FormEventHandler<HTMLInputElement>;
+}) {
+  const [shown, setShown] = useState(false);
+  const hintId = `${id}-hint`;
+  return <div className="field">
+    <label htmlFor={id}>{label}</label>
+    <div className={styles.secret}>
+      <input ref={inputRef} id={id} type={shown ? "text" : "password"} autoComplete={autoComplete} autoCapitalize="none" autoCorrect="off" spellCheck={false} required minLength={minLength}
+        aria-invalid={invalid || undefined} aria-describedby={joinIds(hint && hintId, invalid && errorId)}
+        className={`${styles.input} ${styles.secretInput}`} value={value} onChange={(event) => onChange(event.target.value)} onInvalid={onInvalid} />
+      <button type="button" className={styles.reveal} aria-pressed={shown} aria-controls={id} onClick={() => setShown(!shown)}>
+        {shown ? "Hide" : "Show"}<span className="visually-hidden"> password</span>
+      </button>
+    </div>
+    {hint && <p id={hintId} className="field-hint">{hint}</p>}
+  </div>;
+}
+
+function SwitchLine({ lead, href, children }: { lead?: string; href: string; children: ReactNode }) {
+  return <p className={styles.switch}>{lead && <span>{lead}</span>}<Link href={href} className={styles.switchLink}>{children}</Link></p>;
+}
+
 export function SignInForm({ siteKey }: { siteKey?: string }) {
   const bot = useBotCheck(siteKey);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [invalid, setInvalid] = useState<"" | "credentials" | "code">("");
   const [pending, setPending] = useState(false);
   const [unverified, setUnverified] = useState(false);
   const [checkNeeded, setCheckNeeded] = useState(false);
   const [codeNeeded, setCodeNeeded] = useState(false);
+  const [recovery, setRecovery] = useState(false);
   const [code, setCode] = useState("");
+  const emailInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
   useEffect(() => { if (codeNeeded) codeInput.current?.focus(); }, [codeNeeded]);
   async function submit(event: FormEvent) {
-    event.preventDefault(); setPending(true); setError(""); setUnverified(false);
+    event.preventDefault(); setPending(true); setError(""); setNotice(""); setUnverified(false);
     const withCheck = checkNeeded;
     const body: Record<string, string> = { email, password };
     if (withCheck) body.botCheckToken = bot.token;
@@ -50,37 +139,79 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
     try { await accountRequest("/api/auth/sign-in", body); location.assign(returnTo()); }
     catch (failure) {
       const problem = failure as ApiError;
-      setUnverified(problem.code === "email_unverified");
-      if (problem.code === "bot_check_required") setCheckNeeded(true);
-      if (problem.code === "two_factor_required") { setCodeNeeded(true); setError(codeNeeded ? problem.message : ""); }
-      else setError(problem.message);
-      if (problem.code === "invalid_code") setCode("");
+      flushSync(() => {
+        setUnverified(problem.code === "email_unverified");
+        if (problem.code === "bot_check_required") setCheckNeeded(true);
+        if (problem.code === "two_factor_required") { setCodeNeeded(true); setError(codeNeeded ? problem.message : ""); }
+        else setError(calm(problem, SIGN_IN_WORDS));
+        if (problem.code === "invalid_code") setCode("");
+        if (problem.code === "invalid_credentials") { setCodeNeeded(false); setRecovery(false); setCode(""); setPassword(""); }
+        setInvalid(problem.code === "invalid_credentials" ? "credentials" : problem.code === "invalid_code" ? "code" : "");
+        setPending(false);
+      });
       if (withCheck) bot.spent();
-      setPending(false);
+      if (problem.code === "invalid_credentials") passwordInput.current?.focus();
+      if (problem.code === "invalid_code") codeInput.current?.focus();
     }
   }
   async function resend() {
-    setPending(true);
-    try { await accountRequest("/api/auth/resend-verification", { email, botCheckToken: bot.token }); setError("Verification email sent. Check your inbox."); }
+    setPending(true); setError(""); setNotice("");
+    try { await accountRequest("/api/auth/resend-verification", { email, botCheckToken: bot.token }); setNotice("Verification email sent. Check your inbox."); }
     catch (failure) { setError((failure as Error).message); }
     finally { setPending(false); bot.spent(); }
   }
-  return <form className="daybook-auth-form" onSubmit={submit}>
-    <h2>Sign in</h2>
-    <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-    <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-    {codeNeeded && <>
-      <label>Authentication code<input ref={codeInput} autoComplete="one-time-code" inputMode="numeric" required maxLength={20} aria-describedby="sign-in-code-hint" value={code} onChange={(event) => setCode(event.target.value)} /></label>
-      <p id="sign-in-code-hint">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
-    </>}
-    {error && <p role="alert">{error}</p>}
-    {checkNeeded && bot.widget}
-    <button type="submit" className="primary" disabled={pending || (checkNeeded && !bot.ready)}>Sign in</button>
-    {unverified && !checkNeeded && bot.widget}
-    {unverified && <button type="button" disabled={pending || !bot.ready} onClick={resend}>Resend verification email</button>}
-    <p><Link href="/forgot-password">Forgot password?</Link></p>
-    <p>New here? <Link href="/sign-up">Create an account</Link></p>
-  </form>;
+  function leaveCode(target: "email" | "password") {
+    flushSync(() => { setCodeNeeded(false); setRecovery(false); setCode(""); setError(""); setInvalid(""); });
+    (target === "email" ? emailInput : passwordInput).current?.focus();
+  }
+  function switchCode() {
+    flushSync(() => { setRecovery(!recovery); setCode(""); setError(""); setInvalid(""); });
+    codeInput.current?.focus();
+  }
+  const codeInvalid = invalid === "code" && !!error;
+  const credentialsInvalid = invalid === "credentials" && !!error;
+  return <>
+    {codeNeeded && <button type="button" className={`plain ${styles.back}`} onClick={() => leaveCode("password")}>{icons.left}Back</button>}
+    {codeNeeded
+      ? <AuthHead title="Enter your code" date={false} lede={<span className={styles.signingAs}>
+          <span>Signing in as <strong>{email}</strong></span>
+          <span aria-hidden="true">·</span>
+          <button type="button" className={styles.change} onClick={() => leaveCode("email")}>Change<span className="visually-hidden"> email</span></button>
+        </span>} />
+      : <AuthHead title="Welcome back" lede="Your journal, thoughts and plans are here when you are." />}
+    <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
+      <div className={styles.group} hidden={codeNeeded}>
+        <EmailField id="sign-in-email" autoComplete="username" value={email} onChange={setEmail} inputRef={emailInput} invalid={credentialsInvalid} errorId="sign-in-error" />
+        <div className={styles.passwordGroup}>
+          <PasswordField id="sign-in-password" autoComplete="current-password" value={password} onChange={setPassword} inputRef={passwordInput} invalid={credentialsInvalid} errorId="sign-in-error" />
+          <Link href="/forgot-password" className={styles.forgot}>Forgot your password?</Link>
+        </div>
+      </div>
+      {codeNeeded && <div className="field">
+        {recovery ? <>
+          <label htmlFor="sign-in-recovery">Recovery code</label>
+          <input ref={codeInput} id="sign-in-recovery" autoComplete="off" inputMode="text" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={20}
+            aria-invalid={codeInvalid || undefined} aria-describedby={joinIds("sign-in-code-hint", codeInvalid && "sign-in-error")}
+            className={`${styles.input} ${styles.recoveryInput}`} value={code} onChange={(event) => setCode(event.target.value)} />
+          <p id="sign-in-code-hint" className="field-hint">Enter one of the recovery codes you saved when you turned on two-factor sign-in.</p>
+        </> : <>
+          <label htmlFor="sign-in-code">Authentication code</label>
+          <input ref={codeInput} id="sign-in-code" autoComplete="one-time-code" inputMode="numeric" autoCapitalize="none" autoCorrect="off" spellCheck={false} required maxLength={20}
+            aria-invalid={codeInvalid || undefined} aria-describedby={joinIds("sign-in-code-hint", codeInvalid && "sign-in-error")}
+            className={`${styles.input} ${styles.codeInput}`} value={code} onChange={(event) => setCode(event.target.value)} />
+          <p id="sign-in-code-hint" className="field-hint">Enter the 6-digit code from your authenticator app, or one of your recovery codes.</p>
+        </>}
+      </div>}
+      {error && <FormError id="sign-in-error">{error}</FormError>}
+      {notice && <p role="status" className={styles.notice}>{notice}</p>}
+      {checkNeeded && bot.widget}
+      <button type="submit" className="primary" disabled={pending || (checkNeeded && !bot.ready)}>Sign in</button>
+      {unverified && !checkNeeded && bot.widget}
+      {unverified && <button type="button" className="secondary" disabled={pending || !bot.ready} onClick={resend}>Resend verification email</button>}
+      {codeNeeded && <button type="button" className={`plain ${styles.quiet}`} onClick={switchCode}>{recovery ? "Use your authenticator app" : "Use a recovery code"}</button>}
+    </form>
+    {!codeNeeded && <SwitchLine lead="New here?" href="/sign-up">Create an account</SwitchLine>}
+  </>;
 }
 
 export function SignUpForm({ siteKey }: { siteKey?: string }) {
@@ -90,6 +221,8 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
   const [password, setPassword] = useState("");
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [message, setMessage] = useState("");
+  const [invalid, setInvalid] = useState<"" | "email" | "password">("");
+  const [inviteOnly, setInviteOnly] = useState(false);
   const [sentTo, setSentTo] = useState("");
   const [pending, setPending] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -101,51 +234,68 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
     wasSent.current = !!sentTo;
   }, [sentTo]);
   async function submit(event: FormEvent) {
-    event.preventDefault(); setPending(true); setMessage("");
+    event.preventDefault(); setPending(true); setMessage(""); setInvalid("");
     try { await accountRequest("/api/auth/register", { name, email, password, ageConfirmed: true, botCheckToken: bot.token }); setSentTo(email.trim()); setPassword(""); }
-    catch (failure) { setMessage((failure as Error).message); }
+    catch (failure) {
+      const problem = failure as ApiError;
+      setMessage(calm(problem, SIGN_UP_WORDS));
+      if (problem.code === "signup_closed") setInviteOnly(true);
+      if (problem.code === "signup_closed" || problem.code === "email_in_use") setInvalid("email");
+    }
     finally { setPending(false); bot.spent(); }
   }
-  if (sentTo) return <div className="daybook-auth-form">
-    <h2 ref={heading} tabIndex={-1}>Check your email</h2>
-    <p role="status" className="auth-notice">We sent a verification link to <strong>{sentTo}</strong>. It lasts 24 hours. Open it and enter your password to finish.</p>
-    <p><Link href="/sign-in">Sign in</Link></p>
-    <button type="button" className="secondary" onClick={() => setSentTo("")}>Use a different email</button>
-  </div>;
-  return <form className="daybook-auth-form" onSubmit={submit}>
-    <h2>Create account</h2>
-    <label>Name<input autoComplete="name" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} /></label>
-    <label>Email<input ref={emailInput} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-    <label>Password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-    <p>Use at least 12 characters.</p>
-    {message && <p role="alert">{message}</p>}
-    <label className="auth-check"><input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /> {AGE_RULE}</label>
-    {bot.widget}
-    <button type="submit" className="primary" disabled={pending || !bot.ready}>Create account</button>
-    <p>By creating an account you agree to the <Link href="/terms">Terms</Link> and the <Link href="/privacy">Privacy Policy</Link>.</p>
-    <p>Already have an account? <Link href="/sign-in">Sign in</Link></p>
-  </form>;
+  if (sentTo) return <>
+    <AuthHead title="Check your email" date={false} headingRef={heading} />
+    <p role="status" className={styles.lede}>We sent a verification link to <strong className={styles.address}>{sentTo}</strong>. It lasts 24 hours. Open it and enter your password to finish.</p>
+    <div className={styles.actions}>
+      <button type="button" className="secondary" onClick={() => setSentTo("")}>Use a different email</button>
+    </div>
+    <SwitchLine lead="Already verified?" href="/sign-in">Sign in</SwitchLine>
+  </>;
+  return <>
+    <AuthHead title="Create your Dearo" lede="What you write stays private to you." />
+    {inviteOnly && <p className={styles.allowlist}>Sign up with the email address the person who runs this Dearo added for you.</p>}
+    <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
+      <div className="field">
+        <label htmlFor="sign-up-name">Display name</label>
+        <input id="sign-up-name" autoComplete="nickname" maxLength={80} required className={styles.input} value={name} onChange={(event) => setName(event.target.value)} />
+      </div>
+      <EmailField id="sign-up-email" autoComplete="email" value={email} onChange={setEmail} inputRef={emailInput} invalid={invalid === "email" && !!message} errorId="sign-up-error" />
+      <PasswordField id="sign-up-password" autoComplete="new-password" minLength={12} hint="Use at least 12 characters." value={password} onChange={setPassword}
+        invalid={invalid === "password" && !!message} errorId="sign-up-error" onInvalid={weakPassword(() => { setMessage(WEAK_PASSWORD); setInvalid("password"); })} />
+      <label className={styles.check}><input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} /><span>{AGE_RULE}</span></label>
+      {message && <FormError id="sign-up-error">{message}</FormError>}
+      {bot.widget}
+      <button type="submit" className="primary" disabled={pending || !bot.ready}>Create account</button>
+      <p className={styles.terms}>By creating an account you agree to the <Link href="/terms" className={styles.inlineLink}>Terms</Link> and the <Link href="/privacy" className={styles.inlineLink}>Privacy Policy</Link>.</p>
+    </form>
+    <SwitchLine lead="Already have an account?" href="/sign-in">Sign in</SwitchLine>
+  </>;
 }
 
 export function ForgotPasswordForm({ siteKey }: { siteKey?: string }) {
   const bot = useBotCheck(siteKey);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent) {
-    event.preventDefault(); setPending(true);
+    event.preventDefault(); setPending(true); setMessage(""); setError("");
     try { await accountRequest("/api/auth/forgot-password", { email, botCheckToken: bot.token }); setMessage("If this address has an account, a reset link is in its inbox."); }
-    catch (failure) { setMessage((failure as Error).message); }
+    catch (failure) { setError((failure as Error).message); }
     finally { setPending(false); bot.spent(); }
   }
-  return <form className="daybook-auth-form" onSubmit={submit}>
-    <h2>Reset password</h2>
-    <label>Email<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-    {message && <p role="status">{message}</p>}
-    {bot.widget}
-    <button type="submit" className="primary" disabled={pending || !bot.ready}>Send reset link</button>
-    <p><Link href="/sign-in">Back to sign in</Link></p>
-  </form>;
+  return <>
+    <AuthHead title="Reset your password" lede="Enter the email you sign in with, and we’ll send you a link to choose a new password." />
+    <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
+      <EmailField id="forgot-email" autoComplete="email" value={email} onChange={setEmail} />
+      {error && <FormError id="forgot-error">{error}</FormError>}
+      {message && <p role="status" className={styles.notice}>{message}</p>}
+      {bot.widget}
+      <button type="submit" className="primary" disabled={pending || !bot.ready}>Send reset link</button>
+    </form>
+    <SwitchLine href="/sign-in">Back to sign in</SwitchLine>
+  </>;
 }
 
 export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
@@ -194,45 +344,50 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
     catch (failure) { setProblem((failure as Error).message); }
     finally { setPending(false); bot.spent(); }
   }
-  return <div className="daybook-auth-form">
-    <h2>Verify email</h2>
-    {message && <p role="status">{message}</p>}
-    {token && <form onSubmit={verify}>
-      <p>Enter the password you chose when you signed up.</p>
-      <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-      {problem && <p role="alert">{problem}</p>}
+  return <>
+    <AuthHead title="Confirm your email" />
+    {message && <p role="status" className={styles.notice}>{message}</p>}
+    {token && <form className={styles.form} onSubmit={verify} aria-labelledby="auth-title">
+      <p className={styles.formLede}>Enter the password you chose when you signed up.</p>
+      <PasswordField id="verify-password" autoComplete="current-password" value={password} onChange={setPassword} invalid={!!problem} errorId="verify-error" />
+      {problem && <FormError id="verify-error">{problem}</FormError>}
       <button type="submit" className="primary" disabled={pending}>Verify and sign in</button>
     </form>}
-    {canResend && <form onSubmit={resend}>
-      <p>Enter your email to get a new link.</p>
-      <label>Email<input ref={resendEmail} type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-      {problem && <p role="alert">{problem}</p>}
+    {canResend && <form className={styles.form} onSubmit={resend} aria-labelledby="auth-title">
+      <p className={styles.formLede}>Enter your email to get a new link.</p>
+      <EmailField id="verify-resend-email"autoComplete="email" value={email} onChange={setEmail} inputRef={resendEmail} />
+      {problem && <FormError id="verify-error">{problem}</FormError>}
       {bot.widget}
       <button type="submit" className="primary" disabled={pending || !bot.ready}>Send a new link</button>
     </form>}
-    <p><Link href="/sign-in">Sign in</Link></p>
-  </div>;
+    <SwitchLine href="/sign-in">Sign in</SwitchLine>
+  </>;
 }
 
 export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const fragmentToken = useClientValue<string | null>(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "", null);
   const [usedToken, setUsedToken] = useState<string | null>(null);
   const token = usedToken ?? fragmentToken;
+  const problem = token === "" ? "This reset link is invalid." : error;
   async function submit(event: FormEvent) {
-    event.preventDefault(); setPending(true);
+    event.preventDefault(); setPending(true); setMessage(""); setError("");
     try { await accountRequest("/api/auth/reset-password", { token, password }); setUsedToken(token); history.replaceState(null, "", location.pathname); setMessage("Password updated. Sign in with your new password."); }
-    catch (failure) { setMessage((failure as Error).message); }
+    catch (failure) { setError((failure as Error).message); }
     finally { setPending(false); }
   }
-  return <form className="daybook-auth-form" onSubmit={submit}>
-    <h2>Choose a new password</h2>
-    {token === "" && <p role="alert">This reset link is invalid.</p>}
-    <label>New password<input type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-    {message && <p role="status">{message}</p>}
-    <button type="submit" className="primary" disabled={pending || !token}>Update password</button>
-    <p><Link href="/sign-in">Back to sign in</Link></p>
-  </form>;
+  return <>
+    <AuthHead title="Choose a new password" />
+    <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
+      <PasswordField id="reset-password" label="New password" autoComplete="new-password" minLength={12} hint="Use at least 12 characters." value={password} onChange={setPassword}
+        invalid={!!error} errorId="reset-error" onInvalid={weakPassword(() => setError(WEAK_PASSWORD))} />
+      {problem && <FormError id="reset-error">{problem}</FormError>}
+      {message && <p role="status" className={styles.notice}>{message}</p>}
+      <button type="submit" className="primary" disabled={pending || !token}>Update password</button>
+    </form>
+    <SwitchLine href="/sign-in">Back to sign in</SwitchLine>
+  </>;
 }

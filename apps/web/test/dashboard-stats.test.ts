@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changeNote, dashboardStats, reviewYear, streakNote, weeklySummary } from "../lib/dashboard-stats";
-import { lifeWeeks } from "../lib/dates";
+import { changeNote, dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../lib/dashboard-stats";
+import * as stats from "../lib/dashboard-stats";
 
 const row = (date: string, words: number) => ({ date, words });
 
@@ -58,11 +58,6 @@ test("browser today one day after the last row", () => {
   assert.equal(stats.daysThisWeek, 6);
 });
 
-test("lifeWeeks handles a 29 Feb birthday", () => {
-  assert.equal(lifeWeeks("2024-02-29", "2024-03-07"), 1);
-  assert.equal(lifeWeeks("2024-02-29", "2025-02-28"), 52);
-});
-
 test("copy table strings", () => {
   const today = "2026-11-14";
   const stats = (rows: { date: string; words: number }[]) => dashboardStats(rows, today);
@@ -76,11 +71,6 @@ test("copy table strings", () => {
   );
   assert.equal(weeklySummary(stats([row("2026-11-02", 100), row("2026-11-10", 100)])), "You wrote on 1 of the last 7 days, 100 words in all, and your longest entry was on Tuesday.");
   assert.equal(weeklySummary(stats([row("2026-11-02", 300), row("2026-11-10", 200)])), "You wrote on 1 of the last 7 days, 200 words in all, and your longest entry was on Tuesday.");
-
-  assert.equal(streakNote(3, true), "3 days in a row.");
-  assert.equal(streakNote(1, true), "Today is written.");
-  assert.equal(streakNote(2, false), "Write today to make it 3.");
-  assert.equal(streakNote(0, false), "A fresh start is one line away.");
 
   assert.equal(changeNote(stats([])), "Last 14 days");
   assert.equal(changeNote(stats([row("2026-11-10", 50)])), "Your first week of words");
@@ -103,7 +93,29 @@ test("no banned words", () => {
     const stats = dashboardStats(rows, "2026-11-14");
     for (const text of [weeklySummary(stats), changeNote(stats)]) assert.doesNotMatch(text, banned);
   }
-  for (const count of [0, 1, 2, 30]) {
-    for (const startedToday of [true, false]) assert.doesNotMatch(streakNote(count, startedToday), banned);
-  }
+});
+
+test("Home has no streak helper", () => {
+  assert.equal("streakNote" in stats, false);
+});
+
+test("earlierDays: the three latest written days, then up to two open days since the first page", () => {
+  const today = "2026-12-02";
+  const rows = [row("2026-11-20", 40), row("2026-11-27", 32), row("2026-11-28", 62), row("2026-11-30", 36), row(today, 66)];
+  assert.deepEqual(earlierDays(rows, today), {
+    written: [row("2026-11-30", 36), row("2026-11-28", 62), row("2026-11-27", 32)],
+    open: ["2026-12-01", "2026-11-29"]
+  });
+  assert.deepEqual(earlierDays([], today), { written: [], open: [] });
+  assert.deepEqual(earlierDays([row(today, 5)], today), { written: [], open: [] });
+  assert.deepEqual(earlierDays([row("2026-11-30", 10)], today), { written: [row("2026-11-30", 10)], open: ["2026-12-01"] });
+  assert.deepEqual(earlierDays([row("2026-12-01", 0), row("2026-11-30", 10)], today).open, ["2026-12-01"]);
+});
+
+test("relativeDay", () => {
+  assert.equal(relativeDay("2026-12-02", "2026-12-02"), "Today");
+  assert.equal(relativeDay("2026-12-01", "2026-12-02"), "Yesterday");
+  assert.equal(relativeDay("2027-01-01", "2027-01-02"), "Yesterday");
+  assert.doesNotMatch(relativeDay("2026-11-30", "2026-12-02"), /2026/);
+  assert.match(relativeDay("2025-11-30", "2026-12-02"), /2025/);
 });

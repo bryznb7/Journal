@@ -6,5 +6,5 @@ export const metadata = { title: "Sign in – Dearo" };
 
 export default async function SignInPage() {
   await connection();
-  return <AuthPage title="Write a better tomorrow."><SignInForm siteKey={process.env.TURNSTILE_SITE_KEY?.trim() || undefined} /></AuthPage>;
+  return <AuthPage><SignInForm siteKey={process.env.TURNSTILE_SITE_KEY?.trim() || undefined} /></AuthPage>;
 }

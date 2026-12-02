@@ -13,7 +13,7 @@ for (const route of ["/thoughts/new?from=deep-link"] as const) {
       const target = new URL((await signInRequest).url());
       expect(target.origin).toBe(new URL(baseURL!).origin);
       expect(target.searchParams.get("redirect_url")).toBe(new URL(route, baseURL).href);
-      await expect(page.getByRole("heading", { name: "Write a better tomorrow." })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     } finally {
       await context.close();
@@ -29,7 +29,7 @@ test("sign-up remains on Dearo", async ({ browser, baseURL }) => {
     await page.getByRole("link", { name: "Create an account" }).click();
     await expect(page).toHaveURL((url) => url.origin === new URL(baseURL!).origin);
     await expect(page).toHaveURL(/\/sign-up(?:\/|$)/);
-    await expect(page.getByRole("heading", { name: "Start your journal." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Create your Dearo" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     await context.close();
@@ -48,7 +48,7 @@ test("sign-up success is prominent and cannot resubmit", async ({ browser, baseU
       await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
     });
     await page.goto("/sign-up");
-    await page.getByLabel("Name").fill("Synthetic Tester");
+    await page.getByLabel("Display name").fill("Synthetic Tester");
     await page.getByLabel("Email").fill("synthetic@example.test");
     await page.getByLabel("Password").fill("synthetic-password-1");
     await page.getByLabel(/13 or older/).check();
@@ -156,7 +156,7 @@ test.describe("bot check", () => {
         await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
       });
       await page.goto("/sign-up");
-      await page.getByLabel("Name").fill("Synthetic Tester");
+      await page.getByLabel("Display name").fill("Synthetic Tester");
       await page.getByLabel("Email").fill("synthetic@example.test");
       await page.getByLabel("Password").fill("synthetic-password-1");
       await page.getByLabel(/13 or older/).check();
@@ -212,7 +212,7 @@ test.describe("bot check", () => {
       const resend = page.getByRole("button", { name: "Resend verification email" });
       await expect(resend).toBeEnabled();
       await resend.click();
-      await expect(page.getByRole("alert").filter({ hasText: "Verification email sent" })).toBeVisible();
+      await expect(page.getByRole("status").filter({ hasText: "Verification email sent" })).toBeVisible();
       expect(bodies).toHaveLength(2);
       expect(bodies[1]).toContain("\"botCheckToken\":\"XXXX.DUMMY.TOKEN.XXXX\"");
     } finally {
@@ -241,7 +241,7 @@ test.describe("bot check", () => {
       await expect(page.locator(".bot-check")).toHaveCount(1);
       await expect(signIn).toBeEnabled();
       await signIn.click();
-      await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password." })).toBeVisible();
+      await expect(page.getByRole("alert").filter({ hasText: "That email and password don’t match." })).toBeVisible();
       expect(bodies).toHaveLength(2);
       expect(bodies[1]).toContain("\"botCheckToken\":\"XXXX.DUMMY.TOKEN.XXXX\"");
     } finally {
@@ -267,14 +267,14 @@ test.describe("bot check", () => {
       try {
         const page = await context.newPage();
         await page.goto("/sign-up");
-        await page.getByLabel("Name").fill("Synthetic Tester");
+        await page.getByLabel("Display name").fill("Synthetic Tester");
         await page.getByLabel("Email").fill("synthetic@example.test");
         await page.getByLabel("Password").fill("synthetic-password-1");
         await page.getByLabel(/13 or older/).check();
         await expect(page.getByRole("button", { name: "Create account" })).toBeEnabled();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        const widget = await page.locator(".daybook-auth-form .bot-check > div").boundingBox();
-        const form = await page.locator(".daybook-auth-form").boundingBox();
+        const widget = await page.locator("form[aria-labelledby=\"auth-title\"] .bot-check > div").boundingBox();
+        const form = await page.locator("form[aria-labelledby=\"auth-title\"]").boundingBox();
         expect(widget).not.toBeNull();
         expect(form).not.toBeNull();
         expect(widget!.height).toBeGreaterThan(100);

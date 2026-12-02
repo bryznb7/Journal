@@ -1,0 +1,19 @@
+.column {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding-bottom: 16px;
+}
+
+.column .leaf {
+  display: flex;
+  flex-direction: column;
+  padding: 34px 32px 24px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .column .leaf {
+    padding: 30px 20px 20px;
+  }
+}

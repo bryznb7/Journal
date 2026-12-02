@@ -18,6 +18,7 @@ import {
 import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
 import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
+import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
 import { localDateString, watchLocalDay } from "../lib/dates";
 import { readCollapsed, writeCollapsed } from "../lib/sidebar";
@@ -65,7 +66,7 @@ const navigation: [string, string, Section][] = [
   ["Memories", "/memories", "memories"],
   ["Wishlist", "/wishlist", "wishlist"]
 ];
-const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "Auto", "system"]];
+const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "System", "system"]];
 
 export function useDaybook(): DaybookContext {
   const value = useContext(ShellContext);
@@ -150,6 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }), [identity]);
 
   const signOutNow = useCallback(async () => {
+    await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
@@ -163,6 +165,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       await signOutNow();
     } catch (e) { setStatus((e as Error).message, "error"); }
   }, [setStatus, signOutNow, userId]);
+
+  useEffect(() => flushOnLeave(window, document, thoughtDeletes.flush), []);
 
   useEffect(() => {
     try {

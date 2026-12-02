@@ -4,13 +4,14 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 type Probe = { __csp: string[]; __theme?: string; turnstile?: { getResponse(): string } };
 
-const HERO = "Write a better tomorrow.";
+const HERO = "A private daily journal, one page a day.";
+const SIGN_IN = "Welcome back";
 const AUTH_PAGES = [
-  ["/sign-in", HERO],
-  ["/sign-up", "Start your journal."],
-  ["/forgot-password", "Find your way back."],
-  ["/reset-password", "Start again securely."],
-  ["/verify-email", "Confirm your email."],
+  ["/sign-in", SIGN_IN],
+  ["/sign-up", "Create your Dearo"],
+  ["/forgot-password", "Reset your password"],
+  ["/reset-password", "Choose a new password"],
+  ["/verify-email", "Confirm your email"],
   ["/privacy", "Privacy Policy"],
   ["/terms", "Terms of Service"]
 ] as const;
@@ -87,7 +88,7 @@ test("expired verification link offers a new one", async ({ page }) => {
 
   await page.goto("about:blank");
   await page.goto("/verify-email#token=x&purpose=email");
-  await expect(page.getByRole("heading", { level: 1, name: "Confirm your email." })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Confirm your email" })).toBeVisible();
   await expect(page.getByText("This link is invalid or expired.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Send a new link" })).toHaveCount(0);
 });
@@ -124,7 +125,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
     await page.evaluate("window.removeEventListener('online', reload)");
     await context.setOffline(false);
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByRole("heading", { level: 1, name: HERO })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: SIGN_IN })).toBeVisible();
   } finally {
     await context.close();
   }
@@ -179,7 +180,7 @@ test("stale cookie on / lands on sign-in without a loop", async ({ context, page
   expect(new URL(page.url()).searchParams.get("redirect_url")).toContain("/dashboard");
   await page.waitForLoadState("networkidle");
   expect(new URL(page.url()).pathname).toBe("/sign-in");
-  await expect(page.getByRole("heading", { level: 1, name: HERO })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: SIGN_IN })).toBeVisible();
 });
 
 test("stale cookie never redirects an auth page", async ({ context, page, baseURL }) => {
@@ -225,11 +226,11 @@ test("sign-up notes the terms; its only checkbox is the age confirmation", async
 
 const PAGES = [
   ["/", "Dearo", HERO],
-  ["/sign-in", "Sign in – Dearo", HERO],
-  ["/sign-up", "Create account – Dearo", "Start your journal."],
-  ["/forgot-password", "Reset password – Dearo", "Find your way back."],
-  ["/reset-password", "Choose a new password – Dearo", "Start again securely."],
-  ["/verify-email", "Confirm your email – Dearo", "Confirm your email."],
+  ["/sign-in", "Sign in – Dearo", SIGN_IN],
+  ["/sign-up", "Create account – Dearo", "Create your Dearo"],
+  ["/forgot-password", "Reset password – Dearo", "Reset your password"],
+  ["/reset-password", "Choose a new password – Dearo", "Choose a new password"],
+  ["/verify-email", "Confirm your email – Dearo", "Confirm your email"],
   ["/privacy", "Privacy Policy – Dearo", "Privacy Policy"],
   ["/terms", "Terms of Service – Dearo", "Terms of Service"],
   ["/help", "Help – Dearo", "Help"],
@@ -277,7 +278,7 @@ async function inspectShell(page: Page) {
     const small = all("a, button, input, [role=radio]").filter(visible)
       .filter((el) => box(target(el)).height < 43.5 || (el.getAttribute("role") === "radio" && box(el).width < 43.5))
       .map((el) => `${el.tagName} ${el.textContent?.trim().slice(0, 20)} ${Math.round(box(el).width)}x${Math.round(box(el).height)}`);
-    const textEls = [q("h1"), q(".public-lede"), ...all("header nav a").filter(visible), q("footer p"), ...all(".public-theme-label").filter((el) => box(el).width > 2)];
+    const textEls = [q("h1"), document.querySelector("h1 + p"), ...all("header nav a").filter(visible), q("footer p"), ...all("footer [role=radio] span").filter((el) => box(el).width > 2)].filter((el): el is Element => !!el);
     const h1 = getComputedStyle(q("h1")), main = getComputedStyle(q("main"));
     return {
       title: document.title,
@@ -297,9 +298,9 @@ async function inspectShell(page: Page) {
       tabbable: radios.filter((r) => r.getAttribute("tabindex") === "0").map((r) => r.getAttribute("aria-checked")),
       lowContrast: textEls.map((el) => [el.textContent?.trim().slice(0, 24), contrast(el)] as const).filter(([, c]) => c < 4.5),
       same: {
-        h1: [h1.fontFamily, h1.fontSize, h1.lineHeight],
+        h1: h1.fontFamily,
         header: box(q("header")).height,
-        brandLeft: box(q("header a.brand")).left,
+        brandLeft: box(q("header a[href='/']")).left,
         main: [main.maxWidth, main.paddingLeft],
         footer: (q("footer") as HTMLElement).innerText
       }
@@ -345,12 +346,12 @@ for (const viewport of [DESKTOP, PHONE]) {
   }
 }
 
-test("unseeded visitors get Auto and the system colour scheme", async ({ browser, baseURL }) => {
+test("unseeded visitors get System and the system colour scheme", async ({ browser, baseURL }) => {
   const bodyBg = async (mode?: Mode, colorScheme?: "dark") => {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode, colorScheme);
     try {
       await page.goto("/sign-in");
-      await expect(page.getByRole("radio", { name: mode === "dark" ? "Dark" : "Auto" })).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByRole("radio", { name: mode === "dark" ? "Dark" : "System" })).toHaveAttribute("aria-checked", "true");
       return await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     } finally {
       await context.close();
@@ -378,8 +379,8 @@ test("toggle is local, persistent and keyboard-operable", async ({ browser, base
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
     await radio("Dark").focus();
     await page.keyboard.press("ArrowRight");
-    await expect(radio("Auto")).toBeFocused();
-    await expect(radio("Auto")).toHaveAttribute("aria-checked", "true");
+    await expect(radio("System")).toBeFocused();
+    await expect(radio("System")).toHaveAttribute("aria-checked", "true");
     expect(await theme()).toBe("system");
     await page.keyboard.press("ArrowRight");
     await expect(radio("Light")).toBeFocused();
@@ -393,73 +394,41 @@ test("phone layout", async ({ browser, baseURL }) => {
   const phone = await open(browser, baseURL, PHONE);
   try {
     await phone.page.goto("/");
-    await expect(phone.page.locator(".public-nav-links")).toBeHidden();
-    const labelWidth = await phone.page.locator(".public-theme-label", { hasText: "Light" }).evaluate((el) => el.getBoundingClientRect().width);
+    await expect(phone.page.locator("header nav")).toHaveCount(0);
+    const labelWidth = await phone.page.locator("footer [role=radio] span", { hasText: "Light" }).evaluate((el) => el.getBoundingClientRect().width);
     expect(labelWidth).toBeLessThanOrEqual(2);
-    for (const [href, total] of [["/sign-up", 2], ["/sign-in", 1]] as const) {
-      await expect(phone.page.locator(`main a[href="${href}"]`)).toHaveCount(total);
-      await expect(phone.page.locator(`main .landing-hero-row a[href="${href}"]`)).toHaveCount(1);
-      const box = await phone.page.locator(`main .landing-hero-row a[href="${href}"]`).boundingBox();
+    for (const href of ["/sign-up", "/sign-in", "/help#invitation"]) {
+      await expect(phone.page.locator(`main a[href="${href}"]`)).toHaveCount(2);
+      const hero = phone.page.locator(`main section[aria-labelledby="landing-title"] a[href="${href}"]`);
+      await expect(hero).toHaveCount(1);
+      const box = await hero.boundingBox();
       expect(box, href).not.toBeNull();
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
     }
-    await expect(phone.page.locator("main > :last-child a")).toHaveCount(2);
-    await expect(phone.page.locator("main > :last-child a[href=\"/privacy\"]")).toHaveCount(1);
-    await expect(phone.page.locator("main > :last-child .landing-cta a")).toHaveAttribute("href", "/sign-up");
-    await expect(phone.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
-    for (const el of await phone.page.locator(".landing-stop-text").all()) await expect(el).toHaveCSS("position", "static");
+    const closing = phone.page.locator("main > :last-child");
+    await expect(closing.getByRole("heading", { level: 2, name: "A new page is waiting." })).toBeVisible();
+    await expect(closing.locator("a")).toHaveCount(3);
+    await expect(closing.locator("a[href=\"/privacy\"]")).toHaveCount(0);
+    await expect(closing.locator("a.primary")).toHaveAttribute("href", "/help#invitation");
   } finally {
     await phone.context.close();
-  }
-  const narrow = await open(browser, baseURL, { width: 390, height: 844 });
-  try {
-    await narrow.page.goto("/");
-    await expect(narrow.page.locator(".landing-mock .heat-months").first()).toHaveCSS("display", "none");
-  } finally {
-    await narrow.context.close();
   }
   for (const mode of ["light", "dark"] as const) {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode);
     try {
       await page.goto("/");
-      await expect(page.locator(".landing-actions .public-text-link")).toBeVisible();
-      await expect(page.locator(".public-theme-label", { hasText: "Light" })).toBeVisible();
-      await expect(page.locator(".landing-mock .heat-months").first()).toBeVisible();
+      await expect(page.locator("main section[aria-labelledby=\"landing-title\"] a[href=\"/sign-in\"]")).toBeVisible();
+      await expect(page.locator("footer [role=radio] span", { hasText: "Light" })).toBeVisible();
+      for (const name of ["Home is where today’s page opens.", "Write, keep, remember, look back.", "Run by an individual, not a company.", "A new page is waiting."]) {
+        await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+      }
       const leftover = await page.evaluate(() => ["journal", "memories", "thoughts", "wishlist"]
         .filter((n) => getComputedStyle(document.documentElement).getPropertyValue(`--c-${n}`).trim() !== ""));
       expect(leftover, mode).toEqual([]);
     } finally {
       await context.close();
     }
-  }
-});
-
-test("stops keep their text sticky while in view", async ({ browser, baseURL }) => {
-  const { context, page } = await open(browser, baseURL, DESKTOP);
-  try {
-    await page.goto("/");
-    const count = await page.locator(".landing-stop").count();
-    expect(count).toBeGreaterThan(0);
-    for (let i = 0; i < count; i++) {
-      const r = await page.evaluate((i) => {
-        const stop = document.querySelectorAll(".landing-stop")[i], text = stop.querySelector(".landing-stop-text")!;
-        const rect = (el: Element) => el.getBoundingClientRect();
-        const heights = { stop: rect(stop).height, text: rect(text).height };
-        window.scrollBy(0, rect(stop).top - 200);
-        const entering = rect(text).top;
-        window.scrollBy(0, 320);
-        const pinned = rect(text).top;
-        window.scrollBy(0, rect(stop).bottom - 100);
-        return { ...heights, entering, pinned, textBottom: rect(text).bottom, stopBottom: rect(stop).bottom };
-      }, i);
-      expect(r.stop, `stop ${i}`).toBeGreaterThanOrEqual(r.text + 160);
-      expect(r.entering, `stop ${i}`).toBeGreaterThan(24);
-      expect(Math.abs(r.pinned - 24), `stop ${i}`).toBeLessThanOrEqual(1);
-      expect(r.textBottom, `stop ${i}`).toBeLessThanOrEqual(r.stopBottom + 1);
-    }
-  } finally {
-    await context.close();
   }
 });
 
@@ -490,16 +459,18 @@ test("auth pages have one primary and the landing logs no errors", async ({ brow
   }
 });
 
-test("help answers the four questions", async ({ browser, baseURL }) => {
+test("help answers the questions", async ({ browser, baseURL }) => {
   const { context, page } = await open(browser, baseURL, DESKTOP);
   try {
     const response = await page.goto("/help");
     expect(response?.status()).toBe(200);
-    for (const name of ["Didn’t get the email?", "Forgot your password?", "How do I export my journal?", "How do I delete my account?"]) {
+    for (const name of ["Ask for an invitation", "Didn’t get the email?", "Forgot your password?", "How do I export my journal?", "How do I delete my account?"]) {
       await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
     }
     await page.goto("/help#delete");
     await expect(page.getByRole("heading", { level: 2, name: "How do I delete my account?" })).toBeInViewport();
+    await page.goto("/help#invitation");
+    await expect(page.getByRole("heading", { level: 2, name: "Ask for an invitation" })).toBeInViewport();
   } finally {
     await context.close();
   }

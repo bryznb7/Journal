@@ -7,14 +7,15 @@ import { useIsClient } from "../../components/use-client-value";
 import { localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
 import type { WishlistPayload } from "../../lib/wishlist";
-
+import styles from "./wishlist-dialog.module.css";
 
 function rangeDate(date: string): string {
   const value = new Date(`${date}T00:00:00`);
   return Number.isNaN(value.getTime()) ? date : value.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
-export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: {
+export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, onSaved, onDelete }: {
   item: WishlistItem | null;
+  initialTitle?: string;
   writeItem(item: WishlistItem, changes: Partial<WishlistPayload>): Promise<WishlistItem>;
   onClose(): void;
   onSaved(item: WishlistItem): void;
@@ -26,7 +27,7 @@ export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: 
   const closeAction = useRef(onClose);
   useLayoutEffect(() => { closeAction.current = onClose; });
   const mounted = useIsClient();
-  const [title, setTitle] = useState(item?.title ?? "");
+  const [title, setTitle] = useState(item?.title ?? initialTitle);
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [status, setStatus] = useState(item?.completedAt ? "completed" : item?.droppedAt ? "dropped" : "active");
   const [statusChanged, setStatusChanged] = useState(false);
@@ -71,28 +72,40 @@ export function WishlistDialog({ item, writeItem, onClose, onSaved, onDelete }: 
     }
   };
 
-  return mounted ? createPortal(<dialog className="wishlist-dialog" ref={dialog} aria-labelledby="wishlist-dialog-title" aria-describedby="wishlist-dialog-description" onCancel={(event) => { if (pending) event.preventDefault(); }}>
-    <form className="dialog-form" onSubmit={save}>
-      <h2 id="wishlist-dialog-title">{item ? "Edit wishlist item" : "New wishlist item"}</h2>
-      <p id="wishlist-dialog-description">Choose when this wish belongs, and add any detail you want to remember.</p>
-      {error && <p role="alert" className="dialog-error">{error}</p>}
-      <label htmlFor="wishlist-title">Title</label>
-      <input id="wishlist-title" value={title} maxLength={200} required onChange={(event) => setTitle(event.target.value)} />
-      <label htmlFor="wishlist-notes">Notes (optional)</label>
-      <textarea id="wishlist-notes" rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} />
-      <label htmlFor="wishlist-status">Status</label>
-      <select id="wishlist-status" value={status} onChange={(event) => { setStatus(event.target.value); setStatusChanged(true); }}>
-        <option value="active">Active</option><option value="completed">Completed</option><option value="dropped">Dropped</option>
-      </select>
-      <label htmlFor="wishlist-starts-on">Starts on</label>
-      <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => setStartsOn(event.target.value)} />
-      <label htmlFor="wishlist-ends-on">Ends on</label>
-      <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
-      <p className="wishlist-range" aria-live="polite">{startsOn && endsOn ? `From ${rangeDate(startsOn)} to ${rangeDate(endsOn)}` : "Choose a start and end date."}</p>
-      <div className="dialog-actions">
-        <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
+  return mounted ? createPortal(<dialog className={styles.dialog} ref={dialog} aria-labelledby="wishlist-dialog-title" aria-describedby="wishlist-dialog-description" onCancel={(event) => { if (pending) event.preventDefault(); }}>
+    <form className={styles.form} onSubmit={save}>
+      <h2 id="wishlist-dialog-title" className={styles.title}>{item ? "Edit wishlist item" : "New wishlist item"}</h2>
+      <p id="wishlist-dialog-description" className={styles.description}>Choose when this wish belongs, and add any detail you want to remember.</p>
+      {error && <p role="alert" className="field-error">{error}</p>}
+      <div className="field">
+        <label htmlFor="wishlist-title">Title</label>
+        <input id="wishlist-title" value={title} maxLength={200} required onChange={(event) => setTitle(event.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="wishlist-notes">Notes (optional)</label>
+        <textarea id="wishlist-notes" rows={4} className={styles.notes} value={notes} onChange={(event) => setNotes(event.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="wishlist-status">Status</label>
+        <select id="wishlist-status" value={status} onChange={(event) => { setStatus(event.target.value); setStatusChanged(true); }}>
+          <option value="active">Working on</option><option value="completed">Done</option><option value="dropped">Set aside</option>
+        </select>
+      </div>
+      <div className={styles.dates}>
+        <div className="field">
+          <label htmlFor="wishlist-starts-on">Starts on</label>
+          <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => setStartsOn(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor="wishlist-ends-on">Ends on</label>
+          <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
+        </div>
+      </div>
+      <p className="field-hint" aria-live="polite">{startsOn && endsOn ? `From ${rangeDate(startsOn)} to ${rangeDate(endsOn)}` : "Choose a start and end date."}</p>
+      <div className={styles.actions}>
+        {item && <button type="button" className={`danger ${styles.delete}`} disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
+        <button type="button" className="secondary" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
         <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add item"}</button>
-        {item && <button type="button" className="danger" disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
       </div>
     </form>
   </dialog>, document.body) : null;

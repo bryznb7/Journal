@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createSettingsSaver, createTypeRenamer, restoreAndReload } from "../lib/settings";
 import type { Settings, ThoughtType } from "../lib/types";
+import { appearanceValue, categoryFromHash, categoryHref, dateParts, devicesValue, longDate, pageOf, partsDate, parseTime, reminderValue, twoFactorValue } from "../features/settings/settings-model";
 
 const initial: Settings = { appearanceMode: "system", accentColor: "green", birthDate: null };
 
@@ -198,7 +199,7 @@ test("interrupted restore reload recovers on a later Settings mount only once", 
   const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
   assert.match(page, /const recovering = settingsWriter\.isSuspended\(\)/);
   assert.match(page, /void load\(controller\.signal\)/);
-  assert.match(page, /loadingError && <div role="alert">[\s\S]*?load\(\)[\s\S]*?Retry settings/);
+  assert.match(page, /loadingError && <div role="alert"[^>]*>[\s\S]*?load\(\)[\s\S]*?Retry settings/);
   assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\)/);
 });
 
@@ -208,4 +209,71 @@ test("settings page keeps the JSON backup controls and labels Markdown export as
   assert.ok(page.includes('href="/api/backup"'));
   assert.ok(page.includes("cannot be restored"));
   assert.ok(!page.includes("unencrypted"));
+});
+
+test("the category list reads its pane from the hash and links each category to its own page", () => {
+  assert.equal(categoryFromHash("settings", "#reminder"), "reminder");
+  assert.equal(categoryFromHash("settings", "#security"), null);
+  assert.equal(categoryFromHash("account", "#security"), "security");
+  assert.equal(categoryFromHash("account", ""), null);
+  assert.equal(categoryHref("devices"), "/account#devices");
+  assert.equal(categoryHref("backup"), "/settings#backup");
+  assert.equal(pageOf("profile"), "account");
+});
+
+test("category rows show live values only when they are known", () => {
+  assert.equal(appearanceValue("system"), "System");
+  const reminder = { time: "21:30", timeZone: "Europe/London", devices: 1, thisDevice: true, publicKey: "k" };
+  assert.equal(reminderValue(reminder), "21:30");
+  assert.equal(reminderValue({ ...reminder, devices: 0 }), "Off");
+  assert.equal(reminderValue({ ...reminder, publicKey: null }), null);
+  assert.equal(reminderValue(null), null);
+  assert.equal(twoFactorValue(true), "Two-factor on");
+  assert.equal(twoFactorValue(null), null);
+  assert.equal(devicesValue(1), "1 device");
+  assert.equal(devicesValue(2), "2 devices");
+  assert.equal(devicesValue(null), null);
+});
+
+test("reminder times are read as 24-hour times", () => {
+  assert.equal(parseTime("21:30"), "21:30");
+  assert.equal(parseTime("9:05"), "09:05");
+  assert.equal(parseTime("2130"), "21:30");
+  assert.equal(parseTime("21.30"), "21:30");
+  assert.equal(parseTime("24:00"), null);
+  assert.equal(parseTime("9pm"), null);
+});
+
+test("the birth date is entered as day, month and year and never after today", () => {
+  assert.deepEqual(dateParts("1990-04-02"), { day: "2", month: "4", year: "1990" });
+  assert.deepEqual(dateParts(null), { day: "", month: "", year: "" });
+  assert.deepEqual(partsDate({ day: "2", month: "4", year: "1990" }, "2026-12-02"), { value: "1990-04-02" });
+  assert.equal(partsDate({ day: "", month: "", year: "" }, "2026-12-02"), null);
+  assert.ok("error" in (partsDate({ day: "2", month: "", year: "1990" }, "2026-12-02") ?? {}));
+  assert.ok("error" in (partsDate({ day: "31", month: "2", year: "1990" }, "2026-12-02") ?? {}));
+  assert.ok("error" in (partsDate({ day: "3", month: "12", year: "2026" }, "2026-12-02") ?? {}));
+  assert.ok("error" in (partsDate({ day: "2", month: "4", year: "90" }, "2026-12-02") ?? {}));
+  assert.equal(longDate("1990-04-02"), "2 April 1990");
+});
+
+test("Settings and Account share one category list with a drill-down on phones and save on change", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const settings = read("features/settings/settings-page.tsx");
+  const account = read("features/account/account-page.tsx");
+  const frame = read("features/settings/settings-frame.tsx");
+  const css = read("features/settings/settings-frame.module.css");
+  assert.match(settings, /<SettingsFrame page="settings">/);
+  assert.match(account, /<SettingsFrame page="account">/);
+  assert.match(frame, /aria-label="Settings categories"/);
+  assert.match(frame, /chosen \? styles\.detailOpen/);
+  assert.match(frame, /className=\{styles\.back\}/);
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*\.page:not\(\.detailOpen\) \.detail,\s*\.detailOpen \.list \{\s*display: none;/);
+  assert.match(css, /@media \(max-width: 767px\)[\s\S]*\.row\[aria-current="page"\] \{\s*color: var\(--ink-2\);\s*background: transparent;/);
+  for (const source of [settings, account, read("features/settings/reminder-card.tsx")]) {
+    for (const label of ["Save name", "Save birth date", "Save reminder", 'type="time"', 'type="date"']) assert.ok(!source.includes(label), label);
+  }
+  assert.ok(!settings.includes('"danger"'), "Settings has no red buttons");
+  assert.equal(account.match(/className="danger"/g)?.length, 2, "red only for deleting the account");
+  assert.ok(account.indexOf('id="account-delete-heading"') > account.indexOf('id="account-name"'), "Delete account sits at the foot of Profile");
+  assert.ok(!frame.includes("Delete account"), "the category list has no second way to delete the account");
 });
