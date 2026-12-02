@@ -54,7 +54,7 @@ function ProfilePane() {
     }
   };
 
-  return <Pane id="account-profile-heading" group="Account" title="Profile" text="How Dearo greets you, and where it sends sign-in mail.">
+  return <Pane id="account-profile-heading" title="Profile" text="How Dearo greets you, and where it sends sign-in mail.">
     <Row label="Display name" htmlFor="account-name" help="Shown in the sidebar and on your account menu. Saved when you leave the field.">
       <div className={styles.inlineField}>
         <input id="account-name" className={styles.nameInput} value={name} maxLength={80} required autoComplete="nickname" aria-invalid={nameError ? true : undefined} aria-describedby="account-name-saved" onChange={(event) => { setName(event.target.value); setNameError(""); setNameState(null); }} onBlur={() => { void saveName(); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void saveName(); } }} />
@@ -134,7 +134,7 @@ function PasswordBlock() {
 export function AccountPage() {
   return <SettingsFrame page="account">{(open) => <>
     {open === "profile" && <ProfilePane />}
-    {open === "security" && <Pane id="account-security-heading" group="Account" title="Security" text="How you sign in to your journal.">
+    {open === "security" && <Pane id="account-security-heading" title="Security" text="How you sign in to your journal.">
       <TwoFactorCard />
       <PasswordBlock />
     </Pane>}

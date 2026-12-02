@@ -6,17 +6,14 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Reac
 import { useDaybook, useLocalToday } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
-import { calendarMonthDays, isValidDate, localDayRange } from "../../lib/dates";
+import { calendarMonthDays, isValidDate, localDayRange, longDay } from "../../lib/dates";
 import type { Thought } from "../../lib/types";
 import { DayEditor } from "./day-editor";
 import { JournalMargin, MonthCalendar } from "./journal-margin";
 import { dayShortcut, shiftDate, shiftMonth } from "./leaf-date";
 import { useDismiss } from "./use-dismiss";
 import styles from "./journal-page.module.css";
-
 export { applyJournalOnboardingStatus, countWords, putJournalEntry, resumeJournalDraft } from "./day-editor";
-
-const longDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
 function DateChooser({ date, today, onGo }: { date: string; today: string | null; onGo(date: string): void }) {
   const details = useRef<HTMLDetailsElement>(null);
@@ -114,11 +111,11 @@ export function JournalPage({ date }: { date: string }) {
   return <div className={styles.page} data-section="journal">
     <nav className={styles.nav} aria-label="Days">
       <div className={styles.steps}>
-        <Link href={`/journal/${previous}`} className={`plain ${styles.step}`} aria-label={`Previous day, ${longDay(previous)}`} aria-keyshortcuts="Alt+ArrowLeft" title="Previous day (Alt+Left arrow)">
+        <Link href={`/journal/${previous}`} className={`plain ${styles.step}`} aria-label={`Previous day, ${longDay(previous, today ?? previous)}`} aria-keyshortcuts="Alt+ArrowLeft" title="Previous day (Alt+Left arrow)">
           {icons.left}<span className={styles.stepLabel}>Previous day</span>
         </Link>
         {canNext
-          ? <Link href={`/journal/${next}`} className={`plain ${styles.step} ${styles.stepNext}`} aria-label={`Next day, ${longDay(next)}`} aria-keyshortcuts="Alt+ArrowRight" title="Next day (Alt+Right arrow)">
+          ? <Link href={`/journal/${next}`} className={`plain ${styles.step} ${styles.stepNext}`} aria-label={`Next day, ${longDay(next, today ?? next)}`} aria-keyshortcuts="Alt+ArrowRight" title="Next day (Alt+Right arrow)">
             <span className={styles.stepLabel}>Next day</span>{icons.right}
           </Link>
           : <button type="button" className={`plain ${styles.step} ${styles.stepNext}`} aria-label="Next day" title="Next day (Alt+Right arrow)" disabled>

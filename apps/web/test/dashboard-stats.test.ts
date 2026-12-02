@@ -116,6 +116,6 @@ test("relativeDay", () => {
   assert.equal(relativeDay("2026-12-02", "2026-12-02"), "Today");
   assert.equal(relativeDay("2026-12-01", "2026-12-02"), "Yesterday");
   assert.equal(relativeDay("2027-01-01", "2027-01-02"), "Yesterday");
-  assert.doesNotMatch(relativeDay("2026-11-30", "2026-12-02"), /2026/);
-  assert.match(relativeDay("2025-11-30", "2026-12-02"), /2025/);
+  assert.equal(relativeDay("2026-11-30", "2026-12-02"), "30 Nov");
+  assert.equal(relativeDay("2025-11-30", "2026-12-02"), "30 Nov 2025");
 });

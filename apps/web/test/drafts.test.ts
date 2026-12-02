@@ -62,8 +62,8 @@ test("restoredDraftState resumes only on a matching base", () => {
 test("pendingDraftLinks maps drafts to editor links", () => {
   assert.deepEqual(pendingDraftLinks([
     key, `${key}:base`, "daybook:7:thought:42", "daybook:7:thought:42:created", "daybook:7:thought:new", "daybook:7:thought:abc"
-  ], "7"), [
-    { href: "/journal/2026-11-05", label: "Journal, 5 November 2026" },
+  ], "7", "2026-12-02"), [
+    { href: "/journal/2026-11-05", label: "Journal, 5 November" },
     { href: "/thoughts/42", label: "Thought 42" },
     { href: "/thoughts/new", label: "New thought" }
   ]);

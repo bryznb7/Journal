@@ -4,10 +4,6 @@ export function memoryHref(item: MemoryItem): string {
   return item.kind === "journal" ? `/journal/${item.date}` : `/thoughts/${item.id}`;
 }
 
-export function memoryDayLabel(day: string, locale?: string): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString(locale, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-}
-
 export function memoryRequestPath(timeZone: string, cursor: string | null): string {
   const query = new URLSearchParams({ timeZone });
   if (cursor) query.set("cursor", cursor);
@@ -77,14 +73,6 @@ export function memoriesHref(date: string, today: string, year?: number): string
   if (year !== undefined) query.set("year", String(year));
   const search = query.toString();
   return search ? `/memories?${search}` : "/memories";
-}
-
-export function memoryDateLabel(date: string, locale?: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "long" });
-}
-
-export function memoryWeekday(day: string, locale?: string): string {
-  return new Date(`${day}T12:00:00`).toLocaleDateString(locale, { weekday: "long" });
 }
 
 export function dayOfYear(day: string): number {

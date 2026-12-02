@@ -4,15 +4,11 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { createPortal } from "react-dom";
 import { useDaybook } from "../../components/app-shell";
 import { useIsClient } from "../../components/use-client-value";
-import { localDateString } from "../../lib/dates";
+import { dayRange, localDateString } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
 import type { WishlistPayload } from "../../lib/wishlist";
 import styles from "./wishlist-dialog.module.css";
 
-function rangeDate(date: string): string {
-  const value = new Date(`${date}T00:00:00`);
-  return Number.isNaN(value.getTime()) ? date : value.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-}
 export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, onSaved, onDelete }: {
   item: WishlistItem | null;
   initialTitle?: string;
@@ -21,7 +17,7 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
   onSaved(item: WishlistItem): void;
   onDelete(item: WishlistItem): void;
 }) {
-  const { api } = useDaybook();
+  const { api, today } = useDaybook();
   const dialog = useRef<HTMLDialogElement>(null);
   const invoker = useRef<HTMLElement | null>(null);
   const closeAction = useRef(onClose);
@@ -101,7 +97,7 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
           <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
         </div>
       </div>
-      <p className="field-hint" aria-live="polite">{startsOn && endsOn ? `From ${rangeDate(startsOn)} to ${rangeDate(endsOn)}` : "Choose a start and end date."}</p>
+      <p className="field-hint" aria-live="polite">{startsOn && endsOn ? `From ${dayRange(startsOn, endsOn, today)}` : "Choose a start and end date."}</p>
       <div className={styles.actions}>
         {item && <button type="button" className={`danger ${styles.delete}`} disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
         <button type="button" className="secondary" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>

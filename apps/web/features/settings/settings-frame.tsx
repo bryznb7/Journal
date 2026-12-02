@@ -216,16 +216,15 @@ export function SettingsFrame({ page, children }: { page: SettingsPageName; chil
   </SummaryContext.Provider>;
 }
 
-export function Pane({ id, group, title, text, headingRef, children }: { id: string; group: string; title: string; text: ReactNode; headingRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
+export function Pane({ id, title, text, headingRef, children }: { id: string; title: string; text: ReactNode; headingRef?: Ref<HTMLHeadingElement>; children: ReactNode }) {
   return <section className={`leaf ${styles.pane}`} aria-labelledby={id}>
-    <PaneHead id={id} group={group} title={title} text={text} headingRef={headingRef} />
+    <PaneHead id={id} title={title} text={text} headingRef={headingRef} />
     {children}
   </section>;
 }
 
-export function PaneHead({ id, group, title, text, headingRef }: { id: string; group: string; title: string; text: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
+export function PaneHead({ id, title, text, headingRef }: { id: string; title: string; text: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
   return <div className={styles.paneHead}>
-    <p className={styles.eyebrow}>{group}</p>
     <h2 id={id} ref={headingRef} tabIndex={-1} className={styles.paneTitle}>{title}</h2>
     <p className={styles.paneText}>{text}</p>
   </div>;

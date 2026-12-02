@@ -91,7 +91,7 @@ export function TwoFactorCard() {
           <p className={styles.fact}>Recovery codes: {status.recoveryCodesLeft} left of 10</p>
           <p className={frameStyles.settingHelp}>Each code signs you in once if you lose your phone. New codes replace all the old ones.</p>
         </>}
-        {status && !status.enabled && <p className={styles.text}>Off. Add a code from an authenticator app to your password, so a leaked password alone can&apos;t open your journal.</p>}
+        {status && !status.enabled && <p className={styles.text}>Add a code from an authenticator app to your password, so a leaked password alone can&apos;t open your journal.</p>}
       </div>
       {status && step === "idle" && (status.enabled
         ? <div className={frameStyles.actions}>

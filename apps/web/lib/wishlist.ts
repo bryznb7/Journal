@@ -1,3 +1,4 @@
+import { isValidDate, MONTH_NAMES, shortDay } from "./dates";
 import type { WishlistItem } from "./types";
 
 export type WishlistFilter = "all" | "active" | "complete" | "dropped";
@@ -43,9 +44,15 @@ export function wishlistQueryAction(newParam: string | null, itemParam: string |
 
 export function createWishlistItemWriter(write: (id: number, payload: WishlistPayload) => Promise<WishlistItem>) {
   const pending = new Map<number, Promise<WishlistItem>>();
+  const saved = new Map<number, WishlistItem>();
+  const base = (item: WishlistItem) => {
+    const last = saved.get(item.id);
+    return last && last.updatedAt > item.updatedAt ? last : item;
+  };
   return (item: WishlistItem, changes: Partial<WishlistPayload>): Promise<WishlistItem> => {
-    const previous = pending.get(item.id) ?? Promise.resolve(item);
-    const next = previous.catch(() => item).then((current) => write(item.id, wishlistUpdatePayload(current, changes)));
+    const previous = pending.get(item.id) ?? Promise.resolve(base(item));
+    const next = previous.catch(() => base(item)).then((current) => write(item.id, wishlistUpdatePayload(current, changes)))
+      .then((result) => { saved.set(item.id, result); return result; });
     pending.set(item.id, next);
     next.then(() => { if (pending.get(item.id) === next) pending.delete(item.id); },
       () => { if (pending.get(item.id) === next) pending.delete(item.id); });
@@ -132,21 +139,13 @@ export function parseExactProgress(text: string): number | null {
   return value <= 100 ? value : null;
 }
 
-const monthShort = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const monthLong = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
 export function wishlistDate(date: string, today: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  if (!match) return date;
-  const [, year, month, day] = match;
-  const name = monthShort[Number(month) - 1];
-  if (!name) return date;
-  return `${Number(day)} ${name}${year === today.slice(0, 4) ? "" : ` ${year}`}`;
+  return isValidDate(date) ? shortDay(date, today) : date;
 }
 
 export function wishlistFinishedText(completedAt: string | null): string {
   const at = completedAt ? new Date(completedAt) : null;
-  return at && !Number.isNaN(at.getTime()) ? `Finished in ${monthLong[at.getMonth()]} ${at.getFullYear()}` : "Finished";
+  return at && !Number.isNaN(at.getTime()) ? `Finished in ${MONTH_NAMES[at.getMonth()]} ${at.getFullYear()}` : "Finished";
 }
 
 export function wishlistSetAsideText(progress: number): string {

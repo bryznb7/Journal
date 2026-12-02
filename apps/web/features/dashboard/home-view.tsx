@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { icons, type Section } from "../../components/icons";
-import { localDateString } from "../../lib/dates";
+import { dayRange, localDateString, longDay, shortDay, weekdayOf } from "../../lib/dates";
 import { dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../../lib/dashboard-stats";
 import { markdownToPlain } from "../../lib/markdown";
 import { memoryHref } from "../../lib/memories";
@@ -12,11 +12,9 @@ import styles from "./home-view.module.css";
 
 export type Model = { today: string; dashboard: Dashboard; memories: MemoryItem[] | null; goals: WishlistItem[] | null };
 
-const dayLabel = (date: string, options: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, options);
 const words = (count: number) => `${count.toLocaleString()} ${count === 1 ? "word" : "words"}`;
 const weekend = (date: string) => ({ 0: styles.sun, 6: styles.sat })[new Date(`${date}T12:00:00`).getDay()];
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
-const shortDate = (date: string, today: string) => dayLabel(date, { day: "numeric", month: "short", ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
 const yearsAgo = (date: string, today: string) => Number(today.slice(0, 4)) - Number(date.slice(0, 4));
 
 function Part({ id, title, section, note, link, children }: {
@@ -37,14 +35,14 @@ function Part({ id, title, section, note, link, children }: {
 function Week({ m }: { m: Model }) {
   const x = dashboardStats(m.dashboard.activity, m.today);
   return (
-    <Part id="home-week" title="Last 7 days" section="journal" note={`${shortDate(x.week[0].date, m.today)} to ${shortDate(m.today, m.today)}`}>
+    <Part id="home-week" title="Last 7 days" section="journal" note={dayRange(x.week[0].date, m.today, m.today)}>
       <ol className={styles.week} aria-label="Last 7 days">
         {x.week.map((day) => (
           <li key={day.date}>
             <Link href={`/journal/${day.date}`} className={cx(styles.day, weekend(day.date), day.date === m.today && styles.today)} aria-current={day.date === m.today ? "date" : undefined}
-              aria-label={`${dayLabel(day.date, { weekday: "long", month: "long", day: "numeric" })}${day.words ? `, ${words(day.words)}` : ", not written"}`}>
-              <span className={styles.dayName}>{dayLabel(day.date, { weekday: "short" })}</span>
-              <span className={styles.dayNum}>{dayLabel(day.date, { day: "numeric" })}</span>
+              aria-label={`${longDay(day.date, m.today)}${day.words ? `, ${words(day.words)}` : ", not written"}`}>
+              <span className={styles.dayName}>{weekdayOf(day.date, "short")}</span>
+              <span className={styles.dayNum}>{Number(day.date.slice(8))}</span>
               {day.words ? <span className={styles.dayWords}>{day.words.toLocaleString()}</span> : <span className={styles.dayDash} />}
             </Link>
           </li>
@@ -70,7 +68,7 @@ function Memory({ m }: { m: Model }) {
   }
   const years = yearsAgo(first.occurredOn, m.today);
   return (
-    <Part id="home-memory" title={years === 1 ? "A year ago today" : `${years} years ago today`} section="memories" note={shortDate(first.occurredOn, m.today)} link={link}>
+    <Part id="home-memory" title={years === 1 ? "A year ago today" : `${years} years ago today`} section="memories" note={shortDay(first.occurredOn, m.today)} link={link}>
       <blockquote className={styles.quote}>{first.kind === "journal" ? markdownToPlain(first.excerpt) : thoughtLabel({ title: first.title, content: markdownToPlain(first.excerpt) })}</blockquote>
       <div className={styles.actions}>
         <Link className={`plain ${styles.action}`} href={memoryHref(first)}>{first.kind === "journal" ? "Open that day" : "Open that thought"}{icons.right}</Link>
@@ -90,7 +88,7 @@ function Earlier({ m }: { m: Model }) {
             <li key={day.date}>
               <Link href={`/journal/${day.date}`} className={styles.pastRow}>
                 <span className={cx(styles.pastNumeral, weekend(day.date))} aria-hidden="true">{Number(day.date.slice(8))}</span>
-                <span className={styles.pastDay}>{dayLabel(day.date, { weekday: "long" })}<span className={styles.pastDate}>{` ${shortDate(day.date, m.today)}`}</span></span>
+                <span className={styles.pastDay}>{weekdayOf(day.date)}<span className={styles.pastDate}>{` ${shortDay(day.date, m.today)}`}</span></span>
                 <span className={styles.pastWords}>{words(day.words)}</span>
               </Link>
             </li>
@@ -98,7 +96,7 @@ function Earlier({ m }: { m: Model }) {
           {open.map((date) => (
             <li key={date}>
               <Link href={`/journal/${date}`} className={styles.openRow}>
-                <span className={styles.openDate}>{dayLabel(date, { weekday: "short", day: "numeric" })}</span>
+                <span className={styles.openDate}>{`${weekdayOf(date, "short")} ${Number(date.slice(8))}`}</span>
                 <span className={styles.openText}>Add a few lines</span>
                 {icons.plus}
               </Link>
@@ -110,7 +108,7 @@ function Earlier({ m }: { m: Model }) {
   );
 }
 
-const ends = (goal: WishlistItem, today: string) => `${goal.endsOn < today ? "Ended" : "Ends"} ${shortDate(goal.endsOn, today)}`;
+const ends = (goal: WishlistItem, today: string) => `${goal.endsOn < today ? "Ended" : "Ends"} ${shortDay(goal.endsOn, today)}`;
 
 function Goals({ m }: { m: Model }) {
   if (!m.goals) return null;

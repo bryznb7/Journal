@@ -228,6 +228,8 @@ Night counterparts (`night-*`) replace each token one for one under `[data-theme
 ### Named Rules
 **The Calendar Colour Rule.** Red means today, written, Sunday or error; blue means Saturday or focus. Neither is used to decorate a heading, a card or a button fill.
 
+**The Dates and Times Rule.** Day comes before month ("Wednesday 2 December", "2 Dec", "26 Nov to 2 Dec"), times are 24-hour ("07:52"), and the year appears only when it is not the current year. Every screen builds them with the formatters in `lib/dates.ts`, never the browser's locale.
+
 **The Small Marks Rule.** Section colour appears only as a 6 to 8px dot (page heads, sidebar, rail titles, thought types). No section is ever washed in its hue, and no surface carries a coloured side stripe.
 
 ## Typography
@@ -310,8 +312,8 @@ Quiet, solid and always 44px tall.
 ### Inputs / Fields
 - **Style:** leaf fill, 1px `control` outline, 10px radius, 44px minimum, padding 0.68rem 0.8rem; textareas start at 88px and resize vertically. Selects carry an inline chevron at 16px.
 - **Field:** a 6px-gap stack of a 13px/18px weight-600 label, the control, a 13px muted hint and a 13px weight-600 `red-text` error.
-- **Hover / Focus:** hover darkens the outline to `ink-2`; focus is the global 2px blue ring with 2px offset. Invalid fields take a red outline.
-- **Writing surface:** the day and thought editors are borderless Literata textareas over a 36px ruled background in `hairline`, with a red caret.
+- **Hover / Focus:** hover darkens the outline to `ink-2`; focus is the global 2px blue ring with 2px offset, except on the writing surfaces below. Invalid fields take a red outline.
+- **Writing surface:** the day and thought editors are borderless Literata textareas over a 36px ruled background in `hairline`, with a red caret. Focused, they show no ring: the bottom ruled line turns into a 2px focus-blue rule (quick capture: its underline turns blue), with a 2px `CanvasText` outline in forced-colours mode.
 
 ### Navigation
 - **Sidebar:** wordmark with the leaf mark, a search button with a Ctrl K key, five section rows (18px icons, 44px rows, `ink-2` weight 500), a "Reviews" group, Settings and the account at the foot. The current row is a leaf-white tile with a 1px `rule` ring and weight 600; hover is a 60% leaf wash. An 8px red dot on Journal says today is still empty.

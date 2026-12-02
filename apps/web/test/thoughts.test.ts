@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDeleteQueue, createThoughtSave, flushOnLeave, forgetThoughtCreate, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
 import { createThoughtFilterNavigation } from "../features/thoughts/thought-list-page";
-import { addTagToLine, countLine, createdLabel, dayHeading, dropTag, endLine, filterCounts, groupByDay, joinCapture, joinTagLine, newestTypeId, splitCapture, splitTagLine, starters, thoughtsHref, upsertThought } from "../features/thoughts/thought-view";
+import { addTagToLine, countLine, createdLabel, dayHeading, dropTag, endLine, filterCounts, groupByDay, joinCapture, joinTagLine, newestTypeId, savedAtLabel, splitCapture, splitTagLine, starters, thoughtsHref, upsertThought } from "../features/thoughts/thought-view";
 import type { Thought } from "../lib/types";
 
 test("search blur to the unchanged type selector applies the edited query once", () => {
@@ -259,6 +259,9 @@ test("days are headed Today, Yesterday, then one long format", () => {
   assert.equal(dayHeading("2026-11-30", "2026-12-02"), "Monday 30 November");
   assert.equal(dayHeading("2025-11-30", "2026-12-02"), "Sunday 30 November 2025");
   assert.equal(dayHeading("2025-12-31", "2026-01-01"), "Yesterday");
+  assert.equal(createdLabel(new Date(2026, 10, 30, 7, 5).toISOString(), "2026-12-02"), "Created Monday 30 November, 07:05");
+  assert.equal(createdLabel(new Date(2025, 10, 30, 23, 59).toISOString(), "2026-12-02"), "Created Sunday 30 November 2025, 23:59");
+  assert.equal(savedAtLabel(new Date(2026, 11, 2, 0, 5)), "Saved at 00:05");
   assert.match(createdLabel("2026-12-01T12:14:00.000Z", "2026-12-02"), /^Created (Monday|Tuesday|Wednesday) \d+ December, \d{2}:\d{2}$/);
 });
 

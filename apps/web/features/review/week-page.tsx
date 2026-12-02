@@ -7,7 +7,7 @@ import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { icons } from "../../components/icons";
 import { addDays } from "../../lib/activity";
-import { localDateString, localDayRange } from "../../lib/dates";
+import { dayRange, localDateString, localDayRange, longDay, shortDay, weekdayOf } from "../../lib/dates";
 import { goalsDue, weekSummary } from "../../lib/review";
 import { excerpt, firstLine, yearAgoThisWeek } from "../../lib/review-calendar";
 import { thoughtLabel } from "../../lib/search";
@@ -19,12 +19,6 @@ import styles from "./week-page.module.css";
 type Week = { today: string; dashboard: Dashboard; thoughts: Thought[]; goals: WishlistItem[] };
 export type WeekModel = Week & { texts: Record<string, string> | null };
 
-const at = (date: string) => new Date(`${date}T12:00:00`);
-const longDay = (date: string) => at(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-const weekday = (date: string, form: "long" | "short") => at(date).toLocaleDateString(undefined, { weekday: form });
-const shortDate = (date: string) => at(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-const dayMonth = (date: string) => at(date).toLocaleDateString(undefined, { month: "long", day: "numeric" });
-const fullDate = (date: string) => at(date).toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
@@ -72,7 +66,7 @@ export function WeekPage() {
   );
   if (error) return <>{head("The last seven days at a glance.")}<ReviewError message="Unable to load your week." retry={() => setAttempt((value) => value + 1)} /></>;
   if (!week) return <>{head("The last seven days at a glance.")}<ReviewLoading>Loading your week…</ReviewLoading></>;
-  return <>{head(`${longDay(addDays(week.today, -6))} to ${longDay(week.today)}`)}<WeekView m={{ ...week, texts: texts?.week === week ? texts.texts : null }} /></>;
+  return <>{head(dayRange(addDays(week.today, -6), week.today, week.today))}<WeekView m={{ ...week, texts: texts?.week === week ? texts.texts : null }} /></>;
 }
 
 export function WeekView({ m }: { m: WeekModel }) {
@@ -92,13 +86,13 @@ export function WeekView({ m }: { m: WeekModel }) {
             const isToday = day.date === m.today;
             const written = day.words > 0;
             const label = isToday
-              ? `Today, ${longDay(day.date)}, ${written ? "written" : "write today’s page"}`
-              : `${longDay(day.date)}, ${written ? "written" : "add a few lines"}`;
+              ? `Today, ${longDay(day.date, m.today)}, ${written ? "written" : "write today’s page"}`
+              : `${longDay(day.date, m.today)}, ${written ? "written" : "add a few lines"}`;
             return (
               <li key={day.date}>
                 <Link className={cx(styles.cell, written ? styles.cellWritten : styles.cellOpen, isToday && styles.cellToday)} href={`/journal/${day.date}`} aria-label={label} aria-current={isToday ? "date" : undefined}>
-                  <span className={styles.cellTop} aria-hidden="true"><span>{weekday(day.date, "short")}</span>{isToday && <span className={styles.todayMark}>Today</span>}</span>
-                  <span className={styles.cellNum} aria-hidden="true">{at(day.date).getDate()}</span>
+                  <span className={styles.cellTop} aria-hidden="true"><span>{weekdayOf(day.date, "short")}</span>{isToday && <span className={styles.todayMark}>Today</span>}</span>
+                  <span className={styles.cellNum} aria-hidden="true">{Number(day.date.slice(8))}</span>
                   {written
                     ? <span className={styles.writtenDot} aria-hidden="true" />
                     : <span className={styles.invite} aria-hidden="true">{icons.plus}<span className={styles.wide}>{isToday ? "Write" : "Add a few lines"}</span></span>}
@@ -121,7 +115,7 @@ export function WeekView({ m }: { m: WeekModel }) {
           <ol className={styles.ledger}>
             {days.map((day) => {
               const isToday = day.date === m.today;
-              const when = <span className={styles.when}><span className={styles.whenDay}>{weekday(day.date, "long")}</span><span className={styles.whenDate}>{shortDate(day.date)}</span></span>;
+              const when = <span className={styles.when}><span className={styles.whenDay}>{weekdayOf(day.date)}</span><span className={styles.whenDate}>{shortDay(day.date, m.today)}</span></span>;
               if (isToday && !day.words) return (
                 <li key={day.date} className={styles.todayRow}>
                   {when}
@@ -156,7 +150,7 @@ export function WeekView({ m }: { m: WeekModel }) {
                   <li key={thought.id}>
                     <Link className={styles.item} href={`/thoughts/${thought.id}`}>
                       <span className={styles.itemTitle}>{thoughtLabel(thought)}</span>
-                      <span className={styles.meta}>{thought.typeName} · {at(localDateString(new Date(thought.createdAt))).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
+                      <span className={styles.meta}>{thought.typeName} · {shortDay(localDateString(new Date(thought.createdAt)), m.today)}</span>
                     </Link>
                   </li>
                 ))}
@@ -174,7 +168,7 @@ export function WeekView({ m }: { m: WeekModel }) {
                   <li key={item.id} className={styles.goal}>
                     <span className={styles.goalTop}><span className={styles.itemTitle}>{item.title}</span><span className={styles.percent}>{item.progress}%</span></span>
                     <span className={styles.bar} aria-hidden="true"><span className={styles.barFill} style={{ width: `${Math.max(0, Math.min(100, item.progress))}%` }} /></span>
-                    <span className={styles.meta}>{overdue ? `Ended ${dayMonth(item.endsOn)}` : `Ends ${dayMonth(item.endsOn)}`}</span>
+                    <span className={styles.meta}>{overdue ? `Ended ${shortDay(item.endsOn, m.today)}` : `Ends ${shortDay(item.endsOn, m.today)}`}</span>
                   </li>
                 ))}
               </ul>
@@ -187,7 +181,7 @@ export function WeekView({ m }: { m: WeekModel }) {
         <section className={shared.panel} data-section="memories" aria-labelledby="week-ago">
           <div className={shared.sectionHead}>
             <h2 id="week-ago" className={cx(shared.sectionTitle, shared.markMemories)}>A year ago this week</h2>
-            <p className={shared.headNote}>{fullDate(ago.date)}</p>
+            <p className={shared.headNote}>{longDay(ago.date, m.today)}</p>
           </div>
           {agoText && <blockquote className={styles.memory}><p>{agoText}</p></blockquote>}
           <Link className={`plain ${shared.action}`} href={`/journal/${ago.date}`}>Open that day{icons.right}</Link>

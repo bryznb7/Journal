@@ -428,10 +428,6 @@
   height: 16px;
 }
 
-.quiet {
-  color: var(--ink-2);
-}
-
 .emptyLeaf {
   display: flex;
   flex-direction: column;
@@ -563,19 +559,26 @@
 
 .otherKind {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 8px;
+  gap: 6px;
+  min-width: 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 18px;
+  white-space: nowrap;
+}
+
+.otherKind > span,
+.otherKind > time {
+  flex: none;
 }
 
 .otherKind strong {
   min-width: 0;
+  overflow: hidden;
   color: var(--ink-2);
   font-weight: 600;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
 }
 
 .otherLine {

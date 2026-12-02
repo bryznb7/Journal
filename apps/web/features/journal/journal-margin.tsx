@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useDaybook } from "../../components/app-shell";
 import { icons } from "../../components/icons";
-import { calendarMonthDays } from "../../lib/dates";
+import { calendarMonthDays, dayTime, localDateString, longDay, monthName, monthYear } from "../../lib/dates";
 import { thoughtLabel } from "../../lib/search";
 import type { Thought } from "../../lib/types";
 import type { DayDetails, DayHistory } from "./day-editor";
@@ -13,8 +13,6 @@ import { daySummary, mondayFirst, monthSentence, plural, shiftMonth } from "./le
 import styles from "./journal-margin.module.css";
 
 const initials = [["M", "Monday"], ["T", "Tuesday"], ["W", "Wednesday"], ["T", "Thursday"], ["F", "Friday"], ["S", "Saturday"], ["S", "Sunday"]];
-const longDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-const monthLabel = (month: string, options: Intl.DateTimeFormatOptions) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, options);
 
 export function MonthCalendar({ prefix, month, date, today, marked, onMonth }: {
   prefix: string;
@@ -32,10 +30,10 @@ export function MonthCalendar({ prefix, month, date, today, marked, onMonth }: {
   const titleId = `${prefix}-month`;
   return <div className={styles.calendar}>
     <div className={styles.calHead}>
-      <h2 id={titleId} className={styles.calTitle}>{monthLabel(month, { month: "long", year: "numeric" })}</h2>
+      <h2 id={titleId} className={styles.calTitle}>{monthYear(month)}</h2>
       <div className={styles.monthNav}>
-        <button type="button" className={`plain ${styles.iconButton}`} aria-label="Previous month" title={monthLabel(previous, { month: "long", year: "numeric" })} onClick={() => onMonth(-1)}>{icons.left}</button>
-        <button type="button" className={`plain ${styles.iconButton}`} aria-label="Next month" title={monthLabel(next, { month: "long", year: "numeric" })} disabled={!canNext} onClick={() => onMonth(1)}>{icons.right}</button>
+        <button type="button" className={`plain ${styles.iconButton}`} aria-label="Previous month" title={monthYear(previous)} onClick={() => onMonth(-1)}>{icons.left}</button>
+        <button type="button" className={`plain ${styles.iconButton}`} aria-label="Next month" title={monthYear(next)} disabled={!canNext} onClick={() => onMonth(1)}>{icons.right}</button>
       </div>
     </div>
     <div className={styles.initials} aria-hidden="true">
@@ -48,14 +46,14 @@ export function MonthCalendar({ prefix, month, date, today, marked, onMonth }: {
         const isToday = day.date === today;
         const cell = [styles.cell, isToday && styles.cellToday, day.date === date && styles.cellSelected, wrote && styles.cellWritten].filter(Boolean).join(" ");
         if (today && day.date > today) return <span key={day.date} className={`${styles.cell} ${styles.cellFuture}`}>
-          <span className="visually-hidden">{longDay(day.date)}, not yet</span><span aria-hidden="true">{day.day}</span>
+          <span className="visually-hidden">{longDay(day.date, today)}, not yet</span><span aria-hidden="true">{day.day}</span>
         </span>;
         return <Link key={day.date} href={`/journal/${day.date}`} className={cell} aria-current={day.date === date ? "date" : undefined}
-          aria-label={`${longDay(day.date)}${isToday ? ", today" : ""}${wrote ? ", journal entry" : ""}`}>{day.day}</Link>;
+          aria-label={`${longDay(day.date, today ?? day.date)}${isToday ? ", today" : ""}${wrote ? ", journal entry" : ""}`}>{day.day}</Link>;
       })}
     </div>
     <div className={styles.calFoot}>
-      <p className={styles.total}>{written === null ? "" : monthSentence(written, monthLabel(month, { month: "long" }), today?.slice(0, 7) === month)}</p>
+      <p className={styles.total}>{written === null ? "" : monthSentence(written, monthName(month), today?.slice(0, 7) === month)}</p>
       <p className={styles.legend} aria-hidden="true"><span className={styles.legendWritten}>Written</span><span className={styles.legendToday}>Today</span></p>
     </div>
   </div>;
@@ -93,7 +91,7 @@ function ThisDay({ prefix, thoughts, tags }: { prefix: string; thoughts: DayThou
   </>;
 }
 
-function Versions({ history }: { history: DayHistory }) {
+function Versions({ history, today }: { history: DayHistory; today: string | null }) {
   const { versions } = history;
   return <details className={styles.versions}>
     <summary className={styles.versionsSummary}>
@@ -107,7 +105,7 @@ function Versions({ history }: { history: DayHistory }) {
         : versions.length === 0 ? <p className={styles.empty}>Versions are kept as you write, so you can look back at any of them.</p>
         : <ol className={styles.versionList}>
           {versions.map((version, index) => {
-            const time = new Date(version.savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+            const time = dayTime(new Date(version.savedAt), today ?? localDateString());
             const words = plural(countWords(version.content), "word", "words");
             return <li key={`${version.savedAt}-${index}`} className={styles.version}>
               <p className={styles.versionMeta}><time dateTime={version.savedAt} className={styles.versionTime}>{time}</time><span className={styles.versionWords}>{words}</span></p>
@@ -141,7 +139,7 @@ export function JournalMargin({ date, today, month, marked, onMonth, thoughts, t
       <ThisDay prefix="journal-wide" thoughts={thoughts} tags={details.tags} />
     </section>
     <section className={`${styles.section} ${styles.versionSection}`} aria-label="Version history">
-      <Versions history={details.history} />
+      <Versions history={details.history} today={today} />
     </section>
     <details className={styles.dayDetails}>
       <summary className={styles.detailsSummary}>

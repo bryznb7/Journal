@@ -420,7 +420,7 @@
   width: var(--progress);
   height: 100%;
   display: block;
-  background: var(--ink);
+  background: var(--green);
   border-radius: 2px;
 }
 

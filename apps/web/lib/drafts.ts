@@ -1,9 +1,8 @@
+import { dayMonth } from "./dates";
 import { isThoughtId } from "./thoughts";
 
 export type KeyStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
 type ValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
-const dateLabel = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export function userDraftKeys(storage: KeyStorage, userId: string): string[] {
   const prefixes = [`daybook:${userId}:journal:`, `daybook:${userId}:thought:`];
@@ -15,7 +14,7 @@ export function userDraftKeys(storage: KeyStorage, userId: string): string[] {
   return keys;
 }
 
-export function pendingDraftLinks(keys: string[], userId: string): { href: string; label: string }[] {
+export function pendingDraftLinks(keys: string[], userId: string, today: string): { href: string; label: string }[] {
   const links: { href: string; label: string }[] = [];
   for (const key of keys) {
     if (key.endsWith(":base") || key.endsWith(":created")) continue;
@@ -23,7 +22,7 @@ export function pendingDraftLinks(keys: string[], userId: string): { href: strin
     const thought = key.startsWith(`daybook:${userId}:thought:`) && key.slice(`daybook:${userId}:thought:`.length);
     if (journal && /^\d{4}-\d{2}-\d{2}$/.test(journal)) {
       const date = new Date(`${journal}T00:00:00Z`);
-      if (!Number.isNaN(date.getTime())) links.push({ href: `/journal/${journal}`, label: `Journal, ${dateLabel.format(date)}` });
+      if (!Number.isNaN(date.getTime())) links.push({ href: `/journal/${journal}`, label: `Journal, ${dayMonth(journal, today)}` });
     } else if (thought === "new") {
       links.push({ href: "/thoughts/new", label: "New thought" });
     } else if (thought && isThoughtId(thought)) {

@@ -69,10 +69,10 @@
 
 .notYet,
 .notYet:hover {
-  color: var(--muted);
+  color: var(--ink-2);
   background: transparent;
-  border-style: dashed;
   border-color: var(--line);
+  opacity: .55;
   cursor: not-allowed;
 }
 

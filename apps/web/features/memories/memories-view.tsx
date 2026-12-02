@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { icons } from "../../components/icons";
 import { PageHeading } from "../../components/page-heading";
+import { clockTime, dayMonth, longDay, weekdayOf } from "../../lib/dates";
 import { markdownToPlain } from "../../lib/markdown";
-import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateLabel, memoryDayLabel, memoryHref, memoryWeekday, memoryYearParam, memoryYears, memoryYearSummary, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel, type MemoryYear } from "../../lib/memories";
+import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryHref, memoryYearParam, memoryYears, memoryYearSummary, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel, type MemoryYear } from "../../lib/memories";
 import { thoughtLabel } from "../../lib/search";
 import type { MemoryItem } from "../../lib/types";
 import styles from "./memories-view.module.css";
@@ -24,10 +25,11 @@ type Handlers = {
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 
-const timeOf = (createdAt: string) => new Date(createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const timeOf = (createdAt: string) => clockTime(new Date(createdAt));
 
 function Header({ today, date, onPickDate }: { today: string; date: string; onPickDate?: (date: string) => void }) {
-  const label = memoryDateLabel(date);
+  const label = dayMonth(date, date);
+  const sameYear = date.slice(0, 4) === today.slice(0, 4);
   const previous = shiftDate(date, -1);
   const next = shiftDate(date, 1);
   const isToday = date === today;
@@ -35,17 +37,17 @@ function Header({ today, date, onPickDate }: { today: string; date: string; onPi
     <PageHeading className={styles.title}><span className={styles.mark} aria-hidden="true" />Memories</PageHeading>
     <div className={styles.headTools}>
       <nav className={styles.dateNav} aria-label="Dates">
-        <Link href={memoriesHref(previous, today)} scroll={false} className={styles.step} aria-label={`Previous date, ${memoryDateLabel(previous)}`}>{icons.left}</Link>
+        <Link href={memoriesHref(previous, today)} scroll={false} className={styles.step} aria-label={`Previous date, ${dayMonth(previous, today)}`}>{icons.left}</Link>
         <label className={styles.dateButton}>
           <span className={styles.dateIcon} aria-hidden="true">{icons.calendar}</span>
           <span className={styles.dateStack} aria-hidden="true">
             <span className={styles.dateMain}>{label}</span>
-            {isToday ? <span className={styles.todayMark}>Today</span> : <span className={styles.dateYear}>{date.slice(0, 4)}</span>}
+            {isToday ? <span className={styles.todayMark}>Today</span> : <span className={styles.dateYear}>{sameYear ? weekdayOf(date) : date.slice(0, 4)}</span>}
           </span>
           <input
             type="date"
             className={styles.dateInput}
-            aria-label={`Choose a date, ${label} ${date.slice(0, 4)}${isToday ? ", today" : ""}`}
+            aria-label={`Choose a date, ${longDay(date, today)}${isToday ? ", today" : ""}`}
             key={date}
             defaultValue={date}
             max={today}
@@ -55,7 +57,7 @@ function Header({ today, date, onPickDate }: { today: string; date: string; onPi
         </label>
         {isToday
           ? <button type="button" className={styles.step} aria-label="Next date" disabled>{icons.right}</button>
-          : <Link href={memoriesHref(next, today)} scroll={false} className={styles.step} aria-label={`Next date, ${memoryDateLabel(next)}`}>{icons.right}</Link>}
+          : <Link href={memoriesHref(next, today)} scroll={false} className={styles.step} aria-label={`Next date, ${dayMonth(next, today)}`}>{icons.right}</Link>}
       </nav>
       {!isToday && <Link href="/memories" scroll={false} className={cx("plain", styles.backToday)}>Back to today</Link>}
     </div>
@@ -116,7 +118,7 @@ function ReadingLeaf({ entry, today }: { entry: MemoryYear; today: string }) {
     <p className={styles.corner}>Day {dayOfYear(entry.day)} of the year</p>
     <h2 id="memory-reading-title" className={styles.dateLine}>
       <span className={styles.yearNumeral}>{entry.year}</span>
-      <span className={styles.yearMeta}>{memoryWeekday(entry.day)} · {yearsAgoLabel(entry.day, today)}</span>
+      <span className={styles.yearMeta}>{weekdayOf(entry.day)} · {yearsAgoLabel(entry.day, today)}</span>
     </h2>
     {journal && <div className={styles.entry}>
       <p className={styles.entryKind}><span>Journal</span><strong>{journal.wordCount} {journal.wordCount === 1 ? "word" : "words"}</strong></p>
@@ -132,7 +134,7 @@ function ReadingLeaf({ entry, today }: { entry: MemoryYear; today: string }) {
       <p className={styles.wordCount}>{memoryYearSummary(entry)}</p>
       <div className={styles.actions}>
         <Link href={`/journal/${entry.day}`} className={cx("button-link", "primary", styles.primary)}>Open that day<span className={styles.primaryIcon} aria-hidden="true">{icons.right}</span></Link>
-        <Link href={`/journal/${today}`} className={cx("plain", styles.quiet)}>Write about it today</Link>
+        <Link href={`/journal/${today}`} className={cx("button-link", "plain")}>Write about it today{icons.right}</Link>
       </div>
     </footer>
   </article>;
@@ -156,7 +158,7 @@ function OtherDays({ timeline, today, onLoadOlder, timelineRef }: { timeline: Ti
       {groups.map(({ day, items }) => {
         const start = itemIndex;
         return <section key={start} className={styles.otherDay} aria-labelledby={`memory-day-${start}`}>
-          <h3 id={`memory-day-${start}`} className={styles.otherDate} tabIndex={-1}>{memoryDayLabel(day)}<span className={styles.otherAgo}>{yearsAgoLabel(day, today)}</span></h3>
+          <h3 id={`memory-day-${start}`} className={styles.otherDate} tabIndex={-1}>{longDay(day, today)}<span className={styles.otherAgo}>{yearsAgoLabel(day, today)}</span></h3>
           <ul className={styles.otherList}>
             {items.map((item) => {
               const index = itemIndex++;
@@ -165,8 +167,8 @@ function OtherDays({ timeline, today, onLoadOlder, timelineRef }: { timeline: Ti
                   <span className={styles.otherText}>
                     <span className={styles.otherKind}>
                       <span>{item.kind === "journal" ? "Journal" : item.typeName}</span>
-                      {(item.kind === "journal" || item.title) && <strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong>}
-                      {item.kind === "thought" && <time dateTime={item.createdAt}>{timeOf(item.createdAt)}</time>}
+                      {(item.kind === "journal" || item.title) && <><span aria-hidden="true">·</span><strong>{item.kind === "journal" ? `${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}` : thoughtLabel({ title: item.title, content: item.excerpt })}</strong></>}
+                      {item.kind === "thought" && <><span aria-hidden="true">·</span><time dateTime={item.createdAt}>{timeOf(item.createdAt)}</time></>}
                     </span>
                     <span className={styles.otherLine}>{markdownToPlain(item.excerpt)}</span>
                   </span>

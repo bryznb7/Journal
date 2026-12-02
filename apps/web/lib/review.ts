@@ -1,3 +1,4 @@
+import { WEEKDAY_NAMES } from "./dates";
 import { addDays, lastDays } from "./activity";
 import type { Dashboard, WishlistItem } from "./types";
 
@@ -22,4 +23,4 @@ export function goalsCompletedIn(items: WishlistItem[], year: number) {
   return items.filter((item) => item.completedAt && new Date(item.completedAt).getFullYear() === year).length;
 }
 
-export const weekdayName = (n: number) => ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][n];
+export const weekdayName = (n: number) => WEEKDAY_NAMES[n];

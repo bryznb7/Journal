@@ -1,4 +1,4 @@
-import { isValidDate } from "../../lib/dates";
+import { isValidDate, MONTH_NAMES } from "../../lib/dates";
 import type { AppearanceMode, Reminder } from "../../lib/types";
 
 export type SettingsPageName = "settings" | "account";
@@ -57,7 +57,7 @@ export function parseTime(input: string): string | null {
 
 export type DateParts = { day: string; month: string; year: string };
 
-export const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export const monthNames = MONTH_NAMES;
 
 export function dateParts(value: string | null): DateParts {
   if (!value || !isValidDate(value)) return { day: "", month: "", year: "" };

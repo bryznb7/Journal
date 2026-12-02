@@ -1,3 +1,4 @@
+import { shortDay } from "./dates";
 import { addDays, lastDays } from "./activity";
 import { weekdayName } from "./review";
 import type { Dashboard } from "./types";
@@ -53,7 +54,7 @@ export function earlierDays(activity: Dashboard["activity"], today: string) {
 export function relativeDay(date: string, today: string): string {
   if (date === today) return "Today";
   if (date === addDays(today, -1)) return "Yesterday";
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", ...(date.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
+  return shortDay(date, today);
 }
 
 export function changeNote(stats: DashboardStats): string {

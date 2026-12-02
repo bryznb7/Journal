@@ -39,7 +39,7 @@ export function SessionsCard() {
   const others = sessions?.filter((session) => !session.current).length ?? 0;
   const shown = error || sessionsError;
 
-  return <Pane id="account-devices-heading" group="Account" title="Signed-in devices" text="Where your account is signed in now. Sign out any device you don't recognise, then change your password.">
+  return <Pane id="account-devices-heading" title="Signed-in devices" text="Where your account is signed in now. Sign out any device you don't recognise, then change your password.">
     {sessions === null && !sessionsError && <p className={frameStyles.saveNote} role="status">Loading devices…</p>}
     {shown && <p className={frameStyles.error} role="alert">{shown}</p>}
     {message && <p className={frameStyles.message} role="status">{message}</p>}

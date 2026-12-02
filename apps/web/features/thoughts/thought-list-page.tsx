@@ -70,6 +70,7 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
   const [all, setAll] = useState<Thought[] | null>(null);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [refresh, setRefresh] = useState(0);
   const [typesVersion, setTypesVersion] = useState(0);
   const deletes = useSyncExternalStore(thoughtDeletes.subscribe, thoughtDeletes.snapshot, thoughtDeletes.snapshot);
@@ -82,8 +83,11 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
 
   useResetOn([query], () => setSearch(query));
   useEffect(() => () => navigation.cancel(), [navigation]);
-  useResetOn([api, query, typeId, revision], () => { setError(""); setThoughts(null); setAll(null); });
+  useResetOn([api], () => { setError(""); setThoughts(null); setAll(null); });
+  useResetOn([query, typeId, revision], () => setError(""));
+  const listKey = `${query}\n${typeId}\n${revision}`;
   useEffect(() => {
+    const key = `${query}\n${typeId}\n${revision}`;
     const controller = new AbortController();
     const params = new URLSearchParams();
     if (query) params.set("q", query);
@@ -99,6 +103,7 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
       setTypes(loadedTypes);
       setThoughts(loadedThoughts);
       setAll(loadedAll ?? loadedThoughts);
+      setLoadedKey(key);
     }).catch((cause: Error) => {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load thoughts.");
     });
@@ -107,7 +112,7 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
 
   useEffect(() => {
     const focusCapture = (event: globalThis.KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "n" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || isTyping(event.target)) return;
+      if (typeof event.key !== "string" || event.key.toLowerCase() !== "n" || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented || isTyping(event.target)) return;
       if (document.querySelector("dialog[open]")) return;
       const input = document.getElementById(captureInputId);
       if (!input || input.offsetParent === null) return;
@@ -183,7 +188,7 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
             <p className={styles.countLine}>{countLine(shown.length, filters, activeType)}</p>
           </div>
         </div>
-        <section className={styles.rowsScroll} aria-labelledby="thought-list-title" onKeyDown={moveFocus}>
+        <section className={styles.rowsScroll} aria-labelledby="thought-list-title" aria-busy={loadedKey !== listKey || undefined} onKeyDown={moveFocus}>
           <h2 id="thought-list-title" className="visually-hidden">All thoughts</h2>
           {groupByDay(shown, today).map((group) => <section key={group.date} className={styles.day} aria-labelledby={`thought-day-${group.date}`}>
             <h3 id={`thought-day-${group.date}`} className={styles.dayHeading}><time dateTime={group.date}>{group.heading}</time></h3>

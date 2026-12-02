@@ -46,7 +46,7 @@ function useSaveState() {
 
 function AppearancePane({ mode, disabled, change }: { mode: AppearanceMode | null; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
   const save = useSaveState();
-  return <Pane id="appearance-heading" group="Writing space" title="Appearance" text="Choose the look that feels easiest to write in. Your choice is saved as soon as you pick it.">
+  return <Pane id="appearance-heading" title="Appearance" text="Choose the look that feels easiest to write in. Your choice is saved as soon as you pick it.">
     <fieldset className={styles.themes} disabled={disabled} aria-describedby="appearance-saved">
       <legend className="visually-hidden">Appearance</legend>
       {modes.map(({ value, label, note }) => <label key={value} className={styles.theme}>
@@ -91,7 +91,7 @@ function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | 
   const enter = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); commit(parts, true); } };
   const help = birthDate && ready ? `Home counts your weeks from ${longDate(birthDate)}.` : "Not set yet. The grid appears on Home once you add it.";
 
-  return <Pane id="life-heading" group="Writing space" title="Life in weeks" text="Home can show your life as a grid, one dot for every seven days.">
+  return <Pane id="life-heading" title="Life in weeks" text="Home can show your life as a grid, one dot for every seven days.">
     <fieldset ref={fields} className={styles.dateFields} disabled={disabled} onBlur={leave} aria-describedby="birth-date-help birth-date-saved">
       <legend className={styles.dateLegend}>Birth date</legend>
       <p id="birth-date-help" className={frameStyles.settingHelp}>{help} Saved as soon as the date is complete.</p>
@@ -208,7 +208,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
     }
   };
 
-  return <Pane id="backup-heading" group="Writing space" title="Backup and restore" text="Keep a copy of everything you have written, and bring it back if you ever need to.">
+  return <Pane id="backup-heading" title="Backup and restore" text="Keep a copy of everything you have written, and bring it back if you ever need to.">
     <Row label="Download a backup" help="One file with every entry, thought, wish and setting. Version history is not included.">
       <a className="button-link primary" href="/api/backup">Download a backup</a>
     </Row>
@@ -273,7 +273,7 @@ function MarkdownPane() {
   };
   const years = markdownDoc ? entryYears(markdownDoc) : [];
 
-  return <Pane id="markdown-heading" group="Writing space" title="Export as Markdown" text="Plain text you can read anywhere. It cannot be restored, so keep a backup too.">
+  return <Pane id="markdown-heading" title="Export as Markdown" text="Plain text you can read anywhere. It cannot be restored, so keep a backup too.">
     {!markdownDoc && <Row label="Your entries" help="Dearo gathers your journal first, then you choose a year.">
       {markdownState === "idle" && <button className="secondary" type="button" onClick={() => { void loadMarkdown(); }}>Load entries</button>}
       {markdownState === "loading" && <p className={frameStyles.saveNote} role="status">Loading entries…</p>}

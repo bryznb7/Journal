@@ -5,10 +5,11 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { useClientValue } from "../../components/use-client-value";
 import { saveFailureMessage } from "../../lib/autosave";
+import { longDay } from "../../lib/dates";
 import { removeDraft } from "../../lib/drafts";
 import { createThoughtSave, parseThoughtDraft, type ThoughtDraft } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
-import { joinCapture, longDate, splitCapture, starters } from "./thought-view";
+import { joinCapture, splitCapture, starters } from "./thought-view";
 import { TypeDot } from "./type-dot";
 import styles from "./quick-capture.module.css";
 
@@ -106,7 +107,7 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
   return <form className={`${styles.capture} ${firstRun ? styles.firstRun : ""}`} aria-labelledby="thought-capture-title" onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(); }}>
     <h2 id="thought-capture-title" className={styles.label}>
       <span className={styles.mark} aria-hidden="true" />New thought
-      <time className={styles.date} dateTime={today}>{longDate(today, today)}</time>
+      <time className={styles.date} dateTime={today}>{longDay(today, today)}</time>
     </h2>
     {firstRun && <p className={styles.welcome}>Keep the small things here. One line is plenty.</p>}
     <label htmlFor={captureInputId} className="visually-hidden">Your thought</label>
@@ -135,10 +136,12 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
         : chosen && <p className={styles.chosen}><TypeDot types={types} typeId={chosen.id} /><span className="visually-hidden">Type: </span>{chosen.name}</p>}
       <button type="submit" className={hasText && !blocked ? `primary ${styles.save}` : `${styles.save} ${styles.saveMuted}`} aria-disabled={!hasText || blocked || saving}>{saving ? "Saving…" : "Save"}</button>
     </div>
-    <p id={hintId} className={styles.hint}>
-      The first line becomes the title, and a #word becomes a tag.
-      <span className={styles.keys}> <kbd>Enter</kbd> saves, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.</span>
-    </p>
+    <div className={styles.hintRow}>
+      <p id={hintId} className={styles.hint}>
+        The first line becomes the title, and a #word becomes a tag.
+        <span className={styles.keys}> <kbd>Enter</kbd> saves, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line.</span>
+      </p>
+    </div>
     {error && <p className={styles.error} role="alert">{error}</p>}
     {blocked && <p className={styles.error} role="alert">A new thought on this device may not have been saved. <Link href="/thoughts/new">Open it to check</Link> before you write another.</p>}
   </form>;

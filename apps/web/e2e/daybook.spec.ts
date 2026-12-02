@@ -86,7 +86,7 @@ test("journal draft recovery and thought create then update", async ({ context, 
   const phone = phoneWidth(page);
   if (phone) await page.locator("summary", { hasText: "Month" }).click();
   const calendar = page.getByRole("group", { name: "Journal dates for 2026-09" });
-  await expect(calendar.getByRole("link", { name: /^Wednesday,? (September 2|2 September), journal entry$/ })).toBeVisible();
+  await expect(calendar.getByRole("link", { name: /^Wednesday 2 September( 2026)?, journal entry$/ })).toBeVisible();
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.getByRole("group", { name: "Journal dates for 2026-08" })).toBeVisible();
   await page.getByRole("button", { name: "Next month" }).click();
@@ -630,7 +630,7 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   });
   await page.goto("/memories");
   await page.getByRole("button", { name: "Load older memories" }).click();
-  await expect(page.getByRole("heading", { name: /September 1, 2026/ })).toBeFocused();
+  await expect(page.getByRole("heading", { name: /^Tuesday 1 September( 2026)?/ })).toBeFocused();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
   expect(pages).toBe(2);
 });
@@ -678,6 +678,29 @@ test("a captured thought is deleted with Undo from its page", async ({ page }) =
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(page).toHaveURL(new RegExp(`/thoughts/${id}$`));
   await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveValue("Synthetic captured thought");
+});
+
+test("searching and choosing a type keep focus on the search box and the Filters button", async ({ page }) => {
+  await page.goto("/thoughts");
+  await page.getByRole("textbox", { name: "Your thought" }).fill("Synthetic focus thought");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Synthetic focus thought/ })).toBeVisible();
+
+  const search = page.getByRole("searchbox", { name: "Search titles, text and tags" });
+  await search.fill("Synthetic focus");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/thoughts\?q=Synthetic\+focus$/);
+  await expect(page.getByRole("link", { name: /Synthetic focus thought/ })).toBeVisible();
+  await expect(search).toBeFocused();
+
+  const filters = page.getByRole("button", { name: "Filters" });
+  await filters.click();
+  const options = page.locator("#thought-filters").getByRole("button", { pressed: false });
+  if (await options.count()) {
+    await options.first().click();
+    await expect(page).toHaveURL(/typeId=/);
+    await expect(filters).toBeFocused();
+  }
 });
 
 test("thought types are managed from the thoughts page", async ({ page }) => {
@@ -791,7 +814,7 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const pageHead = new Set(["thoughts", "thought-editor", "wishlist", "memories", "week", "year"]);
   const routes = [
     ["dashboard", "/dashboard", "Home"],
-    ["journal", "/journal/2026-09-02", "Wednesday, September 2, 2026"],
+    ["journal", "/journal/2026-09-02", year === 2026 ? "Wednesday 2 September" : "Wednesday 2 September 2026"],
     ["thoughts", "/thoughts", "Thoughts"],
     ["thought-editor", "/thoughts/new", "Thoughts"],
     ["wishlist", "/wishlist", "Wishlist"],

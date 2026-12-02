@@ -2,11 +2,10 @@
 
 import { useClientValue } from "../../components/use-client-value";
 import { addDays } from "../../lib/activity";
-import { localDateString } from "../../lib/dates";
+import { localDateString, MONTH_NAMES } from "../../lib/dates";
 import { weekdayName } from "../../lib/review";
 import styles from "./mockups.module.css";
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MS_DAY = 86_400_000;
 
 export function describeDay(iso: string) {
@@ -16,7 +15,7 @@ export function describeDay(iso: string) {
   const thursday = time + (4 - (weekday || 7)) * MS_DAY;
   const thursdayYear = new Date(thursday).getUTCFullYear();
   const week = Math.floor((thursday - Date.UTC(thursdayYear, 0, 1)) / MS_DAY / 7) + 1;
-  return { day, weekday: weekdayName(weekday), month: MONTHS[month - 1], year, week };
+  return { day, weekday: weekdayName(weekday), month: MONTH_NAMES[month - 1], year, week };
 }
 
 function useLocalDay(offset: number): string | null {

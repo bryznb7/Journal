@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoriesView, type MemoriesModel } from "../features/memories/memories-view";
-import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateParam, memoryDayLabel, memoryHref, memoryRequestPath, memoryYearParam, memoryYears, memoryYearSummary, onThisDayLabel, onThisDayPath, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel } from "../lib/memories";
+import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateParam, memoryHref, memoryRequestPath, memoryYearParam, memoryYears, memoryYearSummary, onThisDayLabel, onThisDayPath, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel } from "../lib/memories";
 import type { MemoryItem } from "../lib/types";
 
 const journal = (date: string): MemoryItem => ({ kind: "journal", date, occurredOn: date, excerpt: "A day", wordCount: 2 });
@@ -12,10 +12,6 @@ const thought = (id: number, day: string): MemoryItem => ({ kind: "thought", id,
 test("memory links use the journal date and thought ID", () => {
   assert.equal(memoryHref(journal("2026-09-07")), "/journal/2026-09-07");
   assert.equal(memoryHref(thought(5, "2026-09-07")), "/thoughts/5");
-});
-
-test("memory day labels use local noon for the calendar date", () => {
-  assert.equal(memoryDayLabel("2026-09-07", "en-US"), "Monday, September 7, 2026");
 });
 
 test("the opaque cursor is URL-encoded without decoding", () => {
@@ -145,15 +141,15 @@ test("the reading leaf names the year and weekday, keeps the date in the header 
 test("a past date links back to today and steps both ways", () => {
   const html = render({ date: "2026-11-30" });
   assert.match(html, /href="\/memories"[^>]*>Back to today/);
-  assert.match(html, /aria-label="Next date, December 1" href="\/memories\?date=2026-12-01"/);
-  assert.match(html, /aria-label="Previous date, November 29" href="\/memories\?date=2026-11-29"/);
+  assert.match(html, /aria-label="Next date, 1 December" href="\/memories\?date=2026-12-01"/);
+  assert.match(html, /aria-label="Previous date, 29 November" href="\/memories\?date=2026-11-29"/);
   assert.match(html, /href="\/memories\?date=2026-11-30&amp;year=2025"/);
 });
 
 test("other days keep the timeline with day headings, journal word counts and load older memories", () => {
   const html = render();
   assert.match(html, /<h2 id="memories-other-title"[^>]*>Other days<\/h2>/);
-  assert.match(html, /<h3 id="memory-day-0"[^>]*tabindex="-1"[^>]*>Tuesday, December 1, 2026<span[^>]*>Yesterday<\/span><\/h3>/);
+  assert.match(html, /<h3 id="memory-day-0"[^>]*tabindex="-1"[^>]*>Tuesday 1 December<span[^>]*>Yesterday<\/span><\/h3>/);
   assert.match(html, /id="memory-item-0"[^>]*href="\/journal\/2026-12-01"/);
   assert.match(html, /id="memory-item-1"[^>]*href="\/thoughts\/4"/);
   assert.ok(html.includes("<strong>2 words</strong>"));
@@ -167,7 +163,7 @@ test("a first-time writer sees one empty leaf with the date stepper and one ink 
   assert.ok(html.includes("Your first memory appears a year after your first page."));
   assert.match(html, /class="[^"]*\bprimary\b[^"]*"[^>]*>Write today&#x27;s page/);
   assert.equal(count(html, /class="[^"]*\bprimary\b/g), 1);
-  assert.match(html, /aria-label="Previous date, December 1"/);
+  assert.match(html, /aria-label="Previous date, 1 December"/);
   assert.ok(!html.includes("Earlier years"));
   assert.ok(!html.includes("Other days"));
 });
@@ -184,4 +180,22 @@ test("loading and failed days announce themselves", () => {
   const failed = render({ day: { status: "error", items: [], error: "Unable to load memories." } });
   assert.match(failed, /role="alert">Unable to load memories\./);
   assert.ok(failed.includes(">Retry</button>"));
+});
+
+test("Write about it today is a plain button link with a chevron, not an underlined text link", () => {
+  const html = render();
+  assert.match(html, /<a class="button-link plain" href="\/journal\/2026-12-02">Write about it today<svg/);
+});
+
+test("an other-days row keeps type, title and time on one meta line above the preview", () => {
+  const item = { ...thought(4, "2026-11-30"), title: "A titled idea", createdAt: new Date(2026, 10, 30, 7, 52).toISOString() };
+  const html = render({ timeline: { ...model().timeline, items: [item] } });
+  assert.match(html, /<span class="otherKind"><span>Uncategorized<\/span><span aria-hidden="true">·<\/span><strong>A titled idea<\/strong><span aria-hidden="true">·<\/span><time dateTime="[^"]*">07:52<\/time><\/span><span class="otherLine">/);
+  assert.ok(html.includes(">Monday 30 November<span"));
+});
+
+test("the date button shows the day and month, then the weekday, or the year for another year", () => {
+  assert.match(render({ date: "2026-11-30" }), /<span class="dateMain">30 November<\/span><span class="dateYear">Monday<\/span>/);
+  assert.match(render({ date: "2025-11-30" }), /<span class="dateMain">30 November<\/span><span class="dateYear">2025<\/span>/);
+  assert.match(render({ date: "2025-11-30" }), /aria-label="Choose a date, Sunday 30 November 2025"/);
 });

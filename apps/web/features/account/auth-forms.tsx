@@ -7,6 +7,7 @@ import { useBotCheck } from "./bot-check";
 import { icons } from "../../components/icons";
 import { useClientValue } from "../../components/use-client-value";
 import { AGE_RULE } from "../../lib/brand";
+import { localDateString, longDay } from "../../lib/dates";
 import { cleanCode } from "../../lib/two-factor";
 import styles from "./auth-forms.module.css";
 
@@ -61,7 +62,7 @@ function weakPassword(onWeak: () => void): FormEventHandler<HTMLInputElement> {
 }
 
 function AuthDate() {
-  const label = useClientValue(() => new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }), "");
+  const label = useClientValue(() => longDay(localDateString(), localDateString()), "");
   return <p className={styles.date} aria-hidden="true">{label && <><span className={styles.dot} />{label}</>}</p>;
 }
 

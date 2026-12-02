@@ -13,7 +13,7 @@ import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
-import { dailyPrompt, localDateString } from "../../lib/dates";
+import { dailyPrompt, localDateString, longDay, monthYear, weekdayOf } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
 import type { JournalEntry, JournalVersion } from "../../lib/types";
@@ -250,18 +250,17 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
     else editor.current?.focus();
   };
 
-  const day = new Date(`${date}T12:00:00`);
-  const fullDate = day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const fullDate = longDay(date, today ?? date);
   const when = !today ? "" : isToday ? "Today" : date === shiftDate(today, -1) ? "Yesterday" : "";
   const dateBody = <>
     <span className={styles.numeral} aria-hidden="true">{Number(date.slice(8))}</span>
     <span className="visually-hidden">{when ? `${when}, ${fullDate}` : fullDate}</span>
     <span className={styles.dateMeta} aria-hidden="true">
       <span className={styles.weekdayRow}>
-        <span className={styles.weekday}>{day.toLocaleDateString(undefined, { weekday: "long" })}</span>
+        <span className={styles.weekday}>{weekdayOf(date)}</span>
         {when && <span className={isToday ? styles.todayMark : styles.whenMark}>{when}</span>}
       </span>
-      <span className={styles.monthYear}>{day.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
+      <span className={styles.monthYear}>{monthYear(date)}</span>
     </span>
   </>;
   const saveText = saveStatus === "Saving" ? "Saving…"

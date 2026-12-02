@@ -76,6 +76,24 @@ test("same-item terminal writes follow click order and use the latest response",
   assert.equal(final.state, "dropped");
 });
 
+test("a write after an earlier one has landed starts from the saved item, not a stale copy", async () => {
+  const calls: { id: number; payload: ReturnType<typeof wishlistUpdatePayload> }[] = [];
+  let clock = 0;
+  const writer = createWishlistItemWriter(async (id, payload) => {
+    calls.push({ id, payload });
+    clock += 1;
+    return { ...item, ...payload, updatedAt: `2026-09-09T00:00:0${clock}.000Z` };
+  });
+  const stale = { ...item, progress: 75, updatedAt: "2026-09-09T00:00:00.000Z" };
+  await writer(stale, { progress: 100, completedAt: "2026-09-09T00:00:00.000Z", droppedAt: null });
+  await writer(stale, { completedAt: null, droppedAt: null });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].payload.progress, 100);
+  const fresher = { ...item, progress: 40, updatedAt: "2026-09-10T00:00:00.000Z" };
+  await writer(fresher, { title: "Renamed" });
+  assert.equal(calls[2].payload.progress, 40);
+});
+
 test("goalsInProgress orders overdue, active by endsOn, upcoming by startsOn, and drops complete and dropped", () => {
   const g = (id: number, state: string, startsOn: string, endsOn: string) => ({ ...item, id, state, startsOn, endsOn });
   const items = [

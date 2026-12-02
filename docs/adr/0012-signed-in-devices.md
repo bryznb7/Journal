@@ -21,7 +21,7 @@ An iPhone or iPad `User-Agent` with `AppleWebKit` but no `Safari` token is label
 ## Consequences
 
 `lastSeenAt` is accurate to about an hour, and `lastActiveText` in `apps/web/lib/sessions.ts` relies on that: anything under an hour reads as "Active in the last hour".
-A device last active a week or more ago, and every sign-in time, is shown as a day and month in the `en-GB` form ("Active 2 November", "Signed in 2 November"), with the year added only when it is not the current year.
+A device last active a week or more ago, and every sign-in time, is shown as a day and month through `dayMonth` in `apps/web/lib/dates.ts` ("Active 2 November", "Signed in 2 November"), with the year added only when it is not the current year.
 A shorter `sessionTouchInterval` means more session writes, and a longer one makes that web text wrong.
 A new browser or system family shows as "Browser" or without a system until `deviceLabel` names it, and labels must stay within the 64-character column.
 Sessions from before migration `000012` have an empty label, shown as "Unknown device".

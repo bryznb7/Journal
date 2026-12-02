@@ -154,7 +154,6 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
 
   return <section className={`leaf ${frameStyles.pane}`} aria-labelledby="reminder-heading">
     <div className={frameStyles.paneHead}>
-      <p className={frameStyles.eyebrow}>Writing space</p>
       <h2 id="reminder-heading" ref={heading} tabIndex={-1} className={frameStyles.paneTitle}>Daily reminder</h2>
       <p className={frameStyles.paneText}>One nudge a day, sent only when today&apos;s page is still empty.</p>
     </div>

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { DaybookContext } from "../../components/app-shell";
+import { useDaybook, type DaybookContext } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
+import { dayTime } from "../../lib/dates";
 import type { JournalVersion } from "../../lib/types";
 import { countWords } from "./day-editor";
 import styles from "./version-history-dialog.module.css";
@@ -17,6 +18,7 @@ export function VersionHistoryDialog({ api, date, initial = null, canRestore, on
   onRestore(content: string): Promise<void>;
   onClose(): void;
 }) {
+  const { today } = useDaybook();
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const [versions, setVersions] = useState<JournalVersion[] | null>(null);
@@ -64,7 +66,7 @@ export function VersionHistoryDialog({ api, date, initial = null, canRestore, on
         : <>
           {!canRestore && <p className={styles.note}>{"Restore is available once this day's text is saved."}</p>}
           <ul ref={list} className={styles.list}>{versions.map((version, index) => {
-            const label = new Date(version.savedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+            const label = dayTime(new Date(version.savedAt), today);
             const position = `version ${index + 1} of ${versions.length}, saved ${label}`;
             return <li key={`${version.savedAt}-${index}`} data-saved-at={version.savedAt} className={version.savedAt === initial ? styles.chosen : undefined}>
               <p className={styles.meta}><time dateTime={version.savedAt}>{label}</time> · {countWords(version.content)} words</p>

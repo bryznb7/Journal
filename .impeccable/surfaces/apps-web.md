@@ -29,7 +29,7 @@ STORY: The visitor sees today's numeral, today's question and a ruled leaf with 
 
 FIRST VIEWPORT: Laptop: a 248px labelled sidebar on the panel grey (leaf mark and wordmark, search with Ctrl K, Home, Journal, Thoughts, Memories, Wishlist, a Reviews group, Settings and the account at the foot), then today's perforated leaf: "Week 49 · Day 336 of 365", the 128px numeral with weekday, month and a red Today mark, today's question with "Another question", the ruled Literata writing area, the save state and an outlined "Open full page". Beside it a leaf rail: "Last 7 days" (day strip with Saturday blue, Sunday red, today topped in red, word totals, one sentence), "A year ago today", "Earlier days". Goals and Latest thoughts sit below. 768 to 1023px: an 88px labelled icon rail. Phone: a 56px top bar (wordmark, search, account), today's leaf full width with an 88px numeral, the rail stacked below, and a fixed five-tab bottom bar.
 
-FORM: Day Leaf, a tear-off desk day calendar (himekuri) with one leaf per day; chosen by the owner from Impeccable's decision round, per-screen variants picked by reviewer and picker agents (docs/superpowers/specs/2026-12-02-day-leaf-redesign-design.md).
+FORM: Day Leaf, a tear-off desk day calendar (himekuri) with one leaf per day; chosen by the owner from Impeccable's decision round, per-screen variants picked by reviewer and picker agents (docs/superpowers/specs/2026-12-02-day-leaf-redesign-design.md); seed:8b1dbc999ce5e66a.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 

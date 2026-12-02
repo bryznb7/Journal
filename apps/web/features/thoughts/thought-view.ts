@@ -1,4 +1,4 @@
-import { localDateString } from "../../lib/dates";
+import { clockTime, localDateString, longDay } from "../../lib/dates";
 import { isTagWord, parseTags, removeTag } from "../../lib/tags";
 import type { Thought, ThoughtType } from "../../lib/types";
 
@@ -65,33 +65,25 @@ export function dropTag(parts: { title: string; body: string; tagLine: string },
   };
 }
 
-const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const timeFormat = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-
 const shiftDay = (date: string, days: number) => {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
 
-export function longDate(date: string, today: string): string {
-  const day = dayFormat.format(new Date(`${date}T00:00:00Z`));
-  return date.slice(0, 4) === today.slice(0, 4) ? day : `${day} ${date.slice(0, 4)}`;
-}
-
 export function dayHeading(date: string, today: string): string {
   if (date === today) return "Today";
   if (date === shiftDay(today, -1)) return "Yesterday";
-  return longDate(date, today);
+  return longDay(date, today);
 }
 
 export function createdLabel(createdAt: string, today: string): string {
   const created = new Date(createdAt);
-  return `Created ${longDate(localDateString(created), today)}, ${timeFormat.format(created)}`;
+  return `Created ${longDay(localDateString(created), today)}, ${clockTime(created)}`;
 }
 
 export function savedAtLabel(at: Date): string {
-  return `Saved at ${timeFormat.format(at)}`;
+  return `Saved at ${clockTime(at)}`;
 }
 
 export function groupByDay(thoughts: Thought[], today: string): { date: string; heading: string; thoughts: Thought[] }[] {

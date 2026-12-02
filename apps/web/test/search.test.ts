@@ -19,6 +19,12 @@ const ctx = { todayWritten: false, dark: false, today: "2026-10-23" };
 const thought = { id: 7, typeId: null, typeName: "Note", title: "Park plan", content: "Go to the park", createdAt: "", updatedAt: "" } as Thought;
 const hits: SearchResult = { journal: [{ date: "2026-09-02", content: "Walked to the Park today", createdAt: null, updatedAt: null }], thoughts: [thought], wishlist: [], more: { journal: false, thoughts: false, wishlist: false } };
 
+test("entry dates read as long days, with the year only when it is not this year", () => {
+  const recent = searchPaletteGroups("", null, ["2026-10-22", "2025-10-21"], ctx).filter((item) => item.group === "Recent entries");
+  assert.deepEqual(recent.map((item) => item.title), ["Thursday 22 October", "Tuesday 21 October 2025"]);
+  assert.equal(searchPaletteGroups("park", hits, [], ctx).find((item) => item.group === "Journal entries")?.title, "Wednesday 2 September");
+});
+
 test("empty query lists actions, at most three recent entries, then sections", () => {
   const items = searchPaletteGroups("", null, ["2026-10-22", "2026-10-21", "2026-10-20", "2026-10-19"], ctx);
   const order = items.map((item) => item.group).filter((group, index, all) => group !== all[index - 1]);
