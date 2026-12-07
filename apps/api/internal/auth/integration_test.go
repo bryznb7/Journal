@@ -623,23 +623,19 @@ func purgeFixture(t *testing.T) (ctx context.Context, pool *pgxpool.Pool, servic
 	stamp = time.Now().UnixNano()
 	insert = func(age time.Duration, email string, verified bool) int64 {
 		t.Helper()
-		var id int64
-		var err error
+		user, args := `INSERT INTO users (created_at) VALUES ($1) RETURNING id`, []any{now.Add(-age)}
 		switch {
 		case email == "":
-			err = pool.QueryRow(ctx, `INSERT INTO users (created_at) VALUES ($1) RETURNING id`, now.Add(-age)).Scan(&id)
 		case verified:
-			err = pool.QueryRow(ctx, `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES ($1,$2,'T','hash',$1) RETURNING id`, now.Add(-age), email).Scan(&id)
+			user, args = `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES ($1,$2,'T','hash',$1) RETURNING id`, append(args, email)
 		default:
-			err = pool.QueryRow(ctx, `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,'T','hash') RETURNING id`, now.Add(-age), email).Scan(&id)
+			user, args = `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,'T','hash') RETURNING id`, append(args, email)
 		}
-		if err != nil {
+		var id int64
+		if err := pool.QueryRow(ctx, `WITH u AS (`+user+`) INSERT INTO app_settings (user_id) SELECT id FROM u RETURNING user_id`, args...).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id) })
-		if _, err := pool.Exec(ctx, `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
-			t.Fatal(err)
-		}
 		return id
 	}
 	exists = func(table, column string, id int64) bool {
@@ -982,6 +978,36 @@ func TestPurgeExpiredSessionsAndTokens(t *testing.T) {
 	}
 }
 
+func TestPurgeExpiredDropsOldMailCounts(t *testing.T) {
+	ctx, pool, service, now, _, _, _ := purgeFixture(t)
+	days := map[string]bool{}
+	for back, kept := range []bool{true, true, false, false} {
+		days[now.AddDate(0, 0, -back).Format(time.DateOnly)] = kept
+	}
+	for day := range days {
+		if _, err := pool.Exec(ctx, `INSERT INTO mail_daily_counts (day, sent) VALUES ($1, 3) ON CONFLICT (day) DO NOTHING`, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for day := range days {
+			_, _ = pool.Exec(context.Background(), `DELETE FROM mail_daily_counts WHERE day = $1`, day)
+		}
+	})
+	if _, err := service.PurgeExpired(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for day, kept := range days {
+		var found bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mail_daily_counts WHERE day = $1)`, day).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		if found != kept {
+			t.Errorf("mail count for %s kept = %v, want %v", day, found, kept)
+		}
+	}
+}
+
 func TestRunPurgeOnePurgePerTick(t *testing.T) {
 	_, _, service, now, stamp, insert, exists := purgeFixture(t)
 	day := 24 * time.Hour
@@ -1090,7 +1116,7 @@ func TestSignInPastEmailCapWithBotCheck(t *testing.T) {
 }
 
 func TestEmailChangeMailBudget(t *testing.T) {
-	pool, _, mail, request := accountMux(t)
+	pool, service, mail, request := accountMux(t)
 	stamp := time.Now().UnixNano()
 	password := "owner password 123"
 	signIn := func(email string) *http.Cookie {
@@ -1137,6 +1163,13 @@ func TestEmailChangeMailBudget(t *testing.T) {
 	}
 	if code := change(accounts[2], fmt.Sprintf("auth-other-target-%d@example.test", stamp)); code != 202 {
 		t.Fatalf("address cap spent the account budget: %d", code)
+	}
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	for key := range service.attempts {
+		if strings.HasPrefix(key, "email-change") && strings.Contains(key, "@") {
+			t.Errorf("the 24-hour email-change budget keeps an address in memory: %q", key)
+		}
 	}
 }
 

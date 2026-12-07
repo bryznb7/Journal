@@ -9,7 +9,8 @@ The old Node server and vanilla browser have been removed.
 SQLite is not part of the running app.
 `main.go` also handles the `vapid-keys` argument (prints the keys and exits) and, when the `VAPID_*` values are set, starts the `internal/push` scheduler, which ticks every minute (`push.TickInterval`) and sends through a pool of eight workers; on shutdown `main` waits for it, within the shutdown timeout, so it can release the claims it did not finish.
 It always starts `auth.Service.RunPurge` on an hourly tick: `PurgeUnverified` deletes never-verified local accounts (no `email_verified_at`, a password hash, `created_at` older than `unverifiedLifetime`, 7 days) with `app_settings` and the rest going by cascade; signing up again resets `created_at`, so the 7 days restart, an account with an unexpired `verify` token is skipped (a resent link keeps it for that link's 24 hours), and verified accounts and legacy rows without a password hash are never touched.
-Each tick then runs `PurgeExpired`, which deletes expired sessions and account tokens; each purge logs its own error and the tick carries on.
+Each tick then runs `PurgeExpired`, which deletes expired sessions and account tokens and the daily mail counts (`mail_daily_counts`, no user data) of days before yesterday in UTC; each purge logs its own error and the tick carries on.
+It also starts `auth.Service.RunPrune`, which deletes expired rate-limit entries from memory every 30 seconds until the server context ends (see Accounts and security).
 `apps/api/internal/reminder/` parses and validates the `PUT /api/reminder` body, and the reminder and push-subscription queries are in `apps/api/db/queries/reminders.sql`.
 The cross-tenant statements are `ClaimDueReminders` and `UpsertPushSubscription` (in `reminders.sql`; the upsert moves an existing endpoint to the signed-in account, since an endpoint belongs to one browser), `PurgeUnverified` and the two expired-row deletes in `PurgeExpired` (ADR 0015).
 After bumping the postgres image, run the stored-zone check: `UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)`.
@@ -80,6 +81,7 @@ Migration `000014` creates the `pg_trgm` extension, which the database image mus
 Migration `000015` creates `reminder_claims` (cascading from `users`) and backfills a done claim from each `reminder_sent_on` and `reminder_sent_time` pair; the API no longer reads or writes those two columns, which a later contract release drops.
 Its down copies each user's latest claim back into the two columns before dropping the table, so a rollback by `down` keeps today's reminders sent and forgets only the earlier times of a day.
 An API from before `000015` running against the new schema (the seconds of an additive deploy, or an additive rollback) does not see `reminder_claims`, so a user inside their window then can get a second reminder.
+Migration `000016` adds `mail_daily_counts` (`day` date primary key, `sent` above 0), the daily mail count (see Operations); its down drops it, losing only the current day's count.
 Old data is kept as read-only archives under ignored `data/` (and in the separate `daybook-local` volume where one still exists); the app does not use them.
 
 ## Releases and the version handshake

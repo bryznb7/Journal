@@ -10,6 +10,8 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const render = (email: string | null) => renderToStaticMarkup(createElement(HelpText, { email })).replaceAll("<!-- -->", "");
 const IDS = ["invitation", "email", "password", "two-factor", "export", "delete", "feedback"];
+const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
+const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 
 test("AC-25 help page is a server page", () => {
   const page = read("app/help/page.tsx");
@@ -37,15 +39,10 @@ test("AC-26 help answers", () => {
 });
 
 test("AC-23 help numbers come from the code", () => {
-  const routes = root("apps/api/internal/auth/routes.go");
-  const life = routes.match(/func tokenLifetime[\s\S]*?\n}/)?.[0] ?? "";
-  assert.ok(life.includes("return time.Hour") && life.includes("return 24 * time.Hour"));
-  const auth = root("apps/api/internal/auth/auth.go");
-  assert.ok(auth.includes("15 * time.Minute"));
-  const days = auth.match(/unverifiedLifetime = (\d+) \* 24 \* time\.Hour/)?.[1];
-  assert.equal(days, "7");
   const html = render(null);
-  for (const s of ["24 hours", "1 hour", "15 minutes", `${days} days`]) assert.ok(html.includes(s), s);
+  for (const s of [`Verification and email-change links last ${count(stated.emailLinkHours, "hour")}`, `reset links last ${count(stated.resetLinkHours, "hour")}`,
+    `Only verified accounts get a link, and it lasts ${count(stated.resetLinkHours, "hour")}.`, `wait ${count(stated.limitMinutes, "minute")} and try again`,
+    `once they are ${count(stated.unverifiedDays, "day")} old`]) assert.ok(html.includes(s), s);
 });
 
 test("AC-27 export list matches backup.Parse", () => {
@@ -114,13 +111,8 @@ test("AC-35 help states when unverified accounts go", () => {
 });
 
 test("help on a lost authenticator matches the two-factor constants", () => {
-  const totp = root("apps/api/internal/auth/totp.go");
-  const count = totp.match(/recoveryCodeCount\s*=\s*(\d+)/)?.[1];
-  const attempts = totp.match(/totpAttemptsMax\s*=\s*(\d+)/)?.[1];
-  assert.equal(count, "10");
-  assert.equal(attempts, "10");
   const html = render(null);
   const section = html.slice(html.indexOf('<section aria-labelledby="two-factor"'), html.indexOf("</section>", html.indexOf('<section aria-labelledby="two-factor"')));
-  for (const s of [`${count} recovery codes`, "each code works once", `${attempts} times in 15 minutes`, "Turn off"]) assert.ok(section.includes(s), s);
+  for (const s of [`${stated.recoveryCodes} recovery codes`, "each code works once", `${stated.codeAttempts} times in ${count(stated.limitMinutes, "minute")}`, "Turn off"]) assert.ok(section.includes(s), s);
   assert.ok(html.includes("does not turn off two-factor sign-in"));
 });

@@ -59,6 +59,25 @@ test("AC-17 effective date is a real calendar date", () => {
   for (const file of files) assert.ok(!read(file).includes("toLocaleDateString"), file);
 });
 
+test("legal values follow the same rule as the API's open sign-up check", () => {
+  const fixture: Record<"values" | "dates" | "statuses", { value: string; valid?: boolean; final?: boolean }[]> =
+    JSON.parse(readFileSync(new URL("../../api/internal/config/testdata/legal-values.json", import.meta.url), "utf8"));
+  for (const { value, valid } of fixture.values) {
+    assert.equal(legalValues({ DAYBOOK_LEGAL_OPERATOR: value }).operator !== null, valid, JSON.stringify(value));
+  }
+  for (const { value, valid } of fixture.dates) {
+    assert.equal(legalValues({ DAYBOOK_LEGAL_EFFECTIVE_DATE: value }).effectiveDate !== null, valid, JSON.stringify(value));
+  }
+  const final = (status: string) => {
+    try {
+      return legalValues({ ...FULL, DAYBOOK_LEGAL_STATUS: status }).status === "final";
+    } catch {
+      return false;
+    }
+  };
+  for (const { value, final: expected } of fixture.statuses) assert.equal(final(value), expected, JSON.stringify(value));
+});
+
 test("legalShown marks missing values and passes the rest through", () => {
   assert.deepEqual(legalShown(legalValues({})), {
     operator: "[owner to set: DAYBOOK_LEGAL_OPERATOR]", region: "[owner to set: DAYBOOK_LEGAL_REGION]",
@@ -164,7 +183,7 @@ test("AC-20 privacy says what it must", () => {
   for (const s of ["challenges.cloudflare.com", "Cloudflare Turnstile", "No analytics, ads or tracking", "always served over HTTPS",
     "not end-to-end encrypted", "the operator can technically read", "but does not", "run by an individual", "legitimate interest",
     "consent", "international", "right to object", "portability", "data protection authority", "restic", "push service", "time zone",
-    "15 minutes", "session cookie", "version history", "until you delete"]) assert.ok(html.includes(s), s);
+    "session cookie", "version history", "until you delete"]) assert.ok(html.includes(s), s);
   for (const s of ["no third-party fonts or embeds", "when the operator sets it up"]) assert.ok(!html.includes(s), s);
 });
 
@@ -173,13 +192,22 @@ test("AC-21 no age in years", () => {
 });
 
 test("AC-22 privacy numbers come from the code", () => {
-  const days = root("apps/api/internal/auth/auth.go").match(/unverifiedLifetime = (\d+) \* 24 \* time\.Hour/)?.[1];
+  const days = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json")).unverifiedDays;
   const backup = root("scripts/backup-postgres.sh");
   const [, daily, weekly] = backup.match(/--keep-daily (\d+) --keep-weekly (\d+)/) ?? [];
   const keep = backup.match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
   assert.ok(days && daily && weekly && keep);
   const html = render(PrivacyText, {});
   for (const s of [`${days} days`, `${daily} daily`, `${weekly} weekly`, `about ${weekly} weeks`, `up to ${keep} days`]) assert.ok(html.includes(s), s);
+});
+
+test("privacy states how long the server keeps typed addresses and email-change counts, from the code", () => {
+  const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
+  const html = render(PrivacyText, {});
+  const memory = [...html.matchAll(/in memory for (?:up to )?(\d+) (minutes?|hours?)/g)].map((m) => `${m[1]} ${m[2]}`);
+  assert.deepEqual(memory, [`${stated.addressMemoryMinutes} minutes`, `${stated.emailChangeHours} hours`]);
+  assert.ok(html.includes("the email you type in memory for up to"));
+  assert.ok(html.includes("per account and per new address. For the new address it keeps only a one-way code made from it, never the address itself"));
 });
 
 test("AC-24 terms", () => {

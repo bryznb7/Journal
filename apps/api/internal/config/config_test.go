@@ -2,6 +2,9 @@ package config
 
 import (
 	"crypto/rand"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -219,6 +222,52 @@ func TestOpenSignupNeedsLegalValues(t *testing.T) {
 	values["DAYBOOK_SIGNUP_ALLOWLIST"] = "a@example.com"
 	if _, err := Load(get); err != nil {
 		t.Fatalf("allowlist does not need legal values: %v", err)
+	}
+}
+
+func TestLegalValuesMatchTheWebFixture(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "legal-values.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type legalCase struct {
+		Value        string
+		Valid, Final bool
+	}
+	var fixture struct{ Values, Dates, Statuses []legalCase }
+	if err := json.Unmarshal(raw, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.Values) == 0 || len(fixture.Dates) == 0 || len(fixture.Statuses) == 0 {
+		t.Fatal("legal-values.json has an empty list")
+	}
+	opens := func(name, value string) bool {
+		values := map[string]string{
+			"DATABASE_URL": "postgres://daybook:secret@db/daybook", "DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+			"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "daybook@localhost",
+			"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "DAYBOOK_SIGNUP_ALLOWLIST": "open", "DAYBOOK_LEGAL_STATUS": "final",
+		}
+		setLegal(values)
+		values[name] = value
+		_, err := Load(func(key string) string { return values[key] })
+		return err == nil
+	}
+	for _, c := range fixture.Values {
+		for _, name := range legalValueNames {
+			if name != "DAYBOOK_LEGAL_EFFECTIVE_DATE" && opens(name, c.Value) != c.Valid {
+				t.Errorf("%s %q: open sign-up allowed = %v, want %v", name, c.Value, !c.Valid, c.Valid)
+			}
+		}
+	}
+	for _, c := range fixture.Dates {
+		if opens("DAYBOOK_LEGAL_EFFECTIVE_DATE", c.Value) != c.Valid {
+			t.Errorf("date %q: open sign-up allowed = %v, want %v", c.Value, !c.Valid, c.Valid)
+		}
+	}
+	for _, c := range fixture.Statuses {
+		if opens("DAYBOOK_LEGAL_STATUS", c.Value) != c.Final {
+			t.Errorf("status %q: open sign-up allowed = %v, want %v", c.Value, !c.Final, c.Final)
+		}
 	}
 }
 

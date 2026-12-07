@@ -1,9 +1,11 @@
 package auth
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -13,6 +15,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type SMTP struct {
@@ -83,6 +88,7 @@ func message(from mail.Address, to, subject, body string, date time.Time, id str
 
 type DailyCount struct {
 	Sender Sender
+	DB     *pgxpool.Pool
 	Limit  int
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -91,35 +97,57 @@ type DailyCount struct {
 	sent   int
 }
 
+const mailCountTimeout = 5 * time.Second
+
 func (c *DailyCount) Send(to, subject, body string) error {
 	if err := c.Sender.Send(to, subject, body); err != nil {
 		return err
 	}
+	day := c.Now().UTC().Format(time.DateOnly)
+	ctx, cancel := context.WithTimeout(context.Background(), mailCountTimeout)
+	defer cancel()
+	var sent int
+	err := c.DB.QueryRow(ctx, `INSERT INTO mail_daily_counts (day, sent) VALUES ($1, 1) ON CONFLICT (day) DO UPDATE SET sent = mail_daily_counts.sent + 1 RETURNING sent`, day).Scan(&sent)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	prev := c.today()
-	c.sent++
+	if err != nil {
+		c.Logger.Error("count sent mail", "error", err)
+		sent = 1
+		if day == c.day {
+			sent = c.sent + 1
+		}
+	}
+	if day > c.day || (day == c.day && sent > c.sent) {
+		c.day, c.sent = day, sent
+	}
 	if c.Limit == 0 {
 		return nil
 	}
-	if prev*5 < c.Limit*4 && c.sent*5 >= c.Limit*4 {
-		c.Logger.Warn("email sending near daily limit", "sent", c.sent, "limit", c.Limit)
+	if (sent-1)*5 < c.Limit*4 && sent*5 >= c.Limit*4 {
+		c.Logger.Warn("email sending near daily limit", "sent", sent, "limit", c.Limit)
 	}
-	if prev < c.Limit && c.sent >= c.Limit {
-		c.Logger.Error("email daily limit reached", "sent", c.sent, "limit", c.Limit)
+	if sent-1 < c.Limit && sent >= c.Limit {
+		c.Logger.Error("email daily limit reached", "sent", sent, "limit", c.Limit)
 	}
 	return nil
 }
 
 func (c *DailyCount) NearLimit() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	return c.Limit > 0 && c.today()*5 >= c.Limit*4
 }
 
 func (c *DailyCount) today() int {
-	if day := c.Now().UTC().Format(time.DateOnly); day != c.day {
-		c.day, c.sent = day, 0
+	day := c.Now().UTC().Format(time.DateOnly)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if day != c.day {
+		ctx, cancel := context.WithTimeout(context.Background(), mailCountTimeout)
+		defer cancel()
+		var sent int
+		if err := c.DB.QueryRow(ctx, `SELECT sent FROM mail_daily_counts WHERE day = $1`, day).Scan(&sent); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			c.Logger.Error("read mail count", "error", err)
+		}
+		c.day, c.sent = day, sent
 	}
 	return c.sent
 }

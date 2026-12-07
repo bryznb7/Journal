@@ -3,13 +3,20 @@ package auth
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/mail"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestMessageHeaders(t *testing.T) {
@@ -34,21 +41,86 @@ func TestMessageHeaders(t *testing.T) {
 	}
 }
 
-type countedMail struct{ fail bool }
+type countedMail struct {
+	mu   sync.Mutex
+	fail bool
+	sent int
+}
 
 func (m *countedMail) Send(to, subject, body string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.fail {
 		return errors.New("smtp down")
 	}
+	m.sent++
 	return nil
 }
 
+func mailCountDB(t *testing.T, days ...time.Time) *pgxpool.Pool {
+	t.Helper()
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	pool, err := pgxpool.New(context.Background(), databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear := func() {
+		for _, day := range days {
+			if _, err := pool.Exec(context.Background(), `DELETE FROM mail_daily_counts WHERE day = $1`, day.UTC().Format(time.DateOnly)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	clear()
+	t.Cleanup(func() { clear(); pool.Close() })
+	return pool
+}
+
+func storedMailCount(t *testing.T, pool *pgxpool.Pool, day time.Time) int {
+	t.Helper()
+	var sent int
+	err := pool.QueryRow(context.Background(), `SELECT sent FROM mail_daily_counts WHERE day = $1`, day.UTC().Format(time.DateOnly)).Scan(&sent)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sent
+}
+
+type mailLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *mailLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *mailLog) lines(level string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return strings.Count(l.buf.String(), `"level":"`+level+`"`)
+}
+
+func (l *mailLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
 func TestDailyCount(t *testing.T) {
-	var logs bytes.Buffer
-	now := time.Date(2026, 11, 17, 23, 0, 0, 0, time.UTC)
+	now := time.Date(2031, 11, 17, 23, 0, 0, 0, time.UTC)
+	pool := mailCountDB(t, now, now.Add(2*time.Hour))
+	logs := &mailLog{}
 	inner := &countedMail{}
-	count := &DailyCount{Sender: inner, Limit: 10, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
-	lines := func(level string) int { return strings.Count(logs.String(), `"level":"`+level+`"`) }
+	count := &DailyCount{Sender: inner, DB: pool, Limit: 10, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(logs, nil))}
 	send := func(n int) {
 		t.Helper()
 		for i := 0; i < n; i++ {
@@ -58,12 +130,12 @@ func TestDailyCount(t *testing.T) {
 		}
 	}
 	send(7)
-	if count.NearLimit() || lines("WARN") != 0 {
-		t.Fatalf("after 7: near = %v, logs %s", count.NearLimit(), logs.String())
+	if count.NearLimit() || logs.lines("WARN") != 0 {
+		t.Fatalf("after 7: near = %v, logs %s", count.NearLimit(), logs)
 	}
 	send(1)
-	if !count.NearLimit() || lines("WARN") != 1 || !strings.Contains(logs.String(), "email sending near daily limit") {
-		t.Fatalf("after 8: near = %v, logs %s", count.NearLimit(), logs.String())
+	if !count.NearLimit() || logs.lines("WARN") != 1 || !strings.Contains(logs.String(), "email sending near daily limit") {
+		t.Fatalf("after 8: near = %v, logs %s", count.NearLimit(), logs)
 	}
 	inner.fail = true
 	if err := count.Send("a@example.test", "s", "b"); err == nil {
@@ -71,31 +143,135 @@ func TestDailyCount(t *testing.T) {
 	}
 	inner.fail = false
 	send(1)
-	if lines("ERROR") != 0 {
-		t.Fatalf("a failed send was counted: %s", logs.String())
+	if logs.lines("ERROR") != 0 || storedMailCount(t, pool, now) != 9 {
+		t.Fatalf("a failed send was counted: stored %d, logs %s", storedMailCount(t, pool, now), logs)
 	}
 	send(2)
-	if lines("ERROR") != 1 || lines("WARN") != 1 || !strings.Contains(logs.String(), "email daily limit reached") {
-		t.Fatalf("after 11: logs %s", logs.String())
+	if logs.lines("ERROR") != 1 || logs.lines("WARN") != 1 || !strings.Contains(logs.String(), "email daily limit reached") {
+		t.Fatalf("after 11: logs %s", logs)
 	}
 	now = now.Add(2 * time.Hour)
 	if count.NearLimit() {
 		t.Fatal("near limit on the next UTC day")
 	}
 	send(1)
-	if count.sent != 1 {
-		t.Fatalf("next day count = %d", count.sent)
+	if storedMailCount(t, pool, now) != 1 || storedMailCount(t, pool, now.Add(-2*time.Hour)) != 11 {
+		t.Fatalf("stored counts %d and %d", storedMailCount(t, pool, now.Add(-2*time.Hour)), storedMailCount(t, pool, now))
 	}
 
-	logs.Reset()
-	off := &DailyCount{Sender: &countedMail{}, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(&logs, nil))}
+	quiet := &mailLog{}
+	off := &DailyCount{Sender: &countedMail{}, DB: pool, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(quiet, nil))}
 	for i := 0; i < 20; i++ {
 		if err := off.Send("a@example.test", "s", "b"); err != nil || off.NearLimit() {
 			t.Fatalf("limit 0, send %d: near = %v, err = %v", i, off.NearLimit(), err)
 		}
 	}
-	if logs.Len() != 0 {
-		t.Fatalf("limit 0 logged: %s", logs.String())
+	if quiet.String() != "" {
+		t.Fatalf("limit 0 logged: %s", quiet)
+	}
+}
+
+func TestDailyCountSurvivesRestart(t *testing.T) {
+	now := time.Date(2031, 11, 18, 12, 0, 0, 0, time.UTC)
+	pool := mailCountDB(t, now)
+	before := &mailLog{}
+	first := &DailyCount{Sender: &countedMail{}, DB: pool, Limit: 10, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(before, nil))}
+	for range 8 {
+		if err := first.Send("a@example.test", "s", "b"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if before.lines("WARN") != 1 {
+		t.Fatalf("before the restart: %s", before)
+	}
+	after := &mailLog{}
+	restarted := &DailyCount{Sender: &countedMail{}, DB: pool, Limit: 10, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(after, nil))}
+	if !restarted.NearLimit() {
+		t.Fatal("a restarted api forgot the mail sent today")
+	}
+	for range 2 {
+		if err := restarted.Send("a@example.test", "s", "b"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if after.lines("WARN") != 0 || after.lines("ERROR") != 1 || !strings.Contains(after.String(), `"msg":"email daily limit reached","sent":10,"limit":10`) {
+		t.Fatalf("after the restart: %s", after)
+	}
+}
+
+func TestDailyCountConcurrentSends(t *testing.T) {
+	now := time.Date(2031, 11, 19, 12, 0, 0, 0, time.UTC)
+	pool := mailCountDB(t, now)
+	logs := &mailLog{}
+	counts := []*DailyCount{
+		{Sender: &countedMail{}, DB: pool, Limit: 30, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(logs, nil))},
+		{Sender: &countedMail{}, DB: pool, Limit: 30, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(logs, nil))},
+	}
+	var wg sync.WaitGroup
+	for i := range 40 {
+		wg.Go(func() {
+			if err := counts[i%2].Send("a@example.test", "s", "b"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if stored := storedMailCount(t, pool, now); stored != 40 {
+		t.Fatalf("stored %d after 40 concurrent sends", stored)
+	}
+	if logs.lines("WARN") != 1 || logs.lines("ERROR") != 1 {
+		t.Fatalf("each crossing must log once: %s", logs)
+	}
+	fresh := &DailyCount{Sender: &countedMail{}, DB: pool, Limit: 30, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(logs, nil))}
+	if !fresh.NearLimit() {
+		t.Fatal("near limit not reported after 40 of 30")
+	}
+}
+
+func TestDailyCountDayIsUTC(t *testing.T) {
+	tokyo := time.FixedZone("UTC+9", 9*60*60)
+	now := time.Date(2031, 11, 20, 23, 59, 0, 0, time.UTC).In(tokyo)
+	pool := mailCountDB(t, now, now.Add(2*time.Minute))
+	count := &DailyCount{Sender: &countedMail{}, DB: pool, Limit: 5, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(io.Discard, nil))}
+	for range 4 {
+		if err := count.Send("a@example.test", "s", "b"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !count.NearLimit() || storedMailCount(t, pool, time.Date(2031, 11, 20, 0, 0, 0, 0, time.UTC)) != 4 {
+		t.Fatal("sends before UTC midnight are not counted on that UTC day")
+	}
+	now = now.Add(2 * time.Minute)
+	if count.NearLimit() {
+		t.Fatal("near limit after UTC midnight")
+	}
+	if err := count.Send("a@example.test", "s", "b"); err != nil {
+		t.Fatal(err)
+	}
+	if storedMailCount(t, pool, time.Date(2031, 11, 21, 0, 0, 0, 0, time.UTC)) != 1 {
+		t.Fatal("a send after UTC midnight is not counted on the new UTC day")
+	}
+}
+
+func TestDailyCountKeepsCountingWhenTheTableFails(t *testing.T) {
+	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/none")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Close()
+	now := time.Date(2031, 11, 22, 12, 0, 0, 0, time.UTC)
+	logs := &mailLog{}
+	count := &DailyCount{Sender: &countedMail{}, DB: pool, Limit: 5, Now: func() time.Time { return now }, Logger: slog.New(slog.NewJSONHandler(logs, nil))}
+	if count.NearLimit() || !strings.Contains(logs.String(), `"msg":"read mail count"`) {
+		t.Fatalf("a failed read: near = %v, logs %s", count.NearLimit(), logs)
+	}
+	for range 4 {
+		if err := count.Send("a@example.test", "s", "b"); err != nil {
+			t.Fatalf("a mail that left was reported as failed: %v", err)
+		}
+	}
+	if !count.NearLimit() || strings.Count(logs.String(), `"msg":"count sent mail"`) != 4 || logs.lines("WARN") != 1 {
+		t.Fatalf("the in-memory fallback: near = %v, logs %s", count.NearLimit(), logs)
 	}
 }
 

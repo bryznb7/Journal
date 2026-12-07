@@ -47,7 +47,8 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>{shown.emailProvider}, the email provider, which delivers verification, reset and email-change messages, so it handles your address and those messages.</li>
       <li>The sign-up, resend and password reset forms, and the sign-in form after many failed attempts for one email, load Cloudflare Turnstile, a bot check, as a script and frame from challenges.cloudflare.com. Cloudflare sees your IP address and browser signals.</li>
       <li>If you turn on reminders, we store the reminder time, your time zone and a push address for each device. Your browser’s push service (Apple, Google, Mozilla or Microsoft, depending on the browser) delivers a reminder with no content. Turning reminders off or deleting your account removes this data.</li>
-      <li>To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 15 minutes. They are not saved.</li>
+      <li>To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 16 minutes. They are not saved.</li>
+      <li>To limit email-change links, the server counts them in memory for 24 hours, per account and per new address. For the new address it keeps only a one-way code made from it, never the address itself, and the count is not saved.</li>
       <li>Server logs are built to keep out your journal text and email address, and are deleted after 14 days.</li>
     </ul>
     <h2>Your rights</h2>

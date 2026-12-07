@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -21,7 +22,10 @@ import (
 
 const sessionCookie = "daybook_session"
 
-const limitWindow = 15 * time.Minute
+const (
+	limitWindow        = 15 * time.Minute
+	limitPruneInterval = 30 * time.Second
+)
 
 const (
 	registerIPMax     = 10
@@ -70,7 +74,7 @@ type Service struct {
 	botCheck   BotCheck
 	mu         sync.Mutex
 	attempts   map[string]attempt
-	nextPrune  time.Time
+	addressKey [32]byte
 	background sync.WaitGroup
 }
 
@@ -81,6 +85,7 @@ type attempt struct {
 
 func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool, allowlist []string) *Service {
 	service := &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
+	rand.Read(service.addressKey[:])
 	if len(allowlist) > 0 {
 		service.allowlist = make(map[string]struct{}, len(allowlist))
 		for _, email := range allowlist {
@@ -109,7 +114,11 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	tokens, err := s.db.Exec(ctx, `DELETE FROM account_tokens WHERE expires_at < $1`, now)
-	return sessions.RowsAffected() + tokens.RowsAffected(), err
+	if err != nil {
+		return sessions.RowsAffected(), err
+	}
+	counts, err := s.db.Exec(ctx, `DELETE FROM mail_daily_counts WHERE day < $1`, now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
+	return sessions.RowsAffected() + tokens.RowsAffected() + counts.RowsAffected(), err
 }
 
 func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {
@@ -250,14 +259,6 @@ func (s *Service) limitedFor(key string, max int, window time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	if now.After(s.nextPrune) {
-		for k, v := range s.attempts {
-			if now.After(v.until) {
-				delete(s.attempts, k)
-			}
-		}
-		s.nextPrune = now.Add(time.Minute)
-	}
 	value := s.attempts[key]
 	if now.After(value.until) {
 		value = attempt{until: now.Add(window)}
@@ -265,6 +266,39 @@ func (s *Service) limitedFor(key string, max int, window time.Duration) bool {
 	value.count++
 	s.attempts[key] = value
 	return value.count > max
+}
+
+func (s *Service) RunPrune(ctx context.Context) {
+	ticker := time.NewTicker(limitPruneInterval)
+	defer ticker.Stop()
+	s.pruneOnTicks(ctx, ticker.C)
+}
+
+func (s *Service) pruneOnTicks(ctx context.Context, tick <-chan time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-tick:
+			s.pruneAttempts(now)
+		}
+	}
+}
+
+func (s *Service) pruneAttempts(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, value := range s.attempts {
+		if now.After(value.until) {
+			delete(s.attempts, key)
+		}
+	}
+}
+
+func (s *Service) addressDigest(email string) string {
+	mac := hmac.New(sha256.New, s.addressKey[:])
+	mac.Write([]byte(email))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 func (s *Service) signInLimits(email, ip string) (refused, emailCapped bool) {

@@ -55,7 +55,7 @@ func main() {
 		os.Exit(1)
 	}
 	store := postgres.NewStore(pool)
-	mailer := &auth.DailyCount{Sender: auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, FromName: cfg.SMTPFromName, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, Limit: cfg.EmailDailyLimit, Now: time.Now, Logger: logger}
+	mailer := &auth.DailyCount{Sender: auth.SMTP{Host: cfg.SMTPHost, Port: cfg.SMTPPort, From: cfg.SMTPFrom, FromName: cfg.SMTPFromName, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, RequireTLS: cfg.SMTPRequireTLS}, DB: pool, Limit: cfg.EmailDailyLimit, Now: time.Now, Logger: logger}
 	accounts := auth.New(pool, cfg.Origin, mailer, time.Now, logger, cfg.TrustProxy, cfg.SignupAllowlist)
 	if cfg.TurnstileSecret != "" {
 		accounts.RequireBotCheck(auth.Turnstile{Secret: cfg.TurnstileSecret})
@@ -67,6 +67,7 @@ func main() {
 	defer purgeTicker.Stop()
 	go accounts.RunPurge(ctx, purgeTicker.C)
 	schedulerDone := make(chan struct{})
+	go accounts.RunPrune(ctx)
 	if cfg.VAPIDKey != nil {
 		sender := push.Sender{Client: push.NewClient(), Now: time.Now, PublicKey: cfg.VAPIDPublicKey, Subject: cfg.VAPIDSubject, Key: cfg.VAPIDKey}
 		scheduler := push.Scheduler{Store: store, Send: sender.Send, Now: time.Now, Logger: logger}

@@ -176,18 +176,57 @@ func TestClientIP(t *testing.T) {
 	}
 }
 
-func TestLimitPrunesExpired(t *testing.T) {
+func TestLimiterPrunesWithoutRequests(t *testing.T) {
 	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
 	service := testService(&now, false)
 	for i := range 100 {
-		service.limited(fmt.Sprintf("login:%d", i), loginPairMax)
+		service.limited(fmt.Sprintf("login:%d@example.test|203.0.113.9", i), loginPairMax)
 	}
 	now = now.Add(10 * time.Minute)
 	service.limited("fresh", loginPairMax)
-	now = now.Add(6 * time.Minute)
-	service.limited("new", loginPairMax)
-	if _, ok := service.attempts["fresh"]; len(service.attempts) != 2 || !ok {
-		t.Fatalf("attempts after prune = %d entries, fresh kept %v", len(service.attempts), ok)
+	ctx, cancel := context.WithCancel(context.Background())
+	tick := make(chan time.Time)
+	done := make(chan struct{})
+	go func() { service.pruneOnTicks(ctx, tick); close(done) }()
+	left := func(at time.Time) int {
+		t.Helper()
+		tick <- at
+		tick <- at
+		service.mu.Lock()
+		defer service.mu.Unlock()
+		return len(service.attempts)
+	}
+	if n := left(now.Add(4 * time.Minute)); n != 101 {
+		t.Fatalf("pruned before the window ended: %d entries left", n)
+	}
+	if n := left(now.Add(6 * time.Minute)); n != 1 {
+		t.Fatalf("after the window and no request: %d entries left", n)
+	}
+	if _, ok := service.attempts["fresh"]; !ok {
+		t.Fatal("the live entry was pruned")
+	}
+	if n := left(now.Add(72 * time.Hour)); n != 0 {
+		t.Fatalf("after 72 hours and no request: %d entries left", n)
+	}
+	cancel()
+	<-done
+}
+
+func TestAddressDigestIsKeyedPerProcess(t *testing.T) {
+	now := time.Now()
+	first, restarted := testService(&now, false), testService(&now, false)
+	digest := first.addressDigest("someone@example.test")
+	if digest != first.addressDigest("someone@example.test") {
+		t.Fatal("one address gave two digests in one process")
+	}
+	if digest == first.addressDigest("other@example.test") {
+		t.Fatal("two addresses gave one digest")
+	}
+	if digest == restarted.addressDigest("someone@example.test") {
+		t.Fatal("two processes share the digest key")
+	}
+	if strings.Contains(digest, "someone") || strings.Contains(digest, "example") {
+		t.Fatalf("digest %q holds the address", digest)
 	}
 }
 

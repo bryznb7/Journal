@@ -45,6 +45,11 @@ type JournalVersion struct {
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
+type MailDailyCount struct {
+	Day  pgtype.Date `json:"day"`
+	Sent int32       `json:"sent"`
+}
+
 type PushSubscription struct {
 	Endpoint  string             `json:"endpoint"`
 	UserID    int64              `json:"user_id"`
