@@ -78,4 +78,5 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0061](0061-feature-css-modules.md) | Web | Feature styles live in CSS modules beside their components; globals.css keeps tokens and shared primitives |
 | [0062](0062-thought-delete-undo-and-flush.md) | Web | A thought delete waits behind Undo and is flushed when the page is left |
 | [0063](0063-search-and-on-this-day-indexes.md) | API | Search and On this day read indexes, not every row of the account |
+| [0064](0064-journal-version-previews.md) | API | Version history lists previews and fetches one full text at a time |
 | [0068](0068-postgres-major-upgrades-by-hand.md) | Operations | PostgreSQL major upgrades are done by hand, never by a version-update pull request |

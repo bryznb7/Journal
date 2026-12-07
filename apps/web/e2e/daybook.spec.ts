@@ -233,12 +233,23 @@ const otherDevice = async (page: Page, date: string) => {
   await expect(otherDeviceNote(page)).toBeVisible();
 };
 
-test("version history lists, restores and reopens", async ({ page }) => {
+test("version history lists previews, opens one full text at a time, restores and reopens", async ({ page }) => {
+  const fullLists: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET" && /^\/api\/journal\/versions\/[^/]+$/.test(new URL(request.url()).pathname)) fullLists.push(request.url());
+  });
   await otherDevice(page, "2026-09-05");
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   const dialog = historyDialog(page);
   await otherDeviceNote(page).getByRole("button", { name: "View" }).click();
-  await expect(dialog.locator("pre")).toHaveText(["Synthetic other device", "Synthetic first version"]);
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
+  await expect(dialog.getByRole("listitem").nth(1)).toContainText("Synthetic first version");
+  await dialog.getByRole("button", { name: /^Show version 2 of 2/ }).click();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic first version");
+  await expect(dialog.getByRole("listitem").first()).toContainText("Synthetic other device");
+  await dialog.getByRole("button", { name: /^Show version 1 of 2/ }).click();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
   await dialog.getByRole("listitem").filter({ hasText: "Synthetic other device" }).getByRole("button", { name: /^Restore version/ }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -247,7 +258,8 @@ test("version history lists, restores and reopens", async ({ page }) => {
   await expect(editor).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Version restored" })).toBeVisible();
   await openHistory(page);
-  await expect(dialog.locator("pre").first()).toHaveText("Synthetic this device");
+  await expect(dialog.locator("pre")).toHaveText("Synthetic this device");
+  expect(fullLists).toEqual([]);
 });
 
 test("load the other text and dismiss", async ({ page }) => {
@@ -269,7 +281,8 @@ test("version history fits the phone width", async ({ page }, testInfo) => {
   await otherDevice(page, "2026-09-05");
   await fits(page, "other-device note");
   await otherDeviceNote(page).getByRole("button", { name: "View" }).click();
-  await expect(historyDialog(page).locator("pre")).toHaveCount(2);
+  await expect(historyDialog(page).getByRole("listitem")).toHaveCount(2);
+  await expect(historyDialog(page).locator("pre")).toHaveCount(1);
   await fits(page, "version history dialog");
 });
 
@@ -284,8 +297,9 @@ test("restore waits for a saved day and load errors offer retry", async ({ page 
 
   await openHistory(page);
   const restores = dialog.getByRole("button", { name: /^Restore version/ });
-  await expect(restores).toHaveCount(2);
-  for (const restore of await restores.all()) await expect(restore).toBeDisabled();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
+  await expect(restores).toHaveCount(1);
+  await expect(restores).toBeDisabled();
   await expect(dialog.getByText("Restore is available once this day's text is saved.")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
@@ -296,7 +310,21 @@ test("restore waits for a saved day and load errors offer retry", async ({ page 
   await expect(failed).toBeVisible();
   await page.unroute("**/api/journal/versions/**");
   await failed.getByRole("button", { name: "Retry" }).click();
-  await expect(dialog.locator("pre")).toHaveCount(2);
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+
+  const oneVersion = /\/api\/journal\/versions\/2026-09-05\/\d+$/;
+  await page.route(oneVersion, (route) => route.fulfill({ status: 500, json: { error: { code: "x", message: "x" } } }));
+  await openHistory(page);
+  const textFailed = dialog.getByRole("alert").filter({ hasText: "Unable to load this version." });
+  await expect(textFailed).toBeVisible();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: /^Copy version 1 of 2/ })).toBeDisabled();
+  await page.unroute(oneVersion);
+  await textFailed.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByRole("button", { name: /^Show version 1 of 2/ })).toBeFocused();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
 });
 
 test("copy and delete history", async ({ context, page }) => {

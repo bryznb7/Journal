@@ -7,7 +7,6 @@ import { calendarMonthDays, dayTime, localDateString, longDay, monthName, monthY
 import { thoughtLabel } from "../../lib/search";
 import type { Thought } from "../../lib/types";
 import type { DayDetails, DayHistory } from "./day-editor";
-import { countWords } from "./day-editor";
 import { leafIcons } from "./leaf-icons";
 import { daySummary, mondayFirst, monthSentence, plural, shiftMonth } from "./leaf-date";
 import styles from "./journal-margin.module.css";
@@ -104,12 +103,12 @@ function Versions({ history, today }: { history: DayHistory; today: string | nul
         : versions === null ? <p role="status" className={styles.empty}>Loading versions…</p>
         : versions.length === 0 ? <p className={styles.empty}>Versions are kept as you write, so you can look back at any of them.</p>
         : <ol className={styles.versionList}>
-          {versions.map((version, index) => {
+          {versions.map((version) => {
             const time = dayTime(new Date(version.savedAt), today ?? localDateString());
-            const words = plural(countWords(version.content), "word", "words");
-            return <li key={`${version.savedAt}-${index}`} className={styles.version}>
+            const words = plural(version.words, "word", "words");
+            return <li key={version.id} className={styles.version}>
               <p className={styles.versionMeta}><time dateTime={version.savedAt} className={styles.versionTime}>{time}</time><span className={styles.versionWords}>{words}</span></p>
-              <button type="button" className={`plain ${styles.preview}`} aria-haspopup="dialog" disabled={!history.ready} aria-label={`Preview the version from ${time}, ${words}`} onClick={() => history.preview(version.savedAt)}>Preview</button>
+              <button type="button" className={`plain ${styles.preview}`} aria-haspopup="dialog" disabled={!history.ready} aria-label={`Preview the version from ${time}, ${words}`} onClick={() => history.preview(version.id)}>Preview</button>
             </li>;
           })}
         </ol>}

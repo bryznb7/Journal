@@ -18,7 +18,7 @@ After bumping the postgres image, run the stored-zone check: `UPDATE app_setting
 
 `GET /api/health` is public and answers `{"ok":true}`, plus `"mailNearLimit":true` while the daily email count is at 80% of its limit.
 It pings the database through `Options.DBPing` (`pool.Ping` in `main.go`) with a 1 s timeout and shares one result for 5 s; when the ping fails it answers 503 `{"ok":false}` with no detail and writes no log line.
-The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with a version list and per-day delete (`/api/journal/versions/{date}`) and month/status/streak views, thoughts and thought types, wishlist, dashboard, global search, memories, backup export, and restore.
+The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with version history (`/api/journal/versions/{date}`, below) and month/status/streak views, thoughts and thought types, wishlist, dashboard, global search, memories, backup export, and restore.
 All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID.
 `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route.
 `GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `q` or `typeId`; `/journal/{date}` uses it for the thoughts under "This day" in its margin, and `/week` for the week's thoughts.
@@ -28,6 +28,15 @@ Home's memory part and the Memories page (for the chosen `?date=`, its "Earlier 
 `GET /api/review/year/{year}` returns aggregates only (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint.
 `GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first; Home, `/week` and the year page's last twelve months read it.
 The week review also reads `GET /api/journal/{date}` for up to eight days (the week's written days and the year-ago day) for first lines and an excerpt, and leaves out any that fails.
+
+## Version history routes
+
+`GET /api/journal/versions/{date}/previews` returns the day's copies newest first, at most 20, as `{id, savedAt, words, excerpt}`, never `null`.
+`words` and `excerpt` follow the memories rules (`daily.Preview`, checked against `readmodels.Excerpt`): whitespace collapsed and at most 320 characters, so 20 copies of the largest texts answer in under 48 KiB.
+`Store.ListJournalVersionPreviews` lists the ids (`ListJournalVersionIDs`) and then reads one copy at a time (`GetJournalVersion`), so a request holds at most one full text; a copy pruned in between is left out.
+`GET /api/journal/versions/{date}/{id}` returns one copy as `{id, savedAt, content}`, at most one stored text (about 4 MiB of JSON for a saved text, 12 MiB for a restored one), and answers 404 `NOT_FOUND` when the id is not a positive integer or not this account's copy of that day (`daily.ErrVersionMissing`).
+`GET /api/journal/versions/{date}` still returns every copy in full as `[{content, savedAt}]`, up to about 88 MiB, for open tabs of web builds from before the previews; it writes one copy at a time (`writeJSONList` in `response.go`) instead of encoding the whole list first, and the current web never calls it (see the contract step under the version handshake).
+`DELETE /api/journal/versions/{date}` erases the day's history and answers 204.
 
 ## Reminders
 
@@ -72,6 +81,8 @@ Bump `minWebContract`, `API_CONTRACT` and `CONTRACT` in `scripts/load-test.mjs` 
 The client's `onOutdated` drives `UpdateBanner`.
 Tabs from before the handshake send no header, so after the first bump they get a generic "Not saved".
 Expand-then-contract still applies to response shapes, because reads are never refused.
+Pending contract step: the full-text version list `GET /api/journal/versions/{date}` serves only tabs of web builds from before `/previews` and `/{id}`.
+At least two releases and 30 days after the release that added them, remove that route with `Store.ListJournalVersions` and its query, `writeJSONList`, `daily.JournalVersion`, the `journal-versions.json` fixture with its `JournalVersion` type and `api-shapes.test.ts` entry, and its place in the `heavyReads` list; such an old tab then gets 404 and shows "Unable to load versions." instead of reading a shape it does not know.
 
 ## Backup, export and restore
 
@@ -80,9 +91,10 @@ Settings exports and restores are scoped to one account and exclude account reco
 `ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
 Restore rejects a NUL character in any text field with 400 `invalid_backup` ("Backup contains invalid text."), since PostgreSQL text cannot store it.
 Settings also exports a year or all entries as Markdown (`dearo-journal-<year|all>.md`, headed `# Dearo journal`), built in the browser from `GET /api/backup?markdown=1` (`loadMarkdownDocument` in `lib/backup.ts`, whose error text the Markdown card shows): that form returns the journal only (`ExportJournal`, schema v4, no thoughts or wishlist), as compact unescaped JSON with `Cache-Control: no-store`, no `Content-Disposition` and no size guard, so an account whose backup is too large to download can still export its text; the file is plain text and cannot be restored.
-`GET /api/backup` (both forms), `POST /api/restore` and `GET /api/journal/versions/{date}` share one in-flight slot per account (`heavyReads` in `heavy_reads.go`): a second request waits up to `heavyReadWait` (10 s) for the slot, then gets 429 `rate_limited` without a store call, so another device's export does not break conflict recovery or the plain-link Export backup (a client that disconnects while waiting is dropped silently).
+`GET /api/backup` (both forms), `POST /api/restore`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews` share one in-flight slot per account (`heavyReads` in `heavy_reads.go`): a second request waits up to `heavyReadWait` (10 s) for the slot, then gets 429 `rate_limited` without a store call, so another device's export does not break conflict recovery or the plain-link Export backup (a client that disconnects while waiting is dropped silently).
 A restore also takes one of `maxConcurrentRestores` (2) server-wide slots, waiting up to `heavyReadWait` and then answering 503 `busy`; it takes both slots before reading its body, because buffering and decoding up to 50 MiB is what uses the memory.
-Known inputs for the security review: the version-history GET has no size bound beyond that slot, and the plain backup's indented, escaped JSON can be several times the stored size.
+`GET /api/journal/versions/{date}/{id}` reads one text, like `GET /api/journal/{date}`, and takes no slot, so an export never delays opening a version.
+Known input for the security review: the plain backup's indented, escaped JSON can be several times the stored size.
 Reminder settings and subscriptions are excluded from the per-account export and untouched by restore; journal versions are excluded from the export and cleared by restore (the cascade from `ClearBackupDailyEntries`); the backup schema stays v4.
 
 ## Storage cap

@@ -60,6 +60,10 @@ export type JournalEntry = {
 
 export type JournalVersion = { content: string; savedAt: string };
 
+export type JournalVersionPreview = { id: number; savedAt: string; words: number; excerpt: string };
+
+export type JournalVersionText = { id: number; savedAt: string; content: string };
+
 export type SearchResult = {
   journal: { date: string; content: string; createdAt: string | null; updatedAt: string | null }[];
   thoughts: Thought[];

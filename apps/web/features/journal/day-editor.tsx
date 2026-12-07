@@ -16,7 +16,8 @@ import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { dailyPrompt, localDateString, longDay, monthYear, weekdayOf } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
-import type { JournalEntry, JournalVersion } from "../../lib/types";
+import type { JournalEntry, JournalVersionPreview } from "../../lib/types";
+import { loadLatestVersionText, loadVersionPreviews } from "../../lib/versions";
 import { leafIcons } from "./leaf-icons";
 import { dayOfYear, daysInYear, isoWeek, shiftDate } from "./leaf-date";
 import { useAutosave } from "./use-autosave";
@@ -56,11 +57,11 @@ export async function applyJournalOnboardingStatus(
 }
 
 export type DayHistory = {
-  versions: JournalVersion[] | null;
+  versions: JournalVersionPreview[] | null;
   failed: boolean;
   ready: boolean;
   retry(): void;
-  preview(savedAt: string): void;
+  preview(id: number): void;
 };
 
 export type DayDetails = { tags: string[]; history: DayHistory };
@@ -119,8 +120,8 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
   const dateRef = useRef(date);
   const forceSnapshot = useRef(false);
   const [conflict, setConflict] = useState<string | null>(null);
-  const [history, setHistory] = useState<{ at: string | null; opener: HTMLElement | null } | null>(null);
-  const [versionList, setVersionList] = useState<{ date: string; list: JournalVersion[] | null; failed: boolean }>({ date: "", list: null, failed: false });
+  const [history, setHistory] = useState<{ at: number | null; opener: HTMLElement | null } | null>(null);
+  const [versionList, setVersionList] = useState<{ date: string; list: JournalVersionPreview[] | null; failed: boolean }>({ date: "", list: null, failed: false });
   const [versionsRevision, setVersionsRevision] = useState(0);
   const [undo, setUndo] = useState<{ date: string; text: string } | null>(null);
   const [view, setView] = useState<EditorView>("write");
@@ -144,7 +145,7 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
         setOtherDevice({ date, text: null });
         setVersionsRevision((revision) => revision + 1);
         const keep = (text: string | false) => setOtherDevice((current) => current?.date === date ? { date, text } : current);
-        api<JournalVersion[]>(`/api/journal/versions/${date}`).then((list) => keep(list[0]?.content ?? false), () => keep(false));
+        loadLatestVersionText(api, date).then(keep, () => keep(false));
       }
       if (value.trim()) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
       if (date === localDateString()) setTodayWritten(value.trim() !== "");
@@ -189,7 +190,7 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
   useEffect(() => {
     if (home) return;
     const controller = new AbortController();
-    api<JournalVersion[]>(`/api/journal/versions/${date}`, { signal: controller.signal })
+    loadVersionPreviews(api, date, controller.signal)
       .then((list) => { if (!controller.signal.aborted) setVersionList({ date, list, failed: false }); })
       .catch((cause: Error) => {
         if (!controller.signal.aborted && cause.name !== "AbortError") setVersionList((current) => ({ date, list: current.date === date ? current.list : null, failed: true }));
@@ -239,7 +240,7 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
     await saver.flush();
   };
   const focusEditor = () => requestAnimationFrame(() => editor.current?.focus());
-  const openHistory = (at: string | null = null) => {
+  const openHistory = (at: number | null = null) => {
     setHistory({ at, opener: document.activeElement instanceof HTMLElement ? document.activeElement : null });
   };
   const closeHistory = () => {

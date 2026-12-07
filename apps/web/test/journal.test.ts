@@ -168,7 +168,8 @@ test("the version history dialog and the conflict notice carry the version histo
   const dialogPath = new URL("../features/journal/version-history-dialog.tsx", import.meta.url);
   assert.ok(existsSync(dialogPath), "version-history-dialog.tsx exists");
   const dialog = readFileSync(dialogPath, "utf8");
-  for (const s of ['aria-labelledby="version-history-title"', "/api/journal/versions/", "No earlier versions yet.", "Restore is available once this day's text is saved."]) assert.ok(dialog.includes(s), s);
+  for (const s of ['aria-labelledby="version-history-title"', "loadVersionPreviews(api, date, controller.signal)", "loadVersion(api, date, openId, controller.signal)", "No earlier versions yet.", "Restore is available once this day's text is saved.", "Unable to load this version.", "Loading this version…"]) assert.ok(dialog.includes(s), s);
+  assert.ok(!dialog.includes("/api/journal/versions/"), "the dialog reads versions through lib/versions.ts");
   assert.ok(readFileSync(new URL("../components/draft-conflict.tsx", import.meta.url), "utf8").includes("The saved version will stay in Version history."));
 });
 
@@ -249,5 +250,6 @@ test("restore previews in the dialog, keeps the confirm and offers Undo with the
   assert.match(editor, /const text = undo\.text;\s*setUndo\(null\);\s*await restoreText\(text\);/);
   const dialog = readFileSync(new URL("../features/journal/version-history-dialog.tsx", import.meta.url), "utf8");
   assert.match(dialog, /<ConfirmDialog title="Please confirm"[^>]*confirmLabel="Restore"/);
-  assert.match(dialog, /data-saved-at=\{version\.savedAt\}/);
+  assert.match(dialog, /data-version-id=\{version\.id\}/);
+  assert.match(dialog, /disabled=\{!canRestore \|\| shown === null\} onClick=\{\(\) => setRestoring\(shown\)\}/);
 });

@@ -15,6 +15,7 @@ Disabling the Appearance options while a choice saves drops focus, so the shell 
 "Turn off reminders" unmounts together with the summary in the blocked and iOS-install views, so `ReminderCard` hands focus to the card heading rather than dropping it on `body`.
 The reminder reload after a save is quiet: it keeps the form mounted, so focus stays on Save while the server state is re-read, and it sets state only once the requests settle; a visible reload (Retry) clears the card itself first.
 `VersionHistoryDialog` is mounted only while open, and the day editor owns focus on close, returning it to the control that opened it (History, a version's Preview, or the other-device note's View) while that control is still on the page and enabled, and to the writing field otherwise.
+Retry for a version's full text unmounts with its alert, so the dialog first moves focus to that open version's "Show version …" button.
 Below 768px, opening a Settings or Account category from the list moves focus to the pane's heading, and going back moves it to that category's row in the list (`SettingsFrame`).
 The search window remembers the last focused element outside it while closed, because its input autofocuses before effects run, and returns focus there when it closes.
 Tab wraps between the first and last control in the search window and otherwise moves natively.

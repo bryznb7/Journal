@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
-import type { BackupDocument, Dashboard, JournalEntry, JournalVersion, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, YearReview } from "../lib/types";
+import type { BackupDocument, Dashboard, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, YearReview } from "../lib/types";
 import type dashboard from "../../api/internal/httpapi/testdata/shapes/dashboard.json";
 import type journalEntry from "../../api/internal/httpapi/testdata/shapes/journal-entry.json";
 import type journalExport from "../../api/internal/httpapi/testdata/shapes/journal-export.json";
+import type journalVersion from "../../api/internal/httpapi/testdata/shapes/journal-version.json";
+import type journalVersionPreviews from "../../api/internal/httpapi/testdata/shapes/journal-version-previews.json";
 import type journalVersions from "../../api/internal/httpapi/testdata/shapes/journal-versions.json";
 import type memories from "../../api/internal/httpapi/testdata/shapes/memories.json";
 import type onThisDay from "../../api/internal/httpapi/testdata/shapes/on-this-day.json";
@@ -29,6 +31,8 @@ const checked = [
   fits<JournalEntry, typeof journalEntry>("journal-entry.json"),
   fits<BackupDocument, typeof journalExport>("journal-export.json"),
   fits<JournalVersion[], typeof journalVersions>("journal-versions.json"),
+  fits<JournalVersionPreview[], typeof journalVersionPreviews>("journal-version-previews.json"),
+  fits<JournalVersionText, typeof journalVersion>("journal-version.json"),
   fits<MemoryPage, typeof memories>("memories.json"),
   fits<OnThisDay, typeof onThisDay>("on-this-day.json"),
   fits<Reminder, typeof reminder>("reminder.json"),

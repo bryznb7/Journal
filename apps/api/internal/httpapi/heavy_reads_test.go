@@ -47,6 +47,14 @@ func (store *blockingStore) ListJournalVersions(_ context.Context, userID int64,
 	return []daily.JournalVersion{}, store.wait(userID)
 }
 
+func (store *blockingStore) ListJournalVersionPreviews(_ context.Context, userID int64, _ string) ([]daily.JournalVersionPreview, error) {
+	return []daily.JournalVersionPreview{}, store.wait(userID)
+}
+
+func (store *blockingStore) GetJournalVersion(_ context.Context, _ int64, _ string, id int64) (daily.JournalVersionText, error) {
+	return daily.JournalVersionText{ID: id, SavedAt: "2026-11-18T08:00:00.000Z", Content: "one version"}, nil
+}
+
 func TestHeavyReadsOnePerAccount(t *testing.T) {
 	store := &blockingStore{fakeBackupStore: &fakeBackupStore{}, started: make(chan struct{}, 8), release: make(chan struct{})}
 	handler := New(Options{
@@ -72,13 +80,16 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 	first := make(chan *httptest.ResponseRecorder, 1)
 	go func() { first <- get("1", "/api/backup") }()
 	<-store.started
-	for _, path := range []string{"/api/backup", "/api/backup?markdown=1", "/api/journal/versions/2026-11-18"} {
+	for _, path := range []string{"/api/backup", "/api/backup?markdown=1", "/api/journal/versions/2026-11-18", "/api/journal/versions/2026-11-18/previews"} {
 		if response := get("1", path); response.Code != http.StatusTooManyRequests || response.Body.String() != refused {
 			t.Fatalf("GET %s while busy = %d %q", path, response.Code, response.Body.String())
 		}
 	}
 	if got := store.calls.Load(); got != 1 {
 		t.Fatalf("store calls = %d, want 1", got)
+	}
+	if response := get("1", "/api/journal/versions/2026-11-18/4"); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "one version") {
+		t.Fatalf("one version while busy = %d %q", response.Code, response.Body.String())
 	}
 	if response := get("2", "/api/backup"); response.Code != http.StatusOK {
 		t.Fatalf("other user = %d %q", response.Code, response.Body.String())
@@ -87,8 +98,10 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 	if response := <-first; response.Code != http.StatusOK {
 		t.Fatalf("first = %d %q", response.Code, response.Body.String())
 	}
-	if response := get("1", "/api/journal/versions/2026-11-18"); response.Code != http.StatusOK {
-		t.Fatalf("after release = %d %q", response.Code, response.Body.String())
+	for _, path := range []string{"/api/journal/versions/2026-11-18", "/api/journal/versions/2026-11-18/previews"} {
+		if response := get("1", path); response.Code != http.StatusOK || response.Body.String() != "[]\n" {
+			t.Fatalf("%s after release = %d %q", path, response.Code, response.Body.String())
+		}
 	}
 
 	store.failure = errors.New("boom")

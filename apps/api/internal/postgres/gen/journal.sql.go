@@ -56,6 +56,31 @@ func (q *Queries) GetDailyEntry(ctx context.Context, arg GetDailyEntryParams) (G
 	return i, err
 }
 
+const getJournalVersion = `-- name: GetJournalVersion :one
+SELECT id, saved_at, content
+FROM journal_versions
+WHERE user_id = $1 AND date = $2 AND id = $3
+`
+
+type GetJournalVersionParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	ID     int64       `json:"id"`
+}
+
+type GetJournalVersionRow struct {
+	ID      int64              `json:"id"`
+	SavedAt pgtype.Timestamptz `json:"saved_at"`
+	Content string             `json:"content"`
+}
+
+func (q *Queries) GetJournalVersion(ctx context.Context, arg GetJournalVersionParams) (GetJournalVersionRow, error) {
+	row := q.db.QueryRow(ctx, getJournalVersion, arg.UserID, arg.Date, arg.ID)
+	var i GetJournalVersionRow
+	err := row.Scan(&i.ID, &i.SavedAt, &i.Content)
+	return i, err
+}
+
 const hasJournalEntries = `-- name: HasJournalEntries :one
 SELECT EXISTS (
     SELECT 1
@@ -145,6 +170,40 @@ func (q *Queries) ListJournalMonth(ctx context.Context, arg ListJournalMonthPara
 			return nil, err
 		}
 		items = append(items, date)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJournalVersionIDs = `-- name: ListJournalVersionIDs :many
+SELECT id
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT $3
+`
+
+type ListJournalVersionIDsParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	Limit  int32       `json:"limit"`
+}
+
+func (q *Queries) ListJournalVersionIDs(ctx context.Context, arg ListJournalVersionIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listJournalVersionIDs, arg.UserID, arg.Date, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

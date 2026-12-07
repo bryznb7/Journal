@@ -42,6 +42,33 @@ func writeJSON(response http.ResponseWriter, status int, body any) {
 	_ = encoder.Encode(body)
 }
 
+func writeJSONList[T any](response http.ResponseWriter, values []T) {
+	response.Header().Set("Content-Type", "application/json; charset=utf-8")
+	response.Header().Set("Cache-Control", "no-store")
+	response.WriteHeader(http.StatusOK)
+	var item bytes.Buffer
+	encoder := json.NewEncoder(&item)
+	encoder.SetEscapeHTML(false)
+	separator := "["
+	for _, value := range values {
+		item.Reset()
+		item.WriteString(separator)
+		if encoder.Encode(value) != nil {
+			return
+		}
+		item.Truncate(item.Len() - 1)
+		if _, err := response.Write(item.Bytes()); err != nil {
+			return
+		}
+		separator = ","
+	}
+	if separator == "[" {
+		_, _ = io.WriteString(response, "[]\n")
+		return
+	}
+	_, _ = io.WriteString(response, "]\n")
+}
+
 func writeJSONBytes(response http.ResponseWriter, status int, body []byte) {
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response.Header().Set("Cache-Control", "no-store")

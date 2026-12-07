@@ -65,6 +65,18 @@ WHERE user_id = $1 AND date = $2
 ORDER BY id DESC
 LIMIT $3;
 
+-- name: ListJournalVersionIDs :many
+SELECT id
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT $3;
+
+-- name: GetJournalVersion :one
+SELECT id, saved_at, content
+FROM journal_versions
+WHERE user_id = $1 AND date = $2 AND id = $3;
+
 -- name: DeleteJournalVersions :exec
 DELETE FROM journal_versions
 WHERE user_id = $1 AND date = $2;

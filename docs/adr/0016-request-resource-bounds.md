@@ -14,7 +14,8 @@ One device's long request must not break another device's conflict recovery, whi
 
 `newServer` sets `ReadTimeout` to 5 minutes: long enough for a 50 MiB restore body on a slow link, finite so a trickled body frees its goroutine; `TestServerTimeouts` keeps it at least 2 minutes.
 `POST /api/restore` reads at most `maxRestoreBodyBytes` (50 MiB).
-`heavyReads` gives each account one slot shared by `GET /api/backup` (both forms), `POST /api/restore` and `GET /api/journal/versions/{date}`.
+`heavyReads` gives each account one slot shared by `GET /api/backup` (both forms), `POST /api/restore`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews`.
+`GET /api/journal/versions/{date}/{id}` reads one text and takes no slot, like `GET /api/journal/{date}` (ADR 0064).
 A second request queues for up to `heavyReadWait` (10 s) and then gets 429 `rate_limited` without a store call; queueing rather than refusing at once means one device's export does not break another device's conflict recovery.
 A restore also takes one of `maxConcurrentRestores` (2) server-wide slots, waiting up to `heavyReadWait` and then answering 503 `busy`.
 A restore takes both slots before it reads its body, because reading and decoding the body is what uses the memory.
@@ -23,7 +24,7 @@ A restore takes both slots before it reads its body, because reading and decodin
 ## Consequences
 
 A second device's export, restore or version list can wait up to 10 s, then be refused; a third concurrent restore on the server is refused with 503.
-The version-history response is bounded only by the slot, not by size; that is tracked as an issue.
+The version previews are bounded by size (ADR 0064); the full-text version list that only older web builds read is bounded by the slot until its contract step removes it.
 A new request that reads a whole account takes the same per-account slot.
 
 ## Code
@@ -31,5 +32,5 @@ A new request that reads a whole account takes the same per-account slot.
 - `apps/api/cmd/api/main.go`: `newServer`
 - `apps/api/internal/httpapi/heavy_reads.go`: `heavyReads`, `heavyReadWait`, `maxConcurrentRestores`, `heavyReads.acquire`, `heavyReads.acquireRestore`
 - `apps/api/internal/httpapi/backup_routes.go`: `maxRestoreBodyBytes`, `registerBackupRoutes`
-- `apps/api/internal/httpapi/journal_routes.go`: the `GET /api/journal/versions/{date}` route
+- `apps/api/internal/httpapi/journal_routes.go`: the `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews` routes
 - `apps/api/internal/httpapi/handler.go`: `New` (the `GET /api/health` handler)

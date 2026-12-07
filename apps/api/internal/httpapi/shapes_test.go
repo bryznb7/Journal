@@ -12,20 +12,22 @@ import (
 )
 
 var responseShapes = map[string]any{
-	"settings.json":         "GetSettings",
-	"journal-entry.json":    "GetDailyEntry",
-	"journal-versions.json": "ListJournalVersions",
-	"thought-types.json":    "ListThoughtTypes",
-	"thought.json":          "GetThought",
-	"wishlist-item.json":    "GetWishlistItem",
-	"dashboard.json":        "GetDashboard",
-	"search.json":           "SearchAll",
-	"memories.json":         "ListMemories",
-	"on-this-day.json":      "ListOnThisDay",
-	"year-review.json":      "GetYearReview",
-	"journal-export.json":   "ExportJournal",
-	"restore-counts.json":   "RestoreBackup",
-	"reminder.json":         reminderResponse{},
+	"settings.json":                 "GetSettings",
+	"journal-entry.json":            "GetDailyEntry",
+	"journal-versions.json":         "ListJournalVersions",
+	"journal-version-previews.json": "ListJournalVersionPreviews",
+	"journal-version.json":          "GetJournalVersion",
+	"thought-types.json":            "ListThoughtTypes",
+	"thought.json":                  "GetThought",
+	"wishlist-item.json":            "GetWishlistItem",
+	"dashboard.json":                "GetDashboard",
+	"search.json":                   "SearchAll",
+	"memories.json":                 "ListMemories",
+	"on-this-day.json":              "ListOnThisDay",
+	"year-review.json":              "GetYearReview",
+	"journal-export.json":           "ExportJournal",
+	"restore-counts.json":           "RestoreBackup",
+	"reminder.json":                 reminderResponse{},
 }
 
 func TestResponseShapes(t *testing.T) {
