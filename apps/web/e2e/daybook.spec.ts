@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import backup from "./fixtures/daybook-backup.json";
 import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
@@ -1125,7 +1127,7 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
   }
 });
 
-const STORAGE_FULL = "Your Dearo storage is full (40 MiB). Delete or shorten something, or delete a day's version history, to keep saving.";
+const storageFullMessage = (): string => JSON.parse(readFileSync(join(test.info().project.testDir, "../../api/internal/postgres/testdata/storage-cap.json"), "utf8")).storageFullMessage;
 const OUTDATED = "Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device.";
 const refuse = (status: number, code: string, message: string) => (route: Route) =>
   route.request().method() === "PUT" || route.request().method() === "POST"
@@ -1133,7 +1135,8 @@ const refuse = (status: number, code: string, message: string) => (route: Route)
     : route.fallback();
 
 test("a full account shows the server message and keeps the writing", async ({ page }) => {
-  await page.route("**/api/journal/*", refuse(413, "storage_full", STORAGE_FULL));
+  const message = storageFullMessage();
+  await page.route("**/api/journal/*", refuse(413, "storage_full", message));
   await page.goto("/journal/2026-09-02");
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(editor).toBeEnabled();
@@ -1141,15 +1144,15 @@ test("a full account shows the server message and keeps the writing", async ({ p
   await expect(page.getByRole("status").filter({ hasText: "Not saved" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
   await expect(page.locator("#status")).toHaveAttribute("data-state", "error");
-  await expect(page.locator("#status")).toHaveText(STORAGE_FULL);
+  await expect(page.locator("#status")).toHaveText(message);
 
-  await page.route("**/api/thoughts", refuse(413, "storage_full", STORAGE_FULL));
+  await page.route("**/api/thoughts", refuse(413, "storage_full", message));
   await page.goto("/thoughts/new");
   await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Synthetic thought for a full account");
   await expect(page.getByRole("status").filter({ hasText: "Not saved" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
   await expect(page.locator("#status")).toHaveAttribute("data-state", "error");
-  await expect(page.locator("#status")).toHaveText(STORAGE_FULL);
+  await expect(page.locator("#status")).toHaveText(message);
 });
 
 test("an outdated page shows the reload banner, no Retry save, and Reload runs without a dialog", async ({ page }) => {

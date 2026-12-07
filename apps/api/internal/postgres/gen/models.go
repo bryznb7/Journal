@@ -108,6 +108,7 @@ type User struct {
 	TotpPendingSecret []byte             `json:"totp_pending_secret"`
 	TotpEnabledAt     pgtype.Timestamptz `json:"totp_enabled_at"`
 	TotpLastStep      pgtype.Int8        `json:"totp_last_step"`
+	StorageBytes      int64              `json:"storage_bytes"`
 }
 
 type WishlistItem struct {

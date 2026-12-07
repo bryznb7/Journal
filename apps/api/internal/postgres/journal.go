@@ -73,7 +73,7 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 			due = now.Sub(ref.Time) >= journalVersionInterval
 			intervalOnly = due
 		}
-		if intervalOnly && before+int64(len(content))+256 > MaxUserStorageBytes {
+		if intervalOnly && before+int64(len(content))+256 > s.storageCap {
 			due = false
 		}
 		if due && !other && (undo || snapshot && len(content) <= len(old.Content)) {
@@ -99,7 +99,7 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	if err != nil {
 		return daily.DailyEntry{}, busy(err)
 	}
-	if err := checkCap(ctx, queries, userID, before, exempt); err != nil {
+	if err := s.checkCap(ctx, queries, userID, before, exempt); err != nil {
 		return daily.DailyEntry{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -172,23 +172,9 @@ func (s *Store) DeleteJournalVersions(ctx context.Context, userID int64, value s
 	if err != nil {
 		return err
 	}
-	starter, ok := s.db.(transactionStarter)
-	if !ok {
-		return errTransactionsUnavailable
-	}
-	tx, err := starter.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	queries := gen.New(tx)
-	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
-		return err
-	}
-	if err := queries.DeleteJournalVersions(ctx, gen.DeleteJournalVersionsParams{UserID: userID, Date: pgtype.Date{Time: date, Valid: true}}); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
+		return queries.DeleteJournalVersions(ctx, gen.DeleteJournalVersionsParams{UserID: userID, Date: pgtype.Date{Time: date, Valid: true}})
+	})
 }
 
 func (s *Store) HasJournalEntries(ctx context.Context, userID int64) (bool, error) {

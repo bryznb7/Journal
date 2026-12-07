@@ -90,7 +90,9 @@ test("help explains invitations and how to ask for one", () => {
 });
 
 test("AC-25 help has no Contact section and states the storage limit", () => {
-  const sentence = "Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.";
+  const { maxUserStorageMiB } = JSON.parse(root("apps/api/internal/postgres/testdata/storage-cap.json"));
+  assert.ok(Number.isInteger(maxUserStorageMiB) && maxUserStorageMiB > 0);
+  const sentence = `Each account holds up to ${maxUserStorageMiB} MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.`;
   for (const html of [render(null), render("help@example.com")].map((h) => h.replaceAll("&#x27;", "'"))) {
     assert.ok(!html.includes('id="contact"'));
     assert.ok(!html.includes(">Contact</h2>"));
@@ -99,9 +101,6 @@ test("AC-25 help has no Contact section and states the storage limit", () => {
     assert.ok(section.includes(`<p>${sentence}</p>`), "storage sentence");
     assert.equal(section.lastIndexOf("<p>"), section.indexOf(`<p>${sentence}`), "last paragraph");
   }
-  const limit = root("apps/api/internal/postgres/storage.go").match(/const maxUserStorageMiB = (\d+)/)?.[1];
-  assert.ok(limit);
-  assert.equal(render(null).match(/holds up to (\d+) MiB/)?.[1], limit);
 });
 
 test("AC-35 help states when unverified accounts go", () => {

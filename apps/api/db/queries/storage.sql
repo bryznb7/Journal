@@ -4,3 +4,19 @@ SELECT ((SELECT coalesce(sum(coalesce(octet_length(content), 0)), 0) + count(*) 
       + (SELECT coalesce(sum(coalesce(octet_length(title), 0) + coalesce(octet_length(content), 0)), 0) + count(*) * 256 FROM thoughts WHERE thoughts.user_id = $1)
       + (SELECT coalesce(sum(coalesce(octet_length(title), 0) + coalesce(octet_length(notes), 0) + coalesce(octet_length(category), 0)), 0) + count(*) * 256 FROM wishlist_items WHERE wishlist_items.user_id = $1)
       + (SELECT coalesce(sum(coalesce(octet_length(name), 0)), 0) + count(*) * 256 FROM thought_types WHERE thought_types.user_id = $1))::bigint AS bytes;
+
+-- name: LockStorageBytes :one
+SELECT storage_bytes
+FROM users
+WHERE id = $1
+FOR UPDATE;
+
+-- name: StorageBytes :one
+SELECT storage_bytes
+FROM users
+WHERE id = $1;
+
+-- name: SetStorageBytes :exec
+UPDATE users
+SET storage_bytes = $2
+WHERE id = $1;

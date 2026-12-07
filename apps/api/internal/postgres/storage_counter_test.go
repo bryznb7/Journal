@@ -1,0 +1,347 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"daybook/api/internal/postgres/gen"
+	"daybook/api/internal/thoughts"
+	"daybook/api/internal/wishlist"
+
+	"github.com/jackc/pgx/v5"
+)
+
+func storageCounter(t *testing.T, db gen.DBTX, user int64) (counter, sum int64) {
+	t.Helper()
+	ctx := context.Background()
+	if err := db.QueryRow(ctx, "SELECT storage_bytes FROM users WHERE id = $1", user).Scan(&counter); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := gen.New(db).UserStorageBytes(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return counter, sum
+}
+
+func userIDs(t *testing.T, db gen.DBTX, query string, user int64) []int64 {
+	t.Helper()
+	rows, err := db.Query(context.Background(), query, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ids
+}
+
+func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
+	t.Parallel()
+	seed := uint64(time.Now().UnixNano())
+	random := rand.New(rand.NewPCG(seed, 0))
+	ctx, tx, roomy := journalTx(t)
+	tight := NewStore(tx)
+	tight.storageCap = 48 << 10
+	users := []int64{newTestUser(t, tx), newTestUser(t, tx)}
+	check := func(step string) {
+		t.Helper()
+		for _, user := range users {
+			if counter, sum := storageCounter(t, tx, user); counter != sum {
+				t.Fatalf("seed %d, after %s: storage_bytes = %d, UserStorageBytes = %d", seed, step, counter, sum)
+			}
+		}
+	}
+	letters, pieces := []string{"a", "é", "\U0001F600"}, []string{"a", "word ", "é", "\U0001F600", "\n", "  "}
+	build := func(from []string, limit int) string {
+		var builder strings.Builder
+		for range random.IntN(limit) {
+			builder.WriteString(from[random.IntN(len(from))])
+		}
+		return builder.String()
+	}
+	text := func(limit int) string { return build(pieces, limit) }
+	name := func(limit int) string { return build(letters, limit) }
+	pick := func(ids []int64) int64 {
+		if len(ids) == 0 {
+			return -1
+		}
+		return ids[random.IntN(len(ids))]
+	}
+	clock := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	dates := []string{"2026-09-01", "2026-09-02", "2026-09-03"}
+	stale := "2000-01-01T00:00:00.000Z"
+
+	for index := range 26 {
+		clock = clock.Add(time.Second)
+		if _, err := roomy.SaveDailyEntry(ctx, users[0], dates[0], strings.Repeat("v", index+1), nil, true, clock); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := versions(t, tx, users[0], dates[0]); len(got) != maxJournalVersions {
+		t.Fatalf("versions after 26 snapshots = %d, want %d", len(got), maxJournalVersions)
+	}
+	check("pruned snapshots")
+	if _, err := roomy.SaveDailyEntry(ctx, users[0], dates[1], strings.Repeat("f", int(tight.storageCap)), nil, false, clock); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tight.CreateThought(ctx, users[0], thoughts.Input{Content: "grows"}, clock); !errors.Is(err, ErrStorageFull) {
+		t.Fatalf("CreateThought over the tight cap: err = %v, want ErrStorageFull", err)
+	}
+	check("a refused write")
+
+	writes := []struct {
+		name string
+		run  func(store *Store, user int64) error
+	}{
+		{"SaveDailyEntry", func(store *Store, user int64) error {
+			date := dates[random.IntN(len(dates))]
+			clock = clock.Add(time.Duration(random.IntN(15)) * time.Minute)
+			content := text(1500)
+			if random.IntN(6) == 0 {
+				content = ""
+			}
+			current, err := store.GetDailyEntry(ctx, user, date)
+			if err != nil {
+				return err
+			}
+			base := []*string{nil, current.UpdatedAt, &stale}[random.IntN(3)]
+			_, err = store.SaveDailyEntry(ctx, user, date, content, base, random.IntN(3) == 0, clock)
+			return err
+		}},
+		{"DeleteJournalVersions", func(store *Store, user int64) error {
+			return store.DeleteJournalVersions(ctx, user, dates[random.IntN(len(dates))])
+		}},
+		{"CreateThoughtType", func(store *Store, user int64) error {
+			_, err := store.CreateThoughtType(ctx, user, []string{"Idea", "Plan", "Work", "Rêve", "\U0001F600"}[random.IntN(5)])
+			return err
+		}},
+		{"RenameThoughtType", func(store *Store, user int64) error {
+			_, err := store.RenameThoughtType(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)), "Renamed "+name(20))
+			return err
+		}},
+		{"DeleteThoughtType", func(store *Store, user int64) error {
+			return store.DeleteThoughtType(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)))
+		}},
+		{"CreateThought", func(store *Store, user int64) error {
+			input := thoughts.Input{Content: text(800)}
+			if random.IntN(2) == 0 {
+				title := "T" + name(40)
+				input.Title = &title
+			}
+			if id := pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)); id > 0 && random.IntN(2) == 0 {
+				input.TypeID = &id
+			}
+			_, err := store.CreateThought(ctx, user, input, clock)
+			return err
+		}},
+		{"UpdateThought", func(store *Store, user int64) error {
+			input := thoughts.Input{Content: text(800)}
+			if random.IntN(2) == 0 {
+				title := "T" + name(40)
+				input.Title = &title
+			}
+			_, err := store.UpdateThought(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thoughts WHERE user_id = $1", user)), input, clock)
+			return err
+		}},
+		{"DeleteThought", func(store *Store, user int64) error {
+			return store.DeleteThought(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thoughts WHERE user_id = $1", user)))
+		}},
+		{"CreateWishlistItem", func(store *Store, user int64) error {
+			_, err := store.CreateWishlistItem(ctx, user, wishlist.Input{Title: "W" + name(40), Notes: text(400), Category: "C" + name(10), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, clock, "2026-09-01")
+			return err
+		}},
+		{"UpdateWishlistItem", func(store *Store, user int64) error {
+			id := pick(userIDs(t, tx, "SELECT id FROM wishlist_items WHERE user_id = $1", user))
+			_, err := store.UpdateWishlistItem(ctx, user, id, wishlist.Input{Title: "W" + name(40), Notes: text(400), Category: "C" + name(10), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, clock, "2026-09-01")
+			return err
+		}},
+		{"DeleteWishlistItem", func(store *Store, user int64) error {
+			return store.DeleteWishlistItem(ctx, user, pick(userIDs(t, tx, "SELECT id FROM wishlist_items WHERE user_id = $1", user)))
+		}},
+		{"RestoreBackup", func(store *Store, user int64) error {
+			document, err := store.ExportBackup(ctx, users[random.IntN(len(users))], clock)
+			if err != nil {
+				return err
+			}
+			_, err = store.RestoreBackup(ctx, user, document)
+			return err
+		}},
+		{"delete account", func(store *Store, user int64) error {
+			if random.IntN(4) != 0 {
+				return nil
+			}
+			if _, err := tx.Exec(ctx, "DELETE FROM users WHERE id = $1", user); err != nil {
+				return err
+			}
+			for index := range users {
+				if users[index] == user {
+					users[index] = newTestUser(t, tx)
+				}
+			}
+			return nil
+		}},
+	}
+	expected := []error{ErrStorageFull, thoughts.ErrDuplicateType, thoughts.ErrThoughtTypeMissing, thoughts.ErrThoughtMissing, wishlist.ErrMissing}
+	ran := map[string]bool{}
+	for step := range 700 {
+		write := writes[0]
+		if step%2 == 1 {
+			write = writes[random.IntN(len(writes))]
+		}
+		ran[write.name] = true
+		err := write.run([]*Store{roomy, tight}[random.IntN(2)], users[random.IntN(len(users))])
+		if err != nil && !func() bool {
+			for _, want := range expected {
+				if errors.Is(err, want) {
+					return true
+				}
+			}
+			return false
+		}() {
+			t.Fatalf("seed %d, step %d %s: %v", seed, step, write.name, err)
+		}
+		check(write.name)
+	}
+	if len(ran) != len(writes) {
+		t.Fatalf("seed %d: ran %d of %d write kinds", seed, len(ran), len(writes))
+	}
+}
+
+func TestStorageBytesMigrationBackfillsEveryAccount(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user, other := newTestUser(t, tx), newTestUser(t, tx)
+	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	for _, id := range []int64{user, other} {
+		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-01", "first "+strings.Repeat("é", int(id%7)+1), nil, false, stamp); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-01", "second", nil, true, stamp.Add(time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		kind, err := store.CreateThoughtType(ctx, id, "Idea")
+		if err != nil {
+			t.Fatal(err)
+		}
+		title := "title"
+		if _, err := store.CreateThought(ctx, id, thoughts.Input{TypeID: &kind.ID, Title: &title, Content: "\U0001F600 thought"}, stamp); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.CreateWishlistItem(ctx, id, wishlist.Input{Title: "w", Notes: "notes", Category: "Travel", StartsOn: "2026-09-01", EndsOn: "2026-09-02"}, stamp, "2026-09-01"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	migration := func(direction string) string {
+		paths, err := filepath.Glob(filepath.Join("..", "..", "db", "migrations", "000017_*."+direction+".sql"))
+		if err != nil || len(paths) != 1 {
+			t.Fatalf("migration 000017 %s: %v, %v", direction, paths, err)
+		}
+		body, err := os.ReadFile(paths[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	if _, err := tx.Exec(ctx, migration("down")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, migration("up")); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{user, other} {
+		if counter, sum := storageCounter(t, tx, id); counter != sum || sum == 0 {
+			t.Fatalf("after the migration: storage_bytes = %d, UserStorageBytes = %d", counter, sum)
+		}
+	}
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-02", "after", nil, false, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if counter, sum := storageCounter(t, tx, user); counter != sum {
+		t.Fatalf("after a save: storage_bytes = %d, UserStorageBytes = %d", counter, sum)
+	}
+}
+
+func TestDeletesWaitForTheUserLockBeforeTheirRows(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	user := newTestUser(t, pool)
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", user) })
+	store := NewStore(pool)
+	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	kind, err := store.CreateThoughtType(ctx, user, "Idea")
+	if err != nil {
+		t.Fatal(err)
+	}
+	thought, err := store.CreateThought(ctx, user, thoughts.Input{Content: "thought"}, stamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := store.CreateWishlistItem(ctx, user, wishlist.Input{Title: "w", Category: "c", StartsOn: "2026-09-01", EndsOn: "2026-09-02"}, stamp, "2026-09-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "old", nil, false, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "new", nil, true, stamp.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct {
+		name   string
+		remove func() error
+		touch  string
+		id     any
+	}{
+		{"DeleteThought", func() error { return store.DeleteThought(ctx, user, thought.ID) }, "UPDATE thoughts SET content = 'held' WHERE id = $1", thought.ID},
+		{"DeleteWishlistItem", func() error { return store.DeleteWishlistItem(ctx, user, item.ID) }, "UPDATE wishlist_items SET notes = 'held' WHERE id = $1", item.ID},
+		{"DeleteThoughtType", func() error { return store.DeleteThoughtType(ctx, user, kind.ID) }, "UPDATE thought_types SET name = 'Held' WHERE id = $1", kind.ID},
+		{"DeleteJournalVersions", func() error { return store.DeleteJournalVersions(ctx, user, "2026-09-01") }, "UPDATE journal_versions SET content = 'held' WHERE user_id = $1", user},
+	} {
+		holder, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pid int32
+		if err := holder.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gen.New(holder).LockStorageBytes(ctx, user); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- c.remove() }()
+		for waited := 0; ; waited++ {
+			var blocked bool
+			if err := pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)))", pid).Scan(&blocked); err != nil {
+				t.Fatal(err)
+			}
+			if blocked {
+				break
+			}
+			if waited == 500 {
+				t.Fatalf("%s did not wait for the user lock", c.name)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if _, err := holder.Exec(ctx, c.touch, c.id); err != nil {
+			t.Fatalf("%s: a capped write holding the user lock could not update the row: %v", c.name, err)
+		}
+		if err := holder.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if counter, sum := storageCounter(t, pool, user); counter != sum {
+			t.Fatalf("%s: storage_bytes = %d, UserStorageBytes = %d", c.name, counter, sum)
+		}
+	}
+}

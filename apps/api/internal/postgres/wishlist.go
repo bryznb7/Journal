@@ -77,11 +77,13 @@ func (s *Store) UpdateWishlistItem(ctx context.Context, userID, id int64, input 
 }
 
 func (s *Store) DeleteWishlistItem(ctx context.Context, userID, id int64) error {
-	count, err := gen.New(s.db).DeleteWishlistItem(ctx, gen.DeleteWishlistItemParams{UserID: userID, ID: id})
-	if err == nil && count == 0 {
-		return wishlist.ErrMissing
-	}
-	return err
+	return s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
+		count, err := queries.DeleteWishlistItem(ctx, gen.DeleteWishlistItemParams{UserID: userID, ID: id})
+		if err == nil && count == 0 {
+			return wishlist.ErrMissing
+		}
+		return err
+	})
 }
 
 func (s *Store) ListWishlistItems(ctx context.Context, userID int64, today string) ([]wishlist.WishlistItem, error) {

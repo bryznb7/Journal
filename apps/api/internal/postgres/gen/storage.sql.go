@@ -9,6 +9,49 @@ import (
 	"context"
 )
 
+const lockStorageBytes = `-- name: LockStorageBytes :one
+SELECT storage_bytes
+FROM users
+WHERE id = $1
+FOR UPDATE
+`
+
+func (q *Queries) LockStorageBytes(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, lockStorageBytes, id)
+	var storage_bytes int64
+	err := row.Scan(&storage_bytes)
+	return storage_bytes, err
+}
+
+const setStorageBytes = `-- name: SetStorageBytes :exec
+UPDATE users
+SET storage_bytes = $2
+WHERE id = $1
+`
+
+type SetStorageBytesParams struct {
+	ID           int64 `json:"id"`
+	StorageBytes int64 `json:"storage_bytes"`
+}
+
+func (q *Queries) SetStorageBytes(ctx context.Context, arg SetStorageBytesParams) error {
+	_, err := q.db.Exec(ctx, setStorageBytes, arg.ID, arg.StorageBytes)
+	return err
+}
+
+const storageBytes = `-- name: StorageBytes :one
+SELECT storage_bytes
+FROM users
+WHERE id = $1
+`
+
+func (q *Queries) StorageBytes(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, storageBytes, id)
+	var storage_bytes int64
+	err := row.Scan(&storage_bytes)
+	return storage_bytes, err
+}
+
 const userStorageBytes = `-- name: UserStorageBytes :one
 SELECT ((SELECT coalesce(sum(coalesce(octet_length(content), 0)), 0) + count(*) * 256 FROM daily_entries WHERE daily_entries.user_id = $1)
       + (SELECT coalesce(sum(coalesce(octet_length(content), 0)), 0) + count(*) * 256 FROM journal_versions WHERE journal_versions.user_id = $1)

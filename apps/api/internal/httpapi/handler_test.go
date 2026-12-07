@@ -309,7 +309,7 @@ func TestQuotaAndBusyErrors(t *testing.T) {
 		status int
 		body   string
 	}{
-		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"Your Dearo storage is full (40 MiB). Delete or shorten something, or delete a day's version history, to keep saving."}}` + "\n"},
+		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"` + postgres.ErrStorageFull.Error() + `"}}` + "\n"},
 		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"},
 	}
 	for _, route := range routes {

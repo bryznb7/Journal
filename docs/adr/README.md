@@ -80,4 +80,5 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0063](0063-search-and-on-this-day-indexes.md) | API | Search and On this day read indexes, not every row of the account |
 | [0064](0064-journal-version-previews.md) | API | Version history lists previews and fetches one full text at a time |
 | [0066](0066-typed-addresses-leave-memory.md) | Accounts | Typed addresses leave server memory on a timer, and Help and /privacy quote numbers the auth tests generate |
+| [0067](0067-storage-counter.md) | API | Account size is a counter kept by triggers, and every writer of an account takes its row lock first |
 | [0068](0068-postgres-major-upgrades-by-hand.md) | Operations | PostgreSQL major upgrades are done by hand, never by a version-update pull request |
