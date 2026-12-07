@@ -193,25 +193,46 @@ func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor
 
 func (s *Store) ListOnThisDay(ctx context.Context, userID int64, params readmodels.OnThisDayParams) (readmodels.OnThisDay, error) {
 	queries := gen.New(s.db)
-	entryRows, err := queries.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{
-		UserID: userID, BeforeDate: pgtype.Date{Time: params.BeforeDate, Valid: true}, Days: params.Days,
-	})
+	bounds, err := queries.GetOnThisDayBounds(ctx, userID)
 	if err != nil {
 		return readmodels.OnThisDay{}, err
 	}
-	entries := make([]readmodels.JournalRow, len(entryRows))
-	for index, row := range entryRows {
-		entries[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content}
+	entries := []readmodels.JournalRow{}
+	if bounds.FirstDate.Valid && bounds.LastDate.Valid {
+		dates := []pgtype.Date{}
+		for _, date := range params.EntryDates(bounds.FirstDate.Time, bounds.LastDate.Time) {
+			dates = append(dates, pgtype.Date{Time: date, Valid: true})
+		}
+		if len(dates) > 0 {
+			entryRows, err := queries.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{UserID: userID, Dates: dates})
+			if err != nil {
+				return readmodels.OnThisDay{}, err
+			}
+			for _, row := range entryRows {
+				entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content})
+			}
+		}
 	}
-	thoughtRows, err := queries.ListOnThisDayThoughts(ctx, gen.ListOnThisDayThoughtsParams{
-		UserID: userID, Before: pgtype.Timestamptz{Time: params.Before, Valid: true}, TimeZone: params.TimeZone, Days: params.Days,
-	})
-	if err != nil {
-		return readmodels.OnThisDay{}, err
-	}
-	memoryThoughts := make([]readmodels.ThoughtRow, len(thoughtRows))
-	for index, row := range thoughtRows {
-		memoryThoughts[index] = readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Content: row.Content, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName}
+	memoryThoughts := []readmodels.ThoughtRow{}
+	if bounds.FirstCreatedAt.Valid && bounds.LastCreatedAt.Valid {
+		spans := []pgtype.Range[pgtype.Timestamptz]{}
+		for _, span := range params.ThoughtSpans(bounds.FirstCreatedAt.Time, bounds.LastCreatedAt.Time) {
+			spans = append(spans, pgtype.Range[pgtype.Timestamptz]{
+				Lower: pgtype.Timestamptz{Time: span.Start, Valid: true}, Upper: pgtype.Timestamptz{Time: span.End, Valid: true},
+				LowerType: pgtype.Inclusive, UpperType: pgtype.Exclusive, Valid: true,
+			})
+		}
+		if len(spans) > 0 {
+			thoughtRows, err := queries.ListOnThisDayThoughts(ctx, gen.ListOnThisDayThoughtsParams{
+				Spans: spans, UserID: userID, Before: pgtype.Timestamptz{Time: params.Before, Valid: true}, TimeZone: params.TimeZone, Days: params.Days,
+			})
+			if err != nil {
+				return readmodels.OnThisDay{}, err
+			}
+			for _, row := range thoughtRows {
+				memoryThoughts = append(memoryThoughts, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Content: row.Content, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
+			}
+		}
 	}
 	page, err := readmodels.MergeMemories(entries, memoryThoughts, params.TimeZone, readmodels.Cursor{})
 	if err != nil {

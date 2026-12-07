@@ -489,10 +489,14 @@ func TestNELIsBlankInEveryQuery(t *testing.T) {
 	check("ListFirstMemoryThoughts", len(firstT), err)
 	nextT, err := q.ListNextMemoryThoughts(ctx, gen.ListNextMemoryThoughtsParams{UserID: user, BeforeCreatedAt: later, BeforeID: 1 << 40, RowLimit: 10})
 	check("ListNextMemoryThoughts", len(nextT), err)
-	otdE, err := q.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{UserID: user, BeforeDate: date("2026-11-18"), Days: []string{"11-18"}})
+	otdE, err := q.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{UserID: user, Dates: []pgtype.Date{date("2025-11-18")}})
 	check("ListOnThisDayEntries", len(otdE), err)
+	span := pgtype.Range[pgtype.Timestamptz]{
+		Lower: pgtype.Timestamptz{Time: time.Date(2025, 11, 17, 0, 0, 0, 0, time.UTC), Valid: true}, Upper: pgtype.Timestamptz{Time: time.Date(2025, 11, 20, 0, 0, 0, 0, time.UTC), Valid: true},
+		LowerType: pgtype.Inclusive, UpperType: pgtype.Exclusive, Valid: true,
+	}
 	otdT, err := q.ListOnThisDayThoughts(ctx, gen.ListOnThisDayThoughtsParams{
-		UserID: user, Before: pgtype.Timestamptz{Time: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Valid: true}, TimeZone: "UTC", Days: []string{"11-18"},
+		Spans: []pgtype.Range[pgtype.Timestamptz]{span}, UserID: user, Before: pgtype.Timestamptz{Time: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Valid: true}, TimeZone: "UTC", Days: []string{"11-18"},
 	})
 	check("ListOnThisDayThoughts", len(otdT), err)
 	if ids := claim(t, store, time.Date(2025, 11, 18, 12, 5, 0, 0, time.UTC)); !claimed(ids, user) {

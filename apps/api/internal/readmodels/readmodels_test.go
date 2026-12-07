@@ -136,8 +136,11 @@ func TestParseSearchBuildsPrefixQueryAndFilters(t *testing.T) {
 	for index := range tokens {
 		tokens[index] = string(rune('0' + index%10))
 	}
-	if params, err := ParseSearch(url.Values{"q": {strings.Join(tokens, " ")}}, "2026-11-05"); err != nil || *params.TSQuery != `'0':* & '1':* & '2':* & '3':* & '4':* & '5':* & '6':* & '7':*` {
+	if params, err := ParseSearch(url.Values{"q": {strings.Join(tokens, " ")}}, "2026-11-05"); err != nil || *params.TSQuery != "'"+strings.Join(tokens, "':* & '")+"':*" {
 		t.Fatalf("long ParseSearch = %#v, %v", params, err)
+	}
+	if params, err := ParseSearch(url.Values{"q": {strings.Join(tokens, ",") + ",0"}}, "2026-11-05"); err != ErrInvalidSearch {
+		t.Fatalf("101-token ParseSearch = %#v, %v", params, err)
 	}
 	if params, err := ParseSearch(url.Values{"q": {"walk"}, "section": {"journal"}}, "2026-11-05"); err != nil || params.Section != "journal" || params.RowLimit != 51 {
 		t.Fatalf("section ParseSearch = %#v, %v", params, err)
@@ -255,6 +258,53 @@ func TestParseOnThisDayBuildsDaysAndRejectsAmbiguousZones(t *testing.T) {
 		if _, err := ParseOnThisDay("2026-11-04", zone); err != nil {
 			t.Fatalf("ParseOnThisDay(%q) error = %v", zone, err)
 		}
+	}
+}
+
+func TestOnThisDayCandidatesCoverEveryYearOfData(t *testing.T) {
+	day := func(value string) time.Time {
+		parsed, err := time.Parse(time.DateOnly, value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	dates := func(values []time.Time) []string {
+		out := []string{}
+		for _, value := range values {
+			out = append(out, value.Format(time.DateOnly))
+		}
+		return out
+	}
+	feb28, err := ParseOnThisDay("2027-02-28", "Asia/Tokyo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := dates(feb28.EntryDates(day("2023-06-01"), day("2030-01-01"))), []string{"2026-02-28", "2025-02-28", "2024-02-28", "2024-02-29", "2023-02-28"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Feb 28 entry dates = %v, want %v", got, want)
+	}
+	spans := feb28.ThoughtSpans(day("2024-01-01"), day("2025-06-01"))
+	if len(spans) != 4 || !spans[0].Start.Equal(day("2026-02-27")) || !spans[0].End.Equal(day("2026-03-02")) ||
+		!spans[2].Start.Equal(day("2024-02-27")) || !spans[2].End.Equal(day("2024-03-02")) || !spans[3].Start.Equal(day("2023-02-27")) {
+		t.Fatalf("Feb 28 thought spans = %v", spans)
+	}
+	for index := 1; index < len(spans); index++ {
+		if !spans[index].End.Before(spans[index-1].Start) {
+			t.Fatalf("thought spans overlap: %v", spans)
+		}
+	}
+	feb29, err := ParseOnThisDay("2028-02-29", "UTC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := dates(feb29.EntryDates(day("2019-01-01"), day("2028-03-01"))), []string{"2024-02-29", "2020-02-29"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("Feb 29 entry dates = %v, want %v", got, want)
+	}
+	if got := feb29.ThoughtSpans(day("2026-01-01"), day("2026-06-01")); len(got) != 0 {
+		t.Fatalf("Feb 29 spans without a leap year = %v", got)
+	}
+	if got := feb28.EntryDates(day("2027-03-01"), day("2027-03-01")); len(got) != 0 {
+		t.Fatalf("entry dates after the request = %v", got)
 	}
 }
 

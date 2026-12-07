@@ -23,6 +23,7 @@ All product endpoints run behind `auth.Service.Middleware` and use the session's
 `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route.
 `GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `q` or `typeId`; `/journal/{date}` uses it for the thoughts under "This day" in its margin, and `/week` for the week's thoughts.
 `GET /api/memories/on-this-day?date=&timeZone=` returns `{items}`: at most the 20 newest earlier-year entries and thoughts on the same month and day as `date` (a Feb 28 request in a non-leap year also matches Feb 29), a thought's day being its `createdAt` in `timeZone`; `timeZone` must be `UTC` or contain `/`.
+It looks up that day in each year between the account's first and last entry or thought instead of scanning the account (ADR 0063).
 Home's memory part and the Memories page (for the chosen `?date=`, its "Earlier years" rail and reading leaf) use it.
 `GET /api/review/year/{year}` returns aggregates only (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint.
 `GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first; Home, `/week` and the year page's last twelve months read it.
@@ -58,6 +59,7 @@ Migration `000010` truncates `thoughts.created_at` to milliseconds, and `CreateT
 Migration `000011` adds `reminder_sent_time`, the reminder time the day's claim was for, backfilled from `reminder_time` where `reminder_sent_on` is set; only the last claimed time is kept, so moving back to an earlier time still inside its window resends.
 Migration `000012` adds `id`, `created_at`, `last_seen_at` and `device_label` to `sessions` (existing rows get `expires_at` minus 30 days and an empty label) and an index on `sessions.user_id`; its down drops them.
 Migration `000013` adds the two-factor columns on `users` and the `recovery_codes` table (see Accounts and security); its down drops them.
+Migration `000014` creates the `pg_trgm` extension, which the database image must ship (the official PostgreSQL images do), adds the stored generated `search_vector` columns on `daily_entries` and `thoughts`, and indexes them and the lowercased text for search (ADR 0063); it rewrites both tables, and its down drops the indexes, the columns and the extension.
 Old data is kept as read-only archives under ignored `data/` (and in the separate `daybook-local` volume where one still exists); the app does not use them.
 
 ## Releases and the version handshake

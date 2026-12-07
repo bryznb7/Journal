@@ -146,6 +146,40 @@ func ParseOnThisDay(date, timeZone string) (OnThisDayParams, error) {
 	}, nil
 }
 
+type Span struct {
+	Start, End time.Time
+}
+
+func (params OnThisDayParams) EntryDates(first, last time.Time) []time.Time {
+	dates := []time.Time{}
+	for year := min(params.BeforeDate.Year()-1, last.Year()); year >= first.Year(); year-- {
+		dates = append(dates, params.daysIn(year)...)
+	}
+	return dates
+}
+
+func (params OnThisDayParams) ThoughtSpans(first, last time.Time) []Span {
+	spans := []Span{}
+	for year := min(params.Before.Year(), last.UTC().Year()+1); year >= first.UTC().Year()-1; year-- {
+		if days := params.daysIn(year); len(days) > 0 {
+			spans = append(spans, Span{Start: days[0].Add(-24 * time.Hour), End: days[len(days)-1].Add(48 * time.Hour)})
+		}
+	}
+	return spans
+}
+
+func (params OnThisDayParams) daysIn(year int) []time.Time {
+	days := []time.Time{}
+	for _, value := range params.Days {
+		monthDay, err := time.Parse("01-02", value)
+		day := time.Date(year, monthDay.Month(), monthDay.Day(), 0, 0, 0, 0, time.UTC)
+		if err == nil && day.Month() == monthDay.Month() {
+			days = append(days, day)
+		}
+	}
+	return days
+}
+
 func SummarizeMonth(month, today string, entries []JournalRow) (MonthSummary, error) {
 	start, end, err := MonthBounds(month)
 	if err != nil {
@@ -235,7 +269,7 @@ func ParseSearch(query url.Values, today string) (SearchParams, error) {
 		}
 		params.Pattern = &pattern
 	}
-	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), 8)
+	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), -1)
 	if len(tokens) > 0 {
 		tsquery := "'" + strings.Join(tokens, "':* & '") + "':*"
 		params.TSQuery = &tsquery

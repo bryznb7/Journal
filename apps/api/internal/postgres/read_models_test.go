@@ -232,6 +232,42 @@ func TestSearchSectionLimitsAndMoreFlags(t *testing.T) {
 	}
 }
 
+func TestSearchUsesEveryWordOfALongQuery(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	words := []string{"amber", "basil", "cedar", "dune", "ember", "fjord", "grove", "heath", "inlet", "juniper", "kestrel", "lagoon"}
+	reversed := slices.Clone(words)
+	slices.Reverse(reversed)
+	every := strings.Join(reversed, " ")
+	firstEight := strings.Join(words[:8], " ")
+	for date, content := range map[string]string{"2026-10-01": every, "2026-10-02": firstEight} {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, content, nil, false, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: content}, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	result := searchFor(t, store, alice, "q="+url.QueryEscape(strings.Join(words, " ")))
+	if got := journalContents(result); !slices.Equal(got, []string{every}) {
+		t.Fatalf("journal = %q, want only the entry holding all %d words", got, len(words))
+	}
+	if len(result.Thoughts) != 1 || result.Thoughts[0].Content != every {
+		t.Fatalf("thoughts = %#v, want only the thought holding all %d words", result.Thoughts, len(words))
+	}
+	longest := strings.TrimSpace(strings.Repeat("x ", 100))
+	if got := searchFor(t, store, alice, "q="+url.QueryEscape(longest)); len(got.Journal)+len(got.Thoughts) != 0 {
+		t.Fatalf("100-token query = %#v", got)
+	}
+}
+
 func TestSearchDateFiltersUseTimeZone(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
@@ -608,6 +644,80 @@ func TestOnThisDayCapsAtTwentyNewest(t *testing.T) {
 	}
 	if got := onThisDayKeys(t, store, alice, "2026-11-04", "UTC"); !reflect.DeepEqual(got, want) || len(got) != 20 {
 		t.Fatalf("got %d %v, want %v", len(got), got, want)
+	}
+}
+
+func TestOnThisDayReachesEveryEarlierYear(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	for _, date := range []string{"0001-11-04", "1901-11-04", "1901-11-05", "2025-11-04", "2026-11-04"} {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, "Entry "+date, nil, false, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stamp := range []time.Time{time.Date(1970, 11, 4, 12, 0, 0, 0, time.UTC), time.Date(2025, 11, 4, 12, 0, 0, 0, time.UTC)} {
+		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "Thought"}, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for date, want := range map[string][]string{
+		"2026-11-04": {"journal 2025-11-04", "thought 2025-11-04", "thought 1970-11-04", "journal 1901-11-04", "journal 0001-11-04"},
+		"9999-11-04": {"journal 2026-11-04", "journal 2025-11-04", "thought 2025-11-04", "thought 1970-11-04", "journal 1901-11-04", "journal 0001-11-04"},
+		"1901-11-04": {"journal 0001-11-04"},
+		"0001-11-04": {},
+		"2026-11-05": {"journal 1901-11-05"},
+	} {
+		if got := onThisDayKeys(t, store, alice, date, "UTC"); !slices.Equal(got, want) {
+			t.Fatalf("%s = %v, want %v", date, got, want)
+		}
+	}
+}
+
+func TestOnThisDayThoughtZoneEdges(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	for _, stamp := range []time.Time{
+		time.Date(2024, 12, 31, 10, 30, 0, 0, time.UTC),
+		time.Date(2025, 1, 1, 10, 0, 0, 0, time.UTC),
+		time.Date(2024, 2, 28, 20, 0, 0, 0, time.UTC),
+		time.Date(2022, 9, 11, 4, 0, 0, 0, time.UTC),
+	} {
+		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: "Thought " + stamp.Format(time.RFC3339)}, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, test := range []struct {
+		date, zone string
+		want       []string
+	}{
+		{"2026-01-01", "Pacific/Kiritimati", []string{"thought 2025-01-01"}},
+		{"2025-12-31", "Pacific/Kiritimati", []string{}},
+		{"2025-12-31", "UTC", []string{"thought 2024-12-31"}},
+		{"2025-12-31", "Pacific/Pago_Pago", []string{"thought 2024-12-31"}},
+		{"2026-01-01", "UTC", []string{"thought 2025-01-01"}},
+		{"2027-02-28", "Asia/Tokyo", []string{"thought 2024-02-29"}},
+		{"2028-02-28", "Asia/Tokyo", []string{}},
+		{"2027-02-28", "UTC", []string{"thought 2024-02-28"}},
+		{"2023-09-11", "America/Santiago", []string{"thought 2022-09-11"}},
+		{"2023-09-10", "America/Santiago", []string{}},
+	} {
+		if got := onThisDayKeys(t, store, alice, test.date, test.zone); !slices.Equal(got, test.want) {
+			t.Fatalf("%s %s = %v, want %v", test.date, test.zone, got, test.want)
+		}
 	}
 }
 

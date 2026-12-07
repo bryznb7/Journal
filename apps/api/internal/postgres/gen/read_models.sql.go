@@ -11,6 +11,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getOnThisDayBounds = `-- name: GetOnThisDayBounds :one
+SELECT (SELECT min(date) FROM daily_entries WHERE daily_entries.user_id = $1)::date AS first_date,
+       (SELECT max(date) FROM daily_entries WHERE daily_entries.user_id = $1)::date AS last_date,
+       (SELECT min(created_at) FROM thoughts WHERE thoughts.user_id = $1)::timestamptz AS first_created_at,
+       (SELECT max(created_at) FROM thoughts WHERE thoughts.user_id = $1)::timestamptz AS last_created_at
+`
+
+type GetOnThisDayBoundsRow struct {
+	FirstDate      pgtype.Date        `json:"first_date"`
+	LastDate       pgtype.Date        `json:"last_date"`
+	FirstCreatedAt pgtype.Timestamptz `json:"first_created_at"`
+	LastCreatedAt  pgtype.Timestamptz `json:"last_created_at"`
+}
+
+func (q *Queries) GetOnThisDayBounds(ctx context.Context, userID int64) (GetOnThisDayBoundsRow, error) {
+	row := q.db.QueryRow(ctx, getOnThisDayBounds, userID)
+	var i GetOnThisDayBoundsRow
+	err := row.Scan(
+		&i.FirstDate,
+		&i.LastDate,
+		&i.FirstCreatedAt,
+		&i.LastCreatedAt,
+	)
+	return i, err
+}
+
 const listDashboardEntries = `-- name: ListDashboardEntries :many
 SELECT date, content
 FROM daily_entries
@@ -295,17 +321,15 @@ func (q *Queries) ListNextMemoryThoughts(ctx context.Context, arg ListNextMemory
 const listOnThisDayEntries = `-- name: ListOnThisDayEntries :many
 SELECT date, content
 FROM daily_entries
-WHERE user_id = $1 AND date < $2
-  AND to_char(date, 'MM-DD') = ANY($3::text[])
+WHERE user_id = $1 AND date = ANY($2::date[])
   AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
 ORDER BY date DESC
 LIMIT 21
 `
 
 type ListOnThisDayEntriesParams struct {
-	UserID     int64       `json:"user_id"`
-	BeforeDate pgtype.Date `json:"before_date"`
-	Days       []string    `json:"days"`
+	UserID int64         `json:"user_id"`
+	Dates  []pgtype.Date `json:"dates"`
 }
 
 type ListOnThisDayEntriesRow struct {
@@ -314,7 +338,7 @@ type ListOnThisDayEntriesRow struct {
 }
 
 func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEntriesParams) ([]ListOnThisDayEntriesRow, error) {
-	rows, err := q.db.Query(ctx, listOnThisDayEntries, arg.UserID, arg.BeforeDate, arg.Days)
+	rows, err := q.db.Query(ctx, listOnThisDayEntries, arg.UserID, arg.Dates)
 	if err != nil {
 		return nil, err
 	}
@@ -334,24 +358,32 @@ func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEnt
 }
 
 const listOnThisDayThoughts = `-- name: ListOnThisDayThoughts :many
-SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at,
+SELECT matches.id, matches.title, matches.content, matches.created_at,
        coalesce(thought_types.name, 'Uncategorized')::text AS type_name
-FROM thoughts
-LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
-WHERE thoughts.user_id = $1
-  AND thoughts.created_at < $2
-  AND to_char(thoughts.created_at AT TIME ZONE $3::text, 'MM-DD') = ANY($4::text[])
-  AND (btrim(coalesce(thoughts.title, ''), E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
-       OR btrim(thoughts.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> '')
-ORDER BY thoughts.created_at DESC, thoughts.id DESC
+FROM unnest($1::tstzrange[]) AS spans (span)
+CROSS JOIN LATERAL (
+    SELECT thoughts.id, thoughts.user_id, thoughts.type_id, thoughts.title, thoughts.content, thoughts.created_at
+    FROM thoughts
+    WHERE thoughts.user_id = $2
+      AND thoughts.created_at >= lower(spans.span) AND thoughts.created_at < upper(spans.span)
+      AND thoughts.created_at < $3
+      AND to_char(thoughts.created_at AT TIME ZONE $4::text, 'MM-DD') = ANY($5::text[])
+      AND (btrim(coalesce(thoughts.title, ''), E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+           OR btrim(thoughts.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> '')
+    ORDER BY thoughts.created_at DESC, thoughts.id DESC
+    LIMIT 21
+) AS matches
+LEFT JOIN thought_types ON thought_types.user_id = matches.user_id AND thought_types.id = matches.type_id
+ORDER BY matches.created_at DESC, matches.id DESC
 LIMIT 21
 `
 
 type ListOnThisDayThoughtsParams struct {
-	UserID   int64              `json:"user_id"`
-	Before   pgtype.Timestamptz `json:"before"`
-	TimeZone string             `json:"time_zone"`
-	Days     []string           `json:"days"`
+	Spans    []pgtype.Range[pgtype.Timestamptz] `json:"spans"`
+	UserID   int64                              `json:"user_id"`
+	Before   pgtype.Timestamptz                 `json:"before"`
+	TimeZone string                             `json:"time_zone"`
+	Days     []string                           `json:"days"`
 }
 
 type ListOnThisDayThoughtsRow struct {
@@ -364,6 +396,7 @@ type ListOnThisDayThoughtsRow struct {
 
 func (q *Queries) ListOnThisDayThoughts(ctx context.Context, arg ListOnThisDayThoughtsParams) ([]ListOnThisDayThoughtsRow, error) {
 	rows, err := q.db.Query(ctx, listOnThisDayThoughts,
+		arg.Spans,
 		arg.UserID,
 		arg.Before,
 		arg.TimeZone,
@@ -448,17 +481,26 @@ FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
   AND ($2::text IS NULL
-       OR lower(coalesce(thoughts.title, '')) LIKE $2::text ESCAPE '\'
-       OR lower(thoughts.content) LIKE $2::text ESCAPE '\'
-       OR lower(coalesce(thought_types.name, '')) LIKE $2::text ESCAPE '\'
-       OR ($3::text IS NOT NULL
-           AND to_tsvector('simple'::regconfig, left(coalesce(thoughts.title, '') || ' ' || thoughts.content, 200000)) @@ to_tsquery('simple'::regconfig, $3::text)))
+       OR thoughts.id IN (
+           SELECT matching.id
+           FROM thoughts AS matching
+           WHERE matching.user_id = $1
+             AND (lower(coalesce(matching.title, '')) LIKE $2::text ESCAPE '\'
+                  OR lower(matching.content) LIKE $2::text ESCAPE '\'
+                  OR ($3::text IS NOT NULL
+                      AND matching.search_vector @@ to_tsquery('simple'::regconfig, $3::text)))
+           UNION ALL
+           SELECT typed.id
+           FROM thoughts AS typed
+           JOIN thought_types AS matching_types ON matching_types.user_id = typed.user_id AND matching_types.id = typed.type_id
+           WHERE typed.user_id = $1
+             AND lower(matching_types.name) LIKE $2::text ESCAPE '\'))
   AND ($4::timestamptz IS NULL OR thoughts.created_at >= $4::timestamptz)
   AND ($5::timestamptz IS NULL OR thoughts.created_at < $5::timestamptz)
   AND ($6::text IS NULL
        OR coalesce(thoughts.title, '') ~* $6::text
        OR thoughts.content ~* $6::text)
-ORDER BY coalesce(ts_rank(to_tsvector('simple'::regconfig, left(coalesce(thoughts.title, '') || ' ' || thoughts.content, 200000)), to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
+ORDER BY coalesce(ts_rank(thoughts.search_vector, to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
          thoughts.updated_at DESC, thoughts.id DESC
 LIMIT $7::int
 `
@@ -526,11 +568,11 @@ WHERE user_id = $1
   AND ($2::text IS NULL
        OR lower(content) LIKE $2::text ESCAPE '\'
        OR ($3::text IS NOT NULL
-           AND to_tsvector('simple'::regconfig, left(content, 200000)) @@ to_tsquery('simple'::regconfig, $3::text)))
+           AND search_vector @@ to_tsquery('simple'::regconfig, $3::text)))
   AND ($4::date IS NULL OR date >= $4::date)
   AND ($5::date IS NULL OR date <= $5::date)
   AND ($6::text IS NULL OR content ~* $6::text)
-ORDER BY coalesce(ts_rank(to_tsvector('simple'::regconfig, left(content, 200000)), to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
+ORDER BY coalesce(ts_rank(search_vector, to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
          updated_at DESC, date DESC
 LIMIT $7::int
 `

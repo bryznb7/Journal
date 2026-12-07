@@ -28,11 +28,12 @@ type AppSetting struct {
 }
 
 type DailyEntry struct {
-	UserID    int64              `json:"user_id"`
-	Date      pgtype.Date        `json:"date"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	UserID       int64              `json:"user_id"`
+	Date         pgtype.Date        `json:"date"`
+	Content      string             `json:"content"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	SearchVector interface{}        `json:"search_vector"`
 }
 
 type JournalVersion struct {
@@ -67,13 +68,14 @@ type Session struct {
 }
 
 type Thought struct {
-	ID        int64              `json:"id"`
-	UserID    int64              `json:"user_id"`
-	TypeID    pgtype.Int8        `json:"type_id"`
-	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID           int64              `json:"id"`
+	UserID       int64              `json:"user_id"`
+	TypeID       pgtype.Int8        `json:"type_id"`
+	Title        pgtype.Text        `json:"title"`
+	Content      string             `json:"content"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	SearchVector interface{}        `json:"search_vector"`
 }
 
 type ThoughtType struct {
