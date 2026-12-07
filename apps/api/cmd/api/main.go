@@ -66,12 +66,18 @@ func main() {
 	purgeTicker := time.NewTicker(time.Hour)
 	defer purgeTicker.Stop()
 	go accounts.RunPurge(ctx, purgeTicker.C)
+	schedulerDone := make(chan struct{})
 	if cfg.VAPIDKey != nil {
 		sender := push.Sender{Client: push.NewClient(), Now: time.Now, PublicKey: cfg.VAPIDPublicKey, Subject: cfg.VAPIDSubject, Key: cfg.VAPIDKey}
 		scheduler := push.Scheduler{Store: store, Send: sender.Send, Now: time.Now, Logger: logger}
-		ticker := time.NewTicker(time.Minute)
+		ticker := time.NewTicker(push.TickInterval)
 		defer ticker.Stop()
-		go scheduler.Run(ctx, ticker.C)
+		go func() {
+			defer close(schedulerDone)
+			scheduler.Run(ctx, ticker.C)
+		}()
+	} else {
+		close(schedulerDone)
 	}
 
 	server := newServer(cfg, httpapi.New(httpapi.Options{
@@ -101,6 +107,10 @@ func main() {
 		if err = server.Shutdown(shutdownCtx); err != nil {
 			logger.Error("shut down API", "error", err)
 			os.Exit(1)
+		}
+		select {
+		case <-schedulerDone:
+		case <-shutdownCtx.Done():
 		}
 	}
 }

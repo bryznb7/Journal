@@ -48,25 +48,58 @@ ON CONFLICT (endpoint) DO UPDATE
 SET user_id = EXCLUDED.user_id;
 
 -- name: ClaimDueReminders :many
-UPDATE app_settings s
-SET reminder_sent_on = ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date,
-    reminder_sent_time = s.reminder_time
-WHERE s.reminder_time IS NOT NULL
-  AND ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::time < interval '1 hour'
-  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
-           AND s.reminder_sent_time IS NOT DISTINCT FROM s.reminder_time)
-  AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
-  AND NOT EXISTS (
-      SELECT 1
-      FROM daily_entries e
-      WHERE e.user_id = s.user_id
-        AND e.date = ((sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
-        AND btrim(e.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
-  )
-RETURNING s.user_id;
+WITH due AS (
+    SELECT s.user_id,
+           s.reminder_time,
+           (sqlc.arg(now)::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval AS since
+    FROM app_settings s
+    WHERE s.reminder_time IS NOT NULL
+      AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
+), claimable AS (
+    SELECT d.user_id, d.since::date AS day, d.reminder_time
+    FROM due d
+    WHERE d.since::time < interval '1 hour'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM reminder_claims c
+          WHERE c.user_id = d.user_id
+            AND c.day = d.since::date
+            AND c.reminder_time = d.reminder_time
+            AND (c.done OR c.claimed_at > sqlc.arg(stale_before)::timestamptz)
+      )
+      AND NOT EXISTS (
+          SELECT 1
+          FROM daily_entries e
+          WHERE e.user_id = d.user_id
+            AND e.date = d.since::date
+            AND btrim(e.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+      )
+), claimed AS (
+    INSERT INTO reminder_claims AS c (user_id, day, reminder_time, claimed_at)
+    SELECT r.user_id, r.day, r.reminder_time, sqlc.arg(now)::timestamptz
+    FROM claimable r
+    ON CONFLICT (user_id, day, reminder_time) DO UPDATE
+    SET claimed_at = EXCLUDED.claimed_at
+    WHERE NOT c.done
+      AND c.claimed_at <= sqlc.arg(stale_before)::timestamptz
+    RETURNING c.user_id, c.day
+), pruned AS (
+    DELETE FROM reminder_claims earlier
+    USING claimed k
+    WHERE earlier.user_id = k.user_id
+      AND earlier.day < k.day - 1
+)
+SELECT k.user_id
+FROM claimed k;
+
+-- name: CompleteReminderClaim :exec
+UPDATE reminder_claims
+SET done = true
+WHERE user_id = $1
+  AND claimed_at = sqlc.arg(claimed_at)::timestamptz;
 
 -- name: ReleaseReminderClaim :exec
-UPDATE app_settings
-SET reminder_sent_on = NULL
+DELETE FROM reminder_claims
 WHERE user_id = $1
-  AND reminder_sent_on = ((sqlc.arg(now)::timestamptz AT TIME ZONE reminder_time_zone) - reminder_sent_time::interval)::date;
+  AND claimed_at = sqlc.arg(claimed_at)::timestamptz
+  AND NOT done;

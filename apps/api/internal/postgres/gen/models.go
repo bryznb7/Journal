@@ -57,6 +57,14 @@ type RecoveryCode struct {
 	UsedAt   pgtype.Timestamptz `json:"used_at"`
 }
 
+type ReminderClaim struct {
+	UserID       int64              `json:"user_id"`
+	Day          pgtype.Date        `json:"day"`
+	ReminderTime pgtype.Time        `json:"reminder_time"`
+	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
+	Done         bool               `json:"done"`
+}
+
 type Session struct {
 	TokenHash   []byte             `json:"token_hash"`
 	UserID      int64              `json:"user_id"`

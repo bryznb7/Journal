@@ -16,7 +16,7 @@ Every statement in `apps/api/db/queries/` that reads or writes user content filt
 Store methods take the user ID from the session, never from the request body.
 The cross-tenant statements are a short, named list:
 
-- `ClaimDueReminders` is the scheduler's one cross-tenant call: it claims every due account in one `UPDATE` and returns user IDs only, never content or endpoints; the scheduler then works per user through the scoped queries.
+- `ClaimDueReminders` is the scheduler's one cross-tenant call: it claims every due account in one statement (rows in `reminder_claims`, ADR 0026) and returns user IDs only, never content or endpoints; the scheduler then works per user through the scoped queries.
 - `UpsertPushSubscription` moves an existing endpoint row to the signed-in account (`ON CONFLICT (endpoint) DO UPDATE SET user_id`): an endpoint belongs to one browser, so when another account signs in on that browser and turns reminders on, the endpoint follows the browser instead of failing or keeping the previous account's reminder on that device.
 - The account purges in `apps/api/internal/auth` (`PurgeUnverified` and the two expired-row deletes in `PurgeExpired`) are the other cross-tenant statements.
 

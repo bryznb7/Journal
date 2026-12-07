@@ -57,8 +57,10 @@ func ParseKeys(public, private string) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
+const sendTimeout = 10 * time.Second
+
 func NewClient() *http.Client {
-	return &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return &http.Client{Timeout: sendTimeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 type Sender struct {

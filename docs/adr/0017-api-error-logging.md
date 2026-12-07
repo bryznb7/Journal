@@ -15,7 +15,7 @@ A `pgconn.PgError` can quote row values in `Detail`, and a `*url.Error` prints i
 `writeStorageError` logs a database error as its SQLSTATE and constraint name only, and any other error as its Go type.
 `ErrStorageFull` (413 `storage_full`) and `ErrBusy` (503 `busy`) are answers to the user, not storage failures, so they are not logged, and an ERROR line stays something an operator has to look at.
 `push.Sender.Send` unwraps a `*url.Error` before returning, so the error no longer carries the endpoint.
-The reminder scheduler logs user IDs, status codes and a timeout flag, never endpoints or send errors, which can contain them.
+The reminder scheduler logs user IDs, status codes, a timeout flag and, for a tick that overran, its user count and seconds, never endpoints or send errors, which can contain them.
 `newServer` sets `ErrorLog` to the JSON logger at error level, so a handler panic and its stack become one `"level":"ERROR"` line that the alert sees.
 
 ## Consequences

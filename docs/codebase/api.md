@@ -7,7 +7,7 @@
 The Go API checks every private request against an internal numeric user ID attached by `apps/api/internal/auth/`.
 The old Node server and vanilla browser have been removed.
 SQLite is not part of the running app.
-`main.go` also handles the `vapid-keys` argument (prints the keys and exits) and, when the `VAPID_*` values are set, starts the `internal/push` scheduler, which ticks every minute and sends sequentially.
+`main.go` also handles the `vapid-keys` argument (prints the keys and exits) and, when the `VAPID_*` values are set, starts the `internal/push` scheduler, which ticks every minute (`push.TickInterval`) and sends through a pool of eight workers; on shutdown `main` waits for it, within the shutdown timeout, so it can release the claims it did not finish.
 It always starts `auth.Service.RunPurge` on an hourly tick: `PurgeUnverified` deletes never-verified local accounts (no `email_verified_at`, a password hash, `created_at` older than `unverifiedLifetime`, 7 days) with `app_settings` and the rest going by cascade; signing up again resets `created_at`, so the 7 days restart, an account with an unexpired `verify` token is skipped (a resent link keeps it for that link's 24 hours), and verified accounts and legacy rows without a password hash are never touched.
 Each tick then runs `PurgeExpired`, which deletes expired sessions and account tokens; each purge logs its own error and the tick carries on.
 `apps/api/internal/reminder/` parses and validates the `PUT /api/reminder` body, and the reminder and push-subscription queries are in `apps/api/db/queries/reminders.sql`.
@@ -41,10 +41,18 @@ The week review also reads `GET /api/journal/{date}` for up to eight days (the w
 ## Reminders
 
 `GET`, `PUT` and `DELETE /api/reminder` and `POST` and `DELETE /api/reminder/device` manage the reminder; `GET` returns `{time,timeZone,devices,thisDevice,publicKey}`.
-A reminder is sent within a 60-minute window after the set time, at most once per local day for a given time (moving to a new time re-arms today; turning reminders off and on, or saving the same time from a device in another zone, does not), and not when that day's entry is non-blank.
+A reminder is sent within a 60-minute window after the set time, at most once per local day for a given time (moving to a new time re-arms today; moving back to a time already reminded that day, turning reminders off and on, or saving the same time from a device in another zone does not), and not when that day's entry is non-blank.
 The reminder's day is the local date at the set time, so a window that crosses local midnight (for example 23:30 to 00:30) still claims, and checks the entry of, the day it started.
-The scheduler claims a user before sending; when listing devices fails, or no device accepts and at least one send failed with a network error, timeout, 429 or 5xx, it releases the claim (`ReleaseReminderClaim`, guarded by the claimed reminder day) so a later tick in the window retries.
-A user is never released after any device accepted, and a crash between claim and send still loses that day's reminder.
+The scheduler claims a user before sending; each claim is a `reminder_claims` row keyed by user, reminder day and reminder time, holding when it was taken (`claimed_at`) and whether it is `done`.
+`ClaimDueReminders` (an `INSERT ... ON CONFLICT DO UPDATE`) takes a due time that has no row, or retakes one that is not done and was claimed at least the 5-minute lease ago (`claimLease` in `internal/push/scheduler.go`), so a crash or deploy between claim and send is retried by a later tick inside the window, and concurrent claimers on several API instances get each claim once.
+Claiming a user also deletes that user's rows from before the previous reminder day, which keeps a window that crosses midnight covered.
+The scheduler marks the claim done (`CompleteReminderClaim`) as soon as one device accepts, or when nothing is left to retry (no devices, every device gone, or only permanent refusals).
+When listing devices fails, or no device accepts and at least one send failed with a network error, timeout, 429 or 5xx, it releases the claim (`ReleaseReminderClaim` deletes a row that is not done) so the next tick retries; a done claim is never released or retaken.
+Completion and release act only on the claim that tick took (the user and its `claimed_at`), so a late release cannot undo a newer claim.
+Eight workers (`poolSize`) share a tick's claimed users, and each sends to one user's devices one at a time in list order.
+A tick stops starting sends 3 minutes after it began (`sendBudget`, which with the 10-second `sendTimeout` ends inside the lease), cancels sends still in flight, releases the users it did not reach, and logs a `reminder tick overran` warning with counts only when it took longer than a minute.
+A shutdown cancels the tick the same way, and releases and completions run on a context detached from it (5 s each).
+A claim lost to a crash in the last five minutes of its window is not retaken, because the window closes first, and a crash between a device accepting and the completion being stored sends that reminder again after the lease.
 
 ## Request conventions
 
@@ -65,10 +73,13 @@ Migrations in `apps/api/db/migrations/` are applied in order by Compose before t
 Migration `000008` adds the reminder columns (`reminder_time`, `reminder_time_zone`, `reminder_sent_on`) on `app_settings` and the `push_subscriptions` table (endpoint, owner, `created_at`).
 Migration `000009` adds `journal_versions` with a composite FK to `daily_entries` and `ON DELETE CASCADE`; its down (`DROP TABLE`) is a safe rollback because the table holds only derived data.
 Migration `000010` truncates `thoughts.created_at` to milliseconds, and `CreateThought` stores it truncated, so the memories cursor (millisecond `createdAt` plus id) matches stored values exactly; its down is a no-op.
-Migration `000011` adds `reminder_sent_time`, the reminder time the day's claim was for, backfilled from `reminder_time` where `reminder_sent_on` is set; only the last claimed time is kept, so moving back to an earlier time still inside its window resends.
+Migration `000011` adds `reminder_sent_time`, the reminder time the day's claim was for, backfilled from `reminder_time` where `reminder_sent_on` is set.
 Migration `000012` adds `id`, `created_at`, `last_seen_at` and `device_label` to `sessions` (existing rows get `expires_at` minus 30 days and an empty label) and an index on `sessions.user_id`; its down drops them.
 Migration `000013` adds the two-factor columns on `users` and the `recovery_codes` table (see Accounts and security); its down drops them.
 Migration `000014` creates the `pg_trgm` extension, which the database image must ship (the official PostgreSQL images do), adds the stored generated `search_vector` columns on `daily_entries` and `thoughts`, and indexes them and the lowercased text for search (ADR 0063); it rewrites both tables, and its down drops the indexes, the columns and the extension.
+Migration `000015` creates `reminder_claims` (cascading from `users`) and backfills a done claim from each `reminder_sent_on` and `reminder_sent_time` pair; the API no longer reads or writes those two columns, which a later contract release drops.
+Its down copies each user's latest claim back into the two columns before dropping the table, so a rollback by `down` keeps today's reminders sent and forgets only the earlier times of a day.
+An API from before `000015` running against the new schema (the seconds of an additive deploy, or an additive rollback) does not see `reminder_claims`, so a user inside their window then can get a second reminder.
 Old data is kept as read-only archives under ignored `data/` (and in the separate `daybook-local` volume where one still exists); the app does not use them.
 
 ## Releases and the version handshake
