@@ -90,6 +90,8 @@ test("Dependabot and the node image are pinned", () => {
   const dependabot = root(".github/dependabot.yml");
   for (const dir of ["/apps/api", "/apps/web"]) assert.ok(new RegExp(`package-ecosystem: "?docker"?\\s+directory: "?${dir}"?`).test(dependabot), dir);
   assert.ok(/package-ecosystem: "?docker-compose"?\s+directory: "?\/deploy"?/.test(dependabot));
+  const compose = dependabot.slice(dependabot.search(/package-ecosystem: "?docker-compose"?/)).split(/\n  - package-ecosystem:/)[0];
+  assert.match(compose, /dependency-name: "?postgres"?\s+update-types: \["version-update:semver-major"\]/);
   assert.ok(/^FROM node:24\.\d+\.\d+-alpine/m.test(root("apps/web/Dockerfile")));
 });
 

@@ -77,3 +77,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0060](0060-home-overlay-tailscale-socket-directory.md) | Operations | The home overlay mounts tailscaled's runtime directory read-only, not its socket file |
 | [0061](0061-feature-css-modules.md) | Web | Feature styles live in CSS modules beside their components; globals.css keeps tokens and shared primitives |
 | [0062](0062-thought-delete-undo-and-flush.md) | Web | A thought delete waits behind Undo and is flushed when the page is left |
+| [0068](0068-postgres-major-upgrades-by-hand.md) | Operations | PostgreSQL major upgrades are done by hand, never by a version-update pull request |

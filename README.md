@@ -284,7 +284,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 - **Monthly:** run these five steps, then ping the "monthly-patch" check:
   1. Run the restore drill.
   2. Update dependencies: `go get -u ./... && go mod tidy` in `apps/api` through the Docker Go image, and `npm update` in `apps/web` and the repository root.
-  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x`, `caddy`, `migrate`, `mailpit`, `sqlc` (in `scripts/ci.sh`, `docs/codebase/testing.md` and the `.claude/workflows/` prompts, which Dependabot does not see) and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
+  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x` (minor versions only; a PostgreSQL major upgrade cannot start on the old data volume and is its own dump, new volume and restore, following Restore production), `caddy`, `migrate`, `mailpit`, `sqlc` (in `scripts/ci.sh`, `docs/codebase/testing.md` and the `.claude/workflows/` prompts, which Dependabot does not see) and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
   4. Run `govulncheck@v1.9.0 ./...` through Docker in `apps/api` and `npm audit --omit=dev` in `apps/web`, and fix what they report.
   5. Run `bash scripts/ci.sh`, then Deploy. Deploy step 5's `dc build --pull` also picks up base-image fixes; after a postgres bump, Deploy step 6 applies.
 
