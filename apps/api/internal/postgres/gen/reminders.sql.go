@@ -25,7 +25,7 @@ WHERE s.reminder_time IS NOT NULL
       FROM daily_entries e
       WHERE e.user_id = s.user_id
         AND e.date = (($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
-        AND btrim(e.content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+        AND btrim(e.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
   )
 RETURNING s.user_id
 `

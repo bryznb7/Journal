@@ -13,6 +13,7 @@ Go code (`daily.TrimBlank` and the word counts) and SQL predicates both decide i
 
 A blank entry holds only characters that `unicode.IsSpace` reports, plus U+FEFF.
 `daily.TrimBlank` trims exactly that set, and every SQL blank check calls `btrim` with the same explicit list: tab through carriage return, space, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000, U+FEFF and U+0085.
+The list spells U+000B as `\x0b`, never `\v`: PostgreSQL before 18 reads `E'\v'` as the letter v, so `btrim` trimmed a v from both ends of every entry and an entry of only v counted as blank (`TestEntryOfLetterVIsWritten`).
 `TestBlankEntryCharsetMatchesGo` walks every rune Go treats as blank and checks that the SQL-backed reads agree, and `TestNELIsBlankInEveryQuery` checks U+0085 in each query that carries the list.
 
 ## Consequences
@@ -25,4 +26,4 @@ The list is repeated in every query that checks blankness; a new such query copi
 - `apps/api/internal/daily/daily.go`: `TrimBlank`
 - `apps/api/internal/postgres/journal.go`: the version rules that call it
 - `apps/api/db/queries/read_models.sql`, `journal.sql`, `reminders.sql`: the `btrim` predicates
-- `apps/api/internal/postgres/journal_test.go`: `TestBlankEntryCharsetMatchesGo`, `TestNELIsBlankInEveryQuery`
+- `apps/api/internal/postgres/journal_test.go`: `TestBlankEntryCharsetMatchesGo`, `TestEntryOfLetterVIsWritten`, `TestNELIsBlankInEveryQuery`

@@ -420,6 +420,24 @@ func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 	}
 }
 
+func TestEntryOfLetterVIsWritten(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user := newTestUser(t, tx)
+	day := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "v", nil, false, day); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := store.HasJournalEntries(ctx, user); err != nil || !has {
+		t.Errorf("HasJournalEntries = %v, %v, want true", has, err)
+	}
+	if month, err := store.ListJournalMonth(ctx, user, "2026-09"); err != nil || len(month) != 1 {
+		t.Errorf("ListJournalMonth = %v, %v, want 2026-09-01", month, err)
+	}
+	if streak, err := store.GetStreak(ctx, user, "2026-09-01"); err != nil || streak.Count != 1 {
+		t.Errorf("GetStreak = %#v, %v, want count 1", streak, err)
+	}
+}
+
 func TestNELIsBlankInEveryQuery(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)
