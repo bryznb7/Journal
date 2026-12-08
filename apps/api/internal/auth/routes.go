@@ -96,6 +96,10 @@ func (s *Service) botCheckPassed(w http.ResponseWriter, r *http.Request, token s
 		writeAuthError(w, 400, "bot_check_failed", "The bot check didn't pass. Try it again.")
 		return false
 	}
+	if ClientGone(r, err) {
+		writeClientGone(w)
+		return false
+	}
 	s.logger.ErrorContext(r.Context(), "bot check", "error", err)
 	writeAuthError(w, 503, "bot_check_unavailable", "The bot check isn't responding. Try again in a minute.")
 	return false
@@ -620,6 +624,10 @@ func (s *Service) mailUnavailable(w http.ResponseWriter, r *http.Request, step s
 }
 
 func (s *Service) internalError(w http.ResponseWriter, r *http.Request, step string, err error) {
+	if ClientGone(r, err) {
+		writeClientGone(w)
+		return
+	}
 	s.logger.ErrorContext(r.Context(), step, "error", redactEmails(err.Error()))
 	writeAuthError(w, 500, "storage_error", "Unable to complete the request.")
 }

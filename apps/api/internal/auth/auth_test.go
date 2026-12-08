@@ -134,6 +134,64 @@ func TestSessionLookupFailureIsNotUnauthenticated(t *testing.T) {
 	}
 }
 
+func TestClientGoneNeedsTheRequestCancelledAndACancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	gone := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	live := httptest.NewRequest(http.MethodGet, "/", nil)
+	wrapped := fmt.Errorf("query: %w", context.Canceled)
+	if !ClientGone(gone, wrapped) || ClientGone(live, wrapped) || ClientGone(gone, errors.New("disk full")) || ClientGone(gone, nil) {
+		t.Fatal("ClientGone must hold only for a cancellation of a request the client left")
+	}
+}
+
+func TestCancelledRequestsAreNotLoggedAsErrors(t *testing.T) {
+	var logs bytes.Buffer
+	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/daybook?sslmode=disable&connect_timeout=2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	service := New(pool, "http://127.0.0.1:4318", nil, time.Now, slog.New(slog.NewJSONHandler(&logs, nil)), false, nil)
+	logs.Reset()
+	protected := service.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("handler reached") }))
+	cookie := newSessionCookie(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	gone := httptest.NewRequest(http.MethodGet, "/api/settings", nil).WithContext(ctx)
+	gone.AddCookie(cookie)
+
+	w := httptest.NewRecorder()
+	protected.ServeHTTP(w, gone)
+	if w.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("session lookup of a cancelled request = %d, log %q", w.Code, logs.String())
+	}
+	w = httptest.NewRecorder()
+	service.internalError(w, gone, "create session", fmt.Errorf("begin: %w", context.Canceled))
+	if w.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("internal error of a cancelled request = %d, log %q", w.Code, logs.String())
+	}
+	service.RequireBotCheck(&fakeBotCheck{err: fmt.Errorf("Post siteverify: %w", context.Canceled)})
+	w = httptest.NewRecorder()
+	if service.botCheckPassed(w, gone, "token") || w.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("bot check of a cancelled request = %d, log %q", w.Code, logs.String())
+	}
+
+	live := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	live.AddCookie(cookie)
+	w = httptest.NewRecorder()
+	protected.ServeHTTP(w, live)
+	if w.Code != 503 || strings.Count(logs.String(), `"level":"ERROR"`) != 1 || !strings.Contains(logs.String(), `"msg":"session lookup"`) {
+		t.Fatalf("a real lookup failure = %d, log %q", w.Code, logs.String())
+	}
+	logs.Reset()
+	w = httptest.NewRecorder()
+	service.internalError(w, live, "create session", fmt.Errorf("begin: %w", context.Canceled))
+	if w.Code != 500 || strings.Count(logs.String(), `"level":"ERROR"`) != 1 {
+		t.Fatalf("a cancellation the client did not cause = %d, log %q", w.Code, logs.String())
+	}
+}
+
 func TestSignOutReportsDeleteFailure(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/api/auth/sign-out", nil)
 	r.AddCookie(newSessionCookie(t))

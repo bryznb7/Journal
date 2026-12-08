@@ -179,6 +179,10 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
 			return
 		}
+		if ClientGone(r, err) {
+			writeClientGone(w)
+			return
+		}
 		if err != nil {
 			s.logger.ErrorContext(r.Context(), "session lookup", "error", err)
 			writeAuthError(w, http.StatusServiceUnavailable, "session_unavailable", "We couldn't check your sign-in right now. Try again in a minute.")
@@ -187,6 +191,16 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(WithUserID(r.Context(), id), sessionKey{}, requestSession{account: account, digest: digest})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+const StatusClientClosedRequest = 499
+
+func ClientGone(r *http.Request, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(r.Context().Err(), context.Canceled)
+}
+
+func writeClientGone(w http.ResponseWriter) {
+	writeAuthError(w, StatusClientClosedRequest, "client_closed_request", "The request was cancelled.")
 }
 
 func currentSession(ctx context.Context) requestSession {
@@ -218,7 +232,7 @@ func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	err := s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
 	account.ID = strconv.FormatInt(id, 10)
 	if err == nil && now.Sub(lastSeen) >= sessionTouchInterval {
-		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil {
+		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil && !ClientGone(r, touchErr) {
 			s.logger.ErrorContext(r.Context(), "touch session", "error", touchErr)
 		}
 	}

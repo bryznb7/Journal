@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -162,6 +163,25 @@ func TestStorageErrorLogsCodeOnly(t *testing.T) {
 	logs = get(errors.New("canary text"))
 	if !strings.Contains(logs, `"kind"`) || strings.Contains(logs, "canary") {
 		t.Fatalf("plain log = %q", logs)
+	}
+}
+
+func TestCancelledRequestsAreNotStorageErrors(t *testing.T) {
+	var logs bytes.Buffer
+	handler := New(Options{
+		Store: &fakeSettingsStore{err: fmt.Errorf("get settings: %w", context.Canceled)}, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
+		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	gone := httptest.NewRecorder()
+	handler.ServeHTTP(gone, httptest.NewRequest(http.MethodGet, "/api/settings", nil).WithContext(ctx))
+	if gone.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("cancelled request = %d %q, log %q", gone.Code, gone.Body.String(), logs.String())
+	}
+	live := serve(handler, http.MethodGet, "/api/settings", "", "")
+	if live.Code != 500 || strings.Count(logs.String(), `"level":"ERROR"`) != 1 || !strings.Contains(logs.String(), `"msg":"storage"`) {
+		t.Fatalf("a cancellation the client did not cause = %d, log %q", live.Code, logs.String())
 	}
 }
 

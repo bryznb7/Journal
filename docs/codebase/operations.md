@@ -58,6 +58,7 @@ The api turns unhealthy on a database outage in every stack, because its health 
 Server logs are built to keep out your journal text and email address, and are deleted after 14 days.
 The 14 days come from `MaxRetentionSec=14day` and `SystemMaxUse=500M` in the owner's `/etc/systemd/journald.conf.d/dearo.conf`, and `/privacy` says the same.
 The rule is kept by code: `auth.redactEmails` wraps the error text at the four auth log sites (resend, forgot, mail unavailable, internal error), `writeStorageError` logs only the SQLSTATE `code` and `constraint` for a Postgres error or the Go error type otherwise, and the web app has no `console.` calls (a test pins this).
+A request the client cancelled (a closed tab, an aborted fetch) is not an error: `auth.ClientGone` (the error wraps `context.Canceled` and the request's context is cancelled) makes `writeStorageError`, the auth internal error, the session lookup and touch, and the bot check answer 499 `client_closed_request` with no log line, so it never raises the ops alert (ADR 0017).
 Some error lines still carry raw non-request error text: the hourly purge, the mail count, the bot-check call, the session lookup and the push scheduler.
 A Postgres primary error message can also quote a value, which the terse setting does not remove.
 

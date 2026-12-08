@@ -167,6 +167,10 @@ func requireContract(minimum int, next http.Handler) http.Handler {
 }
 
 func writeStorageError(response http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
+	if auth.ClientGone(request, err) {
+		writeError(response, apiError{Status: auth.StatusClientClosedRequest, Code: "client_closed_request", Message: "The request was cancelled."})
+		return
+	}
 	switch {
 	case errors.Is(err, postgres.ErrStorageFull):
 		writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "storage_full", Message: err.Error()})
