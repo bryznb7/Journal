@@ -1,6 +1,7 @@
-// precache-hash: ae41fd4e7d3f0e64ec0249335328f9e8058c18d7e6c4702e1fd78184a9e4fa37
-const CACHE = "daybook-static-v10";
-const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js"];
+// precache-hash: 7e3894ff15fe7d10827f636cd639df02af64c3d271bf5764b581bdb90c9732e9
+const CACHE = "daybook-static-v11";
+const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
+const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
 });
@@ -18,7 +19,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(request).then((response) => [502, 503, 504].includes(response.status) ? offline() : response, offline));
     return;
   }
-  if (url.pathname === "/offline-theme.js" || url.pathname === "/offline.js") {
+  if (CACHE_FIRST.includes(url.pathname)) {
     event.respondWith(caches.match(url.pathname).then((hit) => hit ?? fetch(request)));
     return;
   }

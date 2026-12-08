@@ -128,6 +128,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
     await page.goto("/sign-in");
     await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
+    expect(await page.evaluate(() => document.fonts.ready.then((fonts) => [...fonts].find((font) => font.family === "Figtree")?.status))).toBe("loaded");
     expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), "offline page CSP violations").toBe(0);
     expect(await page.evaluate("typeof reload")).toBe("function");
     await page.evaluate("window.removeEventListener('online', reload)");
@@ -139,7 +140,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
   }
 });
 
-test("the worker caches only the offline page, its icon and its two scripts", async ({ browser, baseURL }) => {
+test("the worker caches only the offline page, its icon, its two scripts and its two fonts", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
@@ -156,7 +157,7 @@ test("the worker caches only the offline page, its icon and its two scripts", as
       }
       return paths.sort();
     });
-    expect(cached).toEqual(["/icon-192.png", "/offline-theme.js", "/offline.html", "/offline.js"]);
+    expect(cached).toEqual(["/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2", "/icon-192.png", "/offline-theme.js", "/offline.html", "/offline.js"]);
   } finally {
     await context.close();
   }
