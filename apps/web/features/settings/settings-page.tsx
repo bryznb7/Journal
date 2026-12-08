@@ -11,6 +11,7 @@ import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
+import { ImportPane } from "./import-pane";
 import { PrintPane } from "./print-pane";
 import { ReminderCard } from "./reminder-card";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, type SaveState } from "./settings-frame";
@@ -176,6 +177,7 @@ export function SettingsPage() {
     {open === "life" && <LifePane birthDate={settings.birthDate ?? null} ready={settingsReady} disabled={disabled} change={change} />}
     {open === "reminder" && <ReminderCard restoring={restoring} />}
     {open === "backup" && <BackupPane settingsReady={settingsReady} setSettingsReady={setSettingsReady} restoring={restoring} setRestoring={setRestoring} load={() => load()} setLoadingError={setLoadingError} />}
+    {open === "import" && <ImportPane restoring={restoring} />}
     {open === "markdown" && <MarkdownPane />}
     {open === "print" && <PrintPane />}
   </>}</SettingsFrame>;

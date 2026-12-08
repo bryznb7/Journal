@@ -67,6 +67,19 @@ export function localDayRange(date: string): { from: string; to: string } {
   return { from: new Date(y, m - 1, d).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
 }
 
+function zoneDay(at: number, timeZone: string | undefined): string {
+  const parts = new Intl.DateTimeFormat([], { timeZone, calendar: "gregory", numberingSystem: "latn", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? "";
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
+}
+
+export function dayInZone(at: number, timeZone?: string): string | null {
+  if (!Number.isFinite(at) || Math.abs(at) > 8.64e15) return null;
+  let day: string;
+  try { day = zoneDay(at, timeZone || undefined); } catch { day = zoneDay(at, undefined); }
+  return isValidDate(day) ? day : null;
+}
+
 export function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);

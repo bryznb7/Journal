@@ -69,12 +69,27 @@ The chevron opens one row at a time with the notes, quick choices of 25 to 100%,
 Mark complete, Set aside and Bring back move focus to the toast's "Undo for <title>" (`#wishlist-undo`), which stays 8 s, longer while hovered or focused.
 Every write to a goal goes through `createWishlistItemWriter` in `lib/wishlist.ts`, which queues writes for one goal in click order and builds each from the newest saved copy, so Undo or a dialog opened from an older copy cannot put back an earlier progress.
 With no goals the page shows a welcome with starter goals instead of the tabs, and an empty tab shows `wishlistEmptyText(filter)`.
-Settings and Account share `SettingsFrame` (`features/settings/settings-frame.tsx`, with `settings-model.ts`): a list leaf (navigation "Settings categories") with the profile row, "Writing space" (Appearance, Daily reminder, Life in weeks, Backup and restore, Export as Markdown, Print or save as PDF), "Account" (Security, Signed-in devices) and a Sign out row, and one pane at a time chosen by the URL hash (`#appearance`, `#reminder`, `#life`, `#backup`, `#markdown` and `#print` on `/settings`; `#profile`, `#security` and `#devices` on `/account`).
+Settings and Account share `SettingsFrame` (`features/settings/settings-frame.tsx`, with `settings-model.ts`): a list leaf (navigation "Settings categories") with the profile row, "Writing space" (Appearance, Daily reminder, Life in weeks, Backup and restore, Import, Export as Markdown, Print or save as PDF), "Account" (Security, Signed-in devices) and a Sign out row, and one pane at a time chosen by the URL hash (`#appearance`, `#reminder`, `#life`, `#backup`, `#import`, `#markdown` and `#print` on `/settings`; `#profile`, `#security` and `#devices` on `/account`).
 From 768px the list sits beside the pane and an absent hash shows Appearance or Profile; below 768px the list shows alone and a category opens as its own screen with a back link ("Settings" or "Account").
 `SettingsFrame` loads `GET /api/account/two-factor`, `GET /api/account/sessions` and `GET /api/reminder` on both pages for the row values (the theme, the reminder time or Off, "Two-factor on" or off, the device count) and gives the panes that data through `useSettingsSummary`.
-Every setting saves when it changes (the theme on choice, the birth date once its Day, Month and Year fields form a real date not after today, the display name on blur or Enter), except an email change, a password change and a restore, which keep their own buttons.
+Every setting saves when it changes (the theme on choice, the birth date once its Day, Month and Year fields form a real date not after today, the display name on blur or Enter), except an email change, a password change, a restore and an import, which keep their own buttons.
 The Life in weeks pane keeps the birth date setting and links "Open Life in weeks" to `/life`.
 The shell's unsaved-writing note skips today's draft on `/dashboard` and `/journal`, which both edit it.
+
+## Journal import
+
+The Import pane (`features/settings/import-pane.tsx`, ADR 0069) reads files in the browser and sends only dated text to `POST /api/import`.
+Choose files takes `.json`, `.zip`, `.md`, `.markdown` and `.txt` files, and Choose a folder shows where the browser has `webkitdirectory` (read through `useClientValue`); both are buttons that open hidden file inputs, and each pick replaces the last.
+`readImportFiles` (`lib/journal-import.ts`) reads a Day One export (`entries` with `creationDate`, the day in the entry's `timeZone`), a Journey entry or export zip (`date_journal` in its `timezone`, HTML through `htmlToMarkdown`), a Markdown or text file (the front matter `date:`, then the first real `YYYY-MM-DD` in the file name, then a jrnl `YYYY/MM/DD.txt` path), and a Dearo backup (its `dailyEntries` only).
+It skips paths with a segment that starts with `.` or is `__MACOSX`, and counts files of other kinds without reading them.
+`readZip` in `lib/zip.ts` reads the central directory (zip64 included) with `Blob.slice` and inflates with `DecompressionStream("deflate-raw")`, counting inflated bytes as they stream: a zip with more than 50,000 entries, a pick past 200 MiB of text, or a file that is not a zip refuses the whole pick, and an unsafe name, a nested zip, an encrypted entry, an unknown method, a damaged entry, a text file over 8 MiB or a JSON file over 200 MiB is listed as not imported.
+`htmlToMarkdown` (`lib/html-to-markdown.ts`) tokenizes Journey HTML into a tree and writes paragraphs, line breaks, bold, italic, lists, headings and `safeHref` links as Markdown text; it never builds DOM nodes or page HTML.
+Entries of one day are joined with a blank line, timed entries first in time order; Day One and Journey tags that pass `isTagWord` become a last line of `#tags`, and the others are listed as tags Dearo cannot keep.
+A day after today, a day whose save body (`saveBodyBytes`, the UTF-8 size of `JSON.stringify`) passes `MAX_DAY_BYTES`, and a blank day are left out, and NUL characters are removed.
+`importBatches` cuts the days, oldest first, into batches of at most 5000 days and a 50 MiB body, counted from the exact JSON sent.
+Every batch is sent as a dry run first, and the summed preview shows the sources, the days found, what was left out, the counts, and, when written days differ, the Skip them, Add below and Replace radios and up to 100 of those days.
+When the chosen policy would pass the storage cap, the pane says how much more it needs and disables the Import button.
+Import asks in a neutral `ConfirmDialog`, then sends the batches one at a time with focus on the progress status; a failed batch stops the import with an alert and Continue import, which resends from that batch, and the result moves focus to its sentence, shows the same sentence in the `#status` toast, and marks today written when today was imported.
 
 ## Markdown reading
 

@@ -1,0 +1,29 @@
+{
+  "text": "Quiet day.\r\nRead by the window.",
+  "date_modified": 1704171600000,
+  "date_journal": 1704171600000,
+  "id": "1704171600000-d4e5f6",
+  "preview_text": "Quiet day.",
+  "address": "",
+  "music_artist": "",
+  "music_title": "",
+  "lat": 0,
+  "lon": 0,
+  "mood": 0,
+  "label": "",
+  "folder": "",
+  "sentiment": 0,
+  "timezone": "Europe/London",
+  "favourite": false,
+  "type": "html",
+  "linked_account_id": "",
+  "weather": {
+    "id": -1,
+    "degree_c": 1.7976931348623157e308,
+    "description": "",
+    "icon": "",
+    "place": ""
+  },
+  "photos": [],
+  "tags": []
+}

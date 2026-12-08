@@ -59,6 +59,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Export a JSON backup or Markdown. Exports do not include version history.</li>
       <li>Delete the version history of a journal day.</li>
       <li>Restore a backup.</li>
+      <li>Import past writing from Day One, Journey, Markdown or text files, or a {PRODUCT_NAME} backup. The files are read in your browser, and only the dated text is sent to {PRODUCT_NAME}; photos, other media and the files themselves stay on your device.</li>
       <li>Change your name, email or password.</li>
       <li>Add, rename or remove passkeys.</li>
       <li>Turn off reminders.</li>

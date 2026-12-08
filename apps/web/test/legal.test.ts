@@ -244,3 +244,8 @@ test("privacy states the log rule", () => {
   assert.ok(render(PrivacyText, {}).includes(s));
   for (const f of ["docs/codebase/operations.md", "README.md"]) assert.ok(root(f).includes(s), f);
 });
+
+test("privacy says an import is read in the browser and sends only dated text", () => {
+  const s = "Import past writing from Day One, Journey, Markdown or text files, or a Dearo backup. The files are read in your browser, and only the dated text is sent to Dearo; photos, other media and the files themselves stay on your device.";
+  assert.ok(render(PrivacyText, {}).includes(s));
+});
