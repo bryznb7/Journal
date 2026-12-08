@@ -12,9 +12,10 @@ The API runs on one small server, every account is capped at 40 MiB, and the sto
 
 ## Decision
 
-The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Dearo backups, and `readZip` (`apps/web/lib/zip.ts`) reads zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
+The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Dearo backups, and `listZip` and `readZipItem` (`apps/web/lib/zip.ts`) read zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
 Only `{date, content}` per day leaves the device; files, file names, media, locations and tags that do not fit the hashtag rule never do.
 The zip reader counts inflated bytes as they stream and never trusts a header: 8 MiB per text file, 200 MiB per JSON file, 200 MiB per pick and 50,000 entries per zip, and it lists unsafe names, nested zips, encrypted entries and unknown methods instead of reading them.
+It grows an entry's buffer as the inflated bytes arrive, from 64 KiB up to the declared size, because allocating a declared 200 MiB up front let a few kilobytes of zip with thousands of lying entries keep the tab busy for minutes.
 Journey HTML becomes Markdown text through a small tokenizer (`htmlToMarkdown`) that never builds DOM nodes or page HTML, and the text is rendered later as React elements like any entry (ADR 0032).
 The tokenizer finds a tag's end with a walk that remembers where an unclosed tag failed, instead of a regular expression that rescans to the end of the text from every `<`, and nests at most 64 elements, so a malformed or hostile entry costs time in proportion to its length and cannot overflow the stack: the regular expression took 2.7 s for 80 KB of `<a`, and 5000 nested `<div>` threw `RangeError` and failed the whole pick.
 A day joins its entries with a blank line, keeps fitting tags as a last line of `#tags`, and must fit one journal save (`daily.MaxDayBytes`, 2 MiB less 1 KiB of JSON), so every imported day can still be edited.
@@ -39,7 +40,7 @@ A new source format is a parser in `lib/journal-import.ts` and needs no API chan
 ## Code
 
 - `apps/web/lib/journal-import.ts`: `readImportFiles`, `combineDays`, `importBatches`, `saveBodyBytes`
-- `apps/web/lib/zip.ts`: `listZip`, `readZipItem`
+- `apps/web/lib/zip.ts`: `listZip`, `readZipItem`, `collect`
 - `apps/web/lib/html-to-markdown.ts`: `htmlToMarkdown`, `looksLikeHtml`, `tagEnds`, `MAX_DEPTH`
 - `apps/web/features/settings/import-pane.tsx`: `ImportPane`
 - `apps/api/internal/journalimport/journalimport.go`: `Parse`, `Chunks`, `Classify`, `Previews`

@@ -71,6 +71,18 @@ test("a zip bomb is listed by its declared size, and a lying header stops inflat
   assert.deepEqual(listed.notImported, [{ name: "bomb.zip/2024-01-01.md", reason: "Damaged" }]);
 });
 
+test("a declared size is never allocated before the inflated bytes arrive", async () => {
+  const lying = zipBlob([{ name: "2024-01-01.json", data: "{}" }]);
+  const [item] = await listZip(lying);
+  let taken = 0;
+  await assert.rejects(readZipItem(lying, { ...item, size: 2 ** 40 }, (bytes) => { taken += bytes; }), (error: unknown) => error instanceof EntryError && error.message === "Damaged");
+  assert.equal(taken, 2);
+  const large = new Uint8Array(3 * MiB).map((_, index) => index % 251);
+  const big = zipBlob([{ name: "2024-01-02.json", data: large }]);
+  const [whole] = await listZip(big);
+  assert.deepEqual(await readZipItem(big, whole, () => {}), large);
+});
+
 test("damaged entries are listed and the rest of the archive is still read", async () => {
   const reading = await read("export.zip", zipBlob([
     { name: "2024-01-01.md", data: "x", raw: new Uint8Array([0xff, 0xff, 0xff, 0xff]) },

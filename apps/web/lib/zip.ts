@@ -1,5 +1,6 @@
 export const MAX_ZIP_ENTRIES = 50_000;
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
+const FIRST_BUFFER_BYTES = 64 * 1024;
 const END = 0x06054b50;
 const ZIP64_LOCATOR = 0x07064b50;
 const ZIP64_END = 0x06064b50;
@@ -102,7 +103,7 @@ export async function listZip(blob: Blob): Promise<ZipItem[]> {
 
 async function collect(stream: ReadableStream<Uint8Array>, size: number, take: (count: number) => void): Promise<Uint8Array> {
   const reader = stream.getReader();
-  const out = new Uint8Array(size);
+  let out = new Uint8Array(Math.min(size, FIRST_BUFFER_BYTES));
   let at = 0;
   try {
     for (;;) {
@@ -111,6 +112,11 @@ async function collect(stream: ReadableStream<Uint8Array>, size: number, take: (
       if (chunk.done) break;
       if (at + chunk.value.length > size) throw new EntryError(zipReasons.damaged);
       take(chunk.value.length);
+      if (at + chunk.value.length > out.length) {
+        const grown = new Uint8Array(Math.min(size, Math.max(out.length * 2, at + chunk.value.length)));
+        grown.set(out.subarray(0, at));
+        out = grown;
+      }
       out.set(chunk.value, at);
       at += chunk.value.length;
     }
