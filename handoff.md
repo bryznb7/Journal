@@ -40,6 +40,7 @@ What remains for launch is mostly owner work on the server: README "Production s
 | feat: journal import | Settings > Import reads Day One, Journey, Markdown or text files and Dearo backups in the browser and sends only dated text to `POST /api/import` (preview, then skip, add below or replace); no migration | ADR 0069 |
 | test(e2e): CI stack on `localhost` | `scripts/e2e-ci.sh` now uses `http://localhost:4318`, so the passkey e2e test runs in CI; its cleanup now finds the Compose file after the `cd` | ADR 0071 |
 | fix: cross-screen correctness (U2) | Real 404s for bad signed-in route params, goal end date three months on, default thought types for new accounts, a past year's own months in the year review, This week kept out of Other days, thought tags once and a real thought not-found, landing wording while legal is draft, cancelled requests answer 499 and log nothing, e2e reads today around each navigation | #77, ADR 0074, 0017 |
+| fix(import): review findings (R3) | An import committed up to 5000 days in one transaction and held the account lock for 11 to 74 s, so the person's own saves answered 503 `busy`; it now commits in chunks of at most 250 days and 256 KiB. Journey HTML converts in linear time without deep recursion; a zip entry's buffer grows as bytes arrive instead of allocating its declared size; entries dated tomorrow (written in a zone ahead) are kept, as the server allows | ADR 0069, 0020 |
 | fix(web): Life in weeks readout | The readout follows the row last hovered or moved to, so a resting pointer no longer hides the keyboard's row | ADR 0072 |
 | test: test-quality batch (A6a) | Explicit content types in the httpapi helper, LF-pinned shape fixtures, contract versions checked together, AuthPage and autosave tests without suppressions, JSX text read with the TypeScript parser, theme blocks found by brace depth; #75 and #84 were already fixed by earlier commits | #67 #68 #73 #81 #82 #85 #86, #75 #84 |
 
@@ -49,14 +50,13 @@ Research behind the feature choices: `docs/superpowers/reports/2026-12-07-compet
 
 Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged into the session branch by the orchestrator after review and the full gate:
 - U1: Home and shell speed and trust (ADR 0073 planned), from the UX audit.
-- R3: adversarial review of import and passkeys (leads: how long an import holds the account lock against autosave, a quadratic regex on hostile Journey HTML, days ahead of the browser's time zone dropped as future).
 
 ### Backlog after this pass
 
 - A6b, after U1 lands: the component lint suppressions #74 #76 #78 #79 #80 and #95 (render the thought editor in its tests).
 - U3: visual and accessibility polish from the UX audit (search on phones, icon alignment, version-history discoverability, Write/Read consistency, short-page footer, offline page heading and alert, axe label-in-name), and rewriting `apps/web/DESIGN.md`, which still describes the Open Planner design, not the shipped Day Leaf design.
 - A final full e2e run and UX re-audit on a throwaway stack.
-- Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
+- Ideas not started: an email when a passkey is added; moving the 000014 GIN indexes' pending-list flushes out of user writes (`fastupdate` or `gin_pending_list_limit`), which still make an occasional write wait a few seconds; a passkey sign-in limit that a shared IP with many open sign-in tabs cannot use up (each tab asks on load and every 4 minutes); the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
