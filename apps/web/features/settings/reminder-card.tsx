@@ -29,7 +29,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   const { reportReminder } = useSettingsSummary();
   const ios = useSyncExternalStore(never, isIos, () => false);
   const standalone = useSyncExternalStore(never, isStandaloneApp, () => false);
-  const loadVersion = useRef(0);
+  const latestLoad = useRef<AbortController | null>(null);
   const saveRun = useRef(0);
   const [env, setEnv] = useState<ReturnType<typeof readEnv> | null>(null);
   const [data, setData] = useState<Loaded | null>(null);
@@ -52,30 +52,40 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     reportReminder(reminder);
   }, [reportReminder]);
 
-  const load = useCallback(async (quiet = false) => {
-    const revision = ++loadVersion.current;
+  const startLoad = useCallback(() => {
+    latestLoad.current?.abort();
+    const controller = new AbortController();
+    latestLoad.current = controller;
+    return controller;
+  }, []);
+  const readReminder = useCallback(async () => {
     const next = readEnv();
     try {
       const sub = next.hasPush ? await localSubscription(navigator.serviceWorker) : null;
       const reminder = sub
         ? await api<Reminder>("/api/reminder/device", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) })
         : await api<Reminder>("/api/reminder");
-      if (revision !== loadVersion.current) return;
-      setEnv(next);
-      apply(reminder, sub, next.deviceZone);
+      return { env: next, loaded: { reminder, sub } };
     } catch {
-      if (revision !== loadVersion.current) return;
-      setEnv(next);
-      if (!quiet) setFailed(true);
+      return { env: next, loaded: null };
     }
-  }, [api, apply]);
+  }, [api]);
+  const showLoaded = useCallback(({ env: next, loaded }: Awaited<ReturnType<typeof readReminder>>, quiet: boolean) => {
+    setEnv(next);
+    if (loaded) apply(loaded.reminder, loaded.sub, next.deviceZone);
+    else if (!quiet) setFailed(true);
+  }, [apply]);
+  const load = async (quiet = false) => {
+    const controller = startLoad();
+    const result = await readReminder();
+    if (!controller.signal.aborted) showLoaded(result, quiet);
+  };
 
   useEffect(() => {
-    const versions = loadVersion;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-    return () => { versions.current++; };
-  }, [load]);
+    const controller = startLoad();
+    void readReminder().then((result) => { if (!controller.signal.aborted) showLoaded(result, false); });
+    return () => controller.abort();
+  }, [readReminder, showLoaded, startLoad]);
 
   const turnOff = async (subscription: PushSubscription | null) => {
     setPending(true);

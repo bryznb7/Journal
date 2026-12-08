@@ -198,7 +198,7 @@ test("interrupted restore reload recovers on a later Settings mount only once", 
 
   const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
   assert.match(page, /const recovering = settingsWriter\.isSuspended\(\)/);
-  assert.match(page, /void load\(controller\.signal\)/);
+  assert.match(page, /readSettings\(controller\.signal\)\.then\(showLoaded,/);
   assert.match(page, /loadingError && <div role="alert"[^>]*>[\s\S]*?load\(\)[\s\S]*?Retry settings/);
   assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\)/);
 });

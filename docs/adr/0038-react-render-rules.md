@@ -21,6 +21,8 @@ It never subscribes, so it suits values that change only through the component's
 `DayEditor` and `ThoughtEditor` reset each load this way, `SearchPalette` opens on a clean window in the render that opens it, and `ThoughtsScreen` makes its search box follow the URL query when Back or a filter link changes it.
 The latest callback for a native event is copied into a ref by a `useLayoutEffect` after render, never during it (`closeAction` in `ConfirmDialog` and `WishlistDialog`).
 `useAutosave` updates its callbacks the same way, after every render and before its saver effect: a new draft key gets a new callbacks object, so a saver for the previous key keeps its own, and the same key updates the object its saver already holds.
+A load that both an effect and an event handler start (`SettingsPage`, `ReminderCard`) is split into a read that sets no state and a function that applies its result; the effect applies it in the read's promise callback, guarded by an `AbortController` the effect creates and its cleanup aborts, and the handler applies it after `await`.
+Each start aborts the previous run, kept in a ref that only the start writes, so a slow load never overwrites a newer one and no cleanup reads a ref.
 
 ## Consequences
 
@@ -37,6 +39,8 @@ Passing a fresh object from `read()` on every call makes React re-render forever
 - `apps/web/components/search-palette.tsx`: `SearchPalette`
 - `apps/web/features/account/auth-forms.tsx`: `ResetPasswordForm`
 - `apps/web/features/journal/use-autosave.ts`: `useAutosave`
+- `apps/web/features/settings/settings-page.tsx`: `SettingsPage` (`startLoad`, `readSettings`, `showLoaded`)
+- `apps/web/features/settings/reminder-card.tsx`: `ReminderCard` (`startLoad`, `readReminder`, `showLoaded`)
 - `apps/web/features/journal/day-editor.tsx`: `DayEditor`
 - `apps/web/features/thoughts/thought-editor-page.tsx`: `ThoughtEditor`
 - `apps/web/features/thoughts/thought-list-page.tsx`: `ThoughtsScreen`

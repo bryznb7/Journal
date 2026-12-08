@@ -125,42 +125,45 @@ export function LifePane({ birthDate, ready, disabled, change }: { birthDate: st
 
 export function SettingsPage() {
   const { api, settings, settingsWriter, settingsLocked, acceptSettings, resumeSettings } = useDaybook();
-  const loadVersion = useRef(0);
+  const latestLoad = useRef<AbortController | null>(null);
   const [settingsReady, setSettingsReady] = useState(false);
   const [loadingError, setLoadingError] = useState("");
   const [restoring, setRestoring] = useState(false);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const revision = ++loadVersion.current;
+  const startLoad = useCallback(() => {
+    latestLoad.current?.abort();
+    const controller = new AbortController();
+    latestLoad.current = controller;
+    return controller;
+  }, []);
+  const readSettings = useCallback(async (signal: AbortSignal) => {
     const recovering = settingsWriter.isSuspended();
     const version = recovering ? settingsWriter.beginRecovery() : settingsWriter.version();
-    let loadedSettings: Settings;
-    try {
-      loadedSettings = await api<Settings>("/api/settings", { signal });
-    } catch (cause) {
-      if (signal?.aborted || revision !== loadVersion.current) return;
-      throw cause;
-    }
-    if (signal?.aborted || revision !== loadVersion.current) return;
-    if (recovering) {
-      if (!resumeSettings(loadedSettings, version)) return;
-    } else {
-      if (settingsWriter.isSuspended()) return;
-      acceptSettings(loadedSettings, version);
-    }
+    const loadedSettings = await api<Settings>("/api/settings", { signal });
+    if (signal.aborted) return false;
+    if (recovering) return resumeSettings(loadedSettings, version);
+    if (settingsWriter.isSuspended()) return false;
+    acceptSettings(loadedSettings, version);
+    return true;
+  }, [acceptSettings, api, resumeSettings, settingsWriter]);
+  const showLoaded = useCallback((ready: boolean) => {
+    if (!ready) return;
     setSettingsReady(true);
     setLoadingError("");
-  }, [acceptSettings, api, resumeSettings, settingsWriter]);
+  }, []);
+  const load = async () => {
+    const controller = startLoad();
+    try { showLoaded(await readSettings(controller.signal)); }
+    catch (cause) { if (!controller.signal.aborted) throw cause; }
+  };
 
   useEffect(() => {
-    const controller = new AbortController();
-    const versions = loadVersion;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(controller.signal).catch((error: Error) => {
+    const controller = startLoad();
+    readSettings(controller.signal).then(showLoaded, (error: Error) => {
       if (!controller.signal.aborted && error.name !== "AbortError") setLoadingError(error.message || "Unable to load settings.");
     });
-    return () => { controller.abort(); versions.current++; };
-  }, [load]);
+    return () => controller.abort();
+  }, [readSettings, showLoaded, startLoad]);
 
   const change = async (changes: Partial<Settings>) => {
     if (!settingsReady || settingsWriter.isLocked()) return false;
@@ -176,7 +179,7 @@ export function SettingsPage() {
     {open === "appearance" && <AppearancePane mode={settingsReady ? settings.appearanceMode : null} disabled={!settingsReady || settingsLocked || restoring} change={change} />}
     {open === "life" && <LifePane birthDate={settings.birthDate ?? null} ready={settingsReady} disabled={disabled} change={change} />}
     {open === "reminder" && <ReminderCard restoring={restoring} />}
-    {open === "backup" && <BackupPane settingsReady={settingsReady} setSettingsReady={setSettingsReady} restoring={restoring} setRestoring={setRestoring} load={() => load()} setLoadingError={setLoadingError} />}
+    {open === "backup" && <BackupPane settingsReady={settingsReady} setSettingsReady={setSettingsReady} restoring={restoring} setRestoring={setRestoring} load={load} setLoadingError={setLoadingError} />}
     {open === "import" && <ImportPane restoring={restoring} />}
     {open === "markdown" && <MarkdownPane />}
     {open === "print" && <PrintPane />}
@@ -197,8 +200,6 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   const [selectedBackup, setSelectedBackup] = useState<unknown>(null);
   const [preview, setPreview] = useState(restorePrompt);
   const [confirmRestore, setConfirmRestore] = useState(false);
-
-  useEffect(() => () => { fileRead.current++; }, []);
 
   const selectFile = async (file?: File) => {
     const version = ++fileRead.current;
