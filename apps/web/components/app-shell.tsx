@@ -15,7 +15,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from "react";
-import { createApiClient, createShellIdentity, type ApiClient } from "../lib/api";
+import { createApiClient, createShellIdentity, readWithLimit, type ApiClient } from "../lib/api";
 import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
@@ -131,7 +131,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/auth/me", { cache: "no-store", signal: controller.signal })
+    readWithLimit(fetch, "/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (response.status === 401) { redirectToSignIn(); return; }
         if (!response.ok) throw new Error("Account unavailable.");

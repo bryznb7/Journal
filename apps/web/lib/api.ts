@@ -6,7 +6,7 @@ export type ApiClient = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const READ_WAIT_MS = 30_000;
 
-async function answer(request: typeof fetch, path: string, init: RequestInit): Promise<Response> {
+export async function readWithLimit(request: typeof fetch, path: string, init: RequestInit): Promise<Response> {
   if (init.method && init.method.toUpperCase() !== "GET") return request(path, init);
   const limit = new AbortController();
   const caller = init.signal;
@@ -66,7 +66,7 @@ export function createApiClient(options: {
     headers.set("X-Daybook-Contract", String(API_CONTRACT));
     const timeZone = browserTimeZone();
     if (timeZone) headers.set("X-Daybook-Time-Zone", timeZone);
-    const response = await answer(request, path, { ...init, headers });
+    const response = await readWithLimit(request, path, { ...init, headers });
     if (options.getUserId() !== userId) throw fail("Your account changed. Reload to continue.", 0, "account_changed");
 
     const body = response.status === 204 ? null : await response.json().catch(() => ({}));
@@ -82,7 +82,7 @@ export function createApiClient(options: {
 }
 
 export async function checkAccount(userId: string, request: typeof fetch = globalThis.fetch): Promise<void> {
-  const response = await request("/api/auth/me", { cache: "no-store" });
+  const response = await readWithLimit(request, "/api/auth/me", { cache: "no-store" });
   if (response.status === 401) throw new Error("Your account changed. Reload to continue.");
   if (!response.ok) throw Object.assign(new Error("Request failed."), { status: response.status });
   if ((await response.json()).id !== userId) throw new Error("Your account changed. Reload to continue.");

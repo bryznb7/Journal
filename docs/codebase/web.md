@@ -5,8 +5,9 @@
 `apps/web` is the Next.js 16 browser application.
 Its authenticated shell calls `GET /api/auth/me` before loading private data and redirects unsigned users to `/sign-in` with a same-origin return URL.
 The shell's frame (skip link, top bar, sidebar with the wordmark, navigation and Settings, tab bar) is in the server HTML and paints while that check runs; the account button is a disabled, `aria-hidden` placeholder with no name, and `main` is `aria-busy` and holds `ShellSkeleton` (`components/shell-skeleton.tsx`: a visually hidden "Opening Dearo…" status and a neutral leaf shaped for Home, a journal day or another page) (ADR 0073).
-The account name, the unsaved-writing note, the today mark, `DaybookContext` and the page render only after the check succeeds; a failed check, including a 503 `session_unavailable`, keeps the frame and shows "Unable to load your account." with Retry inside `main`, and never signs out.
+The account name, the unsaved-writing note, the today mark, `DaybookContext` and the page render only after the check succeeds; a failed check, including a 503 `session_unavailable` and a check with no answer after `READ_WAIT_MS`, keeps the frame and shows "Unable to load your account." with Retry inside `main`, and never signs out.
 A GET through the API client (`createApiClient` in `lib/api.ts`) that has no answer after `READ_WAIT_MS` (30 s) fails with status 0, code `timeout` and "Dearo is taking too long to answer. Check your connection and try again.", so a stalled connection ends in the page's error and Retry instead of a placeholder that never goes; the limit covers only the wait for the answer, never the body, and writes have none, so a slow save is never cut off.
+The shell's session check and `checkAccount`, which autosave calls to confirm the account before it retries, read `/api/auth/me` through the same limit (`readWithLimit`), so a stalled retry goes back to waiting instead of hanging.
 `app/(authenticated)/layout.tsx` passes the server's date to `AppShell` as `today`, so the frame's "This year" link matches between the server HTML and hydration.
 The app implements dashboard, year in review, week review, life in weeks, journal, memories, thoughts, wishlist, settings, print, search, account, sign-in, sign-up, verification, and password recovery routes.
 The year in review (`/year/{year}`, four digits only, `features/review/year-page.tsx`) reads `GET /api/review/year/{year}` and `GET /api/wishlist` and is linked from Home's "Your year" row (to the previous year in January).
@@ -196,6 +197,7 @@ While the query is a tag search, a chosen Wishlist section is set aside (`search
 
 Autosave drafts live in `localStorage` under `daybook:${userId}:journal:<date>` and `daybook:${userId}:thought:<id|new>`, with `:base` and `:created` siblings, and are excluded from backups.
 When Dearo cannot be reached the status reads "Can't reach Dearo. Kept on this device, will retry"; the saver retries with a backoff from 2 s capped at 60 s and also on `online` and on visibility, each retry first checking the account with `GET /api/auth/me`.
+A network error, a 502-504 and that check getting no answer within `READ_WAIT_MS` (code `timeout`) all count as unreachable.
 Other failures keep "Retry save".
 A failed account check (401 or a different user) stops the saver and shows "Your account changed. Reload to continue." with no Retry button.
 A 413 `storage_full` shows the server message in the toast, "Not saved" and Retry save, and is not retried automatically.

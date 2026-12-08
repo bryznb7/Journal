@@ -17,7 +17,7 @@ Next.js sends a not-found boundary with every route under its segment, so the st
 
 `AppShell` renders its frame (skip link, top bar, sidebar with the wordmark, the section and Reviews navigation, Settings, the tab bar) in the server HTML and while the account check runs, with a disabled, `aria-hidden` account button that holds no name; `main` is `aria-busy` and holds `ShellSkeleton`, a neutral leaf shaped by the path, until the check succeeds.
 Nothing user-specific (the account name and email, the unsaved-writing note, the today mark, the context and the page itself) renders before a successful `GET /api/auth/me`, so one person's data can never paint for another.
-A 401 still leaves with a full page load to `/sign-in` with the return URL (ADR 0033), and a failed check, including a 503 `session_unavailable`, keeps the frame and shows "Unable to load your account." with Retry inside `main`, never signing out (ADR 0059).
+A 401 still leaves with a full page load to `/sign-in` with the return URL (ADR 0033), and a failed check, including a 503 `session_unavailable` and a check with no answer after `READ_WAIT_MS`, keeps the frame and shows "Unable to load your account." with Retry inside `main`, never signing out (ADR 0059).
 The sidebar's collapsed preference is applied before the first paint by `public/theme-bootstrap.js` as `html[data-sidebar="collapsed"]`, and `app-shell.module.css` keys the rail on that attribute, because a React-state attribute arrives after hydration and moves the page.
 A page that already reads a day's entry claims that date with `claimDay` and reports `setTodayWritten`; the shell reads `GET /api/journal/{today}` for its mark only while no page claims today.
 `DayEditor` claims its date and reports on load and on every save, and `/week` claims today and reports from its dashboard; child effects run before the shell's, so the claim is in place when the shell's effect runs in the same commit.
@@ -29,7 +29,7 @@ No not-found boundary imports a stylesheet: `app/not-found.tsx` reads the cookie
 ## Consequences
 
 The slowest first read gates its region, so an optional read that hangs delays its region until it fails; a failed optional read still shows the region without it.
-Because a region waits for its reads, every GET through the API client fails after `READ_WAIT_MS` (30 s) without an answer, as an ordinary error the page retries, not an `AbortError` it ignores; the limit stops once the answer starts, so a large export still streams, and writes have no limit, because cutting off a save whose request may already have reached the server would turn a slow save into a false failure.
+Because a region waits for its reads, every GET through the API client, the shell's own session check and `checkAccount` fail after `READ_WAIT_MS` (30 s) without an answer, as an ordinary error the page retries, not an `AbortError` it ignores; the limit stops once the answer starts, so a large export still streams, and writes have no limit, because cutting off a save whose request may already have reached the server would turn a slow save into a false failure.
 Showing a region piece by piece as reads arrive, or adding a status line above content that is already on screen, brings the layout shift back.
 Home's numbers after a save come from the browser's word count, which can differ from the server's only where ADR 0019's character lists differ; the next date change or load reads the server's numbers again.
 Another page that reads today's entry should claim it too, or the shell reads it a second time.
@@ -39,7 +39,7 @@ The account button cannot be used during the check, and a slow check shows the s
 ## Code
 
 - `apps/web/components/app-shell.tsx`: `AppShell`, `DaybookContext.claimDay`, `setTodayWritten`
-- `apps/web/lib/api.ts`: `READ_WAIT_MS`, `answer`
+- `apps/web/lib/api.ts`: `READ_WAIT_MS`, `readWithLimit`, `checkAccount`
 - `apps/web/components/shell-skeleton.tsx`: `ShellSkeleton`, `skeletonKind`
 - `apps/web/app/(authenticated)/layout.tsx`: the server date passed as `today`
 - `apps/web/public/theme-bootstrap.js`, `apps/web/lib/sidebar.ts`: `showCollapsed`

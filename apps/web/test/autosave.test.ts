@@ -345,6 +345,17 @@ test("an unreachable verify goes Offline and backs off; typing never verifies", 
   assert.equal(saves, 1);
 });
 
+test("a verify that gets no answer in time goes Offline and backs off like an unreachable one", async () => {
+  let saves = 0;
+  const timeout = () => Object.assign(new Error("Dearo is taking too long to answer. Check your connection and try again."), { status: 0, code: "timeout" });
+  const slow = setup(async () => { saves++; }, { verify: async () => { throw timeout(); } });
+  slow.saver.input("x");
+  await slow.saver.flush();
+  assert.equal(saves, 0);
+  assert.equal(slow.statuses.at(-1), "Offline");
+  assert.equal(slow.delays.at(-1), 2000);
+});
+
 test("an adopted session draft is pending and flushes", async () => {
   const draftKey = "daybook:user_alice:journal:2026-09-07";
   const session = mapStorage(new Map([[draftKey, "adopted"]]));

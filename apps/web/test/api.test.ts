@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { API_CONTRACT, READ_WAIT_MS, checkAccount, createApiClient, createShellIdentity } from "../lib/api";
+import { API_CONTRACT, READ_WAIT_MS, checkAccount, createApiClient, createShellIdentity, readWithLimit } from "../lib/api";
 
 type Failure = Error & { status: number; code: string };
 
@@ -219,4 +220,29 @@ test("the read limit stops once the answer starts, so a long body can stream", a
   assert.deepEqual(await client("/api/backup?markdown=1"), { ok: true });
   t.mock.timers.tick(READ_WAIT_MS * 2);
   assert.equal(signal?.aborted, false);
+});
+
+test("the account check before a save gives up after READ_WAIT_MS", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const seen: { signal?: AbortSignal | null }[] = [];
+  const check = checkAccount("user_alice", hangingFetch(seen));
+  t.mock.timers.tick(READ_WAIT_MS);
+  await assert.rejects(check, (error: Failure) => error.code === "timeout" && error.status === 0);
+});
+
+test("readWithLimit leaves a caller's abort as AbortError and a late answer as timeout", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const controller = new AbortController();
+  const stopped = readWithLimit(hangingFetch([]), "/api/auth/me", { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(stopped, (error: Error) => error.name === "AbortError");
+  const late = readWithLimit(hangingFetch([]), "/api/auth/me", { cache: "no-store" });
+  t.mock.timers.tick(READ_WAIT_MS);
+  await assert.rejects(late, (error: Failure) => error.name !== "AbortError" && error.code === "timeout");
+});
+
+test("the shell's session check goes through the read limit, so a stalled check ends in Retry", () => {
+  const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  assert.match(shell, /readWithLimit\(fetch, "\/api\/auth\/me", \{ cache: "no-store", signal: controller\.signal \}\)/);
+  assert.doesNotMatch(shell, /fetch\("\/api\/auth\/me"/);
 });
