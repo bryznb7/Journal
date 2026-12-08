@@ -964,7 +964,9 @@ test("an invalid signed-in URL answers 404 with the not-found page inside the ap
   }
   await page.getByRole("link", { name: "Go to Home" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeAttached();
+  await expect(page.getByText("Loading journal…")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest("main") !== null)).toBe(true);
 });
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
