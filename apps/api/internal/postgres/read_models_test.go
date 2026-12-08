@@ -758,11 +758,14 @@ func TestYearReviewIsTenantScoped(t *testing.T) {
 	if got.LongestStreak == nil || got.LongestStreak.Count != 2 || got.LongestStreak.StartsOn != "2025-01-01" || got.LongestStreak.EndsOn != "2025-01-02" {
 		t.Fatalf("streak = %+v", got.LongestStreak)
 	}
+	if fmt.Sprint(got.Days) != "[{2025-01-01 2} {2025-01-02 1} {2025-01-04 4}]" {
+		t.Fatalf("days = %+v", got.Days)
+	}
 	empty, err := store.GetYearReview(ctx, alice, 2999)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if empty.Year != 2999 || empty.DaysWritten != 0 || empty.TotalWords != 0 || empty.LongestEntry != nil || empty.BusiestWeekday != nil || empty.LongestStreak != nil {
+	if empty.Year != 2999 || empty.DaysWritten != 0 || empty.TotalWords != 0 || empty.LongestEntry != nil || empty.BusiestWeekday != nil || empty.LongestStreak != nil || empty.Days == nil || len(empty.Days) != 0 {
 		t.Fatalf("empty = %+v", empty)
 	}
 }

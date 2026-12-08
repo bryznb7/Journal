@@ -26,9 +26,9 @@ All product endpoints run behind `auth.Service.Middleware` and use the session's
 `GET /api/memories/on-this-day?date=&timeZone=` returns `{items}`: at most the 20 newest earlier-year entries and thoughts on the same month and day as `date` (a Feb 28 request in a non-leap year also matches Feb 29), a thought's day being its `createdAt` in `timeZone`; `timeZone` must be `UTC` or contain `/`.
 It looks up that day in each year between the account's first and last entry or thought instead of scanning the account (ADR 0063).
 Home's memory part and the Memories page (for the chosen `?date=`, its "Earlier years" rail and reading leaf) use it.
-`GET /api/review/year/{year}` returns aggregates only (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint.
+`GET /api/review/year/{year}` returns aggregates (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) and `days`, a `{date, words}` entry for each written day of that year oldest first (empty for an empty year), for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint for its totals and its month calendars.
 `GET /api/review/written-days` returns `{dates}`, the date of every non-blank journal entry of the account, oldest first (`ListWrittenDates`, one range of the `daily_entries` primary key with the blank list of ADR 0019), about 13 bytes per written day; Life in weeks (`/life`) reads it (ADR 0072).
-`GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first; Home, `/week` and the year page's last twelve months read it.
+`GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first; Home and `/week` read it.
 The week review also reads `GET /api/journal/{date}` for up to eight days (the week's written days and the year-ago day) for first lines and an excerpt, and leaves out any that fails.
 
 ## Version history routes

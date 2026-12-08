@@ -88,6 +88,7 @@ export type YearReview = {
   longestEntry: { date: string; words: number } | null;
   busiestWeekday: { weekday: number; days: number } | null;
   longestStreak: { count: number; startsOn: string; endsOn: string } | null;
+  days: { date: string; words: number }[];
 };
 
 export type WrittenDays = { dates: string[] };

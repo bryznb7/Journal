@@ -67,6 +67,18 @@ func TestSummarizeYearCountsWordsAndBreaksTiesEarliest(t *testing.T) {
 	if got.LongestStreak == nil || got.LongestStreak.Count != 2 || got.LongestStreak.StartsOn != "2025-03-03" || got.LongestStreak.EndsOn != "2025-03-04" {
 		t.Fatalf("LongestStreak = %#v; want earliest 2025-03-03..2025-03-04", got.LongestStreak)
 	}
+	wantDays := []DayActivity{{Date: "2025-03-03", Words: 2}, {Date: "2025-03-04", Words: 2}, {Date: "2025-03-10", Words: 1}, {Date: "2025-03-11", Words: 1}}
+	if !reflect.DeepEqual(got.Days, wantDays) {
+		t.Fatalf("Days = %#v; want each written day of the year with its words, oldest first", got.Days)
+	}
+}
+
+func TestSummarizeYearDaysStayInsideTheYear(t *testing.T) {
+	rows := []JournalRow{{Date: "2024-12-31", Content: "late"}, {Date: "2025-01-01", Content: "new year"}, {Date: "2025-12-31", Content: " "}, {Date: "2026-01-01", Content: "next"}}
+	got := SummarizeYear(2025, rows)
+	if !reflect.DeepEqual(got.Days, []DayActivity{{Date: "2025-01-01", Words: 2}}) {
+		t.Fatalf("Days = %#v", got.Days)
+	}
 }
 
 func TestSummarizeYearWeekdayTieGoesMondayFirst(t *testing.T) {
@@ -91,7 +103,7 @@ func TestSummarizeYearStreakStopsAtYearBoundary(t *testing.T) {
 
 func TestSummarizeYearEmptyMarshalsNulls(t *testing.T) {
 	encoded, err := json.Marshal(SummarizeYear(2019, nil))
-	want := `{"year":2019,"daysWritten":0,"totalWords":0,"longestEntry":null,"busiestWeekday":null,"longestStreak":null}`
+	want := `{"year":2019,"daysWritten":0,"totalWords":0,"longestEntry":null,"busiestWeekday":null,"longestStreak":null,"days":[]}`
 	if err != nil || string(encoded) != want {
 		t.Fatalf("json = %s, %v; want %s", encoded, err, want)
 	}

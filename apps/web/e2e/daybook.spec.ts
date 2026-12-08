@@ -909,8 +909,16 @@ test("year in review", async ({ page }) => {
   await expect(page.getByRole("heading", { name: `${year} in review` })).toBeVisible();
   await expect(page.getByRole("link", { name: "Next year" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next year, not yet" })).toHaveAttribute("aria-disabled", "true");
+  const pastDay = `${year - 1}-02-11`;
+  const saved = await page.request.put(`/api/journal/${pastDay}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { content: "Synthetic past year page", base: "" } });
+  expect(saved.ok(), `Past-year save failed with HTTP ${saved.status()}`).toBeTruthy();
   await page.getByRole("link", { name: "Previous year" }).click();
   await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
+  const months = page.getByRole("region", { name: "Month by month" });
+  await expect(months.getByRole("heading", { level: 3 })).toHaveCount(12);
+  await expect(months.getByRole("link", { name: "January", exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-01-01`);
+  await expect(months.getByRole("link", { name: "December", exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-12-01`);
+  await expect(months.locator(`a[href="/journal/${pastDay}"]`)).toHaveAttribute("aria-label", /, 4 words$/);
   await page.goto("/year/abc");
   await expect(page.getByRole("heading", { level: 1, name: "Page not found." })).toBeVisible();
 });

@@ -493,6 +493,7 @@ type YearReview struct {
 	LongestEntry   *YearLongestEntry `json:"longestEntry"`
 	BusiestWeekday *YearWeekday      `json:"busiestWeekday"`
 	LongestStreak  *YearStreak       `json:"longestStreak"`
+	Days           []DayActivity     `json:"days"`
 }
 
 type WrittenDays struct {
@@ -514,7 +515,7 @@ func ParseYear(value string) (int, error) {
 }
 
 func SummarizeYear(year int, rows []JournalRow) YearReview {
-	review := YearReview{Year: year}
+	review := YearReview{Year: year, Days: []DayActivity{}}
 	var weekdays [7]int
 	var previous time.Time
 	run := YearStreak{}
@@ -526,6 +527,7 @@ func SummarizeYear(year int, rows []JournalRow) YearReview {
 		}
 		review.DaysWritten++
 		review.TotalWords += words
+		review.Days = append(review.Days, DayActivity{Date: row.Date, Words: words})
 		if review.LongestEntry == nil || words > review.LongestEntry.Words {
 			review.LongestEntry = &YearLongestEntry{Date: row.Date, Words: words}
 		}

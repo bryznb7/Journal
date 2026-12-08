@@ -14,5 +14,11 @@
     "count": 1,
     "startsOn": "text",
     "endsOn": "text"
-  }
+  },
+  "days": [
+    {
+      "date": "text",
+      "words": 1
+    }
+  ]
 }
