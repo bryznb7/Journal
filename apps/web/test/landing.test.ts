@@ -313,7 +313,8 @@ test("the landing names the server host from the owner value the privacy page re
   const html = renderToStaticMarkup(createElement(LandingPage, { env: { DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" } }));
   assert.ok(html.includes("In a PostgreSQL database on a server run by Example Hosting Ltd. Every page is served over HTTPS."));
   const draft = renderToStaticMarkup(createElement(LandingPage, { env: {} }));
-  assert.ok(draft.includes("server run by [owner to set: DAYBOOK_LEGAL_HOST]."));
+  assert.ok(draft.includes("server run by the person who runs this Dearo. Every page is served over HTTPS."));
+  assert.ok(!draft.includes("[owner to set"));
   for (const bad of ["their own server", "not a company’s cloud", "as it looks today"]) assert.ok(!html.includes(bad), bad);
 });
 
@@ -325,6 +326,9 @@ test("the landing falls back to a plain host when the legal owner values cannot 
   assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "final" }), fallback);
   assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "published", DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" }), fallback);
   assert.equal(landingHost({ DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" }), "Example Hosting Ltd");
+  assert.equal(landingHost({}), fallback);
+  assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "draft", DAYBOOK_LEGAL_HOST: "  " }), fallback);
+  assert.equal(landingHost({ DAYBOOK_LEGAL_HOST: "<b>Host</b>" }), fallback);
   for (const env of [{ DAYBOOK_LEGAL_STATUS: "final" }, { DAYBOOK_LEGAL_STATUS: "bogus" }]) {
     const html = renderToStaticMarkup(createElement(LandingPage, { env }));
     assert.ok(html.includes("In a PostgreSQL database on a server run by the person who runs this Dearo. Every page is served over HTTPS."), env.DAYBOOK_LEGAL_STATUS);

@@ -37,6 +37,7 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   expect(signedOut.status).toBe(200);
   expect(signedOut.body).toContain(HERO);
   expect(signedOut.body).not.toContain("Opening Dearo");
+  expect(signedOut.body).not.toContain("[owner to set");
   expect(signedOut.cacheControl).toContain("no-store");
 
   const hinted = await getRoot(baseURL, { cookie: "daybook_session=x" });

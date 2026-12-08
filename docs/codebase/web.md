@@ -145,7 +145,7 @@ The product name comes from `PRODUCT_NAME` and `lib/contact.ts` validates `DAYBO
 The owner's legal facts come from eight variables passed to `web` by `deploy/compose.yaml`: `DAYBOOK_LEGAL_STATUS` (`draft` or `final`, empty means draft; all eight are also passed to `api`), `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`, a real day).
 `legalValues(env)` in `lib/legal.ts` trims Unicode white space from each value, as Go's `strings.TrimSpace` does, and treats one as unset when it is empty, over 120 code points, or holds a control character, `<` or `>`; an invalid status throws.
 `legalShown(values)` returns display strings with `[owner to set: DAYBOOK_LEGAL_X]` for each unset value.
-In draft the pages show the draft banner (`role="note"`, "Draft, pending legal review. Not yet in effect.") and those markers; in `final` an unset value makes `legalValues` throw, so `/privacy` and `/terms` answer 500 instead of showing a placeholder, while the landing page falls back to "the person who runs this Dearo" (`landingHost`).
+In draft the pages show the draft banner (`role="note"`, "Draft, pending legal review. Not yet in effect.") and those markers; in `final` an unset value makes `legalValues` throw, so `/privacy` and `/terms` answer 500 instead of showing a placeholder, while the landing page, which never shows those markers, names "the person who runs this Dearo" instead (`landingHost`).
 Values render only as React text.
 A value that does not apply must be explicit text, never blank.
 The privacy text states the backup retention in code terms (7 days local, 14 daily and 8 weekly restic snapshots), so a `DAYBOOK_BACKUP_KEEP_DAYS` above 7 makes it wrong.
@@ -198,7 +198,7 @@ The replacing device is told (`otherDevice`) and can load the other text in one 
 
 ## Landing page and stale sessions
 
-Without a `daybook_session` cookie, `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie, so `LandingPage` reads the owner's legal values (`DAYBOOK_LEGAL_HOST` through `legalShown(legalValues(env))`) on each request and never answers 500 for them: when they cannot be read it names "the person who runs this Dearo" instead (`landingHost`).
+Without a `daybook_session` cookie, `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie, so `LandingPage` reads the owner's legal values (`DAYBOOK_LEGAL_HOST` through `legalValues(env)`) on each request and never answers 500 for them: when the host is unset or invalid, in draft as in `final`, or the values cannot be read, it names "the person who runs this Dearo" instead of a placeholder (`landingHost`).
 With the cookie it shows "Opening Dearo…" and redirects on the client to the mapped legacy hash or `/dashboard`; the cookie is only a hint and the shell still verifies the session.
 Signed-out visitors with a legacy hash are mapped the same way and then sent to sign-in.
 When the page runs as an installed app (`display-mode: standalone`, or `navigator.standalone` on iOS), a signed-out `/` without a hash is replaced with `/sign-in` by `features/landing/standalone-redirect.tsx`, so the landing page is only for browser visitors; it flashes briefly first, because the server cannot tell whether the app is installed.
