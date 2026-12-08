@@ -5,7 +5,7 @@ import styles from "./public-shell.module.css";
 import { ThemeToggle } from "./theme-toggle";
 
 export function PublicShell({ children, accountLinks = true }: { children: ReactNode; accountLinks?: boolean }) {
-  return <>
+  return <div className={styles.page}>
     <header className={styles.bar}>
       <div className={`${styles.wrap} ${styles.barInner}`}>
         <Link className={styles.brand} href="/"><span aria-hidden="true">{leafMark}</span><span>Dearo</span></Link>
@@ -25,5 +25,5 @@ export function PublicShell({ children, accountLinks = true }: { children: React
         <p className={styles.copy}>© {new Date().getFullYear()} Dearo</p>
       </div>
     </footer>
-  </>;
+  </div>;
 }
