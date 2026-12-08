@@ -20,8 +20,9 @@ import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } 
 import { forgetThisDevice } from "../lib/push";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
+import { isBlankEntry } from "../lib/dashboard-stats";
 import { localDateString, watchLocalDay } from "../lib/dates";
-import { readCollapsed, writeCollapsed } from "../lib/sidebar";
+import { readCollapsed, showCollapsed, writeCollapsed } from "../lib/sidebar";
 import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import { ConfirmDialog } from "./confirm-dialog";
 import { UpdateBanner } from "./update-banner";
@@ -29,6 +30,7 @@ import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, leafMark, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
+import { ShellSkeleton } from "./shell-skeleton";
 import { useClientValue } from "./use-client-value";
 import styles from "./app-shell.module.css";
 
@@ -51,6 +53,7 @@ export type DaybookContext = {
   today: string;
   todayWritten: boolean | null;
   setTodayWritten(value: boolean): void;
+  claimDay(date: string): () => void;
   openSearch(query?: string): void;
 };
 
@@ -89,13 +92,14 @@ function validSettings(value: Settings): Settings {
 }
 
 export function useLocalToday(): string;
+export function useLocalToday(initial: string): string;
 export function useLocalToday(initial: null): string | null;
 export function useLocalToday(initial: string | null = localDateString()): string | null {
   return useSyncExternalStore(subscribeLocalDay, localDateString, () => initial);
 }
 const subscribeLocalDay = (onChange: () => void) => watchLocalDay(() => onChange());
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, today: renderedToday }: { children: ReactNode; today?: string }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [isLoaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -121,9 +125,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isMac = useClientValue(() => /Mac|iPhone|iPad/.test(navigator.platform), false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState("");
-  const [drafts, setDrafts] = useState<{ href: string; label: string }[]>([]);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const today = useLocalToday();
+  const today = useLocalToday(renderedToday ?? localDateString());
+  const dayClaims = useRef(new Map<string, number>());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -168,12 +172,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => flushOnLeave(window, document, thoughtDeletes.flush), []);
 
-  useEffect(() => {
+  const draftList = useClientValue(() => {
     try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setDrafts(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId, today).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
-    } catch {}
-  }, [pathname, userId, today]);
+      return JSON.stringify(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId, today).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
+    } catch { return "[]"; }
+  }, "[]");
+  const drafts = useMemo(() => JSON.parse(draftList) as { href: string; label: string }[], [draftList]);
 
   const applySettings = useCallback((value: Settings) => {
     const next = validSettings(value);
@@ -249,11 +253,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
 
+  const claimDay = useCallback((date: string) => {
+    const claims = dayClaims.current;
+    claims.set(date, (claims.get(date) ?? 0) + 1);
+    return () => {
+      const left = (claims.get(date) ?? 1) - 1;
+      if (left > 0) claims.set(date, left);
+      else claims.delete(date);
+    };
+  }, []);
+
   useEffect(() => {
-    if (!identityValid || !userId) return;
+    if (!identityValid || !userId || dayClaims.current.has(today)) return;
     const controller = new AbortController();
     api<JournalEntry>(`/api/journal/${today}`, { signal: controller.signal })
-      .then((entry) => setTodayWrittenValue(entry.content.trim() !== ""))
+      .then((entry) => setTodayWrittenValue(!isBlankEntry(entry.content)))
       .catch(() => {});
     return () => controller.abort();
   }, [api, identityValid, pathname, today, userId]);
@@ -301,6 +315,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const next = !collapsed;
     setCollapsedChoice(next);
     setMenuOpen(false);
+    showCollapsed(document.documentElement, next);
     try { writeCollapsed(localStorage, next); } catch {}
   };
 
@@ -340,18 +355,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     void chooseTheme(next);
   };
 
-  if (loadError) return <main className="configuration-error" role="alert">Unable to load your account. <button type="button" onClick={() => location.reload()}>Retry</button></main>;
-  if (!isLoaded || invalidated || !identityValid || !isSignedIn || !userId || !account) {
-    return <p className="opening-status" role="status">Opening Dearo…</p>;
-  }
-
-  const name = account.name.split(/\s+/)[0] || "there";
-  const email = account.email;
+  const ready = isLoaded && !invalidated && identityValid && isSignedIn && !!userId && !!account;
+  const signedIn = ready ? account : null;
+  const name = signedIn ? signedIn.name.split(/\s+/)[0] || "there" : "";
+  const email = signedIn?.email ?? "";
   const initial = name.slice(0, 1).toUpperCase();
-  const visibleDark = settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  const context = { userId, account, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, openSearch };
+  const visibleDark = ready && (settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
+  const context = signedIn && userId ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch } : null;
 
-  const unwritten = todayWritten === false;
+  const unwritten = ready && todayWritten === false;
   const toggleMenu = (button: HTMLButtonElement) => { accountButton.current = button; setMenuOpen(!menuOpen); };
   const isCurrent = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const page = (active: boolean) => active ? "page" as const : undefined;
@@ -371,18 +383,18 @@ export function AppShell({ children }: { children: ReactNode }) {
     <li><Link className={styles.navLink} href={yearHref} aria-current={page(pathname.startsWith("/year/"))} onClick={close}>{icons.year}<span className={styles.navLabel}>This year</span></Link></li>
     <li><Link className={styles.navLink} href="/life" aria-current={page(pathname === "/life")} onClick={close}>{icons.life}<span className={styles.navLabel}>Life in weeks</span></Link></li>
   </ul>;
-  const accountToggle = (className: string, children: ReactNode) => (
+  const accountToggle = (className: string, children: ReactNode) => signedIn ? (
     <button className={className} type="button" data-account-toggle="" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={(event) => toggleMenu(event.currentTarget)}>
       {children}
     </button>
-  );
+  ) : <button className={`${className} ${styles.waiting}`} type="button" disabled aria-hidden="true" tabIndex={-1}>{children}</button>;
   const avatar = <span className={styles.avatar} aria-hidden="true">{initial}</span>;
   const closeMenu = () => setMenuOpen(false);
 
   return (
     <ShellContext.Provider value={context}>
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <div className={`app-shell ${styles.shell}`} data-collapsed={collapsed ? "" : undefined}>
+      <div className={`app-shell ${styles.shell}`}>
         <header className={styles.topBar}>
           <Link className={styles.brand} href="/dashboard" aria-label="Dearo home">{leafMark}<span className={styles.brandName}>Dearo</span></Link>
           <div className={styles.topActions}>
@@ -407,23 +419,29 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link className={styles.navLink} href="/settings" aria-current={page(isCurrent("/settings"))}>{icons.settings}<span className={styles.navLabel}>Settings</span></Link>
             {accountToggle(styles.accountButton, <>
               {avatar}
-              <span className={styles.accountName}><strong>{name}</strong><small>{email}</small></span>
+              <span className={styles.accountName}><strong>{name || "\u00a0"}</strong><small>{email || "\u00a0"}</small></span>
               <span className={styles.chevron} aria-hidden="true">{icons.right}</span>
             </>)}
           </div>
         </aside>
         <div className={styles.content}>
           {outdated && <div className={styles.banner}><UpdateBanner /></div>}
-          <main id="main-content" tabIndex={-1}>
-            {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
-            {children}
+          <main id="main-content" tabIndex={-1} aria-busy={ready ? undefined : true}>
+            {loadError
+              ? <div className="configuration-error" role="alert"><p>Unable to load your account.</p><button type="button" className="secondary" onClick={() => location.reload()}>Retry</button></div>
+              : ready
+                ? <>
+                  {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
+                  {children}
+                </>
+                : <ShellSkeleton pathname={pathname} />}
           </main>
         </div>
         <nav className={styles.tabBar} aria-label="Primary navigation"><ul className={styles.tabList}>{navLinks("tab")}</ul></nav>
       </div>
-      {menuOpen && (
+      {signedIn && menuOpen && (
         <div className={styles.menu} id="account-menu" ref={accountMenu} role="group" aria-label="Account">
-          <p className={styles.menuHead}><strong>{account.name}</strong><small>{email}</small></p>
+          <p className={styles.menuHead}><strong>{signedIn.name}</strong><small>{email}</small></p>
           <p className={styles.menuTitle} id="appearance-label">Appearance</p>
           <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
             {themeChoices.map(([mode, label, icon], index) => (
@@ -445,8 +463,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button type="button" onClick={signOut}>Sign out</button>
         </div>
       )}
-      {confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
-      <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />
+      {signedIn && confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
+      {signedIn && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>
   );

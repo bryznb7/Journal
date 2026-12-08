@@ -14,4 +14,7 @@
       }
     }
   } catch {}
+  try {
+    if (localStorage.getItem("daybook:sidebar-collapsed") === "1") document.documentElement.dataset.sidebar = "collapsed";
+  } catch {}
 })();

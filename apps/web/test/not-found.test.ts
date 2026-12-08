@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import AppNotFound from "../app/(authenticated)/not-found";
+import { readFileSync } from "node:fs";
+import { AppNotFoundView } from "../features/not-found/app-not-found-view";
 import { invalidRouteParam, isYearParam } from "../lib/route-params";
 
 test("the signed-in not-found renders inside the app shell, with no landmark or public header of its own", () => {
-  const html = renderToStaticMarkup(createElement(AppNotFound));
+  const boundary = readFileSync(new URL("../app/(authenticated)/not-found.tsx", import.meta.url), "utf8");
+  assert.ok(boundary.includes("<title>Page not found – Dearo</title>") && boundary.includes("<LazyAppNotFound />"));
+  assert.deepEqual([...boundary.matchAll(/from "([^"]+)"/g)].map((m) => m[1]), ["../../features/not-found/lazy-not-found"]);
+  assert.ok(readFileSync(new URL("../features/not-found/lazy-not-found.tsx", import.meta.url), "utf8").includes('dynamic(() => import("./app-not-found-view")'));
+  const html = renderToStaticMarkup(createElement(AppNotFoundView));
   assert.match(html, /<h1[^>]*>Page not found\.<\/h1>/);
-  assert.ok(html.includes("<title>Page not found – Dearo</title>"));
   assert.ok(html.includes('href="/dashboard"') && html.includes('href="/journal"'));
   assert.equal((html.match(/class="[^"]*\bprimary\b/g) ?? []).length, 1);
   for (const absent of ["<main", "<header", "<footer", "Sign in", "Create account", "Privacy"]) assert.ok(!html.includes(absent), absent);

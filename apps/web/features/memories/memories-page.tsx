@@ -34,6 +34,8 @@ function Memories() {
   const currentItems = useRef<MemoryItem[]>([]);
   const pendingFocus = useRef<{ kind: "day" | "item"; index: number } | null>(null);
   const timeline = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  if (!shown && day.status !== "loading" && (loaded || error !== "")) setShown(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,7 +87,7 @@ function Memories() {
   }, [items]);
 
   return <MemoriesView
-    m={{ today, date, year, day, timeline: { items, loaded, loading, error, cursor } }}
+    m={{ today, date, year, day, timeline: { items, loaded, loading, error, cursor }, pending: !shown }}
     timelineRef={timeline}
     onPickDate={(value) => router.push(memoriesHref(value, today), { scroll: false })}
     onRetryDay={() => setRetry((value) => value + 1)}

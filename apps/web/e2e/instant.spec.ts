@@ -1,0 +1,173 @@
+import { expect, test, type Page } from "@playwright/test";
+import backup from "./fixtures/daybook-backup.json";
+import { localDateString } from "../lib/dates";
+
+const origin = () => process.env.DAYBOOK_E2E_BASE_URL!;
+const phoneWidth = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
+const savedStatus = (page: Page) => page.getByRole("status").filter({ hasText: /^\s*Saved\s*$/ }).first();
+const journalLink = (page: Page) => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: /^Journal/ });
+const todayCell = (page: Page) => page.getByRole("list", { name: "Last 7 days" }).locator('a[aria-current="date"]');
+const weekRegion = (page: Page) => page.getByRole("region", { name: "Last 7 days", exact: true });
+const yearRegion = (page: Page) => page.getByRole("region", { name: "Your year", exact: true });
+const pagesThisYear = async (page: Page) => Number((await yearRegion(page).innerText()).match(/([\d,]+) pages? so far this year/)![1].replace(/,/g, ""));
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  const response = await page.request.post("/api/restore", { headers: { origin: origin() }, data: backup });
+  expect(response.ok(), `Synthetic restore failed with HTTP ${response.status()}`).toBeTruthy();
+});
+
+test("each save of today updates Home and the Journal mark without another read", async ({ page }) => {
+  await page.goto("about:blank");
+  const reads: string[] = [];
+  page.on("request", (request) => { if (request.method() === "GET" && new URL(request.url()).pathname.startsWith("/api/")) reads.push(new URL(request.url()).pathname); });
+  await page.goto("/dashboard");
+  const editor = page.locator("#journal-content");
+  await expect(editor).toBeEnabled();
+  await expect(weekRegion(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const before = await pagesThisYear(page);
+  await expect(weekRegion(page)).toContainText("No pages in the last 7 days yet.");
+  await expect(todayCell(page)).toHaveAttribute("aria-label", /, not written$/);
+  await expect(journalLink(page)).toHaveAccessibleName(/today not written yet/);
+  const loaded = reads.length;
+
+  await editor.fill("Morning walk by the river.");
+  await expect(savedStatus(page)).toBeVisible();
+  await expect(todayCell(page)).toHaveAttribute("aria-label", /, 5 words$/);
+  await expect(weekRegion(page)).toContainText("You wrote on 1 of the last 7 days, 5 words in all");
+  await expect(yearRegion(page)).toContainText(`${(before + 1).toLocaleString()} ${before + 1 === 1 ? "page" : "pages"} so far this year.`);
+  await expect(journalLink(page)).toHaveAccessibleName("Journal");
+
+  await editor.fill("Morning walk by the river, then tea.");
+  await expect(todayCell(page)).toHaveAttribute("aria-label", /, 7 words$/);
+  await expect(weekRegion(page)).toContainText("7 words in all");
+
+  await editor.fill(" \n ﻿\u0085 ");
+  await expect(savedStatus(page)).toBeVisible();
+  await expect(todayCell(page)).toHaveAttribute("aria-label", /, not written$/);
+  await expect(weekRegion(page)).toContainText("No pages in the last 7 days yet.");
+  await expect(yearRegion(page)).toContainText(`${before.toLocaleString()} ${before === 1 ? "page" : "pages"} so far this year.`);
+  await expect(journalLink(page)).toHaveAccessibleName(/today not written yet/);
+  expect(reads.slice(loaded), "Home read nothing again after the saves").toEqual([]);
+});
+
+test("a Home load asks for each API path once", async ({ page }) => {
+  await page.goto("about:blank");
+  const reads: string[] = [];
+  page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/")) reads.push(`${request.method()} ${new URL(request.url()).pathname}`); });
+  await page.goto("/dashboard");
+  await expect(page.locator("#journal-content")).toBeEnabled();
+  await expect(weekRegion(page)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const repeated = reads.filter((read, index) => reads.indexOf(read) !== index);
+  expect(repeated, `repeated reads in ${reads.join(", ")}`).toEqual([]);
+  expect(reads).toContain(`GET /api/journal/${localDateString()}`);
+});
+
+test("a hard load paints the shell frame while the account check is pending", async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let name = "";
+  await page.route("**/api/auth/me", async (route) => {
+    const response = await route.fetch();
+    name = (await response.json()).name;
+    await held;
+    await route.fulfill({ response });
+  });
+  await page.goto("/dashboard");
+  const nav = page.getByRole("navigation", { name: "Primary navigation" });
+  await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Journal/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Dearo home" }).first()).toBeVisible();
+  await expect(page.locator(".opening-status")).toHaveCount(0);
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
+  expect(name).not.toBe("");
+  expect(await page.locator("body").innerText()).not.toContain(name);
+  await expect(page.locator("#journal-content")).toHaveCount(0);
+  release();
+  await expect(page.locator("#journal-content")).toBeEnabled();
+  await expect(page.getByRole("main")).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("button", { name: `Account menu for ${name.split(/\s+/)[0]}` }).first()).toBeVisible();
+});
+
+test("an unavailable session check keeps the shell and never signs out", async ({ page }) => {
+  await page.route("**/api/auth/me", (route) => route.fulfill({ status: 503, json: { error: { code: "session_unavailable", message: "Try again shortly." } } }));
+  const path = `/journal/${localDateString()}`;
+  await page.goto(path);
+  const alert = page.getByRole("alert").filter({ hasText: "Unable to load your account." });
+  await expect(alert).toBeVisible();
+  await expect(alert.getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Home" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(path);
+  await page.unroute("**/api/auth/me");
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(page.locator("#journal-content")).toBeEnabled();
+  expect(new URL(page.url()).pathname).toBe(path);
+});
+
+test("signed-in hard loads keep their layout still", async ({ page }) => {
+  await page.addInitScript(() => {
+    const store = window as unknown as { __shift: number };
+    store.__shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) store.__shift += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  const today = localDateString();
+  const pages: [string, (page: Page) => Promise<void>][] = [
+    ["/dashboard", (p) => expect(weekRegion(p)).toBeVisible()],
+    [`/journal/${today}`, (p) => expect(p.locator("#journal-content")).toBeEnabled()],
+    ["/journal/2026-09-02", (p) => expect(p.locator("#journal-content")).toBeEnabled()],
+    ["/memories", (p) => expect(p.getByRole("heading", { level: 2, name: /^Nothing/ })).toBeVisible()],
+    ["/week", (p) => expect(p.getByRole("region", { name: "Journal", exact: true })).toBeVisible()],
+    [`/year/${today.slice(0, 4)}`, (p) => expect(p.getByRole("region", { name: /summary$/ })).toBeVisible()],
+    ["/thoughts", (p) => expect(p.getByRole("heading", { level: 1, name: "Thoughts" })).toBeVisible()],
+    ["/wishlist", (p) => expect(p.getByRole("heading", { level: 1, name: "Wishlist" })).toBeVisible()],
+    ["/settings", (p) => expect(p.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible()]
+  ];
+  const shifts: Record<string, number> = {};
+  for (const [path, ready] of pages) {
+    await page.goto(path);
+    await ready(page);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    shifts[path] = await page.evaluate(() => (window as unknown as { __shift: number }).__shift);
+  }
+  for (const [path, value] of Object.entries(shifts)) expect(value, `${path} layout shift ${JSON.stringify(shifts)}`).toBeLessThan(0.05);
+});
+
+test("signed-in pages preload no stylesheet they do not use", async ({ page }) => {
+  for (const path of ["/dashboard", "/journal", "/thoughts", "/memories", "/settings"]) {
+    const html = await (await page.request.get(path)).text();
+    const links = [...html.matchAll(/<link\b[^>]*>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value])));
+    const used = new Set(links.filter((link) => link.rel === "stylesheet").map((link) => link.href));
+    const unused = links.filter((link) => link.rel === "preload" && link.as === "style" && !used.has(link.href)).map((link) => link.href);
+    expect(unused, `${path} preloads stylesheets it never applies`).toEqual([]);
+  }
+});
+
+test("the first-run welcome leaves six ruled lines and Start writing hands the leaf the caret", async ({ page }) => {
+  await page.route("**/api/journal/status", (route) => route.fulfill({ json: { hasEntries: false } }));
+  await page.goto(`/journal/${localDateString()}`);
+  const welcome = page.getByRole("region", { name: "Welcome to Dearo" });
+  await expect(welcome).toBeVisible();
+  const editor = page.locator("#journal-content");
+  await expect(editor).toBeEnabled();
+  const lines = await editor.evaluate((field) => {
+    const box = field.getBoundingClientRect();
+    const foot = field.closest("article")!.querySelector("footer")!.getBoundingClientRect();
+    return Math.floor((Math.min(foot.top, innerHeight) - box.top) / parseFloat(getComputedStyle(field).lineHeight));
+  });
+  expect(lines, "ruled lines visible above the leaf foot").toBeGreaterThanOrEqual(6);
+  await expect(welcome.getByRole("button")).toHaveCount(1);
+  await welcome.getByRole("button", { name: "Start writing" }).click();
+  await expect(welcome).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await page.reload();
+  await expect(page.locator("#journal-content")).toBeEnabled();
+  await expect(page.getByText("Today’s question")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Welcome to Dearo" })).toHaveCount(0);
+  if (phoneWidth(page)) await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
+});

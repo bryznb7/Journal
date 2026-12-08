@@ -33,7 +33,7 @@ test("AC-32 one public h1 and labelled sections", () => {
   for (const f of ["forgot-password", "reset-password", "sign-in/[[...sign-in]]", "sign-up/[[...sign-up]]", "verify-email"]) {
     assert.ok(read(`app/${f}/page.tsx`).includes("import { AuthPage }"), f);
   }
-  assert.ok(read("app/not-found.tsx").includes("import { PublicShell }"));
+  assert.ok(read("features/not-found/not-found-view.tsx").includes("import { PublicShell }"));
   for (const f of files("app")) if (/\.tsx?$/.test(f)) assert.ok(!read(f).includes("PageHeading"), f);
   assert.ok(read("app/layout.tsx").includes('lang="en"'));
 });

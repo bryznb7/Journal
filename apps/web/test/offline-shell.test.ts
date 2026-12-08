@@ -127,7 +127,7 @@ test("an unchanged status keeps the same state object, so a keystroke does not r
 test("the shell's today re-checks on wake and pages read it from the shell", () => {
   const shell = read("components/app-shell.tsx");
   assert.ok(shell.includes("watchLocalDay("));
-  assert.ok(/const context = \{[^}]*\btoday\b/.test(shell), "today is provided by the shell context");
+  assert.ok(/const context = signedIn && userId \? \{[^}]*\btoday\b/.test(shell), "today is provided by the shell context");
   for (const file of ["features/dashboard/dashboard-page.tsx", "features/review/week-page.tsx", "features/memories/memories-page.tsx"]) {
     const source = read(file);
     assert.ok(!source.includes("localDateString()"), `${file} must not read the clock once on mount`);

@@ -146,12 +146,21 @@ function Thoughts({ m }: { m: Model }) {
   );
 }
 
-export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
-  const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
+export function HomeView({ m, editor, waiting }: { m: Model | null; editor?: ReactNode; waiting?: ReactNode }) {
   return (
     <div className={styles.home}>
       <div className={styles.grid}>
         <div className={styles.slot}>{editor}</div>
+        {m ? <Parts m={m} /> : waiting && <div className={`leaf ${styles.rail} ${styles.waiting}`}>{waiting}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Parts({ m }: { m: Model }) {
+  const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
+  return (
+    <>
         <div className={`leaf ${styles.rail}`}>
           <Week m={m} />
           <Memory m={m} />
@@ -166,7 +175,6 @@ export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
             <Link className={`plain ${styles.action}`} href={`/year/${reviewYear(m.today)}`}>Year in review{icons.right}</Link>
           </section>
         </div>
-      </div>
-    </div>
+    </>
   );
 }

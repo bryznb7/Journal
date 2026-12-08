@@ -69,7 +69,7 @@ test("unknown and invalid routes return the branded 404", async ({ baseURL }) =>
 
   const year = await get("/year/abcd");
   expect(year.status).toBe(404);
-  expect(year.body).toContain("Page not found.");
+  expect(year.body).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
 
   for (const path of ["/journal/not-a-date", "/journal/2026-13-45", "/year/12", "/thoughts/abc"]) {
     expect((await get(path)).status, path).toBe(404);

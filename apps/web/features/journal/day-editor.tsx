@@ -13,6 +13,7 @@ import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
+import { entryWords, isBlankEntry } from "../../lib/dashboard-stats";
 import { dailyPrompt, localDateString, longDay, monthYear, weekdayOf } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
@@ -39,7 +40,7 @@ export async function putJournalEntry(
   return saved;
 }
 
-export const countWords = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
+export const countWords = entryWords;
 
 export function resumeJournalDraft(forceSnapshot: { current: boolean }, saver: { flush(): Promise<void> }) {
   forceSnapshot.current = true;
@@ -100,13 +101,14 @@ function FormatHelp() {
 
 let homeFocusUsed = false;
 
-export function DayEditor({ date, variant = "page", onSaved, margin }: {
+export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }: {
   date: string;
   variant?: "page" | "home";
-  onSaved?: () => void;
+  onSaved?: (date: string, content: string) => void;
+  onSettled?: (date: string) => void;
   margin?: (details: DayDetails) => ReactNode;
 }) {
-  const { api, userId, setStatus, setTodayWritten } = useDaybook();
+  const { api, userId, setStatus, setTodayWritten, claimDay } = useDaybook();
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedKeys = useRef(new Set<string>());
   const today = useLocalToday(null);
@@ -115,6 +117,8 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [statusDate, setStatusDate] = useState("");
+  const [shown, setShown] = useState(false);
   const [saveStatus, setSaveStatus] = useState("");
   const base = useRef("");
   const dateRef = useRef(date);
@@ -147,9 +151,9 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
         const keep = (text: string | false) => setOtherDevice((current) => current?.date === date ? { date, text } : current);
         loadLatestVersionText(api, date).then(keep, () => keep(false));
       }
-      if (value.trim()) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
-      if (date === localDateString()) setTodayWritten(value.trim() !== "");
-      onSaved?.();
+      if (!isBlankEntry(value)) { savedKeys.current.add(draftKey); setShowOnboarding(false); }
+      if (date === localDateString()) setTodayWritten(!isBlankEntry(value));
+      onSaved?.(date, value);
     },
     (status, error) => {
       setSaveStatus(status);
@@ -179,13 +183,16 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
       const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt, entry.content) === "resume";
       setContent(resume ? draft : entry.content);
       setLoadedDate(date);
+      if (date === localDateString()) setTodayWritten(!isBlankEntry(entry.content));
       if (resume) void resumeJournalDraft(forceSnapshot, saver);
       else if (draft !== null) setConflict(draft);
     }).catch((cause: Error) => {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
     });
     return () => controller.abort();
-  }, [api, attempt, date, draftKey, saver]);
+  }, [api, attempt, date, draftKey, saver, setTodayWritten]);
+
+  useEffect(() => claimDay(date), [claimDay, date]);
 
   useEffect(() => {
     if (home) return;
@@ -207,7 +214,7 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
       () => !controller.signal.aborted,
       () => !savedKeys.current.has(draftKey) && sessionStorage.getItem(onboardingKey) !== "1",
       setShowOnboarding
-    ).catch(() => {});
+    ).catch(() => {}).finally(() => { if (!controller.signal.aborted) setStatusDate(date); });
     return () => controller.abort();
   }, [api, date, draftKey, onboardingKey, today]);
 
@@ -221,6 +228,12 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
   }, [saver]);
 
   const ready = loadedDate === date && !!saver && conflict === null;
+  const settled = (loadedDate === date || error !== "") && (!today || date !== today || statusDate === date);
+  if (settled && !shown) setShown(true);
+
+  useEffect(() => {
+    if (settled) onSettled?.(date);
+  }, [date, onSettled, settled]);
 
   useEffect(() => {
     if (!home || !ready || focused.current || homeFocusUsed) return;
@@ -264,7 +277,8 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
       <span className={styles.monthYear}>{monthYear(date)}</span>
     </span>
   </>;
-  const saveText = saveStatus === "Saving" ? "Saving…"
+  const saveText = !ready && !error && conflict === null ? "Loading journal…"
+    : saveStatus === "Saving" ? "Saving…"
     : saveStatus === "Saved securely" ? <>{icons.check}Saved</>
     : saveStatus === "Save failed" ? "Not saved"
     : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry"
@@ -278,13 +292,14 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
     <article className={`leaf leaf-perforated ${styles.editor} ${home ? styles.home : styles.page}`} aria-label={home ? "Today’s page" : undefined}>
       <p className={styles.corner}>Week {isoWeek(date)} · Day {dayOfYear(date)} of {daysInYear(Number(date.slice(0, 4)))}</p>
       {home ? <p className={styles.date}>{dateBody}</p> : <PageHeading key={date} className={styles.date}>{dateBody}</PageHeading>}
+      {!shown && <div className={styles.pending}><p role="status" className={styles.pendingText}>Loading journal…</p></div>}
+      {shown && <>
       {isToday && showOnboarding && !restorePending && <section className={styles.onboarding} aria-labelledby="journal-onboarding-heading">
-        <h2 id="journal-onboarding-heading">Welcome to Dearo</h2>
-        <p>Your journal is private to your account. It saves as you type.</p>
-        <div className={styles.actions}>
-          <button type="button" className="primary" onClick={() => { setView("write"); focusEditor(); }}>Start writing</button>
-          <button type="button" className="secondary" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); editor.current?.focus(); }}>Not now</button>
+        <div className={styles.welcome}>
+          <h2 id="journal-onboarding-heading">Welcome to Dearo</h2>
+          <p>Your journal is private to your account. It saves as you type.</p>
         </div>
+        <button type="button" className="primary" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); setView("write"); focusEditor(); }}>Start writing</button>
       </section>}
       {today && <section className={styles.question} aria-labelledby={`${ids}-question`}>
         <p className={styles.questionLabel} id={`${ids}-question`}>{isToday ? "Today’s question" : "This day’s question"}</p>
@@ -294,7 +309,6 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
         </div>
       </section>}
       {error && <div role="alert" className={styles.alert}><p>{error}</p><button type="button" className="secondary" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
-      {!ready && !error && conflict === null && <p role="status" className={styles.loading}>Loading journal…</p>}
       {conflict !== null && <div className={styles.conflict}><DraftConflict text={conflict}
         onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
         onUse={() => {
@@ -355,8 +369,9 @@ export function DayEditor({ date, variant = "page", onSaved, margin }: {
         <button type="button" className="plain" onClick={() => setOtherDevice(null)}>Dismiss</button>
       </div>}
       {home && ready && parseTags(content).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={content} /></p>}
+      </>}
     </article>
-    {!home && margin?.({
+    {shown && !home && margin?.({
       tags: ready ? parseTags(content) : [],
       history: {
         versions,

@@ -102,15 +102,41 @@
   white-space: nowrap;
 }
 
+.pending {
+  min-height: 416px;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+
+.page .pending {
+  min-height: 514px;
+}
+
+.pendingText {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .onboarding {
-  margin-top: 24px;
-  padding: 16px;
+  margin-top: 20px;
+  padding: 10px 10px 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   background: var(--ground-2);
   border-radius: var(--radius);
 }
 
+.welcome {
+  flex: 1;
+  min-width: 0;
+}
+
 .onboarding h2 {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 15px;
   font-weight: 700;
   line-height: 22px;
@@ -119,14 +145,13 @@
 .onboarding p {
   margin: 0;
   color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
   text-wrap: pretty;
 }
 
-.actions {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.onboarding button {
+  flex: none;
 }
 
 .question {
@@ -185,11 +210,6 @@
   margin: 0;
 }
 
-.loading {
-  margin: 16px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
 
 .conflict {
   margin-top: 16px;
@@ -626,6 +646,31 @@
   .question {
     margin-top: 16px;
     padding-top: 14px;
+  }
+
+  .onboarding {
+    margin-top: 14px;
+    padding: 8px 8px 8px 14px;
+  }
+
+  .onboarding p {
+    line-height: 17px;
+  }
+
+  .onboarding + .question {
+    margin-top: 14px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .pending {
+    min-height: 380px;
+    margin-top: 16px;
+    padding-top: 14px;
+  }
+
+  .page .pending {
+    min-height: 460px;
   }
 
   .questionRow {

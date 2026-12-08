@@ -98,3 +98,34 @@ test("relativeDay", () => {
   assert.equal(relativeDay("2026-11-30", "2026-12-02"), "30 Nov");
   assert.equal(relativeDay("2025-11-30", "2026-12-02"), "30 Nov 2025");
 });
+
+test("entryWords counts words the way the API does, and blank entries hold only the ADR 0019 characters", () => {
+  assert.equal(stats.entryWords(""), 0);
+  assert.equal(stats.entryWords(" \n\t"), 0);
+  assert.equal(stats.entryWords("\u0085﻿  　"), 0);
+  assert.equal(stats.entryWords("one\u0085two﻿three four"), 4);
+  assert.equal(stats.entryWords("  Morning walk by the river.  "), 5);
+  assert.equal(stats.entryWords("v"), 1);
+  assert.equal(stats.isBlankEntry(" \n\u0085﻿    "), true);
+  assert.equal(stats.isBlankEntry("​"), false);
+  assert.equal(stats.isBlankEntry("v"), false);
+});
+
+test("withSavedDay puts a saved day's words into the activity and drops a day saved blank", () => {
+  const today = "2026-12-08";
+  const activity = [row("2026-11-30", 40), row("2026-12-07", 12)];
+  const written = stats.withSavedDay(activity, { date: today, content: "Morning walk by the river." });
+  assert.deepEqual(written, [row("2026-11-30", 40), row("2026-12-07", 12), row(today, 5)]);
+  assert.equal(activity.length, 2);
+  const x = dashboardStats(written, today);
+  assert.equal(x.weekWords, 17);
+  assert.equal(x.entriesThisYear, 3);
+  assert.equal(weeklySummary(x), "You wrote on 2 of the last 7 days, 17 words in all, and your longest entry was on Monday.");
+  assert.deepEqual(stats.withSavedDay(written, { date: today, content: "Then tea." }).at(-1), row(today, 2));
+  const cleared = stats.withSavedDay(written, { date: today, content: " \u0085﻿ " });
+  assert.deepEqual(cleared, activity);
+  assert.equal(dashboardStats(cleared, today).entriesThisYear, 2);
+  assert.deepEqual(stats.withSavedDay([row("2026-12-01", 3), row("2026-12-05", 4)], { date: "2026-12-03", content: "a b" }).map((day) => day.date), ["2026-12-01", "2026-12-03", "2026-12-05"]);
+  assert.equal(stats.withSavedDay(activity, null), activity);
+  assert.deepEqual(earlierDays(stats.withSavedDay([], { date: "2026-12-07", content: "Yesterday." }), today), { written: [row("2026-12-07", 1)], open: [] });
+});

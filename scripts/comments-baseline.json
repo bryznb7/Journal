@@ -1,6 +1,6 @@
 {
   "apps/web/app/layout.tsx": 1,
-  "apps/web/components/app-shell.tsx": 2,
+  "apps/web/components/app-shell.tsx": 1,
   "apps/web/features/account/account-page.tsx": 2,
   "apps/web/features/account/auth-forms.tsx": 2,
   "apps/web/features/settings/reminder-card.tsx": 1,

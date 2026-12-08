@@ -262,6 +262,11 @@
   min-width: 0;
 }
 
+.pending {
+  grid-area: leaf;
+  min-height: 420px;
+}
+
 .reading {
   display: flex;
   flex-direction: column;

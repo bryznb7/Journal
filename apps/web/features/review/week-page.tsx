@@ -29,13 +29,14 @@ export function weekTextDates(week: Week): string[] {
 }
 
 export function WeekPage() {
-  const { api, today } = useDaybook();
+  const { api, today, claimDay, setTodayWritten } = useDaybook();
   const [week, setWeek] = useState<Week | null>(null);
   const [texts, setTexts] = useState<{ week: Week; texts: Record<string, string> } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useResetOn([api, attempt, today], () => setError(false));
+  useEffect(() => claimDay(today), [claimDay, today]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -44,10 +45,14 @@ export function WeekPage() {
       api<Thought[]>(`/api/thoughts?from=${localDayRange(addDays(today, -6)).from}&to=${localDayRange(today).to}`, { signal }),
       api<WishlistItem[]>("/api/wishlist", { signal }),
     ])
-      .then(([dashboard, thoughts, goals]) => { if (!signal.aborted) setWeek({ today, dashboard, thoughts, goals }); })
+      .then(([dashboard, thoughts, goals]) => {
+        if (signal.aborted) return;
+        setTodayWritten(dashboard.activity.some((day) => day.date === today && day.words > 0));
+        setWeek({ today, dashboard, thoughts, goals });
+      })
       .catch((cause: Error) => { if (!signal.aborted && cause.name !== "AbortError") setError(true); });
     return () => controller.abort();
-  }, [api, attempt, today]);
+  }, [api, attempt, setTodayWritten, today]);
 
   useEffect(() => {
     if (!week) return;
@@ -65,8 +70,8 @@ export function WeekPage() {
     </PageHead>
   );
   if (error) return <>{head("The last seven days at a glance.")}<ReviewError message="Unable to load your week." retry={() => setAttempt((value) => value + 1)} /></>;
-  if (!week) return <>{head("The last seven days at a glance.")}<ReviewLoading>Loading your week…</ReviewLoading></>;
-  return <>{head(dayRange(addDays(week.today, -6), week.today, week.today))}<WeekView m={{ ...week, texts: texts?.week === week ? texts.texts : null }} /></>;
+  if (!week || texts?.week !== week) return <>{head("The last seven days at a glance.")}<ReviewLoading>Loading your week…</ReviewLoading></>;
+  return <>{head(dayRange(addDays(week.today, -6), week.today, week.today))}<WeekView m={{ ...week, texts: texts.texts }} /></>;
 }
 
 export function WeekView({ m }: { m: WeekModel }) {

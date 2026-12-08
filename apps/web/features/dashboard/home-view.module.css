@@ -27,6 +27,11 @@
   padding: 0 16px;
 }
 
+.waiting {
+  min-height: 160px;
+  padding: 16px;
+}
+
 .below {
   grid-area: below;
   align-self: start;

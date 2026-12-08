@@ -196,7 +196,7 @@ function jsxText(src: string) {
 test("public copy comes only from the Copy claims table", () => {
   const files = ["landing-page", "public-shell", "mockups", "local-date", "theme-toggle"].map((f) => readFileSync(new URL(`../features/landing/${f}.tsx`, import.meta.url), "utf8"));
   files.push(readFileSync(new URL("../features/account/auth-page.tsx", import.meta.url), "utf8"));
-  files.push(readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8"));
+  for (const f of ["app/not-found.tsx", "features/not-found/not-found-view.tsx"]) files.push(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
   for (const f of ["features/legal/legal-page.tsx", "features/legal/privacy-text.tsx", "features/legal/terms-text.tsx"]) files.push(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
   const COPY = [...PAGE_COPY, ...LEGAL_COPY];
   const all = files.join("\n");
@@ -266,8 +266,18 @@ test("the hero date is read on the client, and the server renders no date", asyn
 
 test("not-found uses the public shell and the cookie hint", () => {
   const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("../features/not-found/not-found-view.tsx", import.meta.url), "utf8");
   assert.ok(!src.includes("use client") && !src.includes("redirect("));
-  for (const s of ["import { PublicShell }", '.has("daybook_session")', 'href="/dashboard"', 'href="/"', "<title>Page not found – Dearo</title>"]) assert.ok(src.includes(s), s);
+  for (const s of ['.has("daybook_session")', "<title>Page not found – Dearo</title>", "<LazyNotFound signedIn={signedIn} />"]) assert.ok(src.includes(s), s);
+  for (const s of ["import { PublicShell }", 'href="/dashboard"', 'href="/"']) assert.ok(view.includes(s), s);
+});
+
+test("the root not-found boundary loads its stylesheets only when it renders", () => {
+  const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  const lazy = readFileSync(new URL("../features/not-found/lazy-not-found.tsx", import.meta.url), "utf8");
+  const imports = [...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(imports, ["next/headers", "../features/not-found/lazy-not-found"]);
+  assert.ok(lazy.includes('"use client"') && lazy.includes('dynamic(() => import("./not-found-view")'));
 });
 
 test("sign-up success replaces the form", () => {

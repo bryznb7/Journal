@@ -23,7 +23,7 @@ test("the day leaf labels its question and shuffles it only on today", () => {
   assert.match(src, /<p className=\{styles\.questionText\} aria-live="polite">\{dailyPrompt\(date, isToday \? offset : 0\)\}<\/p>/);
   assert.match(src, /\{isToday && <button type="button" className=\{`plain \$\{styles\.another\}`\} onClick=\{nextPrompt\}>/);
   assert.match(src, /usePromptOffset\(userId, today\)/);
-  assert.match(read("features/dashboard/dashboard-page.tsx"), /<DayEditor date=\{today\} variant="home" \/>/);
+  assert.match(read("features/dashboard/dashboard-page.tsx"), /<DayEditor date=\{today\} variant="home" onSaved=\{keepSaved\} onSettled=\{setLeafDay\} \/>/);
   const hook = read("components/use-prompt-offset.ts");
   assert.match(hook, /readPromptOffset\(localStorage, userId, today\)/);
   assert.match(hook, /writePromptOffset\(localStorage, userId, today, offset \+ 1\)/);

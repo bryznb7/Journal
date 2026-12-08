@@ -265,6 +265,34 @@
   height: 16px;
 }
 
+.waiting {
+  cursor: default;
+}
+
+.waiting:disabled,
+.waiting:disabled:hover {
+  opacity: 1;
+  background: none;
+}
+
+.waiting .avatar {
+  color: transparent;
+  background: var(--rule);
+}
+
+.waiting .accountName strong,
+.waiting .accountName small {
+  width: 7em;
+  max-width: 100%;
+  background: var(--rule);
+  border-radius: 4px;
+}
+
+.waiting .accountName small {
+  width: 10em;
+  opacity: .6;
+}
+
 .content {
   grid-area: content;
   min-width: 0;
@@ -417,28 +445,28 @@
     display: grid;
   }
 
-  .shell[data-collapsed] {
+  :global(html[data-sidebar="collapsed"]) .shell {
     --side-w: 88px;
   }
 
-  .shell[data-collapsed] .sidebar {
+  :global(html[data-sidebar="collapsed"]) .shell .sidebar {
     padding: 12px 8px;
     gap: 8px;
   }
 
-  .shell[data-collapsed] .sideTop {
+  :global(html[data-sidebar="collapsed"]) .shell .sideTop {
     flex-direction: column;
     gap: 4px;
   }
 
-  .shell[data-collapsed] .brand {
+  :global(html[data-sidebar="collapsed"]) .shell .brand {
     flex: none;
     justify-content: center;
     padding: 0 12px;
   }
 
-  .shell[data-collapsed] .brandName,
-  .shell[data-collapsed] .groupTitle {
+  :global(html[data-sidebar="collapsed"]) .shell .brandName,
+  :global(html[data-sidebar="collapsed"]) .shell .groupTitle {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -447,7 +475,7 @@
     white-space: nowrap;
   }
 
-  .shell[data-collapsed] :is(.searchButton, .navLink, .accountButton) {
+  :global(html[data-sidebar="collapsed"]) .shell :is(.searchButton, .navLink, .accountButton) {
     min-height: 56px;
     padding: 6px 2px;
     display: grid;
@@ -460,45 +488,45 @@
     text-align: center;
   }
 
-  .shell[data-collapsed] .searchButton {
+  :global(html[data-sidebar="collapsed"]) .shell .searchButton {
     background: transparent;
     border-color: transparent;
   }
 
-  .shell[data-collapsed] .searchButton:hover {
+  :global(html[data-sidebar="collapsed"]) .shell .searchButton:hover {
     background: color-mix(in srgb, var(--leaf) 60%, transparent);
   }
 
-  .shell[data-collapsed] :is(.searchButton, .navLink) svg {
+  :global(html[data-sidebar="collapsed"]) .shell :is(.searchButton, .navLink) svg {
     width: 20px;
     height: 20px;
   }
 
-  .shell[data-collapsed] :is(.navLabel, .searchLabel, .accountName) {
+  :global(html[data-sidebar="collapsed"]) .shell :is(.navLabel, .searchLabel, .accountName) {
     max-width: 100%;
   }
 
-  .shell[data-collapsed] :is(.kbd, .accountName small, .chevron) {
+  :global(html[data-sidebar="collapsed"]) .shell :is(.kbd, .accountName small, .chevron) {
     display: none;
   }
 
-  .shell[data-collapsed] .accountName strong {
+  :global(html[data-sidebar="collapsed"]) .shell .accountName strong {
     font-size: 13px;
   }
 
-  .shell[data-collapsed] .dot {
+  :global(html[data-sidebar="collapsed"]) .shell .dot {
     position: absolute;
     top: 8px;
     right: calc(50% - 16px);
     box-shadow: 0 0 0 2px var(--ground-2);
   }
 
-  .shell[data-collapsed] .group,
-  .shell[data-collapsed] .foot {
+  :global(html[data-sidebar="collapsed"]) .shell .group,
+  :global(html[data-sidebar="collapsed"]) .shell .foot {
     padding-top: 8px;
   }
 
-  .shell[data-collapsed] ~ .menu {
+  :global(html[data-sidebar="collapsed"]) .shell ~ .menu {
     bottom: 16px;
     left: 96px;
   }

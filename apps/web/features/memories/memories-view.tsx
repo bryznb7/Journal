@@ -14,7 +14,7 @@ import styles from "./memories-view.module.css";
 export type DayState = { status: "loading" | "error" | "ready"; items: MemoryItem[]; error: string };
 type TimelineState ={ items: MemoryItem[]; loaded: boolean; loading: boolean; error: string; cursor: string | null };
 
-export type MemoriesModel = { today: string; date: string; year: string | null; day: DayState; timeline: TimelineState };
+export type MemoriesModel = { today: string; date: string; year: string | null; day: DayState; timeline: TimelineState; pending?: boolean };
 
 type Handlers = {
   onPickDate?: (date: string) => void;
@@ -199,6 +199,10 @@ export function MemoriesView({ m, onPickDate, onRetryDay, onLoadOlder, timelineR
   const dayEmpty = m.day.status === "ready" && !selected;
   const first = dayEmpty && timelineEmpty;
   const unwritten = unwrittenYears(years.map((entry) => entry.year), Number(m.date.slice(0, 4)));
+  if (m.pending) return <div className={styles.page}>
+    <Header today={m.today} date={m.date} onPickDate={onPickDate} />
+    <div className={styles.pending} aria-busy="true"><p className={styles.loading} role="status">Loading memories…</p></div>
+  </div>;
   return <div className={cx(styles.page, first && styles.pageSingle)}>
     <Header today={m.today} date={m.date} onPickDate={onPickDate} />
     {selected && <YearRail years={years} selected={selected} unwritten={unwritten} today={m.today} date={m.date} />}
