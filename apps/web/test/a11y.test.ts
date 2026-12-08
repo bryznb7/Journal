@@ -10,10 +10,10 @@ import { PrivacyText } from "../features/legal/privacy-text";
 import { TermsText } from "../features/legal/terms-text";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const TitledAuthPage = () => AuthPage({ title: "T", children: null });
 const pages: Record<string, string> = {
   landing: renderToStaticMarkup(createElement(LandingPage)),
-  // eslint-disable-next-line react/no-children-prop
-  auth: renderToStaticMarkup(createElement(AuthPage, { title: "T", children: null })),
+  auth: renderToStaticMarkup(createElement(TitledAuthPage)),
   privacy: renderToStaticMarkup(createElement(PrivacyText, { env: {} })),
   terms: renderToStaticMarkup(createElement(TermsText, { env: {} })),
   help: renderToStaticMarkup(createElement(HelpText, { email: null })),
