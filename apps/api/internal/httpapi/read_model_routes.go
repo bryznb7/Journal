@@ -14,6 +14,7 @@ type readModelStore interface {
 	ListMemories(context.Context, int64, string, string) (readmodels.MemoryPage, error)
 	ListOnThisDay(context.Context, int64, readmodels.OnThisDayParams) (readmodels.OnThisDay, error)
 	GetYearReview(context.Context, int64, int) (readmodels.YearReview, error)
+	ListWrittenDays(context.Context, int64) (readmodels.WrittenDays, error)
 }
 
 func registerReadModelRoutes(mux *http.ServeMux, options Options) {
@@ -82,6 +83,18 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		value, err := options.Store.ListOnThisDay(request.Context(), id, params)
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, value)
+	})
+	mux.HandleFunc("GET /api/review/written-days", func(response http.ResponseWriter, request *http.Request) {
+		id, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		value, err := options.Store.ListWrittenDays(request.Context(), id)
 		if err != nil {
 			handleError(response, request, err)
 			return

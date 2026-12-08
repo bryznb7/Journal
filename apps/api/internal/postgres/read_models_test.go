@@ -766,3 +766,44 @@ func TestYearReviewIsTenantScoped(t *testing.T) {
 		t.Fatalf("empty = %+v", empty)
 	}
 }
+
+func TestWrittenDaysAreTenantScopedOrderedAndSkipBlankEntries(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
+	empty := newTestUser(t, tx)
+	for _, entry := range []struct {
+		user          int64
+		date, content string
+	}{
+		{alice, "2026-09-02", "latest"}, {alice, "1999-12-31", "before the century"}, {alice, "2026-09-01", " \n\t"}, {alice, "2026-08-31", "\u3000\ufeff"},
+		{alice, "2030-01-01", "a day still ahead"}, {alice, "2026-01-05", "v"},
+		{bob, "2026-09-03", "bob writes"}, {bob, "2026-09-02", "bob again"},
+	} {
+		if _, err := store.SaveDailyEntry(ctx, entry.user, entry.date, entry.content, nil, false, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := store.ListWrittenDays(ctx, alice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"1999-12-31", "2026-01-05", "2026-09-02", "2030-01-01"}; !reflect.DeepEqual(got.Dates, want) {
+		t.Fatalf("alice = %v, want %v", got.Dates, want)
+	}
+	none, err := store.ListWrittenDays(ctx, empty)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(none)
+	if err != nil || string(encoded) != `{"dates":[]}` {
+		t.Fatalf("empty account = %s, %v", encoded, err)
+	}
+}

@@ -115,6 +115,8 @@ export function YearView({ m }: { m: YearModel }) {
             </ul>
           </section>
         )}
+
+        <p className={styles.life}><Link className={`plain ${shared.action}`} href="/life">See your life in weeks{icons.right}</Link></p>
       </section>
     </div>
   );

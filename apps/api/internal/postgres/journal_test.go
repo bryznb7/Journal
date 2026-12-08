@@ -504,6 +504,9 @@ func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 			if rows, err := gen.New(tx).ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: from, Date_2: to}); err != nil || len(rows) != 0 {
 				t.Errorf("ListDashboardEntries = %v, %v, want none", rows, err)
 			}
+			if written, err := store.ListWrittenDays(ctx, user); err != nil || len(written.Dates) != 0 {
+				t.Errorf("ListWrittenDays = %v, %v, want none", written, err)
+			}
 		})
 	}
 }
@@ -523,6 +526,9 @@ func TestEntryOfLetterVIsWritten(t *testing.T) {
 	}
 	if streak, err := store.GetStreak(ctx, user, "2026-09-01"); err != nil || streak.Count != 1 {
 		t.Errorf("GetStreak = %#v, %v, want count 1", streak, err)
+	}
+	if written, err := store.ListWrittenDays(ctx, user); err != nil || len(written.Dates) != 1 || written.Dates[0] != "2026-09-01" {
+		t.Errorf("ListWrittenDays = %v, %v, want 2026-09-01", written, err)
 	}
 }
 
@@ -569,6 +575,8 @@ func TestNELIsBlankInEveryQuery(t *testing.T) {
 	check("ListStreakEntries", len(streak), err)
 	dash, err := q.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: date("2025-01-01"), Date_2: date("2026-01-01")})
 	check("ListDashboardEntries", len(dash), err)
+	written, err := q.ListWrittenDates(ctx, user)
+	check("ListWrittenDates", len(written), err)
 	firstE, err := q.ListFirstMemoryEntries(ctx, gen.ListFirstMemoryEntriesParams{UserID: user, RowLimit: 10})
 	check("ListFirstMemoryEntries", len(firstE), err)
 	nextE, err := q.ListNextMemoryEntries(ctx, gen.ListNextMemoryEntriesParams{UserID: user, BeforeDate: date("2026-01-01"), RowLimit: 10})

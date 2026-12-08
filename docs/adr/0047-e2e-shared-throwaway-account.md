@@ -12,6 +12,7 @@ Signing out revokes the session it runs in, so a sign-out test run on the shared
 ## Decision
 
 `test.beforeEach` in `daybook.spec.ts` restores the synthetic backup `e2e/fixtures/daybook-backup.json` through `POST /api/restore`, which also clears version history.
+`apps/web/e2e/life.spec.ts` restores the same fixture in its own `test.beforeEach`, so its test that clears the birth date with `PUT /api/settings` leaves the next test the fixture's birth date.
 The version history tests (`otherDevice`) write to 2026-09-05, 2026-09-06 and 2026-09-07, which the fixture leaves empty, so each starts from a blank day with no versions.
 The sign-out test signs in a session of its own in a fresh context, with the throwaway account's credentials (`DAYBOOK_E2E_EMAIL`, `DAYBOOK_E2E_PASSWORD`), and never uses the shared storage state, so its place in the file does not matter.
 
@@ -23,5 +24,6 @@ A new test that revokes sessions, changes the password or deletes data the resto
 ## Code
 
 - `apps/web/e2e/daybook.spec.ts`: `test.beforeEach`, `otherDevice`, test "sign-out confirms and deletes only after success"
+- `apps/web/e2e/life.spec.ts`: `test.beforeEach`, test "Life in weeks without a birth date explains the view and leads to Settings and back"
 - `apps/web/e2e/fixtures/daybook-backup.json`
 - `scripts/e2e-account.mjs`

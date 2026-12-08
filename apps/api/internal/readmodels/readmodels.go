@@ -495,6 +495,10 @@ type YearReview struct {
 	LongestStreak  *YearStreak       `json:"longestStreak"`
 }
 
+type WrittenDays struct {
+	Dates []string `json:"dates"`
+}
+
 func ParseYear(value string) (int, error) {
 	if len(value) != 4 {
 		return 0, ErrInvalidYear

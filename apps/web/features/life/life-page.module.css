@@ -1,0 +1,326 @@
+.summary {
+  padding-bottom: 4px;
+}
+
+.today {
+  margin: 0 0 16px -10px;
+}
+
+.todayLink {
+  padding: 0 10px;
+  color: var(--ink-2);
+  border-radius: 8px;
+}
+
+.legend {
+  margin: 0;
+  padding: 16px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  list-style: none;
+  border-top: 1px solid var(--hairline);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  overflow: visible;
+}
+
+.lived {
+  fill: color-mix(in srgb, var(--ink) 50%, var(--leaf));
+  stroke: none;
+}
+
+.written {
+  fill: var(--red);
+  stroke: none;
+}
+
+.now {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.ahead {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.layout {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.grid {
+  width: 100%;
+  max-width: 660px;
+  min-width: 0;
+}
+
+.axis {
+  margin: 0 0 6px;
+  padding-left: 40px;
+  position: relative;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.axisAge {
+  position: absolute;
+  left: 0;
+  width: 32px;
+  text-align: right;
+}
+
+.axisWeeks {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  padding-left: 40px;
+  border-radius: 3px;
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--ground-2);
+}
+
+.decade:not(:first-child) {
+  margin-top: 6px;
+}
+
+.age {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 32px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+}
+
+.cells {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 52 / 1;
+  overflow: visible;
+}
+
+.side {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 10px 0 4px;
+  background: var(--leaf);
+  border-top: 1px solid var(--hairline);
+}
+
+.readout {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 22px;
+  text-wrap: pretty;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.byYear {
+  margin-top: 16px;
+  border-top: 1px solid var(--hairline);
+}
+
+.byYear > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.byYear > summary::-webkit-details-marker {
+  display: none;
+}
+
+.byYearSummary {
+  min-height: 48px;
+  margin: 0 -8px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: var(--radius-sm);
+}
+
+.byYearSummary:hover {
+  background: var(--soft);
+}
+
+.byYearTitle {
+  font: 700 15px/22px var(--ui);
+}
+
+.chevron {
+  display: inline-flex;
+  color: var(--ink-2);
+  transform: rotate(90deg);
+}
+
+.chevron svg {
+  width: 18px;
+  height: 18px;
+}
+
+.byYear[open] .chevron {
+  transform: rotate(-90deg);
+}
+
+.table {
+  width: 100%;
+  max-width: 660px;
+  margin: 4px 0 12px;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table td:nth-child(n + 3),
+.table thead th:nth-child(n + 3) {
+  text-align: right;
+}
+
+.table td:last-child,
+.table th:last-child {
+  padding-right: 0;
+}
+
+.thisYear th,
+.thisYear td {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.note {
+  max-width: 640px;
+  padding-bottom: 28px;
+}
+
+.note p {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.noteTitle {
+  margin: 0 0 8px;
+  font: 700 18px/26px var(--ui);
+}
+
+.quiet {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.note .noteAction {
+  margin: 8px 0 0;
+}
+
+@media (hover: none) {
+  .hint {
+    display: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  .layout {
+    grid-template-columns: minmax(0, 660px) minmax(200px, 1fr);
+    gap: 32px;
+  }
+
+  .side {
+    top: 24px;
+    bottom: auto;
+    align-self: start;
+    padding-top: 24px;
+    border-top: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .axis,
+  .row {
+    padding-left: 28px;
+  }
+
+  .axisAge,
+  .age {
+    width: 22px;
+  }
+
+  .decade:not(:first-child) {
+    margin-top: 4px;
+  }
+
+  .side {
+    bottom: calc(61px + env(safe-area-inset-bottom));
+  }
+
+  .table th,
+  .table td {
+    padding-right: 8px;
+  }
+}

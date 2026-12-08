@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
-import type { BackupDocument, Dashboard, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, YearReview } from "../lib/types";
+import type { BackupDocument, Dashboard, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, WrittenDays, YearReview } from "../lib/types";
 import type dashboard from "../../api/internal/httpapi/testdata/shapes/dashboard.json";
 import type journalEntry from "../../api/internal/httpapi/testdata/shapes/journal-entry.json";
 import type journalExport from "../../api/internal/httpapi/testdata/shapes/journal-export.json";
@@ -17,6 +17,7 @@ import type settings from "../../api/internal/httpapi/testdata/shapes/settings.j
 import type thought from "../../api/internal/httpapi/testdata/shapes/thought.json";
 import type thoughtTypes from "../../api/internal/httpapi/testdata/shapes/thought-types.json";
 import type wishlistItem from "../../api/internal/httpapi/testdata/shapes/wishlist-item.json";
+import type writtenDays from "../../api/internal/httpapi/testdata/shapes/written-days.json";
 import type yearReview from "../../api/internal/httpapi/testdata/shapes/year-review.json";
 
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean
@@ -42,6 +43,7 @@ const checked = [
   fits<Thought, typeof thought>("thought.json"),
   fits<ThoughtType[], typeof thoughtTypes>("thought-types.json"),
   fits<WishlistItem, typeof wishlistItem>("wishlist-item.json"),
+  fits<WrittenDays, typeof writtenDays>("written-days.json"),
   fits<YearReview, typeof yearReview>("year-review.json"),
 ];
 

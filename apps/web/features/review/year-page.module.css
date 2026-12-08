@@ -274,6 +274,16 @@ a.today:hover .dayNum {
   line-height: 18px;
 }
 
+.life {
+  margin: 0;
+  padding: 12px 0 4px;
+  border-top: 1px solid var(--hairline);
+}
+
+.life .plain {
+  margin: 0 0 0 -10px;
+}
+
 @media (max-width: 1099px) {
   .totals {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -9,7 +9,7 @@ Each sentence in these files sits on its own line, which `apps/web/test/docs.tes
 
 Dearo is a self-hosted multi-user journal application.
 The product name is Dearo (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), but internal names keep `daybook` on purpose: the `daybook_session` cookie (renaming signs every user out), the `daybook:*` `localStorage` keys (renaming drops unsent drafts), the `daybook-` service worker cache prefix (renaming strands old caches), the Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext`.
-Users can write daily entries, thoughts, and wishlist items; browse dashboard, calendar, memories, and search; choose appearance and a birth date; and export or restore their own content.
+Users can write daily entries, thoughts, and wishlist items; browse dashboard, calendar, memories, and search; choose appearance and a birth date, from which Life in weeks draws their weeks; and export or restore their own content.
 Users can also set a daily reminder: an opt-in push notification, one per account, sent when the day has no entry yet.
 
 ## Where the facts live

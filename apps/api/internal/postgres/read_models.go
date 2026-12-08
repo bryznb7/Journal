@@ -241,6 +241,18 @@ func (s *Store) ListOnThisDay(ctx context.Context, userID int64, params readmode
 	return readmodels.OnThisDay{Items: page.Items}, nil
 }
 
+func (s *Store) ListWrittenDays(ctx context.Context, userID int64) (readmodels.WrittenDays, error) {
+	rows, err := gen.New(s.db).ListWrittenDates(ctx, userID)
+	if err != nil {
+		return readmodels.WrittenDays{}, err
+	}
+	dates := make([]string, len(rows))
+	for index, row := range rows {
+		dates[index] = row.Time.Format(time.DateOnly)
+	}
+	return readmodels.WrittenDays{Dates: dates}, nil
+}
+
 func (s *Store) GetYearReview(ctx context.Context, userID int64, year int) (readmodels.YearReview, error) {
 	rows, err := gen.New(s.db).ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{
 		UserID: userID, Date: pgtype.Date{Time: time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true}, Date_2: pgtype.Date{Time: time.Date(year+1, 1, 1, 0, 0, 0, 0, time.UTC), Valid: true},

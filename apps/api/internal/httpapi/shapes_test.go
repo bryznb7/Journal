@@ -25,6 +25,7 @@ var responseShapes = map[string]any{
 	"memories.json":                 "ListMemories",
 	"on-this-day.json":              "ListOnThisDay",
 	"year-review.json":              "GetYearReview",
+	"written-days.json":             "ListWrittenDays",
 	"journal-export.json":           "ExportJournal",
 	"restore-counts.json":           "RestoreBackup",
 	"reminder.json":                 reminderResponse{},

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
 import { backupPreview, loadMarkdownDocument } from "../../lib/backup";
 import { userDraftKeys } from "../../lib/drafts";
@@ -67,7 +69,7 @@ function AppearancePane({ mode, disabled, change }: { mode: AppearanceMode | nul
   </Pane>;
 }
 
-function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | null; ready: boolean; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
+export function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | null; ready: boolean; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
   const save = useSaveState();
   const [parts, setParts] = useState<DateParts>(() => dateParts(ready ? birthDate : null));
   const [error, setError] = useState("");
@@ -89,9 +91,9 @@ function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | 
     requestAnimationFrame(() => { if (!fields.current?.contains(document.activeElement)) commit(parts, true); });
   };
   const enter = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); commit(parts, true); } };
-  const help = birthDate && ready ? `Home counts your weeks from ${longDate(birthDate)}.` : "Not set yet. The grid appears on Home once you add it.";
+  const help = birthDate && ready ? `Life in weeks counts your weeks from ${longDate(birthDate)}.` : "Not set yet. Life in weeks needs it to draw your grid.";
 
-  return <Pane id="life-heading" title="Life in weeks" text="Home can show your life as a grid, one dot for every seven days.">
+  return <Pane id="life-heading" title="Life in weeks" text="Life in weeks draws your life as a grid, one square for every week.">
     <fieldset ref={fields} className={styles.dateFields} disabled={disabled} onBlur={leave} aria-describedby="birth-date-help birth-date-saved">
       <legend className={styles.dateLegend}>Birth date</legend>
       <p id="birth-date-help" className={frameStyles.settingHelp}>{help} Saved as soon as the date is complete.</p>
@@ -115,6 +117,7 @@ function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | 
       {error && <p className="field-error" role="alert">{error}</p>}
     </fieldset>
     <SaveNote id="birth-date-saved" state={save.state} />
+    <p className={styles.openLife}><Link className="plain" href="/life">Open Life in weeks{icons.right}</Link></p>
   </Pane>;
 }
 

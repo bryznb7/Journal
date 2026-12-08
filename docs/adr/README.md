@@ -82,3 +82,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0066](0066-typed-addresses-leave-memory.md) | Accounts | Typed addresses leave server memory on a timer, and Help and /privacy quote numbers the auth tests generate |
 | [0067](0067-storage-counter.md) | API | Account size is a counter kept by triggers, and every writer of an account takes its row lock first |
 | [0068](0068-postgres-major-upgrades-by-hand.md) | Operations | PostgreSQL major upgrades are done by hand, never by a version-update pull request |
+| [0072](0072-life-in-weeks.md) | Web | Life in weeks counts weeks from birthdays and reads written days as dates |

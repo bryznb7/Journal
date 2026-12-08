@@ -27,6 +27,7 @@ All product endpoints run behind `auth.Service.Middleware` and use the session's
 It looks up that day in each year between the account's first and last entry or thought instead of scanning the account (ADR 0063).
 Home's memory part and the Memories page (for the chosen `?date=`, its "Earlier years" rail and reading leaf) use it.
 `GET /api/review/year/{year}` returns aggregates only (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint.
+`GET /api/review/written-days` returns `{dates}`, the date of every non-blank journal entry of the account, oldest first (`ListWrittenDates`, one range of the `daily_entries` primary key with the blank list of ADR 0019), about 13 bytes per written day; Life in weeks (`/life`) reads it (ADR 0072).
 `GET /api/dashboard` includes an `activity` array of `{date, words}` for every non-empty entry from 370 days before `today` through `today`, oldest first; Home, `/week` and the year page's last twelve months read it.
 The week review also reads `GET /api/journal/{date}` for up to eight days (the week's written days and the year-ago day) for first lines and an excerpt, and leaves out any that fails.
 

@@ -90,4 +90,6 @@ export type YearReview = {
   longestStreak: { count: number; startsOn: string; endsOn: string } | null;
 };
 
+export type WrittenDays = { dates: string[] };
+
 export type Reminder = { time: string | null; timeZone: string | null; devices: number; thisDevice: boolean; publicKey: string | null };

@@ -150,7 +150,7 @@ test("year review says the totals as words and the longest stretch once", () => 
   assert.match(html, /Your longest stretch: 6 days in a row, <a[^>]*href="\/journal\/2026-11-19"/);
   assert.match(html, /Your longest page ran to 64 words, on <a[^>]*href="\/journal\/2026-11-30"/);
   assert.ok(html.includes("Paint the hallway") && !html.includes("Goal 2"));
-  assert.ok(!html.includes("Life in weeks"));
+  assert.match(html, /<a class="plain [^"]*" href="\/life">See your life in weeks<svg/);
 });
 
 test("year review shows twelve months with headings that open each month and written days that open their page", () => {

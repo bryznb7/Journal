@@ -369,6 +369,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const reviewLinks = (close?: () => void) => <ul className={styles.navList}>
     <li><Link className={styles.navLink} href="/week" aria-current={page(pathname === "/week")} onClick={close}>{icons.calendar}<span className={styles.navLabel}>This week</span></Link></li>
     <li><Link className={styles.navLink} href={yearHref} aria-current={page(pathname.startsWith("/year/"))} onClick={close}>{icons.year}<span className={styles.navLabel}>This year</span></Link></li>
+    <li><Link className={styles.navLink} href="/life" aria-current={page(pathname === "/life")} onClick={close}>{icons.life}<span className={styles.navLabel}>Life in weeks</span></Link></li>
   </ul>;
   const accountToggle = (className: string, children: ReactNode) => (
     <button className={className} type="button" data-account-toggle="" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={(event) => toggleMenu(event.currentTarget)}>

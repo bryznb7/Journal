@@ -511,7 +511,7 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
   try {
     await signedIn.addInitScript(watch);
     const page = await signedIn.newPage();
-    for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`]) {
+    for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`, "/life"]) {
       const res = await page.goto(path);
       const csp = await cspHeaders(res);
       expect(csp, `${path} CSP entries`).toHaveLength(1);
