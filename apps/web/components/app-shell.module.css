@@ -101,6 +101,10 @@
   flex: 1;
 }
 
+.kbd::before {
+  content: attr(data-keys);
+}
+
 .kbd {
   padding: 0 6px;
   color: var(--muted);
@@ -228,6 +232,10 @@
   border-radius: 50%;
   font-size: 13px;
   font-weight: 700;
+}
+
+.avatar::before {
+  content: attr(data-initial);
 }
 
 .accountName {

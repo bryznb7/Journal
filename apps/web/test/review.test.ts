@@ -94,7 +94,8 @@ test("week strip: seven leaves, today marked once, word counts only in the ledge
   const strip = html.slice(html.indexOf('id="week-days"'), html.indexOf('aria-label="This week"'));
   assert.equal(count(strip, "<li>"), 7);
   assert.equal(count(html, 'aria-current="date"'), 1);
-  assert.ok(strip.includes('aria-label="Today, Wednesday 2 December, write today’s page"'));
+  assert.ok(strip.includes('<span class="visually-hidden">, write today’s page</span>'));
+  assert.equal(count(strip, "aria-label="), 0);
   assert.ok(!strip.includes("words"));
   assert.equal(count(html, "36 words"), 1);
   assert.equal(count(html, "64 words"), 1);

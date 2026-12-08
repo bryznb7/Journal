@@ -204,7 +204,7 @@ test("the end column says Ends, Ended, Finished in or Set aside at", () => {
 test("a working row has the bar, a 44px stepper, the percent and Ends, and no completion control", () => {
   const html = row();
   assert.match(html, /<article id="wishlist-item-7" tabindex="-1" aria-labelledby="wishlist-heading-7"/);
-  assert.match(html, /<h3 id="wishlist-heading-7"[^>]*>Run 5 km<\/h3>/);
+  assert.match(html, /<h2 id="wishlist-heading-7"[^>]*>Run 5 km<\/h2>/);
   assert.ok(html.includes("Health · from 1 Oct"));
   assert.ok(html.includes("Ends 20 Dec"));
   assert.match(html, /role="group" aria-label="Progress for Run 5 km"/);

@@ -94,8 +94,8 @@ export function VersionHistoryDialog({ api, date, initial = null, canRestore, on
             const open = version.id === openId;
             return <li key={version.id} data-version-id={version.id} className={open ? styles.chosen : undefined}>
               <button type="button" className={`plain ${styles.pick}`} aria-expanded={open} aria-disabled={open || undefined} aria-controls={open ? textId : undefined}
-                aria-label={`Show ${position}, ${words}`} onClick={() => setChosenId(version.id)}>
-                <span className={styles.meta}><time dateTime={version.savedAt}>{label}</time> · {words}</span>
+                onClick={() => setChosenId(version.id)}>
+                <span className={styles.meta}><span className="visually-hidden">{`Show version ${index + 1} of ${versions.length}, saved `}</span><time dateTime={version.savedAt}>{label}</time><span aria-hidden="true"> · </span><span className="visually-hidden">, </span>{words}</span>
                 {!open && version.excerpt && <span className={styles.excerpt}>{version.excerpt}</span>}
               </button>
               {open && <div id={textId} className={styles.body}>

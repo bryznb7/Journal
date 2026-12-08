@@ -90,14 +90,13 @@ export function WeekView({ m }: { m: WeekModel }) {
           {days.map((day) => {
             const isToday = day.date === m.today;
             const written = day.words > 0;
-            const label = isToday
-              ? `Today, ${longDay(day.date, m.today)}, ${written ? "written" : "write today’s page"}`
-              : `${longDay(day.date, m.today)}, ${written ? "written" : "add a few lines"}`;
             return (
               <li key={day.date}>
-                <Link className={cx(styles.cell, written ? styles.cellWritten : styles.cellOpen, isToday && styles.cellToday)} href={`/journal/${day.date}`} aria-label={label} aria-current={isToday ? "date" : undefined}>
-                  <span className={styles.cellTop} aria-hidden="true"><span>{weekdayOf(day.date, "short")}</span>{isToday && <span className={styles.todayMark}>Today</span>}</span>
-                  <span className={styles.cellNum} aria-hidden="true">{Number(day.date.slice(8))}</span>
+                <Link className={cx(styles.cell, written ? styles.cellWritten : styles.cellOpen, isToday && styles.cellToday)} href={`/journal/${day.date}`} aria-current={isToday ? "date" : undefined}>
+                  <span className={styles.cellTop}>{weekdayOf(day.date, "short")}</span>
+                  <span className={styles.cellNum}>{` ${Number(day.date.slice(8))}`}</span>
+                  {isToday && <span className={styles.todayMark}><span className="visually-hidden">, </span>Today</span>}
+                  <span className="visually-hidden">{written ? ", written" : isToday ? ", write today’s page" : ", add a few lines"}</span>
                   {written
                     ? <span className={styles.writtenDot} aria-hidden="true" />
                     : <span className={styles.invite} aria-hidden="true">{icons.plus}<span className={styles.wide}>{isToday ? "Write" : "Add a few lines"}</span></span>}

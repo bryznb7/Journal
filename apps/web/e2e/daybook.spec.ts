@@ -1032,7 +1032,7 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   await expect(h1(`${shownYear} in review`)).toBeFocused();
   for (const [link, title] of [["Settings", "Settings"], ["Account settings", "Account"]]) {
     await page.getByRole("button", { name: /^Account menu for / }).click();
-    await page.getByRole("group", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();
+    await page.getByRole("region", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
 });
@@ -1112,7 +1112,7 @@ test("wishlist rows in every tab", async ({ page }) => {
     expect(total, `tab ${i} rows`).toBeGreaterThan(0);
     await expect(page.getByRole("tabpanel").locator("article input[type=checkbox]")).toHaveCount(0);
     for (const article of await articles.all()) await expect(article).toContainText(/Ends |Ended |Finished|Set aside at /);
-    for (const title of await page.getByRole("tabpanel").locator("article h3").allTextContents()) seen.add(title.trim());
+    for (const title of await page.getByRole("tabpanel").locator("article h2").allTextContents()) seen.add(title.trim());
   }
   for (const title of items.map((item) => item.title)) expect(seen.has(title), `${title} appears in a tab`).toBe(true);
   await page.getByRole("tab", { name: /^Set aside/ }).click();

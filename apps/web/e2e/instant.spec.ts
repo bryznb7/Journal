@@ -29,24 +29,24 @@ test("each save of today updates Home and the Journal mark without another read"
   await page.waitForLoadState("networkidle");
   const before = await pagesThisYear(page);
   await expect(weekRegion(page)).toContainText("No pages in the last 7 days yet.");
-  await expect(todayCell(page)).toHaveAttribute("aria-label", /, not written$/);
+  await expect(todayCell(page)).toHaveAccessibleName(/, not written$/);
   await expect(journalLink(page)).toHaveAccessibleName(/today not written yet/);
   const loaded = reads.length;
 
   await editor.fill("Morning walk by the river.");
   await expect(savedStatus(page)).toBeVisible();
-  await expect(todayCell(page)).toHaveAttribute("aria-label", /, 5 words$/);
+  await expect(todayCell(page)).toHaveAccessibleName(/, 5 words$/);
   await expect(weekRegion(page)).toContainText("You wrote on 1 of the last 7 days, 5 words in all");
   await expect(yearRegion(page)).toContainText(`${(before + 1).toLocaleString()} ${before + 1 === 1 ? "page" : "pages"} so far this year.`);
   await expect(journalLink(page)).toHaveAccessibleName("Journal");
 
   await editor.fill("Morning walk by the river, then tea.");
-  await expect(todayCell(page)).toHaveAttribute("aria-label", /, 7 words$/);
+  await expect(todayCell(page)).toHaveAccessibleName(/, 7 words$/);
   await expect(weekRegion(page)).toContainText("7 words in all");
 
   await editor.fill(" \n ﻿\u0085 ");
   await expect(savedStatus(page)).toBeVisible();
-  await expect(todayCell(page)).toHaveAttribute("aria-label", /, not written$/);
+  await expect(todayCell(page)).toHaveAccessibleName(/, not written$/);
   await expect(weekRegion(page)).toContainText("No pages in the last 7 days yet.");
   await expect(yearRegion(page)).toContainText(`${before.toLocaleString()} ${before === 1 ? "page" : "pages"} so far this year.`);
   await expect(journalLink(page)).toHaveAccessibleName(/today not written yet/);

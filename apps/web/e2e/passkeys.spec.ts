@@ -50,7 +50,7 @@ test("a passkey is added, signs in without the password and is removed", async (
     expect(stored.credentials[0].isResidentCredential).toBe(true);
 
     await page.getByRole("button", { name: /^Account menu for / }).click();
-    await page.getByRole("group", { name: "Account" }).getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("region", { name: "Account" }).getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/sign-in/);
     expect((await context.request.get("/api/auth/me")).status()).toBe(401);
     const calls: string[] = [];

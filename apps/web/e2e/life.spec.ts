@@ -11,7 +11,7 @@ const h1 = (page: Page) => page.getByRole("heading", { level: 1, name: "Life in 
 const reviewLinks = async (page: Page) => {
   if (!phoneWidth(page)) return page.getByRole("complementary", { name: "Sidebar" }).getByRole("navigation", { name: "Reviews" });
   await page.getByRole("button", { name: /^Account menu for / }).click();
-  return page.getByRole("group", { name: "Account", exact: true }).getByRole("navigation", { name: "Reviews" });
+  return page.getByRole("region", { name: "Account", exact: true }).getByRole("navigation", { name: "Reviews" });
 };
 
 test.beforeEach(async ({ page }) => {

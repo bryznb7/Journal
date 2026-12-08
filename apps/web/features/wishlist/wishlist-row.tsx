@@ -56,7 +56,7 @@ export function WishlistRow({ item, today, progress, showGlyph, open, busy, acti
     <div className={styles.head}>
       {showGlyph && <span className={styles.glyph}>{groupGlyph[group]}<span className="visually-hidden">{wishlistGroupLabel[group]}</span></span>}
       <div className={styles.main}>
-        <h3 id={titleId} className={styles.title}>{item.title}</h3>
+        <h2 id={titleId} className={styles.title}>{item.title}</h2>
         <p className={styles.meta}>{wishlistMeta(item, today)}</p>
         {item.notes && <p className={styles.note}>{item.notes}</p>}
       </div>

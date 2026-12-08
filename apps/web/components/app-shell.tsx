@@ -383,12 +383,12 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     <li><Link className={styles.navLink} href={yearHref} aria-current={page(pathname.startsWith("/year/"))} onClick={close}>{icons.year}<span className={styles.navLabel}>This year</span></Link></li>
     <li><Link className={styles.navLink} href="/life" aria-current={page(pathname === "/life")} onClick={close}>{icons.life}<span className={styles.navLabel}>Life in weeks</span></Link></li>
   </ul>;
-  const accountToggle = (className: string, children: ReactNode) => signedIn ? (
-    <button className={className} type="button" data-account-toggle="" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={`Account menu for ${name}`} onClick={(event) => toggleMenu(event.currentTarget)}>
+  const accountToggle = (className: string, children: ReactNode, label?: string) => signedIn ? (
+    <button className={className} type="button" data-account-toggle="" aria-expanded={menuOpen} aria-controls="account-menu" aria-label={label} onClick={(event) => toggleMenu(event.currentTarget)}>
       {children}
     </button>
   ) : <button className={`${className} ${styles.waiting}`} type="button" disabled aria-hidden="true" tabIndex={-1}>{children}</button>;
-  const avatar = <span className={styles.avatar} aria-hidden="true">{initial}</span>;
+  const avatar = <span className={styles.avatar} data-initial={initial} aria-hidden="true" />;
   const closeMenu = () => setMenuOpen(false);
 
   return (
@@ -399,7 +399,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
           <Link className={styles.brand} href="/dashboard" aria-label="Dearo home">{leafMark}<span className={styles.brandName}>Dearo</span></Link>
           <div className={styles.topActions}>
             <button type="button" className={styles.iconButton} aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
-            {accountToggle(styles.iconButton, avatar)}
+            {accountToggle(styles.iconButton, avatar, `Account menu for ${name}`)}
           </div>
         </header>
         <aside className={styles.sidebar} id="app-sidebar" aria-label="Sidebar">
@@ -408,7 +408,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
             <button type="button" className={styles.collapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="app-sidebar" onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
           <button type="button" className={styles.searchButton} aria-label="Search your journal" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={() => openSearch()}>
-            {icons.search}<span className={styles.searchLabel}>Search</span><kbd className={styles.kbd}>{shortcut}</kbd>
+            {icons.search}<span className={styles.searchLabel}>Search</span><kbd className={styles.kbd} data-keys={shortcut} aria-hidden="true" />
           </button>
           <nav aria-label="Primary navigation"><ul className={styles.navList}>{navLinks("side")}</ul></nav>
           <nav className={styles.group} aria-labelledby="shell-reviews">
@@ -419,7 +419,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
             <Link className={styles.navLink} href="/settings" aria-current={page(isCurrent("/settings"))}>{icons.settings}<span className={styles.navLabel}>Settings</span></Link>
             {accountToggle(styles.accountButton, <>
               {avatar}
-              <span className={styles.accountName}><strong>{name || "\u00a0"}</strong><small>{email || "\u00a0"}</small></span>
+              <span className={styles.accountName}><span className="visually-hidden">Account menu for </span><strong>{name || "\u00a0"}</strong><span className="visually-hidden">, </span><small>{email || "\u00a0"}</small></span>
               <span className={styles.chevron} aria-hidden="true">{icons.right}</span>
             </>)}
           </div>
@@ -440,7 +440,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         <nav className={styles.tabBar} aria-label="Primary navigation"><ul className={styles.tabList}>{navLinks("tab")}</ul></nav>
       </div>
       {signedIn && menuOpen && (
-        <div className={styles.menu} id="account-menu" ref={accountMenu} role="group" aria-label="Account">
+        <div className={styles.menu} id="account-menu" ref={accountMenu} role="region" aria-label="Account">
           <p className={styles.menuHead}><strong>{signedIn.name}</strong><small>{email}</small></p>
           <p className={styles.menuTitle} id="appearance-label">Appearance</p>
           <div ref={themeGroup} role="radiogroup" aria-labelledby="appearance-label" onKeyDown={moveTheme}>
