@@ -140,6 +140,34 @@ export async function signInWithPasskey(mediation: CredentialMediationRequiremen
   await post(fetcher, "/api/auth/passkey/finish", { ceremony: begun.ceremony, credential: assertionJSON(credential) }, signal);
 }
 
+type Seen = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+
+export function whenSeen(
+  run: () => void,
+  delay: number,
+  options: { doc?: Seen; setTimer?: (callback: () => void, delay: number) => unknown; clearTimer?: (timer: unknown) => void } = {},
+): () => void {
+  const doc = options.doc ?? document;
+  const setTimer = options.setTimer ?? ((callback: () => void, wait: number) => setTimeout(callback, wait));
+  const clearTimer = options.clearTimer ?? ((timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>));
+  let done = false;
+  const look = () => {
+    if (done || doc.visibilityState !== "visible") return;
+    done = true;
+    doc.removeEventListener("visibilitychange", look);
+    run();
+  };
+  const timer = setTimer(() => {
+    doc.addEventListener("visibilitychange", look);
+    look();
+  }, delay);
+  return () => {
+    done = true;
+    clearTimer(timer);
+    doc.removeEventListener("visibilitychange", look);
+  };
+}
+
 export function fromServer(problem: unknown): problem is PasskeyProblem {
   return problem instanceof Error && typeof (problem as PasskeyProblem).status === "number";
 }

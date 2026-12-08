@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useClientValue } from "../../components/use-client-value";
-import { conditionalAvailable, fromServer, passkeyMessage, passkeySupport, PASSKEY_RENEW_MS, signInWithPasskey } from "../../lib/passkeys";
+import { conditionalAvailable, fromServer, passkeyMessage, passkeySupport, PASSKEY_RENEW_MS, signInWithPasskey, whenSeen } from "../../lib/passkeys";
 
 const AFTER_A_CHOICE = ["passkey_failed", "passkey_expired", "email_unverified"];
 
@@ -18,23 +18,25 @@ export function usePasskeySignIn(button: RefObject<HTMLButtonElement | null>, on
   useEffect(() => {
     if (!ready || pending) return;
     const controller = new AbortController();
-    let renew: number | undefined;
+    let stopRenew = () => {};
     watching.current = controller;
-    (async () => {
+    const watch = async () => {
       if (!(await conditionalAvailable(window)) || controller.signal.aborted) return;
-      renew = window.setTimeout(() => setRound((value) => value + 1), PASSKEY_RENEW_MS);
+      stopRenew = whenSeen(() => setRound((value) => value + 1), PASSKEY_RENEW_MS);
       try {
         await signInWithPasskey("conditional", controller.signal);
         handlers.current.onSignedIn();
       } catch (problem) {
         if (controller.signal.aborted || !fromServer(problem) || !AFTER_A_CHOICE.includes(problem.code ?? "")) return;
-        window.clearTimeout(renew);
+        stopRenew();
         handlers.current.onProblem(passkeyMessage(problem, "sign-in"));
         setRound((value) => value + 1);
       }
-    })();
+    };
+    const stopStart = whenSeen(() => void watch(), 0);
     return () => {
-      window.clearTimeout(renew);
+      stopStart();
+      stopRenew();
       controller.abort();
       if (watching.current === controller) watching.current = null;
     };

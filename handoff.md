@@ -44,6 +44,8 @@ What remains for launch is mostly owner work on the server: README "Production s
 | fix(web): instant shell, settled regions (U1) | The app frame paints from the server HTML before the session check (no user data until it passes; a 503 keeps the frame with Retry); Home follows each save without a re-read; regions appear once their first read finishes, so layout shift is 0 on every page measured (Home on a phone was 0.24); the welcome card's Start writing focuses the editor; the 404 page's CSS loads only on a 404 | ADR 0073 |
 | fix(web): Life in weeks readout | The readout follows the row last hovered or moved to, so a resting pointer no longer hides the keyboard's row | ADR 0072 |
 | test: test-quality batch (A6a) | Explicit content types in the httpapi helper, LF-pinned shape fixtures, contract versions checked together, AuthPage and autosave tests without suppressions, JSX text read with the TypeScript parser, theme blocks found by brace depth; #75 and #84 were already fixed by earlier commits | #67 #68 #73 #81 #82 #85 #86, #75 #84 |
+| fix(web): reads give up after 30 s | An API-client read with no answer fails after `READ_WAIT_MS` with "Dearo is taking too long to answer.", so Retry appears instead of a region that never settles | ADR 0073 |
+| fix(web): passkey autofill asks only while seen | The sign-in page starts and renews its conditional passkey request only while the tab is visible, so background sign-in tabs on a shared address cannot use up the 50-per-IP `passkey-begin:` limit | ADR 0071 |
 
 Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
@@ -57,7 +59,7 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 
 - The shell's own session check (`fetch("/api/auth/me")` in `app-shell.tsx`) still has no time limit; API-client reads now fail after 30 s (ADR 0073).
 - A final full e2e run and UX re-audit on a throwaway stack.
-- Ideas not started: an email when a passkey is added; moving the 000014 GIN indexes' pending-list flushes out of user writes (`fastupdate` or `gin_pending_list_limit`), which still make an occasional write wait a few seconds; a passkey sign-in limit that a shared IP with many open sign-in tabs cannot use up (each tab asks on load and every 4 minutes); the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
+- Ideas not started: an email when a passkey is added; moving the 000014 GIN indexes' pending-list flushes out of user writes (`fastupdate` or `gin_pending_list_limit`), which still make an occasional write wait a few seconds; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 

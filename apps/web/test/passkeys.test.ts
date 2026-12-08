@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   addPasskey, assertionJSON, conditionalAvailable, creationOptions, fromBase64url, ipHost, passkeyDates, passkeyMessage, passkeySupport,
-  PASSKEY_MAX, PASSKEY_RENEW_MS, registrationJSON, requestOptions, signInWithPasskey, toBase64url, withoutPasskey, withPasskey, type Passkey
+  PASSKEY_MAX, PASSKEY_RENEW_MS, registrationJSON, requestOptions, signInWithPasskey, toBase64url, whenSeen, withoutPasskey, withPasskey, type Passkey
 } from "../lib/passkeys";
 
 const stated = JSON.parse(readFileSync(new URL("../../../apps/api/internal/auth/testdata/stated-limits.json", import.meta.url), "utf8"));
@@ -232,4 +232,69 @@ test("the web keeps the API's passkey limit and renews the autofill request insi
   assert.match(card, /You have 10 passkeys, the most Dearo keeps/);
   assert.match(card, /className="secondary" onClick=\{openAdd\}>Add a passkey/);
   assert.doesNotMatch(card, /className="primary"/);
+});
+
+function page(visibilityState: DocumentVisibilityState) {
+  const target = new EventTarget();
+  return Object.assign(target, { visibilityState });
+}
+
+function clock() {
+  const timers = new Map<number, { callback: () => void; delay: number }>();
+  let next = 0;
+  return {
+    timers,
+    setTimer: (callback: () => void, delay: number) => { timers.set(++next, { callback, delay }); return next; },
+    clearTimer: (timer: unknown) => { timers.delete(timer as number); },
+    fire: () => { for (const [id, { callback }] of [...timers]) { timers.delete(id); callback(); } },
+  };
+}
+
+test("a visible page runs the passkey request once its delay ends", () => {
+  const doc = page("visible");
+  const time = clock();
+  let runs = 0;
+  whenSeen(() => runs++, PASSKEY_RENEW_MS, { doc, ...time });
+  assert.equal(runs, 0);
+  assert.equal([...time.timers.values()][0].delay, PASSKEY_RENEW_MS);
+  time.fire();
+  assert.equal(runs, 1);
+  doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(runs, 1);
+});
+
+test("a hidden page waits until it is seen again before it asks the server", () => {
+  const doc = page("hidden");
+  const time = clock();
+  let runs = 0;
+  whenSeen(() => runs++, 0, { doc, ...time });
+  time.fire();
+  doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(runs, 0);
+  doc.visibilityState = "visible";
+  doc.dispatchEvent(new Event("visibilitychange"));
+  doc.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(runs, 1);
+});
+
+test("stopping before the delay or while hidden means the request never starts", () => {
+  const time = clock();
+  let runs = 0;
+  const early = page("visible");
+  whenSeen(() => runs++, PASSKEY_RENEW_MS, { doc: early, ...time })();
+  assert.equal(time.timers.size, 0);
+  const hidden = page("hidden");
+  const stop = whenSeen(() => runs++, 0, { doc: hidden, ...time });
+  time.fire();
+  stop();
+  hidden.visibilityState = "visible";
+  hidden.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(runs, 0);
+});
+
+test("the sign-in page starts and renews its autofill request only while it is seen", () => {
+  const hook = readFileSync(new URL("../features/account/passkey-sign-in.ts", import.meta.url), "utf8");
+  assert.match(hook, /whenSeen\(\(\) => void watch\(\), 0\)/);
+  assert.match(hook, /whenSeen\(\(\) => setRound\(\(value\) => value \+ 1\), PASSKEY_RENEW_MS\)/);
+  assert.doesNotMatch(hook, /setTimeout/);
 });

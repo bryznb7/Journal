@@ -180,6 +180,7 @@ The button stays disabled until a token arrives, the token is sent as `botCheckT
 A blocked script shows a message in `role="alert"` instead of a silently disabled button.
 The sign-in email field's `autocomplete` is `username webauthn`, and when `passkeySupport` answers `ready` the form shows a secondary "Sign in with a passkey" button under Sign in (`usePasskeySignIn` in `features/account/passkey-sign-in.ts`).
 When the browser offers conditional mediation, the page starts a conditional request on load, so saved passkeys appear in the email field's autofill, and renews it every four minutes (`PASSKEY_RENEW_MS`), inside the five-minute ceremony.
+Both the first request and each renewal wait until the tab is visible (`whenSeen` in `lib/passkeys.ts`), so sign-in tabs left in the background do not use up the 50-per-IP limit on starting a passkey sign-in for everyone behind the same address.
 The button aborts that request and starts a modal one; a success leaves with a full page load to the return URL, and a failure shows the message in the form's alert, focuses the button and starts the conditional request again.
 A conditional request starts again by itself only after the server refused a passkey the person chose or after a button attempt ends, so a failing begin never loops.
 Browser errors read as plain words (`passkeyMessage`): a cancel says "No passkey was used. Try again, or sign in with your email and password.", an abort says nothing, and server refusals keep the server's message.

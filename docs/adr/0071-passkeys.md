@@ -34,7 +34,7 @@ A password change or reset removes every passkey and pending ceremony of the acc
 An email change keeps passkeys, since it is not a recovery step and the passkeys give the owner a way back in if someone else changed the address.
 The Passkeys block, the Password block and Help say so, and the Passkeys block asks the person to remove passkeys they do not recognise.
 The web sends `clientExtensionResults: {}`, because Dearo asks for no extension and the library refuses outputs nobody asked for.
-The sign-in page starts a conditional request on load when the browser offers one and renews it every four minutes, inside the five-minute ceremony; it starts again by itself only after the server refused a passkey the person chose or after an attempt from the "Sign in with a passkey" button ended, so a failing begin can never loop.
+The sign-in page starts a conditional request on load when the browser offers one and renews it every four minutes, inside the five-minute ceremony, but only while the tab is visible: a hidden tab starts or renews when it is next seen, so background tabs on a shared address cannot spend its `passkey-begin:` limit; it starts again by itself only after the server refused a passkey the person chose or after an attempt from the "Sign in with a passkey" button ended, so a failing begin can never loop.
 
 ## Consequences
 
