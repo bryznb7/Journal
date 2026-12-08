@@ -1,8 +1,8 @@
 # 0020. The storage cap refuses only growth past it, and keeps undo working at the cap
 
 Status: Accepted.
-Recorded: 2026-12-01, from code comments; amended 2026-12-07 for the storage counter and the store's cap.
-Related: [0067](0067-storage-counter.md).
+Recorded: 2026-12-01, from code comments; amended 2026-12-07 for the storage counter and the store's cap, and 2026-12-08 for journal import.
+Related: [0067](0067-storage-counter.md), [0069](0069-journal-import.md).
 
 ## Context
 
@@ -20,6 +20,7 @@ The cap is the store's `storageCap`, which `NewStore` sets from `maxUserStorageM
 In a journal save, the 10-minute interval copy is skipped when `before + len(content) + 256` passes the cap, which is the account size after the save with the copy: history pauses near the cap, the day's writing does not.
 Copies for a clear or a halving, and for a snapshot whose text is no longer than the old, are exempt from the check, since they only move bytes the account already held: an accidental clear stays undoable, and a resumed draft (always a snapshot) can shrink the day while over the cap.
 Copies made because another device replaced the text are never exempt.
+An import runs through `beginCapped` too, and the copies it makes of the days it replaces are never exempt, so an import that would pass the cap writes nothing (ADR 0069).
 Pruning to 20 versions per day bounds the overshoot, and past twice the cap a copy counts again, so a client that marks every save as a snapshot cannot grow without limit.
 `TestStorageCapFixture` writes the cap in MiB and the `ErrStorageFull` message to `apps/api/internal/postgres/testdata/storage-cap.json`, and fails while that file is missing or stale; every other place that states the number is checked against the file rather than written beside it.
 
@@ -34,6 +35,7 @@ Changing `maxUserStorageMiB` fails the Go tests until `storage-cap.json` is writ
 - `apps/api/internal/postgres/storage.go`: `beginCapped`, `checkCap`, `withCap`, `maxUserStorageMiB`, `ErrStorageFull`
 - `apps/api/internal/postgres/store.go`: `Store.storageCap`, `NewStore`
 - `apps/api/internal/postgres/journal.go`: `Store.SaveDailyEntry`
+- `apps/api/internal/postgres/import.go`: `Store.ImportDailyEntries`
 - `apps/api/db/queries/storage.sql`: `LockStorageBytes`, `StorageBytes`
 - `apps/api/internal/postgres/storage_test.go`: `TestStorageCapFixture`
 - `apps/web/test/help.test.ts`, `apps/web/test/docs.test.ts`, `apps/web/e2e/daybook.spec.ts`: readers of `storage-cap.json`

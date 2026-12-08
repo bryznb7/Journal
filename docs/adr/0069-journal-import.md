@@ -1,0 +1,45 @@
+# 0069. Journal import reads files in the browser and sends only dated text through one bounded route
+
+Status: Accepted.
+Recorded: 2026-12-07, from the journal import spec (`docs/superpowers/specs/2026-12-07-journal-import-design.md`).
+Related: [0015](0015-tenant-isolation.md), [0016](0016-request-resource-bounds.md), [0020](0020-storage-cap.md), [0021](0021-journal-version-history.md), [0032](0032-markdown-react-only.md), [0067](0067-storage-counter.md).
+
+## Context
+
+People leaving Day One, Journey or a folder of dated Markdown notes need their past writing in Dearo, and an older Dearo backup should add its days without replacing the account the way restore does.
+Exports hold photos, videos, locations and HTML, can pass several gigabytes, and arrive as zips that could be crafted to inflate without bound or to name paths outside a folder.
+The API runs on one small server, every account is capped at 40 MiB, and the storage counter is kept by statement-level triggers.
+
+## Decision
+
+The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Dearo backups, and `readZip` (`apps/web/lib/zip.ts`) reads zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
+Only `{date, content}` per day leaves the device; files, file names, media, locations and tags that do not fit the hashtag rule never do.
+The zip reader counts inflated bytes as they stream and never trusts a header: 8 MiB per text file, 200 MiB per JSON file, 200 MiB per pick and 50,000 entries per zip, and it lists unsafe names, nested zips, encrypted entries and unknown methods instead of reading them.
+Journey HTML becomes Markdown text through a small tokenizer (`htmlToMarkdown`) that never builds DOM nodes or page HTML, and the text is rendered later as React elements like any entry (ADR 0032).
+A day joins its entries with a blank line, keeps fitting tags as a last line of `#tags`, and must fit one journal save (`daily.MaxDayBytes`, 2 MiB less 1 KiB of JSON), so every imported day can still be edited.
+`POST /api/import` takes at most 5000 days in a body of at most 50 MiB, re-validates every rule in `internal/journalimport`, and answers a dry run with the counts and the growth in bytes of all three policies, so the preview changes policy without another request.
+A commit classifies every day again under the user's row lock, so a save from another device between preview and commit is respected: a blank or missing day is created, the same text is identical, and a written day is skipped, replaced or added to, with the replaced text copied into its version history and pruned to 20.
+Add below never repeats text: it does nothing when the stored text holds the import and writes the import alone when the import holds the stored text, so importing the same files again changes nothing.
+The commit writes in four set-based statements whatever the batch size, so the counter's triggers fire per statement and not per day (ADR 0067), and checks the cap like a journal save with no exemption for version copies, so an import that would pass the cap writes nothing.
+The route counts 30 requests per account in 15 minutes in process memory before it reads the body, and shares the per-account slot and the two server-wide large-body slots with restore (ADR 0016).
+
+## Consequences
+
+Dearo never stores or scans an uploaded archive, and a crafted zip can cost the person's own tab at most 200 MiB of text.
+The browser needs memory for the text it reads, which a small phone may not have for a very large export; the person can pick fewer files.
+A large import is several requests, each one transaction, so a failure stops between batches; the pane offers Continue import, and resending a committed batch is safe because it comes back identical.
+The preview's growth ignores pruning, so it can say an import does not fit when pruning would have made room; the commit's check decides.
+The rate limit resets when the API restarts and a second API process would keep its own count; that is acceptable while Dearo runs one API process.
+A new source format is a parser in `lib/journal-import.ts` and needs no API change.
+
+## Code
+
+- `apps/web/lib/journal-import.ts`: `readImportFiles`, `combineDays`, `importBatches`, `saveBodyBytes`
+- `apps/web/lib/zip.ts`: `listZip`, `readZipItem`
+- `apps/web/lib/html-to-markdown.ts`: `htmlToMarkdown`
+- `apps/web/features/settings/import-pane.tsx`: `ImportPane`
+- `apps/api/internal/journalimport/journalimport.go`: `Parse`, `Classify`, `Previews`
+- `apps/api/internal/daily/daily.go`: `MaxDayBytes`, `SaveBodyBytes`
+- `apps/api/internal/postgres/import.go`: `Store.PreviewImport`, `Store.ImportDailyEntries`
+- `apps/api/db/queries/journal.sql`: `ListDailyEntriesByDates`, `CopyJournalVersionsForDates`, `PruneJournalVersionsForDates`, `ImportDailyEntries`
+- `apps/api/internal/httpapi/import_routes.go`: `importLimiter`, `registerImportRoutes`
