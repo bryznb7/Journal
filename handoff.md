@@ -38,7 +38,10 @@ What remains for launch is mostly owner work on the server: README "Production s
 | feat(auth): passkeys | Migration 000018; sign in with a passkey (also skips the two-factor code), add, rename and remove in Security; off on an IP-address origin | ADR 0071 |
 | fix(auth): password change or reset removes passkeys | A passkey added by an intruder no longer survives the owner's reset; lock order fixed (a passkey sign-in during a password change deadlocked; a registration could outlive it) | ADR 0071, 0004 |
 | feat: journal import | Settings > Import reads Day One, Journey, Markdown or text files and Dearo backups in the browser and sends only dated text to `POST /api/import` (preview, then skip, add below or replace); no migration | ADR 0069 |
-| test(e2e): CI stack on `localhost` | `scripts/e2e-ci.sh` now uses `http://localhost:4318`, so the passkey e2e test runs in CI | ADR 0071 |
+| test(e2e): CI stack on `localhost` | `scripts/e2e-ci.sh` now uses `http://localhost:4318`, so the passkey e2e test runs in CI; its cleanup now finds the Compose file after the `cd` | ADR 0071 |
+| fix: cross-screen correctness (U2) | Real 404s for bad signed-in route params, goal end date three months on, default thought types for new accounts, a past year's own months in the year review, This week kept out of Other days, thought tags once and a real thought not-found, landing wording while legal is draft, cancelled requests answer 499 and log nothing, e2e reads today around each navigation | #77, ADR 0074, 0017 |
+| fix(web): Life in weeks readout | The readout follows the row last hovered or moved to, so a resting pointer no longer hides the keyboard's row | ADR 0072 |
+| test: test-quality batch (A6a) | Explicit content types in the httpapi helper, LF-pinned shape fixtures, contract versions checked together, AuthPage and autosave tests without suppressions, JSX text read with the TypeScript parser, theme blocks found by brace depth; #75 and #84 were already fixed by earlier commits | #67 #68 #73 #81 #82 #85 #86, #75 #84 |
 
 Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
@@ -46,17 +49,16 @@ Research behind the feature choices: `docs/superpowers/reports/2026-12-07-compet
 
 Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged into the session branch by the orchestrator after review and the full gate:
 - U1: Home and shell speed and trust (ADR 0073 planned), from the UX audit.
-- U2: cross-screen correctness from the UX audit: real 404s for bad signed-in route params (#77), goal end dates, default thought types for new accounts, a past year's review months, This week vs Other days on memories, thought tags and not-found, landing wording while legal is draft, cancelled-request logging, an e2e midnight flake (ADR 0074 planned).
 - R3: adversarial review of import and passkeys (leads: how long an import holds the account lock against autosave, a quadratic regex on hostile Journey HTML, days ahead of the browser's time zone dropped as future).
-- A6a: test-quality issues #67 #68 #73 #75 #81 #82 #84 #85 #86.
 
 ### Backlog after this pass
 
-- A6b, after U1 and U2 land: the component lint suppressions #74 #76 #78 #79 #80 and #95 (render the thought editor in its tests).
+- A6b, after U1 lands: the component lint suppressions #74 #76 #78 #79 #80 and #95 (render the thought editor in its tests).
 - U3: visual and accessibility polish from the UX audit (search on phones, icon alignment, version-history discoverability, Write/Read consistency, short-page footer, offline page heading and alert, axe label-in-name), and rewriting `apps/web/DESIGN.md`, which still describes the Open Planner design, not the shipped Day Leaf design.
 - A final full e2e run and UX re-audit on a throwaway stack.
 - Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
+- `styles.test.ts` still finds `body` and `input` blocks by the first closing brace, the pattern #86 fixed for theme blocks.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
 ## Waiting for the owner
