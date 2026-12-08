@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/daybook-api ./cmd/api
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN addgroup -S daybook && adduser -S -G daybook daybook
 COPY --from=build /out/daybook-api /usr/local/bin/daybook-api
