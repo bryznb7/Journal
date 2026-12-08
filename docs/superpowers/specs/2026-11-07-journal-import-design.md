@@ -1,3 +1,5 @@
+Superseded by docs/superpowers/specs/2026-12-07-journal-import-design.md
+
 # Journal Import Design
 
 ## Goal and boundary
