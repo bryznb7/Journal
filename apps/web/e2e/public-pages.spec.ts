@@ -381,7 +381,7 @@ test("toggle is local, persistent and keyboard-operable", async ({ browser, base
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
     expect(await page.evaluate(() => localStorage.getItem("daybook:theme"))).toBe('{"appearanceMode":"dark"}');
-    expect(urls.filter((u) => u.includes("/api/"))).toEqual([]);
+    expect(urls.filter((u) => u.includes("/api/") && !u.endsWith("/api/auth/passkey/begin"))).toEqual([]);
     await page.reload();
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");

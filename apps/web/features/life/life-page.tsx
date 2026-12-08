@@ -115,7 +115,7 @@ export function LifeView({ weeks }: { weeks: LifeWeeks }) {
             className={styles.rows}
             aria-label="Years of your life"
             onKeyDown={move}
-            onFocus={(event) => { const age = rowOf(event); if (age !== null) setFocusRow(age); }}
+            onFocus={(event) => { const age = rowOf(event); if (age !== null) { setFocusRow(age); setHoverRow(null); } }}
             onPointerOver={(event) => setHoverRow(rowOf(event))}
             onPointerLeave={() => setHoverRow(null)}
           >

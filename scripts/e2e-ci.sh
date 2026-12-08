@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+root=$PWD
 
 project=daybook-e2e
 origin=http://localhost:4318
 contact=help@example.test
 env_file=$(mktemp)
-compose() { docker compose -p "$project" -f deploy/compose.yaml "$@"; }
+compose() { docker compose -p "$project" -f "$root/deploy/compose.yaml" "$@"; }
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then compose logs --no-color --tail 200 api web proxy >&2 || true; fi

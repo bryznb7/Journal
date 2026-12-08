@@ -68,6 +68,8 @@ test("Life in weeks draws the weeks from the birth date and counts the weeks wri
   await fits(page, "life with a birth date");
 
   const row = (age: number) => rows.locator(`[data-age="${age}"]`);
+  await row(0).hover();
+  await expect(leaf.getByText(lifeRowLabel(weeks, 0), { exact: true })).toBeVisible();
   await leaf.getByRole("link", { name: "Open today’s page" }).focus();
   await page.keyboard.press("Tab");
   await expect(row(weeks.current.age)).toBeFocused();
