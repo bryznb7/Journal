@@ -442,5 +442,5 @@ export function progressText(part: number, batches: ImportEntry[][]): string {
 }
 
 export function stoppedText(part: number, parts: number): string {
-  return part === 0 ? "Nothing was imported." : `Imported ${part} of ${parts} parts.`;
+  return part === 0 ? "The import stopped." : `Imported ${part} of ${parts} parts.`;
 }

@@ -351,3 +351,48 @@ func TestImportRefusesRepeatedDatesBeforeWriting(t *testing.T) {
 		t.Fatal("an import without a time succeeded")
 	}
 }
+
+func TestImportCommitsInChunksSoTheAccountIsNotHeldForTheWholeBatch(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	store := NewStore(pool)
+	user := newTestUser(t, pool)
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", user) })
+	dates := []string{"2026-09-01", "2026-09-02", "2026-09-03"}
+	entries := make([]journalimport.Entry, len(dates))
+	for index, date := range dates {
+		if _, err := store.SaveDailyEntry(ctx, user, date, "Mine "+date, nil, false, importWritten); err != nil {
+			t.Fatal(err)
+		}
+		entries[index] = entry(date, strings.Repeat(string(rune('a'+index)), 600_000))
+	}
+	holder, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback(context.Background()) }()
+	if _, err := holder.Exec(ctx, "SELECT 1 FROM daily_entries WHERE user_id = $1 AND date = $2 FOR UPDATE", user, dates[2]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ImportDailyEntries(ctx, user, entries, journalimport.Replace, importNow); !errors.Is(err, ErrBusy) {
+		t.Fatalf("an import blocked on its last day: err = %v, want ErrBusy", err)
+	}
+	for index, date := range dates[:2] {
+		if content, _, _ := dayRow(t, pool, user, date); content != entries[index].Content {
+			t.Fatalf("%s = %.20q: the days before the blocked one were not committed on their own", date, content)
+		}
+	}
+	if content, _, _ := dayRow(t, pool, user, dates[2]); content != "Mine "+dates[2] {
+		t.Fatalf("the blocked day = %.20q", content)
+	}
+	if err := holder.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	result := importInto(t, store, user, journalimport.Replace, importNow, entries...)
+	if !reflect.DeepEqual(result, journalimport.Result{Replaced: 1, Identical: 2, TooLong: []string{}}) {
+		t.Fatalf("continuing the import = %#v", result)
+	}
+	if counter, sum := storageCounter(t, pool, user); counter != sum {
+		t.Fatalf("counter = %d, sum = %d", counter, sum)
+	}
+}

@@ -259,7 +259,7 @@ test("storage, progress and stop messages name sizes and parts", () => {
   const days = [{ date: "2024-01-01", content: "a" }];
   assert.equal(progressText(0, [days]), "Importing 1 day…");
   assert.equal(progressText(1, [days, days, days]), "Importing part 2 of 3…");
-  assert.equal(stoppedText(0, 1), "Nothing was imported.");
+  assert.equal(stoppedText(0, 1), "The import stopped.");
   assert.equal(stoppedText(2, 3), "Imported 2 of 3 parts.");
   assert.equal(foundText({ days: [] } as never), "No dated writing was found to import.");
   assert.equal(foundText({ days } as never), "Found 1 day to import.");

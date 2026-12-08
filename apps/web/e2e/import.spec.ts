@@ -115,7 +115,7 @@ test("a refused import says why and continues from the part that failed", async 
   await page.getByRole("button", { name: "Import 2 days" }).click();
   await confirmDialog(page).getByRole("button", { name: "Import", exact: true }).click();
   const alert = page.getByRole("alert").filter({ hasText: message });
-  await expect(alert).toContainText(`Nothing was imported. ${message}`);
+  await expect(alert).toContainText(`The import stopped. ${message}`);
   await expect(alert).toBeFocused();
   expect((await (await page.request.get("/api/journal/2026-08-30")).json()).content).toBe("");
   refuse = false;

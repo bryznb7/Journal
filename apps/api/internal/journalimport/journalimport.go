@@ -165,6 +165,29 @@ func Dates(entries []Entry) ([]time.Time, error) {
 	return dates, nil
 }
 
+func Chunks(entries []Entry, maxBytes, maxDays int) [][]Entry {
+	chunks := [][]Entry{}
+	start, size := 0, 0
+	for index, entry := range entries {
+		if index > start && (index-start >= maxDays || size+len(entry.Content) > maxBytes) {
+			chunks = append(chunks, entries[start:index])
+			start, size = index, 0
+		}
+		size += len(entry.Content)
+	}
+	if start < len(entries) {
+		chunks = append(chunks, entries[start:])
+	}
+	return chunks
+}
+
+func (result Result) Add(other Result) Result {
+	return Result{
+		Created: result.Created + other.Created, Merged: result.Merged + other.Merged, Replaced: result.Replaced + other.Replaced,
+		Skipped: result.Skipped + other.Skipped, Identical: result.Identical + other.Identical, TooLong: append(append([]string{}, result.TooLong...), other.TooLong...),
+	}
+}
+
 func Classify(stored map[string]string, entries []Entry, policy Policy) Outcome {
 	outcome := Outcome{Result: Result{TooLong: []string{}}}
 	for _, entry := range entries {

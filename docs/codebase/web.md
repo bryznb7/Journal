@@ -95,6 +95,7 @@ A day after today, a day whose save body (`saveBodyBytes`, the UTF-8 size of `JS
 Every batch is sent as a dry run first, and the summed preview shows the sources, the days found, what was left out, the counts, and, when written days differ, the Skip them, Add below and Replace radios and up to 100 of those days.
 When the chosen policy would pass the storage cap, the pane says how much more it needs and disables the Import button.
 Import asks in a neutral `ConfirmDialog`, then sends the batches one at a time with focus on the progress status; a failed batch stops the import with an alert and Continue import, which resends from that batch, and the result moves focus to its sentence, shows the same sentence in the `#status` toast, and marks today written when today was imported.
+The alert never says that nothing was imported, because the server commits a batch in chunks and keeps the chunks before a failure (`stoppedText`).
 
 ## Markdown reading
 

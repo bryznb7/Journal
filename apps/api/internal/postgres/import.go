@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"daybook/api/internal/journalimport"
@@ -29,10 +30,31 @@ func (s *Store) PreviewImport(ctx context.Context, userID int64, entries []journ
 	return preview, nil
 }
 
+const (
+	importChunkBytes = 256 << 10
+	importChunkDays  = 250
+)
+
 func (s *Store) ImportDailyEntries(ctx context.Context, userID int64, entries []journalimport.Entry, policy journalimport.Policy, now time.Time) (journalimport.Result, error) {
 	if now.IsZero() {
 		return journalimport.Result{}, errors.New("invalid import time")
 	}
+	if _, err := journalimport.Dates(entries); err != nil {
+		return journalimport.Result{}, err
+	}
+	total := journalimport.Result{TooLong: []string{}}
+	for _, chunk := range journalimport.Chunks(entries, importChunkBytes, importChunkDays) {
+		result, err := s.importChunk(ctx, userID, chunk, policy, now)
+		if err != nil {
+			return journalimport.Result{}, err
+		}
+		total = total.Add(result)
+	}
+	slices.Sort(total.TooLong)
+	return total, nil
+}
+
+func (s *Store) importChunk(ctx context.Context, userID int64, entries []journalimport.Entry, policy journalimport.Policy, now time.Time) (journalimport.Result, error) {
 	dates, err := importDates(entries)
 	if err != nil {
 		return journalimport.Result{}, err

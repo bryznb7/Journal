@@ -190,3 +190,25 @@ func TestDatesRefuseRepeatsAndInvalidDates(t *testing.T) {
 		t.Fatalf("dates = %v, %v", dates, err)
 	}
 }
+
+func TestChunksKeepOrderAndBoundBytesAndDays(t *testing.T) {
+	entries := []Entry{{Date: "a", Content: "1234"}, {Date: "b", Content: "56"}, {Date: "c", Content: "123456789"}, {Date: "d", Content: "1"}, {Date: "e", Content: "2"}, {Date: "f", Content: "3"}}
+	var got [][]string
+	for _, chunk := range Chunks(entries, 6, 2) {
+		var dates []string
+		for _, entry := range chunk {
+			dates = append(dates, entry.Date)
+		}
+		got = append(got, dates)
+	}
+	if want := [][]string{{"a", "b"}, {"c"}, {"d", "e"}, {"f"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("chunks = %v, want %v", got, want)
+	}
+	if chunks := Chunks(nil, 6, 2); len(chunks) != 0 {
+		t.Fatalf("no entries gave %d chunks", len(chunks))
+	}
+	sum := Result{Created: 1, TooLong: []string{}}.Add(Result{Merged: 2, TooLong: []string{}})
+	if sum.Created != 1 || sum.Merged != 2 || sum.TooLong == nil {
+		t.Fatalf("sum = %#v", sum)
+	}
+}
