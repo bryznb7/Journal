@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { createPortal } from "react-dom";
 import { useDaybook } from "../../components/app-shell";
 import { useIsClient } from "../../components/use-client-value";
-import { dayRange, localDateString } from "../../lib/dates";
+import { dayRange } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
-import type { WishlistPayload } from "../../lib/wishlist";
+import { goalEndsOn, newGoalDates, type WishlistPayload } from "../../lib/wishlist";
 import styles from "./wishlist-dialog.module.css";
 
 export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, onSaved, onDelete }: {
@@ -27,8 +27,9 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [status, setStatus] = useState(item?.completedAt ? "completed" : item?.droppedAt ? "dropped" : "active");
   const [statusChanged, setStatusChanged] = useState(false);
-  const [startsOn, setStartsOn] = useState(item?.startsOn ?? localDateString());
-  const [endsOn, setEndsOn] = useState(item?.endsOn ?? localDateString());
+  const [startsOn, setStartsOn] = useState(item?.startsOn ?? newGoalDates(today).startsOn);
+  const [endsOn, setEndsOn] = useState(item?.endsOn ?? newGoalDates(today).endsOn);
+  const [endChosen, setEndChosen] = useState(item !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -90,11 +91,11 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
       <div className={styles.dates}>
         <div className="field">
           <label htmlFor="wishlist-starts-on">Starts on</label>
-          <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => setStartsOn(event.target.value)} />
+          <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => { const next = event.target.value; setStartsOn(next); if (!endChosen && next) setEndsOn(goalEndsOn(next)); }} />
         </div>
         <div className="field">
           <label htmlFor="wishlist-ends-on">Ends on</label>
-          <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
+          <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => { setEndsOn(event.target.value); setEndChosen(true); }} />
         </div>
       </div>
       <p className="field-hint" aria-live="polite">{startsOn && endsOn ? `From ${dayRange(startsOn, endsOn, today)}` : "Choose a start and end date."}</p>

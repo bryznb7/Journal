@@ -5,6 +5,7 @@ import { join } from "node:path";
 import backup from "./fixtures/daybook-backup.json";
 import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
+import { goalEndsOn } from "../lib/wishlist";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
 const OFFLINE = "Can't reach Dearo. Kept on this device, will retry";
@@ -509,11 +510,15 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await page.goto("/wishlist?new=1");
   const dialog = page.getByRole("dialog", { name: "New wishlist item" });
   await expect(dialog.getByRole("textbox", { name: "Title" })).toBeFocused();
+  const startsOn = await dialog.getByLabel("Starts on").inputValue();
+  await expect(dialog.getByLabel("Ends on")).toHaveValue(goalEndsOn(startsOn));
   await dialog.getByRole("textbox", { name: "Title" }).fill("Fresh synthetic wish");
   await dialog.getByRole("button", { name: "Add item" }).click();
   const fresh = page.getByRole("article", { name: "Fresh synthetic wish" });
   await expect(fresh).toBeVisible();
   await expect(fresh).toBeFocused();
+  await expect(fresh).toContainText(/Ends \d+ \w{3}/);
+  await expect(fresh).not.toContainText("Ended");
 
   const all = page.getByRole("tab", { name: /^All/ });
   const working = page.getByRole("tab", { name: /^Working on/ });

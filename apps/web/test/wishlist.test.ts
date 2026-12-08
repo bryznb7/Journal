@@ -281,3 +281,17 @@ test("the page keeps its API calls, one ink primary, the welcome, the shared Sav
   for (const text of ["Edit wishlist item", "New wishlist item", "Save changes", "Add item", "Delete item", '<option value="dropped">Set aside</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
   assert.ok(dialog.includes('api<WishlistItem>("/api/wishlist", {'));
 });
+
+test("a new goal starts today and ends three months later, on the same day of the month or the month's last day", async () => {
+  const { goalEndsOn, newGoalDates } = await import("../lib/wishlist");
+  assert.deepEqual(newGoalDates("2026-12-08"), { startsOn: "2026-12-08", endsOn: "2027-03-08" });
+  assert.equal(goalEndsOn("2026-11-30"), "2027-02-28");
+  assert.equal(goalEndsOn("2027-11-30"), "2028-02-29");
+  assert.equal(goalEndsOn("2026-01-31"), "2026-04-30");
+  assert.equal(goalEndsOn("2026-08-31"), "2026-11-30");
+  assert.equal(goalEndsOn("2026-10-01"), "2027-01-01");
+  assert.equal(goalEndsOn("not a date"), "not a date");
+  const { startsOn, endsOn } = newGoalDates("2026-12-08");
+  assert.equal(wishlistWhen({ ...item, startsOn, endsOn, state: "active" }, "2026-12-09"), "Ends 8 Mar 2027");
+  assert.deepEqual(goalsInProgress([{ ...item, startsOn, endsOn, state: "active" }]).map((goal) => goal.endsOn), ["2027-03-08"]);
+});

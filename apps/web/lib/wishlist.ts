@@ -139,6 +139,19 @@ export function parseExactProgress(text: string): number | null {
   return value <= 100 ? value : null;
 }
 
+export function goalEndsOn(startsOn: string): string {
+  if (!isValidDate(startsOn)) return startsOn;
+  const [year, month, day] = startsOn.split("-").map(Number);
+  const target = new Date(Date.UTC(year, month + 2, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, last));
+  return target.toISOString().slice(0, 10);
+}
+
+export function newGoalDates(today: string): { startsOn: string; endsOn: string } {
+  return { startsOn: today, endsOn: goalEndsOn(today) };
+}
+
 export function wishlistDate(date: string, today: string): string {
   return isValidDate(date) ? shortDay(date, today) : date;
 }
