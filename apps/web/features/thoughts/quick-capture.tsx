@@ -64,14 +64,13 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
     try { localStorage.setItem(draftKey, value); } catch {}
     setSaving(true);
     setError("");
-    const created: { thought: Thought | null } = { thought: null };
-    const save = createThoughtSave((path, init) => api<Thought>(path, init).then((thought) => { created.thought = thought; return thought; }), null, () => {}, draftKey);
+    const save = createThoughtSave((path, init) => api<Thought>(path, init), null, draftKey);
     try {
-      await save(value);
+      const { thought } = await save(value);
       try { removeDraft(localStorage, draftKey); } catch {}
       setEdited("");
       setTypeChoice(typeId);
-      if (created.thought) onSaved(created.thought);
+      onSaved(thought);
       requestAnimationFrame(() => document.getElementById(captureInputId)?.focus());
     } catch (cause) {
       let sending = false;

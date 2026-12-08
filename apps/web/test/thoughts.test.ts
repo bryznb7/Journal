@@ -48,17 +48,21 @@ test("New thought activation cancels a search blur before list navigation", () =
   filters.activateLink();
 });
 
-test("new thoughts create once then update the returned ID", async () => {
+test("new thoughts create once then update the returned ID, and only the create reports created", async () => {
   const calls: string[] = [];
-  const created: number[] = [];
   const save = createThoughtSave(async (path) => {
     calls.push(path);
-    return { id: 17 };
-  }, null, (id) => { created.push(id); });
-  await save(JSON.stringify({ typeId: null, title: null, content: "First" }));
-  await save(JSON.stringify({ typeId: null, title: "Named", content: "Second" }));
+    return { id: 17, updatedAt: `saved ${calls.length}` };
+  }, null);
+  const first = await save(JSON.stringify({ typeId: null, title: null, content: "First" }));
+  const second = await save(JSON.stringify({ typeId: null, title: "Named", content: "Second" }));
   assert.deepEqual(calls, ["/api/thoughts", "/api/thoughts/17"]);
-  assert.deepEqual(created, [17]);
+  assert.deepEqual([first, second], [{ thought: { id: 17, updatedAt: "saved 1" }, created: true }, { thought: { id: 17, updatedAt: "saved 2" }, created: false }]);
+});
+
+test("an existing thought's saves never report created", async () => {
+  const save = createThoughtSave(async (path, init) => ({ id: 5, path, method: init.method }), 5);
+  assert.deepEqual(await save(JSON.stringify({ typeId: null, title: null, content: "Edit" })), { thought: { id: 5, path: "/api/thoughts/5", method: "PUT" }, created: false });
 });
 
 function mapStorage() {
@@ -79,8 +83,8 @@ test("revisiting a new draft after its POST completes updates the created though
   const calls: string[] = [];
   const storage = mapStorage();
   const request = async (path: string) => { calls.push(path); return { id: 21 }; };
-  const first = createThoughtSave(request, null, () => {}, "daybook:one:thought:new", storage);
-  const revisit = createThoughtSave(request, null, () => {}, "daybook:one:thought:new", storage);
+  const first = createThoughtSave(request, null, "daybook:one:thought:new", storage);
+  const revisit = createThoughtSave(request, null, "daybook:one:thought:new", storage);
   await first('{"typeId":null,"title":null,"content":"First"}');
   await revisit('{"typeId":null,"title":null,"content":"Second"}');
   assert.deepEqual(calls, ["/api/thoughts", "/api/thoughts/21"]);
@@ -95,7 +99,7 @@ test("AC-15: an offline new thought rejects with a TypeError before any POST", a
   });
   const storage = mapStorage();
   let requests = 0;
-  const save = createThoughtSave(async () => { requests++; return { id: 17 }; }, null, () => {}, draftKey, storage);
+  const save = createThoughtSave(async () => { requests++; return { id: 17 }; }, null, draftKey, storage);
   await assert.rejects(save(draftValue), TypeError);
   assert.equal(requests, 0);
   assert.equal(storage.map.has(createdKey), false);
@@ -104,7 +108,7 @@ test("AC-15: an offline new thought rejects with a TypeError before any POST", a
 test("AC-16: a sent POST that fails is never auto-retryable", async () => {
   for (const failure of [new TypeError("fetch failed"), Object.assign(new Error("x"), { status: 503 })]) {
     const storage = mapStorage();
-    const save = createThoughtSave(async () => { throw failure; }, null, () => {}, draftKey, storage);
+    const save = createThoughtSave(async () => { throw failure; }, null, draftKey, storage);
     await assert.rejects(save(draftValue), (error: unknown) => {
       assert.ok(error instanceof Error);
       assert.equal(error instanceof TypeError, false);
@@ -116,7 +120,7 @@ test("AC-16: a sent POST that fails is never auto-retryable", async () => {
   }
 
   const rejected = mapStorage();
-  const save400 = createThoughtSave(async () => { throw Object.assign(new Error("x"), { status: 400 }); }, null, () => {}, draftKey, rejected);
+  const save400 = createThoughtSave(async () => { throw Object.assign(new Error("x"), { status: 400 }); }, null, draftKey, rejected);
   await assert.rejects(save400(draftValue), (error: unknown) => {
     assert.equal((error as Error).message, "x");
     assert.equal((error as { status?: number }).status, 400);
@@ -124,13 +128,13 @@ test("AC-16: a sent POST that fails is never auto-retryable", async () => {
   });
   assert.equal(rejected.map.has(createdKey), false);
 
-  const put = createThoughtSave(async () => { throw new TypeError("fetch failed"); }, 5, () => {}, draftKey, mapStorage());
+  const put = createThoughtSave(async () => { throw new TypeError("fetch failed"); }, 5, draftKey, mapStorage());
   await assert.rejects(put(draftValue), TypeError);
 });
 
 test("AC-17 a 426 POST rethrows client_outdated", async () => {
   const storage = mapStorage();
-  const save = createThoughtSave(async () => { throw Object.assign(new Error("Reload"), { status: 426, code: "client_outdated" }); }, null, () => {}, draftKey, storage);
+  const save = createThoughtSave(async () => { throw Object.assign(new Error("Reload"), { status: 426, code: "client_outdated" }); }, null, draftKey, storage);
   await assert.rejects(save(draftValue), (error: unknown) => (error as { code?: string }).code === "client_outdated");
   assert.equal(storage.map.has(createdKey), false);
 });
@@ -138,7 +142,7 @@ test("AC-17 a 426 POST rethrows client_outdated", async () => {
 test("AC-39 a busy 503 POST is retryable", async () => {
   const storage = mapStorage();
   const busy = Object.assign(new Error("Dearo is busy. Try again in a moment."), { status: 503, code: "busy" });
-  const save = createThoughtSave(async () => { throw busy; }, null, () => {}, draftKey, storage);
+  const save = createThoughtSave(async () => { throw busy; }, null, draftKey, storage);
   await assert.rejects(save(draftValue), (error: unknown) => {
     assert.equal(error, busy);
     assert.equal((error as { status?: number }).status, 503);
@@ -152,7 +156,7 @@ test("an uncertain POST marker blocks any further POST until the marker is clear
   const storage = mapStorage();
   storage.setItem(createdKey, "sending");
   let posts = 0;
-  const save = createThoughtSave(async () => { posts++; return { id: 9 }; }, null, () => {}, draftKey, storage);
+  const save = createThoughtSave(async () => { posts++; return { id: 9 }; }, null, draftKey, storage);
   await assert.rejects(save(draftValue), /Save failed/);
   assert.equal(posts, 0);
   storage.removeItem(createdKey);
@@ -160,18 +164,23 @@ test("an uncertain POST marker blocks any further POST until the marker is clear
   assert.equal(posts, 1);
 });
 
-test("AC-29: a persisted created id turns the next save into a PUT", async () => {
+test("AC-29: a persisted created id turns the next save into a PUT, reported as created on its first success", async () => {
   const storage = mapStorage();
   storage.setItem(createdKey, "42");
   const calls: string[] = [];
-  const created: number[] = [];
-  const save = createThoughtSave(async (path, init) => { calls.push(`${init.method} ${path}`); return { id: 42 }; }, null, (id) => { created.push(id); }, draftKey, storage);
-  await save(draftValue);
-  assert.deepEqual(calls, ["PUT /api/thoughts/42"]);
-  assert.deepEqual(created, [42]);
+  let failNext = true;
+  const save = createThoughtSave(async (path, init) => {
+    calls.push(`${init.method} ${path}`);
+    if (failNext) { failNext = false; throw new TypeError("fetch failed"); }
+    return { id: 42 };
+  }, null, draftKey, storage);
+  await assert.rejects(save(draftValue), TypeError);
+  assert.deepEqual(await save(draftValue), { thought: { id: 42 }, created: true });
+  assert.deepEqual(await save(draftValue), { thought: { id: 42 }, created: false });
+  assert.deepEqual(calls, ["PUT /api/thoughts/42", "PUT /api/thoughts/42", "PUT /api/thoughts/42"]);
 
   const fresh = mapStorage();
-  await createThoughtSave(async () => ({ id: 17 }), null, () => {}, draftKey, fresh)(draftValue);
+  await createThoughtSave(async () => ({ id: 17 }), null, draftKey, fresh)(draftValue);
   assert.equal(fresh.map.get(createdKey), "17");
   forgetThoughtCreate(draftKey, fresh);
   assert.equal(fresh.map.has(createdKey), false);
@@ -179,7 +188,7 @@ test("AC-29: a persisted created id turns the next save into a PUT", async () =>
 
 test("malformed draft JSON is rejected before a request", async () => {
   let requests = 0;
-  const save = createThoughtSave(async () => { requests++; return { id: 17 }; }, null, () => {});
+  const save = createThoughtSave(async () => { requests++; return { id: 17 }; }, null);
   await assert.rejects(save("{broken"), /Invalid thought draft/);
   assert.throws(() => parseThoughtDraft("{broken"), /Invalid thought draft/);
   assert.equal(requests, 0);
@@ -188,7 +197,7 @@ test("malformed draft JSON is rejected before a request", async () => {
 test("thought routes and created IDs require positive decimal safe integers", async () => {
   for (const value of ["1", "17", "9007199254740991"]) assert.equal(isThoughtId(value), true);
   for (const value of ["0", "-1", "+1", "01", "1.0", "1e2", "abc", "9007199254740992"]) assert.equal(isThoughtId(value), false);
-  const save = createThoughtSave(async () => ({ id: 0 }), null, () => {});
+  const save = createThoughtSave(async () => ({ id: 0 }), null);
   await assert.rejects(save('{"typeId":null,"title":null,"content":"First"}'), /Invalid thought ID/);
 });
 
@@ -407,7 +416,7 @@ const captureSource = () => readFileSync(new URL("../features/thoughts/quick-cap
 test("quick capture saves through createThoughtSave on the new-thought draft key, Enter saves and Shift+Enter adds a line", () => {
   const source = captureSource();
   assert.match(source, /const draftKey = `daybook:\$\{userId\}:thought:new`;/);
-  assert.match(source, /createThoughtSave\(\(path, init\) => api<Thought>\(path, init\)[^\n]*, null, \(\) => \{\}, draftKey\);/);
+  assert.match(source, /createThoughtSave\(\(path, init\) => api<Thought>\(path, init\), null, draftKey\);/);
   assert.match(source, /event\.key === "Enter" && !event\.shiftKey && !event\.nativeEvent\.isComposing/);
   assert.match(source, /aria-keyshortcuts="N"/);
   assert.match(source, /placeholder="Jot a thought…"/);

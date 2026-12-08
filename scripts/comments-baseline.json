@@ -2,6 +2,5 @@
   "apps/web/features/account/auth-forms.tsx": 1,
   "apps/web/features/settings/reminder-card.tsx": 1,
   "apps/web/features/settings/settings-page.tsx": 1,
-  "apps/web/features/thoughts/thought-editor-page.tsx": 2,
   "scripts/db-counts.sql": 2
 }

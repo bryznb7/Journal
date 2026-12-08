@@ -21,9 +21,10 @@ export function parseThoughtDraft(value: string): ThoughtDraft {
   return { typeId: item.typeId as number | null, title: item.title as string | null, content: item.content };
 }
 
-export function createThoughtSave(request: (path: string, init: RequestInit) => Promise<Pick<Thought, "id">>, initialId: number | null, onCreated: (id: number) => void, draftKey?: string, storage?: DraftStorage) {
+export function createThoughtSave<T extends Pick<Thought, "id">>(request: (path: string, init: RequestInit) => Promise<T>, initialId: number | null, draftKey?: string, storage?: DraftStorage) {
   let id = initialId;
-  return async (value: string): Promise<void> => {
+  let created = false;
+  return async (value: string): Promise<{ thought: T; created: boolean }> => {
     const draft = parseThoughtDraft(value);
     const store = draftKey ? storage ?? localStorage : null;
     const createdKey = `${draftKey}:created`;
@@ -31,18 +32,20 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
       const stored = store.getItem(createdKey);
       if (stored !== null && isThoughtId(stored)) {
         id = Number(stored);
-        onCreated(id);
+        created = true;
       }
     }
     if (id === null && store?.getItem(createdKey) === "sending") throw new Error("Save failed.");
     const init = { headers: { "content-type": "application/json" }, body: JSON.stringify(draft) };
     if (id !== null) {
-      await request(`/api/thoughts/${id}`, { ...init, method: "PUT" });
-      return;
+      const thought = await request(`/api/thoughts/${id}`, { ...init, method: "PUT" });
+      const justCreated = created;
+      created = false;
+      return { thought, created: justCreated };
     }
     if (globalThis.navigator?.onLine === false) throw new TypeError("Offline");
     store?.setItem(createdKey, "sending");
-    let result: Pick<Thought, "id">;
+    let result: T;
     try {
       result = await request("/api/thoughts", { ...init, method: "POST" });
     } catch (error) {
@@ -57,7 +60,7 @@ export function createThoughtSave(request: (path: string, init: RequestInit) => 
     if (typeof result?.id !== "number" || !Number.isSafeInteger(result.id) || result.id <= 0) throw new Error("Invalid thought ID.");
     id = result.id;
     store?.setItem(createdKey, String(id));
-    onCreated(id);
+    return { thought: result, created: true };
   };
 }
 

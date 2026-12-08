@@ -24,7 +24,7 @@ The latest callback for a native event is copied into a ref by a `useLayoutEffec
 
 ## Consequences
 
-Where an effect still sets state or a ref is passed while rendering, the line carries a bare `eslint-disable-next-line` and an issue tracks removing it.
+Where an effect still sets state, the line carries a bare `eslint-disable-next-line` and an issue tracks removing it.
 Passing a fresh object from `read()` on every call makes React re-render forever.
 
 ## Code

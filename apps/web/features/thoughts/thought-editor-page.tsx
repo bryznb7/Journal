@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
@@ -57,15 +57,13 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   const moreButton = useRef<HTMLButtonElement>(null);
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
-  const rememberBase = useCallback((thought: Thought) => { base.current = thought.updatedAt; onSaved(thought); return thought; }, [onSaved]);
-  const rememberCreated = useCallback((thoughtId: number) => { createdId.current = thoughtId; }, []);
-  const save = useMemo(() => createThoughtSave(
-    // eslint-disable-next-line react-hooks/refs
-    (path, init) => api<Thought>(path, init).then(rememberBase),
-    // eslint-disable-next-line react-hooks/refs
-    id, rememberCreated, draftKey
-  ), [api, draftKey, id, rememberBase, rememberCreated]);
-  const saver = useAutosave(draftKey, save, (status, error) => {
+  const save = useMemo(() => createThoughtSave((path, init) => api<Thought>(path, init), id, draftKey), [api, draftKey, id]);
+  const saver = useAutosave(draftKey, async (value) => {
+    const { thought, created } = await save(value);
+    base.current = thought.updatedAt;
+    onSaved(thought);
+    if (created) createdId.current = thought.id;
+  }, (status, error) => {
     setSaveStatus(status);
     if (status === "Saved securely") { setSavedAt(new Date()); setSavedFresh(true); }
     setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
