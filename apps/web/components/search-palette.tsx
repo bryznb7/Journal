@@ -114,8 +114,8 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
     if (event.key === "Tab") {
-      const controls = dialog.current?.querySelectorAll<HTMLElement>("input, button:not([disabled])");
-      if (!controls?.length) return;
+      const controls = [...dialog.current?.querySelectorAll<HTMLElement>("input, button:not([disabled])") ?? []].filter((control) => control.getClientRects().length > 0);
+      if (!controls.length) return;
       const edge = event.shiftKey ? controls[0] : controls[controls.length - 1];
       if (document.activeElement === edge || !dialog.current?.contains(document.activeElement)) {
         event.preventDefault();
@@ -151,11 +151,12 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
             aria-activedescendant={current ? `palette-${current.id}` : undefined}
             autoComplete="off"
             maxLength={200}
-            placeholder="Search entries, thoughts and goals, or type a command"
+            placeholder="Search entries, thoughts, goals"
             value={query}
             onChange={(event) => { setQuery(event.target.value); setActive(0); }}
           />
-          <kbd>Esc</kbd>
+          <kbd className="palette-esc" aria-hidden="true">Esc</kbd>
+          <button type="button" className="plain palette-close" onClick={onClose}>Close</button>
         </div>
         <div className="palette-filters">
           <div role="group" aria-label="Section" className="palette-filter">
@@ -194,7 +195,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
                     <strong>{marked(item.title, trimmed)}</strong>
                     {item.detail && <small>{marked(item.detail, trimmed)}</small>}
                   </span>
-                  {item === current && <kbd>Enter</kbd>}
+                  {item === current && <kbd className="palette-enter" aria-hidden="true">Enter</kbd>}
                 </div>
               ))}
             </div>

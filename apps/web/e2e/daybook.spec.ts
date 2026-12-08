@@ -450,7 +450,7 @@ test("hashtags open search", async ({ page }) => {
   await expect(dialog.getByRole("option", { name: /Hashtag synthetic thought/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Wishlist" })).toBeDisabled();
   await dialog.getByRole("combobox", { name: "Search your journal" }).focus();
-  const count = await dialog.locator("input, button:not([disabled])").count();
+  const count = await dialog.locator("input, button:not([disabled])").filter({ visible: true }).count();
   for (let index = 0; index < count; index += 1) await page.keyboard.press("Tab");
   await expect(dialog.getByRole("combobox", { name: "Search your journal" })).toBeFocused();
 });
