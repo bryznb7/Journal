@@ -40,6 +40,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
       <p>Restoring replaces everything currently in your journal and clears version history.</p>
       <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
+      <p>Settings &gt; Print or save as PDF lays out the days you choose for paper. Your browser&apos;s Print can also save them as a PDF.</p>
       <p>Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day&apos;s version history and choose Delete history for this day.</p>
     </section>
     <section aria-labelledby="delete">

@@ -274,14 +274,22 @@ a.today:hover .dayNum {
   line-height: 18px;
 }
 
-.life {
+.footLinks {
   margin: 0;
   padding: 12px 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
   border-top: 1px solid var(--hairline);
 }
 
-.life .plain {
-  margin: 0 0 0 -10px;
+.footLinks :global(.plain):first-child {
+  margin-left: -10px;
+}
+
+.footLinks :global(.plain):last-child {
+  margin-right: -10px;
 }
 
 @media (max-width: 1099px) {

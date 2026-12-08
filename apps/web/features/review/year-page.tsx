@@ -7,6 +7,7 @@ import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { icons } from "../../components/icons";
 import { dayRange, localDateString, longDay, monthName, monthYear, shortDay } from "../../lib/dates";
+import { printHref, yearRange } from "../../lib/print";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
 import { lastTwelveMonths, type CalendarMonth } from "../../lib/review-calendar";
 import type { Dashboard, WishlistItem, YearReview } from "../../lib/types";
@@ -116,7 +117,10 @@ export function YearView({ m }: { m: YearModel }) {
           </section>
         )}
 
-        <p className={styles.life}><Link className={`plain ${shared.action}`} href="/life">See your life in weeks{icons.right}</Link></p>
+        <p className={styles.footLinks}>
+          <Link className={`plain ${shared.action}`} href="/life">See your life in weeks{icons.right}</Link>
+          {review.daysWritten > 0 && <Link className="plain" href={printHref(yearRange(year))}>{icons.print}Print this year</Link>}
+        </p>
       </section>
     </div>
   );

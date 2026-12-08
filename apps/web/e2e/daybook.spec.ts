@@ -814,6 +814,77 @@ test("markdown export downloads the whole journal", async ({ page }) => {
   expect((await readFile(await download.path(), "utf8")).startsWith("# Dearo journal")).toBe(true);
 });
 
+test("print view opens from Settings with the title page and the chosen days", async ({ page }) => {
+  await page.goto("/settings#print");
+  await expect(page.getByRole("heading", { level: 2, name: "Print or save as PDF" })).toBeVisible();
+  await page.getByRole("radio", { name: /^Another year/ }).check();
+  await page.getByLabel("Year", { exact: true }).fill("20");
+  await page.getByRole("button", { name: "Open print view" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter the year as four digits." })).toBeVisible();
+  await expect(page.getByLabel("Year", { exact: true })).toBeFocused();
+  await expect(page).toHaveURL(/\/settings#print$/);
+
+  await page.getByRole("radio", { name: "Choose dates" }).check();
+  for (const [name, day] of [["From", "1"], ["To", "30"]]) {
+    const group = page.getByRole("group", { name, exact: true });
+    await group.getByLabel("Day").fill(day);
+    await group.getByLabel("Month").selectOption("9");
+    await group.getByLabel("Year").fill("2026");
+  }
+  await page.getByRole("button", { name: "Open print view" }).click();
+  await expect(page).toHaveURL(/\/print\?from=2026-09-01&to=2026-09-30$/);
+  await expect(page).toHaveTitle("Dearo journal – 1 to 30 September 2026");
+  const sheet = page.getByRole("article");
+  await expect(sheet.getByRole("heading", { level: 1, name: "Dearo journal" })).toBeVisible();
+  await expect(sheet.getByText("1 to 30 September 2026", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("1 day · 4 words", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(["Wednesday 2 September 2026"]);
+  await expect(sheet.getByText("Synthetic journal search marker.", { exact: true })).toBeVisible();
+  await fits(page, "print view");
+
+  const options = page.getByRole("region", { name: "Print options" });
+  await expect(options.getByRole("status")).toHaveText("Ready to print.");
+  const newPages = options.getByRole("checkbox", { name: "Start each day on a new page" });
+  await expect(newPages).not.toBeChecked();
+  await newPages.check();
+  await page.evaluate(() => { Object.assign(window, { printed: 0, print: () => { (window as unknown as { printed: number }).printed += 1; } }); });
+  await options.getByRole("button", { name: "Print or save as PDF" }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  const heading = sheet.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveCSS("color", "rgb(236, 238, 241)");
+  await page.emulateMedia({ media: "print" });
+  await expect(heading).toHaveCSS("color", "rgb(28, 28, 30)");
+  await expect(page.getByRole("region", { name: "Print options" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Primary navigation" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveCount(0);
+  await expect(sheet.getByText("Synthetic journal search marker.", { exact: true })).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+
+  await options.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/settings#print$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Print or save as PDF" })).toBeVisible();
+});
+
+test("print view explains an empty range or a bad link, and the year review links its year", async ({ page }) => {
+  await page.goto("/print?from=2026-09-03&to=2026-09-04");
+  await expect(page.getByText("Nothing written from 3 to 4 September 2026.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choose other days" })).toHaveAttribute("href", "/settings#print");
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toHaveCount(0);
+
+  await page.goto("/print?from=2026-09-04&to=2026-09-03");
+  await expect(page.getByText("This print link's first day comes after its last day.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choose the days" })).toHaveAttribute("href", "/settings#print");
+
+  await page.goto("/year/2026");
+  const link = page.getByRole("link", { name: "Print this year" });
+  await expect(link).toHaveAttribute("href", "/print?from=2026-01-01&to=2026-12-31");
+  await link.click();
+  await expect(page).toHaveURL(/\/print\?from=2026-01-01&to=2026-12-31$/);
+  await expect(page.getByRole("article").getByRole("heading", { level: 2 })).toHaveText(["Wednesday 2 September 2026"]);
+});
+
 test("weekly review", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Review your week" }).click();

@@ -730,3 +730,24 @@
     display: none;
   }
 }
+
+@media print {
+  .shell {
+    min-height: 0;
+    display: block;
+    background: none;
+  }
+
+  .content {
+    padding-top: 0;
+  }
+
+  .sidebar,
+  .topBar,
+  .tabBar,
+  .menu,
+  .banner,
+  .drafts {
+    display: none;
+  }
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { clockTime, dayMonth, dayRange, dayTime, localDateString, localDayRange, longDay, monthName, monthYear, shortDay, weekdayOf } from "../lib/dates";
+import { clockTime, dateSpan, dayMonth, dayRange, dayTime, fullDate, fullDay, localDateString, localDayRange, longDay, monthName, monthYear, shortDay, weekdayOf } from "../lib/dates";
 
 test("localDayRange spans local midnights across a 23-hour DST day", () => {
   const zone = process.env.TZ;
@@ -45,6 +45,24 @@ test("ranges join two short days with to and put a year on an end only when it i
   assert.equal(dayRange("2026-11-26", "2026-12-02", "2026-12-02"), "26 Nov to 2 Dec");
   assert.equal(dayRange("2025-12-29", "2026-01-04", "2026-01-04"), "29 Dec 2025 to 4 Jan");
   assert.equal(dayRange("2025-01-01", "2025-12-31", "2026-12-02"), "1 Jan 2025 to 31 Dec 2025");
+});
+
+test("full dates always carry the year, for paper read long after this year", () => {
+  assert.equal(fullDate("2026-09-02"), "2 September 2026");
+  assert.equal(fullDay("2026-09-02"), "Wednesday 2 September 2026");
+  assert.equal(fullDay("2024-02-29"), "Thursday 29 February 2024");
+  assert.equal(fullDay("2000-01-01"), "Saturday 1 January 2000");
+});
+
+test("date spans read whole years as years and other spans from the widest unit down", () => {
+  assert.equal(dateSpan("2026-01-01", "2026-12-31"), "2026");
+  assert.equal(dateSpan("2016-01-01", "2025-12-31"), "2016 to 2025");
+  assert.equal(dateSpan("2026-09-02", "2026-09-02"), "2 September 2026");
+  assert.equal(dateSpan("2026-06-03", "2026-06-09"), "3 to 9 June 2026");
+  assert.equal(dateSpan("2026-03-03", "2026-06-09"), "3 March to 9 June 2026");
+  assert.equal(dateSpan("2024-03-03", "2026-06-09"), "3 March 2024 to 9 June 2026");
+  assert.equal(dateSpan("2024-02-01", "2024-02-29"), "1 to 29 February 2024");
+  assert.equal(dateSpan("2026-01-01", "2026-06-30"), "1 January to 30 June 2026");
 });
 
 test("weekday and month names are English and independent of the runtime locale", () => {

@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EditorMode } from "../components/editor-mode";
 import { Markdown } from "../components/markdown";
-import { markdownToPlain, parseInline, parseMarkdown, safeHref } from "../lib/markdown";
+import { linkAddress, markdownToPlain, parseInline, parseMarkdown, safeHref } from "../lib/markdown";
 
 const html = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }));
 
@@ -55,6 +55,20 @@ test("links: only http, https and mailto, opened in a new tab without a referrer
     assert.equal(safeHref(href), null, href);
     assert.doesNotMatch(html(`[x](${href})`), /<a /, href);
   }
+});
+
+test("on paper a link keeps its address after its text, once", () => {
+  const link = (text: string, href: string) => ({ href, children: parseInline(text) });
+  assert.equal(linkAddress(link("site", "https://example.com/a")), "https://example.com/a");
+  assert.equal(linkAddress(link("https://example.com/a", "https://example.com/a")), null);
+  assert.equal(linkAddress(link("mail me", "mailto:me@example.com")), "me@example.com");
+  assert.equal(linkAddress(link("me@example.com", "mailto:me@example.com")), null);
+  assert.equal(linkAddress(link("**site**", "https://example.com")), "https://example.com");
+  const paper = (text: string) => renderToStaticMarkup(createElement(Markdown, { text, linkAddresses: true }));
+  assert.equal(paper("[site](https://example.com/a) and https://example.com/b"),
+    '<div class="markdown"><p><a href="https://example.com/a" target="_blank" rel="noopener noreferrer nofollow">site</a><span class="link-address"> (https://example.com/a)</span> and <a href="https://example.com/b" target="_blank" rel="noopener noreferrer nofollow">https://example.com/b</a></p></div>');
+  assert.match(paper("- [ ] [list](https://example.com/l)\n> [quote](mailto:q@example.com)"), /\(https:\/\/example\.com\/l\)[\s\S]*\(q@example\.com\)/);
+  assert.doesNotMatch(html("[site](https://example.com/a)"), /link-address/);
 });
 
 test("stored HTML stays text", () => {

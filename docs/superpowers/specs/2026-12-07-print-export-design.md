@@ -75,7 +75,7 @@ On paper only (`@media print`):
 
 - The toolbar, the shell's sidebar, top bar, tab bar, account menu, update banner, unsaved-writing note, skip link and the `#status` toast are hidden.
 - Every theme takes the light tokens, so text is near-black on white even in dark mode, and the leaf loses its border, shadow, radius and padding.
-- The title page fills the first sheet and ends with a page break.
+- The title page sits about a third of the way down the first sheet and ends with a page break.
 - `@page` sets margins of 18 mm at the top, 16 mm at the sides and 20 mm at the bottom, which suit A4 and US Letter alike, and leaves the paper size to the print dialog.
 - Page numbers are printed at the bottom centre through `@page` margin boxes, except on the title page; a browser without margin boxes prints none, and nothing else changes.
 - A day heading is kept with the start of its text (`break-after: avoid`).
@@ -90,7 +90,7 @@ States:
 ### Large ranges
 
 Ten years is about 3,650 entries and, at the 40 MiB cap, up to 40 MiB of text.
-The view renders the first 40 days at once and then 80 more per task inside `startTransition`, so the page stays responsive while the rest arrives; a status line reads "Preparing N days…" until every day is in, then "All N days are ready to print.".
+The view renders the first 40 days at once and then 80 more per task inside `startTransition`, so the page stays responsive while the rest arrives; a status line in the toolbar reads "Preparing N days…" until every day is in, then "Ready to print."
 On screen each day section has `content-visibility: auto`, so the browser skips layout and paint for sections out of view.
 The Print button and the browser's own Print (the `beforeprint` event, for Ctrl+P or the menu) first render every remaining day synchronously (`flushSync`), so paper always holds the whole range; `@media print` sets `content-visibility: visible`.
 

@@ -169,6 +169,12 @@ test("an empty year keeps its note", () => {
   const html = renderYear({ year: 2025, review: { year: 2025, daysWritten: 0, totalWords: 0, longestEntry: null, busiestWeekday: null, longestStreak: null }, goals: [], recent: null });
   assert.ok(html.includes("No entries in 2025."));
   assert.ok(!html.includes("The year in a few lines"));
+  assert.ok(!html.includes("Print this year"));
+});
+
+test("a year with pages links Print this year to the print view of that whole year", () => {
+  assert.match(renderYear(), /<a class="plain" href="\/print\?from=2026-01-01&amp;to=2026-12-31">.*Print this year<\/a>/);
+  assert.match(renderYear({ year: 2024 }), /href="\/print\?from=2024-01-01&amp;to=2024-12-31"/);
 });
 
 test("review navigation: Week and Year switch, Previous year always, Next year only before the current year", () => {

@@ -112,6 +112,20 @@ test("colour pairs meet WCAG 2.2 AA in both themes", () => {
   }
 });
 
+test("paper takes the light tokens in every theme, and the shell's chrome never prints", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const print = css.slice(css.indexOf("@media print {"));
+  const declarations = (text: string) => text.split("\n").map((line) => line.trim()).filter((line) => /^(--[\w-]+|color-scheme):/.test(line)).sort();
+  const light = declarations(block(css, ":root")).filter((line) => !line.startsWith("--radius"));
+  assert.deepEqual(declarations(block(print, "[data-theme]")), light);
+  assert.match(print, /\.skip-link, #status, \.toast \{ display: none; \}/);
+  assert.match(css, /^@page \{\n\s+margin: 18mm 16mm 20mm;\n\s+@bottom-center \{ content: counter\(page\);/m);
+  assert.match(css, /^@page :first \{\n\s+@bottom-center \{ content: none; \}/m);
+  const shell = readFileSync(new URL("../components/app-shell.module.css", import.meta.url), "utf8");
+  assert.match(shell.slice(shell.lastIndexOf("@media print {")), /\.sidebar,\s*\.topBar,\s*\.tabBar,\s*\.menu,\s*\.banner,\s*\.drafts \{\s*display: none;/);
+  assert.match(readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8"), /<p role="status" className=\{`note \$\{styles\.drafts\}`\}>Unsaved writing/);
+});
+
 test("the focus ring is 2px of the focus blue, offset 2px", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /^:focus-visible \{ outline: 2px solid var\(--focus\); outline-offset: 2px; \}/m);

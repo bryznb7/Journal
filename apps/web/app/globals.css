@@ -277,3 +277,46 @@ button:not(:disabled):active, .button-link:active { transform: translateY(1px); 
 .chip-button:hover { color: var(--ink); background: var(--leaf); border-color: var(--control); }
 .chip-button:is([aria-pressed="true"], [aria-current]) { color: var(--on-ink); background: var(--ink); border-color: var(--ink); }
 .chip-button svg { width: 14px; height: 14px; }
+
+@page {
+  margin: 18mm 16mm 20mm;
+  @bottom-center { content: counter(page); font: 9pt/1 system-ui, sans-serif; }
+}
+
+@page :first {
+  @bottom-center { content: none; }
+}
+
+@media print {
+  [data-theme] {
+    color-scheme: light;
+    --ground: #f3f4f6;
+    --ground-2: #eceef1;
+    --leaf: #ffffff;
+    --edge: #fbfbfc;
+    --hairline: #e5e7eb;
+    --rule: #dcdfe4;
+    --line: #c9cdd4;
+    --control: #7d8490;
+    --ink: #1c1c1e;
+    --ink-2: #3d434d;
+    --on-ink: #ffffff;
+    --muted: #5f6672;
+    --faint: #9aa1ab;
+    --red: #d93a3f;
+    --red-text: #b42a30;
+    --blue: #2a64cf;
+    --focus: #2a64cf;
+    --amber: #c98a12;
+    --amber-text: #8a5a00;
+    --green: #2f8a5f;
+    --green-text: #1f7552;
+    --soft: rgb(28 28 30 / .05);
+    --shadow-near: rgb(17 24 39 / .05);
+    --shadow-far: rgb(17 24 39 / .28);
+    --backdrop: rgb(17 20 23 / .4);
+  }
+  body { background: var(--leaf); }
+  .skip-link, #status, .toast { display: none; }
+  #main-content { max-width: none; min-height: 0; margin: 0; padding: 0; }
+}

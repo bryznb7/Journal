@@ -2,11 +2,11 @@ import { isValidDate, MONTH_NAMES } from "../../lib/dates";
 import type { AppearanceMode, Reminder } from "../../lib/types";
 
 export type SettingsPageName = "settings" | "account";
-type SettingsKey = "appearance" | "reminder" | "life" | "backup" | "markdown";
+type SettingsKey = "appearance" | "reminder" | "life" | "backup" | "markdown" | "print";
 type AccountKey = "profile" | "security" | "devices";
 export type CategoryKey = SettingsKey | AccountKey;
 
-const settingsKeys: readonly SettingsKey[] = ["appearance", "reminder", "life", "backup", "markdown"];
+const settingsKeys: readonly SettingsKey[] = ["appearance", "reminder", "life", "backup", "markdown", "print"];
 const accountKeys:readonly AccountKey[] = ["profile", "security", "devices"];
 
 export const defaultCategory: Record<SettingsPageName, CategoryKey> = { settings: "appearance", account: "profile" };

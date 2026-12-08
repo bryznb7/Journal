@@ -26,6 +26,7 @@ export const icons = {
   close: svg(<path d="m6 6 12 12M18 6 6 18" />),
   life: svg(<path d="M5 5h2v2H5zM11 5h2v2h-2zM17 5h2v2h-2zM5 11h2v2H5zM11 11h2v2h-2zM17 11h2v2h-2zM5 17h2v2H5zM11 17h2v2h-2z" />),
   year: svg(<><rect x="3.5" y="4" width="17" height="16" rx="2.5" /><path d="M7.5 9h2M11 9h2M14.5 9h2M7.5 12.5h2M11 12.5h2M14.5 12.5h2M7.5 16h2M11 16h2" /></>),
+  print: svg(<><path d="M7 8.5V4h10v4.5" /><rect x="3.5" y="8.5" width="17" height="8" rx="2" /><path d="M7 14h10v6H7z" /></>),
   settings: svg(<><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" /></>)
 } satisfies Record<string, ReactNode>;
 

@@ -415,7 +415,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className={styles.content}>
           {outdated && <div className={styles.banner}><UpdateBanner /></div>}
           <main id="main-content" tabIndex={-1}>
-            {drafts.length > 0 && <p role="status" className="note">Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
+            {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
             {children}
           </main>
         </div>

@@ -24,3 +24,13 @@ test("AC-2 loadMarkdownDocument returns the error message or a fallback", async 
   assert.deepEqual(await loadMarkdownDocument(fail(new Error("x"))), { error: "x" });
   assert.deepEqual(await loadMarkdownDocument(fail(new Error(""))), { error: "Unable to load entries." });
 });
+
+test("loadMarkdownDocument passes an abort signal through to the request", async () => {
+  const inits: (RequestInit | undefined)[] = [];
+  const api = (async (_path: string, init?: RequestInit) => { inits.push(init); return { schemaVersion: 4, dailyEntries: [] }; }) as never;
+  const controller = new AbortController();
+  await loadMarkdownDocument(api, controller.signal);
+  await loadMarkdownDocument(api);
+  assert.equal(inits[0]?.signal, controller.signal);
+  assert.equal(inits[1], undefined);
+});
