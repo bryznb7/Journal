@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
+import ts from "typescript";
 import { savePublicTheme } from "../lib/theme";
 
 function stubBrowser(t: test.TestContext, setItem: (key: string, value: string) => void) {
@@ -183,11 +184,13 @@ const LEGAL_COPY = [
 ];
 
 function jsxText(src: string) {
-  return [...src.matchAll(/>([^<>]*)</g)].flatMap(([, text]) => {
-    let t = text;
-    for (let prev = ""; prev !== t; ) { prev = t; t = t.replace(/\{[^{}]*\}/g, "\n"); }
-    return t.split("\n").map((p) => p.trim()).filter((p) => /\p{L}/u.test(p) && !/[(){};=]/.test(p));
-  });
+  const pieces: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxText(node)) pieces.push(...node.text.split("\n").map((p) => p.trim()).filter((p) => p !== ""));
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("copy.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX));
+  return pieces;
 }
 
 test("public copy comes only from the Copy claims table", () => {
