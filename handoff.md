@@ -66,7 +66,7 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 
 - Merge PR #98 to `main`, deploy, and run its migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
 - Close Dependabot #92 (ADR 0068); decide #27 (Node 24 to 26: needs a CI run and the matching `.github/workflows/ci.yml` node version).
-- #95 (a rendered test of the thought editor's first save) needs a DOM for the unit tests: approve a dev dependency such as `happy-dom` or `jsdom`; the plan is in the issue thread of this pass's A6b report (export `ShellContext`, render `ThoughtEditorPage` with Next's router contexts and a fake `api`, assert the single route replace, Discard draft and the 404).
+- #95 (a rendered test of the thought editor's first save) needs a DOM for the unit tests: approve a dev dependency such as `happy-dom` or `jsdom`; the planned test (export `ShellContext`, render `ThoughtEditorPage` with Next's router contexts and a fake `api`, assert the single route replace, Discard draft and the 404).
 - Passkeys need a domain-name origin: on the server that is the public HTTPS origin; a local `start.cmd` stack on `127.0.0.1` shows no passkey controls.
 - Stage 0 and 1 server work and gates (README "Production server" O1 to O7, AC-11 to AC-24), the lawyer's review of the legal text (it now also covers import and passkeys), store accounts.
 
