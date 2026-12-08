@@ -92,7 +92,7 @@ An entry's buffer starts at 64 KiB and grows with the inflated bytes up to the d
 `htmlToMarkdown` (`lib/html-to-markdown.ts`) tokenizes Journey HTML into a tree and writes paragraphs, line breaks, bold, italic, lists, headings and `safeHref` links as Markdown text; it never builds DOM nodes or page HTML.
 It and `looksLikeHtml` run in time linear in the text (`tagEnds` remembers where an unclosed tag failed), the tree nests at most 64 elements (`MAX_DEPTH`), and text directly inside a list becomes an item, so a malformed entry loses no text and cannot freeze the tab or overflow the stack.
 Entries of one day are joined with a blank line, timed entries first in time order; Day One and Journey tags that pass `isTagWord` become a last line of `#tags`, and the others are listed as tags Dearo cannot keep.
-A day after today, a day whose save body (`saveBodyBytes`, the UTF-8 size of `JSON.stringify`) passes `MAX_DAY_BYTES`, and a blank day are left out, and NUL characters are removed.
+A day after tomorrow (the server also takes tomorrow, for an entry written in a time zone ahead of the device), a day whose save body (`saveBodyBytes`, the UTF-8 size of `JSON.stringify`) passes `MAX_DAY_BYTES`, and a blank day are left out, and NUL characters are removed.
 `importBatches` cuts the days, oldest first, into batches of at most 5000 days and a 50 MiB body, counted from the exact JSON sent.
 Every batch is sent as a dry run first, and the summed preview shows the sources, the days found, what was left out, the counts, and, when written days differ, the Skip them, Add below and Replace radios and up to 100 of those days.
 When the chosen policy would pass the storage cap, the pane says how much more it needs and disables the Import button.

@@ -1,3 +1,4 @@
+import { addDays } from "./activity";
 import { dayInZone, isValidDate, shortDay } from "./dates";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-markdown";
 import { isTagWord, parseTags } from "./tags";
@@ -242,6 +243,7 @@ export function combineDays(items: ImportItem[], today: string): { days: ImportE
   const days: ImportEntry[] = [];
   const tooLong: string[] = [];
   let future = 0;
+  const latest = addDays(today, 1);
   for (const date of [...byDate.keys()].sort(compare)) {
     const ordered = (byDate.get(date) ?? []).map((item, index) => ({ item, index })).sort(order).map(({ item }) => item);
     let content = ordered.map((item) => item.text.split(NUL).join("").trim()).filter((text) => !isBlankText(text)).join("\n\n");
@@ -254,7 +256,7 @@ export function combineDays(items: ImportItem[], today: string): { days: ImportE
       tags.push(`#${tag}`);
     }
     if (tags.length) content += `\n\n${tags.join(" ")}`;
-    if (date > today) future++;
+    if (date > latest) future++;
     else if (saveBodyBytes(content) > MAX_DAY_BYTES) tooLong.push(date);
     else days.push({ date, content });
   }
@@ -378,7 +380,7 @@ export function leftOutLines(reading: ImportReading, today: string): string[] {
   if (reading.otherFiles) lines.push(`${count(reading.otherFiles, "other file, such as a photo, was", "other files, such as photos, were")} not read.`);
   if (reading.droppedTags.length) lines.push(`Tags Dearo cannot keep: ${reading.droppedTags.join(", ")}.`);
   if (reading.backupOther) lines.push(`Only journal days are imported from a Dearo backup; ${count(reading.backupOther, "thought or wishlist item was", "thoughts and wishlist items were")} left out.`);
-  if (reading.future) lines.push(`${count(reading.future, "day dated after today was", "days dated after today were")} left out.`);
+  if (reading.future) lines.push(`${count(reading.future, "day dated in the future was", "days dated in the future were")} left out.`);
   if (reading.tooLong.length) lines.push(`Too long for one day: ${reading.tooLong.map((date) => shortDay(date, today)).join(", ")}.`);
   for (const { name, reason } of reading.notImported) lines.push(`${name}: ${reason}.`);
   return lines;

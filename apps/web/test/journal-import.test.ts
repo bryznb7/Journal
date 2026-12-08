@@ -126,7 +126,7 @@ test("a Markdown folder reads front matter and file-name dates and skips hidden 
   assert.deepEqual(sourceLines(reading.sources), ["Markdown or text: 8 files"]);
   assert.deepEqual(leftOutLines(reading, today), [
     "1 other file, such as a photo, was not read.",
-    "1 day dated after today was left out.",
+    "1 day dated in the future was left out.",
     "Journal/2024-01-12.md: Not a text file.",
     "Journal/2024-01-14.md: Not a text file.",
     "Journal/ideas.md: No date in the file name or front matter."
@@ -160,14 +160,16 @@ test("days combine timed entries first, drop NUL, future and too-long days, and 
     item({ text: "Another note.", path: "a.md" }),
     item({ date: "2024-05-02", text: `Clean${nul} text` }),
     item({ date: "2024-05-03", text: " \n\t " }),
-    item({ date: "2026-12-08", text: "Tomorrow." }),
+    item({ date: "2026-12-08", text: "Tomorrow, written in a zone ahead." }),
+    item({ date: "2026-12-09", text: "Two days on." }),
     item({ date: "2024-05-04", text: "x".repeat(MAX_DAY_BYTES - 2) }),
     item({ date: "2024-05-05", text: "x".repeat(MAX_DAY_BYTES - 1) })
   ], today);
   assert.deepEqual(combined.days, [
     { date: "2024-05-01", content: "Early #work entry.\n\nLate entry.\n\nAnother note.\n\nFrom a note.\n\n#Travel" },
     { date: "2024-05-02", content: "Clean text" },
-    { date: "2024-05-04", content: "x".repeat(MAX_DAY_BYTES - 2) }
+    { date: "2024-05-04", content: "x".repeat(MAX_DAY_BYTES - 2) },
+    { date: "2026-12-08", content: "Tomorrow, written in a zone ahead." }
   ]);
   assert.equal(combined.future, 1);
   assert.deepEqual(combined.tooLong, ["2024-05-05"]);
