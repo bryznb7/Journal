@@ -178,172 +178,219 @@ components:
 
 # Design System: Dearo
 
+This file records the Day Leaf design as it ships.
+The tokens and shared primitives live in `app/globals.css`, screen styles in CSS modules beside their components (ADR 0061), and `styles.test.ts` checks the token values and their contrast.
+When this file and the CSS disagree, the CSS is right and this file is fixed.
+
 ## Overview
 
 **Creative North Star: "The Day Leaf"**
 
-Every day is one leaf of a tear-off desk day calendar, the Japanese himekuri. Today's leaf is a white sheet on a cool neutral ground, with a perforated top edge where it was torn from the block, a heavy Figtree date numeral in the corner, and ruled lines in Literata waiting for the day's writing. The days already written sit beneath it as stacked leaf edges. Everything else in the app (the week, the year, memories, thoughts, goals) is either another leaf or a flat grey panel beside one.
+Every day is one leaf of a tear-off desk day calendar.
+Today's leaf is a white sheet on a cool neutral ground, with a perforated top edge where it was torn from the block, a heavy Figtree date numeral, and ruled lines in Literata for the day's writing.
+The days already written sit beneath it as stacked leaf edges.
+Everything else (the week, the year, memories, thoughts, goals) is another leaf or a flat grey panel beside one.
 
-The palette is neutral on purpose. Colour comes from the calendar itself: red marks today, written days and Sundays; blue marks Saturdays and the focus ring. Section accents (red Journal, blue Thoughts, amber Memories, green Wishlist) appear only as small dots. Each view has one ink-filled primary action; everything else is outlined or plain. Density is calm: one leaf, one rail, generous whitespace, totals rather than counters, and no streak mechanics anywhere in the visual language.
+The palette is neutral on purpose, and colour comes from the calendar: red marks today, written days and Sundays, blue marks Saturdays and focus.
+Section accents (red Journal, blue Thoughts, amber Memories, green Wishlist) are small dots only.
+Each view has at most one ink-filled primary action.
+Density is calm: one leaf, one rail, totals rather than counters, and no streaks.
 
-Light and dark are both shipped and follow the Appearance setting (`data-theme` light, dark or system). Night is a dark ground with charcoal leaves, the same structure and the same calendar colours lifted for contrast.
-
-**Key Characteristics:**
-- A white leaf (radius 4px top, 12px bottom) with one soft shadow, a perforated top edge and stacked edges behind it.
-- A Figtree 800 date numeral (140px, 128px on Home, 88px on phones) as the signature mark.
+**Key characteristics:**
+- A white leaf (radius 4px at the top, 12px at the bottom) with one soft shadow, a perforated top edge and stacked edges behind it.
+- A Figtree 800 date numeral: 140px on a journal page, 128px on Home, 88px below 768px.
 - Figtree for the interface, Literata only for what people write and read, on 36px ruled lines.
-- Calendar colour with real jobs: red today and written days and Sunday, blue Saturday and focus.
-- One ink-filled primary per view; outlined, plain and chip buttons for everything else.
-- 44px minimum targets everywhere, including tabs, tags and the toast's action.
+- Red for today, written days, Sundays and errors; blue for Saturdays and the focus ring.
+- One ink primary per view; outlined, plain, segmented and chip controls for the rest.
+- Targets of at least 44px, except the year review's day squares.
 
 ## Colors
 
-A cool neutral ground with white leaves, near-black ink, and calendar red and blue as the only colours that carry meaning across the app.
+The tokens are defined once for light in `:root`, once for dark under `[data-theme="dark"]` and again for `[data-theme="system"]` under `prefers-color-scheme: dark`.
+The front matter lists every value; `night-*` is the dark value of the same token.
 
-### Primary
-- **Calendar Red** (`red`): today's mark (the dot beside "Today", the ring on today's date), written-day dots in calendars, Sunday numerals and initials, the Journal section dot, the sidebar's unwritten-today dot, the textarea caret, and error borders. Text in red uses **Deep Calendar Red** (`red-text`) so it passes AA; it also fills the confirming danger button inside dialogs.
+### Calendar colours
+- **Calendar Red** (`red`): today's dot and ring, written-day dots, Sunday numerals and initials, the Journal dot, the sidebar's unwritten-today dot, the writing caret and invalid outlines.
+- **Deep Calendar Red** (`red-text`): red text, and the fill of a danger button inside a dialog's actions.
+- **Saturday Blue** (`blue`, and `focus` with the same value): Saturday numerals and initials, the 2px focus ring, the Thoughts dot, and the search-match highlight.
+- **Amber** (`amber`, text `amber-text`): the Memories dot and memory marks.
+- **Progress Green** (`green`, text `green-text`): the Wishlist dot and goal progress fills.
 
-### Secondary
-- **Saturday Blue** (`blue`, also `focus`): Saturday numerals and initials, the 2px focus ring, the Thoughts section dot, text selection and search-match highlights (as a 22 to 24% mix).
-
-### Tertiary
-- **Amber** (`amber`, text `amber-text`): the Memories section dot and the memory-related marks only.
-- **Progress Green** (`green`, text `green-text`): the Wishlist section dot, goal progress fills on the Wishlist and week review, and the saved confirmation in the day editor.
-
-### Neutral
-- **Ground** (`ground`): the page background behind everything.
-- **Panel Grey** (`ground-2`): the sidebar column, flat secondary panels, segmented-control tracks, the selected command-palette row, and the inactive chip fill.
-- **Leaf White** (`leaf`): leaves, dialogs, inputs, chip buttons, the current nav row, the phone tab bar.
-- **Leaf Edge** (`edge`): the stacked leaves drawn behind a leaf.
-- **Hairline** (`hairline`): leaf and dialog borders, dividers inside a leaf, the ruled writing lines, the dashed perforation rule.
-- **Rule** (`rule`): chip and kbd outlines, the sidebar's right edge, phone top-bar border.
+### Neutrals
+- **Ground** (`ground`): the page behind everything, also the title-bar colour.
+- **Panel Grey** (`ground-2`): the sidebar column, flat panels, segmented-control tracks and the selected search result.
+- **Leaf White** (`leaf`): leaves, dialogs, fields, chip buttons, the current navigation row and the phone tab bar.
+- **Leaf Edge** (`edge`): the stacked sheets beneath a leaf.
+- **Hairline** (`hairline`): leaf and dialog borders, dividers inside a leaf, ruled writing lines and the dashed perforation rule.
+- **Rule** (`rule`): chip and key outlines, the sidebar's edge and the top bar's border.
 - **Line** (`line`): outlined button borders.
-- **Control Grey** (`control`): input and select outlines (3:1 against the leaf) and hovered outlines.
-- **Ink** (`ink`) and **Ink 2** (`ink-2`): primary text and filled primary buttons; Ink 2 for secondary text, nav labels and chip text.
-- **Muted** (`muted`): labels, captions, meta lines, placeholders, inactive tabs.
-- **Faint** (`faint`): decoration only, never text that has to be read.
+- **Control Grey** (`control`): field outlines, 3:1 against the leaf.
+- **Ink** (`ink`), **Ink 2** (`ink-2`) and **On Ink** (`on-ink`): text, secondary text, and the text on an ink fill.
+- **Muted** (`muted`): labels, captions, meta lines and placeholders.
+- **Faint** (`faint`): decoration only, never text that must be read.
+- `soft` is the 5% ink wash under a hovered plain button, `shadow-near` and `shadow-far` make every shadow, and `backdrop` dims the page under a dialog or the search window.
 
-Night counterparts (`night-*`) replace each token one for one under `[data-theme="dark"]` and under `[data-theme="system"]` with a dark preference.
+### Named rules
+**The Calendar Colour Rule.**
+Red means today, written, Sunday or error, and blue means Saturday or focus.
+Neither decorates a heading, a card or a button fill.
 
-### Named Rules
-**The Calendar Colour Rule.** Red means today, written, Sunday or error; blue means Saturday or focus. Neither is used to decorate a heading, a card or a button fill.
+**The Colour Is Never Alone Rule.**
+Every colour signal has a shape or words beside it: today has a ring or "Today", written days have a dot, errors have text (ADR 0045).
 
-**The Dates and Times Rule.** Day comes before month ("Wednesday 2 December", "2 Dec", "26 Nov to 2 Dec"), times are 24-hour ("07:52"), and the year appears only when it is not the current year. Every screen builds them with the formatters in `lib/dates.ts`, never the browser's locale.
-
-**The Small Marks Rule.** Section colour appears only as a 6 to 8px dot (page heads, sidebar, rail titles, thought types). No section is ever washed in its hue, and no surface carries a coloured side stripe.
+**The Small Marks Rule.**
+Section colour appears only as a 6 to 8px dot, and no surface carries a coloured stripe or wash.
 
 ## Typography
 
-**Interface and Display Font:** Figtree (with "Segoe UI", system-ui, sans-serif), loaded through `next/font` as `--ui`.
-**Writing Font:** Literata (with Georgia, serif), loaded as `--reading`.
-
-**Character:** Figtree carries the whole interface and the heavy calendar numerals at weight 800, which gives the leaf its desk-calendar print. Literata is reserved for the person's own words, so their writing reads like a book page set against a clean interface.
+**Interface:** Figtree (fallback "Segoe UI", system-ui, sans-serif), self-hosted from `public/fonts` through `next/font` as `--ui`.
+**Writing and reading:** Literata (fallback Georgia, serif), as `--reading`.
 
 ### Hierarchy
-- **Numeral** (800, 140px, line-height 0.78, -0.06em, lining figures): the day numeral on today's leaf; 128px on Home, 88px below 768px. Smaller calendar numerals in the same voice: 36px week cells, 46px memory years, 26 to 30px earlier-day and year numbers.
-- **Headline** (800, 28px/34px, -0.02em): every page head (24px below 768px). The landing page has its own larger marketing pair, 52/56 and 34/40, scaled down at 1023px and 767px.
-- **Title** (700, 22px/30px, -0.015em): the weekday beside the numeral and today's question (18 to 19px/26px on phones).
-- **Title small** (700, 20px/28px): dialog titles and section headings inside settings and wishlist.
-- **Heading** (700, 15px/22px): rail and panel section titles, row titles; 17px/24px where a row title needs more presence.
-- **Body** (400 to 600, 15px/1.5): the interface default set on `body`.
-- **Label** (600, 13px/18px): field labels, captions, meta lines, group titles, chips, the "Today's question" line. Sentence case, no tracking. Phone tab labels use 13px/16px at weight 500.
-- **Writing** (Literata 400, 18px/36px): the day editor and thought editor, on a ruled background whose lines sit every 36px. Quick capture uses 18px/28px.
-- **Reading** (Literata 400, 15px/24px or 15px/22px): excerpts of what was written on Home, the week review, memories lists, thought previews and wishlist notes; the memories reading leaf goes to 21px.
+- **Numeral** (800, line-height 0.78, -0.06em, lining figures): the day numeral; the same voice at 36px in the week cells, 46px for memory years and 26 to 30px for earlier days.
+- **Headline** (800, 28px/34px, -0.02em): every page head, 24px below 768px; the landing page has its own larger pair.
+- **Title** (700, 22px/30px): the weekday beside the numeral and the day's question.
+- **Title small** (700, 20px/28px): dialog titles and section headings.
+- **Heading** (700, 15px/22px): rail and panel titles and row titles.
+- **Body** (15px/1.5): the interface default on `body`.
+- **Label** (600, 13px/18px): field labels, captions, meta lines, chips and group titles, in sentence case with no tracking.
+- **Writing** (Literata 400, 18px/36px): the day and thought editors over a ruled background with a line every 36px.
+- **Reading** (Literata 400, 15px/24px): excerpts on Home, the week review, memories, thought previews and goal notes.
 
-### Named Rules
-**The Two Faces Rule.** Literata is only for words the person wrote or will write (and the legal text body). Every heading, label, numeral and control is Figtree.
+### Named rules
+**The Two Faces Rule.**
+Literata is only for words the person wrote or will write, and for the legal and help text bodies.
+Every heading, label, numeral and control is Figtree.
 
-**The Weight Ladder Rule.** Rank comes from weight before size: 800 for numerals and page heads, 700 for titles, 600 for labels and controls, 400 to 500 for body. Labels stay 13px sentence case; there is no uppercase tracked text.
+**The Weight Ladder Rule.**
+Rank comes from weight before size: 800 numerals and page heads, 700 titles, 600 labels and controls, 400 to 500 body.
+There is no uppercase or tracked text.
+
+**The Dates and Times Rule.**
+Day comes before month ("Wednesday 2 December", "2 Dec"), times are 24-hour ("07:52"), and the year shows only when it is not the current year.
+Every screen builds them with `lib/dates.ts`, never the browser's locale.
 
 ## Layout
 
-The signed-in shell is a three-tier grid. At 1024px and wider a 248px labelled sidebar (collapsible to an 88px icon rail) sits on a full-height `ground-2` column with a 1px `rule` edge; the content area is capped at 1180px plus gutters of `clamp(1.25rem, 3vw, 3rem)`. From 768 to 1023px the sidebar is always the 88px labelled icon rail. Below 768px a sticky 56px top bar (wordmark, search, account) replaces it, a fixed five-tab bottom bar (60px tabs, 22px icons) sits on a leaf-white strip, and content gutters drop to 16px.
+### The signed-in shell
+- **1024px and wider:** a 248px sidebar on a full-height `ground-2` column with a `rule` edge: the wordmark, a Search button with its key hint, the five sections, a "Reviews" group (This week, This year, Life in weeks), and Settings and the account button at the foot. It collapses to an 88px labelled icon rail, remembered per device.
+- **768 to 1023px:** the sidebar is always the 88px labelled icon rail.
+- **Below 768px:** a 56px top bar (wordmark, search icon, avatar) and a fixed bottom tab bar with the five sections, 22px icons over 13px labels; the tab bar hides while a text field has focus on a touch screen.
+- The content column is at most 1180px wide with gutters of `clamp(1.25rem, 3vw, 3rem)`, 16px on phones.
+- The account menu opens from the account button (the avatar on phones) as a named region with Appearance, the Reviews links on phones, Account settings, Settings, Help, Install app and Sign out.
 
-Screens pair one leaf with one rail: on Journal the leaf and a month calendar panel, on Home the leaf with a "Last 7 days" and "Earlier days" rail beside it and the goals and thoughts leaves below. The rail stacks under the leaf on phones.
+### Screens
+Screens pair one leaf with one rail: on a journal page the leaf and the month margin, on Home the leaf with "Last 7 days" and "Earlier days" beside it and the goals and thoughts below.
+The margin sits beside the leaf from 1280px, below it from 768px, and folds into disclosures on phones.
+Public pages (landing, auth, legal, help, 404) share one header and footer at 1200px; the shell is at least the viewport's height, so on a short page the footer sits at the bottom of the screen.
 
-Spacing runs on a 4px base. The common steps are 4, 8, 12, 16, 24 and 32px, with 2px and 6px for tight inline gaps, 10 and 14px inside navigation, and 40 to 72px for landing-page section rhythm.
+Spacing runs on a 4px base: 4, 8, 12, 16, 24 and 32px, with 2 and 6px for tight inline gaps and 40 to 72px for landing sections.
+The breakpoints are 767px (phone), 1023px (rail) and 1024px (sidebar), with content tiers at 1100, 1200 and 1280px and phone refinements at 639, 520 and 479px.
 
-**Breakpoints:** 767px (phone), 768 to 1023px (rail), 1024px (sidebar), with content tiers at 1100px, 1200px and 1280px and phone refinements at 639, 520 and 479px.
+### Named rules
+**The One Leaf Rule.**
+A view has one leaf that carries the main act (today's page, the chosen memory, the thought being edited); the rest is a flat panel or a rail.
 
-### Named Rules
-**The One Leaf Rule.** A view has one leaf that carries the main act (today's page, the chosen memory, the thought being edited). Secondary content is a flat panel or a rail, never a second competing leaf of equal weight.
+## Elevation and depth
 
-## Elevation & Depth
+Depth is paper on a desk: a leaf casts one soft two-layer shadow, panels are flat, and nothing inside a leaf has its own shadow.
+- **Leaf:** `0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far)`.
+- **Stack edges:** two `edge` sheets inset 8px and 16px that peek 7px and 14px below the leaf.
+- **Overlay:** `0 1px 2px var(--shadow-near), 0 30px 60px -24px var(--shadow-far)` for dialogs and the search window, over the `backdrop` dim.
+- **Toast:** `0 18px 36px -18px var(--shadow-far)`.
+- **Raised control:** `0 0 0 1px var(--hairline), 0 1px 2px var(--shadow-near)` for the pressed segment of a segmented control.
 
-Depth is paper on a desk. Leaves cast one soft two-layer shadow; panels are flat `ground-2` with no border and no shadow; nothing inside a leaf has its own shadow. Overlays (dialogs, the command palette, menus, the toast) take a longer lift so they read as held above the desk.
-
-### Shadow Vocabulary
-- **Leaf** (`box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far)`): every leaf.
-- **Stack edge** (`0 18px 30px -24px` far, and `0 1px 2px` near): the two edges drawn behind a leaf by the leaf stack.
-- **Overlay** (`0 1px 2px var(--shadow-near), 0 30px 60px -24px var(--shadow-far)`): dialogs and the command palette; the account menu uses `0 24px 48px -20px`.
-- **Toast** (`0 18px 36px -18px var(--shadow-far)`).
-- **Raised control** (`0 0 0 1px var(--hairline), 0 1px 2px var(--shadow-near)`): the selected segment of a segmented switch, and the current sidebar row (1px `rule` ring, no drop).
-
-### Named Rules
-**The One Shadow Rule.** Only a leaf or an overlay casts a shadow. A panel, a row, a chip or anything placed inside a leaf stays flat; separate it with a hairline instead.
+**The One Shadow Rule.**
+Only a leaf or an overlay casts a shadow; inside a leaf, separate things with a hairline.
 
 ## Shapes
 
-Corners are soft but small. Controls and the toast use 10px (`control`); dialogs, the palette, panels and the menu use 12px (`panel`); kbd keys, palette marks and file buttons use 8px. The leaf has its own silhouette: 4px at the top where it was torn and 12px at the bottom (`leaf`). Pills (999px) are reserved for chips, chip buttons and filter buttons; circles for avatars, dots and calendar day rings. Progress tracks and small bars use 2px.
-
-The perforated edge is the signature form: a row of 3px semicircles cut every 12px along the top of the leaf (drawn in the colour behind it), with a dashed hairline 12px below. Two stacked edges peek 7px and 14px beneath the leaf, inset 8px and 16px.
+Controls and the toast use 10px (`--radius-sm`), and dialogs, the search window, panels and the menu 12px (`--radius`).
+The leaf is 4px at the top where it was torn and 12px at the bottom (`--radius-leaf`).
+Pills are for chips, chip buttons and search filters; circles for avatars, dots and calendar rings.
+The perforation is a row of 3px semicircles every 12px along the top of the leaf, cut in the colour behind it, with a dashed hairline 12px below.
 
 ## Components
 
 ### Buttons
-Quiet, solid and always 44px tall.
-- **Shape:** gently rounded (10px), 1px border, weight 600, padding 0.6rem 1rem.
-- **Primary:** ink fill, `on-ink` text; hover mixes 86% ink with the ground. One per view.
-- **Secondary:** transparent with a `line` border; hover fills `ground` and darkens the border to `control`. Chevron or arrow icons at 16px sit inside.
-- **Plain:** no border, ink text, hover fills a 5% ink wash (`soft`); used for "Another question", "Previous day", rail links with chevrons.
-- **Danger:** red text on transparent, hover an 8% red wash; inside a dialog's actions it becomes a solid `red-text` fill.
-- **Press:** every enabled button shifts 1px down on `:active`; disabled is 55% opacity.
+All buttons are at least 44px tall with a 1px border, weight 600 and a 10px radius.
+- **Primary** (`.primary`): ink fill and `on-ink` text; hover mixes 86% ink with the ground; one per view.
+- **Secondary** (`.secondary`): transparent with a `line` border; hover fills `ground` and darkens the border.
+- **Plain** (`.plain`): no border, ink text, the `soft` wash on hover; for "Another question", Previous day, History and rail links with a chevron.
+- **Danger** (`.danger`): `red-text` on transparent, filled `red-text` only inside a dialog's actions.
+- **Icons:** a button whose direct child is an SVG is an inline flex row, centred, with a 6px gap, so a 16px icon sits on the text's centre line.
+- Every enabled button moves down 1px while pressed.
+
+### Segmented controls
+A `ground-2` track with a 2px inset; the pressed or selected segment is a leaf tile with the raised-control shadow, the others `muted` text.
+It is the one pattern for switching a view in place: Write and Read on journal pages and thoughts (`.editor-mode-switch`, buttons with `aria-pressed`), the Wishlist's four tabs, and the Week and Year links on the reviews (with `aria-current`).
 
 ### Chips
-- **Chip** (static): 13px weight 600, `muted` text on `ground-2`, pill, 2px 10px padding. Tags use a leaf fill with a `rule` outline and `ink-2` text.
-- **Chip button:** 44px pill, leaf fill, `rule` outline, `ink-2` text at 15px weight 500; hover darkens the outline to `control`; pressed or current flips to an ink fill with `on-ink` text. Palette filters use the same form at 36px and 13px.
+- **Chip** (`.chip`): 13px weight 600 on `ground-2`, a pill; tags take a leaf fill with a `rule` outline.
+- **Chip button** (`.chip-button`): a 44px pill with a leaf fill and `rule` outline; pressed or current flips to an ink fill. Search filters use the same form at 36px.
 
-### Leaves and Panels
-- **Leaf:** leaf white, 1px hairline, radius 4/4/12/12, one soft shadow. Internal padding 24 to 40px on desktop, 16 to 20px on phones.
-- **Perforated leaf:** adds 22px of top padding, the semicircle perforation and the dashed rule; used for today's page, Home's page, the thought being written, auth, legal, 404 and the landing hero and closing leaves.
-- **Leaf stack:** wraps a leaf and draws two `edge` sheets beneath it, adding 14px of bottom margin.
-- **Panel:** `ground-2`, 12px radius, no border, no shadow; the calendar and context column on Journal, settings summaries, recovery codes.
+### Leaves and panels
+- **Leaf** (`.leaf`): leaf white, a hairline border, the leaf radius and the leaf shadow; padding 24 to 40px, 16 to 20px on phones.
+- **Perforated leaf** (`.leaf-perforated`): adds 22px of top padding, the perforation and the dashed rule, for a leaf that stands for a page (today, a thought being written, auth, legal, 404, the landing hero and the offline page).
+- **Leaf stack** (`.leaf-stack`): wraps a leaf and draws the two edges beneath it.
+- **Panel** (`.panel`): `ground-2`, 12px radius, no border or shadow.
 
-### Inputs / Fields
-- **Style:** leaf fill, 1px `control` outline, 10px radius, 44px minimum, padding 0.68rem 0.8rem; textareas start at 88px and resize vertically. Selects carry an inline chevron at 16px.
-- **Field:** a 6px-gap stack of a 13px/18px weight-600 label, the control, a 13px muted hint and a 13px weight-600 `red-text` error.
-- **Hover / Focus:** hover darkens the outline to `ink-2`; focus is the global 2px blue ring with 2px offset, except on the writing surfaces below. Invalid fields take a red outline.
-- **Writing surface:** the day and thought editors are borderless Literata textareas over a 36px ruled background in `hairline`, with a red caret. Focused, they show no ring: the bottom ruled line turns into a 2px focus-blue rule (quick capture: its underline turns blue), with a 2px `CanvasText` outline in forced-colours mode.
+### Fields
+- **Field** (`.field`): a 6px stack of a 13px label, the control, a 13px muted hint and a 13px `red-text` error.
+- Controls have a leaf fill, a `control` outline, a 10px radius and a 44px minimum; hover darkens the outline to `ink-2`, and `aria-invalid` turns it red.
+- **Writing surface:** the day and thought editors are borderless Literata textareas over ruled `hairline` lines with a red caret; focused, the bottom rule becomes a 2px focus-blue line instead of a ring, and a 2px `CanvasText` outline in forced colours.
 
-### Navigation
-- **Sidebar:** wordmark with the leaf mark, a search button with a Ctrl K key, five section rows (18px icons, 44px rows, `ink-2` weight 500), a "Reviews" group, Settings and the account at the foot. The current row is a leaf-white tile with a 1px `rule` ring and weight 600; hover is a 60% leaf wash. An 8px red dot on Journal says today is still empty.
-- **Tabs:** 44px, weight 600, muted until selected, when they go ink with a 2px ink underline.
-- **Phone tab bar:** five equal tabs, 22px icons over 13px labels; the current tab goes ink at weight 700 with a short ink bar above.
-- **Segmented switch:** a `ground-2` track with a 2px inset; the pressed segment is a leaf tile with the raised-control shadow.
+### Search window
+A 40rem leaf-white overlay 12vh from the top, never taller than the viewport, with only its result list scrolling.
+Its input reads "Search entries, thoughts, goals", and each journal result shows a plain-text excerpt cut at word boundaries around the first match, which is highlighted.
+On a touch screen it hides the Esc and Enter key hints and the keyboard footer and shows a Close button; below 768px it sits 8px from the screen's edges.
 
 ### Toast
-Ink pill-rectangle (10px), `on-ink` text at 15px weight 600, bottom right on desktop and full width above the tab bar on phones. Errors invert to a leaf fill with `red-text` and a red border.
+The `#status` toast is an ink rectangle with `on-ink` text, bottom right on desktop and above the tab bar on phones; an error inverts to a leaf fill with `red-text`, and its action button is 44px.
 
-### Day Leaf (signature)
-Today's leaf, in order: a 13px muted line ("Week 49 · Day 336 of 365"), the 140px numeral with the 22px weekday and a red "Today" mark beside it, a hairline, "Today's question" as a label over the 22px question with a plain "Another question", Write and Read tabs with a Formatting disclosure, the ruled Literata writing area, and a footer with the save state and, on Home, an outlined "Open full page".
+### The day leaf
+In order: a 13px muted line ("Week 49 · Day 336 of 365"), the numeral with the weekday and month and a red "Today" mark, the day's question with "Another question", on a journal page a row with Write and Read, Formatting and History, the ruled writing area, and a footer with the word count and save state (and on Home "Open full page").
 
-## Do's and Don'ts
+### The offline page
+`public/offline.html` is a static page outside Next with its own copy of the tokens: the leaf mark and wordmark, one perforated leaf on a stack with "Can't reach Dearo" and Try again, and, for a remembered account, today's entry in Literata on ruled lines.
+Its fonts and icon come from the service worker's cache (ADR 0036).
 
-### Do:
-- **Do** keep one ink-filled primary button per view; make every other action secondary, plain or a chip button.
-- **Do** put the day's main act on one leaf (white, hairline, radius 4/4/12/12, one soft shadow) over the `ground` desk, and secondary content on flat `ground-2` panels.
-- **Do** use the perforated top and the leaf stack only on a leaf that stands for a page.
-- **Do** set the day numeral in Figtree 800 with lining figures and tight tracking (-0.06em).
-- **Do** keep Literata for the person's own writing and reading, on 36px ruled lines in the editors.
-- **Do** use red for today, written days, Sundays and errors, and blue for Saturdays and the 2px focus ring with 2px offset.
-- **Do** show section identity with a 6 to 8px dot only.
-- **Do** keep every target at least 44px and honour `prefers-reduced-motion` (all animation and transition removed).
+## Interaction
 
-### Don't:
-- **Don't** give a panel, row or anything inside a leaf its own shadow.
-- **Don't** use coloured side stripes, washed section backgrounds, or a hue on a heading for decoration.
-- **Don't** use underlined text links as secondary actions; use a plain or outlined button with a chevron.
-- **Don't** set headings, labels or controls in Literata.
-- **Don't** set labels in uppercase or with letter-spacing, and don't put a small label above a heading as an eyebrow.
-- **Don't** show streaks, flames or "behind" counts; show totals ("233 words in all") and calm empty states ("Add a few lines").
-- **Don't** read a colour, size or font in a module except through the `globals.css` tokens.
+### Focus
+Every focusable element shows a 2px `focus` outline 2px outside it on `:focus-visible`; the writing surfaces use their blue bottom rule instead.
+The skip link is the first focusable element and slides in on focus.
+Focus moves on purpose whenever a control it sits on disappears or is disabled (ADR 0044).
+
+### Accessible names
+A control with visible words is named by them, with any extra words in visually hidden spans; key hints and the avatar initial are generated content, and `aria-label` is for icon-only controls (ADR 0075).
+
+### Motion
+Buttons and links fade colour, background, border and shadow over 180ms, and the search window rises in with `pop-in` (160ms).
+`prefers-reduced-motion: reduce` removes every animation, transition and smooth scroll.
+
+### Dark mode
+Light, dark and system are chosen under Appearance and applied before the first paint as `html[data-theme]` (ADR 0039).
+Dark is the same structure with a dark ground, charcoal leaves and the calendar colours lifted for contrast; the title-bar colour follows the ground.
+
+### Print
+Paper always takes the light tokens: the `@media print` block repeats the `:root` values, hides the shell, the toast and the skip link, and prints page numbers from the second page (ADR 0070).
+
+## Do's and don'ts
+
+### Do
+- **Do** keep one ink-filled primary per view.
+- **Do** put the main act on one leaf and secondary content on flat panels.
+- **Do** use the perforation and the stack only on a leaf that stands for a page.
+- **Do** keep Literata for the person's own words, on 36px ruled lines in the editors.
+- **Do** switch views in place with the segmented control.
+- **Do** keep targets at least 44px and honour reduced motion.
+- **Do** read every colour, size and font in a module through the `globals.css` tokens.
+
+### Don't
+- **Don't** give a panel, a row or anything inside a leaf its own shadow.
+- **Don't** use coloured stripes, washed section backgrounds or coloured headings.
+- **Don't** use underlined links as secondary actions; use a plain or outlined button.
+- **Don't** set headings, labels or controls in Literata, or labels in uppercase.
+- **Don't** show streaks, flames or "behind" counts; show totals and calm empty states ("Add a few lines").
+- **Don't** give a control with visible words an `aria-label` that says something else.

@@ -239,7 +239,7 @@ The shared primitives are `.primary` (ink), `.secondary` (outlined), `.plain` (a
 The only tokens are Day Leaf's: the Open Planner names, `--radius-lg` and the `--heat-*` ramp are gone, and `styles.test.ts` fails if one returns to `globals.css` or any module; `[data-section]` sets `--tab` to the section colour.
 Section accents are small marks only: Journal red, Thoughts blue, Memories amber, Wishlist green, Home ink, set through a `data-section` attribute.
 The interface uses Figtree (`--ui`) and what people write and read uses Literata (`--reading`), both self-hosted as subset woff2 files in `public/fonts`; `styles.test.ts` checks the token values and their WCAG 2.2 AA contrast in both themes.
-`apps/web/DESIGN.md` (with `apps/web/.impeccable/design.json`) still records the Open Planner system until the redesign's integration step rewrites it from the built Day Leaf screens; the root `DESIGN.md` describes the company dashboard, not the web app.
+`apps/web/DESIGN.md` (with `apps/web/.impeccable/design.json`) records the Day Leaf design as it ships: the tokens, type, layout at each breakpoint, components, focus, motion, dark mode and print; the root `DESIGN.md` describes the company dashboard, not the web app.
 Light and dark tones are defined together.
 Paper takes the light tones in every theme: the `@media print` block in `globals.css` repeats the `:root` tokens, and `styles.test.ts` keeps the two equal.
 Users can choose light, dark, or system appearance.

@@ -23,6 +23,8 @@ Users can also set a daily reminder: an opt-in push notification, one per accoun
 | [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |
 | [`codebase/workflows.md`](codebase/workflows.md) | `.claude/workflows/`, the `daybook-company` and `delete-comment` skills, the owner dashboard |
 
+How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `codebase/web.md`, before changing a screen's design.
+
 ## Decisions
 
 Code carries no comments; `scripts/comments.mjs` enforces it with a ratchet (see [`codebase/testing.md`](codebase/testing.md)).
