@@ -12,18 +12,23 @@ import (
 )
 
 const claimDueReminders = `-- name: ClaimDueReminders :many
-WITH due AS (
+WITH timed AS (
     SELECT s.user_id,
            s.reminder_time,
            ($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval AS since
     FROM app_settings s
     WHERE s.reminder_time IS NOT NULL
       AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
+), due AS (
+    SELECT t.user_id, t.reminder_time, t.since
+    FROM timed t
+    JOIN users u ON u.id = t.user_id
+    WHERE t.since::time < interval '1 hour'
+    FOR KEY SHARE OF u SKIP LOCKED
 ), claimable AS (
     SELECT d.user_id, d.since::date AS day, d.reminder_time
     FROM due d
-    WHERE d.since::time < interval '1 hour'
-      AND NOT EXISTS (
+    WHERE NOT EXISTS (
           SELECT 1
           FROM reminder_claims c
           WHERE c.user_id = d.user_id

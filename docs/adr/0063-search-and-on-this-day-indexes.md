@@ -32,6 +32,7 @@ On the seeded account a rare-word search takes 3 to 13 ms and On this day under 
 The thoughts query still walks the account's thoughts once to probe the hashed set of matching ids, about 3 ms for 5,000 thoughts, without parsing any text.
 Writes pay for the indexes: a typical entry save went from 0.02 to 0.7 ms, a 2 MiB entry save gains about 300 ms (trigram extraction over the whole text), and inserting a ten-year account, as a restore does, went from 0.2 to 8 s.
 On disk the seeded entries grew from 9.8 MB to 42 MB and the thoughts from 3.9 MB to 18 MB, and the migration rewrites both tables while holding their locks.
+Measured on 65 MB of entry text and 13 MB of thoughts, the migration takes about 40 s (the stored columns 11 s, the entry trigram index 20 s), about half a second per MB of text, and requests that touch either table wait for it, so a release carrying it takes the stopped-api path in README "Deploy" step 5 once the database holds more than a few MB of text.
 A tag-only search still reads every row of the account, about 80 ms on the seeded account.
 If PostgreSQL switches a cached statement to a generic plan, the journal query's `pattern IS NULL OR` keeps it off the indexes, but the stored vectors keep that fallback scan near 100 ms instead of a second.
 A database image without `pg_trgm` cannot run migration `000014`.

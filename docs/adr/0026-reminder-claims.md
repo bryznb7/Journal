@@ -17,6 +17,7 @@ A crash between claim and send lost that day's reminder, only the last claimed t
 
 A claim is a `reminder_claims` row keyed by user, reminder day and reminder time, with `claimed_at` and `done`.
 `ClaimDueReminders` claims every due account in one statement: an `INSERT ... ON CONFLICT DO UPDATE` that takes a due day and time with no row, or retakes a row that is not done and whose `claimed_at` is at least the lease (`claimLease`, 5 minutes) old, and returns the user IDs.
+The statement locks each due account's `users` row `FOR KEY SHARE ... SKIP LOCKED` before inserting its claim: the claim's foreign key would otherwise wait for any due account's capped write, restore or deletion, hold the rows of the accounts already passed so their own saves hit the 3 s lock timeout, and fail the whole tick when an account was deleted under it (`reminder_claim_locks_test.go`).
 The conflict takes the row's lock and rechecks the lease on the newest row, so concurrent claimers on several instances get each claim once.
 The reminder's day is `(local time - reminder_time)::date` in the account's zone, so a window that crosses local midnight (23:30 to 00:30) stays on the day it started: it is claimed once for that day, checks that day's entry, and leaves the next day's reminder due.
 The window is the hour after the set time, and a lease is retaken only inside it.
