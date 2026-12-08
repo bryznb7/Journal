@@ -379,6 +379,22 @@ func DecodeCursor(value, timeZone string) (Cursor, error) {
 	return Cursor{JournalBefore: stored.JournalBefore, ThoughtBefore: stored.ThoughtBefore}, nil
 }
 
+func MemoriesCursor(cursor, before, timeZone string) (string, error) {
+	if cursor != "" || before == "" {
+		return cursor, nil
+	}
+	day, err := daily.Date(before)
+	if err != nil {
+		return "", ErrInvalidDate
+	}
+	zone, err := location(timeZone)
+	if err != nil {
+		return "", err
+	}
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone).Add(-time.Millisecond).UTC()
+	return EncodeCursor(timeZone, Cursor{JournalBefore: &before, ThoughtBefore: &ThoughtPosition{CreatedAt: start.Format("2006-01-02T15:04:05.000Z"), ID: 9007199254740991}})
+}
+
 func MergeMemories(entries []JournalRow, thoughtRows []ThoughtRow, timeZone string, positions Cursor) (MemoryPage, error) {
 	zone, err := location(timeZone)
 	if err != nil {

@@ -113,6 +113,20 @@ func TestReadModelRoutesPreserveTheLegacyContract(t *testing.T) {
 	if memories.Code != 200 || store.timeZone != "Asia/Taipei" || store.cursor != "abc" || !strings.Contains(memories.Body.String(), `"kind":"journal"`) {
 		t.Fatalf("memories = %d %q zone=%q cursor=%q", memories.Code, memories.Body.String(), store.timeZone, store.cursor)
 	}
+	before := serve(handler, http.MethodGet, "/api/memories?timeZone=Asia%2FTaipei&before=2026-12-02", "", "")
+	start, _ := readmodels.MemoriesCursor("", "2026-12-02", "Asia/Taipei")
+	if before.Code != 200 || store.cursor != start || start == "" {
+		t.Fatalf("memories before = %d cursor=%q want %q", before.Code, store.cursor, start)
+	}
+	later := serve(handler, http.MethodGet, "/api/memories?timeZone=UTC&cursor=abc&before=2026-12-02", "", "")
+	if later.Code != 200 || store.cursor != "abc" {
+		t.Fatalf("memories cursor and before = %d cursor=%q", later.Code, store.cursor)
+	}
+	calls := store.calls
+	invalid := serve(handler, http.MethodGet, "/api/memories?timeZone=UTC&before=2026-02-30", "", "")
+	if invalid.Code != 400 || invalid.Body.String() != `{"error":{"code":"invalid_input","message":"Invalid date"}}`+"\n" || store.calls != calls {
+		t.Fatalf("memories invalid before = %d %q calls=%d", invalid.Code, invalid.Body.String(), store.calls-calls)
+	}
 }
 
 func TestReadModelRouteErrorsMatchNode(t *testing.T) {

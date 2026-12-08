@@ -515,6 +515,47 @@ func TestMemoriesCursorKeepsSubMillisecondThoughts(t *testing.T) {
 	}
 }
 
+func TestMemoriesBeforeStartsAtTheDayBeforeInTheTimeZone(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice := newTestUser(t, tx)
+	for _, date := range []string{"2026-11-30", "2026-12-01", "2026-12-02", "2026-12-08"} {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, "Page "+date, nil, false, time.Now().UTC()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, stamp := range []time.Time{
+		time.Date(2026, 12, 1, 15, 59, 59, 999000000, time.UTC),
+		time.Date(2026, 12, 1, 16, 0, 0, 0, time.UTC),
+		time.Date(2026, 12, 7, 2, 0, 0, 0, time.UTC),
+	} {
+		if _, err := store.CreateThought(ctx, alice, thoughts.Input{Content: stamp.Format(time.RFC3339Nano)}, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cursor, err := readmodels.MemoriesCursor("", "2026-12-02", "Asia/Taipei")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := store.ListMemories(ctx, alice, "Asia/Taipei", cursor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, item := range page.Items {
+		got = append(got, item.Kind+" "+item.OccurredOn)
+	}
+	if want := []string{"journal 2026-12-01", "thought 2026-12-01", "journal 2026-11-30"}; !reflect.DeepEqual(got, want) || page.NextCursor != nil {
+		t.Fatalf("memories before 2026-12-02 = %v next=%v, want %v", got, page.NextCursor, want)
+	}
+}
+
 func onThisDayKeys(t *testing.T, store *Store, userID int64, date, timeZone string) []string {
 	t.Helper()
 	params, err := readmodels.ParseOnThisDay(date, timeZone)

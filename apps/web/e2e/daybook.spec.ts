@@ -5,6 +5,7 @@ import { join } from "node:path";
 import backup from "./fixtures/daybook-backup.json";
 import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
+import { otherDaysBefore } from "../lib/memories";
 import { goalEndsOn } from "../lib/wishlist";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
@@ -657,8 +658,10 @@ test("on this day card", async ({ page }) => {
 test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items: [] } }));
   let pages = 0;
+  const queries: URLSearchParams[] = [];
   await page.route("**/api/memories?*", async (route) => {
     pages++;
+    queries.push(new URL(route.request().url()).searchParams);
     await route.fulfill({ json: pages === 1
       ? { items: [{ kind: "journal", date: "2026-09-02", occurredOn: "2026-09-02", excerpt: "Synthetic journal", wordCount: 2 }], nextCursor: "synthetic-cursor" }
       : { items: [{ kind: "thought", id: 1, occurredOn: "2026-09-01", createdAt: "2026-09-01T10:00:00.000Z", title: "Older synthetic thought", typeName: "Sample", excerpt: "Older" }], nextCursor: null } });
@@ -668,6 +671,10 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Tuesday 1 September( 2026)?/ })).toBeFocused();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
   expect(pages).toBe(2);
+  expect(queries[0].get("before")).toBe(otherDaysBefore(localDateString()));
+  expect(queries[0].has("cursor")).toBe(false);
+  expect(queries[1].get("cursor")).toBe("synthetic-cursor");
+  expect(queries[1].has("before")).toBe(false);
 });
 
 test("memories empty first page offers new writing and no pagination", async ({ page }) => {

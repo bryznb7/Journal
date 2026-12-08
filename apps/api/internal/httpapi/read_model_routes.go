@@ -64,7 +64,12 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		query := request.URL.Query()
-		value, err := options.Store.ListMemories(request.Context(), id, query.Get("timeZone"), query.Get("cursor"))
+		cursor, err := readmodels.MemoriesCursor(query.Get("cursor"), query.Get("before"), query.Get("timeZone"))
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		value, err := options.Store.ListMemories(request.Context(), id, query.Get("timeZone"), cursor)
 		if err != nil {
 			handleError(response, request, err)
 			return

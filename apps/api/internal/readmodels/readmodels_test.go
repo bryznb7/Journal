@@ -3,6 +3,7 @@ package readmodels
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"reflect"
 	"strings"
@@ -233,6 +234,32 @@ func TestCursorIsURLSafeStrictAndBoundToTimeZone(t *testing.T) {
 	}
 	if _, err := DecodeCursor("%", "UTC"); err == nil {
 		t.Fatal("cursor accepted invalid base64url")
+	}
+}
+
+func TestMemoriesCursorStartsBeforeADayInTheTimeZone(t *testing.T) {
+	encoded, err := MemoriesCursor("", "2026-12-02", "Asia/Taipei")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeCursor(encoded, "Asia/Taipei")
+	want := Cursor{JournalBefore: stringPointer("2026-12-02"), ThoughtBefore: &ThoughtPosition{CreatedAt: "2026-12-01T15:59:59.999Z", ID: 9007199254740991}}
+	if err != nil || !reflect.DeepEqual(decoded, want) {
+		t.Fatalf("MemoriesCursor decodes to %#v, %v; want %#v", decoded, err, want)
+	}
+	if got, err := MemoriesCursor("opaque", "2026-12-02", "Asia/Taipei"); got != "opaque" || err != nil {
+		t.Fatalf("a cursor must win over before: %q, %v", got, err)
+	}
+	if got, err := MemoriesCursor("", "", "UTC"); got != "" || err != nil {
+		t.Fatalf("no before must start at the newest: %q, %v", got, err)
+	}
+	for _, before := range []string{"2026-13-01", "2026-12-2", "x"} {
+		if _, err := MemoriesCursor("", before, "UTC"); !errors.Is(err, ErrInvalidDate) {
+			t.Fatalf("MemoriesCursor(%q) error = %v", before, err)
+		}
+	}
+	if _, err := MemoriesCursor("", "2026-12-02", "Not/AZone"); !errors.Is(err, ErrInvalidTimeZone) {
+		t.Fatalf("invalid zone error = %v", err)
 	}
 }
 

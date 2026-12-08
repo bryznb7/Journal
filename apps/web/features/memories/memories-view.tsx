@@ -121,13 +121,13 @@ function ReadingLeaf({ entry, today }: { entry: MemoryYear; today: string }) {
       <span className={styles.yearMeta}>{weekdayOf(entry.day)} · {yearsAgoLabel(entry.day, today)}</span>
     </h2>
     {journal && <div className={styles.entry}>
-      <p className={styles.entryKind}><span>Journal</span><strong>{journal.wordCount} {journal.wordCount === 1 ? "word" : "words"}</strong></p>
+      <p className={styles.entryKind}><span>Journal</span></p>
       <ReadingText text={markdownToPlain(journal.excerpt)} className={styles.entryText} />
     </div>}
     {thoughts.map((item) => <div key={item.id} className={styles.thought}>
       <p className={styles.entryKind}><span>{item.typeName}</span><time dateTime={item.createdAt}>{timeOf(item.createdAt)}</time></p>
       {item.title && <p className={styles.thoughtTitle}><strong>{thoughtLabel({ title: item.title, content: item.excerpt })}</strong></p>}
-      <ReadingText text={markdownToPlain(item.excerpt)} className={styles.thoughtText} />
+      {item.excerpt.trim() && <ReadingText text={markdownToPlain(item.excerpt)} className={styles.thoughtText} />}
       <Link href={memoryHref(item)} className={cx("plain", styles.thoughtLink)}>Open this thought{icons.right}</Link>
     </div>)}
     <footer className={styles.leafFoot}>
@@ -143,7 +143,7 @@ function ReadingLeaf({ entry, today }: { entry: MemoryYear; today: string }) {
 function EmptyLeaf({ today, first }: { today: string; first: boolean }) {
   return <section className={cx("leaf", styles.emptyLeaf)} aria-labelledby="memories-empty-title">
     <h2 id="memories-empty-title" className={styles.emptyTitle}>{first ? "Nothing to look back on yet" : "Nothing from this day in earlier years"}</h2>
-    <p className={styles.emptyText}>{first ? "Your first memory appears a year after your first page." : "Step to another date, or open one of your other days."}</p>
+    <p className={styles.emptyText}>{first ? "Pages and thoughts show up here a week after you write them, and on their date a year later." : "Step to another date, or open one of your other days."}</p>
     {first && <p className={styles.emptyHint}>Every page you write today becomes one to come back to.</p>}
     <Link href={`/journal/${today}`} className={cx("button-link", "primary", styles.primary)}>Write today&apos;s page<span className={styles.primaryIcon} aria-hidden="true">{icons.right}</span></Link>
   </section>;
@@ -162,17 +162,18 @@ function OtherDays({ timeline, today, onLoadOlder, timelineRef }: { timeline: Ti
           <ul className={styles.otherList}>
             {items.map((item) => {
               const index = itemIndex++;
+              const titleOnly = item.kind === "thought" && item.title && !item.excerpt.trim() ? item.title : null;
               return <li key={index}>
                 <Link id={`memory-item-${index}`} href={memoryHref(item)} className={styles.otherRow}>
                   <span className={styles.otherText}>
                     <span className={styles.otherKind}>
-                      {item.kind === "thought" && item.title
+                      {item.kind === "thought" && item.title && !titleOnly
                         ? <><span className="visually-hidden">{item.typeName}, </span><strong>{thoughtLabel({ title: item.title, content: item.excerpt })}</strong></>
                         : <span>{item.kind === "journal" ? "Journal" : item.typeName}</span>}
                       {item.kind === "journal" && <><span aria-hidden="true">·</span><strong>{`${item.wordCount} ${item.wordCount === 1 ? "word" : "words"}`}</strong></>}
                       {item.kind === "thought" && <><span aria-hidden="true">·</span><time dateTime={item.createdAt}>{timeOf(item.createdAt)}</time></>}
                     </span>
-                    <span className={styles.otherLine}>{markdownToPlain(item.excerpt)}</span>
+                    <span className={styles.otherLine}>{titleOnly ?? markdownToPlain(item.excerpt)}</span>
                   </span>
                   <span className={styles.otherChevron} aria-hidden="true">{icons.right}</span>
                 </Link>
