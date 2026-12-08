@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 project=daybook-e2e
-origin=http://127.0.0.1:4318
+origin=http://localhost:4318
 contact=help@example.test
 env_file=$(mktemp)
 compose() { docker compose -p "$project" -f deploy/compose.yaml "$@"; }
@@ -21,7 +21,7 @@ if docker ps --format '{{.Names}}' | grep -q '^daybook-self-'; then
   exit 1
 fi
 
-DAYBOOK_CONTACT_EMAIL=$contact compose up -d --build --wait
+DAYBOOK_ORIGIN=$origin DAYBOOK_CONTACT_EMAIL=$contact compose up -d --build --wait
 node scripts/e2e-account.mjs --origin "$origin" --mailpit http://127.0.0.1:8025 --out apps/web/.auth/e2e.json --env-out "$env_file"
 set -a; . "$env_file"; set +a
 
