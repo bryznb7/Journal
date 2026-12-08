@@ -1,6 +1,6 @@
 # Dearo handoff
 
-Last updated: 2026-12-08 by the orchestrator session on branch `ccr-e413a133-dgosfv` (draft PR #98 into `main`).
+Last updated: 2026-12-08 by the orchestrator session. This pass merged to `main` as PR #98, followed by Dependabot #100 to #103; the branch `ccr-e413a133-dgosfv` now carries only the Node 26 change.
 This file is the entry point for whoever takes the project next: what Dearo is, where it stands, what is in flight, what only the owner can do, and how to verify work.
 Facts about the running code live in `docs/CODEBASE.md` and `docs/codebase/*.md`; reasons live in `docs/adr/`. When this file and those disagree, they win; fix this file.
 
@@ -49,6 +49,7 @@ What remains for launch is mostly owner work on the server: README "Production s
 | refactor(web): no lint suppressions left (A6b) | Account boundaries leave through `fullPageLoad`; the theme bootstrap is a nonced inline script in `head` (one request fewer, offline cache `daybook-static-v10`); a thought save returns `{ thought, created }` instead of writing refs from render; Settings and the reminder card cancel loads per run; verify-email reads its fragment during render. `grep eslint-disable apps/web` finds nothing; comment baseline 13 to 2 | #74 #76 #78 #79 #80, ADR 0033 0035 0036 0038 0039 |
 | fix(web): trailing tags in linear time (R4) | The independent review of Life, Print, U1, U2, A6b and the small fixes found one defect: a titled thought holding a long unbroken token (a pasted data URL or key) froze the Thoughts list for minutes per render, because the trailing-tag regex was quadratic; the rest of that work checked out | |
 | fix(web): design and accessibility finish (U3) | Controls named by their visible text, heading order and an "Account" region (axe on 39 screens, both themes, phone and desktop: 0 name, heading, region and landmark findings, from 98 before); search fits a phone with clean snippets and a Close button on touch; icons centred in buttons; History at every width and the segmented Write/Read switch; "goal" for a wishlist entry everywhere in the web app; the public footer pinned on short pages; the offline page drawn in Day Leaf with its fonts precached (`daybook-static-v11`); `apps/web/DESIGN.md` rewritten from the shipped CSS | ADR 0075, 0036 |
+| build(web): Node 26 | The web image and all three CI jobs move from Node 24 to 26 together, and `operations.test.ts` now fails whenever the image's Node major and CI's `node-version` differ; Dependabot's #27 and #99 changed only the Dockerfile and were closed | |
 
 Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
@@ -63,8 +64,7 @@ Research behind the feature choices: `docs/superpowers/reports/2026-12-07-compet
 ## Waiting for the owner
 
 - Confirm the wording and design calls made in this pass: "The import stopped." when an import fails part-way; "goal" for a wishlist entry in the web app and the privacy text (the API's own error messages still say "wishlist item"); the search placeholder "Search entries, thoughts, goals" and its touch-screen Close button; about 165 KB of fonts cached for the offline page (its colour tokens are a copy of `globals.css`); Formatting and History wrapping under Write/Read at 360 px; and the U2 calls (404s for bad signed-in params, a new goal ending three months on, Gratitude, Idea and Question for new accounts, a past year's own months, Other days from seven days back, the memories and thought-not-found copy, 499 for cancelled requests). The app icon is still the 3x3 grid.
-- Merge PR #98 to `main`, deploy, and run its migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
-- Close Dependabot #92 (ADR 0068); decide #27 (Node 24 to 26: needs a CI run and the matching `.github/workflows/ci.yml` node version).
+- Deploy `main` (PR #98 and Dependabot #100 to #103 are merged) and run migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
 - #95 (a rendered test of the thought editor's first save) needs a DOM for the unit tests: approve a dev dependency such as `happy-dom` or `jsdom`; the planned test (export `ShellContext`, render `ThoughtEditorPage` with Next's router contexts and a fake `api`, assert the single route replace, Discard draft and the 404).
 - Passkeys need a domain-name origin: on the server that is the public HTTPS origin; a local `start.cmd` stack on `127.0.0.1` shows no passkey controls.
 - Stage 0 and 1 server work and gates (README "Production server" O1 to O7, AC-11 to AC-24), the lawyer's review of the legal text (it now also covers import and passkeys), store accounts.

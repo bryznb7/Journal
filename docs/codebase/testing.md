@@ -4,7 +4,7 @@ This file says how to run each check and which checks need a manual step; what a
 
 ## Local gate and CI
 
-`.github/workflows/ci.yml` has three jobs, run on every pull request, on pushes to `main` and every Monday at 03:17 UTC: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 24, after `npm --prefix apps/web ci`).
+`.github/workflows/ci.yml` has three jobs, run on every pull request, on pushes to `main` and every Monday at 03:17 UTC: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 26, after `npm --prefix apps/web ci`).
 `security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
 `e2e` (not on the weekly run) installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
 The same script is the local gate.
@@ -27,7 +27,7 @@ Run `npm --prefix apps/web run build` for the production frontend.
 `scripts/load-test.mjs` is the pre-launch load test: it registers users (50 a minute for 10 minutes by default), verifies each through Mailpit and keeps them writing and reading, checking for 5xx responses, p95 latency and a live `/api/health`.
 It needs a stack with Cloudflare's Turnstile test keys, because every sign-up sends the test pair's dummy token `XXXX.DUMMY.TOKEN.XXXX`, and a Mailpit to read the verification links.
 It prints one JSON line `{registers,verified,requests,statuses,healthFails,p50Ms,p95Ms}` and exits 0 when no request answered 5xx or an unexpected status, every health check passed, every registered user verified and p95 is within `--p95-ms` (default 1500), 1 when a check failed and 2 on bad arguments.
-It runs only against the throwaway Compose project `daybook-1d-load`, never the live stack: `deploy/compose.load.yaml` overlays the api and web images with `pull_policy: never`, and it also resets `proxy` and `mailpit` to `ports: !reset []` (Compose 2.24 or later), so the overlay publishes no ports; the README **Load test** bullet holds the three commands (`up -d --no-build` and `down -v`, both with `--env-file ~/daybook-load.env`, around the `node:24-alpine` run).
+It runs only against the throwaway Compose project `daybook-1d-load`, never the live stack: `deploy/compose.load.yaml` overlays the api and web images with `pull_policy: never`, and it also resets `proxy` and `mailpit` to `ports: !reset []` (Compose 2.24 or later), so the overlay publishes no ports; the README **Load test** bullet holds the three commands (`up -d --no-build` and `down -v`, both with `--env-file ~/daybook-load.env`, around the `node:26-alpine` run).
 It skips Caddy, TLS and a full database.
 `test/workflows.test.js` runs each workflow against stub agents, using no real agents or tokens, and checks control flow, model tiers, difficulty routing, the clean-tree guard, the agent cap, the `daybook-ceo-eval` grader, and that the helper code copied into each script stays identical.
 
