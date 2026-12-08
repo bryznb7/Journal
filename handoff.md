@@ -58,7 +58,7 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 ### Backlog after this pass
 
 - A final full e2e run and UX re-audit on a throwaway stack.
-- Ideas not started: an email when a passkey is added; moving the 000014 GIN indexes' pending-list flushes out of user writes (`fastupdate` or `gin_pending_list_limit`), which still make an occasional write wait a few seconds; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
+- Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
