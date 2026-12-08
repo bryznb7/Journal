@@ -295,6 +295,15 @@ test("the capture defaults to the type of the newest thought that still exists",
   assert.deepEqual(starters([...types, { id: 3, name: "Dream" }]).map((item) => item.name), ["Gratitude", "Idea"]);
 });
 
+test("the thought types a new account starts with each get a starter and their own colour", () => {
+  const source = readFileSync(new URL("../../api/internal/auth/routes.go", import.meta.url), "utf8");
+  const names = [...(/defaultThoughtTypes = \[\]string\{([^}]*)\}/.exec(source)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(names, ["Gratitude", "Idea", "Question"]);
+  const types = names.map((name, index) => ({ id: index + 1, name }));
+  assert.deepEqual(starters(types).map((item) => item.name), names);
+  assert.deepEqual(types.map((type) => typeChipClass(types, type.id)), ["chip-0", "chip-1", "chip-2"]);
+});
+
 test("a saved thought moves to the top of the list in place", () => {
   const list = [thought(1, { updatedAt: "2026-12-02T10:00:00Z" }), thought(2, { updatedAt: "2026-12-01T10:00:00Z" })];
   assert.deepEqual(upsertThought(list, thought(2, { updatedAt: "2026-12-03T10:00:00Z", title: "Renamed" })).map((item) => [item.id, item.title]), [[2, "Renamed"], [1, null]]);

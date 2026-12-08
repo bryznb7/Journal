@@ -184,6 +184,8 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 	return raw, nil
 }
 
+var defaultThoughtTypes = []string{"Gratitude", "Idea", "Question"}
+
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email, Name, Password string
@@ -254,6 +256,10 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = tx.Exec(r.Context(), `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
 			s.internalError(w, r, "create settings", err)
+			return
+		}
+		if _, err = tx.Exec(r.Context(), `INSERT INTO thought_types (user_id, name) SELECT $1, name FROM unnest($2::text[]) WITH ORDINALITY AS defaults(name, position) ORDER BY position`, id, defaultThoughtTypes); err != nil {
+			s.internalError(w, r, "create thought types", err)
 			return
 		}
 	default:

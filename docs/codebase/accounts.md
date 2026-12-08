@@ -6,7 +6,7 @@ Account data lives in PostgreSQL `users`, `sessions`, and `account_tokens` table
 Migration `000006_create_local_accounts` added the account columns and these tables, and migration `000007` dropped the old Clerk ID column from `users`.
 `000006`'s down raises an exception before any drop when a row has a null `clerk_user_id` (a local account), so a rollback past it is refused with nothing dropped, and otherwise restores `NOT NULL`.
 Accounts are local only and use email, display name, Argon2id password hash, and email verification state.
-Registration also creates an `app_settings` row.
+Registration also creates an `app_settings` row and, in the same transaction, the thought types Gratitude, Idea and Question (`defaultThoughtTypes` in `internal/auth/routes.go`), which the storage counter counts like any other type; signing up again before verifying keeps them, accounts from before this release keep the types they have, and a restore replaces them with the backup's.
 
 Public account endpoints are `POST /api/auth/register`, `/verify`, `/resend-verification`, `/sign-in`, `/forgot-password`, and `/reset-password`.
 `POST /api/auth/sign-out` and `GET /api/auth/me` require a session.

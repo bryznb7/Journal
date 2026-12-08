@@ -671,6 +671,68 @@ func TestPurgeUnverified(t *testing.T) {
 	}
 }
 
+func TestRegisterSeedsDefaultThoughtTypes(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	service := New(pool, "http://127.0.0.1:4318", &captureMail{}, time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("auth-types-%d@example.test", time.Now().UnixNano())
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
+	register := func(password string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"email": email, "name": "Types", "password": password, "ageConfirmed": true})
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != http.StatusAccepted {
+			t.Fatalf("register: %d %s", w.Code, w.Body.String())
+		}
+	}
+	check := func(when string) {
+		t.Helper()
+		rows, err := pool.Query(ctx, "SELECT t.name FROM thought_types t JOIN users u ON u.id = t.user_id WHERE u.email = $1 ORDER BY t.id", email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := []string{}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				t.Fatal(err)
+			}
+			names = append(names, name)
+		}
+		if rows.Err() != nil {
+			t.Fatal(rows.Err())
+		}
+		if strings.Join(names, ",") != "Gratitude,Idea,Question" {
+			t.Fatalf("%s: thought types = %q", when, names)
+		}
+		var counted, want int64
+		if err := pool.QueryRow(ctx, "SELECT u.storage_bytes, (SELECT sum(octet_length(name) + 256) FROM thought_types WHERE user_id = u.id) FROM users u WHERE u.email = $1", email).Scan(&counted, &want); err != nil {
+			t.Fatal(err)
+		}
+		if counted != want || want != 3*256+int64(len("Gratitude")+len("Idea")+len("Question")) {
+			t.Fatalf("%s: storage_bytes = %d, rows sum to %d", when, counted, want)
+		}
+	}
+	register("first password 123")
+	check("after sign-up")
+	register("second password 123")
+	check("after signing up again before verifying")
+}
+
 func TestReRegisterSharesMailBudget(t *testing.T) {
 	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
 	if databaseURL == "" {
