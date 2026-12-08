@@ -332,7 +332,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
         </div>
         <div className={styles.tools}>
           <FormatHelp />
-          <button type="button" className={`plain ${styles.tool} ${styles.historyTool}`} aria-haspopup="dialog" disabled={!ready} onClick={() => openHistory()}>{leafIcons.history}<span>History</span></button>
+          <button type="button" className={`plain ${styles.tool}`} aria-haspopup="dialog" disabled={!ready} onClick={() => openHistory()}>{leafIcons.history}<span>History</span></button>
         </div>
       </div>}
       <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
