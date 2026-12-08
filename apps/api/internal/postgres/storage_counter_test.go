@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"daybook/api/internal/journalimport"
 	"daybook/api/internal/postgres/gen"
 	"daybook/api/internal/thoughts"
 	"daybook/api/internal/wishlist"
@@ -165,6 +166,20 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 		}},
 		{"DeleteWishlistItem", func(store *Store, user int64) error {
 			return store.DeleteWishlistItem(ctx, user, pick(userIDs(t, tx, "SELECT id FROM wishlist_items WHERE user_id = $1", user)))
+		}},
+		{"ImportDailyEntries", func(store *Store, user int64) error {
+			entries := []journalimport.Entry{}
+			for _, date := range dates {
+				if random.IntN(2) == 0 {
+					entries = append(entries, journalimport.Entry{Date: date, Content: "imported " + text(1500)})
+				}
+			}
+			if len(entries) == 0 {
+				return nil
+			}
+			clock = clock.Add(time.Minute)
+			_, err := store.ImportDailyEntries(ctx, user, entries, []journalimport.Policy{journalimport.Skip, journalimport.Merge, journalimport.Replace}[random.IntN(3)], clock)
+			return err
 		}},
 		{"RestoreBackup", func(store *Store, user int64) error {
 			document, err := store.ExportBackup(ctx, users[random.IntN(len(users))], clock)

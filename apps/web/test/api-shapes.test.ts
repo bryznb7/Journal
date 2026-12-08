@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
-import type { BackupDocument, Dashboard, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, WrittenDays, YearReview } from "../lib/types";
+import type { BackupDocument, Dashboard, ImportPreview, ImportResult, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, WrittenDays, YearReview } from "../lib/types";
 import type dashboard from "../../api/internal/httpapi/testdata/shapes/dashboard.json";
+import type importPreview from "../../api/internal/httpapi/testdata/shapes/import-preview.json";
+import type importResult from "../../api/internal/httpapi/testdata/shapes/import-result.json";
 import type journalEntry from "../../api/internal/httpapi/testdata/shapes/journal-entry.json";
 import type journalExport from "../../api/internal/httpapi/testdata/shapes/journal-export.json";
 import type journalVersion from "../../api/internal/httpapi/testdata/shapes/journal-version.json";
@@ -29,6 +31,8 @@ function fits<Type, Fixture extends Widen<Type>>(file: string): { file: string; 
 
 const checked = [
   fits<Dashboard, typeof dashboard>("dashboard.json"),
+  fits<ImportPreview, typeof importPreview>("import-preview.json"),
+  fits<ImportResult, typeof importResult>("import-result.json"),
   fits<JournalEntry, typeof journalEntry>("journal-entry.json"),
   fits<BackupDocument, typeof journalExport>("journal-export.json"),
   fits<JournalVersion[], typeof journalVersions>("journal-versions.json"),

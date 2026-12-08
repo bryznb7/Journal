@@ -73,7 +73,7 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 		handler.ServeHTTP(recorder, request)
 		return recorder
 	}
-	const refused = `{"error":{"code":"rate_limited","message":"Another export, restore or version history request is still running. Try again in a moment."}}` + "\n"
+	const refused = `{"error":{"code":"rate_limited","message":"Another export, import, restore or version history request is still running. Try again in a moment."}}` + "\n"
 
 	defer func(old time.Duration) { heavyReadWait = old }(heavyReadWait)
 	heavyReadWait = 20 * time.Millisecond
@@ -183,7 +183,7 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 		}
 		return nil
 	}
-	const refused = `{"error":{"code":"rate_limited","message":"Another export, restore or version history request is still running. Try again in a moment."}}` + "\n"
+	const refused = `{"error":{"code":"rate_limited","message":"Another export, import, restore or version history request is still running. Try again in a moment."}}` + "\n"
 	const busy = `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"
 	defer func(old time.Duration) { heavyReadWait = old }(heavyReadWait)
 	heavyReadWait = 20 * time.Millisecond

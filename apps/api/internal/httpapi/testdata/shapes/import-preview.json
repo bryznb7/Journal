@@ -1,0 +1,44 @@
+{
+  "skip": {
+    "created": 1,
+    "merged": 1,
+    "replaced": 1,
+    "skipped": 1,
+    "identical": 1,
+    "tooLong": [
+      "text"
+    ],
+    "bytes": 1
+  },
+  "merge": {
+    "created": 1,
+    "merged": 1,
+    "replaced": 1,
+    "skipped": 1,
+    "identical": 1,
+    "tooLong": [
+      "text"
+    ],
+    "bytes": 1
+  },
+  "replace": {
+    "created": 1,
+    "merged": 1,
+    "replaced": 1,
+    "skipped": 1,
+    "identical": 1,
+    "tooLong": [
+      "text"
+    ],
+    "bytes": 1
+  },
+  "conflicts": [
+    {
+      "date": "text",
+      "existingWords": 1,
+      "importedWords": 1
+    }
+  ],
+  "used": 1,
+  "cap": 1
+}

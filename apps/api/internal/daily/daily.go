@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 var (
@@ -106,8 +107,29 @@ func Content(object map[string]json.RawMessage) (string, error) {
 	return content, nil
 }
 
+func IsBlank(r rune) bool {
+	return unicode.IsSpace(r) || r == '\ufeff'
+}
+
 func TrimBlank(value string) string {
-	return strings.TrimFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' })
+	return strings.TrimFunc(value, IsBlank)
+}
+
+const MaxDayBytes = 2*1024*1024 - 1024
+
+func SaveBodyBytes(content string) int {
+	size := 2
+	for _, r := range content {
+		switch {
+		case r == '"' || r == '\\' || r == '\n' || r == '\r' || r == '\t' || r == '\b' || r == '\f':
+			size += 2
+		case r < 0x20:
+			size += 6
+		default:
+			size += utf8.RuneLen(r)
+		}
+	}
+	return size
 }
 
 const timestampLayout = "2006-01-02T15:04:05.000Z"

@@ -28,6 +28,8 @@ var responseShapes = map[string]any{
 	"written-days.json":             "ListWrittenDays",
 	"journal-export.json":           "ExportJournal",
 	"restore-counts.json":           "RestoreBackup",
+	"import-preview.json":           "PreviewImport",
+	"import-result.json":            "ImportDailyEntries",
 	"reminder.json":                 reminderResponse{},
 }
 

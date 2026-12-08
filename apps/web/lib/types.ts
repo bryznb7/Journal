@@ -93,3 +93,15 @@ export type YearReview = {
 export type WrittenDays = { dates: string[] };
 
 export type Reminder = { time: string | null; timeZone: string | null; devices: number; thisDevice: boolean; publicKey: string | null };
+
+export type ImportPolicy = "skip" | "merge" | "replace";
+
+export type ImportEntry = { date: string; content: string };
+
+export type ImportResult = { created: number; merged: number; replaced: number; skipped: number; identical: number; tooLong: string[] };
+
+export type ImportPlan = ImportResult & { bytes: number };
+
+export type ImportConflict = { date: string; existingWords: number; importedWords: number };
+
+export type ImportPreview = { skip: ImportPlan; merge: ImportPlan; replace: ImportPlan; conflicts: ImportConflict[]; used: number; cap: number };

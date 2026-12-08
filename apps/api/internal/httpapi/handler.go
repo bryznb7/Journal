@@ -32,6 +32,7 @@ type store interface {
 	wishlistStore
 	readModelStore
 	backupStore
+	importStore
 	pushStore
 }
 
@@ -47,7 +48,8 @@ type Options struct {
 	DBPing         func(context.Context) error
 	MinWebContract int
 
-	heavy *heavyReads
+	heavy   *heavyReads
+	imports *importLimiter
 }
 
 func New(options Options) http.Handler {
@@ -56,6 +58,7 @@ func New(options Options) http.Handler {
 		now = time.Now
 	}
 	options.heavy = newHeavyReads()
+	options.imports = newImportLimiter()
 	var healthMu sync.Mutex
 	var healthAt time.Time
 	var healthOK bool
@@ -104,6 +107,7 @@ func New(options Options) http.Handler {
 	registerWishlistRoutes(protected, options)
 	registerReadModelRoutes(protected, options)
 	registerBackupRoutes(protected, options)
+	registerImportRoutes(protected, options)
 	registerPushRoutes(protected, options)
 	protected.Handle("/", notFound)
 	authenticated := options.Authenticate(requireContract(max(options.MinWebContract, minWebContract), http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {

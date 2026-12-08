@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const copyJournalVersionsForDates = `-- name: CopyJournalVersionsForDates :exec
+INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
+SELECT stored.user_id, stored.date, stored.content, stored.updated_at, GREATEST(stored.updated_at, $1::timestamptz)
+FROM daily_entries AS stored
+WHERE stored.user_id = $2::bigint AND stored.date = ANY($3::date[])
+ORDER BY stored.date
+`
+
+type CopyJournalVersionsForDatesParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UserID    int64              `json:"user_id"`
+	Dates     []pgtype.Date      `json:"dates"`
+}
+
+func (q *Queries) CopyJournalVersionsForDates(ctx context.Context, arg CopyJournalVersionsForDatesParams) error {
+	_, err := q.db.Exec(ctx, copyJournalVersionsForDates, arg.CreatedAt, arg.UserID, arg.Dates)
+	return err
+}
+
 const deleteJournalVersions = `-- name: DeleteJournalVersions :exec
 DELETE FROM journal_versions
 WHERE user_id = $1 AND date = $2
@@ -97,6 +116,32 @@ func (q *Queries) HasJournalEntries(ctx context.Context, userID int64) (bool, er
 	return exists, err
 }
 
+const importDailyEntries = `-- name: ImportDailyEntries :exec
+INSERT INTO daily_entries (user_id, date, content, created_at, updated_at)
+SELECT $1::bigint, imported.date, imported.content, $2::timestamptz, $2::timestamptz
+FROM (SELECT unnest($3::date[]) AS date, unnest($4::text[]) AS content) AS imported
+ON CONFLICT (user_id, date) DO UPDATE
+SET content = EXCLUDED.content,
+    updated_at = GREATEST(daily_entries.updated_at, EXCLUDED.updated_at)
+`
+
+type ImportDailyEntriesParams struct {
+	UserID   int64              `json:"user_id"`
+	Now      pgtype.Timestamptz `json:"now"`
+	Dates    []pgtype.Date      `json:"dates"`
+	Contents []string           `json:"contents"`
+}
+
+func (q *Queries) ImportDailyEntries(ctx context.Context, arg ImportDailyEntriesParams) error {
+	_, err := q.db.Exec(ctx, importDailyEntries,
+		arg.UserID,
+		arg.Now,
+		arg.Dates,
+		arg.Contents,
+	)
+	return err
+}
+
 const insertJournalVersion = `-- name: InsertJournalVersion :exec
 INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
 VALUES ($1, $2, $3, $4, $5)
@@ -139,6 +184,42 @@ func (q *Queries) LatestJournalVersionCreatedAt(ctx context.Context, arg LatestJ
 	var created_at pgtype.Timestamptz
 	err := row.Scan(&created_at)
 	return created_at, err
+}
+
+const listDailyEntriesByDates = `-- name: ListDailyEntriesByDates :many
+SELECT date, content
+FROM daily_entries
+WHERE user_id = $1 AND date = ANY($2::date[])
+`
+
+type ListDailyEntriesByDatesParams struct {
+	UserID int64         `json:"user_id"`
+	Dates  []pgtype.Date `json:"dates"`
+}
+
+type ListDailyEntriesByDatesRow struct {
+	Date    pgtype.Date `json:"date"`
+	Content string      `json:"content"`
+}
+
+func (q *Queries) ListDailyEntriesByDates(ctx context.Context, arg ListDailyEntriesByDatesParams) ([]ListDailyEntriesByDatesRow, error) {
+	rows, err := q.db.Query(ctx, listDailyEntriesByDates, arg.UserID, arg.Dates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDailyEntriesByDatesRow
+	for rows.Next() {
+		var i ListDailyEntriesByDatesRow
+		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listJournalMonth = `-- name: ListJournalMonth :many
@@ -304,6 +385,31 @@ type PruneJournalVersionsParams struct {
 
 func (q *Queries) PruneJournalVersions(ctx context.Context, arg PruneJournalVersionsParams) error {
 	_, err := q.db.Exec(ctx, pruneJournalVersions, arg.UserID, arg.Date, arg.Limit)
+	return err
+}
+
+const pruneJournalVersionsForDates = `-- name: PruneJournalVersionsForDates :exec
+DELETE FROM journal_versions AS pruned
+WHERE pruned.user_id = $1::bigint
+  AND pruned.id IN (
+      SELECT ranked.id
+      FROM (
+          SELECT kept.id, row_number() OVER (PARTITION BY kept.date ORDER BY kept.id DESC) AS position
+          FROM journal_versions AS kept
+          WHERE kept.user_id = $1::bigint AND kept.date = ANY($2::date[])
+      ) AS ranked
+      WHERE ranked.position > $3::bigint
+  )
+`
+
+type PruneJournalVersionsForDatesParams struct {
+	UserID int64         `json:"user_id"`
+	Dates  []pgtype.Date `json:"dates"`
+	Keep   int64         `json:"keep"`
+}
+
+func (q *Queries) PruneJournalVersionsForDates(ctx context.Context, arg PruneJournalVersionsForDatesParams) error {
+	_, err := q.db.Exec(ctx, pruneJournalVersionsForDates, arg.UserID, arg.Dates, arg.Keep)
 	return err
 }
 
