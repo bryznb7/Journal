@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { themeBootstrap } from "../components/theme-bootstrap";
 import { readCollapsed, showCollapsed, writeCollapsed } from "../lib/sidebar";
 
 test("readCollapsed is true only for the stored value 1", () => {
@@ -21,16 +21,15 @@ test("writeCollapsed stores 1 or 0 and never throws", () => {
   writeCollapsed({ setItem: () => { throw new Error("blocked"); } }, true);
 });
 
-test("showCollapsed marks the root element the way theme-bootstrap.js does before first paint", () => {
+test("showCollapsed marks the root element the way the theme bootstrap does before first paint", () => {
   const root = { dataset: {} as DOMStringMap };
   showCollapsed(root, true);
   assert.equal(root.dataset.sidebar, "collapsed");
   showCollapsed(root, false);
   assert.equal("sidebar" in root.dataset, false);
-  const script = readFileSync(new URL("../public/theme-bootstrap.js", import.meta.url), "utf8");
   for (const [stored, expected] of [["1", "collapsed"], ["0", undefined], [null, undefined]] as const) {
     const element = { dataset: {} as DOMStringMap };
-    runInNewContext(script, { localStorage: { getItem: (key: string) => key === "daybook:sidebar-collapsed" ? stored : null }, document: { documentElement: element, head: { prepend() {} }, createElement: () => ({ setAttribute() {} }) }, JSON });
+    runInNewContext(themeBootstrap, { localStorage: { getItem: (key: string) => key === "daybook:sidebar-collapsed" ? stored : null }, document: { documentElement: element, head: { prepend() {} }, createElement: () => ({ setAttribute() {} }) }, JSON });
     assert.equal(element.dataset.sidebar, expected, `stored ${stored}`);
   }
 });

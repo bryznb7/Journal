@@ -18,7 +18,7 @@ Next.js sends a not-found boundary with every route under its segment, so the st
 `AppShell` renders its frame (skip link, top bar, sidebar with the wordmark, the section and Reviews navigation, Settings, the tab bar) in the server HTML and while the account check runs, with a disabled, `aria-hidden` account button that holds no name; `main` is `aria-busy` and holds `ShellSkeleton`, a neutral leaf shaped by the path, until the check succeeds.
 Nothing user-specific (the account name and email, the unsaved-writing note, the today mark, the context and the page itself) renders before a successful `GET /api/auth/me`, so one person's data can never paint for another.
 A 401 still leaves with a full page load to `/sign-in` with the return URL (ADR 0033), and a failed check, including a 503 `session_unavailable` and a check with no answer after `READ_WAIT_MS`, keeps the frame and shows "Unable to load your account." with Retry inside `main`, never signing out (ADR 0059).
-The sidebar's collapsed preference is applied before the first paint by `public/theme-bootstrap.js` as `html[data-sidebar="collapsed"]`, and `app-shell.module.css` keys the rail on that attribute, because a React-state attribute arrives after hydration and moves the page.
+The sidebar's collapsed preference is applied before the first paint by the theme bootstrap (ADR 0039) as `html[data-sidebar="collapsed"]`, and `app-shell.module.css` keys the rail on that attribute, because a React-state attribute arrives after hydration and moves the page.
 A page that already reads a day's entry claims that date with `claimDay` and reports `setTodayWritten`; the shell reads `GET /api/journal/{today}` for its mark only while no page claims today.
 `DayEditor` claims its date and reports on load and on every save, and `/week` claims today and reports from its dashboard; child effects run before the shell's, so the claim is in place when the shell's effect runs in the same commit.
 Home applies each successful save of today to the dashboard it already holds with `withSavedDay` from `lib/dashboard-stats.ts`, replacing today's word count or dropping today when the text is blank, instead of reading the dashboard again.
@@ -42,7 +42,7 @@ The account button cannot be used during the check, and a slow check shows the s
 - `apps/web/lib/api.ts`: `READ_WAIT_MS`, `readWithLimit`, `checkAccount`
 - `apps/web/components/shell-skeleton.tsx`: `ShellSkeleton`, `skeletonKind`
 - `apps/web/app/(authenticated)/layout.tsx`: the server date passed as `today`
-- `apps/web/public/theme-bootstrap.js`, `apps/web/lib/sidebar.ts`: `showCollapsed`
+- `apps/web/components/theme-bootstrap.tsx`: `themeBootstrap`; `apps/web/lib/sidebar.ts`: `showCollapsed`
 - `apps/web/lib/dashboard-stats.ts`: `entryWords`, `isBlankEntry`, `withSavedDay`
 - `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`onSaved`, `onSettled`, the pending block)
 - `apps/web/features/dashboard/dashboard-page.tsx`, `apps/web/features/dashboard/home-view.tsx`: `DashboardPage`, `HomeView`

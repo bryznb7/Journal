@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { ServiceWorker } from "../components/service-worker";
+import { ThemeBootstrap } from "../components/theme-bootstrap";
 import "./globals.css";
 
 const literata = localFont({
@@ -32,8 +33,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" data-theme="system" suppressHydrationWarning>
       <head>
-        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script src="/theme-bootstrap.js" nonce={nonce} />
+        <ThemeBootstrap nonce={nonce} />
       </head>
       <body className={`${literata.variable} ${figtree.variable}`}>
         {children}

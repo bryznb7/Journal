@@ -12,23 +12,23 @@ React owns the head tags it renders and adopts matching ones it finds.
 
 ## Decision
 
-`app/layout.tsx` loads `public/theme-bootstrap.js` as a plain, blocking, nonced script in `head`, so it sets `data-theme` before first paint; `next/script` would run it too late.
+`app/layout.tsx` renders `ThemeBootstrap` (`components/theme-bootstrap.tsx`) in `head`: the `themeBootstrap` source as a plain inline script with the request's nonce, which the browser runs while parsing, so it sets `data-theme` before first paint; `next/script` would run it too late, and an external file would cost a request before the first paint.
 The viewport's two `theme-color` tags follow the OS colour scheme.
-For an explicit Light or Dark choice, `applyThemeColor` and `theme-bootstrap.js` put one media-less `theme-color` tag with id `daybook-theme-color` in front of that pair, because the first matching tag wins; Auto removes it.
+For an explicit Light or Dark choice, `applyThemeColor` and `themeBootstrap` put one media-less `theme-color` tag with id `daybook-theme-color` in front of that pair, because the first matching tag wins; Auto removes it.
 Neither edits the React-managed pair, since React would insert duplicates when it hydrates.
 The tag carries `property="daybook-theme-color"`: React adopts any head meta whose content, name, property, http-equiv and charset match one it renders, and throws on the next client navigation once such a tag is removed; browsers ignore the attribute.
-Signed-out visitors have no settings API, so `savePublicTheme` writes the same key and shape as the shell's `applySettings` and `theme-bootstrap.js`, and the landing `ThemeToggle` shows the theme the bootstrap script painted until a choice is made there.
+Signed-out visitors have no settings API, so `savePublicTheme` writes the same key and shape as the shell's `applySettings` and `themeBootstrap`, and the landing `ThemeToggle` shows the theme the bootstrap script painted until a choice is made there.
 Every settings write sends `accentColor` too, because the API still requires it in each write, though the browser ignores the value (`createAppearanceChoice`).
 
 ## Consequences
 
-Next's `@next/next/no-sync-scripts` rule flags the bootstrap script, so it carries a bare suppression until its issue is done.
-The page colours appear in `globals.css`, `layout.tsx`, `lib/theme.ts`, `app/manifest.ts`, `public/theme-bootstrap.js` and `public/offline.html`, and `apps/web/test/theme.test.ts` checks they match.
+The bootstrap is a string, so ESLint and TypeScript never see it; `apps/web/test/theme.test.ts` and `apps/web/test/sidebar.test.ts` run it against a stub document instead.
+The page colours appear in `globals.css`, `layout.tsx`, `lib/theme.ts`, `app/manifest.ts`, `components/theme-bootstrap.tsx` and `public/offline.html`, and `apps/web/test/theme.test.ts` checks they match.
 
 ## Code
 
 - `apps/web/app/layout.tsx`: `viewport`, `RootLayout`
-- `apps/web/public/theme-bootstrap.js`
+- `apps/web/components/theme-bootstrap.tsx`: `themeBootstrap`, `ThemeBootstrap`
 - `apps/web/lib/theme.ts`: `applyThemeColor`, `savePublicTheme`, `createAppearanceChoice`
 - `apps/web/components/app-shell.tsx`: `AppShell` (`applySettings`)
 - `apps/web/features/landing/theme-toggle.tsx`: `ThemeToggle`

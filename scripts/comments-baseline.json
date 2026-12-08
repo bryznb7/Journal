@@ -1,5 +1,4 @@
 {
-  "apps/web/app/layout.tsx": 1,
   "apps/web/features/account/auth-forms.tsx": 1,
   "apps/web/features/settings/reminder-card.tsx": 1,
   "apps/web/features/settings/settings-page.tsx": 1,

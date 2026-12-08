@@ -30,5 +30,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|fonts/|screenshots/|icon-192\.png|icon-512\.png|icon\.svg|apple-icon\.png|manifest\.webmanifest|offline\.html|offline-theme\.js|offline\.js|sw\.js|theme-bootstrap\.js).*)"]
+  matcher: ["/((?!api|_next/static|_next/image|fonts/|screenshots/|icon-192\.png|icon-512\.png|icon\.svg|apple-icon\.png|manifest\.webmanifest|offline\.html|offline-theme\.js|offline\.js|sw\.js).*)"]
 };
