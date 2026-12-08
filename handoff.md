@@ -47,6 +47,7 @@ What remains for launch is mostly owner work on the server: README "Production s
 | fix(web): reads give up after 30 s | An API-client read, the shell's session check and the account check before an autosave retry fail after `READ_WAIT_MS` with no answer, so Retry appears instead of a region or frame that never settles | ADR 0073 |
 | fix(web): passkey autofill asks only while seen | The sign-in page starts and renews its conditional passkey request only while the tab is visible, so background sign-in tabs on a shared address cannot use up the 50-per-IP `passkey-begin:` limit | ADR 0071 |
 | refactor(web): no lint suppressions left (A6b) | Account boundaries leave through `fullPageLoad`; the theme bootstrap is a nonced inline script in `head` (one request fewer, offline cache `daybook-static-v10`); a thought save returns `{ thought, created }` instead of writing refs from render; Settings and the reminder card cancel loads per run; verify-email reads its fragment during render. `grep eslint-disable apps/web` finds nothing; comment baseline 13 to 2 | #74 #76 #78 #79 #80, ADR 0033 0035 0036 0038 0039 |
+| fix(web): trailing tags in linear time (R4) | The independent review of Life, Print, U1, U2, A6b and the small fixes found one defect: a titled thought holding a long unbroken token (a pasted data URL or key) froze the Thoughts list for minutes per render, because the trailing-tag regex was quadratic; the rest of that work checked out | |
 
 Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
@@ -58,6 +59,7 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 ### Backlog after this pass
 
 - A final full e2e run and UX re-audit on a throwaway stack.
+- A product decision: an unsaved draft of a thought deleted on another device stays listed under "Unsaved writing on this device" but its link shows "Thought not found.", so the text can be neither read nor discarded there (it was unreachable before this pass too); options are showing the draft with "Discard draft" or offering "Save as a new thought".
 - Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
