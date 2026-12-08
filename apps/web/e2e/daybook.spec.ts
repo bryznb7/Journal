@@ -7,6 +7,7 @@ import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
 import { otherDaysBefore } from "../lib/memories";
 import { goalEndsOn } from "../lib/wishlist";
+import { daysDuring, oneOf, pathDay } from "./today";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
 const OFFLINE = "Can't reach Dearo. Kept on this device, will retry";
@@ -486,6 +487,7 @@ test("search filters", async ({ page }) => {
 });
 
 test("prompt shuffle carries from dashboard to journal, and Home writes today in place", async ({ page }) => {
+  const opened = localDateString();
   await page.goto("/dashboard");
   const card = page.getByRole("region", { name: "Today’s question" });
   const prompt = card.locator("p[aria-live]");
@@ -494,16 +496,18 @@ test("prompt shuffle carries from dashboard to journal, and Home writes today in
   await expect(prompt).not.toHaveText(before);
   const shuffled = (await prompt.textContent()) ?? "";
   await page.getByRole("link", { name: "Open full page" }).click();
-  await expect(page).toHaveURL(new RegExp(`/journal/${localDateString()}$`));
+  await expect(page).toHaveURL(/\/journal\/\d{4}-\d{2}-\d{2}$/);
+  expect(pathDay(page.url(), "/journal/")).toMatch(oneOf([opened, localDateString()]));
   await expect(page.getByRole("region", { name: "Today’s question" }).locator("p[aria-live]")).toHaveText(shuffled);
   await page.getByRole("textbox", { name: JOURNAL_PROMPT }).fill("Synthetic line after shuffle");
   await expect(savedStatus(page)).toBeVisible();
   await page.goto("/dashboard");
   const home = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(home).toHaveValue("Synthetic line after shuffle");
+  const homePage = await page.getByRole("link", { name: "Open full page" }).getAttribute("href");
   await home.fill("Synthetic line written on Home");
   await expect(savedStatus(page)).toBeVisible();
-  await page.goto(`/journal/${localDateString()}`);
+  await page.goto(homePage!);
   await expect(page.getByRole("textbox", { name: JOURNAL_PROMPT })).toHaveValue("Synthetic line written on Home");
 });
 
@@ -658,6 +662,7 @@ test("on this day card", async ({ page }) => {
 test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items: [] } }));
   let pages = 0;
+  const opened = localDateString();
   const queries: URLSearchParams[] = [];
   await page.route("**/api/memories?*", async (route) => {
     pages++;
@@ -671,7 +676,7 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Tuesday 1 September( 2026)?/ })).toBeFocused();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
   expect(pages).toBe(2);
-  expect(queries[0].get("before")).toBe(otherDaysBefore(localDateString()));
+  expect(queries[0].get("before")).toMatch(oneOf([opened, localDateString()].map(otherDaysBefore)));
   expect(queries[0].has("cursor")).toBe(false);
   expect(queries[1].get("cursor")).toBe("synthetic-cursor");
   expect(queries[1].has("before")).toBe(false);
@@ -680,10 +685,12 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
 test("memories empty first page offers new writing and no pagination", async ({ page }) => {
   await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/memories?*", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
-  await page.goto("/memories");
-  await expect(page.getByRole("heading", { name: "Nothing to look back on yet" })).toBeVisible();
+  const days = await daysDuring(async () => {
+    await page.goto("/memories");
+    await expect(page.getByRole("heading", { name: "Nothing to look back on yet" })).toBeVisible();
+  });
   await expect(page.getByRole("link", { name: "Write today's page" })).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Write today's page" })).toHaveAttribute("href", `/journal/${localDateString()}`);
+  await expect(page.getByRole("link", { name: "Write today's page" })).toHaveAttribute("href", oneOf(days.map((day) => `/journal/${day}`)));
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
@@ -919,10 +926,11 @@ test("weekly review", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
   await expect(page.getByText(/^You wrote on \d of the last 7 days, /)).toBeVisible();
   for (const name of ["Journal", "Thoughts", "Goals due or overdue"]) await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
-  const today = localDateString();
-  await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: /Review your week/ })).toHaveAttribute("href", "/week");
-  await expect(page.getByRole("link", { name: /Year in review/ })).toHaveAttribute("href", `/year/${reviewYear(today)}`);
+  const days = await daysDuring(async () => {
+    await page.goto("/dashboard");
+    await expect(page.getByRole("link", { name: /Review your week/ })).toHaveAttribute("href", "/week");
+  });
+  await expect(page.getByRole("link", { name: /Year in review/ })).toHaveAttribute("href", oneOf(days.map((day) => `/year/${reviewYear(day)}`)));
 });
 
 test("year in review", async ({ page }) => {
@@ -994,7 +1002,6 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
 
 test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one viewport is enough for the focus checks");
-  const today = localDateString();
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
   const h1 = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
   await page.goto("/dashboard");
@@ -1003,18 +1010,26 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
     await nav.getByRole("link", { name: title, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
-  await nav.locator('a[href="/journal"]').click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  await expect(page).toHaveURL(new RegExp(`/journal/${today}$`));
+  const journalDays = await daysDuring(async () => {
+    await nav.locator('a[href="/journal"]').click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page).toHaveURL(/\/journal\/\d{4}-\d{2}-\d{2}$/);
+  });
+  expect(pathDay(page.url(), "/journal/")).toMatch(oneOf(journalDays));
   await page.getByRole("complementary", { name: "Month and this day" }).getByRole("link", { name: "New thought" }).click();
   await expect(page).toHaveURL(/\/thoughts\/new$/);
   await expect(h1("Thoughts")).toBeFocused();
   await nav.getByRole("link", { name: "Home", exact: true }).click();
   await page.getByRole("link", { name: "Review your week" }).click();
   await expect(h1("Your week")).toBeFocused();
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
-  await page.getByRole("link", { name: /Year in review/ }).click();
-  await expect(h1(`${reviewYear(today)} in review`)).toBeFocused();
+  const reviewDays = await daysDuring(async () => {
+    await nav.getByRole("link", { name: "Home", exact: true }).click();
+    await page.getByRole("link", { name: /Year in review/ }).click();
+    await expect(page).toHaveURL(/\/year\/\d{4}$/);
+  });
+  const shownYear = pathDay(page.url(), "/year/");
+  expect(shownYear).toMatch(oneOf(reviewDays.map(reviewYear)));
+  await expect(h1(`${shownYear} in review`)).toBeFocused();
   for (const [link, title] of [["Settings", "Settings"], ["Account settings", "Account"]]) {
     await page.getByRole("button", { name: /^Account menu for / }).click();
     await page.getByRole("group", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();

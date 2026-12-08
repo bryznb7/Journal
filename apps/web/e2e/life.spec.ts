@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import backup from "./fixtures/daybook-backup.json";
-import { localDateString } from "../lib/dates";
 import { lifeRowLabel, lifeSummary, lifeWeeks, type LifeWeeks } from "../lib/life-weeks";
+import { pathDay } from "./today";
 
 const origin = () => process.env.DAYBOOK_E2E_BASE_URL!;
 const phoneWidth = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
@@ -45,11 +45,6 @@ test("Life in weeks without a birth date explains the view and leads to Settings
 });
 
 test("Life in weeks draws the weeks from the birth date and counts the weeks written", async ({ page }, testInfo) => {
-  const state = lifeWeeks(backup.settings.birthDate, localDateString(), backup.dailyEntries.map((entry) => entry.date));
-  expect(state.kind).toBe("ready");
-  const weeks = (state as { weeks: LifeWeeks }).weeks;
-  expect(weeks.written).toBe(1);
-
   await page.goto("/dashboard");
   const nav = await reviewLinks(page);
   await expect(nav.getByRole("link")).toHaveText(["This week", "This year", "Life in weeks"]);
@@ -59,6 +54,11 @@ test("Life in weeks draws the weeks from the birth date and counts the weeks wri
   if (!phoneWidth(page)) await expect((await reviewLinks(page)).getByRole("link", { name: "Life in weeks" })).toHaveAttribute("aria-current", "page");
 
   const leaf = page.getByRole("region", { name: "Your life in weeks" });
+  const shownToday = pathDay(new URL((await leaf.getByRole("link", { name: "Open today’s page" }).getAttribute("href"))!, page.url()).href, "/journal/");
+  const state = lifeWeeks(backup.settings.birthDate, shownToday, backup.dailyEntries.map((entry) => entry.date));
+  expect(state.kind).toBe("ready");
+  const weeks = (state as { weeks: LifeWeeks }).weeks;
+  expect(weeks.written).toBe(1);
   await expect(leaf.getByText(lifeSummary(weeks), { exact: true })).toBeVisible();
   for (const label of ["Weeks lived", "Weeks you wrote in", "This week", "Weeks to come"]) await expect(leaf.getByRole("listitem").filter({ hasText: label })).toBeVisible();
   const rows = leaf.getByRole("list", { name: "Years of your life" });
