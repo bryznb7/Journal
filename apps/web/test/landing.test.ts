@@ -297,7 +297,7 @@ test("verify-email offers resend only for invalid links", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
   const start = all.indexOf("export function VerifyEmailForm");
   const src = all.slice(start, all.indexOf("export function", start + 1));
-  for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'purpose !== "email"', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
+  for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'setMessage("This verification link is invalid."); setCanResend(true);', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
 });
 
 test("landing asks for an invitation, signs in and creates an account in the hero and the closing card", async () => {

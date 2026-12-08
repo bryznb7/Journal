@@ -18,8 +18,7 @@ The test fails when a file holds more comments than `scripts/comments-baseline.j
 `node scripts/comments.mjs list [paths]` prints them, `stats` totals them, and `update` lowers the baseline to what is left and never raises it; `/delete-comment` clears them.
 `npm --prefix apps/web test` runs `typecheck` (`next typegen && tsc --noEmit`, so the route types are fresh and a type error fails without a build), then `lint` (`eslint . --max-warnings 0`; `apps/web/eslint.config.mjs` is Next's `core-web-vitals` and `typescript` configs with no rule overrides), then the unit tests (`tsx --import ./test/css-modules.mjs --test test/*.test.ts`; the import hook loads each `*.module.css` as an object that maps every class to its own name, so components with CSS modules render in tests).
 ESLint runs with no baseline: every rule applies to all of `apps/web`.
-Where an effect really must set state, the line carries a bare `eslint-disable-next-line` (one today: the verify-email fragment).
-Every suppression counts against the comments baseline, and a GitHub issue tracks removing it (ADR 0038 has the render rules they bend).
+No line in `apps/web` suppresses a rule: code that trips one is reshaped instead (ADR 0038 has the render rules, ADR 0033 the full page loads), and a suppression would count against the comments baseline, which allows none there.
 Browser-only values use `useClientValue` (`components/use-client-value.ts`, `useSyncExternalStore` with a server snapshot), and per-load state is cleared with `useResetOn` (`components/use-reset-on.ts`) in the render that starts the load, not in the effect.
 Run `npm --prefix apps/web run build` for the production frontend.
 

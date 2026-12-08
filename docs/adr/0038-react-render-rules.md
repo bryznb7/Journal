@@ -16,6 +16,7 @@ Clearing a load's state in an effect commits one frame that still shows the prev
 It never subscribes, so it suits values that change only through the component's own handlers or not at all; where the user can change the value, a choice held in state wins over the stored value from then on (the collapsed sidebar in `AppShell`, `usePromptOffset`, the landing `ThemeToggle`).
 `useIsClient` is true once rendering in the browser and false on the server and during hydration, for portals into `document.body`.
 `ResetPasswordForm` reads its fragment token this way: `null` until hydrated, and kept in state once used, because success removes it from the URL.
+`VerifyEmailForm` reads its fragment the same way and copies what it means into state (`readVerifyLink`) during the first render that sees it, because its effect then removes the fragment from the URL; the effect keeps only that `history.replaceState` and the email-change POST, guarded by a ref so a Strict Mode remount posts once.
 `useResetOn(deps, reset)` calls `reset()` during render whenever a value in `deps` differs (`Object.is`) from the last render's, React's "adjusting state when a prop changes" pattern, so a load's state is cleared in the same render that starts it.
 `reset()` may only set the calling component's state, and the first render never resets, since state starts out reset.
 `DayEditor` and `ThoughtEditor` reset each load this way, `SearchPalette` opens on a clean window in the render that opens it, and `ThoughtsScreen` makes its search box follow the URL query when Back or a filter link changes it.
@@ -26,7 +27,7 @@ Each start aborts the previous run, kept in a ref that only the start writes, so
 
 ## Consequences
 
-Where an effect still sets state, the line carries a bare `eslint-disable-next-line` and an issue tracks removing it.
+No `react-hooks` rule is suppressed in `apps/web`; a new case is shaped to pass (a value read with `useClientValue`, state adjusted during render, or state set in a promise callback) rather than suppressed.
 Passing a fresh object from `read()` on every call makes React re-render forever.
 
 ## Code
@@ -37,7 +38,7 @@ Passing a fresh object from `read()` on every call makes React re-render forever
 - `apps/web/components/app-shell.tsx`: `AppShell`
 - `apps/web/components/confirm-dialog.tsx`: `ConfirmDialog`
 - `apps/web/components/search-palette.tsx`: `SearchPalette`
-- `apps/web/features/account/auth-forms.tsx`: `ResetPasswordForm`
+- `apps/web/features/account/auth-forms.tsx`: `ResetPasswordForm`, `VerifyEmailForm`, `readVerifyLink`
 - `apps/web/features/journal/use-autosave.ts`: `useAutosave`
 - `apps/web/features/settings/settings-page.tsx`: `SettingsPage` (`startLoad`, `readSettings`, `showLoaded`)
 - `apps/web/features/settings/reminder-card.tsx`: `ReminderCard` (`startLoad`, `readReminder`, `showLoaded`)

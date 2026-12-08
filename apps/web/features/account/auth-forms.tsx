@@ -308,9 +308,19 @@ export function ForgotPasswordForm({ siteKey }: { siteKey?: string }) {
   </>;
 }
 
+export function readVerifyLink(fragment: string): { token: string; emailToken: string } {
+  const values = new URLSearchParams(fragment.slice(1));
+  const token = values.get("token") ?? "";
+  return values.get("purpose") === "email" ? { token: "", emailToken: token } : { token, emailToken: "" };
+}
+
+const readFragment = () => location.hash;
+
 export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   const bot = useBotCheck(siteKey);
   const started = useRef(false);
+  const fragment = useClientValue<string | null>(readFragment, null);
+  const [emailToken, setEmailToken] = useState<string | null>(null);
   const [message, setMessage] = useState("Verifying your email…");
   const [canResend, setCanResend] = useState(false);
   const [email, setEmail] = useState("");
@@ -320,23 +330,24 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   const [password, setPassword] = useState("");
   const resendEmail = useRef<HTMLInputElement>(null);
   const expired = useRef(false);
+  if (emailToken === null && fragment !== null) {
+    const link = readVerifyLink(fragment);
+    setEmailToken(link.emailToken);
+    if (link.token) { setToken(link.token); setMessage(""); }
+    else if (!link.emailToken) { setMessage("This verification link is invalid."); setCanResend(true); }
+  }
   useEffect(() => {
     if (expired.current && canResend && !token) { expired.current = false; resendEmail.current?.focus(); }
   }, [canResend, token]);
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const values = new URLSearchParams(location.hash.slice(1));
-    const found = values.get("token");
-    const purpose = values.get("purpose") ?? "verify";
+    if (emailToken === null) return;
     history.replaceState(null, "", location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!found) { setMessage("This verification link is invalid."); setCanResend(true); return; }
-    if (purpose !== "email") { setToken(found); setMessage(""); return; }
-    accountRequest("/api/auth/verify", { token: found, purpose })
+    if (!emailToken || started.current) return;
+    started.current = true;
+    accountRequest("/api/auth/verify", { token: emailToken, purpose: "email" })
       .then(() => setMessage("Email verified. You can sign in now."))
       .catch((error: ApiError) => setMessage(error.message));
-  }, []);
+  }, [emailToken]);
   async function verify(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
     try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); fullPageLoad("/dashboard"); }
