@@ -55,7 +55,7 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 
 ### Backlog after this pass
 
-- A client-side time limit for reads: neither `lib/api.ts` nor the API's server bounds a read, so a stalled connection leaves a region's placeholder up with no Retry.
+- The shell's own session check (`fetch("/api/auth/me")` in `app-shell.tsx`) still has no time limit; API-client reads now fail after 30 s (ADR 0073).
 - A final full e2e run and UX re-audit on a throwaway stack.
 - Ideas not started: an email when a passkey is added; moving the 000014 GIN indexes' pending-list flushes out of user writes (`fastupdate` or `gin_pending_list_limit`), which still make an occasional write wait a few seconds; a passkey sign-in limit that a shared IP with many open sign-in tabs cannot use up (each tab asks on load and every 4 minutes); the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
