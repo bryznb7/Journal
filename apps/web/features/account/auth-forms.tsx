@@ -9,6 +9,7 @@ import { useClientValue } from "../../components/use-client-value";
 import { AGE_RULE } from "../../lib/brand";
 import { localDateString, longDay } from "../../lib/dates";
 import { cleanCode } from "../../lib/two-factor";
+import { usePasskeySignIn } from "./passkey-sign-in";
 import styles from "./auth-forms.module.css";
 
 type ApiError = Error & { code?: string };
@@ -79,7 +80,7 @@ function FormError({ id, children }: { id: string; children: ReactNode }) {
 }
 
 function EmailField({ id, autoComplete, value, onChange, inputRef, invalid, errorId }: {
-  id: string; autoComplete: "username" | "email"; value: string; onChange: (value: string) => void;
+  id: string; autoComplete: "username" | "username webauthn" | "email"; value: string; onChange: (value: string) => void;
   inputRef?: Ref<HTMLInputElement>; invalid?: boolean; errorId?: string;
 }) {
   return <div className="field">
@@ -131,6 +132,10 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   const passwordInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
   useEffect(() => { if (codeNeeded) codeInput.current?.focus(); }, [codeNeeded]);
+  const passkeyButton = useRef<HTMLButtonElement>(null);
+  const passkey = usePasskeySignIn(passkeyButton, () => location.assign(returnTo()), (message) => flushSync(() => {
+    setError(message); setInvalid(""); setNotice(""); setUnverified(false);
+  }));
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setNotice(""); setUnverified(false);
     const withCheck = checkNeeded;
@@ -182,7 +187,7 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
       : <AuthHead title="Welcome back" lede="Your journal, thoughts and plans are here when you are." />}
     <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
       <div className={styles.group} hidden={codeNeeded}>
-        <EmailField id="sign-in-email" autoComplete="username" value={email} onChange={setEmail} inputRef={emailInput} invalid={credentialsInvalid} errorId="sign-in-error" />
+        <EmailField id="sign-in-email" autoComplete="username webauthn" value={email} onChange={setEmail} inputRef={emailInput} invalid={credentialsInvalid} errorId="sign-in-error" />
         <div className={styles.passwordGroup}>
           <PasswordField id="sign-in-password" autoComplete="current-password" value={password} onChange={setPassword} inputRef={passwordInput} invalid={credentialsInvalid} errorId="sign-in-error" />
           <Link href="/forgot-password" className={styles.forgot}>Forgot your password?</Link>
@@ -206,7 +211,10 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
       {error && <FormError id="sign-in-error">{error}</FormError>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       {checkNeeded && bot.widget}
-      <button type="submit" className="primary" disabled={pending || (checkNeeded && !bot.ready)}>Sign in</button>
+      <button type="submit" className="primary" disabled={pending || passkey.pending || (checkNeeded && !bot.ready)}>Sign in</button>
+      {passkey.ready && !codeNeeded && <button ref={passkeyButton} type="button" className="secondary" disabled={pending || passkey.pending} onClick={passkey.signIn}>
+        {passkey.pending ? "Waiting for your passkey…" : "Sign in with a passkey"}
+      </button>}
       {unverified && !checkNeeded && bot.widget}
       {unverified && <button type="button" className="secondary" disabled={pending || !bot.ready} onClick={resend}>Resend verification email</button>}
       {codeNeeded && <button type="button" className={`plain ${styles.quiet}`} onClick={switchCode}>{recovery ? "Use your authenticator app" : "Use a recovery code"}</button>}

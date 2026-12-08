@@ -19,6 +19,8 @@ type statedLimits struct {
 	UnverifiedDays       int `json:"unverifiedDays"`
 	EmailLinkHours       int `json:"emailLinkHours"`
 	ResetLinkHours       int `json:"resetLinkHours"`
+	Passkeys             int `json:"passkeys"`
+	PasskeyMinutes       int `json:"passkeyMinutes"`
 }
 
 func whole(t *testing.T, name string, value, unit time.Duration) int {
@@ -66,6 +68,8 @@ func TestStatedLimits(t *testing.T) {
 		UnverifiedDays:       whole(t, "unverifiedLifetime", unverifiedLifetime, 24*time.Hour),
 		EmailLinkHours:       whole(t, "the verification link lifetime", tokenLifetime("verify"), time.Hour),
 		ResetLinkHours:       whole(t, "the reset link lifetime", tokenLifetime("reset"), time.Hour),
+		Passkeys:             passkeyMax,
+		PasskeyMinutes:       whole(t, "passkeyCeremonyLifetime", passkeyCeremonyLifetime, time.Minute),
 	}
 	encoded, err := json.MarshalIndent(got, "", "  ")
 	if err != nil {

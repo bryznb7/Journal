@@ -17,7 +17,7 @@ Users can also set a daily reminder: an opt-in push notification, one per accoun
 | Area file | Read it when your work touches |
 |---|---|
 | [`codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, search, autosave and drafts, Markdown reading, the landing page, appearance, the installable app |
-| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passwords, rate limits, the bot check, email links, mail sending |
+| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords, rate limits, the bot check, email links, mail sending |
 | [`codebase/api.md`](codebase/api.md) | product routes, reminders, queries, migrations, release order, backup and restore, the storage cap |
 | [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the proxy and its headers, logs, the backup, alert and usage scripts, the Google Play settings |
 | [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |

@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, glyphs, type SaveState } from "../settings/settings-frame";
+import { PasskeysCard } from "./passkeys-card";
 import { SessionsCard } from "./sessions-card";
 import { TwoFactorCard } from "./two-factor-card";
 import styles from "./account.module.css";
@@ -136,6 +137,7 @@ export function AccountPage() {
     {open === "profile" && <ProfilePane />}
     {open === "security" && <Pane id="account-security-heading" title="Security" text="How you sign in to your journal.">
       <TwoFactorCard />
+      <PasskeysCard />
       <PasswordBlock />
     </Pane>}
     {open === "devices" && <SessionsCard />}

@@ -2,7 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-01, from code comments.
-Related: [0015](0015-tenant-isolation.md), [0026](0026-reminder-claims.md).
+Related: [0015](0015-tenant-isolation.md), [0026](0026-reminder-claims.md), [0071](0071-passkeys.md).
 
 ## Context
 
@@ -17,7 +17,7 @@ Every other query in the api is scoped to one user, so a statement that deletes 
 Signing up again for a still-unverified address sets `created_at` to now, so the 7 days restart.
 An account that holds an unexpired `verify` link is kept, so a resent link keeps the account for that link's 24 hours.
 Verified accounts and legacy rows without a password hash are never touched.
-`Service.PurgeExpired` deletes sessions and account tokens whose `expires_at` has passed, for every user; it is cross-tenant like `ClaimDueReminders`, and it never touches a live row.
+`Service.PurgeExpired` deletes sessions, account tokens and passkey ceremonies (ADR 0071) whose `expires_at` has passed, for every user; it is cross-tenant like `ClaimDueReminders`, and it never touches a live row.
 It then deletes the daily mail counts (`mail_daily_counts`, ADR 0013) of days before yesterday in UTC; they hold no user data, and yesterday stays so a send that straddles midnight still finds its row.
 `Service.RunPurge` runs both purges, one after the other, inside its loop on every tick until its context is done; each purge logs its own error and the loop carries on, and `cmd/api` feeds it an hourly ticker.
 
@@ -34,3 +34,4 @@ A new cross-tenant statement belongs on the short list in `docs/codebase/api.md`
 - `apps/api/internal/auth/routes.go`: `Service.register`
 - `apps/api/cmd/api/main.go`: the hourly `purgeTicker`
 - `apps/api/internal/auth/integration_test.go`: `runPurgeTicks`, `TestPurgeUnverified`, `TestPurgeKeepsAccountWithLiveVerifyLink`, `TestPurgeExpiredSessionsAndTokens`, `TestPurgeExpiredDropsOldMailCounts`, `TestRunPurgeOnePurgePerTick`
+- `apps/api/internal/auth/passkeys_test.go`: `TestPurgeExpiredDropsPasskeyCeremonies`

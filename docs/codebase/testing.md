@@ -63,6 +63,8 @@ They run through Caddy on a throwaway stack with the production build: in CI thr
 The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
 With that flag `public-pages.spec.ts` waits for the widget's token instead of network idle on `/sign-up`, `/forgot-password` and `/verify-email`, because Turnstile's iframe keeps a request open, and expects the test key's fixed token in the resend body.
 The sign-out e2e test runs only when `DAYBOOK_E2E_EMAIL` and `DAYBOOK_E2E_PASSWORD` are set.
+`apps/web/e2e/passkeys.spec.ts` adds a passkey through Chrome's virtual authenticator (the DevTools protocol's `WebAuthn` domain), signs out, signs in with "Sign in with a passkey" and removes it, with conditional mediation turned off so only the button can sign in; it needs the same two variables and skips on an IP-address base URL, so it does not run in `scripts/e2e-ci.sh` until that stack moves to `http://localhost:4318` (ADR 0071).
+It deletes the throwaway account's passkeys before and after, signing in with the password to do so.
 `apps/web` Playwright tests require a running local app, a signed-in storage state in an ignored file, and explicit restore opt-in; see its Playwright config.
 
 ## Deployment and script checks

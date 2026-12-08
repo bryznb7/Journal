@@ -17,6 +17,7 @@ Under PostgreSQL's default READ COMMITTED isolation, a plain `INSERT ... SELECT 
 Verification never asks for a second factor, so `verify` passes a nil secret and signs in only while the account has none.
 `FOR SHARE` makes the insert wait for any uncommitted change to that user row and then re-evaluate the condition against the committed row.
 When the row no longer matches, nothing is inserted, and the caller gets 401 `invalid_credentials` and no cookie.
+`startSession` and passkey sign-in share `Service.openSession` (token, device label, cookie, account JSON), and each passes the statement that stores its session; passkey sign-in's needs a verified email `FOR SHARE` in the same transaction as its conditional counter update (ADR 0071).
 
 ## Consequences
 
@@ -28,5 +29,6 @@ A new credential change must update the `users` row in the same transaction that
 
 ## Code
 
-- `apps/api/internal/auth/routes.go`: `Service.startSession`, `Service.signIn`, `Service.verify`
+- `apps/api/internal/auth/routes.go`: `Service.openSession`, `Service.startSession`, `Service.signIn`, `Service.verify`
+- `apps/api/internal/auth/passkeys.go`: `Service.passkeySignInFinish`
 - `apps/api/internal/auth/integration_test.go`: `TestSessionNotStoredAfterConcurrentPasswordChange`, `TestSessionWaitsForUncommittedPasswordChange`, `TestSessionNotStoredAfterConcurrentTwoFactorEnable`

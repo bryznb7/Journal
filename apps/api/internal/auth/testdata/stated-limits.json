@@ -6,5 +6,7 @@
   "recoveryCodes": 10,
   "unverifiedDays": 7,
   "emailLinkHours": 24,
-  "resetLinkHours": 1
+  "resetLinkHours": 1,
+  "passkeys": 10,
+  "passkeyMinutes": 5
 }

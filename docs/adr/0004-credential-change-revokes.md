@@ -16,6 +16,7 @@ So a reset link mailed to the old address stops working once an email change is 
 `revokeAccountTokens` leaves `verify` tokens alone: only unverified accounts hold one, and these routes need a verified account.
 Turning on two-factor sign-in (`Service.twoFactorEnable`) deletes every other session of the user in the same transaction that stores the secret; the device that turned it on keeps its session.
 A password reset leaves two-factor sign-in on, so an inbox alone does not get past it.
+A password change, a reset and an email change keep passkeys, and adding or removing a passkey ends no session; a passkey someone else added therefore outlives a reset, and the owner removes it in the Passkeys block (ADR 0071).
 
 ## Consequences
 

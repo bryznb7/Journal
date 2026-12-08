@@ -69,7 +69,8 @@ test("every auth form sits on one leaf with its own single h1 that names the lea
 test("sign-in shows the centred leaf: username email, a Show password toggle, Forgot and a quiet Create an account line", () => {
   const html = page(SignInForm as never);
   assert.ok(html.includes(">Welcome back</h1>"));
-  assert.match(html, /<input[^>]*id="sign-in-email"[^>]*autoComplete="username"[^>]*autoCapitalize="none"[^>]*autoCorrect="off"/i);
+  assert.match(html, /<input[^>]*id="sign-in-email"[^>]*autoComplete="username webauthn"[^>]*autoCapitalize="none"[^>]*autoCorrect="off"/i);
+  assert.ok(!html.includes("Sign in with a passkey"), "the passkey button waits for the browser to say it can");
   assert.match(html, /<input[^>]*id="sign-in-password"[^>]*type="password"[^>]*autoComplete="current-password"/i);
   assert.match(html, /<button type="button"[^>]*aria-pressed="false" aria-controls="sign-in-password">Show<span class="visually-hidden"> password<\/span><\/button>/);
   assert.ok(html.includes(">Forgot your password?</a>"));

@@ -18,6 +18,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.</li>
       <li>A new email address you asked for, kept until you confirm it or the link expires.</li>
       <li>If you turn on two-factor sign-in, its secret key and your recovery codes, the codes stored only as a hash. Turning it off or deleting your account removes them.</li>
+      <li>If you add passkeys, for each one its public key and credential ID, the name you give it, when it was added and last used, the model ID its authenticator reports, and whether it is synced. The private key stays on your device or in your password manager and is never sent to us. While you add a passkey or sign in with one, the server keeps a one-time challenge for up to 5 minutes. Removing a passkey or deleting your account removes its data.</li>
     </ul>
     <h2>Age</h2>
     <p>Sign-up asks you to confirm: “{AGE_RULE}”</p>
@@ -59,6 +60,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Delete the version history of a journal day.</li>
       <li>Restore a backup.</li>
       <li>Change your name, email or password.</li>
+      <li>Add, rename or remove passkeys.</li>
       <li>Turn off reminders.</li>
       <li>Delete your account with your current password, which deletes your data.</li>
     </ul>

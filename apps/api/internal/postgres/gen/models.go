@@ -50,6 +50,29 @@ type MailDailyCount struct {
 	Sent int32       `json:"sent"`
 }
 
+type Passkey struct {
+	ID             int64              `json:"id"`
+	UserID         int64              `json:"user_id"`
+	CredentialID   []byte             `json:"credential_id"`
+	PublicKey      []byte             `json:"public_key"`
+	SignCount      int64              `json:"sign_count"`
+	Aaguid         []byte             `json:"aaguid"`
+	Transports     []string           `json:"transports"`
+	BackupEligible bool               `json:"backup_eligible"`
+	BackedUp       bool               `json:"backed_up"`
+	Name           string             `json:"name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt     pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type PasskeyCeremony struct {
+	TokenHash []byte             `json:"token_hash"`
+	UserID    pgtype.Int8        `json:"user_id"`
+	Purpose   string             `json:"purpose"`
+	Session   []byte             `json:"session"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
+}
+
 type PushSubscription struct {
 	Endpoint  string             `json:"endpoint"`
 	UserID    int64              `json:"user_id"`
@@ -109,6 +132,7 @@ type User struct {
 	TotpEnabledAt     pgtype.Timestamptz `json:"totp_enabled_at"`
 	TotpLastStep      pgtype.Int8        `json:"totp_last_step"`
 	StorageBytes      int64              `json:"storage_bytes"`
+	PasskeyHandle     []byte             `json:"passkey_handle"`
 }
 
 type WishlistItem struct {

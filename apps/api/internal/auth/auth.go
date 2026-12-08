@@ -16,11 +16,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const sessionCookie = "daybook_session"
+
+const (
+	sessionLifetime = 30 * 24 * time.Hour
+	authBodyMax     = 8 << 10
+)
 
 const (
 	limitWindow        = 15 * time.Minute
@@ -72,6 +78,7 @@ type Service struct {
 	trustProxy bool
 	allowlist  map[string]struct{}
 	botCheck   BotCheck
+	passkeys   *webauthn.WebAuthn
 	mu         sync.Mutex
 	attempts   map[string]attempt
 	addressKey [32]byte
@@ -86,6 +93,14 @@ type attempt struct {
 func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool, allowlist []string) *Service {
 	service := &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
 	rand.Read(service.addressKey[:])
+	switch passkeys, err := relyingParty(origin); {
+	case err != nil:
+		logger.Error("passkeys off", "error", err)
+	case passkeys == nil:
+		logger.Info("passkeys off: the origin's host is an IP address, and passkeys need a domain name such as localhost")
+	default:
+		service.passkeys = passkeys
+	}
 	if len(allowlist) > 0 {
 		service.allowlist = make(map[string]struct{}, len(allowlist))
 		for _, email := range allowlist {
@@ -117,8 +132,12 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	if err != nil {
 		return sessions.RowsAffected(), err
 	}
+	ceremonies, err := s.db.Exec(ctx, `DELETE FROM passkey_ceremonies WHERE expires_at < $1`, now)
+	if err != nil {
+		return sessions.RowsAffected() + tokens.RowsAffected(), err
+	}
 	counts, err := s.db.Exec(ctx, `DELETE FROM mail_daily_counts WHERE day < $1`, now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
-	return sessions.RowsAffected() + tokens.RowsAffected() + counts.RowsAffected(), err
+	return sessions.RowsAffected() + tokens.RowsAffected() + ceremonies.RowsAffected() + counts.RowsAffected(), err
 }
 
 func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {

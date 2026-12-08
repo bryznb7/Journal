@@ -187,6 +187,14 @@ test("AC-20 privacy says what it must", () => {
   for (const s of ["no third-party fonts or embeds", "when the operator sets it up"]) assert.ok(!html.includes(s), s);
 });
 
+test("privacy says what a passkey stores, for as long as the code keeps it", () => {
+  const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
+  const html = render(PrivacyText, {});
+  for (const s of ["public key and credential ID", "the name you give it", "when it was added and last used", "model ID its authenticator reports", "whether it is synced",
+    "The private key stays on your device or in your password manager and is never sent to us.", `one-time challenge for up to ${stated.passkeyMinutes} minutes`,
+    "Removing a passkey or deleting your account removes its data.", "Add, rename or remove passkeys."]) assert.ok(html.includes(s), s);
+});
+
 test("AC-21 no age in years", () => {
   for (const file of [...texts, "features/help/help-text.tsx", "features/landing/landing-page.tsx"]) assert.doesNotMatch(read(file), /\d+\s*years? old/, file);
 });
