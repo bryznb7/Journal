@@ -7,7 +7,7 @@ import test from "node:test";
 test("font aliases are defined where Next font variables exist", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const root = /^:root\s*\{([\s\S]*?)^\}/m.exec(css)?.[1] ?? "";
-  const body = /^body\s*\{([^}]*)\}/m.exec(css)?.[1] ?? "";
+  const body = block(css, "body");
   assert.doesNotMatch(root, /--(?:reading|ui):/);
   assert.match(body, /--reading:\s*var\(--font-literata\)/);
   assert.match(body, /--ui:\s*var\(--font-figtree\)/);
@@ -15,15 +15,22 @@ test("font aliases are defined where Next font variables exist", () => {
 
 test("text inputs keep their size, border and inherited font", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /input\s*\{[^}]*font:\s*inherit/);
-  assert.match(css, /input\s*\{[^}]*padding:\s*\.68rem\s+\.8rem/);
-  assert.match(css, /input\s*\{[^}]*border:\s*1px solid var\(--control\)/);
+  const input = block(css, "input");
+  assert.match(input, /font:\s*inherit/);
+  assert.match(input, /padding:\s*\.68rem\s+\.8rem/);
+  assert.match(input, /border:\s*1px solid var\(--control\)/);
 });
 
 function block(css: string, selector: string): string {
-  const start = css.indexOf(`${selector} {`);
-  assert.notEqual(start, -1, `${selector} block exists`);
-  return css.slice(start, css.indexOf("}", start));
+  const match = new RegExp(`^[ \\t]*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{`, "m").exec(css);
+  assert.ok(match, `${selector} block exists`);
+  const start = match.index;
+  let depth = 0;
+  for (let i = start + match[0].length - 1; i < css.length; i++) {
+    if (css[i] === "{") depth++;
+    else if (css[i] === "}" && --depth === 0) return css.slice(start, i);
+  }
+  assert.fail(`${selector} block is never closed`);
 }
 
 const TOKENS: Record<string, [string, string]> = {
@@ -82,7 +89,7 @@ test("the Open Planner token names are gone from globals.css and every module", 
     }
   }
   assert.deepEqual(hits, []);
-  assert.doesNotMatch(/^body\s*\{([^}]*)\}/m.exec(css)?.[1] ?? "", /background-image/, "the desk grid is gone");
+  assert.doesNotMatch(block(css, "body"), /background-image/, "the desk grid is gone");
 });
 
 test("globals.css keeps no screen styles that moved into modules", () => {
@@ -110,6 +117,20 @@ test("colour pairs meet WCAG 2.2 AA in both themes", () => {
     check("--on-ink", "--ink", 4.5);
     for (const fg of ["--focus", "--control", "--red", "--green"]) for (const bg of grounds) check(fg, bg, 3);
   }
+});
+
+test("paper takes the light tokens in every theme, and the shell's chrome never prints", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const print = css.slice(css.indexOf("@media print {"));
+  const declarations = (text: string) => text.split("\n").map((line) => line.trim()).filter((line) => /^(--[\w-]+|color-scheme):/.test(line)).sort();
+  const light = declarations(block(css, ":root")).filter((line) => !line.startsWith("--radius"));
+  assert.deepEqual(declarations(block(print, "[data-theme]")), light);
+  assert.match(print, /\.skip-link, #status, \.toast \{ display: none; \}/);
+  assert.match(css, /^@page \{\n\s+margin: 18mm 16mm 20mm;\n\s+@bottom-center \{ content: counter\(page\);/m);
+  assert.match(css, /^@page :first \{\n\s+@bottom-center \{ content: none; \}/m);
+  const shell = readFileSync(new URL("../components/app-shell.module.css", import.meta.url), "utf8");
+  assert.match(shell.slice(shell.lastIndexOf("@media print {")), /\.sidebar,\s*\.topBar,\s*\.tabBar,\s*\.menu,\s*\.banner,\s*\.drafts \{\s*display: none;/);
+  assert.match(readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8"), /<p role="status" className=\{`note \$\{styles\.drafts\}`\}>Unsaved writing/);
 });
 
 test("the focus ring is 2px of the focus blue, offset 2px", () => {

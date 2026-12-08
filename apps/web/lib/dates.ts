@@ -67,6 +67,19 @@ export function localDayRange(date: string): { from: string; to: string } {
   return { from: new Date(y, m - 1, d).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
 }
 
+function zoneDay(at: number, timeZone: string | undefined): string {
+  const parts = new Intl.DateTimeFormat([], { timeZone, calendar: "gregory", numberingSystem: "latn", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+  const part = (type: string) => parts.find((value) => value.type === type)?.value ?? "";
+  return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
+}
+
+export function dayInZone(at: number, timeZone?: string): string | null {
+  if (!Number.isFinite(at) || Math.abs(at) > 8.64e15) return null;
+  let day: string;
+  try { day = zoneDay(at, timeZone || undefined); } catch { day = zoneDay(at, undefined); }
+  return isValidDate(day) ? day : null;
+}
+
 export function isValidDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -131,6 +144,27 @@ export function dayMonth(date: string, today: string): string {
 
 export function longDay(date: string, today: string): string {
   return `${weekdayOf(date)} ${dayMonth(date, today)}`;
+}
+
+export function fullDate(date: string): string {
+  const { month, day } = dayParts(date);
+  return `${day} ${MONTH_NAMES[month - 1]} ${date.slice(0, 4)}`;
+}
+
+export function fullDay(date: string): string {
+  return `${weekdayOf(date)} ${fullDate(date)}`;
+}
+
+export function dateSpan(from: string, to: string): string {
+  const start = dayParts(from);
+  const end = dayParts(to);
+  if (from.slice(5, 10) === "01-01" && to.slice(5, 10) === "12-31") {
+    return start.year === end.year ? from.slice(0, 4) : `${from.slice(0, 4)} to ${to.slice(0, 4)}`;
+  }
+  if (from === to) return fullDate(from);
+  if (start.year !== end.year) return `${fullDate(from)} to ${fullDate(to)}`;
+  if (start.month !== end.month) return `${start.day} ${MONTH_NAMES[start.month - 1]} to ${fullDate(to)}`;
+  return `${start.day} to ${fullDate(to)}`;
 }
 
 export function shortDay(date: string, today: string): string {

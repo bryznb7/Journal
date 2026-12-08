@@ -253,7 +253,7 @@ export function WriteCrop() {
 
 export function KeepCrop() {
   return (
-    <Crop title="Thoughts" caption="Two thoughts and a wish.">
+    <Crop title="Thoughts" caption="Two thoughts and a goal.">
       <span className={styles.rows}>
         {SAMPLE_THOUGHTS.map((thought) => (
           <span key={thought.title} className={styles.row}>

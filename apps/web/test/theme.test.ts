@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ThemeBootstrap, themeBootstrap } from "../components/theme-bootstrap";
 import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
 import type { Settings } from "../lib/types";
 
@@ -24,15 +28,36 @@ test("applyThemeColor keeps one leading theme-color tag for Light or Dark and re
   assert.deepEqual(head, []);
 });
 
-test("the bootstrap script marks its theme-color tag so React cannot adopt it", () => {
-  const bootstrap = readFileSync(new URL("../public/theme-bootstrap.js", import.meta.url), "utf8");
-  assert.match(bootstrap, /meta\.setAttribute\("property", "daybook-theme-color"\)/);
+function runBootstrap(stored: string | null | Error) {
+  const root = { dataset: {} as DOMStringMap };
+  const head: Record<string, string>[] = [];
+  const getItem = (key: string) => {
+    if (stored instanceof Error) throw stored;
+    return key === "daybook:theme" ? stored : null;
+  };
+  const createElement = () => {
+    const meta: Record<string, string> & { setAttribute?(name: string, value: string): void } = {};
+    meta.setAttribute = (name: string, value: string) => { meta[name] = value; };
+    return meta;
+  };
+  runInNewContext(themeBootstrap, { localStorage: { getItem }, document: { documentElement: root, head: { prepend: (meta: Record<string, string>) => head.unshift(meta) }, createElement }, JSON });
+  return { theme: root.dataset.theme, head: head.map(({ id, name, content, property }) => ({ id, name, content, property })) };
+}
+
+test("the bootstrap applies a stored Light or Dark choice with one marked theme-color tag, and System with none", () => {
+  const tag = (content: string) => ({ id: "daybook-theme-color", name: "theme-color", content, property: "daybook-theme-color" });
+  assert.deepEqual(runBootstrap(JSON.stringify({ appearanceMode: "dark" })), { theme: "dark", head: [tag("#121417")] });
+  assert.deepEqual(runBootstrap(JSON.stringify({ appearanceMode: "light" })), { theme: "light", head: [tag("#f3f4f6")] });
+  assert.deepEqual(runBootstrap(JSON.stringify({ appearanceMode: "system" })), { theme: "system", head: [] });
+  for (const stored of [null, "{broken", JSON.stringify({ appearanceMode: "sepia" }), new Error("blocked")]) {
+    assert.deepEqual(runBootstrap(stored), { theme: undefined, head: [] }, String(stored));
+  }
 });
 
 test("title-bar colours match --ground across css, layout, bootstrap, theme, manifest and offline page", () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const css = read("../app/globals.css");
-  const files = { layout: read("../app/layout.tsx"), bootstrap: read("../public/theme-bootstrap.js"), theme: read("../lib/theme.ts"), offline: read("../public/offline.html") };
+  const files = { layout: read("../app/layout.tsx"), bootstrap: themeBootstrap, theme: read("../lib/theme.ts"), offline: read("../public/offline.html") };
   const manifest = read("../app/manifest.ts");
   for (const colour of ["#f3f4f6", "#121417"]) {
     assert.ok(css.includes(`--ground: ${colour}`), `--ground ${colour}`);
@@ -68,12 +93,10 @@ test("shell keeps theme writes disabled through pending or failed initial load",
   assert.match(shell, /body: JSON\.stringify\(choice\.body\)/);
 });
 
-test("root layout loads theme-bootstrap.js as a plain blocking nonced script in head, not next/script", () => {
+test("the theme bootstrap is a plain blocking nonced inline script in the root layout's head, not next/script", () => {
+  assert.equal(renderToStaticMarkup(createElement(ThemeBootstrap, { nonce: "n0nce" })), `<script nonce="n0nce">${themeBootstrap}</script>`);
   const src = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
   assert.ok(!/from "next\/script"|<Script\b/.test(src), "next/script defers the bootstrap past DOMContentLoaded");
   const head = src.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? "";
-  const tag = head.match(/<script\b[^>]*>/)?.[0] ?? "";
-  assert.match(tag, /src="\/theme-bootstrap\.js"/);
-  assert.match(tag, /nonce=\{nonce\}/);
-  assert.doesNotMatch(tag, /\b(async|defer)\b/);
+  assert.equal(head.trim(), "<ThemeBootstrap nonce={nonce} />");
 });

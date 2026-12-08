@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { icons, type Section } from "../../components/icons";
-import { dayRange, localDateString, longDay, shortDay, weekdayOf } from "../../lib/dates";
+import { dayRange, localDateString, shortDay, weekdayOf } from "../../lib/dates";
 import { dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../../lib/dashboard-stats";
 import { markdownToPlain } from "../../lib/markdown";
 import { memoryHref } from "../../lib/memories";
@@ -39,11 +39,11 @@ function Week({ m }: { m: Model }) {
       <ol className={styles.week} aria-label="Last 7 days">
         {x.week.map((day) => (
           <li key={day.date}>
-            <Link href={`/journal/${day.date}`} className={cx(styles.day, weekend(day.date), day.date === m.today && styles.today)} aria-current={day.date === m.today ? "date" : undefined}
-              aria-label={`${longDay(day.date, m.today)}${day.words ? `, ${words(day.words)}` : ", not written"}`}>
+            <Link href={`/journal/${day.date}`} className={cx(styles.day, weekend(day.date), day.date === m.today && styles.today)} aria-current={day.date === m.today ? "date" : undefined}>
               <span className={styles.dayName}>{weekdayOf(day.date, "short")}</span>
-              <span className={styles.dayNum}>{Number(day.date.slice(8))}</span>
-              {day.words ? <span className={styles.dayWords}>{day.words.toLocaleString()}</span> : <span className={styles.dayDash} />}
+              <span className={styles.dayNum}>{` ${Number(day.date.slice(8))}`}</span>
+              <span className="visually-hidden">{day.words ? `, ${words(day.words)}` : ", not written"}</span>
+              {day.words ? <span className={styles.dayWords} aria-hidden="true">{day.words.toLocaleString()}</span> : <span className={styles.dayDash} />}
             </Link>
           </li>
         ))}
@@ -146,12 +146,21 @@ function Thoughts({ m }: { m: Model }) {
   );
 }
 
-export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
-  const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
+export function HomeView({ m, editor, waiting }: { m: Model | null; editor?: ReactNode; waiting?: ReactNode }) {
   return (
     <div className={styles.home}>
       <div className={styles.grid}>
         <div className={styles.slot}>{editor}</div>
+        {m ? <Parts m={m} /> : waiting && <div className={`leaf ${styles.rail} ${styles.waiting}`}>{waiting}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Parts({ m }: { m: Model }) {
+  const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
+  return (
+    <>
         <div className={`leaf ${styles.rail}`}>
           <Week m={m} />
           <Memory m={m} />
@@ -166,7 +175,6 @@ export function HomeView({ m, editor }: { m: Model; editor?: ReactNode }) {
             <Link className={`plain ${styles.action}`} href={`/year/${reviewYear(m.today)}`}>Year in review{icons.right}</Link>
           </section>
         </div>
-      </div>
-    </div>
+    </>
   );
 }

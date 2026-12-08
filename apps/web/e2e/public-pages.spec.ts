@@ -37,6 +37,7 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   expect(signedOut.status).toBe(200);
   expect(signedOut.body).toContain(HERO);
   expect(signedOut.body).not.toContain("Opening Dearo");
+  expect(signedOut.body).not.toContain("[owner to set");
   expect(signedOut.cacheControl).toContain("no-store");
 
   const hinted = await getRoot(baseURL, { cookie: "daybook_session=x" });
@@ -67,7 +68,14 @@ test("unknown and invalid routes return the branded 404", async ({ baseURL }) =>
   expect(hinted.body).toContain('href="/dashboard"');
 
   const year = await get("/year/abcd");
-  expect(year.body).toContain("Page not found.");
+  expect(year.status).toBe(404);
+  expect(year.body).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
+
+  for (const path of ["/journal/not-a-date", "/journal/2026-13-45", "/year/12", "/thoughts/abc"]) {
+    expect((await get(path)).status, path).toBe(404);
+    expect((await get(path, { cookie: "daybook_session=x" })).status, `${path} with the cookie hint`).toBe(404);
+  }
+  for (const path of ["/journal/2026-12-08", "/year/2026", "/thoughts/new"]) expect((await get(path)).status, path).toBe(200);
 });
 
 test("expired verification link offers a new one", async ({ page }) => {
@@ -120,6 +128,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
     await page.goto("/sign-in");
     await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
+    expect(await page.evaluate(() => document.fonts.ready.then((fonts) => [...fonts].find((font) => font.family === "Figtree")?.status))).toBe("loaded");
     expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), "offline page CSP violations").toBe(0);
     expect(await page.evaluate("typeof reload")).toBe("function");
     await page.evaluate("window.removeEventListener('online', reload)");
@@ -131,7 +140,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
   }
 });
 
-test("the worker caches only the offline page, its icon and its two scripts", async ({ browser, baseURL }) => {
+test("the worker caches only the offline page, its icon, its two scripts and its two fonts", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
@@ -148,7 +157,7 @@ test("the worker caches only the offline page, its icon and its two scripts", as
       }
       return paths.sort();
     });
-    expect(cached).toEqual(["/icon-192.png", "/offline-theme.js", "/offline.html", "/offline.js"]);
+    expect(cached).toEqual(["/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2", "/icon-192.png", "/offline-theme.js", "/offline.html", "/offline.js"]);
   } finally {
     await context.close();
   }
@@ -373,7 +382,7 @@ test("toggle is local, persistent and keyboard-operable", async ({ browser, base
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
     expect(await page.evaluate(() => localStorage.getItem("daybook:theme"))).toBe('{"appearanceMode":"dark"}');
-    expect(urls.filter((u) => u.includes("/api/"))).toEqual([]);
+    expect(urls.filter((u) => u.includes("/api/") && !u.endsWith("/api/auth/passkey/begin"))).toEqual([]);
     await page.reload();
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
@@ -511,7 +520,7 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
   try {
     await signedIn.addInitScript(watch);
     const page = await signedIn.newPage();
-    for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`]) {
+    for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`, "/life"]) {
       const res = await page.goto(path);
       const csp = await cspHeaders(res);
       expect(csp, `${path} CSP entries`).toHaveLength(1);

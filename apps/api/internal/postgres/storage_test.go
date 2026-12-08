@@ -1,9 +1,12 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -67,15 +70,10 @@ func TestUserStorageBytesIsTenantScoped(t *testing.T) {
 	}
 }
 
-func lowCap(t *testing.T) {
-	old := MaxUserStorageBytes
-	MaxUserStorageBytes = 4096
-	t.Cleanup(func() { MaxUserStorageBytes = old })
-}
-
 func TestCappedWritesRefuseGrowthPastTheCap(t *testing.T) {
-	lowCap(t)
+	t.Parallel()
 	ctx, tx, store := journalTx(t)
+	store.storageCap = 4096
 	user := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	wish := wishlist.Input{Title: "w", Notes: "n", Category: "c", StartsOn: "2026-09-01", EndsOn: "2026-09-02"}
@@ -107,8 +105,8 @@ func TestCappedWritesRefuseGrowthPastTheCap(t *testing.T) {
 	if _, err := tx.Exec(ctx, "INSERT INTO daily_entries (user_id, date, content, created_at, updated_at) VALUES ($1, '2026-09-01', $2, now(), now())", user, strings.Repeat("f", int(fill))); err != nil {
 		t.Fatal(err)
 	}
-	if total := bytes(); total < 4000 || total > MaxUserStorageBytes {
-		t.Fatalf("setup: UserStorageBytes = %d, want 4000..%d", total, MaxUserStorageBytes)
+	if total := bytes(); total < 4000 || total > store.storageCap {
+		t.Fatalf("setup: UserStorageBytes = %d, want 4000..%d", total, store.storageCap)
 	}
 	state := func() string {
 		var value string
@@ -209,8 +207,9 @@ func TestLockTimeoutReturnsBusy(t *testing.T) {
 }
 
 func TestJournalSaveRespectsTheCap(t *testing.T) {
-	lowCap(t)
+	t.Parallel()
 	ctx, tx, store := journalTx(t)
+	store.storageCap = 4096
 	user := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	old := strings.Repeat("a", 100)
@@ -252,7 +251,7 @@ func TestJournalSaveRespectsTheCap(t *testing.T) {
 }
 
 func TestJournalVersionsNearTheCap(t *testing.T) {
-	lowCap(t)
+	t.Parallel()
 	now := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	const date = "2026-09-01"
 	old := strings.Repeat("o", 500)
@@ -260,6 +259,7 @@ func TestJournalVersionsNearTheCap(t *testing.T) {
 
 	setup := func(t *testing.T, before int64) (context.Context, pgx.Tx, *Store, int64, *string) {
 		ctx, tx, store := journalTx(t)
+		store.storageCap = 4096
 		user := newTestUser(t, tx)
 		entry, err := store.SaveDailyEntry(ctx, user, date, old, nil, false, now.Add(-11*time.Minute))
 		if err != nil {
@@ -340,4 +340,36 @@ func TestJournalVersionsNearTheCap(t *testing.T) {
 			t.Fatalf("UserStorageBytes = %d, %v; want 3400", got, err)
 		}
 	})
+}
+
+func TestStorageCapFixture(t *testing.T) {
+	t.Parallel()
+	got, err := json.MarshalIndent(struct {
+		MaxUserStorageMiB  int    `json:"maxUserStorageMiB"`
+		StorageFullMessage string `json:"storageFullMessage"`
+	}{maxUserStorageMiB, ErrStorageFull.Error()}, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = append(got, '\n')
+	if limit := NewStore(nil).storageCap; limit != int64(maxUserStorageMiB)<<20 {
+		t.Fatalf("NewStore caps an account at %d bytes, want %d MiB", limit, maxUserStorageMiB)
+	}
+	path := filepath.Join("testdata", "storage-cap.json")
+	want, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		t.Fatalf("%s was missing and has been written; review it, then run the tests again", path)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), got) {
+		t.Fatalf("%s no longer matches maxUserStorageMiB and ErrStorageFull; delete it and run the tests again to regenerate it", path)
+	}
 }

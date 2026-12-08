@@ -12,10 +12,15 @@ type LegalKey = keyof typeof LEGAL_ENV;
 type LegalValues ={ status: "draft" | "final" } & Record<LegalKey, string | null>;
 
 const UNSAFE = /[\u0000-\u001f\u007f<>]/;
+const SPACE_AT_ENDS = /^\p{White_Space}+|\p{White_Space}+$/gu;
+
+function trimmed(raw: string | undefined): string {
+  return (raw ?? "").replace(SPACE_AT_ENDS, "");
+}
 
 function clean(raw: string | undefined): string | null {
-  const value = raw?.trim() ?? "";
-  return value.length === 0 || value.length > 120 || UNSAFE.test(value) ? null : value;
+  const value = trimmed(raw);
+  return value.length === 0 || [...value].length > 120 || UNSAFE.test(value) ? null : value;
 }
 
 function calendarDate(value: string | null): string | null {
@@ -25,7 +30,7 @@ function calendarDate(value: string | null): string | null {
 }
 
 export function legalValues(env: Record<string, string | undefined>): LegalValues {
-  const status = env.DAYBOOK_LEGAL_STATUS?.trim() || "draft";
+  const status = trimmed(env.DAYBOOK_LEGAL_STATUS) || "draft";
   if (status !== "draft" && status !== "final") throw new Error("Invalid DAYBOOK_LEGAL_STATUS");
   const values = { status } as LegalValues;
   for (const key of Object.keys(LEGAL_ENV) as LegalKey[]) values[key] = clean(env[LEGAL_ENV[key]]);

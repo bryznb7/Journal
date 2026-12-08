@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
+import ts from "typescript";
 import { savePublicTheme } from "../lib/theme";
 
 function stubBrowser(t: test.TestContext, setItem: (key: string, value: string) => void) {
@@ -112,7 +113,7 @@ const PAGE_COPY = [
   "Keep", "Thoughts and a wishlist beside your days.", "Jot a thought down with a type you define and a few tags. List what you want to do or have, and track your progress.",
   "Remember", "This date, in the years before.", "Each day, Dearo gathers what you wrote on the same date in earlier years, so you can read it again.",
   "Look back", "Your week and your year, in plain sentences.", "See which days you wrote and how much, as totals. No streaks to keep.",
-  "Saved as you type", "Today’s page, with its question.", "Two thoughts and a wish.", "What you wrote on this date in an earlier year.",
+  "Saved as you type", "Today’s page, with its question.", "Two thoughts and a goal.", "What you wrote on this date in an earlier year.",
   "Shorter pages", "Longer pages", "Each dot is a day, and each month counts the days you wrote.",
   "Run by an individual, not a company.", "Free to use. For ages 13 and up. Here is what happens to what you write.", "Read the Privacy Policy",
   "Appearance", "Two-factor sign-in", "Authenticator app and recovery codes", "On", "Backup and restore", "Everything you’ve written, in one file",
@@ -134,12 +135,13 @@ const LEGAL_COPY = [
   "Questions or requests about your data or these terms go to", "Contact details have not been set up for this installation yet.",
   "is run by an individual, not a company:", ". This page explains what", "stores about you and who else can see it.",
   "What we collect", "Your email address and display name.", "Your password, stored only as an Argon2 hash.",
-  "Your journal entries, thoughts, the thought types you create and your wishlist items.",
+  "Your journal entries, thoughts, the thought types you create and the goals on your wishlist.",
   "Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.",
   "Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.",
   "Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.",
   "A new email address you asked for, kept until you confirm it or the link expires.",
   "If you turn on two-factor sign-in, its secret key and your recovery codes, the codes stored only as a hash. Turning it off or deleting your account removes them.",
+  "If you add passkeys, for each one its public key and credential ID, the name you give it, when it was added and last used, the model ID its authenticator reports, and whether it is synced. The private key stays on your device or in your password manager and is never sent to us. While you add a passkey or sign in with one, the server keeps a one-time challenge for up to 5 minutes. Removing a passkey or deleting your account removes its data.",
   "Age", "Sign-up asks you to confirm: “", "If an account was made by someone this rule does not allow, use the contact below and it will be removed.",
   "Why we collect it", "We use it to run your account and show your own writing back to you. Nothing is sold or used for advertising.",
   "The legal basis is contract for your account, consent for push reminders, and legitimate interest for abuse prevention and the bot check.",
@@ -158,10 +160,13 @@ const LEGAL_COPY = [
   ", the email provider, which delivers verification, reset and email-change messages, so it handles your address and those messages.",
   "The sign-up, resend and password reset forms, and the sign-in form after many failed attempts for one email, load Cloudflare Turnstile, a bot check, as a script and frame from challenges.cloudflare.com. Cloudflare sees your IP address and browser signals.",
   "If you turn on reminders, we store the reminder time, your time zone and a push address for each device. Your browser’s push service (Apple, Google, Mozilla or Microsoft, depending on the browser) delivers a reminder with no content. Turning reminders off or deleting your account removes this data.",
-  "To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 15 minutes. They are not saved.",
+  "To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 16 minutes. They are not saved.",
+  "To limit email-change links, the server counts them in memory for 24 hours, per account and per new address. For the new address it keeps only a one-way code made from it, never the address itself, and the count is not saved.",
   "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.",
   "Your rights", "You can ask for access to your data, its correction or deletion, and its portability, and you have the right to object. You can also complain to a data protection authority. Send requests to the contact address below.",
-  "Your choices", "Export a JSON backup or Markdown. Exports do not include version history.", "Delete the version history of a journal day.", "Restore a backup.", "Change your name, email or password.", "Turn off reminders.",
+  "Your choices", "Export a JSON backup or Markdown. Exports do not include version history.", "Delete the version history of a journal day.", "Restore a backup.",
+  "Import past writing from Day One, Journey, Markdown or text files, or a", " backup. The files are read in your browser, and only the dated text is sent to",
+  "; photos, other media and the files themselves stay on your device.", "Change your name, email or password.", "Add, rename or remove passkeys.", "Turn off reminders.",
   "Delete your account with your current password, which deletes your data.",
   "Security", "Passwords and sign-in tokens are stored only as hashes. Email links work once and expire.",
   "Changes to this policy", "When this policy changes, the date on this page changes. Significant changes are shown here.",
@@ -179,17 +184,19 @@ const LEGAL_COPY = [
 ];
 
 function jsxText(src: string) {
-  return [...src.matchAll(/>([^<>]*)</g)].flatMap(([, text]) => {
-    let t = text;
-    for (let prev = ""; prev !== t; ) { prev = t; t = t.replace(/\{[^{}]*\}/g, "\n"); }
-    return t.split("\n").map((p) => p.trim()).filter((p) => /\p{L}/u.test(p) && !/[(){};=]/.test(p));
-  });
+  const pieces: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxText(node)) pieces.push(...node.text.split("\n").map((p) => p.trim()).filter((p) => p !== ""));
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("copy.tsx", src, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX));
+  return pieces;
 }
 
 test("public copy comes only from the Copy claims table", () => {
   const files = ["landing-page", "public-shell", "mockups", "local-date", "theme-toggle"].map((f) => readFileSync(new URL(`../features/landing/${f}.tsx`, import.meta.url), "utf8"));
   files.push(readFileSync(new URL("../features/account/auth-page.tsx", import.meta.url), "utf8"));
-  files.push(readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8"));
+  for (const f of ["app/not-found.tsx", "features/not-found/not-found-view.tsx"]) files.push(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
   for (const f of ["features/legal/legal-page.tsx", "features/legal/privacy-text.tsx", "features/legal/terms-text.tsx"]) files.push(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"));
   const COPY = [...PAGE_COPY, ...LEGAL_COPY];
   const all = files.join("\n");
@@ -259,8 +266,18 @@ test("the hero date is read on the client, and the server renders no date", asyn
 
 test("not-found uses the public shell and the cookie hint", () => {
   const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("../features/not-found/not-found-view.tsx", import.meta.url), "utf8");
   assert.ok(!src.includes("use client") && !src.includes("redirect("));
-  for (const s of ["import { PublicShell }", '.has("daybook_session")', 'href="/dashboard"', 'href="/"', "<title>Page not found – Dearo</title>"]) assert.ok(src.includes(s), s);
+  for (const s of ['.has("daybook_session")', "<title>Page not found – Dearo</title>", "<LazyNotFound signedIn={signedIn} />"]) assert.ok(src.includes(s), s);
+  for (const s of ["import { PublicShell }", 'href="/dashboard"', 'href="/"']) assert.ok(view.includes(s), s);
+});
+
+test("the root not-found boundary loads its stylesheets only when it renders", () => {
+  const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
+  const lazy = readFileSync(new URL("../features/not-found/lazy-not-found.tsx", import.meta.url), "utf8");
+  const imports = [...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(imports, ["next/headers", "../features/not-found/lazy-not-found"]);
+  assert.ok(lazy.includes('"use client"') && lazy.includes('dynamic(() => import("./not-found-view")'));
 });
 
 test("sign-up success replaces the form", () => {
@@ -273,14 +290,14 @@ test("verify-email asks for the sign-up password before verifying", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
   const start = all.indexOf("export function VerifyEmailForm");
   const src = all.slice(start, all.indexOf("export function", start + 1));
-  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify", password', 'location.assign("/dashboard")']) assert.ok(src.includes(s), s);
+  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify", password', 'fullPageLoad("/dashboard")']) assert.ok(src.includes(s), s);
 });
 
 test("verify-email offers resend only for invalid links", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
   const start = all.indexOf("export function VerifyEmailForm");
   const src = all.slice(start, all.indexOf("export function", start + 1));
-  for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'purpose !== "email"', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
+  for (const s of ["/api/auth/resend-verification", '"invalid_token"', 'setMessage("This verification link is invalid."); setCanResend(true);', "If that address is waiting for verification, a new link is on its way. It lasts 24 hours."]) assert.ok(src.includes(s), s);
 });
 
 test("landing asks for an invitation, signs in and creates an account in the hero and the closing card", async () => {
@@ -309,7 +326,8 @@ test("the landing names the server host from the owner value the privacy page re
   const html = renderToStaticMarkup(createElement(LandingPage, { env: { DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" } }));
   assert.ok(html.includes("In a PostgreSQL database on a server run by Example Hosting Ltd. Every page is served over HTTPS."));
   const draft = renderToStaticMarkup(createElement(LandingPage, { env: {} }));
-  assert.ok(draft.includes("server run by [owner to set: DAYBOOK_LEGAL_HOST]."));
+  assert.ok(draft.includes("server run by the person who runs this Dearo. Every page is served over HTTPS."));
+  assert.ok(!draft.includes("[owner to set"));
   for (const bad of ["their own server", "not a company’s cloud", "as it looks today"]) assert.ok(!html.includes(bad), bad);
 });
 
@@ -321,6 +339,9 @@ test("the landing falls back to a plain host when the legal owner values cannot 
   assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "final" }), fallback);
   assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "published", DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" }), fallback);
   assert.equal(landingHost({ DAYBOOK_LEGAL_HOST: "Example Hosting Ltd" }), "Example Hosting Ltd");
+  assert.equal(landingHost({}), fallback);
+  assert.equal(landingHost({ DAYBOOK_LEGAL_STATUS: "draft", DAYBOOK_LEGAL_HOST: "  " }), fallback);
+  assert.equal(landingHost({ DAYBOOK_LEGAL_HOST: "<b>Host</b>" }), fallback);
   for (const env of [{ DAYBOOK_LEGAL_STATUS: "final" }, { DAYBOOK_LEGAL_STATUS: "bogus" }]) {
     const html = renderToStaticMarkup(createElement(LandingPage, { env }));
     assert.ok(html.includes("In a PostgreSQL database on a server run by the person who runs this Dearo. Every page is served over HTTPS."), env.DAYBOOK_LEGAL_STATUS);

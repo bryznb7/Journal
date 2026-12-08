@@ -87,8 +87,13 @@
 }
 
 .todayMark {
+  position: absolute;
+  top: 16px;
+  right: 12px;
   color: var(--red-text);
+  font-size: 13px;
   font-weight: 700;
+  line-height: 18px;
 }
 
 .cellNum {
@@ -342,6 +347,10 @@
 
   .cell {
     padding-inline: 8px;
+  }
+
+  .todayMark {
+    right: 8px;
   }
 
   .cellNum {

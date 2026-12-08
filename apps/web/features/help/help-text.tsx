@@ -27,6 +27,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>If sign-up says this email already has an account, use Forgot password.</p>
       <p>Choose a new password of at least 12 characters. Resetting signs you out on every device and turns off reminders, so turn them back on after signing in.</p>
       <p>Resetting your password does not turn off two-factor sign-in: you still need your authenticator app or a recovery code.</p>
+      <p>Resetting your password also removes your passkeys, so a passkey someone else added stops working too. Add yours again in Account settings &gt; Security &gt; Passkeys.</p>
     </section>
     <section aria-labelledby="two-factor">
       <h2 id="two-factor">Lost the phone with your authenticator app?</h2>
@@ -40,6 +41,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
       <p>Restoring replaces everything currently in your journal and clears version history.</p>
       <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
+      <p>Settings &gt; Print or save as PDF lays out the days you choose for paper. Your browser&apos;s Print can also save them as a PDF.</p>
       <p>Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day&apos;s version history and choose Delete history for this day.</p>
     </section>
     <section aria-labelledby="delete">

@@ -12,26 +12,63 @@ import (
 )
 
 const claimDueReminders = `-- name: ClaimDueReminders :many
-UPDATE app_settings s
-SET reminder_sent_on = (($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date,
-    reminder_sent_time = s.reminder_time
-WHERE s.reminder_time IS NOT NULL
-  AND (($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::time < interval '1 hour'
-  AND NOT (s.reminder_sent_on IS NOT DISTINCT FROM (($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
-           AND s.reminder_sent_time IS NOT DISTINCT FROM s.reminder_time)
-  AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
-  AND NOT EXISTS (
-      SELECT 1
-      FROM daily_entries e
-      WHERE e.user_id = s.user_id
-        AND e.date = (($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval)::date
-        AND btrim(e.content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
-  )
-RETURNING s.user_id
+WITH timed AS (
+    SELECT s.user_id,
+           s.reminder_time,
+           ($1::timestamptz AT TIME ZONE s.reminder_time_zone) - s.reminder_time::interval AS since
+    FROM app_settings s
+    WHERE s.reminder_time IS NOT NULL
+      AND EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = s.user_id)
+), due AS (
+    SELECT t.user_id, t.reminder_time, t.since
+    FROM timed t
+    JOIN users u ON u.id = t.user_id
+    WHERE t.since::time < interval '1 hour'
+    FOR KEY SHARE OF u SKIP LOCKED
+), claimable AS (
+    SELECT d.user_id, d.since::date AS day, d.reminder_time
+    FROM due d
+    WHERE NOT EXISTS (
+          SELECT 1
+          FROM reminder_claims c
+          WHERE c.user_id = d.user_id
+            AND c.day = d.since::date
+            AND c.reminder_time = d.reminder_time
+            AND (c.done OR c.claimed_at > $2::timestamptz)
+      )
+      AND NOT EXISTS (
+          SELECT 1
+          FROM daily_entries e
+          WHERE e.user_id = d.user_id
+            AND e.date = d.since::date
+            AND btrim(e.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+      )
+), claimed AS (
+    INSERT INTO reminder_claims AS c (user_id, day, reminder_time, claimed_at)
+    SELECT r.user_id, r.day, r.reminder_time, $1::timestamptz
+    FROM claimable r
+    ON CONFLICT (user_id, day, reminder_time) DO UPDATE
+    SET claimed_at = EXCLUDED.claimed_at
+    WHERE NOT c.done
+      AND c.claimed_at <= $2::timestamptz
+    RETURNING c.user_id, c.day
+), pruned AS (
+    DELETE FROM reminder_claims earlier
+    USING claimed k
+    WHERE earlier.user_id = k.user_id
+      AND earlier.day < k.day - 1
+)
+SELECT k.user_id
+FROM claimed k
 `
 
-func (q *Queries) ClaimDueReminders(ctx context.Context, now pgtype.Timestamptz) ([]int64, error) {
-	rows, err := q.db.Query(ctx, claimDueReminders, now)
+type ClaimDueRemindersParams struct {
+	Now         pgtype.Timestamptz `json:"now"`
+	StaleBefore pgtype.Timestamptz `json:"stale_before"`
+}
+
+func (q *Queries) ClaimDueReminders(ctx context.Context, arg ClaimDueRemindersParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, claimDueReminders, arg.Now, arg.StaleBefore)
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +96,23 @@ WHERE user_id = $1
 
 func (q *Queries) ClearReminder(ctx context.Context, userID int64) error {
 	_, err := q.db.Exec(ctx, clearReminder, userID)
+	return err
+}
+
+const completeReminderClaim = `-- name: CompleteReminderClaim :exec
+UPDATE reminder_claims
+SET done = true
+WHERE user_id = $1
+  AND claimed_at = $2::timestamptz
+`
+
+type CompleteReminderClaimParams struct {
+	UserID    int64              `json:"user_id"`
+	ClaimedAt pgtype.Timestamptz `json:"claimed_at"`
+}
+
+func (q *Queries) CompleteReminderClaim(ctx context.Context, arg CompleteReminderClaimParams) error {
+	_, err := q.db.Exec(ctx, completeReminderClaim, arg.UserID, arg.ClaimedAt)
 	return err
 }
 
@@ -169,19 +223,19 @@ func (q *Queries) ListPushEndpoints(ctx context.Context, userID int64) ([]string
 }
 
 const releaseReminderClaim = `-- name: ReleaseReminderClaim :exec
-UPDATE app_settings
-SET reminder_sent_on = NULL
+DELETE FROM reminder_claims
 WHERE user_id = $1
-  AND reminder_sent_on = (($2::timestamptz AT TIME ZONE reminder_time_zone) - reminder_sent_time::interval)::date
+  AND claimed_at = $2::timestamptz
+  AND NOT done
 `
 
 type ReleaseReminderClaimParams struct {
-	UserID int64              `json:"user_id"`
-	Now    pgtype.Timestamptz `json:"now"`
+	UserID    int64              `json:"user_id"`
+	ClaimedAt pgtype.Timestamptz `json:"claimed_at"`
 }
 
 func (q *Queries) ReleaseReminderClaim(ctx context.Context, arg ReleaseReminderClaimParams) error {
-	_, err := q.db.Exec(ctx, releaseReminderClaim, arg.UserID, arg.Now)
+	_, err := q.db.Exec(ctx, releaseReminderClaim, arg.UserID, arg.ClaimedAt)
 	return err
 }
 

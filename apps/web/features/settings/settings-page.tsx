@@ -1,14 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
 import { backupPreview, loadMarkdownDocument } from "../../lib/backup";
 import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
 import { restoreAndReload } from "../../lib/settings";
+import { ImportPane } from "./import-pane";
+import { PrintPane } from "./print-pane";
 import { ReminderCard } from "./reminder-card";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, type SaveState } from "./settings-frame";
 import { dateParts, longDate, monthNames, partsDate, type DateParts } from "./settings-model";
@@ -22,7 +26,7 @@ const modes: { value: AppearanceMode; label: string; note: string }[] = [
 ];
 const restorePrompt = "Choose a backup to see what it holds before anything changes.";
 function countText(counts: { dailyEntries: number; thoughtTypes: number; thoughts: number; wishlistItems: number }) {
-  return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
+  return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} goals.`;
 }
 
 function MiniApp({ tone }: { tone: "light" | "dark" }) {
@@ -67,7 +71,7 @@ function AppearancePane({ mode, disabled, change }: { mode: AppearanceMode | nul
   </Pane>;
 }
 
-function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | null; ready: boolean; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
+export function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | null; ready: boolean; disabled: boolean; change(changes: Partial<Settings>): Promise<boolean> }) {
   const save = useSaveState();
   const [parts, setParts] = useState<DateParts>(() => dateParts(ready ? birthDate : null));
   const [error, setError] = useState("");
@@ -89,9 +93,9 @@ function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | 
     requestAnimationFrame(() => { if (!fields.current?.contains(document.activeElement)) commit(parts, true); });
   };
   const enter = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); commit(parts, true); } };
-  const help = birthDate && ready ? `Home counts your weeks from ${longDate(birthDate)}.` : "Not set yet. The grid appears on Home once you add it.";
+  const help = birthDate && ready ? `Life in weeks counts your weeks from ${longDate(birthDate)}.` : "Not set yet. Life in weeks needs it to draw your grid.";
 
-  return <Pane id="life-heading" title="Life in weeks" text="Home can show your life as a grid, one dot for every seven days.">
+  return <Pane id="life-heading" title="Life in weeks" text="Life in weeks draws your life as a grid, one square for every week.">
     <fieldset ref={fields} className={styles.dateFields} disabled={disabled} onBlur={leave} aria-describedby="birth-date-help birth-date-saved">
       <legend className={styles.dateLegend}>Birth date</legend>
       <p id="birth-date-help" className={frameStyles.settingHelp}>{help} Saved as soon as the date is complete.</p>
@@ -115,47 +119,51 @@ function LifePane({ birthDate, ready, disabled, change }: { birthDate: string | 
       {error && <p className="field-error" role="alert">{error}</p>}
     </fieldset>
     <SaveNote id="birth-date-saved" state={save.state} />
+    <p className={styles.openLife}><Link className="plain" href="/life">Open Life in weeks{icons.right}</Link></p>
   </Pane>;
 }
 
 export function SettingsPage() {
   const { api, settings, settingsWriter, settingsLocked, acceptSettings, resumeSettings } = useDaybook();
-  const loadVersion = useRef(0);
+  const latestLoad = useRef<AbortController | null>(null);
   const [settingsReady, setSettingsReady] = useState(false);
   const [loadingError, setLoadingError] = useState("");
   const [restoring, setRestoring] = useState(false);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const revision = ++loadVersion.current;
+  const startLoad = useCallback(() => {
+    latestLoad.current?.abort();
+    const controller = new AbortController();
+    latestLoad.current = controller;
+    return controller;
+  }, []);
+  const readSettings = useCallback(async (signal: AbortSignal) => {
     const recovering = settingsWriter.isSuspended();
     const version = recovering ? settingsWriter.beginRecovery() : settingsWriter.version();
-    let loadedSettings: Settings;
-    try {
-      loadedSettings = await api<Settings>("/api/settings", { signal });
-    } catch (cause) {
-      if (signal?.aborted || revision !== loadVersion.current) return;
-      throw cause;
-    }
-    if (signal?.aborted || revision !== loadVersion.current) return;
-    if (recovering) {
-      if (!resumeSettings(loadedSettings, version)) return;
-    } else {
-      if (settingsWriter.isSuspended()) return;
-      acceptSettings(loadedSettings, version);
-    }
+    const loadedSettings = await api<Settings>("/api/settings", { signal });
+    if (signal.aborted) return false;
+    if (recovering) return resumeSettings(loadedSettings, version);
+    if (settingsWriter.isSuspended()) return false;
+    acceptSettings(loadedSettings, version);
+    return true;
+  }, [acceptSettings, api, resumeSettings, settingsWriter]);
+  const showLoaded = useCallback((ready: boolean) => {
+    if (!ready) return;
     setSettingsReady(true);
     setLoadingError("");
-  }, [acceptSettings, api, resumeSettings, settingsWriter]);
+  }, []);
+  const load = async () => {
+    const controller = startLoad();
+    try { showLoaded(await readSettings(controller.signal)); }
+    catch (cause) { if (!controller.signal.aborted) throw cause; }
+  };
 
   useEffect(() => {
-    const controller = new AbortController();
-    const versions = loadVersion;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load(controller.signal).catch((error: Error) => {
+    const controller = startLoad();
+    readSettings(controller.signal).then(showLoaded, (error: Error) => {
       if (!controller.signal.aborted && error.name !== "AbortError") setLoadingError(error.message || "Unable to load settings.");
     });
-    return () => { controller.abort(); versions.current++; };
-  }, [load]);
+    return () => controller.abort();
+  }, [readSettings, showLoaded, startLoad]);
 
   const change = async (changes: Partial<Settings>) => {
     if (!settingsReady || settingsWriter.isLocked()) return false;
@@ -171,8 +179,10 @@ export function SettingsPage() {
     {open === "appearance" && <AppearancePane mode={settingsReady ? settings.appearanceMode : null} disabled={!settingsReady || settingsLocked || restoring} change={change} />}
     {open === "life" && <LifePane birthDate={settings.birthDate ?? null} ready={settingsReady} disabled={disabled} change={change} />}
     {open === "reminder" && <ReminderCard restoring={restoring} />}
-    {open === "backup" && <BackupPane settingsReady={settingsReady} setSettingsReady={setSettingsReady} restoring={restoring} setRestoring={setRestoring} load={() => load()} setLoadingError={setLoadingError} />}
+    {open === "backup" && <BackupPane settingsReady={settingsReady} setSettingsReady={setSettingsReady} restoring={restoring} setRestoring={setRestoring} load={load} setLoadingError={setLoadingError} />}
+    {open === "import" && <ImportPane restoring={restoring} />}
     {open === "markdown" && <MarkdownPane />}
+    {open === "print" && <PrintPane />}
   </>}</SettingsFrame>;
 }
 
@@ -191,8 +201,6 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   const [preview, setPreview] = useState(restorePrompt);
   const [confirmRestore, setConfirmRestore] = useState(false);
 
-  useEffect(() => () => { fileRead.current++; }, []);
-
   const selectFile = async (file?: File) => {
     const version = ++fileRead.current;
     setSelectedBackup(null);
@@ -209,7 +217,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   };
 
   return <Pane id="backup-heading" title="Backup and restore" text="Keep a copy of everything you have written, and bring it back if you ever need to.">
-    <Row label="Download a backup" help="One file with every entry, thought, wish and setting. Version history is not included.">
+    <Row label="Download a backup" help="One file with every entry, thought, goal and setting. Version history is not included.">
       <a className="button-link primary" href="/api/backup">Download a backup</a>
     </Row>
     <Row label="Restore a backup" help="Replaces what is in your account with the file. You see what it holds before anything changes." wide>

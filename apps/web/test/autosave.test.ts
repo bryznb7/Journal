@@ -310,16 +310,15 @@ test("cancel during backoff clears the timer and the captured callback does noth
 });
 
 test("an account change found by verify stops every later save", async () => {
-  // eslint-disable-next-line prefer-const
-  let verifyError: Error | undefined;
+  const state: { verifyError?: Error } = {};
   let saves = 0;
   const { saver, statuses, delays, fire } = setup(async () => { saves++; throw offlineError(); }, {
-    verify: async () => { if (verifyError) throw verifyError; }
+    verify: async () => { if (state.verifyError) throw state.verifyError; }
   });
   saver.input("x");
   await saver.flush();
   const before = delays.length;
-  verifyError = accountChanged();
+  state.verifyError = accountChanged();
   await fire();
   assert.equal(saves, 1);
   assert.equal(statuses.at(-1), "Account changed");
@@ -344,6 +343,17 @@ test("an unreachable verify goes Offline and backs off; typing never verifies", 
   await typing.fire();
   assert.equal(verifies, 0);
   assert.equal(saves, 1);
+});
+
+test("a verify that gets no answer in time goes Offline and backs off like an unreachable one", async () => {
+  let saves = 0;
+  const timeout = () => Object.assign(new Error("Dearo is taking too long to answer. Check your connection and try again."), { status: 0, code: "timeout" });
+  const slow = setup(async () => { saves++; }, { verify: async () => { throw timeout(); } });
+  slow.saver.input("x");
+  await slow.saver.flush();
+  assert.equal(saves, 0);
+  assert.equal(slow.statuses.at(-1), "Offline");
+  assert.equal(slow.delays.at(-1), 2000);
 });
 
 test("an adopted session draft is pending and flushes", async () => {

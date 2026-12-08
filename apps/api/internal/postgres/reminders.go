@@ -101,12 +101,19 @@ func (s *Store) ClearReminder(ctx context.Context, userID int64) error {
 	return tx.Commit(ctx)
 }
 
-func (s *Store) ClaimDueReminders(ctx context.Context, now time.Time) ([]int64, error) {
-	return gen.New(s.db).ClaimDueReminders(ctx, pgtype.Timestamptz{Time: now, Valid: true})
+func (s *Store) ClaimDueReminders(ctx context.Context, now time.Time, lease time.Duration) ([]int64, error) {
+	return gen.New(s.db).ClaimDueReminders(ctx, gen.ClaimDueRemindersParams{
+		Now:         pgtype.Timestamptz{Time: now, Valid: true},
+		StaleBefore: pgtype.Timestamptz{Time: now.Add(-lease), Valid: true},
+	})
 }
 
-func (s *Store) ReleaseReminderClaim(ctx context.Context, userID int64, now time.Time) error {
-	return gen.New(s.db).ReleaseReminderClaim(ctx, gen.ReleaseReminderClaimParams{UserID: userID, Now: pgtype.Timestamptz{Time: now, Valid: true}})
+func (s *Store) CompleteReminderClaim(ctx context.Context, userID int64, claimedAt time.Time) error {
+	return gen.New(s.db).CompleteReminderClaim(ctx, gen.CompleteReminderClaimParams{UserID: userID, ClaimedAt: pgtype.Timestamptz{Time: claimedAt, Valid: true}})
+}
+
+func (s *Store) ReleaseReminderClaim(ctx context.Context, userID int64, claimedAt time.Time) error {
+	return gen.New(s.db).ReleaseReminderClaim(ctx, gen.ReleaseReminderClaimParams{UserID: userID, ClaimedAt: pgtype.Timestamptz{Time: claimedAt, Valid: true}})
 }
 
 func (s *Store) ListPushEndpoints(ctx context.Context, userID int64) ([]string, error) {

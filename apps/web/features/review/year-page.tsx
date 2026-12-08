@@ -6,15 +6,16 @@ import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { icons } from "../../components/icons";
-import { dayRange, localDateString, longDay, monthName, monthYear, shortDay } from "../../lib/dates";
+import { dayRange, localDateString, longDay, monthName, shortDay } from "../../lib/dates";
+import { printHref, yearRange } from "../../lib/print";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
-import { lastTwelveMonths, type CalendarMonth } from "../../lib/review-calendar";
-import type { Dashboard, WishlistItem, YearReview } from "../../lib/types";
+import { yearMonths, type CalendarMonth } from "../../lib/review-calendar";
+import type { WishlistItem, YearReview } from "../../lib/types";
 import { Proof, ReviewError, ReviewLoading, ReviewNav } from "./review-nav";
 import shared from "./review.module.css";
 import styles from "./year-page.module.css";
 
-export type YearModel = { year: number; today: string; review: YearReview; goals: WishlistItem[]; recent: Dashboard | null };
+export type YearModel = { year: number; today: string; review: YearReview; goals: WishlistItem[] };
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
@@ -24,14 +25,6 @@ const dayOfYear = (date: string) => Math.round((Date.parse(`${date}T00:00:00Z`) 
 
 export function YearPage({ year }: { year: number }) {
   const { api, today } = useDaybook();
-  const [recent, setRecent] = useState<Dashboard | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    api<Dashboard>(`/api/dashboard?month=${today.slice(0, 7)}`, { signal: controller.signal })
-      .then((value) => { if (!controller.signal.aborted) setRecent(value); })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [api, today]);
   const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[] } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -58,7 +51,7 @@ export function YearPage({ year }: { year: number }) {
   );
   if (error) return <>{head}<ReviewError message="Unable to load this year." retry={() => setAttempt((value) => value + 1)} /></>;
   if (!data) return <>{head}<ReviewLoading>Loading {year}…</ReviewLoading></>;
-  return <>{head}<YearView m={{ year, today, review: data.review, goals: data.goals, recent }} /></>;
+  return <>{head}<YearView m={{ year, today, review: data.review, goals: data.goals }} /></>;
 }
 
 export function YearView({ m }: { m: YearModel }) {
@@ -84,7 +77,7 @@ export function YearView({ m }: { m: YearModel }) {
           </>
         )}
 
-        {m.recent && <Months months={lastTwelveMonths(m.recent.activity, m.today)} today={m.today} />}
+        {Array.isArray(review.days) && review.daysWritten > 0 && <Months months={yearMonths(review.days, year, m.today)} today={m.today} />}
 
         {(review.longestEntry || streak) && (
           <section className={shared.section} aria-labelledby="year-lines">
@@ -115,17 +108,21 @@ export function YearView({ m }: { m: YearModel }) {
             </ul>
           </section>
         )}
+
+        <p className={styles.footLinks}>
+          <Link className={`plain ${shared.action}`} href="/life">See your life in weeks{icons.right}</Link>
+          {review.daysWritten > 0 && <Link className="plain" href={printHref(yearRange(year))}>{icons.print}Print this year</Link>}
+        </p>
       </section>
     </div>
   );
 }
 
 function Months({ months, today }: { months: CalendarMonth[]; today: string }) {
-  const thisYear = today.slice(0, 4);
   return (
     <section className={shared.section} data-section="journal" aria-labelledby="year-pages">
       <div className={styles.monthsHead}>
-        <h2 id="year-pages" className={cx(shared.sectionTitle, shared.markJournal)}>Your last twelve months</h2>
+        <h2 id="year-pages" className={cx(shared.sectionTitle, shared.markJournal)}>Month by month</h2>
         <p className={styles.legend}>
           <span className={styles.legendItem}><span className={cx(styles.swatch, styles.tint1)} aria-hidden="true" />Shorter pages</span>
           <span className={styles.legendItem}><span className={cx(styles.swatch, styles.tint2)} aria-hidden="true" />Longer pages</span>
@@ -133,7 +130,7 @@ function Months({ months, today }: { months: CalendarMonth[]; today: string }) {
       </div>
       <ol className={styles.months}>
         {months.map((month) => {
-          const name = month.month.startsWith(thisYear) ? monthName(month.month) : monthYear(month.month);
+          const name = monthName(month.month);
           return (
             <li key={month.month} className={styles.month}>
               <h3 className={styles.monthHead}>

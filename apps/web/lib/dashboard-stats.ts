@@ -4,6 +4,19 @@ import { weekdayName } from "./review";
 import type { Dashboard } from "./types";
 
 type Day = { date: string; words: number };
+export type SavedDay = { date: string; content: string };
+
+const separators = /[\s\u0085]+/;
+
+export const entryWords = (content: string) => content.split(separators).filter(Boolean).length;
+export const isBlankEntry = (content: string) => entryWords(content) === 0;
+
+export function withSavedDay(activity: Dashboard["activity"], saved: SavedDay | null): Dashboard["activity"] {
+  if (!saved) return activity;
+  const words = entryWords(saved.content);
+  const others = activity.filter((day) => day.date !== saved.date);
+  return words ? [...others, { date: saved.date, words }].sort((a, b) => a.date.localeCompare(b.date)) : others;
+}
 
 const sum = (days: Day[]) => days.reduce((total, day) => total + day.words, 0);
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();

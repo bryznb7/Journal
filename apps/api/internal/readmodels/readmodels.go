@@ -146,6 +146,40 @@ func ParseOnThisDay(date, timeZone string) (OnThisDayParams, error) {
 	}, nil
 }
 
+type Span struct {
+	Start, End time.Time
+}
+
+func (params OnThisDayParams) EntryDates(first, last time.Time) []time.Time {
+	dates := []time.Time{}
+	for year := min(params.BeforeDate.Year()-1, last.Year()); year >= first.Year(); year-- {
+		dates = append(dates, params.daysIn(year)...)
+	}
+	return dates
+}
+
+func (params OnThisDayParams) ThoughtSpans(first, last time.Time) []Span {
+	spans := []Span{}
+	for year := min(params.Before.Year(), last.UTC().Year()+1); year >= first.UTC().Year()-1; year-- {
+		if days := params.daysIn(year); len(days) > 0 {
+			spans = append(spans, Span{Start: days[0].Add(-24 * time.Hour), End: days[len(days)-1].Add(48 * time.Hour)})
+		}
+	}
+	return spans
+}
+
+func (params OnThisDayParams) daysIn(year int) []time.Time {
+	days := []time.Time{}
+	for _, value := range params.Days {
+		monthDay, err := time.Parse("01-02", value)
+		day := time.Date(year, monthDay.Month(), monthDay.Day(), 0, 0, 0, 0, time.UTC)
+		if err == nil && day.Month() == monthDay.Month() {
+			days = append(days, day)
+		}
+	}
+	return days
+}
+
 func SummarizeMonth(month, today string, entries []JournalRow) (MonthSummary, error) {
 	start, end, err := MonthBounds(month)
 	if err != nil {
@@ -235,7 +269,7 @@ func ParseSearch(query url.Values, today string) (SearchParams, error) {
 		}
 		params.Pattern = &pattern
 	}
-	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), 8)
+	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), -1)
 	if len(tokens) > 0 {
 		tsquery := "'" + strings.Join(tokens, "':* & '") + "':*"
 		params.TSQuery = &tsquery
@@ -343,6 +377,22 @@ func DecodeCursor(value, timeZone string) (Cursor, error) {
 		}
 	}
 	return Cursor{JournalBefore: stored.JournalBefore, ThoughtBefore: stored.ThoughtBefore}, nil
+}
+
+func MemoriesCursor(cursor, before, timeZone string) (string, error) {
+	if cursor != "" || before == "" {
+		return cursor, nil
+	}
+	day, err := daily.Date(before)
+	if err != nil {
+		return "", ErrInvalidDate
+	}
+	zone, err := location(timeZone)
+	if err != nil {
+		return "", err
+	}
+	start := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone).Add(-time.Millisecond).UTC()
+	return EncodeCursor(timeZone, Cursor{JournalBefore: &before, ThoughtBefore: &ThoughtPosition{CreatedAt: start.Format("2006-01-02T15:04:05.000Z"), ID: 9007199254740991}})
 }
 
 func MergeMemories(entries []JournalRow, thoughtRows []ThoughtRow, timeZone string, positions Cursor) (MemoryPage, error) {
@@ -459,6 +509,11 @@ type YearReview struct {
 	LongestEntry   *YearLongestEntry `json:"longestEntry"`
 	BusiestWeekday *YearWeekday      `json:"busiestWeekday"`
 	LongestStreak  *YearStreak       `json:"longestStreak"`
+	Days           []DayActivity     `json:"days"`
+}
+
+type WrittenDays struct {
+	Dates []string `json:"dates"`
 }
 
 func ParseYear(value string) (int, error) {
@@ -476,7 +531,7 @@ func ParseYear(value string) (int, error) {
 }
 
 func SummarizeYear(year int, rows []JournalRow) YearReview {
-	review := YearReview{Year: year}
+	review := YearReview{Year: year, Days: []DayActivity{}}
 	var weekdays [7]int
 	var previous time.Time
 	run := YearStreak{}
@@ -488,6 +543,7 @@ func SummarizeYear(year int, rows []JournalRow) YearReview {
 		}
 		review.DaysWritten++
 		review.TotalWords += words
+		review.Days = append(review.Days, DayActivity{Date: row.Date, Words: words})
 		if review.LongestEntry == nil || words > review.LongestEntry.Words {
 			review.LongestEntry = &YearLongestEntry{Date: row.Date, Words: words}
 		}

@@ -1,0 +1,161 @@
+.stack {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.lines {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.found {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.policies {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.policy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.policy:has(input:checked) {
+  background: var(--ground-2);
+  border-color: var(--ink);
+}
+
+.policy input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+}
+
+.policyText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.policyName {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.policyNote {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.details {
+  min-width: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details ul {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 8px;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+
+.details p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.notice {
+  margin: 0;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--ground-2);
+  border-radius: var(--radius-sm);
+}
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 14px 16px;
+  color: var(--red-text);
+  background: var(--leaf);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.alert p {
+  margin: 0;
+}
+
+.alert:focus-visible,
+.progress:focus-visible,
+.result:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.progress {
+  display: grid;
+  gap: 8px;
+}
+
+.progress p {
+  margin: 0;
+  font-weight: 600;
+}
+
+.progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--ink);
+}
+
+.result {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+}

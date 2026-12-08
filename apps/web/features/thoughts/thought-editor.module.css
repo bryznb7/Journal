@@ -199,6 +199,31 @@ section.leaf {
   color: var(--muted);
 }
 
+.missing {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.missingTitle {
+  margin: 0;
+  font: 700 22px/30px var(--ui);
+  letter-spacing: -.01em;
+}
+
+.missingText {
+  margin: 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.missingActions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
 .title {
   width: 100%;
   max-width: none;

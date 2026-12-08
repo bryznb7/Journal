@@ -1,4 +1,5 @@
 import { longDay } from "./dates";
+import { markdownToPlain } from "./markdown";
 import { tagQuery } from "./tags";
 import type { SearchResult, Thought } from "./types";
 
@@ -33,11 +34,20 @@ const sections: [string, string, PaletteItem["section"]][] = [
   ["Wishlist", "/wishlist", "wishlist"]
 ];
 
-function snippet(text: string, query: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+const SNIPPET_LEAD = 30;
+const SNIPPET_LENGTH = 140;
+
+export function searchSnippet(text: string, query: string): string {
+  const flat = markdownToPlain(text).replace(/\s+/g, " ").trim();
   const range = highlightRange(flat, query);
-  const start = range ? Math.max(0, range[0] - 40) : 0;
-  return `${start > 0 ? "…" : ""}${flat.slice(start, start + 160)}`;
+  const word = range ? flat.lastIndexOf(" ", range[0] - 1) + 1 : 0;
+  const start = word > SNIPPET_LEAD ? flat.indexOf(" ", word - SNIPPET_LEAD) + 1 : 0;
+  let end = flat.length;
+  if (end - start > SNIPPET_LENGTH) {
+    const cut = flat.lastIndexOf(" ", start + SNIPPET_LENGTH);
+    end = cut > Math.max(start, range?.[1] ?? 0) ? cut : start + SNIPPET_LENGTH;
+  }
+  return `${start > 0 ? "…" : ""}${flat.slice(start, end)}${end < flat.length ? "…" : ""}`;
 }
 
 export function highlightRange(text: string, query: string): [start: number, end: number] | null {
@@ -98,7 +108,7 @@ export function searchPaletteGroups(
   const thoughts = results?.thoughts ?? [];
   const wishlist = results?.wishlist ?? [];
   const matches: PaletteItem[] = [
-    ...(section && section !== "journal" ? [] : journal.slice(0, caps.journal).map((entry): PaletteItem => ({ id: `e-${entry.date}`, group: "Journal entries", title: longDay(entry.date, ctx.today), detail: snippet(entry.content, query), href: searchResultHref("journal", entry), section: "journal" }))),
+    ...(section && section !== "journal" ? [] : journal.slice(0, caps.journal).map((entry): PaletteItem => ({ id: `e-${entry.date}`, group: "Journal entries", title: longDay(entry.date, ctx.today), detail: searchSnippet(entry.content, query), href: searchResultHref("journal", entry), section: "journal" }))),
     ...showAll("Journal entries", "journal", journal.length),
     ...(section && section !== "thoughts" ? [] : thoughts.slice(0, caps.thoughts).map((item): PaletteItem => ({ id: `t-${item.id}`, group: "Thoughts", title: thoughtLabel(item), detail: item.typeName, href: searchResultHref("thoughts", item), section: "thoughts" }))),
     ...showAll("Thoughts", "thoughts", thoughts.length),

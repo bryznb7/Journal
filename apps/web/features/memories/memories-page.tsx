@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { browserTimeZone } from "../../lib/api";
-import { appendMemoryPage, memoriesHref, memoryDateParam, memoryRequestPath, onThisDayPath } from "../../lib/memories";
+import { appendMemoryPage, memoriesHref, memoryDateParam, memoryRequestPath, onThisDayPath, otherDaysBefore } from "../../lib/memories";
 import type { MemoryItem, MemoryPage, OnThisDay } from "../../lib/types";
 import { MemoriesView, type DayState } from "./memories-view";
 
@@ -34,6 +34,8 @@ function Memories() {
   const currentItems = useRef<MemoryItem[]>([]);
   const pendingFocus = useRef<{ kind: "day" | "item"; index: number } | null>(null);
   const timeline = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  if (!shown && day.status !== "loading" && (loaded || error !== "")) setShown(true);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -54,9 +56,9 @@ function Memories() {
     setLoading(true);
     setError("");
     try {
-      const page = await api<MemoryPage>(memoryRequestPath(zoneOf(timeZone), after), { signal: controller.signal });
+      const page = await api<MemoryPage>(memoryRequestPath(zoneOf(timeZone), after, otherDaysBefore(today)), { signal: controller.signal });
       if (controller.signal.aborted) return;
-      const appended = appendMemoryPage(currentItems.current, page.items);
+      const appended = appendMemoryPage(after ? currentItems.current : [], page.items);
       currentItems.current = appended.items;
       pendingFocus.current = fromLoadButton ? appended.firstNewFocus : null;
       setItems(appended.items);
@@ -70,7 +72,7 @@ function Memories() {
     } finally {
       if (!controller.signal.aborted) { request.current = null; setLoading(false); }
     }
-  }, [api, setStatus]);
+  }, [api, setStatus, today]);
 
   useEffect(() => {
     void load(null, false);
@@ -85,7 +87,7 @@ function Memories() {
   }, [items]);
 
   return <MemoriesView
-    m={{ today, date, year, day, timeline: { items, loaded, loading, error, cursor } }}
+    m={{ today, date, year, day, timeline: { items, loaded, loading, error, cursor }, pending: !shown }}
     timelineRef={timeline}
     onPickDate={(value) => router.push(memoriesHref(value, today), { scroll: false })}
     onRetryDay={() => setRetry((value) => value + 1)}

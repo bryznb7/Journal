@@ -23,7 +23,7 @@ test("wishlist update sends only accepted fields and applies terminal changes", 
 });
 
 test("terminal changes cannot send both completed and dropped timestamps", () => {
-  assert.throws(() => wishlistUpdatePayload({ ...item, droppedAt: "2026-09-06T00:00:00.000Z" }, { completedAt: "2026-09-07T00:00:00.000Z" }), /both completed and dropped/);
+  assert.throws(() => wishlistUpdatePayload({ ...item, droppedAt: "2026-09-06T00:00:00.000Z" }, { completedAt: "2026-09-07T00:00:00.000Z" }), /cannot be both done and set aside/);
 });
 
 test("active tab includes the three nonterminal states", () => {
@@ -204,7 +204,7 @@ test("the end column says Ends, Ended, Finished in or Set aside at", () => {
 test("a working row has the bar, a 44px stepper, the percent and Ends, and no completion control", () => {
   const html = row();
   assert.match(html, /<article id="wishlist-item-7" tabindex="-1" aria-labelledby="wishlist-heading-7"/);
-  assert.match(html, /<h3 id="wishlist-heading-7"[^>]*>Run 5 km<\/h3>/);
+  assert.match(html, /<h2 id="wishlist-heading-7"[^>]*>Run 5 km<\/h2>/);
   assert.ok(html.includes("Health · from 1 Oct"));
   assert.ok(html.includes("Ends 20 Dec"));
   assert.match(html, /role="group" aria-label="Progress for Run 5 km"/);
@@ -278,6 +278,20 @@ test("the page keeps its API calls, one ink primary, the welcome, the shared Sav
   assert.ok(page.includes("wishlistEmptyText(filter)"));
   assert.ok(!page.includes("StatusPill"));
   const dialog = src("features/wishlist/wishlist-dialog.tsx");
-  for (const text of ["Edit wishlist item", "New wishlist item", "Save changes", "Add item", "Delete item", '<option value="dropped">Set aside</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
+  for (const text of ["Edit goal", "New goal", "Save changes", "Add goal", "Delete goal", '<option value="dropped">Set aside</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
   assert.ok(dialog.includes('api<WishlistItem>("/api/wishlist", {'));
+});
+
+test("a new goal starts today and ends three months later, on the same day of the month or the month's last day", async () => {
+  const { goalEndsOn, newGoalDates } = await import("../lib/wishlist");
+  assert.deepEqual(newGoalDates("2026-12-08"), { startsOn: "2026-12-08", endsOn: "2027-03-08" });
+  assert.equal(goalEndsOn("2026-11-30"), "2027-02-28");
+  assert.equal(goalEndsOn("2027-11-30"), "2028-02-29");
+  assert.equal(goalEndsOn("2026-01-31"), "2026-04-30");
+  assert.equal(goalEndsOn("2026-08-31"), "2026-11-30");
+  assert.equal(goalEndsOn("2026-10-01"), "2027-01-01");
+  assert.equal(goalEndsOn("not a date"), "not a date");
+  const { startsOn, endsOn } = newGoalDates("2026-12-08");
+  assert.equal(wishlistWhen({ ...item, startsOn, endsOn, state: "active" }, "2026-12-09"), "Ends 8 Mar 2027");
+  assert.deepEqual(goalsInProgress([{ ...item, startsOn, endsOn, state: "active" }]).map((goal) => goal.endsOn), ["2027-03-08"]);
 });

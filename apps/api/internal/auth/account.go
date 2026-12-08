@@ -62,6 +62,10 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "change password", err)
 		return
 	}
+	if err = removePasskeys(r.Context(), tx, id); err != nil {
+		s.internalError(w, r, "remove passkeys", err)
+		return
+	}
 	if _, err = tx.Exec(r.Context(), `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
 		s.internalError(w, r, "revoke sessions", err)
 		return
@@ -107,7 +111,7 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 409, "email_in_use", "This email already has an account.")
 		return
 	}
-	if s.limitedFor("email-change:"+strconv.FormatInt(id, 10), emailChangeMax, emailChangeWindow) || s.limitedFor("email-change-to:"+email, emailChangeMax, emailChangeWindow) {
+	if s.limitedFor("email-change:"+strconv.FormatInt(id, 10), emailChangeMax, emailChangeWindow) || s.limitedFor("email-change-to:"+s.addressDigest(email), emailChangeMax, emailChangeWindow) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}

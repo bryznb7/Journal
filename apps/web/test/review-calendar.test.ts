@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { excerpt, firstLine, lastTwelveMonths, longPageWords, mondayIndex, yearAgoThisWeek } from "../lib/review-calendar";
+import { excerpt, firstLine, longPageWords, mondayIndex, yearAgoThisWeek, yearMonths } from "../lib/review-calendar";
 
 test("mondayIndex counts from Monday", () => {
   assert.equal(mondayIndex("2026-11-30"), 0);
@@ -15,30 +15,34 @@ test("longPageWords is the median of written days", () => {
   assert.equal(longPageWords([10, 40, 30, 20]), 25);
 });
 
-test("lastTwelveMonths ends in today's month and marks today, the future and two tints", () => {
-  const months = lastTwelveMonths([{ date: "2026-01-05", words: 10 }, { date: "2026-11-30", words: 90 }, { date: "2026-12-01", words: 40 }, { date: "2025-12-31", words: 500 }], "2026-12-02");
-  assert.equal(months.length, 12);
-  assert.equal(months[0].month, "2026-01");
-  assert.equal(months[11].month, "2026-12");
-  assert.equal(months[0].lead, 3);
+test("yearMonths shows a past year from January to December, its written days tinted in two steps", () => {
+  const months = yearMonths([{ date: "2025-01-06", words: 10 }, { date: "2025-11-30", words: 90 }, { date: "2025-12-31", words: 40 }, { date: "2026-01-02", words: 500 }], 2025, "2026-12-02");
+  assert.deepEqual(months.map((m) => m.month), ["2025-01", "2025-02", "2025-03", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12"]);
+  assert.equal(months[0].lead, 2);
   assert.equal(months[1].days.length, 28);
   assert.equal(months[0].written, 1);
-  const december = months[11];
-  assert.equal(december.days.length, 31);
-  assert.equal(december.days[1].today, true);
-  assert.equal(december.days[1].future, false);
-  assert.equal(december.days[2].future, true);
-  assert.equal(months[0].days[4].tint, 1);
+  assert.equal(months[0].days[5].tint, 1);
   assert.equal(months[10].days[29].tint, 2);
-  assert.equal(december.days[0].tint, 2);
-  assert.equal(december.days[5].tint, 0);
+  assert.equal(months[11].days[30].tint, 2);
+  assert.equal(months[11].days[30].words, 40);
+  assert.ok(months.every((m) => m.days.every((d) => !d.today && !d.future)));
+  assert.equal(months.flatMap((m) => m.days).filter((d) => d.words > 0).length, 3);
 });
 
-test("lastTwelveMonths crosses the year boundary", () => {
-  const months = lastTwelveMonths([], "2027-02-28");
-  assert.deepEqual(months.map((m) => m.month).slice(0, 2), ["2026-03", "2026-04"]);
-  assert.equal(months.at(-1)!.month, "2027-02");
-  assert.ok(months.every((m) => m.written === 0 && m.days.every((d) => d.tint === 0)));
+test("yearMonths ends the current year at today's month and marks today and the days to come", () => {
+  const months = yearMonths([{ date: "2026-03-14", words: 12 }, { date: "2026-03-15", words: 30 }, { date: "2026-03-20", words: 99 }], 2026, "2026-03-15");
+  assert.deepEqual(months.map((m) => m.month), ["2026-01", "2026-02", "2026-03"]);
+  const march = months[2];
+  assert.equal(march.days[14].today, true);
+  assert.equal(march.days[15].future, true);
+  assert.equal(march.days[19].words, 0);
+  assert.equal(march.written, 2);
+});
+
+test("yearMonths draws nothing for a year to come and handles leap years", () => {
+  assert.deepEqual(yearMonths([], 2027, "2026-12-02"), []);
+  assert.equal(yearMonths([], 2024, "2026-12-02")[1].days.length, 29);
+  assert.equal(yearMonths([], 999, "2026-12-02")[0].month, "0999-01");
 });
 
 test("yearAgoThisWeek picks the latest written day 52 weeks back", () => {

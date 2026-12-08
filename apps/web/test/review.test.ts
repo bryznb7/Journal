@@ -94,7 +94,8 @@ test("week strip: seven leaves, today marked once, word counts only in the ledge
   const strip = html.slice(html.indexOf('id="week-days"'), html.indexOf('aria-label="This week"'));
   assert.equal(count(strip, "<li>"), 7);
   assert.equal(count(html, 'aria-current="date"'), 1);
-  assert.ok(strip.includes('aria-label="Today, Wednesday 2 December, write today’s page"'));
+  assert.ok(strip.includes('<span class="visually-hidden">, write today’s page</span>'));
+  assert.equal(count(strip, "aria-label="), 0);
   assert.ok(!strip.includes("words"));
   assert.equal(count(html, "36 words"), 1);
   assert.equal(count(html, "64 words"), 1);
@@ -135,11 +136,12 @@ const review: YearReview = {
   longestEntry: { date: "2026-11-30", words: 64 },
   busiestWeekday: { weekday: 1, days: 27 },
   longestStreak: { count: 6, startsOn: "2026-11-19", endsOn: "2026-11-24" },
+  days: [{ date: "2026-01-05", words: 20 }, { date: "2026-11-30", words: 64 }, { date: "2026-12-02", words: 30 }],
 };
 const yearModel = (over: Partial<YearModel> = {}): YearModel => ({
   year: 2026, today: "2026-12-02", review,
   goals: [goal(1, { state: "complete", completedAt: new Date(2026, 5, 10).toISOString(), title: "Paint the hallway" }), goal(2, { state: "complete", completedAt: new Date(2025, 5, 10).toISOString() })],
-  recent: dashboardWith([{ date: "2026-01-05", words: 20 }, { date: "2026-11-30", words: 64 }, { date: "2026-12-02", words: 30 }]), ...over,
+  ...over,
 });
 const renderYear = (over: Partial<YearModel> = {}) => renderToStaticMarkup(createElement(YearView, { m: yearModel(over) }));
 
@@ -150,25 +152,46 @@ test("year review says the totals as words and the longest stretch once", () => 
   assert.match(html, /Your longest stretch: 6 days in a row, <a[^>]*href="\/journal\/2026-11-19"/);
   assert.match(html, /Your longest page ran to 64 words, on <a[^>]*href="\/journal\/2026-11-30"/);
   assert.ok(html.includes("Paint the hallway") && !html.includes("Goal 2"));
-  assert.ok(!html.includes("Life in weeks"));
+  assert.match(html, /<a class="plain [^"]*" href="\/life">See your life in weeks<svg/);
 });
 
-test("year review shows twelve months with headings that open each month and written days that open their page", () => {
+test("year review shows the year's months with headings that open each month and written days that open their page", () => {
   const html = renderYear();
   const months = html.slice(html.indexOf('id="year-pages"'));
+  assert.ok(html.includes(">Month by month</h2>") && !html.includes("last twelve months"));
   assert.ok(months.indexOf("Shorter pages") < months.indexOf("Longer pages"));
   assert.ok(months.indexOf("Longer pages") < months.indexOf("<h3"));
   assert.equal(count(months, "<h3"), 12);
   assert.ok(months.includes('href="/journal/2026-01-01"') && months.includes('href="/journal/2026-12-01"'));
+  assert.match(months, /href="\/journal\/2026-01-01"><span class="[^"]*">January<\/span><span class="[^"]*">1 day<\/span><\/a>/);
   assert.ok(months.includes('aria-label="Monday 5 January, 20 words" href="/journal/2026-01-05"'));
   assert.ok(months.includes('aria-label="Wednesday 2 December, 30 words, today"'));
-  assert.ok(!renderYear({ recent: null }).includes("Your last twelve months"));
+  assert.ok(!renderYear({ review: { ...review, days: undefined as never } }).includes('id="year-pages"'));
+});
+
+test("a past year shows its own January to December, not the last twelve months", () => {
+  const past: YearReview = { ...review, year: 2025, days: [{ date: "2025-01-06", words: 12 }, { date: "2025-12-31", words: 40 }] };
+  const months = renderYear({ year: 2025, review: past }).split('id="year-pages"')[1].split('id="year-lines"')[0];
+  assert.equal(count(months, "<h3"), 12);
+  assert.ok(months.includes('href="/journal/2025-01-01"') && months.includes('href="/journal/2025-12-01"'));
+  assert.ok(!months.includes('href="/journal/2026-'));
+  assert.ok(months.includes('aria-label="Monday 6 January 2025, 12 words" href="/journal/2025-01-06"'));
+  assert.ok(months.includes('aria-label="Wednesday 31 December 2025, 40 words" href="/journal/2025-12-31"'));
+  assert.ok(!months.includes(", today"));
+  const early = renderYear({ today: "2026-03-15", review: { ...review, days: [{ date: "2026-03-01", words: 5 }] } }).split('id="year-pages"')[1];
+  assert.equal(count(early, "<h3"), 3);
 });
 
 test("an empty year keeps its note", () => {
-  const html = renderYear({ year: 2025, review: { year: 2025, daysWritten: 0, totalWords: 0, longestEntry: null, busiestWeekday: null, longestStreak: null }, goals: [], recent: null });
+  const html = renderYear({ year: 2025, review: { year: 2025, daysWritten: 0, totalWords: 0, longestEntry: null, busiestWeekday: null, longestStreak: null, days: [] }, goals: [] });
   assert.ok(html.includes("No entries in 2025."));
   assert.ok(!html.includes("The year in a few lines"));
+  assert.ok(!html.includes("Print this year"));
+});
+
+test("a year with pages links Print this year to the print view of that whole year", () => {
+  assert.match(renderYear(), /<a class="plain" href="\/print\?from=2026-01-01&amp;to=2026-12-31">.*Print this year<\/a>/);
+  assert.match(renderYear({ year: 2024 }), /href="\/print\?from=2024-01-01&amp;to=2024-12-31"/);
 });
 
 test("review navigation: Week and Year switch, Previous year always, Next year only before the current year", () => {

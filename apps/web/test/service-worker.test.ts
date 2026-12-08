@@ -6,7 +6,7 @@ import vm from "node:vm";
 
 const read = (name: string) => readFileSync(new URL(`../public/${name}`, import.meta.url));
 const ORIGIN = "http://127.0.0.1:4318";
-const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js"];
+const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 
 type Init = { url: string; method?: string; mode?: string; destination?: string; headers?: Record<string, string> };
 
@@ -123,19 +123,19 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([PRECACHE]));
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of PRECACHE.map((entry) => entry.slice(1))) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("AC-4: cache name is daybook-static-v9 and PRECACHE is exact", () => {
+test("AC-4: cache name is daybook-static-v11 and PRECACHE is exact", () => {
   const source = read("sw.js").toString();
-  assert.match(source, /const CACHE = "daybook-static-v9"/);
+  assert.match(source, /const CACHE = "daybook-static-v11"/);
   assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/.exec(source)?.[1] ?? "null"), PRECACHE);
 });
 
@@ -171,6 +171,18 @@ test("AC-11 offline scripts are answered from the cache", async () => {
   assert.equal((await worker.dispatch("fetch", { url: "/offline.js", destination: "script" })).responded, js);
   assert.equal((await worker.dispatch("fetch", { url: "/offline-theme.js", destination: "script" })).responded, theme);
   assert.equal(worker.log.fetch.length, 0);
+});
+
+test("the offline page's fonts are answered from the cache", async () => {
+  const figtree = new Response("figtree");
+  const literata = new Response("literata");
+  const worker = loadWorker({ cached: { "/fonts/Figtree-Variable.woff2": figtree, "/fonts/Literata-Variable.woff2": literata } });
+  assert.equal((await worker.dispatch("fetch", { url: "/fonts/Figtree-Variable.woff2", destination: "font" })).responded, figtree);
+  assert.equal((await worker.dispatch("fetch", { url: "/fonts/Literata-Variable.woff2", destination: "font" })).responded, literata);
+  assert.equal(worker.log.fetch.length, 0);
+  assert.equal((await worker.dispatch("fetch", { url: "/fonts/OFL-Figtree.txt" })).hadRespond, false);
+  const html = read("offline.html").toString();
+  for (const path of ["/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2", "/icon-192.png"]) assert.ok(html.includes(`"${path}"`), path);
 });
 
 test("AC-19: push shows the fixed notification and ignores data", async () => {

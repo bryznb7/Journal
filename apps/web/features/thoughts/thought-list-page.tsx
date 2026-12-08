@@ -14,7 +14,7 @@ import type { Thought, ThoughtType } from "../../lib/types";
 import { captureInputId, QuickCapture } from "./quick-capture";
 import { ThoughtFilterMenu } from "./thought-filters";
 import { ThoughtTypesDialog } from "./thought-types-dialog";
-import { countLine, endLine, filterCounts, groupByDay, newestTypeId, thoughtsHref, thoughtTags, upsertThought, type ThoughtFilters } from "./thought-view";
+import { countLine, endLine, filterCounts, groupByDay, newestTypeId, rowText, thoughtsHref, thoughtTags, upsertThought, type ThoughtFilters } from "./thought-view";
 import { TypeDot } from "./type-dot";
 import styles from "./thought-list.module.css";
 
@@ -196,15 +196,17 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
               {group.thoughts.map((thought) => {
                 const selected = thought.id === selectedId;
                 const tags = thoughtTags(thought);
+                const shownTags = tags.slice(0, 2);
+                const preview = thought.title ? rowText(thought.content, shownTags) : "";
                 return <li key={thought.id}>
                   <Link href={rowHref(thought.id)} data-thought-row="" className={`${styles.row} ${selected ? styles.selected : ""}`} aria-current={selected ? "true" : undefined} aria-keyshortcuts="ArrowUp ArrowDown Enter" {...linkGuard}>
                     <span className={styles.rowTop}>
                       <TypeDot types={types} typeId={thought.typeId} className={styles.rowDot} />
-                      <span className={styles.rowTitle}>{thoughtLabel(thought)}</span>
+                      <span className={styles.rowTitle}>{rowText(thoughtLabel(thought), shownTags) || thoughtLabel(thought)}</span>
                       <span className="visually-hidden">, {thought.typeName}</span>
-                      {tags.slice(0, 2).map((name) => <span key={name} className={styles.rowTag}>#{name}</span>)}
+                      {shownTags.map((name) => <span key={name} className={styles.rowTag}>#{name}</span>)}
                     </span>
-                    {thought.title && thought.content.trim() && <span className={styles.rowPreview}>{markdownToPlain(thought.content)}</span>}
+                    {preview && <span className={styles.rowPreview}>{markdownToPlain(preview)}</span>}
                   </Link>
                 </li>;
               })}

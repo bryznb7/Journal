@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -15,13 +16,22 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const sessionCookie = "daybook_session"
 
-const limitWindow = 15 * time.Minute
+const (
+	sessionLifetime = 30 * 24 * time.Hour
+	authBodyMax     = 8 << 10
+)
+
+const (
+	limitWindow        = 15 * time.Minute
+	limitPruneInterval = 30 * time.Second
+)
 
 const (
 	registerIPMax     = 10
@@ -68,9 +78,10 @@ type Service struct {
 	trustProxy bool
 	allowlist  map[string]struct{}
 	botCheck   BotCheck
+	passkeys   *webauthn.WebAuthn
 	mu         sync.Mutex
 	attempts   map[string]attempt
-	nextPrune  time.Time
+	addressKey [32]byte
 	background sync.WaitGroup
 }
 
@@ -81,6 +92,15 @@ type attempt struct {
 
 func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool, allowlist []string) *Service {
 	service := &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
+	rand.Read(service.addressKey[:])
+	switch passkeys, err := relyingParty(origin); {
+	case err != nil:
+		logger.Error("passkeys off", "error", err)
+	case passkeys == nil:
+		logger.Info("passkeys off: the origin's host is an IP address, and passkeys need a domain name such as localhost")
+	default:
+		service.passkeys = passkeys
+	}
 	if len(allowlist) > 0 {
 		service.allowlist = make(map[string]struct{}, len(allowlist))
 		for _, email := range allowlist {
@@ -109,7 +129,15 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	tokens, err := s.db.Exec(ctx, `DELETE FROM account_tokens WHERE expires_at < $1`, now)
-	return sessions.RowsAffected() + tokens.RowsAffected(), err
+	if err != nil {
+		return sessions.RowsAffected(), err
+	}
+	ceremonies, err := s.db.Exec(ctx, `DELETE FROM passkey_ceremonies WHERE expires_at < $1`, now)
+	if err != nil {
+		return sessions.RowsAffected() + tokens.RowsAffected(), err
+	}
+	counts, err := s.db.Exec(ctx, `DELETE FROM mail_daily_counts WHERE day < $1`, now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
+	return sessions.RowsAffected() + tokens.RowsAffected() + ceremonies.RowsAffected() + counts.RowsAffected(), err
 }
 
 func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {
@@ -151,6 +179,10 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
 			return
 		}
+		if ClientGone(r, err) {
+			writeClientGone(w)
+			return
+		}
 		if err != nil {
 			s.logger.ErrorContext(r.Context(), "session lookup", "error", err)
 			writeAuthError(w, http.StatusServiceUnavailable, "session_unavailable", "We couldn't check your sign-in right now. Try again in a minute.")
@@ -159,6 +191,16 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 		ctx := context.WithValue(WithUserID(r.Context(), id), sessionKey{}, requestSession{account: account, digest: digest})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+const StatusClientClosedRequest = 499
+
+func ClientGone(r *http.Request, err error) bool {
+	return errors.Is(err, context.Canceled) && errors.Is(r.Context().Err(), context.Canceled)
+}
+
+func writeClientGone(w http.ResponseWriter) {
+	writeAuthError(w, StatusClientClosedRequest, "client_closed_request", "The request was cancelled.")
 }
 
 func currentSession(ctx context.Context) requestSession {
@@ -190,7 +232,7 @@ func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	err := s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
 	account.ID = strconv.FormatInt(id, 10)
 	if err == nil && now.Sub(lastSeen) >= sessionTouchInterval {
-		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil {
+		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil && !ClientGone(r, touchErr) {
 			s.logger.ErrorContext(r.Context(), "touch session", "error", touchErr)
 		}
 	}
@@ -250,14 +292,6 @@ func (s *Service) limitedFor(key string, max int, window time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
-	if now.After(s.nextPrune) {
-		for k, v := range s.attempts {
-			if now.After(v.until) {
-				delete(s.attempts, k)
-			}
-		}
-		s.nextPrune = now.Add(time.Minute)
-	}
 	value := s.attempts[key]
 	if now.After(value.until) {
 		value = attempt{until: now.Add(window)}
@@ -265,6 +299,39 @@ func (s *Service) limitedFor(key string, max int, window time.Duration) bool {
 	value.count++
 	s.attempts[key] = value
 	return value.count > max
+}
+
+func (s *Service) RunPrune(ctx context.Context) {
+	ticker := time.NewTicker(limitPruneInterval)
+	defer ticker.Stop()
+	s.pruneOnTicks(ctx, ticker.C)
+}
+
+func (s *Service) pruneOnTicks(ctx context.Context, tick <-chan time.Time) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-tick:
+			s.pruneAttempts(now)
+		}
+	}
+}
+
+func (s *Service) pruneAttempts(now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, value := range s.attempts {
+		if now.After(value.until) {
+			delete(s.attempts, key)
+		}
+	}
+}
+
+func (s *Service) addressDigest(email string) string {
+	mac := hmac.New(sha256.New, s.addressKey[:])
+	mac.Write([]byte(email))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
 func (s *Service) signInLimits(email, ip string) (refused, emailCapped bool) {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -102,7 +103,6 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 		code, message                    string
 	}{
 		{name: "origin first", method: http.MethodPut, path: "/api/settings", body: `{`, status: 403, code: "FORBIDDEN_ORIGIN", message: "Request origin is not allowed."},
-		{name: "content type", method: http.MethodPut, path: "/api/settings", body: `{}`, origin: "https://daybook.test", status: 400, code: "invalid_content_type", message: "Requests must use application/json."},
 		{name: "invalid json", method: http.MethodPut, path: "/api/settings", body: `{`, origin: "https://daybook.test", status: 400, code: "invalid_json", message: "Request body must be valid JSON object."},
 		{name: "invalid setting", method: http.MethodPut, path: "/api/settings", body: `{"appearanceMode":"night","accentColor":"green"}`, origin: "https://daybook.test", status: 400, code: "invalid_input", message: "Invalid appearance mode."},
 		{name: "unknown", method: http.MethodGet, path: "/api/missing", status: 404, code: "NOT_FOUND", message: "Not found"},
@@ -117,6 +117,12 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 			assertHeaders(t, response, "application/json; charset=utf-8")
 		})
 	}
+
+	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/settings", `{}`, "https://daybook.test")
+	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
+		t.Fatalf("missing content type = %d %q, want 400 %q", missingContentType.Code, missingContentType.Body.String(), want)
+	}
+	assertHeaders(t, missingContentType, "application/json; charset=utf-8")
 
 	tooLarge := serve(handler, http.MethodPut, "/api/settings", strings.Repeat(" ", 2*1024*1024+1), "https://daybook.test")
 	if tooLarge.Code != http.StatusRequestEntityTooLarge {
@@ -162,6 +168,25 @@ func TestStorageErrorLogsCodeOnly(t *testing.T) {
 	logs = get(errors.New("canary text"))
 	if !strings.Contains(logs, `"kind"`) || strings.Contains(logs, "canary") {
 		t.Fatalf("plain log = %q", logs)
+	}
+}
+
+func TestCancelledRequestsAreNotStorageErrors(t *testing.T) {
+	var logs bytes.Buffer
+	handler := New(Options{
+		Store: &fakeSettingsStore{err: fmt.Errorf("get settings: %w", context.Canceled)}, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
+		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	gone := httptest.NewRecorder()
+	handler.ServeHTTP(gone, httptest.NewRequest(http.MethodGet, "/api/settings", nil).WithContext(ctx))
+	if gone.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("cancelled request = %d %q, log %q", gone.Code, gone.Body.String(), logs.String())
+	}
+	live := serve(handler, http.MethodGet, "/api/settings", "", "")
+	if live.Code != 500 || strings.Count(logs.String(), `"level":"ERROR"`) != 1 || !strings.Contains(logs.String(), `"msg":"storage"`) {
+		t.Fatalf("a cancellation the client did not cause = %d, log %q", live.Code, logs.String())
 	}
 }
 
@@ -270,9 +295,21 @@ func testAuth(next http.Handler) http.Handler {
 }
 
 func serve(handler http.Handler, method, path, body, origin string) *httptest.ResponseRecorder {
+	contentType := ""
+	if body != "" {
+		contentType = "application/json"
+	}
+	return serveWithContentType(handler, method, path, contentType, body, origin)
+}
+
+func serveWithoutContentType(handler http.Handler, method, path, body, origin string) *httptest.ResponseRecorder {
+	return serveWithContentType(handler, method, path, "", body, origin)
+}
+
+func serveWithContentType(handler http.Handler, method, path, contentType, body, origin string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
-	if body != "" && body != "{}" {
-		request.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
 	}
 	if origin != "" {
 		request.Header.Set("Origin", origin)
@@ -309,7 +346,7 @@ func TestQuotaAndBusyErrors(t *testing.T) {
 		status int
 		body   string
 	}{
-		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"Your Dearo storage is full (40 MiB). Delete or shorten something, or delete a day's version history, to keep saving."}}` + "\n"},
+		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"` + postgres.ErrStorageFull.Error() + `"}}` + "\n"},
 		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"},
 	}
 	for _, route := range routes {

@@ -18,15 +18,17 @@ export function longPageWords(words: number[]): number {
   return written.length % 2 ? written[middle] : Math.round((written[middle - 1] + written[middle]) / 2);
 }
 
-export function lastTwelveMonths(activity: Activity, today: string, count = 12): CalendarMonth[] {
+function daysInMonth(year: number, month: number): number {
+  return [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+}
+
+export function yearMonths(activity: Activity, year: number, today: string): CalendarMonth[] {
   const words = wordsByDate(activity);
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7)) - 1;
+  const currentYear = Number(today.slice(0, 4));
+  const count = year < currentYear ? 12 : year === currentYear ? Number(today.slice(5, 7)) : 0;
   const months = Array.from({ length: count }, (_, index) => {
-    const start = new Date(Date.UTC(year, month - count + 1 + index, 1));
-    const key = start.toISOString().slice(0, 7);
-    const length = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
-    const days = Array.from({ length }, (_, offset) => {
+    const key = `${String(year).padStart(4, "0")}-${String(index + 1).padStart(2, "0")}`;
+    const days = Array.from({ length: daysInMonth(year, index + 1) }, (_, offset) => {
       const date = `${key}-${String(offset + 1).padStart(2, "0")}`;
       const future = date > today;
       return { date, day: offset + 1, words: future ? 0 : words.get(date) ?? 0, tint: 0 as CalendarDay["tint"], today: date === today, future };

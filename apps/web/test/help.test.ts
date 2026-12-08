@@ -10,6 +10,8 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const root = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 const render = (email: string | null) => renderToStaticMarkup(createElement(HelpText, { email })).replaceAll("<!-- -->", "");
 const IDS = ["invitation", "email", "password", "two-factor", "export", "delete", "feedback"];
+const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
+const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 
 test("AC-25 help page is a server page", () => {
   const page = read("app/help/page.tsx");
@@ -32,20 +34,15 @@ test("AC-26 help answers", () => {
     "The reply is the same whether or not an account exists.", "The verify page asks for the sign-up password.",
     "Only verified accounts get a link, and it lasts 1 hour.", "The deletion is immediate and permanent, and unsent drafts on this device are cleared.", "wait 15 minutes",
     "not Forgot password", "already has an account", 'href="/forgot-password"', "12 characters", "signs you out on every device",
-    "turns off reminders", "Download a backup gives", "replaces everything", "version history", "cannot be restored", "Download a backup first",
+    "turns off reminders", "also removes your passkeys", "Download a backup gives", "replaces everything", "version history", "cannot be restored", "Download a backup first", "Print or save as PDF lays out the days you choose for paper.",
     'href="#export"', "Delete account", "current password", "other devices"]) assert.ok(html.includes(s), s);
 });
 
 test("AC-23 help numbers come from the code", () => {
-  const routes = root("apps/api/internal/auth/routes.go");
-  const life = routes.match(/func tokenLifetime[\s\S]*?\n}/)?.[0] ?? "";
-  assert.ok(life.includes("return time.Hour") && life.includes("return 24 * time.Hour"));
-  const auth = root("apps/api/internal/auth/auth.go");
-  assert.ok(auth.includes("15 * time.Minute"));
-  const days = auth.match(/unverifiedLifetime = (\d+) \* 24 \* time\.Hour/)?.[1];
-  assert.equal(days, "7");
   const html = render(null);
-  for (const s of ["24 hours", "1 hour", "15 minutes", `${days} days`]) assert.ok(html.includes(s), s);
+  for (const s of [`Verification and email-change links last ${count(stated.emailLinkHours, "hour")}`, `reset links last ${count(stated.resetLinkHours, "hour")}`,
+    `Only verified accounts get a link, and it lasts ${count(stated.resetLinkHours, "hour")}.`, `wait ${count(stated.limitMinutes, "minute")} and try again`,
+    `once they are ${count(stated.unverifiedDays, "day")} old`]) assert.ok(html.includes(s), s);
 });
 
 test("AC-27 export list matches backup.Parse", () => {
@@ -93,7 +90,9 @@ test("help explains invitations and how to ask for one", () => {
 });
 
 test("AC-25 help has no Contact section and states the storage limit", () => {
-  const sentence = "Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.";
+  const { maxUserStorageMiB } = JSON.parse(root("apps/api/internal/postgres/testdata/storage-cap.json"));
+  assert.ok(Number.isInteger(maxUserStorageMiB) && maxUserStorageMiB > 0);
+  const sentence = `Each account holds up to ${maxUserStorageMiB} MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.`;
   for (const html of [render(null), render("help@example.com")].map((h) => h.replaceAll("&#x27;", "'"))) {
     assert.ok(!html.includes('id="contact"'));
     assert.ok(!html.includes(">Contact</h2>"));
@@ -102,9 +101,6 @@ test("AC-25 help has no Contact section and states the storage limit", () => {
     assert.ok(section.includes(`<p>${sentence}</p>`), "storage sentence");
     assert.equal(section.lastIndexOf("<p>"), section.indexOf(`<p>${sentence}`), "last paragraph");
   }
-  const limit = root("apps/api/internal/postgres/storage.go").match(/const maxUserStorageMiB = (\d+)/)?.[1];
-  assert.ok(limit);
-  assert.equal(render(null).match(/holds up to (\d+) MiB/)?.[1], limit);
 });
 
 test("AC-35 help states when unverified accounts go", () => {
@@ -114,13 +110,8 @@ test("AC-35 help states when unverified accounts go", () => {
 });
 
 test("help on a lost authenticator matches the two-factor constants", () => {
-  const totp = root("apps/api/internal/auth/totp.go");
-  const count = totp.match(/recoveryCodeCount\s*=\s*(\d+)/)?.[1];
-  const attempts = totp.match(/totpAttemptsMax\s*=\s*(\d+)/)?.[1];
-  assert.equal(count, "10");
-  assert.equal(attempts, "10");
   const html = render(null);
   const section = html.slice(html.indexOf('<section aria-labelledby="two-factor"'), html.indexOf("</section>", html.indexOf('<section aria-labelledby="two-factor"')));
-  for (const s of [`${count} recovery codes`, "each code works once", `${attempts} times in 15 minutes`, "Turn off"]) assert.ok(section.includes(s), s);
+  for (const s of [`${stated.recoveryCodes} recovery codes`, "each code works once", `${stated.codeAttempts} times in ${count(stated.limitMinutes, "minute")}`, "Turn off"]) assert.ok(section.includes(s), s);
   assert.ok(html.includes("does not turn off two-factor sign-in"));
 });

@@ -2,6 +2,8 @@ package auth
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"net/url"
 	"strings"
 	"testing"
@@ -89,5 +91,54 @@ func TestRecoveryCodes(t *testing.T) {
 		if !bytes.Equal(recoveryHash(typed), hashes[i]) {
 			t.Fatalf("code %q typed as %q does not match its hash", code, typed)
 		}
+	}
+}
+
+func TestRecoveryCharacterIsUniform(t *testing.T) {
+	every := make([]byte, 256)
+	for i := range every {
+		every[i] = byte(i)
+	}
+	source := bytes.NewReader(every)
+	counts := map[byte]int{}
+	for range 256 - 256%len(recoveryAlphabet) {
+		c, err := recoveryCharacter(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		counts[c]++
+	}
+	if len(counts) != len(recoveryAlphabet) {
+		t.Fatalf("drew %d distinct characters, want %d", len(counts), len(recoveryAlphabet))
+	}
+	for c, n := range counts {
+		if n != 256/len(recoveryAlphabet) {
+			t.Errorf("%q drawn %d times from one pass over every byte, want %d", c, n, 256/len(recoveryAlphabet))
+		}
+	}
+	if c, err := recoveryCharacter(source); !errors.Is(err, io.EOF) {
+		t.Fatalf("a byte of %d or above was used: got %q, %v", 256-256%len(recoveryAlphabet), c, err)
+	}
+}
+
+func TestRecoveryCodesSkipBiasedBytes(t *testing.T) {
+	var source []byte
+	for i := range recoveryCodeCount * recoveryCodeLength {
+		source = append(source, 248+byte(i%8), byte(i%len(recoveryAlphabet)))
+	}
+	codes, hashes, err := recoveryCodesFrom(bytes.NewReader(source))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if codes[0] != "23456-789ab" || codes[3] != "z2345-6789a" {
+		t.Fatalf("codes = %q", codes)
+	}
+	for i, code := range codes {
+		if !bytes.Equal(recoveryHash(code), hashes[i]) {
+			t.Fatalf("code %q does not match its hash", code)
+		}
+	}
+	if _, _, err := recoveryCodesFrom(bytes.NewReader(source[:len(source)-1])); err == nil {
+		t.Fatal("a short random source made codes")
 	}
 }

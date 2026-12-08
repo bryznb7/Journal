@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { icons } from "../../components/icons";
 import { InstallButton } from "../../components/install-button";
-import { legalShown, legalValues } from "../../lib/legal";
+import { legalValues } from "../../lib/legal";
 import styles from "./landing-page.module.css";
 import { TomorrowDate } from "./local-date";
 import { HeroLeaf, HomeMockup, KeepCrop, LookBackCrop, RememberCrop, SettingsCrop, WriteCrop } from "./mockups";
@@ -34,11 +34,13 @@ function Actions({ children }: { children?: ReactNode }) {
   </>;
 }
 
+const anyHost = "the person who runs this Dearo";
+
 export function landingHost(env: { [name: string]: string | undefined }) {
   try {
-    return legalShown(legalValues(env)).host;
+    return legalValues(env).host ?? anyHost;
   } catch {
-    return "the person who runs this Dearo";
+    return anyHost;
   }
 }
 

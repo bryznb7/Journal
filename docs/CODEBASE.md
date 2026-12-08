@@ -9,7 +9,7 @@ Each sentence in these files sits on its own line, which `apps/web/test/docs.tes
 
 Dearo is a self-hosted multi-user journal application.
 The product name is Dearo (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), but internal names keep `daybook` on purpose: the `daybook_session` cookie (renaming signs every user out), the `daybook:*` `localStorage` keys (renaming drops unsent drafts), the `daybook-` service worker cache prefix (renaming strands old caches), the Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext`.
-Users can write daily entries, thoughts, and wishlist items; browse dashboard, calendar, memories, and search; choose appearance and a birth date; and export or restore their own content.
+Users can write daily entries, thoughts, and wishlist items; browse dashboard, calendar, memories, and search; choose appearance and a birth date, from which Life in weeks draws their weeks; export or restore their own content; and import past writing from Day One, Journey, Markdown or text files, or a Dearo backup.
 Users can also set a daily reminder: an opt-in push notification, one per account, sent when the day has no entry yet.
 
 ## Where the facts live
@@ -17,11 +17,13 @@ Users can also set a daily reminder: an opt-in push notification, one per accoun
 | Area file | Read it when your work touches |
 |---|---|
 | [`codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, search, autosave and drafts, Markdown reading, the landing page, appearance, the installable app |
-| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passwords, rate limits, the bot check, email links, mail sending |
-| [`codebase/api.md`](codebase/api.md) | product routes, reminders, queries, migrations, release order, backup and restore, the storage cap |
+| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords, rate limits, the bot check, email links, mail sending |
+| [`codebase/api.md`](codebase/api.md) | product routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the proxy and its headers, logs, the backup, alert and usage scripts, the Google Play settings |
 | [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |
 | [`codebase/workflows.md`](codebase/workflows.md) | `.claude/workflows/`, the `daybook-company` and `delete-comment` skills, the owner dashboard |
+
+How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `codebase/web.md`, before changing a screen's design.
 
 ## Decisions
 

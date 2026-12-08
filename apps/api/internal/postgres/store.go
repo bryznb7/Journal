@@ -27,11 +27,12 @@ type ReminderInput struct {
 }
 
 type Store struct {
-	db gen.DBTX
+	db         gen.DBTX
+	storageCap int64
 }
 
 func NewStore(db gen.DBTX) *Store {
-	return &Store{db: db}
+	return &Store{db: db, storageCap: maxUserStorageBytes}
 }
 
 func (s *Store) GetSettings(ctx context.Context, userID int64) (Settings, error) {

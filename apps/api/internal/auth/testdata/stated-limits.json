@@ -1,0 +1,12 @@
+{
+  "limitMinutes": 15,
+  "addressMemoryMinutes": 16,
+  "emailChangeHours": 24,
+  "codeAttempts": 10,
+  "recoveryCodes": 10,
+  "unverifiedDays": 7,
+  "emailLinkHours": 24,
+  "resetLinkHours": 1,
+  "passkeys": 10,
+  "passkeyMinutes": 5
+}

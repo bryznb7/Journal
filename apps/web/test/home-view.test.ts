@@ -51,7 +51,8 @@ test("Last 7 days: one strip, word counts under the days, one caption, today mar
   assert.ok(week.includes('>Last 7 days</h2>'));
   assert.equal(count(html, /aria-label="Last 7 days"/g), 1);
   assert.equal(count(week, /<li>/g), 7);
-  assert.equal(count(week, /aria-label="[^"]*(?:\d+ words?|, not written)"/g), 7);
+  assert.equal(count(week, /<span class="visually-hidden">, (?:\d[\d,]* words?|not written)<\/span>/g), 7);
+  assert.equal(count(week, /<a [^>]*aria-label=/g), 0);
   assert.equal(count(week, /aria-current="date"/g), 1);
   assert.match(week, /class="day today"[^>]*aria-current="date"/);
   assert.equal(count(week, /class="dayWords"/g), 4);
@@ -151,6 +152,6 @@ test("long titles stay whole in their link", () => {
 
 test("day marks announce localised, pluralised word counts", () => {
   const html = render({ dashboard: dashboard({ activity: [row("2027-01-04", 1), row("2027-01-05", 1234)] }) });
-  assert.ok(html.includes(", 1 word\""));
-  assert.ok(html.includes(", 1,234 words\""));
+  assert.ok(html.includes(", 1 word</span>"));
+  assert.ok(html.includes(", 1,234 words</span>"));
 });

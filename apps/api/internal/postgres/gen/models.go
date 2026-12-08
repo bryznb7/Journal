@@ -28,11 +28,12 @@ type AppSetting struct {
 }
 
 type DailyEntry struct {
-	UserID    int64              `json:"user_id"`
-	Date      pgtype.Date        `json:"date"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	UserID       int64              `json:"user_id"`
+	Date         pgtype.Date        `json:"date"`
+	Content      string             `json:"content"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	SearchVector interface{}        `json:"search_vector"`
 }
 
 type JournalVersion struct {
@@ -42,6 +43,34 @@ type JournalVersion struct {
 	Content   string             `json:"content"`
 	SavedAt   pgtype.Timestamptz `json:"saved_at"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type MailDailyCount struct {
+	Day  pgtype.Date `json:"day"`
+	Sent int32       `json:"sent"`
+}
+
+type Passkey struct {
+	ID             int64              `json:"id"`
+	UserID         int64              `json:"user_id"`
+	CredentialID   []byte             `json:"credential_id"`
+	PublicKey      []byte             `json:"public_key"`
+	SignCount      int64              `json:"sign_count"`
+	Aaguid         []byte             `json:"aaguid"`
+	Transports     []string           `json:"transports"`
+	BackupEligible bool               `json:"backup_eligible"`
+	BackedUp       bool               `json:"backed_up"`
+	Name           string             `json:"name"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	LastUsedAt     pgtype.Timestamptz `json:"last_used_at"`
+}
+
+type PasskeyCeremony struct {
+	TokenHash []byte             `json:"token_hash"`
+	UserID    pgtype.Int8        `json:"user_id"`
+	Purpose   string             `json:"purpose"`
+	Session   []byte             `json:"session"`
+	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 }
 
 type PushSubscription struct {
@@ -56,6 +85,14 @@ type RecoveryCode struct {
 	UsedAt   pgtype.Timestamptz `json:"used_at"`
 }
 
+type ReminderClaim struct {
+	UserID       int64              `json:"user_id"`
+	Day          pgtype.Date        `json:"day"`
+	ReminderTime pgtype.Time        `json:"reminder_time"`
+	ClaimedAt    pgtype.Timestamptz `json:"claimed_at"`
+	Done         bool               `json:"done"`
+}
+
 type Session struct {
 	TokenHash   []byte             `json:"token_hash"`
 	UserID      int64              `json:"user_id"`
@@ -67,13 +104,14 @@ type Session struct {
 }
 
 type Thought struct {
-	ID        int64              `json:"id"`
-	UserID    int64              `json:"user_id"`
-	TypeID    pgtype.Int8        `json:"type_id"`
-	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	ID           int64              `json:"id"`
+	UserID       int64              `json:"user_id"`
+	TypeID       pgtype.Int8        `json:"type_id"`
+	Title        pgtype.Text        `json:"title"`
+	Content      string             `json:"content"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	SearchVector interface{}        `json:"search_vector"`
 }
 
 type ThoughtType struct {
@@ -93,6 +131,8 @@ type User struct {
 	TotpPendingSecret []byte             `json:"totp_pending_secret"`
 	TotpEnabledAt     pgtype.Timestamptz `json:"totp_enabled_at"`
 	TotpLastStep      pgtype.Int8        `json:"totp_last_step"`
+	StorageBytes      int64              `json:"storage_bytes"`
+	PasskeyHandle     []byte             `json:"passkey_handle"`
 }
 
 type WishlistItem struct {

@@ -1,4 +1,4 @@
-(() => {
+export const themeBootstrap = `(() => {
   try {
     const saved = JSON.parse(localStorage.getItem("daybook:theme") ?? "null");
     if (["light", "dark", "system"].includes(saved?.appearanceMode)) {
@@ -14,4 +14,11 @@
       }
     }
   } catch {}
-})();
+  try {
+    if (localStorage.getItem("daybook:sidebar-collapsed") === "1") document.documentElement.dataset.sidebar = "collapsed";
+  } catch {}
+})();`;
+
+export function ThemeBootstrap({ nonce }: { nonce?: string }) {
+  return <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBootstrap }} />;
+}

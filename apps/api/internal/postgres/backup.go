@@ -176,6 +176,9 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
 		return BackupCounts{}, err
 	}
+	if _, err := tx.Exec(ctx, "SET LOCAL daybook.recount_storage = on"); err != nil {
+		return BackupCounts{}, err
+	}
 	for _, clear := range []func(context.Context, int64) error{
 		queries.ClearBackupThoughts, queries.ClearBackupWishlistItems, queries.ClearBackupThoughtTypes, queries.ClearBackupDailyEntries,
 	} {
@@ -271,6 +274,16 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 	if err := queries.RestoreSettings(ctx, gen.RestoreSettingsParams{
 		UserID: userID, AppearanceMode: document.Settings.AppearanceMode, AccentColor: document.Settings.AccentColor, BirthDate: birthDate,
 	}); err != nil {
+		return BackupCounts{}, err
+	}
+	if _, err := tx.Exec(ctx, "SET LOCAL daybook.recount_storage = off"); err != nil {
+		return BackupCounts{}, err
+	}
+	bytes, err := queries.UserStorageBytes(ctx, userID)
+	if err != nil {
+		return BackupCounts{}, err
+	}
+	if err := queries.SetStorageBytes(ctx, gen.SetStorageBytesParams{ID: userID, StorageBytes: bytes}); err != nil {
 		return BackupCounts{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {

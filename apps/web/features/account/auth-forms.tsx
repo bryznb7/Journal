@@ -7,8 +7,10 @@ import { useBotCheck } from "./bot-check";
 import { icons } from "../../components/icons";
 import { useClientValue } from "../../components/use-client-value";
 import { AGE_RULE } from "../../lib/brand";
+import { fullPageLoad } from "../../lib/full-page-load";
 import { localDateString, longDay } from "../../lib/dates";
 import { cleanCode } from "../../lib/two-factor";
+import { usePasskeySignIn } from "./passkey-sign-in";
 import styles from "./auth-forms.module.css";
 
 type ApiError = Error & { code?: string };
@@ -79,7 +81,7 @@ function FormError({ id, children }: { id: string; children: ReactNode }) {
 }
 
 function EmailField({ id, autoComplete, value, onChange, inputRef, invalid, errorId }: {
-  id: string; autoComplete: "username" | "email"; value: string; onChange: (value: string) => void;
+  id: string; autoComplete: "username" | "username webauthn" | "email"; value: string; onChange: (value: string) => void;
   inputRef?: Ref<HTMLInputElement>; invalid?: boolean; errorId?: string;
 }) {
   return <div className="field">
@@ -131,6 +133,10 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   const passwordInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
   useEffect(() => { if (codeNeeded) codeInput.current?.focus(); }, [codeNeeded]);
+  const passkeyButton = useRef<HTMLButtonElement>(null);
+  const passkey = usePasskeySignIn(passkeyButton, () => location.assign(returnTo()), (message) => flushSync(() => {
+    setError(message); setInvalid(""); setNotice(""); setUnverified(false);
+  }));
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setNotice(""); setUnverified(false);
     const withCheck = checkNeeded;
@@ -182,7 +188,7 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
       : <AuthHead title="Welcome back" lede="Your journal, thoughts and plans are here when you are." />}
     <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
       <div className={styles.group} hidden={codeNeeded}>
-        <EmailField id="sign-in-email" autoComplete="username" value={email} onChange={setEmail} inputRef={emailInput} invalid={credentialsInvalid} errorId="sign-in-error" />
+        <EmailField id="sign-in-email" autoComplete="username webauthn" value={email} onChange={setEmail} inputRef={emailInput} invalid={credentialsInvalid} errorId="sign-in-error" />
         <div className={styles.passwordGroup}>
           <PasswordField id="sign-in-password" autoComplete="current-password" value={password} onChange={setPassword} inputRef={passwordInput} invalid={credentialsInvalid} errorId="sign-in-error" />
           <Link href="/forgot-password" className={styles.forgot}>Forgot your password?</Link>
@@ -206,7 +212,10 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
       {error && <FormError id="sign-in-error">{error}</FormError>}
       {notice && <p role="status" className={styles.notice}>{notice}</p>}
       {checkNeeded && bot.widget}
-      <button type="submit" className="primary" disabled={pending || (checkNeeded && !bot.ready)}>Sign in</button>
+      <button type="submit" className="primary" disabled={pending || passkey.pending || (checkNeeded && !bot.ready)}>Sign in</button>
+      {passkey.ready && !codeNeeded && <button ref={passkeyButton} type="button" className="secondary" disabled={pending || passkey.pending} onClick={passkey.signIn}>
+        {passkey.pending ? "Waiting for your passkey…" : "Sign in with a passkey"}
+      </button>}
       {unverified && !checkNeeded && bot.widget}
       {unverified && <button type="button" className="secondary" disabled={pending || !bot.ready} onClick={resend}>Resend verification email</button>}
       {codeNeeded && <button type="button" className={`plain ${styles.quiet}`} onClick={switchCode}>{recovery ? "Use your authenticator app" : "Use a recovery code"}</button>}
@@ -299,9 +308,19 @@ export function ForgotPasswordForm({ siteKey }: { siteKey?: string }) {
   </>;
 }
 
+export function readVerifyLink(fragment: string): { token: string; emailToken: string } {
+  const values = new URLSearchParams(fragment.slice(1));
+  const token = values.get("token") ?? "";
+  return values.get("purpose") === "email" ? { token: "", emailToken: token } : { token, emailToken: "" };
+}
+
+const readFragment = () => location.hash;
+
 export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   const bot = useBotCheck(siteKey);
   const started = useRef(false);
+  const fragment = useClientValue<string | null>(readFragment, null);
+  const [emailToken, setEmailToken] = useState<string | null>(null);
   const [message, setMessage] = useState("Verifying your email…");
   const [canResend, setCanResend] = useState(false);
   const [email, setEmail] = useState("");
@@ -311,27 +330,27 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   const [password, setPassword] = useState("");
   const resendEmail = useRef<HTMLInputElement>(null);
   const expired = useRef(false);
+  if (emailToken === null && fragment !== null) {
+    const link = readVerifyLink(fragment);
+    setEmailToken(link.emailToken);
+    if (link.token) { setToken(link.token); setMessage(""); }
+    else if (!link.emailToken) { setMessage("This verification link is invalid."); setCanResend(true); }
+  }
   useEffect(() => {
     if (expired.current && canResend && !token) { expired.current = false; resendEmail.current?.focus(); }
   }, [canResend, token]);
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const values = new URLSearchParams(location.hash.slice(1));
-    const found = values.get("token");
-    const purpose = values.get("purpose") ?? "verify";
+    if (emailToken === null) return;
     history.replaceState(null, "", location.pathname);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!found) { setMessage("This verification link is invalid."); setCanResend(true); return; }
-    if (purpose !== "email") { setToken(found); setMessage(""); return; }
-    accountRequest("/api/auth/verify", { token: found, purpose })
+    if (!emailToken || started.current) return;
+    started.current = true;
+    accountRequest("/api/auth/verify", { token: emailToken, purpose: "email" })
       .then(() => setMessage("Email verified. You can sign in now."))
       .catch((error: ApiError) => setMessage(error.message));
-  }, []);
+  }, [emailToken]);
   async function verify(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); location.assign("/dashboard"); }
+    try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); fullPageLoad("/dashboard"); }
     catch (failure) {
       const error = failure as ApiError;
       if (error.code === "invalid_token") { expired.current = true; setToken(""); setPassword(""); setMessage(error.message); setCanResend(true); }

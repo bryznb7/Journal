@@ -44,7 +44,7 @@ func (h *heavyReads) acquire(response http.ResponseWriter, request *http.Request
 	case <-request.Context().Done():
 		return nil, false
 	case <-timer.C:
-		writeError(response, apiError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "Another export, restore or version history request is still running. Try again in a moment."})
+		writeError(response, apiError{Status: http.StatusTooManyRequests, Code: "rate_limited", Message: "Another export, import, restore or version history request is still running. Try again in a moment."})
 		return nil, false
 	}
 }

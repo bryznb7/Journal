@@ -11,3 +11,4 @@ apps/web/playwright-report/
 .playwright-mcp/
 *.tsbuildinfo
 apps/web/next-env.d.ts
+.claude/worktrees/

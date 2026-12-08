@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useIsClient } from "./use-client-value";
 
-export function ConfirmDialog({ title, description, confirmLabel, tone = "danger", onConfirm, onClose }: {
+export function ConfirmDialog({ title, description, confirmLabel, tone = "danger", onConfirm, onClose, children }: {
   title: string;
   description: string;
   confirmLabel: string;
   tone?: "danger" | "neutral";
   onConfirm(): Promise<void>;
   onClose(): void;
+  children?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeAction = useRef(onClose);
@@ -44,6 +45,7 @@ export function ConfirmDialog({ title, description, confirmLabel, tone = "danger
     }}>
       <h2 id="confirm-title">{title}</h2>
       <p id="confirm-description">{description}</p>
+      {children}
       {error && <p role="alert" className="dialog-error">{error}</p>}
       <div className="dialog-actions">
         <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>

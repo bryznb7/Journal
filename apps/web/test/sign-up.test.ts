@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ForgotPasswordForm, ResetPasswordForm, SignInForm, SignUpForm, VerifyEmailForm } from "../features/account/auth-forms";
+import { ForgotPasswordForm, ResetPasswordForm, SignInForm, SignUpForm, VerifyEmailForm, readVerifyLink } from "../features/account/auth-forms";
 import { AuthPage } from "../features/account/auth-page";
 import { botCheckSize, botCheckTheme } from "../features/account/bot-check";
 
@@ -69,7 +69,8 @@ test("every auth form sits on one leaf with its own single h1 that names the lea
 test("sign-in shows the centred leaf: username email, a Show password toggle, Forgot and a quiet Create an account line", () => {
   const html = page(SignInForm as never);
   assert.ok(html.includes(">Welcome back</h1>"));
-  assert.match(html, /<input[^>]*id="sign-in-email"[^>]*autoComplete="username"[^>]*autoCapitalize="none"[^>]*autoCorrect="off"/i);
+  assert.match(html, /<input[^>]*id="sign-in-email"[^>]*autoComplete="username webauthn"[^>]*autoCapitalize="none"[^>]*autoCorrect="off"/i);
+  assert.ok(!html.includes("Sign in with a passkey"), "the passkey button waits for the browser to say it can");
   assert.match(html, /<input[^>]*id="sign-in-password"[^>]*type="password"[^>]*autoComplete="current-password"/i);
   assert.match(html, /<button type="button"[^>]*aria-pressed="false" aria-controls="sign-in-password">Show<span class="visually-hidden"> password<\/span><\/button>/);
   assert.ok(html.includes(">Forgot your password?</a>"));
@@ -95,4 +96,18 @@ test("a failed sign-in keeps the email, clears and focuses the password and poin
   assert.ok(form.includes('if (problem.code === "invalid_credentials") passwordInput.current?.focus()'));
   assert.ok(form.includes('errorId="sign-in-error"') && form.includes('<FormError id="sign-in-error">'));
   for (const s of ["Signing in as", "Use a recovery code", 'id="sign-in-recovery"', "location.assign(returnTo())"]) assert.ok(form.includes(s), s);
+});
+
+test("a verify-email link asks for the sign-up password, confirms an email change, or is invalid", () => {
+  assert.deepEqual(readVerifyLink("#token=abc"), { token: "abc", emailToken: "" });
+  assert.deepEqual(readVerifyLink("#token=abc&purpose=verify"), { token: "abc", emailToken: "" });
+  assert.deepEqual(readVerifyLink("#token=abc&purpose=other"), { token: "abc", emailToken: "" });
+  assert.deepEqual(readVerifyLink("#token=abc&purpose=email"), { token: "", emailToken: "abc" });
+  for (const fragment of ["", "#", "#purpose=email", "#token=", "#token=&purpose=email"]) assert.deepEqual(readVerifyLink(fragment), { token: "", emailToken: "" }, fragment);
+});
+
+test("verify-email renders the waiting message on the server, before it can read the fragment", () => {
+  const html = renderToStaticMarkup(createElement(VerifyEmailForm));
+  assert.match(html, /<p role="status" class="[^"]*">Verifying your email…<\/p>/);
+  assert.doesNotMatch(html, /verify-password|verify-resend-email|This verification link is invalid/);
 });

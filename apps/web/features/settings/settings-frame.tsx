@@ -21,7 +21,9 @@ export const glyphs = {
   reminder: glyph(<><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></>),
   life: glyph(<><circle cx="6.5" cy="6.5" r="1.2" /><circle cx="12" cy="6.5" r="1.2" /><circle cx="17.5" cy="6.5" r="1.2" /><circle cx="6.5" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="17.5" cy="12" r="1.2" /><circle cx="6.5" cy="17.5" r="1.2" /><circle cx="12" cy="17.5" r="1.2" /></>),
   backup: glyph(<><rect x="3.5" y="4.5" width="17" height="5" rx="1.5" /><path d="M5 9.5V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5M10 13.5h4" /></>),
+  import: glyph(<><path d="M12 3.5v10M8 9.5l4 4 4-4" /><path d="M4.5 14v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V14" /></>),
   markdown: glyph(<><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-10z" /><path d="M14 3.5v5h5M12 11.5v6M9.5 15l2.5 2.5 2.5-2.5" /></>),
+  print: glyph(<><path d="M7 8.5V4h10v4.5" /><rect x="3.5" y="8.5" width="17" height="8" rx="2" /><path d="M7 14h10v6H7z" /></>),
   security: glyph(<><path d="M12 3.5 5 6v5.5c0 4.3 3 7.6 7 9 4-1.4 7-4.7 7-9V6z" /><path d="m9 12 2.2 2.2 4.3-4.2" /></>),
   devices: glyph(<><rect x="2.5" y="5" width="13" height="9" rx="1.5" /><path d="M1.5 17.5h15" /><rect x="17.5" y="8.5" width="5" height="10.5" rx="1.2" /></>),
   password: glyph(<><circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16 7l2.5 2.5" /></>),
@@ -82,7 +84,9 @@ const writingRows: { key: CategoryKey; label: string }[] = [
   { key: "reminder", label: "Daily reminder" },
   { key: "life", label: "Life in weeks" },
   { key: "backup", label: "Backup and restore" },
-  { key: "markdown", label: "Export as Markdown" }
+  { key: "import", label: "Import" },
+  { key: "markdown", label: "Export as Markdown" },
+  { key: "print", label: "Print or save as PDF" }
 ];
 const accountRows: { key: CategoryKey; label: string }[] = [
   { key: "security", label: "Security" },

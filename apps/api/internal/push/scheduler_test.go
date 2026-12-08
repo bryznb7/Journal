@@ -4,9 +4,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -22,31 +26,68 @@ type fakeStore struct {
 	claims    atomic.Int32
 	ids       []int64
 	endpoints []string
+	byUser    map[int64][]string
 	listErr   error
-	deleted   []deletion
-	released  []int64
 
+	mu            sync.Mutex
+	lease         time.Duration
+	listed        []int64
+	deleted       []deletion
+	released      []int64
+	completed     []int64
 	releaseCtxErr error
 }
 
-func (f *fakeStore) ClaimDueReminders(context.Context, time.Time) ([]int64, error) {
+func (f *fakeStore) ClaimDueReminders(_ context.Context, _ time.Time, lease time.Duration) ([]int64, error) {
 	f.claims.Add(1)
+	f.mu.Lock()
+	f.lease = lease
+	f.mu.Unlock()
 	return f.ids, f.claimErr
 }
 
-func (f *fakeStore) ListPushEndpoints(context.Context, int64) ([]string, error) {
+func (f *fakeStore) ListPushEndpoints(_ context.Context, userID int64) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listed = append(f.listed, userID)
+	if f.byUser != nil {
+		return f.byUser[userID], f.listErr
+	}
 	return f.endpoints, f.listErr
 }
 
+func (f *fakeStore) CompleteReminderClaim(_ context.Context, userID int64, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.completed = append(f.completed, userID)
+	return nil
+}
+
 func (f *fakeStore) ReleaseReminderClaim(ctx context.Context, userID int64, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.releaseCtxErr = ctx.Err()
 	f.released = append(f.released, userID)
 	return nil
 }
 
 func (f *fakeStore) DeletePushSubscription(_ context.Context, userID int64, endpoint string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.deleted = append(f.deleted, deletion{userID, endpoint})
 	return nil
+}
+
+func quiet() *slog.Logger {
+	return slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))
+}
+
+func users(n int) []int64 {
+	ids := make([]int64, n)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	return ids
 }
 
 func TestRunOnceDeletesOnlyGoneEndpoints(t *testing.T) {
@@ -111,7 +152,10 @@ func TestRunOnceReleasesClaimWhenNoDeviceAccepts(t *testing.T) {
 		{name: "only device times out", answers: []answer{{0, context.DeadlineExceeded}}, wantReleased: true},
 		{name: "endpoint list fails", listErr: errors.New("boom"), wantReleased: true},
 		{name: "one device accepted", answers: []answer{{201, nil}, {503, nil}}, wantReleased: false},
+		{name: "a later device accepted", answers: []answer{{503, nil}, {201, nil}}, wantReleased: false},
 		{name: "every device gone", answers: []answer{{410, nil}}, wantReleased: false},
+		{name: "permanent refusal", answers: []answer{{400, nil}}, wantReleased: false},
+		{name: "no devices", wantReleased: false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -138,6 +182,10 @@ func TestRunOnceReleasesClaimWhenNoDeviceAccepts(t *testing.T) {
 			released := len(store.released) == 1 && store.released[0] == 7
 			if released != tc.wantReleased || len(store.released) > 1 {
 				t.Fatalf("released = %v, want user 7 released: %v (a kept claim blocks every retry that local day)", store.released, tc.wantReleased)
+			}
+			completed := len(store.completed) == 1 && store.completed[0] == 7
+			if completed == tc.wantReleased || len(store.completed) > 1 {
+				t.Fatalf("completed = %v, want user 7 completed once: %v (an unsettled claim is sent again after its lease)", store.completed, !tc.wantReleased)
 			}
 		})
 	}
@@ -238,12 +286,12 @@ func TestRunOnceStatusHandling(t *testing.T) {
 			if len(store.deleted) != len(wantDeleted) || (tc.wantDeleted && store.deleted[0] != wantDeleted[0]) {
 				t.Fatalf("deleted = %v, want %v", store.deleted, wantDeleted)
 			}
-			wantReleased := []int64(nil)
+			wantReleased, wantCompleted := []int64(nil), []int64{7}
 			if tc.wantReleased {
-				wantReleased = []int64{7}
+				wantReleased, wantCompleted = []int64{7}, nil
 			}
-			if len(store.released) != len(wantReleased) || (tc.wantReleased && store.released[0] != 7) {
-				t.Fatalf("released = %v, want %v", store.released, wantReleased)
+			if !slices.Equal(store.released, wantReleased) || !slices.Equal(store.completed, wantCompleted) {
+				t.Fatalf("released = %v, completed = %v, want %v and %v", store.released, store.completed, wantReleased, wantCompleted)
 			}
 		})
 	}
@@ -270,5 +318,206 @@ func TestReleaseSurvivesCancelledContext(t *testing.T) {
 	}
 	if store.releaseCtxErr != nil {
 		t.Fatalf("release ran with a cancelled context: %v", store.releaseCtxErr)
+	}
+}
+
+func TestRunOnceSendsThroughABoundedPool(t *testing.T) {
+	ids := users(3 * poolSize)
+	store := &fakeStore{ids: ids, endpoints: []string{"https://push.example/e"}}
+	gate := make(chan struct{})
+	var inFlight, peak, sends atomic.Int32
+	scheduler := Scheduler{
+		Store: store,
+		Send: func(context.Context, string) (int, error) {
+			n := inFlight.Add(1)
+			for p := peak.Load(); n > p && !peak.CompareAndSwap(p, n); p = peak.Load() {
+			}
+			<-gate
+			inFlight.Add(-1)
+			sends.Add(1)
+			return 201, nil
+		},
+		Now:    time.Now,
+		Logger: quiet(),
+	}
+	done := make(chan struct{})
+	go func() { scheduler.RunOnce(context.Background()); close(done) }()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for inFlight.Load() < poolSize && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(20 * time.Millisecond)
+	got := peak.Load()
+	close(gate)
+	<-done
+
+	if got != poolSize {
+		t.Fatalf("peak concurrent sends = %d, want %d", got, poolSize)
+	}
+	if int(sends.Load()) != len(ids) || len(store.completed) != len(ids) || len(store.released) != 0 {
+		t.Fatalf("sends = %d, completed = %d, released = %d, want %d, %d, 0", sends.Load(), len(store.completed), len(store.released), len(ids), len(ids))
+	}
+}
+
+func TestRunOnceSendsEachUsersDevicesInOrderOneAtATime(t *testing.T) {
+	ids := users(6)
+	byUser := map[int64][]string{}
+	for _, id := range ids {
+		for n := range 3 {
+			byUser[id] = append(byUser[id], fmt.Sprintf("https://push.example/%d/%d", id, n))
+		}
+	}
+	store := &fakeStore{ids: ids, byUser: byUser}
+	var mu sync.Mutex
+	busy := map[int64]bool{}
+	order := map[int64][]string{}
+	overlap := false
+	scheduler := Scheduler{
+		Store: store,
+		Send: func(_ context.Context, endpoint string) (int, error) {
+			var id int64
+			if _, err := fmt.Sscanf(endpoint, "https://push.example/%d/", &id); err != nil {
+				return 0, err
+			}
+			mu.Lock()
+			overlap = overlap || busy[id]
+			busy[id] = true
+			order[id] = append(order[id], endpoint)
+			mu.Unlock()
+			time.Sleep(2 * time.Millisecond)
+			mu.Lock()
+			busy[id] = false
+			mu.Unlock()
+			return 503, nil
+		},
+		Now:    time.Now,
+		Logger: quiet(),
+	}
+
+	scheduler.RunOnce(context.Background())
+
+	if overlap {
+		t.Fatal("two devices of one user were sent to at the same time")
+	}
+	for _, id := range ids {
+		if !slices.Equal(order[id], byUser[id]) {
+			t.Fatalf("user %d send order = %v, want %v", id, order[id], byUser[id])
+		}
+	}
+	slices.Sort(store.released)
+	if !slices.Equal(store.released, ids) {
+		t.Fatalf("released = %v, want %v", store.released, ids)
+	}
+}
+
+func TestRunOnceStopsSendingWhenTheBudgetRunsOut(t *testing.T) {
+	store := &fakeStore{ids: []int64{1, 2}, byUser: map[int64][]string{
+		1: {"https://push.example/1/a", "https://push.example/1/b"},
+		2: {"https://push.example/2/a"},
+	}}
+	var mu sync.Mutex
+	var sent []string
+	scheduler := Scheduler{
+		Store: store,
+		Send: func(_ context.Context, endpoint string) (int, error) {
+			mu.Lock()
+			sent = append(sent, endpoint)
+			mu.Unlock()
+			time.Sleep(400 * time.Millisecond)
+			return 201, nil
+		},
+		Now:     time.Now,
+		Logger:  quiet(),
+		workers: 1,
+		budget:  200 * time.Millisecond,
+	}
+
+	scheduler.RunOnce(context.Background())
+
+	if !slices.Equal(sent, []string{"https://push.example/1/a"}) {
+		t.Fatalf("sent = %v, want only the send started inside the budget", sent)
+	}
+	if !slices.Equal(store.completed, []int64{1}) || !slices.Equal(store.released, []int64{2}) || !slices.Equal(store.listed, []int64{1}) {
+		t.Fatalf("completed = %v, released = %v, listed = %v, want [1], [2], [1]", store.completed, store.released, store.listed)
+	}
+}
+
+func TestSendBudgetEndsBeforeTheClaimLease(t *testing.T) {
+	if sendBudget+sendTimeout >= claimLease {
+		t.Fatalf("send budget %s plus send timeout %s reaches the claim lease %s, so a retaken claim can be sent twice", sendBudget, sendTimeout, claimLease)
+	}
+	if client := NewClient(); client.Timeout != sendTimeout {
+		t.Fatalf("client timeout = %s, want %s", client.Timeout, sendTimeout)
+	}
+	store := &fakeStore{}
+	Scheduler{Store: store, Now: time.Now, Logger: quiet()}.RunOnce(context.Background())
+	if store.lease != claimLease {
+		t.Fatalf("claim lease passed to the store = %s, want %s", store.lease, claimLease)
+	}
+}
+
+func TestRunOnceReleasesQueuedClaimsOnShutdown(t *testing.T) {
+	before := runtime.NumGoroutine()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	store := &fakeStore{ids: users(3), endpoints: []string{"https://push.example/e"}}
+	var sends atomic.Int32
+	scheduler := Scheduler{
+		Store: store,
+		Send: func(context.Context, string) (int, error) {
+			sends.Add(1)
+			cancel()
+			return 0, context.Canceled
+		},
+		Now:     time.Now,
+		Logger:  quiet(),
+		workers: 1,
+	}
+
+	scheduler.RunOnce(ctx)
+
+	slices.Sort(store.released)
+	if sends.Load() != 1 || !slices.Equal(store.released, users(3)) || len(store.completed) != 0 {
+		t.Fatalf("sends = %d, released = %v, completed = %v, want 1, [1 2 3], []", sends.Load(), store.released, store.completed)
+	}
+	if store.releaseCtxErr != nil {
+		t.Fatalf("release ran with a cancelled context: %v", store.releaseCtxErr)
+	}
+	deadline := time.Now().Add(time.Second)
+	for runtime.NumGoroutine() > before && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if after := runtime.NumGoroutine(); after > before {
+		t.Fatalf("goroutines after RunOnce = %d, before = %d", after, before)
+	}
+}
+
+func TestRunOnceWarnsWhenATickOverruns(t *testing.T) {
+	store := &fakeStore{ids: users(2), endpoints: []string{"https://fcm.googleapis.com/fcm/send/e"}}
+	start := time.Now()
+	calls := 0
+	var logs bytes.Buffer
+	scheduler := Scheduler{
+		Store: store,
+		Send:  func(context.Context, string) (int, error) { return 201, nil },
+		Now: func() time.Time {
+			calls++
+			if calls == 1 {
+				return start
+			}
+			return start.Add(TickInterval + time.Second)
+		},
+		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
+	}
+
+	scheduler.RunOnce(context.Background())
+
+	line := logs.String()
+	if !strings.Contains(line, `"msg":"reminder tick overran"`) || !strings.Contains(line, `"users":2`) || !strings.Contains(line, `"seconds":61`) {
+		t.Fatalf("want an overrun warning with counts, got %q", line)
+	}
+	if strings.Contains(line, "fcm.googleapis.com") {
+		t.Fatalf("log leaks an endpoint: %s", line)
 	}
 }

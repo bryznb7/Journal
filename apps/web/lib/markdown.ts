@@ -115,6 +115,12 @@ export function safeHref(href: string): string | null {
   return /^(https?:\/\/|mailto:)[^\s]+$/i.test(value) ? value : null;
 }
 
+export function linkAddress(link: { href: string; children: Inline[] }): string | null {
+  const address = link.href.replace(/^mailto:/i, "");
+  const text = plainInline(link.children).trim();
+  return text === link.href || text === address ? null : address;
+}
+
 const TRAILING = /[.,;:!?'"\]]+$/;
 const whole = (node: Inline, m: RegExpExecArray) => ({ node, length: m[0].length });
 

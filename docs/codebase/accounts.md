@@ -2,17 +2,18 @@
 
 ## Account data and endpoints
 
-Account data lives in PostgreSQL `users`, `sessions`, and `account_tokens` tables.
+Account data lives in PostgreSQL `users`, `sessions`, and `account_tokens` tables, with passkeys in `passkeys` and `passkey_ceremonies` (see Passkeys).
 Migration `000006_create_local_accounts` added the account columns and these tables, and migration `000007` dropped the old Clerk ID column from `users`.
 `000006`'s down raises an exception before any drop when a row has a null `clerk_user_id` (a local account), so a rollback past it is refused with nothing dropped, and otherwise restores `NOT NULL`.
 Accounts are local only and use email, display name, Argon2id password hash, and email verification state.
-Registration also creates an `app_settings` row.
+Registration also creates an `app_settings` row and, in the same transaction, the thought types Gratitude, Idea and Question (`defaultThoughtTypes` in `internal/auth/routes.go`), which the storage counter counts like any other type; signing up again before verifying keeps them, accounts from before this release keep the types they have, and a restore replaces them with the backup's.
 
 Public account endpoints are `POST /api/auth/register`, `/verify`, `/resend-verification`, `/sign-in`, `/forgot-password`, and `/reset-password`.
 `POST /api/auth/sign-out` and `GET /api/auth/me` require a session.
 Authenticated account endpoints are `PUT /api/account/name`, `/password`, `/email`, and `DELETE /api/account`.
 The signed-in devices endpoints are `GET /api/account/sessions`, `DELETE /api/account/sessions/{id}` and `POST /api/account/sessions/revoke-others` (`internal/auth/sessions.go`).
 The two-factor endpoints are `GET /api/account/two-factor` and `POST /api/account/two-factor/setup`, `/enable`, `/disable` and `/recovery-codes` (`internal/auth/twofactor.go`).
+The passkey endpoints are the public `POST /api/auth/passkey/begin` and `/finish`, and, behind a session, `GET /api/account/passkeys`, `POST /api/account/passkeys/begin` and `/finish`, and `PUT` and `DELETE /api/account/passkeys/{id}` (`internal/auth/passkeys.go`).
 
 ## Passwords, sessions and origin
 
@@ -31,14 +32,17 @@ API mutations require the configured exact `Origin`, including registration and 
 
 ## Rate limits
 
-Rate limits (HTTP 429 `rate_limited`, "Try again later.") use 15-minute windows: register 10 per IP and refused sign-ups (`signup-closed:<ip>`) 30 per IP; sign-in 50 per IP, 10 per email+IP and 50 per email, and a success clears only its email+IP key, as do a password reset and a password change for the address and the IP they come from; past the per-email cap, sign-in asks for the bot check instead of refusing (429 `bot_check_required`, "Too many sign-in attempts for this email. Complete the bot check, then sign in again."; the sign-in form then shows the widget above Sign in and sends `botCheckToken` with every later attempt), so failures from other addresses cannot lock the owner out, and it still answers 429 `rate_limited` when no bot check is configured; forgot-password and resend-verification 10 per email plus 20 per IP shared between them, answering a silent 202 unless the bot check is on and fails (400) or cannot run (503), and re-registering a still-unverified address spends the same 10-per-email budget (429 once used up, with the password swap rolled back); verify and reset-password 20 per IP, with reset checked before Argon2; account changes 10 per user; two-factor code checks 10 per account (`totp:<user id>`, `totpAttemptsMax`), at sign-in and when turning it off, cleared by a good code.
+Rate limits (HTTP 429 `rate_limited`, "Try again later.") use 15-minute windows: register 10 per IP and refused sign-ups (`signup-closed:<ip>`) 30 per IP; sign-in 50 per IP, 10 per email+IP and 50 per email, and a success clears only its email+IP key, as do a password reset and a password change for the address and the IP they come from; past the per-email cap, sign-in asks for the bot check instead of refusing (429 `bot_check_required`, "Too many sign-in attempts for this email. Complete the bot check, then sign in again."; the sign-in form then shows the widget above Sign in and sends `botCheckToken` with every later attempt), so failures from other addresses cannot lock the owner out, and it still answers 429 `rate_limited` when no bot check is configured; forgot-password and resend-verification 10 per email plus 20 per IP shared between them, answering a silent 202 unless the bot check is on and fails (400) or cannot run (503), and re-registering a still-unverified address spends the same 10-per-email budget (429 once used up, with the password swap rolled back); verify and reset-password 20 per IP, with reset checked before Argon2; account changes 10 per user, the passkey account routes included; passkey sign-in begin and finish 50 per IP each (`passkey-begin:<ip>`, `passkey:<ip>`), with no bot check; two-factor code checks 10 per account (`totp:<user id>`, `totpAttemptsMax`), at sign-in and when turning it off, cleared by a good code.
 Email-change mail has its own 24-hour budget (`emailChangeMax` 5, `emailChangeWindow`), counted per account and per new address after the password and email-in-use checks, because a successful account change clears the 10-per-user key.
-Expired entries are pruned at most once a minute, and IPv6 clients are bucketed by /64.
+The per-address key is `email-change-to:` plus an HMAC-SHA256 of the address under a random key the api makes when it starts (`addressDigest`), so the 24-hour budget never holds the address itself.
+`RunPrune`, which `main.go` starts and the server context stops, deletes expired entries every 30 seconds (`limitPruneInterval`) whether or not requests arrive, so a typed email or IP leaves memory at most 15.5 minutes after it was first counted, and `/privacy` states 16 minutes.
+`TestStatedLimits` (`internal/auth/stated_limits_test.go`) writes every number Help and `/privacy` quote from the auth code to `internal/auth/testdata/stated-limits.json`, measuring how long a limiter entry stays in memory, and `apps/web/test/help.test.ts` and `legal.test.ts` check both pages against that file; after changing one of those constants, delete the file and run the Go tests twice, then update the pages.
+IPv6 clients are bucketed by /64.
 Known limits: a shared NAT shares the per-IP buckets, and 5 or more IPs can reach one email's 50 cap and block its sign-in for 15 minutes.
 
 ## Session revocation
 
-Password changes and resets revoke all sessions.
+Password changes and resets revoke all sessions and remove every passkey and pending passkey ceremony (`removePasskeys`).
 `GET /api/account/sessions` answers `{sessions: [{id, label, createdAt, lastSeenAt, current}]}` for the user's live sessions, this device first, then by `lastSeenAt` newest first.
 `DELETE /api/account/sessions/{id}` ends one of the user's live sessions (204, clearing the cookie when it is the current one); any other id, including another user's, answers 404 `not_found`.
 `POST /api/account/sessions/revoke-others` ends every other session of the user and answers 200 `{revoked: n}`.
@@ -55,15 +59,37 @@ Migration `000013` adds `totp_secret`, `totp_pending_secret` (20 bytes each), `t
 The secret is stored as it is, like journal text, because an application key would sit on the same server.
 `POST /api/auth/sign-in` takes an optional `code`; for an account with a secret, after the password and verified-email checks, a missing code answers 401 `two_factor_required` with no session, and a wrong one 401 `invalid_code`.
 A six-digit code must match a step in the window that is later than `totp_last_step`, and the update that moves `totp_last_step` is conditional on it, so a code works once even under concurrent requests; any other code is normalised (lower case, no spaces or hyphens) and checked against the unused recovery codes, which a conditional update marks used.
-Setup (`{password}`) stores a new pending secret and answers `{secret, uri}`, the base32 key and its `otpauth://totp/Dearo:<email>` link, or 409 `two_factor_on`; enable (`{code}`) needs a code from the pending secret (400 `invalid_code`, or 400 `setup_expired` without one), moves it to `totp_secret`, makes ten recovery codes (`xxxxx-xxxxx` from an alphabet without 0, 1, i, l or o) and answers `{recoveryCodes}`.
+Setup (`{password}`) stores a new pending secret and answers `{secret, uri}`, the base32 key and its `otpauth://totp/Dearo:<email>` link, or 409 `two_factor_on`; enable (`{code}`) needs a code from the pending secret (400 `invalid_code`, or 400 `setup_expired` without one), moves it to `totp_secret`, makes ten recovery codes (`xxxxx-xxxxx` from an alphabet without 0, 1, i, l or o, each character drawn uniformly by rejection sampling: random bytes of 248 or more are skipped) and answers `{recoveryCodes}`.
 Disable (`{password, code}`) accepts a TOTP or recovery code (400 `invalid_code` on these account routes, because the web app treats 401 as a lost session) and clears the secret and the recovery codes; recovery-codes (`{password}`) replaces every code.
 These routes use the `manage:` limiter, and a wrong password answers 401 `invalid_credentials`.
 A password reset leaves two-factor sign-in on, so an email inbox alone does not get past it.
 Per-account backups never include account records, so the secret and recovery codes are only in full database dumps.
 
+## Passkeys
+
+Passkeys are WebAuthn discoverable credentials, verified by `github.com/go-webauthn/webauthn` in `internal/auth/passkeys.go` (ADR 0071).
+The relying party ID is the host of `DAYBOOK_ORIGIN`, and the only accepted origin is `DAYBOOK_ORIGIN` exactly, so a passkey made for one host never signs in on another.
+WebAuthn refuses an IP address as a relying party ID, so when `DAYBOOK_ORIGIN`'s host is an IP address (the local default `http://127.0.0.1:4318`) passkeys are off: the api logs `passkeys off` at Info on start, the four ceremony routes answer 404 `passkeys_unavailable`, and the web shows no passkey control; `http://localhost:4318` and any domain name work.
+Migration `000018` adds `users.passkey_handle` (32 random bytes made on the first registration: the WebAuthn user handle, never the account id or the email, kept when the last passkey goes), the `passkeys` table (credential id, COSE public key, signature counter, AAGUID, transports, backup-eligible and backed-up flags, a name of 1 to 64 characters, `created_at`, `last_used_at`) and `passkey_ceremonies` (the SHA-256 of a random ceremony id, the purpose, the user for a registration, the library's session data as JSON, `expires_at` five minutes on), both cascading on account deletion.
+`GET /api/account/passkeys` answers `{passkeys: [{id, name, createdAt, lastUsedAt, synced}]}`, oldest first, with `lastUsedAt` null until the first sign-in.
+`POST /api/account/passkeys/begin` (`{password}`) checks the current password (401 `invalid_credentials`), answers 409 `passkey_limit` at 10 passkeys (`passkeyMax`), replaces the account's earlier registration ceremony, and answers `{ceremony, options}`: creation options that require user verification and a discoverable credential, offer EdDSA, ES256 and RS256, ask for no attestation and exclude the account's passkeys.
+`POST /api/account/passkeys/finish` (`{ceremony, credential}`) answers 201 `{passkey}`, 400 `passkey_expired` for a missing, used or expired ceremony, 400 `passkey_failed` for a credential that does not verify (400 rather than 401 on these account routes, because the web app treats 401 as a lost session), 409 `passkey_limit` or `passkey_exists`, and 401 `UNAUTHENTICATED` when its session ended while the request was in flight, which a password change or reset does (the cap and the session are checked after the user row lock).
+A new passkey is named "Passkey on <system>" from `deviceLabel`, "Security key or phone" when the authenticator says it is cross-platform, or "Passkey".
+`PUT /api/account/passkeys/{id}` (`{name}`) renames without a password (400 `invalid_input`), and `DELETE /api/account/passkeys/{id}` (`{password}`) removes one (204) and ends no session; another account's id answers 404 `not_found`.
+`POST /api/auth/passkey/begin` (`{}`) answers `{ceremony, options}` for a discoverable sign-in with user verification required and no allowed credentials, so it takes no email and reveals no account.
+`POST /api/auth/passkey/finish` (`{ceremony, credential}`) deletes the sign-in ceremony before anything else (400 `passkey_expired` when it is missing, used or expired), so a ceremony works once whatever the outcome.
+It then checks that the credential is stored, the user handle is its account's, the client data is a `webauthn.get` for the stored challenge at the origin, the RP ID hash matches, user presence and user verification are set, the backup-eligible flag matches the stored one, the signature verifies, and the counter moved forward unless it and the stored one are both 0.
+Every one of those failures answers the same 401 `passkey_failed` ("That passkey didn't work. Try again, or sign in with your email and password."), so the answer never says whether an account or a passkey exists; a counter that went back also logs `passkey counter went back` at Warn with no ids.
+Only after a valid assertion does an account without a verified email get 403 `email_unverified`.
+A passkey sign-in does not ask for the two-factor code, because a user-verified passkey is already something the person has and something they are or know.
+It starts the session through `openSession`, which password sign-in shares, in one transaction that inserts the session only while the user row (`FOR SHARE`) has a verified email, then updates the counter, the backed-up flag and `last_used_at` only while the counter is still the one checked, so a passkey removed, used or wiped by a password change at the same moment gets 401 `passkey_failed`.
+Every passkey write locks the user row before passkey rows, so sign-in, registration and a password change or reset cannot deadlock.
+Password changes and resets remove passkeys, unlike two-factor sign-in, which they keep; an email change keeps them, and per-account backups never include them.
+
 ## Invite-only sign-up
 
-Registration can be invite-only: `DAYBOOK_SIGNUP_ALLOWLIST` is a comma-separated list of email addresses (each trimmed, lowercased, valid, at most 254 characters; the single word `open`, any case, means anyone may sign up; unset or empty also means open for local development; any bad entry, including `open` mixed with addresses, is a startup error; the production overlay requires a non-empty value, so the owner writes either the list or `open`, and an explicit `open` is a startup error without Turnstile keys and without `DAYBOOK_LEGAL_STATUS=final` (trimmed, exact) plus the seven other legal values valid as `legal.ts` reads them (non-empty, at most 120 characters, no control character, `<` or `>`, and a real `YYYY-MM-DD` date), so placeholder legal text never ships and `/privacy` and `/terms` cannot answer 500; unset or empty stays open without them).
+Registration can be invite-only: `DAYBOOK_SIGNUP_ALLOWLIST` is a comma-separated list of email addresses (each trimmed, lowercased, valid, at most 254 characters; the single word `open`, any case, means anyone may sign up; unset or empty also means open for local development; any bad entry, including `open` mixed with addresses, is a startup error; the production overlay requires a non-empty value, so the owner writes either the list or `open`, and an explicit `open` is a startup error without Turnstile keys and without `DAYBOOK_LEGAL_STATUS=final` (trimmed, exact) plus the seven other legal values valid as `legal.ts` reads them (after trimming Unicode white space: non-empty, at most 120 code points, no control character, `<` or `>`, and a real `YYYY-MM-DD` date), so placeholder legal text never ships and `/privacy` and `/terms` cannot answer 500; unset or empty stays open without them).
+`config_test.go` and `apps/web/test/legal.test.ts` both run the cases in `apps/api/internal/config/testdata/legal-values.json`, so the API check and `legal.ts` cannot drift apart.
 Only `POST /api/auth/register` reads it.
 `register` also requires `"ageConfirmed": true`, else 400 `age_required` ("Confirm you are 13 or older to create an account."), checked after input validation and before the allowlist, so it costs no Argon2 or database work.
 After those checks and before the register limiter, an address not on the list gets 403 `signup_closed` (counted in its own `signup-closed:<ip>` limit of 30 per 15 minutes, then 429), without Argon2 or any database access.
@@ -81,10 +107,10 @@ Any other verify error, such as a Cloudflare outage, a timeout or a non-visitor 
 
 ## Limits and account deletion
 
-Auth and account JSON bodies are limited to 8 KiB, which fits the longest legal register body with a 2048-character token.
-Account deletion requires the current password and cascades to content, including subscriptions and journal versions.
+Auth and account JSON bodies are limited to 8 KiB, which fits the longest legal register body with a 2048-character token; the two passkey finish routes take 16 KiB, because a credential id can be 1023 bytes and appears base64url-encoded up to four times in a registration response.
+Account deletion requires the current password and cascades to content, including subscriptions, journal versions, passkeys and passkey ceremonies.
 Each user has a 5-device cap.
-The reminder claim is safe across several instances, while the account limiter stays process-local.
+The reminder claim is safe across several instances, and so is the once-a-day logging of the daily mail count, while the account limiter stays process-local.
 
 ## Verification and email links
 

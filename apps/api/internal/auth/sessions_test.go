@@ -28,11 +28,18 @@ type sessionsFixture struct {
 	t       *testing.T
 	pool    *pgxpool.Pool
 	mux     *http.ServeMux
+	service *Service
+	origin  string
 	mu      sync.Mutex
 	current time.Time
 }
 
 func newSessionsFixture(t *testing.T) *sessionsFixture {
+	t.Helper()
+	return newSessionsFixtureAt(t, testOrigin)
+}
+
+func newSessionsFixtureAt(t *testing.T, origin string) *sessionsFixture {
 	t.Helper()
 	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -43,9 +50,9 @@ func newSessionsFixture(t *testing.T) *sessionsFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	f := &sessionsFixture{t: t, pool: pool, mux: http.NewServeMux(), current: time.Now().UTC().Truncate(time.Microsecond)}
-	service := New(pool, testOrigin, &captureMail{}, f.now, slog.New(slog.NewTextHandler(io.Discard, nil)), false, nil)
-	service.Register(f.mux)
+	f := &sessionsFixture{t: t, pool: pool, mux: http.NewServeMux(), origin: origin, current: time.Now().UTC().Truncate(time.Microsecond)}
+	f.service = New(pool, origin, &captureMail{}, f.now, slog.New(slog.NewTextHandler(io.Discard, nil)), false, nil)
+	f.service.Register(f.mux)
 	return f
 }
 
@@ -87,7 +94,7 @@ func (f *sessionsFixture) request(method, path string, body any, cookie *http.Co
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	r.Header.Set("Origin", testOrigin)
+	r.Header.Set("Origin", f.origin)
 	if userAgent != "" {
 		r.Header.Set("User-Agent", userAgent)
 	}

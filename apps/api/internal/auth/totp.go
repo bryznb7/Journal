@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 	"time"
@@ -89,24 +90,42 @@ func totpURI(secret []byte, email string) string {
 }
 
 func newRecoveryCodes() ([]string, [][]byte, error) {
+	return recoveryCodesFrom(rand.Reader)
+}
+
+func recoveryCodesFrom(source io.Reader) ([]string, [][]byte, error) {
 	codes := make([]string, recoveryCodeCount)
 	hashes := make([][]byte, recoveryCodeCount)
 	for i := range codes {
-		raw := make([]byte, recoveryCodeLength)
-		if _, err := rand.Read(raw); err != nil {
-			return nil, nil, err
-		}
 		var b strings.Builder
-		for j, v := range raw {
+		for j := range recoveryCodeLength {
 			if j == recoveryCodeLength/2 {
 				b.WriteByte('-')
 			}
-			b.WriteByte(recoveryAlphabet[int(v)%len(recoveryAlphabet)])
+			c, err := recoveryCharacter(source)
+			if err != nil {
+				return nil, nil, err
+			}
+			b.WriteByte(c)
 		}
 		codes[i] = b.String()
 		hashes[i] = recoveryHash(codes[i])
 	}
 	return codes, hashes, nil
+}
+
+const recoveryByteLimit = 256 - 256%len(recoveryAlphabet)
+
+func recoveryCharacter(source io.Reader) (byte, error) {
+	var one [1]byte
+	for {
+		if _, err := io.ReadFull(source, one[:]); err != nil {
+			return 0, err
+		}
+		if int(one[0]) < recoveryByteLimit {
+			return recoveryAlphabet[int(one[0])%len(recoveryAlphabet)], nil
+		}
+	}
 }
 
 func recoveryHash(code string) []byte {

@@ -4,9 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { createPortal } from "react-dom";
 import { useDaybook } from "../../components/app-shell";
 import { useIsClient } from "../../components/use-client-value";
-import { dayRange, localDateString } from "../../lib/dates";
+import { dayRange } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
-import type { WishlistPayload } from "../../lib/wishlist";
+import { goalEndsOn, newGoalDates, type WishlistPayload } from "../../lib/wishlist";
 import styles from "./wishlist-dialog.module.css";
 
 export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, onSaved, onDelete }: {
@@ -27,8 +27,9 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
   const [notes, setNotes] = useState(item?.notes ?? "");
   const [status, setStatus] = useState(item?.completedAt ? "completed" : item?.droppedAt ? "dropped" : "active");
   const [statusChanged, setStatusChanged] = useState(false);
-  const [startsOn, setStartsOn] = useState(item?.startsOn ?? localDateString());
-  const [endsOn, setEndsOn] = useState(item?.endsOn ?? localDateString());
+  const [startsOn, setStartsOn] = useState(item?.startsOn ?? newGoalDates(today).startsOn);
+  const [endsOn, setEndsOn] = useState(item?.endsOn ?? newGoalDates(today).endsOn);
+  const [endChosen, setEndChosen] = useState(item !== null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -63,15 +64,15 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
       dialog.current?.close();
       onSaved(saved);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save this item.");
+      setError(cause instanceof Error ? cause.message : "Unable to save this goal.");
       setPending(false);
     }
   };
 
   return mounted ? createPortal(<dialog className={styles.dialog} ref={dialog} aria-labelledby="wishlist-dialog-title" aria-describedby="wishlist-dialog-description" onCancel={(event) => { if (pending) event.preventDefault(); }}>
     <form className={styles.form} onSubmit={save}>
-      <h2 id="wishlist-dialog-title" className={styles.title}>{item ? "Edit wishlist item" : "New wishlist item"}</h2>
-      <p id="wishlist-dialog-description" className={styles.description}>Choose when this wish belongs, and add any detail you want to remember.</p>
+      <h2 id="wishlist-dialog-title" className={styles.title}>{item ? "Edit goal" : "New goal"}</h2>
+      <p id="wishlist-dialog-description" className={styles.description}>Choose when this goal starts and ends, and add any detail you want to remember.</p>
       {error && <p role="alert" className="field-error">{error}</p>}
       <div className="field">
         <label htmlFor="wishlist-title">Title</label>
@@ -90,18 +91,18 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
       <div className={styles.dates}>
         <div className="field">
           <label htmlFor="wishlist-starts-on">Starts on</label>
-          <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => setStartsOn(event.target.value)} />
+          <input id="wishlist-starts-on" type="date" value={startsOn} required onChange={(event) => { const next = event.target.value; setStartsOn(next); if (!endChosen && next) setEndsOn(goalEndsOn(next)); }} />
         </div>
         <div className="field">
           <label htmlFor="wishlist-ends-on">Ends on</label>
-          <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => setEndsOn(event.target.value)} />
+          <input id="wishlist-ends-on" type="date" min={startsOn} value={endsOn} required onChange={(event) => { setEndsOn(event.target.value); setEndChosen(true); }} />
         </div>
       </div>
       <p className="field-hint" aria-live="polite">{startsOn && endsOn ? `From ${dayRange(startsOn, endsOn, today)}` : "Choose a start and end date."}</p>
       <div className={styles.actions}>
-        {item && <button type="button" className={`danger ${styles.delete}`} disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
+        {item && <button type="button" className={`danger ${styles.delete}`} disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete goal</button>}
         <button type="button" className="secondary" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
-        <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add item"}</button>
+        <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add goal"}</button>
       </div>
     </form>
   </dialog>, document.body) : null;

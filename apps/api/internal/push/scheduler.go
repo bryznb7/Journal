@@ -1,16 +1,27 @@
 package push
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 )
 
+const (
+	TickInterval  = time.Minute
+	claimLease    = 5 * time.Minute
+	sendBudget    = 3 * time.Minute
+	poolSize      = 8
+	settleTimeout = 5 * time.Second
+)
+
 type Store interface {
-	ClaimDueReminders(ctx context.Context, now time.Time) ([]int64, error)
-	ReleaseReminderClaim(ctx context.Context, userID int64, now time.Time) error
+	ClaimDueReminders(ctx context.Context, now time.Time, lease time.Duration) ([]int64, error)
+	CompleteReminderClaim(ctx context.Context, userID int64, claimedAt time.Time) error
+	ReleaseReminderClaim(ctx context.Context, userID int64, claimedAt time.Time) error
 	ListPushEndpoints(ctx context.Context, userID int64) ([]string, error)
 	DeletePushSubscription(ctx context.Context, userID int64, endpoint string) error
 }
@@ -20,34 +31,56 @@ type Scheduler struct {
 	Send   func(ctx context.Context, endpoint string) (int, error)
 	Now    func() time.Time
 	Logger *slog.Logger
+
+	workers int
+	budget  time.Duration
 }
 
 func (s Scheduler) RunOnce(ctx context.Context) {
+	sendCtx, cancel := context.WithTimeout(ctx, cmp.Or(s.budget, sendBudget))
+	defer cancel()
 	now := s.Now()
-	ids, err := s.Store.ClaimDueReminders(ctx, now)
+	ids, err := s.Store.ClaimDueReminders(ctx, now, claimLease)
 	if err != nil {
 		s.Logger.ErrorContext(ctx, "claim reminders", "error", err)
 		return
 	}
+	jobs := make(chan int64, len(ids))
 	for _, id := range ids {
-		if !s.sendTo(ctx, id) {
-			releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			if err := s.Store.ReleaseReminderClaim(releaseCtx, id, now); err != nil {
-				s.Logger.ErrorContext(ctx, "release reminder claim", "user_id", id)
+		jobs <- id
+	}
+	close(jobs)
+	var workers sync.WaitGroup
+	for range min(cmp.Or(s.workers, poolSize), len(ids)) {
+		workers.Go(func() {
+			for id := range jobs {
+				s.remind(sendCtx, id, now)
 			}
-			cancel()
-		}
+		})
+	}
+	workers.Wait()
+	if took := s.Now().Sub(now); took > TickInterval {
+		s.Logger.WarnContext(ctx, "reminder tick overran", "users", len(ids), "seconds", int(took.Seconds()))
 	}
 }
 
-func (s Scheduler) sendTo(ctx context.Context, id int64) bool {
+func (s Scheduler) remind(ctx context.Context, id int64, claimedAt time.Time) {
+	if ctx.Err() != nil {
+		s.settle(ctx, s.Store.ReleaseReminderClaim, "release reminder claim", id, claimedAt)
+		return
+	}
 	endpoints, err := s.Store.ListPushEndpoints(ctx, id)
 	if err != nil {
 		s.Logger.ErrorContext(ctx, "list push endpoints", "user_id", id)
-		return false
+		s.settle(ctx, s.Store.ReleaseReminderClaim, "release reminder claim", id, claimedAt)
+		return
 	}
 	accepted, failed := false, false
 	for _, endpoint := range endpoints {
+		if ctx.Err() != nil {
+			failed = true
+			break
+		}
 		status, err := s.Send(ctx, endpoint)
 		if err == nil && (status == http.StatusNotFound || status == http.StatusGone) {
 			if err := s.Store.DeletePushSubscription(ctx, id, endpoint); err != nil {
@@ -64,9 +97,26 @@ func (s Scheduler) sendTo(ctx context.Context, id int64) bool {
 			s.Logger.WarnContext(ctx, "push send", attrs...)
 			continue
 		}
-		accepted = true
+		if !accepted {
+			accepted = true
+			s.settle(ctx, s.Store.CompleteReminderClaim, "complete reminder claim", id, claimedAt)
+		}
 	}
-	return accepted || !failed
+	switch {
+	case accepted:
+	case failed:
+		s.settle(ctx, s.Store.ReleaseReminderClaim, "release reminder claim", id, claimedAt)
+	default:
+		s.settle(ctx, s.Store.CompleteReminderClaim, "complete reminder claim", id, claimedAt)
+	}
+}
+
+func (s Scheduler) settle(ctx context.Context, apply func(context.Context, int64, time.Time) error, failure string, id int64, claimedAt time.Time) {
+	settleCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancel()
+	if err := apply(settleCtx, id, claimedAt); err != nil {
+		s.Logger.ErrorContext(ctx, failure, "user_id", id)
+	}
 }
 
 func (s Scheduler) Run(ctx context.Context, ticks <-chan time.Time) {

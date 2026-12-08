@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
@@ -17,6 +17,7 @@ import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, thoughtDelet
 import type { Thought, ThoughtType } from "../../lib/types";
 import { useAutosave } from "../journal/use-autosave";
 import { ThoughtsScreen } from "./thought-list-page";
+import { ThoughtMissing } from "./thought-missing";
 import { addTagToLine, createdLabel, dropTag, joinTagLine, savedAtLabel, splitTagLine, thoughtsHref, type ThoughtFilters } from "./thought-view";
 import { TypeDot } from "./type-dot";
 import styles from "./thought-editor.module.css";
@@ -41,6 +42,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   const [createdAt, setCreatedAt] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState("");
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
   const [corruptDraft, setCorruptDraft] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -55,15 +57,13 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   const moreButton = useRef<HTMLButtonElement>(null);
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
-  const rememberBase = useCallback((thought: Thought) => { base.current = thought.updatedAt; onSaved(thought); return thought; }, [onSaved]);
-  const rememberCreated = useCallback((thoughtId: number) => { createdId.current = thoughtId; }, []);
-  const save = useMemo(() => createThoughtSave(
-    // eslint-disable-next-line react-hooks/refs
-    (path, init) => api<Thought>(path, init).then(rememberBase),
-    // eslint-disable-next-line react-hooks/refs
-    id, rememberCreated, draftKey
-  ), [api, draftKey, id, rememberBase, rememberCreated]);
-  const saver = useAutosave(draftKey, save, (status, error) => {
+  const save = useMemo(() => createThoughtSave((path, init) => api<Thought>(path, init), id, draftKey), [api, draftKey, id]);
+  const saver = useAutosave(draftKey, async (value) => {
+    const { thought, created } = await save(value);
+    base.current = thought.updatedAt;
+    onSaved(thought);
+    if (created) createdId.current = thought.id;
+  }, (status, error) => {
     setSaveStatus(status);
     if (status === "Saved securely") { setSavedAt(new Date()); setSavedFresh(true); }
     setStatus(status === "Save failed" ? saveFailureMessage(error) : status === "Account changed" ? accountChanged : "", status === "Save failed" || status === "Account changed" ? "error" : "default");
@@ -80,6 +80,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     if (!saver) return;
     setLoadedKey("");
     setError("");
+    setMissing(false);
     setCorruptDraft(null);
     setConflict(null);
   });
@@ -119,7 +120,10 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
       setLoadedKey(draftKey);
       if (resume) void saver.flush();
     }).catch((cause: Error) => {
-      if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load thought.");
+      if (!controller.signal.aborted && cause.name !== "AbortError") {
+        if (id !== null && (cause as Error & { status?: number }).status === 404) setMissing(true);
+        else setError(cause.message || "Unable to load thought.");
+      }
     });
     return () => controller.abort();
   }, [api, draftKey, id, revision, saver, setStatus]);
@@ -201,6 +205,8 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     });
     router.push(thoughtsHref("/thoughts", filters));
   };
+  if (missing) return <ThoughtMissing filters={filters} />;
+
   const saveText = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? (savedFresh || !savedAt ? "Saved just now" : savedAtLabel(savedAt)) : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : "";
 
   return <section className={`leaf ${styles.leaf}`} aria-labelledby="thought-leaf-title">

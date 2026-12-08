@@ -1,0 +1,148 @@
+{
+  "values": [
+    {
+      "value": "Jane Owner",
+      "valid": true
+    },
+    {
+      "value": " Jane Owner ",
+      "valid": true
+    },
+    {
+      "value": "\u00a0Jane Owner\u2003",
+      "valid": true
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "valid": true
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "valid": false
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d\ude00",
+      "valid": true
+    },
+    {
+      "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d\ude00",
+      "valid": false
+    },
+    {
+      "value": "Caf\u00e9 \u5317\u4eac",
+      "valid": true
+    },
+    {
+      "value": "",
+      "valid": false
+    },
+    {
+      "value": "   ",
+      "valid": false
+    },
+    {
+      "value": "\u0085",
+      "valid": false
+    },
+    {
+      "value": "\u0085Jane\u0085",
+      "valid": true
+    },
+    {
+      "value": "\ufeffJane",
+      "valid": true
+    },
+    {
+      "value": "a<b",
+      "valid": false
+    },
+    {
+      "value": "a>b",
+      "valid": false
+    },
+    {
+      "value": "a\nb",
+      "valid": false
+    },
+    {
+      "value": "a\u0001b",
+      "valid": false
+    },
+    {
+      "value": "a\u001fb",
+      "valid": false
+    },
+    {
+      "value": "a\u007fb",
+      "valid": false
+    }
+  ],
+  "dates": [
+    {
+      "value": "2026-12-01",
+      "valid": true
+    },
+    {
+      "value": " 2026-12-01 ",
+      "valid": true
+    },
+    {
+      "value": "2024-02-29",
+      "valid": true
+    },
+    {
+      "value": "2026-02-29",
+      "valid": false
+    },
+    {
+      "value": "2026-02-30",
+      "valid": false
+    },
+    {
+      "value": "2026-2-3",
+      "valid": false
+    },
+    {
+      "value": "2026/12/01",
+      "valid": false
+    },
+    {
+      "value": "2026-02-03T00:00",
+      "valid": false
+    },
+    {
+      "value": "9999-99-99",
+      "valid": false
+    }
+  ],
+  "statuses": [
+    {
+      "value": "final",
+      "final": true
+    },
+    {
+      "value": " final ",
+      "final": true
+    },
+    {
+      "value": "\u0085final\u00a0",
+      "final": true
+    },
+    {
+      "value": "Final",
+      "final": false
+    },
+    {
+      "value": "final\ufeff",
+      "final": false
+    },
+    {
+      "value": "draft",
+      "final": false
+    },
+    {
+      "value": "",
+      "final": false
+    }
+  ]
+}

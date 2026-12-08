@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { invalidRouteParam } from "./lib/route-params";
 
 export function proxy(request: NextRequest) {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
@@ -22,11 +23,12 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);
-  const response = NextResponse.next({ request: { headers } });
+  const missing = invalidRouteParam(request.nextUrl.pathname) && !request.headers.has("rsc");
+  const response = NextResponse.next({ request: { headers }, status: missing ? 404 : undefined });
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|fonts/|screenshots/|icon-192\.png|icon-512\.png|icon\.svg|apple-icon\.png|manifest\.webmanifest|offline\.html|offline-theme\.js|offline\.js|sw\.js|theme-bootstrap\.js).*)"]
+  matcher: ["/((?!api|_next/static|_next/image|fonts/|screenshots/|icon-192\.png|icon-512\.png|icon\.svg|apple-icon\.png|manifest\.webmanifest|offline\.html|offline-theme\.js|offline\.js|sw\.js).*)"]
 };

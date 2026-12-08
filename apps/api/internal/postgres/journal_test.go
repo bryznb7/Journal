@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -283,6 +284,93 @@ func TestJournalVersionsAreTenantScoped(t *testing.T) {
 	}
 }
 
+func TestJournalVersionPreviewsAndTextsAreTenantScoped(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	alice := newTestUser(t, tx)
+	bob := newTestUser(t, tx)
+	t0 := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	for _, save := range []struct {
+		user          int64
+		date, content string
+	}{{alice, "2026-09-01", "Alice first"}, {alice, "2026-09-01", "Alice second"}, {bob, "2026-09-01", "  Bob\n\nfirst draft  "}, {bob, "2026-09-01", "Bob second"}, {bob, "2026-09-01", "Bob third"}, {bob, "2026-09-02", "Bob other day"}, {bob, "2026-09-02", "Bob other day again"}} {
+		t0 = t0.Add(time.Minute)
+		if _, err := store.SaveDailyEntry(ctx, save.user, save.date, save.content, nil, true, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idOf := func(userID int64, date string) []int64 {
+		t.Helper()
+		rows, err := tx.Query(ctx, "SELECT id FROM journal_versions WHERE user_id = $1 AND date = $2 ORDER BY id DESC", userID, date)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	bobIDs, aliceIDs, otherDayIDs := idOf(bob, "2026-09-01"), idOf(alice, "2026-09-01"), idOf(bob, "2026-09-02")
+
+	got, err := store.ListJournalVersionPreviews(ctx, bob, "2026-09-01")
+	want := []daily.JournalVersionPreview{
+		{ID: bobIDs[0], SavedAt: "2026-09-01T10:04:00.000Z", Words: 2, Excerpt: "Bob second"},
+		{ID: bobIDs[1], SavedAt: "2026-09-01T10:03:00.000Z", Words: 3, Excerpt: "Bob first draft"},
+	}
+	if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("Bob previews = %#v, %v; want %#v", got, err, want)
+	}
+	if empty, err := store.ListJournalVersionPreviews(ctx, bob, "2026-09-05"); err != nil || empty == nil || len(empty) != 0 {
+		t.Fatalf("empty day = %#v, %v, want a non-nil empty slice", empty, err)
+	}
+	if _, err := store.ListJournalVersionPreviews(ctx, bob, "2026-02-30"); !errors.Is(err, daily.ErrInvalidDate) {
+		t.Fatalf("invalid date error = %v", err)
+	}
+
+	text, err := store.GetJournalVersion(ctx, bob, "2026-09-01", bobIDs[1])
+	if err != nil || text != (daily.JournalVersionText{ID: bobIDs[1], SavedAt: "2026-09-01T10:03:00.000Z", Content: "  Bob\n\nfirst draft  "}) {
+		t.Fatalf("Bob version = %#v, %v", text, err)
+	}
+	for _, missing := range []struct {
+		name string
+		date string
+		id   int64
+	}{{"another account's version", "2026-09-01", aliceIDs[0]}, {"another day's version", "2026-09-01", otherDayIDs[0]}, {"this version under another day", "2026-09-02", bobIDs[0]}, {"no such version", "2026-09-01", bobIDs[0] + 1000}} {
+		if got, err := store.GetJournalVersion(ctx, bob, missing.date, missing.id); !errors.Is(err, daily.ErrVersionMissing) || got != (daily.JournalVersionText{}) {
+			t.Fatalf("%s = %#v, %v; want ErrVersionMissing", missing.name, got, err)
+		}
+	}
+	if _, err := store.GetJournalVersion(ctx, bob, "2026-02-30", bobIDs[0]); !errors.Is(err, daily.ErrInvalidDate) {
+		t.Fatalf("invalid date error = %v", err)
+	}
+	if got, err := store.GetJournalVersion(ctx, alice, "2026-09-01", aliceIDs[0]); err != nil || got.Content != "Alice first" {
+		t.Fatalf("Alice version = %#v, %v", got, err)
+	}
+}
+
+func TestJournalVersionPreviewsStayBoundedForTheLargestTexts(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user := newTestUser(t, tx)
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "today", nil, false, time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	const insert = "INSERT INTO journal_versions (user_id, date, content, saved_at, created_at) SELECT $1, '2026-09-01', repeat(chr(1) || ' ', 1048576), now(), now() FROM generate_series(1, 21)"
+	if _, err := tx.Exec(ctx, insert, user); err != nil {
+		t.Fatal(err)
+	}
+	previews, err := store.ListJournalVersionPreviews(ctx, user, "2026-09-01")
+	if err != nil || len(previews) != maxJournalVersions {
+		t.Fatalf("previews = %d, %v; want %d", len(previews), err, maxJournalVersions)
+	}
+	encoded, err := json.Marshal(previews)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if previews[0].Words != 1048576 || len(encoded) > 48<<10 {
+		t.Fatalf("20 previews of 2 MiB texts: words = %d, %d bytes of JSON, want at most 48 KiB", previews[0].Words, len(encoded))
+	}
+}
+
 func TestDeleteJournalVersionsKeepsEverythingElse(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	alice := newTestUser(t, tx)
@@ -416,7 +504,31 @@ func TestBlankEntryCharsetMatchesGo(t *testing.T) {
 			if rows, err := gen.New(tx).ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: from, Date_2: to}); err != nil || len(rows) != 0 {
 				t.Errorf("ListDashboardEntries = %v, %v, want none", rows, err)
 			}
+			if written, err := store.ListWrittenDays(ctx, user); err != nil || len(written.Dates) != 0 {
+				t.Errorf("ListWrittenDays = %v, %v, want none", written, err)
+			}
 		})
+	}
+}
+
+func TestEntryOfLetterVIsWritten(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user := newTestUser(t, tx)
+	day := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "v", nil, false, day); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := store.HasJournalEntries(ctx, user); err != nil || !has {
+		t.Errorf("HasJournalEntries = %v, %v, want true", has, err)
+	}
+	if month, err := store.ListJournalMonth(ctx, user, "2026-09"); err != nil || len(month) != 1 {
+		t.Errorf("ListJournalMonth = %v, %v, want 2026-09-01", month, err)
+	}
+	if streak, err := store.GetStreak(ctx, user, "2026-09-01"); err != nil || streak.Count != 1 {
+		t.Errorf("GetStreak = %#v, %v, want count 1", streak, err)
+	}
+	if written, err := store.ListWrittenDays(ctx, user); err != nil || len(written.Dates) != 1 || written.Dates[0] != "2026-09-01" {
+		t.Errorf("ListWrittenDays = %v, %v, want 2026-09-01", written, err)
 	}
 }
 
@@ -463,6 +575,8 @@ func TestNELIsBlankInEveryQuery(t *testing.T) {
 	check("ListStreakEntries", len(streak), err)
 	dash, err := q.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: date("2025-01-01"), Date_2: date("2026-01-01")})
 	check("ListDashboardEntries", len(dash), err)
+	written, err := q.ListWrittenDates(ctx, user)
+	check("ListWrittenDates", len(written), err)
 	firstE, err := q.ListFirstMemoryEntries(ctx, gen.ListFirstMemoryEntriesParams{UserID: user, RowLimit: 10})
 	check("ListFirstMemoryEntries", len(firstE), err)
 	nextE, err := q.ListNextMemoryEntries(ctx, gen.ListNextMemoryEntriesParams{UserID: user, BeforeDate: date("2026-01-01"), RowLimit: 10})
@@ -471,10 +585,14 @@ func TestNELIsBlankInEveryQuery(t *testing.T) {
 	check("ListFirstMemoryThoughts", len(firstT), err)
 	nextT, err := q.ListNextMemoryThoughts(ctx, gen.ListNextMemoryThoughtsParams{UserID: user, BeforeCreatedAt: later, BeforeID: 1 << 40, RowLimit: 10})
 	check("ListNextMemoryThoughts", len(nextT), err)
-	otdE, err := q.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{UserID: user, BeforeDate: date("2026-11-18"), Days: []string{"11-18"}})
+	otdE, err := q.ListOnThisDayEntries(ctx, gen.ListOnThisDayEntriesParams{UserID: user, Dates: []pgtype.Date{date("2025-11-18")}})
 	check("ListOnThisDayEntries", len(otdE), err)
+	span := pgtype.Range[pgtype.Timestamptz]{
+		Lower: pgtype.Timestamptz{Time: time.Date(2025, 11, 17, 0, 0, 0, 0, time.UTC), Valid: true}, Upper: pgtype.Timestamptz{Time: time.Date(2025, 11, 20, 0, 0, 0, 0, time.UTC), Valid: true},
+		LowerType: pgtype.Inclusive, UpperType: pgtype.Exclusive, Valid: true,
+	}
 	otdT, err := q.ListOnThisDayThoughts(ctx, gen.ListOnThisDayThoughtsParams{
-		UserID: user, Before: pgtype.Timestamptz{Time: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Valid: true}, TimeZone: "UTC", Days: []string{"11-18"},
+		Spans: []pgtype.Range[pgtype.Timestamptz]{span}, UserID: user, Before: pgtype.Timestamptz{Time: time.Date(2026, 11, 18, 0, 0, 0, 0, time.UTC), Valid: true}, TimeZone: "UTC", Days: []string{"11-18"},
 	})
 	check("ListOnThisDayThoughts", len(otdT), err)
 	if ids := claim(t, store, time.Date(2025, 11, 18, 12, 5, 0, 0, time.UTC)); !claimed(ids, user) {

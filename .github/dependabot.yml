@@ -12,6 +12,9 @@ updates:
     directory: "/deploy"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "gomod"
     directory: "/apps/api"
     schedule:

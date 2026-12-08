@@ -29,13 +29,14 @@ export function weekTextDates(week: Week): string[] {
 }
 
 export function WeekPage() {
-  const { api, today } = useDaybook();
+  const { api, today, claimDay, setTodayWritten } = useDaybook();
   const [week, setWeek] = useState<Week | null>(null);
   const [texts, setTexts] = useState<{ week: Week; texts: Record<string, string> } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useResetOn([api, attempt, today], () => setError(false));
+  useEffect(() => claimDay(today), [claimDay, today]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -44,10 +45,14 @@ export function WeekPage() {
       api<Thought[]>(`/api/thoughts?from=${localDayRange(addDays(today, -6)).from}&to=${localDayRange(today).to}`, { signal }),
       api<WishlistItem[]>("/api/wishlist", { signal }),
     ])
-      .then(([dashboard, thoughts, goals]) => { if (!signal.aborted) setWeek({ today, dashboard, thoughts, goals }); })
+      .then(([dashboard, thoughts, goals]) => {
+        if (signal.aborted) return;
+        setTodayWritten(dashboard.activity.some((day) => day.date === today && day.words > 0));
+        setWeek({ today, dashboard, thoughts, goals });
+      })
       .catch((cause: Error) => { if (!signal.aborted && cause.name !== "AbortError") setError(true); });
     return () => controller.abort();
-  }, [api, attempt, today]);
+  }, [api, attempt, setTodayWritten, today]);
 
   useEffect(() => {
     if (!week) return;
@@ -65,8 +70,8 @@ export function WeekPage() {
     </PageHead>
   );
   if (error) return <>{head("The last seven days at a glance.")}<ReviewError message="Unable to load your week." retry={() => setAttempt((value) => value + 1)} /></>;
-  if (!week) return <>{head("The last seven days at a glance.")}<ReviewLoading>Loading your week…</ReviewLoading></>;
-  return <>{head(dayRange(addDays(week.today, -6), week.today, week.today))}<WeekView m={{ ...week, texts: texts?.week === week ? texts.texts : null }} /></>;
+  if (!week || texts?.week !== week) return <>{head("The last seven days at a glance.")}<ReviewLoading>Loading your week…</ReviewLoading></>;
+  return <>{head(dayRange(addDays(week.today, -6), week.today, week.today))}<WeekView m={{ ...week, texts: texts.texts }} /></>;
 }
 
 export function WeekView({ m }: { m: WeekModel }) {
@@ -85,14 +90,13 @@ export function WeekView({ m }: { m: WeekModel }) {
           {days.map((day) => {
             const isToday = day.date === m.today;
             const written = day.words > 0;
-            const label = isToday
-              ? `Today, ${longDay(day.date, m.today)}, ${written ? "written" : "write today’s page"}`
-              : `${longDay(day.date, m.today)}, ${written ? "written" : "add a few lines"}`;
             return (
               <li key={day.date}>
-                <Link className={cx(styles.cell, written ? styles.cellWritten : styles.cellOpen, isToday && styles.cellToday)} href={`/journal/${day.date}`} aria-label={label} aria-current={isToday ? "date" : undefined}>
-                  <span className={styles.cellTop} aria-hidden="true"><span>{weekdayOf(day.date, "short")}</span>{isToday && <span className={styles.todayMark}>Today</span>}</span>
-                  <span className={styles.cellNum} aria-hidden="true">{Number(day.date.slice(8))}</span>
+                <Link className={cx(styles.cell, written ? styles.cellWritten : styles.cellOpen, isToday && styles.cellToday)} href={`/journal/${day.date}`} aria-current={isToday ? "date" : undefined}>
+                  <span className={styles.cellTop}>{weekdayOf(day.date, "short")}</span>
+                  <span className={styles.cellNum}>{` ${Number(day.date.slice(8))}`}</span>
+                  {isToday && <span className={styles.todayMark}><span className="visually-hidden">, </span>Today</span>}
+                  <span className="visually-hidden">{written ? ", written" : isToday ? ", write today’s page" : ", add a few lines"}</span>
                   {written
                     ? <span className={styles.writtenDot} aria-hidden="true" />
                     : <span className={styles.invite} aria-hidden="true">{icons.plus}<span className={styles.wide}>{isToday ? "Write" : "Add a few lines"}</span></span>}

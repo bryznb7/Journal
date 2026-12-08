@@ -12,12 +12,13 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <ul>
       <li>Your email address and display name.</li>
       <li>Your password, stored only as an Argon2 hash.</li>
-      <li>Your journal entries, thoughts, the thought types you create and your wishlist items.</li>
+      <li>Your journal entries, thoughts, the thought types you create and the goals on your wishlist.</li>
       <li>Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.</li>
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
       <li>Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.</li>
       <li>A new email address you asked for, kept until you confirm it or the link expires.</li>
       <li>If you turn on two-factor sign-in, its secret key and your recovery codes, the codes stored only as a hash. Turning it off or deleting your account removes them.</li>
+      <li>If you add passkeys, for each one its public key and credential ID, the name you give it, when it was added and last used, the model ID its authenticator reports, and whether it is synced. The private key stays on your device or in your password manager and is never sent to us. While you add a passkey or sign in with one, the server keeps a one-time challenge for up to 5 minutes. Removing a passkey or deleting your account removes its data.</li>
     </ul>
     <h2>Age</h2>
     <p>Sign-up asks you to confirm: “{AGE_RULE}”</p>
@@ -47,7 +48,8 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>{shown.emailProvider}, the email provider, which delivers verification, reset and email-change messages, so it handles your address and those messages.</li>
       <li>The sign-up, resend and password reset forms, and the sign-in form after many failed attempts for one email, load Cloudflare Turnstile, a bot check, as a script and frame from challenges.cloudflare.com. Cloudflare sees your IP address and browser signals.</li>
       <li>If you turn on reminders, we store the reminder time, your time zone and a push address for each device. Your browser’s push service (Apple, Google, Mozilla or Microsoft, depending on the browser) delivers a reminder with no content. Turning reminders off or deleting your account removes this data.</li>
-      <li>To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 15 minutes. They are not saved.</li>
+      <li>To limit repeated attempts, the server keeps your IP address and the email you type in memory for up to 16 minutes. They are not saved.</li>
+      <li>To limit email-change links, the server counts them in memory for 24 hours, per account and per new address. For the new address it keeps only a one-way code made from it, never the address itself, and the count is not saved.</li>
       <li>Server logs are built to keep out your journal text and email address, and are deleted after 14 days.</li>
     </ul>
     <h2>Your rights</h2>
@@ -57,7 +59,9 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Export a JSON backup or Markdown. Exports do not include version history.</li>
       <li>Delete the version history of a journal day.</li>
       <li>Restore a backup.</li>
+      <li>Import past writing from Day One, Journey, Markdown or text files, or a {PRODUCT_NAME} backup. The files are read in your browser, and only the dated text is sent to {PRODUCT_NAME}; photos, other media and the files themselves stay on your device.</li>
       <li>Change your name, email or password.</li>
+      <li>Add, rename or remove passkeys.</li>
       <li>Turn off reminders.</li>
       <li>Delete your account with your current password, which deletes your data.</li>
     </ul>

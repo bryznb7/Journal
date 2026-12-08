@@ -12,11 +12,13 @@ A CDN or tunnel in front of Caddy needs a global `servers { trusted_proxies stat
 The proxy image is pinned to `caddy:2.11.7-alpine`, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (bumped in the monthly patching routine).
 `.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
 It also opens one grouped pull request a month, for the monthly patching routine, for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint and TypeScript major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only and TypeScript below 6.1 only, and TypeScript 7's package no longer exports the compiler API that `scripts/comments.mjs` parses with.
+PostgreSQL major versions are ignored in `deploy/` too (ADR 0068): a new major cannot start on the previous major's data directory, so a major upgrade is a dump-and-restore done by hand, never a version-update pull request.
 
 ## Security headers and proxy logs
 
 Caddy's site address is `{$DAYBOOK_SITE_ADDRESS::8080}` (plain `:8080` when unset) and every response carries a one-year `Strict-Transport-Security` and an enforcing `Content-Security-Policy`.
 Page responses get theirs from `apps/web/proxy.ts`, which mints a per-request nonce for `script-src` (`'unsafe-eval'` only in development); its matcher lists the real static files (`public/` and the three metadata routes), so an unknown dotted path such as `/index.html` renders the 404 page with a nonce, and a new `public/` file must be added to the matcher (`proxy.test.ts` fails otherwise).
+The proxy also answers 404 for an invalid signed-in route param (see the web app's 404 pages and ADR 0074).
 Caddy's `?Content-Security-Policy` is only the default for responses without one (the API, static files and `offline.html`), so a page never gets two.
 `script-src` has no `'unsafe-inline'` in either policy (`style-src` still allows it).
 Both pin Cloudflare Turnstile's host `https://challenges.cloudflare.com` for `script-src` and `frame-src`; `apps/web/features/legal/privacy-text.tsx` names the same host, so change both together.
@@ -32,7 +34,11 @@ README Home setup keeps that directory across tailscaled restarts (`RuntimeDirec
 `TURNSTILE_SECRET_KEY` is passed to the api only and `TURNSTILE_SITE_KEY` to both api and web (the web container must never get the secret); both are empty in `deploy/.env.example`, and the api and web need a restart after a change.
 The load test runs with Cloudflare's test pair instead (README Operations, **Load test**).
 `DAYBOOK_EMAIL_DAILY_LIMIT` (api only) is the provider plan's daily send limit (for a monthly plan such as Postmark's, the monthly limit divided by 30): empty means 0 (off), anything else must be a whole number of at least 1 or the api refuses to start.
-`main.go` wraps the SMTP sender in `auth.DailyCount` (`mail.go`), which counts accepted messages per UTC day in memory (the count restarts at 0 with the api), logs `email sending near daily limit` at Warn when a send crosses 80% and `email daily limit reached` at Error at the limit, each once per day, and reports `NearLimit()`.
+`main.go` wraps the SMTP sender in `auth.DailyCount` (`mail.go`), which counts accepted messages per UTC day in the `mail_daily_counts` table (migration `000016`, a day and a number, no addresses), with one upsert per accepted message, so an api restart keeps the day's count.
+It logs `email sending near daily limit` at Warn when a send crosses 80% and `email daily limit reached` at Error at the limit, each once per day, deciding from the count the upsert returns, so concurrent sends and restarts still log each line once.
+`NearLimit()` answers from a copy in memory, read from the table once per UTC day and raised by each send, so `/api/health` costs no query.
+When the upsert fails, the api logs `count sent mail` at Error and counts that message in memory only; when the daily read fails, it logs `read mail count` at Error and starts the day's copy at 0.
+The hourly purge deletes the counts of days before yesterday.
 Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
 The README "Production server" section is the VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation), and "Home server (Tailscale)" lists how a laptop behind a network you do not control differs, with gates H-1 to H-8.
 The active PostgreSQL and Mailpit data have separate named volumes.
@@ -52,7 +58,8 @@ The api turns unhealthy on a database outage in every stack, because its health 
 Server logs are built to keep out your journal text and email address, and are deleted after 14 days.
 The 14 days come from `MaxRetentionSec=14day` and `SystemMaxUse=500M` in the owner's `/etc/systemd/journald.conf.d/dearo.conf`, and `/privacy` says the same.
 The rule is kept by code: `auth.redactEmails` wraps the error text at the four auth log sites (resend, forgot, mail unavailable, internal error), `writeStorageError` logs only the SQLSTATE `code` and `constraint` for a Postgres error or the Go error type otherwise, and the web app has no `console.` calls (a test pins this).
-Some error lines still carry raw non-request error text: the hourly purge, the bot-check call, the session lookup and the push scheduler.
+A request the client cancelled (a closed tab, an aborted fetch) is not an error: `auth.ClientGone` (the error wraps `context.Canceled` and the request's context is cancelled) makes `writeStorageError`, the auth internal error, the session lookup and touch, and the bot check answer 499 `client_closed_request` with no log line, so it never raises the ops alert (ADR 0017).
+Some error lines still carry raw non-request error text: the hourly purge, the mail count, the bot-check call, the session lookup and the push scheduler.
 A Postgres primary error message can also quote a value, which the terse setting does not remove.
 
 ## Backups, alerts and usage scripts

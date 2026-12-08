@@ -1,0 +1,17 @@
+DROP TRIGGER thought_types_storage_delete ON thought_types;
+DROP TRIGGER thought_types_storage_update ON thought_types;
+DROP TRIGGER thought_types_storage_insert ON thought_types;
+DROP TRIGGER wishlist_items_storage_delete ON wishlist_items;
+DROP TRIGGER wishlist_items_storage_update ON wishlist_items;
+DROP TRIGGER wishlist_items_storage_insert ON wishlist_items;
+DROP TRIGGER thoughts_storage_delete ON thoughts;
+DROP TRIGGER thoughts_storage_update ON thoughts;
+DROP TRIGGER thoughts_storage_insert ON thoughts;
+DROP TRIGGER journal_versions_storage_delete ON journal_versions;
+DROP TRIGGER journal_versions_storage_update ON journal_versions;
+DROP TRIGGER journal_versions_storage_insert ON journal_versions;
+DROP TRIGGER daily_entries_storage_delete ON daily_entries;
+DROP TRIGGER daily_entries_storage_update ON daily_entries;
+DROP TRIGGER daily_entries_storage_insert ON daily_entries;
+DROP FUNCTION count_storage_bytes();
+ALTER TABLE users DROP COLUMN storage_bytes;

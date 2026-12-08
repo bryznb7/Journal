@@ -58,11 +58,13 @@ func (s *Store) RenameThoughtType(ctx context.Context, userID, id int64, name st
 }
 
 func (s *Store) DeleteThoughtType(ctx context.Context, userID, id int64) error {
-	count, err := gen.New(s.db).DeleteThoughtType(ctx, gen.DeleteThoughtTypeParams{UserID: userID, ID: id})
-	if err == nil && count == 0 {
-		return thoughts.ErrThoughtTypeMissing
-	}
-	return err
+	return s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
+		count, err := queries.DeleteThoughtType(ctx, gen.DeleteThoughtTypeParams{UserID: userID, ID: id})
+		if err == nil && count == 0 {
+			return thoughts.ErrThoughtTypeMissing
+		}
+		return err
+	})
 }
 
 func (s *Store) GetThought(ctx context.Context, userID, id int64) (thoughts.Thought, error) {
@@ -121,11 +123,13 @@ func (s *Store) UpdateThought(ctx context.Context, userID, id int64, input thoug
 }
 
 func (s *Store) DeleteThought(ctx context.Context, userID, id int64) error {
-	count, err := gen.New(s.db).DeleteThought(ctx, gen.DeleteThoughtParams{UserID: userID, ID: id})
-	if err == nil && count == 0 {
-		return thoughts.ErrThoughtMissing
-	}
-	return err
+	return s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
+		count, err := queries.DeleteThought(ctx, gen.DeleteThoughtParams{UserID: userID, ID: id})
+		if err == nil && count == 0 {
+			return thoughts.ErrThoughtMissing
+		}
+		return err
+	})
 }
 
 func (s *Store) SearchThoughts(ctx context.Context, userID int64, query string, typeID *int64) ([]thoughts.Thought, error) {

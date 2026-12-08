@@ -198,7 +198,7 @@ test("interrupted restore reload recovers on a later Settings mount only once", 
 
   const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
   assert.match(page, /const recovering = settingsWriter\.isSuspended\(\)/);
-  assert.match(page, /void load\(controller\.signal\)/);
+  assert.match(page, /readSettings\(controller\.signal\)\.then\(showLoaded,/);
   assert.match(page, /loadingError && <div role="alert"[^>]*>[\s\S]*?load\(\)[\s\S]*?Retry settings/);
   assert.match(page, /api<Settings>\("\/api\/settings", \{ signal \}\)/);
 });
@@ -219,6 +219,22 @@ test("the category list reads its pane from the hash and links each category to 
   assert.equal(categoryHref("devices"), "/account#devices");
   assert.equal(categoryHref("backup"), "/settings#backup");
   assert.equal(pageOf("profile"), "account");
+  assert.equal(categoryFromHash("settings", "#print"), "print");
+  assert.equal(categoryFromHash("account", "#print"), null);
+  assert.equal(categoryHref("print"), "/settings#print");
+});
+
+test("the print pane sits after the Markdown export and offers one primary that opens the print view", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const frame = read("features/settings/settings-frame.tsx");
+  const pane = read("features/settings/print-pane.tsx");
+  assert.ok(frame.indexOf('{ key: "markdown", label: "Export as Markdown" }') < frame.indexOf('{ key: "print", label: "Print or save as PDF" }'));
+  assert.match(read("features/settings/settings-page.tsx"), /\{open === "print" && <PrintPane \/>\}/);
+  assert.equal(pane.match(/className="primary"/g)?.length, 1);
+  assert.match(pane, /<button className="primary" type="submit">Open print view<\/button>/);
+  assert.match(pane, /router\.push\(printHref\(result\.range\)\)/);
+  for (const label of ["Which days", '"This year"', '"Last year"', '"Another year"', '"Choose dates"', 'legend="From"', 'legend="To"']) assert.ok(pane.includes(label), label);
+  assert.match(pane, /partsDate\(from, today\), to: partsDate\(to, today\)/);
 });
 
 test("category rows show live values only when they are known", () => {

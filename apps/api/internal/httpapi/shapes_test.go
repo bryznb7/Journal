@@ -12,20 +12,25 @@ import (
 )
 
 var responseShapes = map[string]any{
-	"settings.json":         "GetSettings",
-	"journal-entry.json":    "GetDailyEntry",
-	"journal-versions.json": "ListJournalVersions",
-	"thought-types.json":    "ListThoughtTypes",
-	"thought.json":          "GetThought",
-	"wishlist-item.json":    "GetWishlistItem",
-	"dashboard.json":        "GetDashboard",
-	"search.json":           "SearchAll",
-	"memories.json":         "ListMemories",
-	"on-this-day.json":      "ListOnThisDay",
-	"year-review.json":      "GetYearReview",
-	"journal-export.json":   "ExportJournal",
-	"restore-counts.json":   "RestoreBackup",
-	"reminder.json":         reminderResponse{},
+	"settings.json":                 "GetSettings",
+	"journal-entry.json":            "GetDailyEntry",
+	"journal-versions.json":         "ListJournalVersions",
+	"journal-version-previews.json": "ListJournalVersionPreviews",
+	"journal-version.json":          "GetJournalVersion",
+	"thought-types.json":            "ListThoughtTypes",
+	"thought.json":                  "GetThought",
+	"wishlist-item.json":            "GetWishlistItem",
+	"dashboard.json":                "GetDashboard",
+	"search.json":                   "SearchAll",
+	"memories.json":                 "ListMemories",
+	"on-this-day.json":              "ListOnThisDay",
+	"year-review.json":              "GetYearReview",
+	"written-days.json":             "ListWrittenDays",
+	"journal-export.json":           "ExportJournal",
+	"restore-counts.json":           "RestoreBackup",
+	"import-preview.json":           "PreviewImport",
+	"import-result.json":            "ImportDailyEntries",
+	"reminder.json":                 reminderResponse{},
 }
 
 func TestResponseShapes(t *testing.T) {
@@ -58,7 +63,7 @@ func TestResponseShapes(t *testing.T) {
 			t.Errorf("%s was missing and has been written; review it, then run the tests again", name)
 			continue
 		}
-		if !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), got) {
+		if !bytes.Equal(want, got) {
 			t.Errorf("%s no longer matches what the API sends; delete it and run the tests again to regenerate it", name)
 		}
 	}

@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"daybook/api/internal/daily"
 )
 
 func TestReadJSONObjectContract(t *testing.T) {
@@ -79,6 +81,48 @@ func TestWriteJSONKeepsHTMLCharactersLiteral(t *testing.T) {
 	writeJSON(response, http.StatusOK, map[string]string{"content": "<a>&"})
 	if body := response.Body.String(); body != "{\"content\":\"<a>&\"}\n" {
 		t.Fatalf("body = %q", body)
+	}
+}
+
+type writeSizes struct {
+	*httptest.ResponseRecorder
+	sizes []int
+}
+
+func (w *writeSizes) Write(data []byte) (int, error) {
+	w.sizes = append(w.sizes, len(data))
+	return w.ResponseRecorder.Write(data)
+}
+
+func (w *writeSizes) WriteString(data string) (int, error) {
+	return w.Write([]byte(data))
+}
+
+func TestWriteJSONListWritesWhatWriteJSONWritesOneItemAtATime(t *testing.T) {
+	long := strings.Repeat("\u2028<&>\x01", 1000)
+	for _, values := range [][]daily.JournalVersion{nil, {}, {{Content: "one", SavedAt: "a"}}, {{Content: long, SavedAt: "a"}, {Content: "\"two\"\n", SavedAt: "b"}, {Content: long, SavedAt: "c"}}} {
+		want := httptest.NewRecorder()
+		writeJSON(want, http.StatusOK, values)
+		got := &writeSizes{ResponseRecorder: httptest.NewRecorder()}
+		writeJSONList(got, values)
+		if values == nil {
+			want.Body.Reset()
+			want.Body.WriteString("[]\n")
+		}
+		if got.Code != http.StatusOK || got.Body.String() != want.Body.String() {
+			t.Fatalf("writeJSONList(%d values) = %d %q, want %q", len(values), got.Code, got.Body.String(), want.Body.String())
+		}
+		if got.Header().Get("Content-Type") != "application/json; charset=utf-8" || got.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("headers = %v", got.Header())
+		}
+		if len(values) > 0 && len(got.sizes) != len(values)+1 {
+			t.Fatalf("writes = %v, want one per item and the closing bracket", got.sizes)
+		}
+		for _, size := range got.sizes {
+			if size > len(long)*6+32 {
+				t.Fatalf("one write of %d bytes, want at most one item", size)
+			}
+		}
 	}
 }
 

@@ -4,10 +4,15 @@ export function memoryHref(item: MemoryItem): string {
   return item.kind === "journal" ? `/journal/${item.date}` : `/thoughts/${item.id}`;
 }
 
-export function memoryRequestPath(timeZone: string, cursor: string | null): string {
+export function memoryRequestPath(timeZone: string, cursor: string | null, before?: string): string {
   const query = new URLSearchParams({ timeZone });
   if (cursor) query.set("cursor", cursor);
+  else if (before) query.set("before", before);
   return `/api/memories?${query}`;
+}
+
+export function otherDaysBefore(today: string): string {
+  return shiftDate(today, -6);
 }
 
 export function appendMemoryPage(existing: MemoryItem[], next: MemoryItem[]) {

@@ -28,6 +28,9 @@ type fakeJournalStore struct {
 	snapshot    bool
 	otherDevice bool
 	versions    []daily.JournalVersion
+	previews    []daily.JournalVersionPreview
+	texts       map[int64]daily.JournalVersionText
+	versionDate string
 	deletedDate string
 }
 
@@ -74,6 +77,23 @@ func (store *fakeJournalStore) ListJournalVersions(_ context.Context, userID int
 	return store.versions, store.err
 }
 
+func (store *fakeJournalStore) ListJournalVersionPreviews(_ context.Context, userID int64, date string) ([]daily.JournalVersionPreview, error) {
+	store.userID, store.calls, store.versionDate = userID, store.calls+1, date
+	return store.previews, store.err
+}
+
+func (store *fakeJournalStore) GetJournalVersion(_ context.Context, userID int64, date string, id int64) (daily.JournalVersionText, error) {
+	store.userID, store.calls, store.versionDate = userID, store.calls+1, date
+	if store.err != nil {
+		return daily.JournalVersionText{}, store.err
+	}
+	text, ok := store.texts[id]
+	if !ok {
+		return daily.JournalVersionText{}, daily.ErrVersionMissing
+	}
+	return text, nil
+}
+
 func (store *fakeJournalStore) DeleteJournalVersions(_ context.Context, userID int64, date string) error {
 	store.userID, store.calls, store.deletedDate = userID, store.calls+1, date
 	return store.err
@@ -87,6 +107,12 @@ func (*fakeSettingsStore) SaveDailyEntry(_ context.Context, _ int64, date, conte
 }
 func (*fakeSettingsStore) ListJournalVersions(context.Context, int64, string) ([]daily.JournalVersion, error) {
 	return []daily.JournalVersion{}, nil
+}
+func (*fakeSettingsStore) ListJournalVersionPreviews(context.Context, int64, string) ([]daily.JournalVersionPreview, error) {
+	return []daily.JournalVersionPreview{}, nil
+}
+func (*fakeSettingsStore) GetJournalVersion(context.Context, int64, string, int64) (daily.JournalVersionText, error) {
+	return daily.JournalVersionText{}, daily.ErrVersionMissing
 }
 func (*fakeSettingsStore) DeleteJournalVersions(context.Context, int64, string) error { return nil }
 func (*fakeSettingsStore) HasJournalEntries(context.Context, int64) (bool, error)     { return false, nil }
@@ -137,7 +163,6 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 		{"content", http.MethodPut, "/api/journal/2026-09-02", `{"content":null}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
 		{"base type", http.MethodPut, "/api/journal/2026-09-02", `{"base":5,"content":"x"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
 		{"snapshot type", http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","snapshot":"yes"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
-		{"content type", http.MethodPut, "/api/journal/2026-09-02", `{}`, "https://daybook.test", 400, "invalid_content_type", "Requests must use application/json."},
 		{"invalid json", http.MethodPut, "/api/journal/2026-09-02", `{`, "https://daybook.test", 400, "invalid_json", "Request body must be valid JSON object."},
 	}
 	for _, test := range tests {
@@ -148,6 +173,11 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 				t.Fatalf("response = %d %q, want %d %q", response.Code, response.Body.String(), test.status, want)
 			}
 		})
+	}
+
+	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/journal/2026-09-02", `{}`, "https://daybook.test")
+	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
+		t.Fatalf("missing content type = %d %q, want 400 %q", missingContentType.Code, missingContentType.Body.String(), want)
 	}
 
 	request := httptest.NewRequest(http.MethodPut, "/api/journal/2026-09-02", strings.NewReader(strings.Repeat(" ", maxBodyBytes+1)))
@@ -196,6 +226,11 @@ func TestJournalVersionRoutes(t *testing.T) {
 		t.Fatalf("list = %d %q user=%d", response.Code, response.Body.String(), store.userID)
 	}
 	assertHeaders(t, response, "application/json; charset=utf-8")
+	store.versions = []daily.JournalVersion{{Content: "<b>new</b> & \u2028 \"q\"", SavedAt: "2026-11-07T09:00:00.000Z"}, {Content: "earlier", SavedAt: "2026-11-07T08:01:44.512Z"}}
+	response = serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07", "", "")
+	if want := `[{"content":"<b>new</b> & \u2028 \"q\"","savedAt":"2026-11-07T09:00:00.000Z"},{"content":"earlier","savedAt":"2026-11-07T08:01:44.512Z"}]` + "\n"; response.Code != 200 || response.Body.String() != want {
+		t.Fatalf("full list = %d %q, want %q", response.Code, response.Body.String(), want)
+	}
 
 	denied := &fakeJournalStore{}
 	unauthenticated := New(Options{
@@ -206,8 +241,10 @@ func TestJournalVersionRoutes(t *testing.T) {
 			})
 		},
 	})
-	if response := serve(unauthenticated, http.MethodGet, "/api/journal/versions/2026-11-07", "", ""); response.Code != 401 || denied.calls != 0 {
-		t.Fatalf("unauthenticated = %d calls=%d", response.Code, denied.calls)
+	for _, path := range []string{"/api/journal/versions/2026-11-07", "/api/journal/versions/2026-11-07/previews", "/api/journal/versions/2026-11-07/3"} {
+		if response := serve(unauthenticated, http.MethodGet, path, "", ""); response.Code != 401 || denied.calls != 0 {
+			t.Fatalf("unauthenticated %s = %d calls=%d", path, response.Code, denied.calls)
+		}
 	}
 
 	deleteStore := &fakeJournalStore{}
@@ -232,6 +269,56 @@ func TestJournalVersionRoutes(t *testing.T) {
 	response = serve(deleteHandler, http.MethodDelete, "/api/journal/versions/2026-09-02", "", "https://daybook.test")
 	if response.Code != 204 || response.Body.Len() != 0 || deleteStore.userID != 7 || deleteStore.deletedDate != "2026-09-02" {
 		t.Fatalf("delete = %d %q user=%d date=%q", response.Code, response.Body.String(), deleteStore.userID, deleteStore.deletedDate)
+	}
+}
+
+func TestJournalVersionPreviewAndTextRoutes(t *testing.T) {
+	const invalidDate = `{"error":{"code":"invalid_date","message":"Date must be a real YYYY-MM-DD value."}}` + "\n"
+	const notFound = `{"error":{"code":"NOT_FOUND","message":"Not found"}}` + "\n"
+	store := &fakeJournalStore{previews: []daily.JournalVersionPreview{}, texts: map[int64]daily.JournalVersionText{
+		3: {ID: 3, SavedAt: "2026-11-07T08:01:44.512Z", Content: "<p>earlier</p>\n\nsecond line"},
+	}}
+	handler := journalTestHandler(store, time.Now())
+
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-02-30/previews", "", ""); response.Code != 400 || response.Body.String() != invalidDate || store.calls != 0 {
+		t.Fatalf("previews bad date = %d %q calls=%d", response.Code, response.Body.String(), store.calls)
+	}
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/previews", "", ""); response.Code != 200 || response.Body.String() != "[]\n" {
+		t.Fatalf("empty previews = %d %q", response.Code, response.Body.String())
+	}
+	store.previews = []daily.JournalVersionPreview{{ID: 4, SavedAt: "2026-11-07T09:00:00.000Z", Words: 2, Excerpt: "<b>later</b> text"}, {ID: 3, SavedAt: "2026-11-07T08:01:44.512Z", Words: 3, Excerpt: "<p>earlier</p> second line"}}
+	store.userID, store.versionDate = 0, ""
+	response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/previews", "", "")
+	want := `[{"id":4,"savedAt":"2026-11-07T09:00:00.000Z","words":2,"excerpt":"<b>later</b> text"},{"id":3,"savedAt":"2026-11-07T08:01:44.512Z","words":3,"excerpt":"<p>earlier</p> second line"}]` + "\n"
+	if response.Code != 200 || response.Body.String() != want || store.userID != 7 || store.versionDate != "2026-11-07" {
+		t.Fatalf("previews = %d %q user=%d date=%q", response.Code, response.Body.String(), store.userID, store.versionDate)
+	}
+	assertHeaders(t, response, "application/json; charset=utf-8")
+
+	store.userID, store.versionDate = 0, ""
+	response = serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/3", "", "")
+	if want := `{"id":3,"savedAt":"2026-11-07T08:01:44.512Z","content":"<p>earlier</p>\n\nsecond line"}` + "\n"; response.Code != 200 || response.Body.String() != want || store.userID != 7 || store.versionDate != "2026-11-07" {
+		t.Fatalf("version = %d %q user=%d date=%q", response.Code, response.Body.String(), store.userID, store.versionDate)
+	}
+	assertHeaders(t, response, "application/json; charset=utf-8")
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-02-30/3", "", ""); response.Code != 400 || response.Body.String() != invalidDate {
+		t.Fatalf("version bad date = %d %q", response.Code, response.Body.String())
+	}
+	calls := store.calls
+	for _, id := range []string{"0", "-3", "abc", "3.0", "9007199254740992"} {
+		if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/"+id, "", ""); response.Code != 404 || response.Body.String() != notFound || store.calls != calls {
+			t.Fatalf("version id %q = %d %q calls=%d", id, response.Code, response.Body.String(), store.calls-calls)
+		}
+	}
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/5", "", ""); response.Code != 404 || response.Body.String() != notFound || store.calls != calls+1 {
+		t.Fatalf("another account's or day's version = %d %q", response.Code, response.Body.String())
+	}
+	store.err = errors.New("database details")
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/3", "", ""); response.Code != 500 || strings.Contains(response.Body.String(), "database") {
+		t.Fatalf("version storage error = %d %q", response.Code, response.Body.String())
+	}
+	if response := serve(handler, http.MethodGet, "/api/journal/versions/2026-11-07/previews", "", ""); response.Code != 500 || strings.Contains(response.Body.String(), "database") {
+		t.Fatalf("previews storage error = %d %q", response.Code, response.Body.String())
 	}
 }
 

@@ -15,7 +15,7 @@ export function wishlistUpdatePayload(item: WishlistItem, changes: Partial<Wishl
     completedAt: changes.completedAt === undefined ? item.completedAt : changes.completedAt,
     droppedAt: changes.droppedAt === undefined ? item.droppedAt : changes.droppedAt
   };
-  if (payload.completedAt && payload.droppedAt) throw new Error("A wish cannot be both completed and dropped.");
+  if (payload.completedAt && payload.droppedAt) throw new Error("A goal cannot be both done and set aside.");
   return payload;
 }
 
@@ -137,6 +137,19 @@ export function parseExactProgress(text: string): number | null {
   if (!/^\d{1,3}$/.test(trimmed)) return null;
   const value = Number(trimmed);
   return value <= 100 ? value : null;
+}
+
+export function goalEndsOn(startsOn: string): string {
+  if (!isValidDate(startsOn)) return startsOn;
+  const [year, month, day] = startsOn.split("-").map(Number);
+  const target = new Date(Date.UTC(year, month + 2, 1));
+  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(day, last));
+  return target.toISOString().slice(0, 10);
+}
+
+export function newGoalDates(today: string): { startsOn: string; endsOn: string } {
+  return { startsOn: today, endsOn: goalEndsOn(today) };
 }
 
 export function wishlistDate(date: string, today: string): string {

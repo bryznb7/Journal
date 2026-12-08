@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { highlightRange, searchPaletteGroups, searchRequestPath, searchResultHref, searchSection, thoughtLabel } from "../lib/search";
+import { highlightRange, searchPaletteGroups, searchRequestPath, searchResultHref, searchSection, searchSnippet, thoughtLabel } from "../lib/search";
 import type { SearchResult, Thought } from "../lib/types";
 
 test("thoughtLabel prefers a nonempty title, then first content line, then fallback", () => {
@@ -109,4 +109,33 @@ test("a hashtag search ignores a chosen Wishlist section, which has no tags", ()
   assert.equal(searchSection("#travel", "thoughts"), "thoughts");
   assert.equal(searchSection("travel", "wishlist"), "wishlist");
   assert.equal(searchRequestPath("#travel", { section: "wishlist", from: "2026-10-05", timeZone: "UTC" }), "/api/search?tag=travel&from=2026-10-05&timeZone=UTC");
+});
+
+const longEntry = "The morning began slowly with coffee on the balcony and a long look at the river before work. Later the train was late again, so I read a chapter of the novel and wrote a few lines about the walk to the market. In the evening we cooked together, talked about spring and the trip we keep putting off, and fell asleep early on the sofa.";
+
+test("searchSnippet drops Markdown marks and keeps the words", () => {
+  assert.equal(searchSnippet("The light was **soft and grey**, and _quiet_.\n\n- [x] book table", "soft"), "The light was soft and grey, and quiet. ☑ book table");
+});
+
+test("searchSnippet starts and ends on whole words", () => {
+  const snippet = searchSnippet(longEntry, "market");
+  assert.match(snippet, /^…\S/);
+  assert.match(snippet, /\S…$/);
+  const words = new Set(longEntry.split(" "));
+  const inner = snippet.slice(1, -1).split(" ");
+  for (const word of inner) assert.ok(words.has(word), word);
+});
+
+test("searchSnippet keeps the match near the start, where one line still shows it", () => {
+  const snippet = searchSnippet(longEntry, "market");
+  assert.ok(snippet.indexOf("market") <= 36, snippet);
+  assert.ok(snippet.length <= 150, String(snippet.length));
+  const mid = searchSnippet(longEntry, "arke");
+  assert.match(mid, /market/);
+  assert.ok(mid.indexOf("market") <= 36, mid);
+});
+
+test("searchSnippet without a match starts at the beginning", () => {
+  assert.equal(searchSnippet("Short entry", "zzz"), "Short entry");
+  assert.match(searchSnippet(longEntry, "zzz"), /^The morning began/);
 });

@@ -1,0 +1,102 @@
+{
+  "metadata": {
+    "version": "1.0"
+  },
+  "entries": [
+    {
+      "uuid": "6F1B2C3D4E5F40718293A4B5C6D7E8F9",
+      "creationDate": "2024-01-01T04:30:00Z",
+      "modifiedDate": "2024-01-01T04:41:12Z",
+      "timeZone": "America/New_York",
+      "duration": 0,
+      "starred": false,
+      "isPinned": false,
+      "isAllDay": false,
+      "creationDevice": "Synthetic iPhone",
+      "creationDeviceType": "iPhone",
+      "creationDeviceModel": "iPhone15,2",
+      "creationOSName": "iOS",
+      "creationOSVersion": "17.2",
+      "editingTime": 92.4,
+      "location": {
+        "region": { "center": { "longitude": -73.9442, "latitude": 40.6782 }, "radius": 75 },
+        "localityName": "Synthetic Town",
+        "country": "Nowhere",
+        "longitude": -73.9442,
+        "latitude": 40.6782,
+        "placeName": "Synthetic Park",
+        "administrativeArea": "NA"
+      },
+      "weather": {
+        "conditionsDescription": "Clear",
+        "temperatureCelsius": -2,
+        "weatherCode": "clear-night",
+        "weatherServiceName": "Synthetic Weather"
+      },
+      "tags": ["Work Life", "family"],
+      "text": "New Year\\'s Eve, late\\. Watched the fireworks from the roof\\!\n\n![](dayone-moment://3A5B7C9D1E2F4A6B8C0D2E4F6A8B0C2D)\n\n1\\. Call home\n2\\. Sleep \\- finally",
+      "richText": "{\"meta\":{\"version\":1,\"small-lines-removed\":true,\"created\":{\"platform\":\"com.bloombuilt.dayone-ios\",\"version\":1527}},\"contents\":[{\"text\":\"Rich text only\\n\"}]}",
+      "photos": [
+        {
+          "identifier": "3A5B7C9D1E2F4A6B8C0D2E4F6A8B0C2D",
+          "md5": "0cc175b9c0f1b6a831c399e269772661",
+          "type": "jpeg",
+          "width": 3024,
+          "height": 4032,
+          "orderInMoment": 0,
+          "creationDevice": "Synthetic iPhone",
+          "date": "2024-01-01T04:20:00Z"
+        }
+      ]
+    },
+    {
+      "uuid": "1A2B3C4D5E6F40718293A4B5C6D7E8F0",
+      "creationDate": "2024-01-01T05:00:00Z",
+      "modifiedDate": "2024-01-01T05:10:00Z",
+      "timeZone": "America/New_York",
+      "starred": true,
+      "tags": ["walks", "2024"],
+      "text": "Morning walk along the river\\. Cold\\!",
+      "videos": [],
+      "audios": []
+    },
+    {
+      "uuid": "2B3C4D5E6F7A40718293A4B5C6D7E8F1",
+      "creationDate": "2023-12-31T15:00:00Z",
+      "modifiedDate": "2023-12-31T15:02:00Z",
+      "timeZone": "America/New_York",
+      "tags": ["Family"],
+      "text": "Breakfast with Sam\\. Backed up C:\\\\Users\\\\sam first\\."
+    },
+    {
+      "uuid": "3C4D5E6F7A8B40718293A4B5C6D7E8F2",
+      "creationDate": "2024-01-02T16:00:00Z",
+      "modifiedDate": "2024-01-02T16:05:00Z",
+      "timeZone": "Asia/Tokyo",
+      "text": "Back at work in Tokyo\\. The first train was quiet\\."
+    },
+    {
+      "uuid": "4D5E6F7A8B9C40718293A4B5C6D7E8F3",
+      "modifiedDate": "2024-01-03T09:00:00Z",
+      "timeZone": "Europe/Paris",
+      "text": "An entry whose date was lost."
+    },
+    {
+      "uuid": "5E6F7A8B9C0D40718293A4B5C6D7E8F4",
+      "creationDate": "2024-01-04T10:00:00Z",
+      "modifiedDate": "2024-01-04T10:00:00Z",
+      "timeZone": "Europe/Paris",
+      "text": "![](dayone-moment://9F8E7D6C5B4A39281706F5E4D3C2B1A0)",
+      "photos": [
+        {
+          "identifier": "9F8E7D6C5B4A39281706F5E4D3C2B1A0",
+          "md5": "92eb5ffee6ae2fec3ad71c777531578f",
+          "type": "heic",
+          "width": 4032,
+          "height": 3024,
+          "orderInMoment": 0
+        }
+      ]
+    }
+  ]
+}

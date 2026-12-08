@@ -62,3 +62,16 @@ test("AC-10 the matcher skips the API and every real static file, not unknown do
     assert.equal(unstable_doesMiddlewareMatch({ config, url: `http://localhost${path}` }), true, path);
   }
 });
+
+test("an invalid signed-in route param answers 404 before the shell streams; client navigations keep 200", () => {
+  for (const path of ["/journal/2026-13-45", "/journal/not-a-date", "/year/12", "/year/abcd", "/thoughts/abc", "/thoughts/0", "/thoughts/%E0%A4%A"]) {
+    const response = proxy(new NextRequest(`http://localhost${path}`));
+    assert.equal(response.status, 404, path);
+    assert.ok(nonceOf(response.headers.get("content-security-policy")), path);
+    assert.ok(response.headers.get("x-middleware-next"), path);
+  }
+  for (const path of ["/journal/2026-12-08", "/journal/2024-02-29", "/year/2026", "/thoughts/12", "/thoughts/%31", "/thoughts/new", "/journal", "/dashboard", "/", "/no-such-page", "/journal/2026-12-08/extra"]) {
+    assert.equal(proxy(new NextRequest(`http://localhost${path}`)).status, 200, path);
+  }
+  assert.equal(proxy(new NextRequest("http://localhost/journal/2026-13-45", { headers: { rsc: "1" } })).status, 200);
+});

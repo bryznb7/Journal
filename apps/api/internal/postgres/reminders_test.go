@@ -119,13 +119,33 @@ func get(t *testing.T, store *Store, user int64, endpoint *string) Reminder {
 	return reminder
 }
 
+const lease = 5 * time.Minute
+
 func claim(t *testing.T, store *Store, now time.Time) []int64 {
 	t.Helper()
-	ids, err := store.ClaimDueReminders(context.Background(), now)
+	ids, err := store.ClaimDueReminders(context.Background(), now, lease)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return ids
+}
+
+func deliver(t *testing.T, store *Store, now time.Time) []int64 {
+	t.Helper()
+	ids := claim(t, store, now)
+	for _, id := range ids {
+		if err := store.CompleteReminderClaim(context.Background(), id, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return ids
+}
+
+func release(t *testing.T, store *Store, user int64, claimedAt time.Time) {
+	t.Helper()
+	if err := store.ReleaseReminderClaim(context.Background(), user, claimedAt); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func claimed(ids []int64, user int64) bool {
@@ -157,7 +177,9 @@ func at(zone, value string) time.Time {
 func rawReminder(t *testing.T, db pgx.Tx, user int64) [3]string {
 	t.Helper()
 	var row [3]*string
-	if err := db.QueryRow(context.Background(), "SELECT reminder_time::text, reminder_time_zone, reminder_sent_on::text FROM app_settings WHERE user_id = $1", user).
+	if err := db.QueryRow(context.Background(), `SELECT reminder_time::text, reminder_time_zone,
+		(SELECT string_agg(c.day::text || ' ' || c.reminder_time::text || ' ' || c.done::text, ',' ORDER BY c.day, c.reminder_time) FROM reminder_claims c WHERE c.user_id = s.user_id)
+		FROM app_settings s WHERE s.user_id = $1`, user).
 		Scan(&row[0], &row[1], &row[2]); err != nil {
 		t.Fatal(err)
 	}
@@ -169,6 +191,18 @@ func rawReminder(t *testing.T, db pgx.Tx, user int64) [3]string {
 		}
 	}
 	return out
+}
+
+func claimDays(t *testing.T, db pgx.Tx, user int64) string {
+	t.Helper()
+	var days *string
+	if err := db.QueryRow(context.Background(), "SELECT string_agg(DISTINCT day::text, ',') FROM reminder_claims WHERE user_id = $1", user).Scan(&days); err != nil {
+		t.Fatal(err)
+	}
+	if days == nil {
+		return ""
+	}
+	return *days
 }
 
 func endpointOwners(t *testing.T, db pgx.Tx, endpoint string) []int64 {
@@ -368,8 +402,8 @@ func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 		if got := claimed(claim(t, store, at(zone, probe.local)), user); got != probe.want {
 			t.Fatalf("%s at %s claimed = %v, want %v", probe.clock, probe.local, got, probe.want)
 		}
-		if sentOn := rawReminder(t, tx, user)[2]; probe.want && sentOn != "2026-11-05" {
-			t.Fatalf("%s at %s reminder_sent_on = %s, want 2026-11-05", probe.clock, probe.local, sentOn)
+		if days := claimDays(t, tx, user); probe.want && days != "2026-11-05" {
+			t.Fatalf("%s at %s claimed days = %s, want 2026-11-05", probe.clock, probe.local, days)
 		}
 	}
 
@@ -388,20 +422,17 @@ func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 	if claimed(ids, wrote) || !claimed(ids, pending) {
 		t.Fatalf("at 00:10 claimed wrote=%v pending=%v, want false true", claimed(ids, wrote), claimed(ids, pending))
 	}
-	if claimed(claim(t, store, at(zone, "2026-11-06 00:20:00")), pending) {
-		t.Fatal("second claim at 00:20 resent D's reminder")
-	}
-	if err := store.ReleaseReminderClaim(ctx, pending, late.AddDate(0, 0, -1)); err != nil {
-		t.Fatal(err)
-	}
+	release(t, store, pending, late.AddDate(0, 0, -1))
 	if claimed(claim(t, store, late.Add(time.Minute)), pending) {
 		t.Fatal("release stamped a day earlier undid the after-midnight claim")
 	}
-	if err := store.ReleaseReminderClaim(ctx, pending, late); err != nil {
-		t.Fatal(err)
-	}
-	if !claimed(claim(t, store, late.Add(2*time.Minute)), pending) {
+	release(t, store, pending, late)
+	retry := late.Add(2 * time.Minute)
+	if !claimed(deliver(t, store, retry), pending) {
 		t.Fatal("after-midnight claim was not released for a retry")
+	}
+	if claimed(claim(t, store, at(zone, "2026-11-06 00:20:00")), pending) {
+		t.Fatal("second claim at 00:20 resent D's reminder")
 	}
 	if !claimed(claim(t, store, at(zone, "2026-11-06 23:31:00")), pending) {
 		t.Fatal("2026-11-06 23:30 reminder suppressed by the cross-midnight claim")
@@ -417,8 +448,8 @@ func TestClaimDueRemindersAcrossSpringForward(t *testing.T) {
 	if !claimed(ids, halfPast) || claimed(ids, two) {
 		t.Fatalf("claimed 02:30=%v 02:00=%v, want true false", claimed(ids, halfPast), claimed(ids, two))
 	}
-	if sentOn := rawReminder(t, tx, halfPast)[2]; sentOn != "2027-03-14" {
-		t.Fatalf("reminder_sent_on = %s, want 2027-03-14", sentOn)
+	if days := claimDays(t, tx, halfPast); days != "2027-03-14" {
+		t.Fatalf("claimed days = %s, want 2027-03-14", days)
 	}
 }
 
@@ -512,7 +543,7 @@ func TestReminderRearmAfterChange(t *testing.T) {
 		_, tx, store := reminderTx(t)
 		alice := newTestUser(t, tx)
 		save(t, store, alice, "21:00", zone, endpoint(t, 1), nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
+		if !claimed(deliver(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
 			t.Fatal("alice not claimed at 21:05")
 		}
 		save(t, store, alice, "21:00", zone, endpoint(t, 2), nil)
@@ -525,7 +556,7 @@ func TestReminderRearmAfterChange(t *testing.T) {
 		alice := newTestUser(t, tx)
 		device := endpoint(t, 1)
 		save(t, store, alice, "08:00", zone, device, nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
+		if !claimed(deliver(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
 			t.Fatal("alice not claimed at 08:05")
 		}
 		if err := store.ClearReminder(ctx, alice); err != nil {
@@ -540,7 +571,7 @@ func TestReminderRearmAfterChange(t *testing.T) {
 		_, tx, store := reminderTx(t)
 		alice := newTestUser(t, tx)
 		save(t, store, alice, "08:00", zone, endpoint(t, 1), nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
+		if !claimed(deliver(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
 			t.Fatal("alice not claimed at 08:05")
 		}
 		save(t, store, alice, "08:00", "Asia/Shanghai", endpoint(t, 2), nil)
@@ -590,7 +621,7 @@ func TestConcurrentClaimsClaimOnce(t *testing.T) {
 	for range 2 {
 		go func() {
 			<-start
-			ids, err := store.ClaimDueReminders(ctx, now)
+			ids, err := store.ClaimDueReminders(ctx, now, lease)
 			results <- result{ids, err}
 		}()
 	}
@@ -670,5 +701,182 @@ func TestClearReminderWaitsForConcurrentSave(t *testing.T) {
 	}
 	if got := get(t, store, alice, &device); !sameReminder(got, Reminder{}) {
 		t.Fatalf("reminder after clear = %+v, want off with no devices", got)
+	}
+}
+
+func TestReminderClaimLeaseRetakesAbandonedClaim(t *testing.T) {
+	const zone = "Asia/Taipei"
+	_, tx, store := reminderTx(t)
+	alice := newTestUser(t, tx)
+	save(t, store, alice, "20:00", zone, endpoint(t, 1), nil)
+	abandoned := at(zone, "2026-11-05 20:05:00")
+	if !claimed(claim(t, store, abandoned), alice) {
+		t.Fatal("alice not claimed at 20:05")
+	}
+	if claimed(claim(t, store, at(zone, "2026-11-05 20:09:59")), alice) {
+		t.Fatal("claim retaken at 20:09:59 while its lease was live")
+	}
+	retaken := at(zone, "2026-11-05 20:10:00")
+	if !claimed(claim(t, store, retaken), alice) {
+		t.Fatal("claim abandoned at 20:05 was not retaken once its lease expired at 20:10")
+	}
+	release(t, store, alice, abandoned)
+	if claimed(claim(t, store, at(zone, "2026-11-05 20:11:00")), alice) {
+		t.Fatal("a late release by the abandoned claimer undid the live retaken claim")
+	}
+	if err := store.CompleteReminderClaim(context.Background(), alice, retaken); err != nil {
+		t.Fatal(err)
+	}
+	release(t, store, alice, retaken)
+	for _, local := range []string{"20:15:00", "20:40:00", "20:59:59"} {
+		if claimed(claim(t, store, at(zone, "2026-11-05 "+local)), alice) {
+			t.Fatalf("completed claim retaken at %s", local)
+		}
+	}
+	if !claimed(claim(t, store, at(zone, "2026-11-06 20:05:00")), alice) {
+		t.Fatal("the next day's reminder was suppressed by the completed claim")
+	}
+}
+
+func TestReminderClaimLeaseDoesNotOutliveTheWindow(t *testing.T) {
+	const zone = "Asia/Taipei"
+	_, tx, store := reminderTx(t)
+	alice := newTestUser(t, tx)
+	save(t, store, alice, "20:00", zone, endpoint(t, 1), nil)
+	if !claimed(claim(t, store, at(zone, "2026-11-05 20:58:00")), alice) {
+		t.Fatal("alice not claimed at 20:58")
+	}
+	if claimed(claim(t, store, at(zone, "2026-11-05 21:03:00")), alice) {
+		t.Fatal("abandoned claim retaken after the 60-minute window closed")
+	}
+}
+
+func TestReminderTimeIsRemindedOncePerDay(t *testing.T) {
+	const zone = "Asia/Taipei"
+	_, tx, store := reminderTx(t)
+	alice := newTestUser(t, tx)
+	device := endpoint(t, 1)
+	save(t, store, alice, "20:00", zone, device, nil)
+	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:05:00")), alice) {
+		t.Fatal("alice not claimed at 20:05")
+	}
+	save(t, store, alice, "20:30", zone, device, nil)
+	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:31:00")), alice) {
+		t.Fatal("moving the sent 20:00 reminder to 20:30 did not re-arm today")
+	}
+	save(t, store, alice, "20:00", zone, device, nil)
+	if claimed(claim(t, store, at(zone, "2026-11-05 20:40:00")), alice) {
+		t.Fatal("moving back to 20:00 inside its window resent it")
+	}
+	save(t, store, alice, "20:30", zone, device, nil)
+	if claimed(claim(t, store, at(zone, "2026-11-05 20:45:00")), alice) {
+		t.Fatal("moving back to 20:30 inside its window resent it")
+	}
+	save(t, store, alice, "20:50", zone, device, nil)
+	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:51:00")), alice) {
+		t.Fatal("moving to a new 20:50 did not re-arm today")
+	}
+	save(t, store, alice, "20:00", zone, device, nil)
+	if !claimed(claim(t, store, at(zone, "2026-11-06 20:05:00")), alice) {
+		t.Fatal("the times sent on 2026-11-05 suppressed 2026-11-06")
+	}
+}
+
+func TestReleaseReminderClaimKeepsOtherTimesOfTheDay(t *testing.T) {
+	const zone = "Asia/Taipei"
+	_, tx, store := reminderTx(t)
+	alice := newTestUser(t, tx)
+	device := endpoint(t, 1)
+	save(t, store, alice, "20:00", zone, device, nil)
+	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:05:00")), alice) {
+		t.Fatal("alice not claimed at 20:05")
+	}
+	save(t, store, alice, "20:30", zone, device, nil)
+	failed := at(zone, "2026-11-05 20:31:00")
+	if !claimed(claim(t, store, failed), alice) {
+		t.Fatal("alice not claimed at 20:31")
+	}
+	release(t, store, alice, failed)
+	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:32:00")), alice) {
+		t.Fatal("released 20:30 claim was not retried")
+	}
+	save(t, store, alice, "20:00", zone, device, nil)
+	if claimed(claim(t, store, at(zone, "2026-11-05 20:33:00")), alice) {
+		t.Fatal("releasing 20:30 forgot that 20:00 was sent")
+	}
+}
+
+func TestReminderTimesAcrossMidnightAreKeptPerDay(t *testing.T) {
+	const zone = "Europe/London"
+	_, tx, store := reminderTx(t)
+	alice := newTestUser(t, tx)
+	device := endpoint(t, 1)
+	save(t, store, alice, "23:30", zone, device, nil)
+	if !claimed(deliver(t, store, at(zone, "2026-11-05 23:35:00")), alice) {
+		t.Fatal("alice not claimed at 23:35")
+	}
+	save(t, store, alice, "00:05", zone, device, nil)
+	if !claimed(deliver(t, store, at(zone, "2026-11-06 00:10:00")), alice) {
+		t.Fatal("00:05 on 2026-11-06 not claimed")
+	}
+	save(t, store, alice, "23:30", zone, device, nil)
+	if claimed(claim(t, store, at(zone, "2026-11-06 00:20:00")), alice) {
+		t.Fatal("moving back to 23:30 at 00:20 resent the 2026-11-05 reminder")
+	}
+}
+
+func TestReminderClaimsKeepOnlyRecentDays(t *testing.T) {
+	const zone = "Asia/Taipei"
+	_, tx, store := reminderTx(t)
+	alice := newTestUser(t, tx)
+	save(t, store, alice, "20:00", zone, endpoint(t, 1), nil)
+	for _, day := range []string{"2026-11-03", "2026-11-04", "2026-11-05"} {
+		if !claimed(deliver(t, store, at(zone, day+" 20:05:00")), alice) {
+			t.Fatalf("alice not claimed on %s", day)
+		}
+	}
+	if days := claimDays(t, tx, alice); days != "2026-11-04,2026-11-05" {
+		t.Fatalf("claimed days kept = %s, want 2026-11-04,2026-11-05", days)
+	}
+}
+
+func TestConcurrentClaimsRetakeAnAbandonedClaimOnce(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	store := NewStore(pool)
+	user := newTestUser(t, pool)
+	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", user) })
+	save(t, store, user, "20:00", "Asia/Taipei", endpoint(t, 1), nil)
+	if !claimed(claim(t, store, at("Asia/Taipei", "2026-11-05 20:05:00")), user) {
+		t.Fatal("user not claimed at 20:05")
+	}
+
+	nows := []time.Time{at("Asia/Taipei", "2026-11-05 20:11:00"), at("Asia/Taipei", "2026-11-05 20:11:01")}
+	start := make(chan struct{})
+	type result struct {
+		ids []int64
+		err error
+	}
+	results := make(chan result, len(nows))
+	for _, now := range nows {
+		go func() {
+			<-start
+			ids, err := store.ClaimDueReminders(ctx, now, lease)
+			results <- result{ids, err}
+		}()
+	}
+	close(start)
+	hits := 0
+	for range nows {
+		got := <-results
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		if claimed(got.ids, user) {
+			hits++
+		}
+	}
+	if hits != 1 {
+		t.Fatalf("abandoned claim retaken by %d concurrent claims, want 1", hits)
 	}
 }

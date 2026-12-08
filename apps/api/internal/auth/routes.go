@@ -41,6 +41,13 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/account/two-factor/enable", s.Middleware(http.HandlerFunc(s.twoFactorEnable)))
 	mux.Handle("POST /api/account/two-factor/disable", s.Middleware(http.HandlerFunc(s.twoFactorDisable)))
 	mux.Handle("POST /api/account/two-factor/recovery-codes", s.Middleware(http.HandlerFunc(s.twoFactorRecoveryCodes)))
+	mux.HandleFunc("POST /api/auth/passkey/begin", s.public(s.passkeySignInBegin))
+	mux.HandleFunc("POST /api/auth/passkey/finish", s.public(s.passkeySignInFinish))
+	mux.Handle("GET /api/account/passkeys", s.Middleware(http.HandlerFunc(s.listPasskeys)))
+	mux.Handle("POST /api/account/passkeys/begin", s.Middleware(http.HandlerFunc(s.passkeyRegisterBegin)))
+	mux.Handle("POST /api/account/passkeys/finish", s.Middleware(http.HandlerFunc(s.passkeyRegisterFinish)))
+	mux.Handle("PUT /api/account/passkeys/{id}", s.Middleware(http.HandlerFunc(s.renamePasskey)))
+	mux.Handle("DELETE /api/account/passkeys/{id}", s.Middleware(http.HandlerFunc(s.removePasskey)))
 }
 
 func (s *Service) public(next http.HandlerFunc) http.HandlerFunc {
@@ -55,11 +62,15 @@ func (s *Service) public(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, value any) bool {
+	return readJSONLimit(w, r, value, authBodyMax)
+}
+
+func readJSONLimit(w http.ResponseWriter, r *http.Request, value any, limit int64) bool {
 	if r.Header.Get("Content-Type") != "application/json" {
 		writeAuthError(w, 400, "invalid_content_type", "Use application/json.")
 		return false
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192))
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(value); err != nil {
 		writeAuthError(w, 400, "invalid_input", "Invalid request.")
@@ -83,6 +94,10 @@ func (s *Service) botCheckPassed(w http.ResponseWriter, r *http.Request, token s
 	}
 	if errors.Is(err, errBotCheckFailed) {
 		writeAuthError(w, 400, "bot_check_failed", "The bot check didn't pass. Try it again.")
+		return false
+	}
+	if ClientGone(r, err) {
+		writeClientGone(w)
 		return false
 	}
 	s.logger.ErrorContext(r.Context(), "bot check", "error", err)
@@ -173,6 +188,8 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 	return raw, nil
 }
 
+var defaultThoughtTypes = []string{"Gratitude", "Idea", "Question"}
+
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email, Name, Password string
@@ -243,6 +260,10 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		}
 		if _, err = tx.Exec(r.Context(), `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
 			s.internalError(w, r, "create settings", err)
+			return
+		}
+		if _, err = tx.Exec(r.Context(), `INSERT INTO thought_types (user_id, name) SELECT $1, name FROM unnest($2::text[]) WITH ORDINALITY AS defaults(name, position) ORDER BY position`, id, defaultThoughtTypes); err != nil {
+			s.internalError(w, r, "create thought types", err)
 			return
 		}
 	default:
@@ -418,25 +439,41 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	s.startSession(w, r, id, email, name, hash, totpSecret)
 }
 
-func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string, checkedTOTP []byte) {
+type sessionRow struct {
+	digest  []byte
+	expires time.Time
+	now     time.Time
+	label   string
+}
+
+func (s *Service) openSession(w http.ResponseWriter, r *http.Request, id int64, email, name string, store func(context.Context, sessionRow) (bool, error), refuse func(http.ResponseWriter)) {
 	raw, digest, err := randomToken()
 	if err != nil {
 		s.internalError(w, r, "new session", err)
 		return
 	}
 	now := s.now()
-	expires := now.Add(30 * 24 * time.Hour)
-	tag, err := s.db.Exec(r.Context(), `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) AND totp_secret IS NOT DISTINCT FROM $8 FOR SHARE`, digest[:], id, expires, checkedHash, email, now, deviceLabel(r.UserAgent()), checkedTOTP)
+	row := sessionRow{digest: digest[:], expires: now.Add(sessionLifetime), now: now, label: deviceLabel(r.UserAgent())}
+	stored, err := store(r.Context(), row)
 	if err != nil {
 		s.internalError(w, r, "store session", err)
 		return
 	}
-	if tag.RowsAffected() == 0 {
-		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
+	if !stored {
+		refuse(w)
 		return
 	}
-	s.setCookie(w, raw, expires)
+	s.setCookie(w, raw, row.expires)
 	writeAuthJSON(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
+}
+
+func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string, checkedTOTP []byte) {
+	s.openSession(w, r, id, email, name, func(ctx context.Context, row sessionRow) (bool, error) {
+		tag, err := s.db.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) AND totp_secret IS NOT DISTINCT FROM $8 FOR SHARE`, row.digest, id, row.expires, checkedHash, email, row.now, row.label, checkedTOTP)
+		return tag.RowsAffected() == 1, err
+	}, func(w http.ResponseWriter) {
+		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
+	})
 }
 
 func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
@@ -540,6 +577,9 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 		}
 	case "reset":
 		err = tx.QueryRow(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING lower(email)`, id, passwordHash).Scan(&email)
+		if err == nil {
+			err = removePasskeys(ctx, tx, id)
+		}
 	case "email":
 		if pending == nil {
 			return "", errInvalidToken
@@ -584,6 +624,10 @@ func (s *Service) mailUnavailable(w http.ResponseWriter, r *http.Request, step s
 }
 
 func (s *Service) internalError(w http.ResponseWriter, r *http.Request, step string, err error) {
+	if ClientGone(r, err) {
+		writeClientGone(w)
+		return
+	}
 	s.logger.ErrorContext(r.Context(), step, "error", redactEmails(err.Error()))
 	writeAuthError(w, 500, "storage_error", "Unable to complete the request.")
 }

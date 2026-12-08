@@ -1,0 +1,29 @@
+{
+  "text": "<p>First day at the <strong>new</strong> studio.</p><p>Notes:<br>bring <em>keys</em> &amp; badge</p><ul><li>Paint</li><li>Brushes<ul><li>Round</li></ul></li></ul><ol><li>Sketch</li><li>Ink</li></ol><h2>Later</h2><p>See <a href=\"https://example.com/studio\">the studio site</a> and <a href=\"javascript:alert(1)\">this</a>.</p><script>alert('x')</script><p>&lt;3 &#39;quoted&#39; &#x263A;</p><img src=\"1704038400000-a1b2c3-photo.jpg\">",
+  "date_modified": 1704042000000,
+  "date_journal": 1704038400000,
+  "id": "1704038400000-a1b2c3",
+  "preview_text": "First day at the new studio.",
+  "address": "Synthetic Street",
+  "music_artist": "",
+  "music_title": "",
+  "lat": 1.29,
+  "lon": 103.85,
+  "mood": 1,
+  "label": "",
+  "folder": "",
+  "sentiment": 0.6,
+  "timezone": "Asia/Singapore",
+  "favourite": false,
+  "type": "html",
+  "linked_account_id": "",
+  "weather": {
+    "id": 800,
+    "degree_c": 31,
+    "description": "clear sky",
+    "icon": "01d",
+    "place": "Synthetic City"
+  },
+  "photos": ["1704038400000-a1b2c3-photo.jpg"],
+  "tags": ["studio", "Big Plans"]
+}

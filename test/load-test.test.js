@@ -170,8 +170,19 @@ test('load test exits 2 before any request on https or a missing option', async 
   }
 });
 
+const constant = (path, pattern) => {
+  const value = pattern.exec(readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8'))?.[1];
+  assert.ok(value !== undefined, `${path} has no line matching ${pattern}`);
+  return value;
+};
+const webContract = () => constant('../apps/web/lib/api.ts', /^export const API_CONTRACT = ([0-9]+);\s*$/m);
+
+test('minWebContract in the API equals API_CONTRACT in the web client', () => {
+  assert.equal(constant('../apps/api/internal/httpapi/handler.go', /^const minWebContract = ([0-9]+)\s*$/m), webContract());
+});
+
 test('AC-18 every journal PUT carries the web API contract', async () => {
-  const contract = /export const API_CONTRACT = ([0-9]+)/.exec(readFileSync(fileURLToPath(new URL('../apps/web/lib/api.ts', import.meta.url)), 'utf8'))[1];
+  const contract = webContract();
   const s = await stack();
   try {
     const r = await load(s);

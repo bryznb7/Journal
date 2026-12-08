@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const copyJournalVersionsForDates = `-- name: CopyJournalVersionsForDates :exec
+INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
+SELECT stored.user_id, stored.date, stored.content, stored.updated_at, GREATEST(stored.updated_at, $1::timestamptz)
+FROM daily_entries AS stored
+WHERE stored.user_id = $2::bigint AND stored.date = ANY($3::date[])
+ORDER BY stored.date
+`
+
+type CopyJournalVersionsForDatesParams struct {
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UserID    int64              `json:"user_id"`
+	Dates     []pgtype.Date      `json:"dates"`
+}
+
+func (q *Queries) CopyJournalVersionsForDates(ctx context.Context, arg CopyJournalVersionsForDatesParams) error {
+	_, err := q.db.Exec(ctx, copyJournalVersionsForDates, arg.CreatedAt, arg.UserID, arg.Dates)
+	return err
+}
+
 const deleteJournalVersions = `-- name: DeleteJournalVersions :exec
 DELETE FROM journal_versions
 WHERE user_id = $1 AND date = $2
@@ -56,12 +75,37 @@ func (q *Queries) GetDailyEntry(ctx context.Context, arg GetDailyEntryParams) (G
 	return i, err
 }
 
+const getJournalVersion = `-- name: GetJournalVersion :one
+SELECT id, saved_at, content
+FROM journal_versions
+WHERE user_id = $1 AND date = $2 AND id = $3
+`
+
+type GetJournalVersionParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	ID     int64       `json:"id"`
+}
+
+type GetJournalVersionRow struct {
+	ID      int64              `json:"id"`
+	SavedAt pgtype.Timestamptz `json:"saved_at"`
+	Content string             `json:"content"`
+}
+
+func (q *Queries) GetJournalVersion(ctx context.Context, arg GetJournalVersionParams) (GetJournalVersionRow, error) {
+	row := q.db.QueryRow(ctx, getJournalVersion, arg.UserID, arg.Date, arg.ID)
+	var i GetJournalVersionRow
+	err := row.Scan(&i.ID, &i.SavedAt, &i.Content)
+	return i, err
+}
+
 const hasJournalEntries = `-- name: HasJournalEntries :one
 SELECT EXISTS (
     SELECT 1
     FROM daily_entries
     WHERE user_id = $1
-      AND btrim(content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+      AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
 )
 `
 
@@ -70,6 +114,32 @@ func (q *Queries) HasJournalEntries(ctx context.Context, userID int64) (bool, er
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const importDailyEntries = `-- name: ImportDailyEntries :exec
+INSERT INTO daily_entries (user_id, date, content, created_at, updated_at)
+SELECT $1::bigint, imported.date, imported.content, $2::timestamptz, $2::timestamptz
+FROM (SELECT unnest($3::date[]) AS date, unnest($4::text[]) AS content) AS imported
+ON CONFLICT (user_id, date) DO UPDATE
+SET content = EXCLUDED.content,
+    updated_at = GREATEST(daily_entries.updated_at, EXCLUDED.updated_at)
+`
+
+type ImportDailyEntriesParams struct {
+	UserID   int64              `json:"user_id"`
+	Now      pgtype.Timestamptz `json:"now"`
+	Dates    []pgtype.Date      `json:"dates"`
+	Contents []string           `json:"contents"`
+}
+
+func (q *Queries) ImportDailyEntries(ctx context.Context, arg ImportDailyEntriesParams) error {
+	_, err := q.db.Exec(ctx, importDailyEntries,
+		arg.UserID,
+		arg.Now,
+		arg.Dates,
+		arg.Contents,
+	)
+	return err
 }
 
 const insertJournalVersion = `-- name: InsertJournalVersion :exec
@@ -116,13 +186,49 @@ func (q *Queries) LatestJournalVersionCreatedAt(ctx context.Context, arg LatestJ
 	return created_at, err
 }
 
+const listDailyEntriesByDates = `-- name: ListDailyEntriesByDates :many
+SELECT date, content
+FROM daily_entries
+WHERE user_id = $1 AND date = ANY($2::date[])
+`
+
+type ListDailyEntriesByDatesParams struct {
+	UserID int64         `json:"user_id"`
+	Dates  []pgtype.Date `json:"dates"`
+}
+
+type ListDailyEntriesByDatesRow struct {
+	Date    pgtype.Date `json:"date"`
+	Content string      `json:"content"`
+}
+
+func (q *Queries) ListDailyEntriesByDates(ctx context.Context, arg ListDailyEntriesByDatesParams) ([]ListDailyEntriesByDatesRow, error) {
+	rows, err := q.db.Query(ctx, listDailyEntriesByDates, arg.UserID, arg.Dates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDailyEntriesByDatesRow
+	for rows.Next() {
+		var i ListDailyEntriesByDatesRow
+		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJournalMonth = `-- name: ListJournalMonth :many
 SELECT date
 FROM daily_entries
 WHERE user_id = $1
   AND date >= $2
   AND date < $3
-  AND btrim(content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
 ORDER BY date
 `
 
@@ -145,6 +251,40 @@ func (q *Queries) ListJournalMonth(ctx context.Context, arg ListJournalMonthPara
 			return nil, err
 		}
 		items = append(items, date)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJournalVersionIDs = `-- name: ListJournalVersionIDs :many
+SELECT id
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT $3
+`
+
+type ListJournalVersionIDsParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	Limit  int32       `json:"limit"`
+}
+
+func (q *Queries) ListJournalVersionIDs(ctx context.Context, arg ListJournalVersionIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listJournalVersionIDs, arg.UserID, arg.Date, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -196,7 +336,7 @@ SELECT date
 FROM daily_entries
 WHERE user_id = $1
   AND date <= $2
-  AND btrim(content, E'\t\n\v\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
 ORDER BY date DESC
 `
 
@@ -245,6 +385,31 @@ type PruneJournalVersionsParams struct {
 
 func (q *Queries) PruneJournalVersions(ctx context.Context, arg PruneJournalVersionsParams) error {
 	_, err := q.db.Exec(ctx, pruneJournalVersions, arg.UserID, arg.Date, arg.Limit)
+	return err
+}
+
+const pruneJournalVersionsForDates = `-- name: PruneJournalVersionsForDates :exec
+DELETE FROM journal_versions AS pruned
+WHERE pruned.user_id = $1::bigint
+  AND pruned.id IN (
+      SELECT ranked.id
+      FROM (
+          SELECT kept.id, row_number() OVER (PARTITION BY kept.date ORDER BY kept.id DESC) AS position
+          FROM journal_versions AS kept
+          WHERE kept.user_id = $1::bigint AND kept.date = ANY($2::date[])
+      ) AS ranked
+      WHERE ranked.position > $3::bigint
+  )
+`
+
+type PruneJournalVersionsForDatesParams struct {
+	UserID int64         `json:"user_id"`
+	Dates  []pgtype.Date `json:"dates"`
+	Keep   int64         `json:"keep"`
+}
+
+func (q *Queries) PruneJournalVersionsForDates(ctx context.Context, arg PruneJournalVersionsForDatesParams) error {
+	_, err := q.db.Exec(ctx, pruneJournalVersionsForDates, arg.UserID, arg.Dates, arg.Keep)
 	return err
 }
 

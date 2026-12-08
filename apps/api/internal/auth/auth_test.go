@@ -134,6 +134,64 @@ func TestSessionLookupFailureIsNotUnauthenticated(t *testing.T) {
 	}
 }
 
+func TestClientGoneNeedsTheRequestCancelledAndACancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	gone := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	live := httptest.NewRequest(http.MethodGet, "/", nil)
+	wrapped := fmt.Errorf("query: %w", context.Canceled)
+	if !ClientGone(gone, wrapped) || ClientGone(live, wrapped) || ClientGone(gone, errors.New("disk full")) || ClientGone(gone, nil) {
+		t.Fatal("ClientGone must hold only for a cancellation of a request the client left")
+	}
+}
+
+func TestCancelledRequestsAreNotLoggedAsErrors(t *testing.T) {
+	var logs bytes.Buffer
+	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/daybook?sslmode=disable&connect_timeout=2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	service := New(pool, "http://127.0.0.1:4318", nil, time.Now, slog.New(slog.NewJSONHandler(&logs, nil)), false, nil)
+	logs.Reset()
+	protected := service.Middleware(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("handler reached") }))
+	cookie := newSessionCookie(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	gone := httptest.NewRequest(http.MethodGet, "/api/settings", nil).WithContext(ctx)
+	gone.AddCookie(cookie)
+
+	w := httptest.NewRecorder()
+	protected.ServeHTTP(w, gone)
+	if w.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("session lookup of a cancelled request = %d, log %q", w.Code, logs.String())
+	}
+	w = httptest.NewRecorder()
+	service.internalError(w, gone, "create session", fmt.Errorf("begin: %w", context.Canceled))
+	if w.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("internal error of a cancelled request = %d, log %q", w.Code, logs.String())
+	}
+	service.RequireBotCheck(&fakeBotCheck{err: fmt.Errorf("Post siteverify: %w", context.Canceled)})
+	w = httptest.NewRecorder()
+	if service.botCheckPassed(w, gone, "token") || w.Code != 499 || logs.Len() != 0 {
+		t.Fatalf("bot check of a cancelled request = %d, log %q", w.Code, logs.String())
+	}
+
+	live := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	live.AddCookie(cookie)
+	w = httptest.NewRecorder()
+	protected.ServeHTTP(w, live)
+	if w.Code != 503 || strings.Count(logs.String(), `"level":"ERROR"`) != 1 || !strings.Contains(logs.String(), `"msg":"session lookup"`) {
+		t.Fatalf("a real lookup failure = %d, log %q", w.Code, logs.String())
+	}
+	logs.Reset()
+	w = httptest.NewRecorder()
+	service.internalError(w, live, "create session", fmt.Errorf("begin: %w", context.Canceled))
+	if w.Code != 500 || strings.Count(logs.String(), `"level":"ERROR"`) != 1 {
+		t.Fatalf("a cancellation the client did not cause = %d, log %q", w.Code, logs.String())
+	}
+}
+
 func TestSignOutReportsDeleteFailure(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/api/auth/sign-out", nil)
 	r.AddCookie(newSessionCookie(t))
@@ -176,18 +234,57 @@ func TestClientIP(t *testing.T) {
 	}
 }
 
-func TestLimitPrunesExpired(t *testing.T) {
+func TestLimiterPrunesWithoutRequests(t *testing.T) {
 	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
 	service := testService(&now, false)
 	for i := range 100 {
-		service.limited(fmt.Sprintf("login:%d", i), loginPairMax)
+		service.limited(fmt.Sprintf("login:%d@example.test|203.0.113.9", i), loginPairMax)
 	}
 	now = now.Add(10 * time.Minute)
 	service.limited("fresh", loginPairMax)
-	now = now.Add(6 * time.Minute)
-	service.limited("new", loginPairMax)
-	if _, ok := service.attempts["fresh"]; len(service.attempts) != 2 || !ok {
-		t.Fatalf("attempts after prune = %d entries, fresh kept %v", len(service.attempts), ok)
+	ctx, cancel := context.WithCancel(context.Background())
+	tick := make(chan time.Time)
+	done := make(chan struct{})
+	go func() { service.pruneOnTicks(ctx, tick); close(done) }()
+	left := func(at time.Time) int {
+		t.Helper()
+		tick <- at
+		tick <- at
+		service.mu.Lock()
+		defer service.mu.Unlock()
+		return len(service.attempts)
+	}
+	if n := left(now.Add(4 * time.Minute)); n != 101 {
+		t.Fatalf("pruned before the window ended: %d entries left", n)
+	}
+	if n := left(now.Add(6 * time.Minute)); n != 1 {
+		t.Fatalf("after the window and no request: %d entries left", n)
+	}
+	if _, ok := service.attempts["fresh"]; !ok {
+		t.Fatal("the live entry was pruned")
+	}
+	if n := left(now.Add(72 * time.Hour)); n != 0 {
+		t.Fatalf("after 72 hours and no request: %d entries left", n)
+	}
+	cancel()
+	<-done
+}
+
+func TestAddressDigestIsKeyedPerProcess(t *testing.T) {
+	now := time.Now()
+	first, restarted := testService(&now, false), testService(&now, false)
+	digest := first.addressDigest("someone@example.test")
+	if digest != first.addressDigest("someone@example.test") {
+		t.Fatal("one address gave two digests in one process")
+	}
+	if digest == first.addressDigest("other@example.test") {
+		t.Fatal("two addresses gave one digest")
+	}
+	if digest == restarted.addressDigest("someone@example.test") {
+		t.Fatal("two processes share the digest key")
+	}
+	if strings.Contains(digest, "someone") || strings.Contains(digest, "example") {
+		t.Fatalf("digest %q holds the address", digest)
 	}
 }
 

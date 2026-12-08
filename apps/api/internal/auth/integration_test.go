@@ -623,23 +623,19 @@ func purgeFixture(t *testing.T) (ctx context.Context, pool *pgxpool.Pool, servic
 	stamp = time.Now().UnixNano()
 	insert = func(age time.Duration, email string, verified bool) int64 {
 		t.Helper()
-		var id int64
-		var err error
+		user, args := `INSERT INTO users (created_at) VALUES ($1) RETURNING id`, []any{now.Add(-age)}
 		switch {
 		case email == "":
-			err = pool.QueryRow(ctx, `INSERT INTO users (created_at) VALUES ($1) RETURNING id`, now.Add(-age)).Scan(&id)
 		case verified:
-			err = pool.QueryRow(ctx, `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES ($1,$2,'T','hash',$1) RETURNING id`, now.Add(-age), email).Scan(&id)
+			user, args = `INSERT INTO users (created_at, email, display_name, password_hash, email_verified_at) VALUES ($1,$2,'T','hash',$1) RETURNING id`, append(args, email)
 		default:
-			err = pool.QueryRow(ctx, `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,'T','hash') RETURNING id`, now.Add(-age), email).Scan(&id)
+			user, args = `INSERT INTO users (created_at, email, display_name, password_hash) VALUES ($1,$2,'T','hash') RETURNING id`, append(args, email)
 		}
-		if err != nil {
+		var id int64
+		if err := pool.QueryRow(ctx, `WITH u AS (`+user+`) INSERT INTO app_settings (user_id) SELECT id FROM u RETURNING user_id`, args...).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", id) })
-		if _, err := pool.Exec(ctx, `INSERT INTO app_settings (user_id) VALUES ($1)`, id); err != nil {
-			t.Fatal(err)
-		}
 		return id
 	}
 	exists = func(table, column string, id int64) bool {
@@ -673,6 +669,68 @@ func TestPurgeUnverified(t *testing.T) {
 			t.Fatalf("%s account was deleted", name)
 		}
 	}
+}
+
+func TestRegisterSeedsDefaultThoughtTypes(t *testing.T) {
+	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, databaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	service := New(pool, "http://127.0.0.1:4318", &captureMail{}, time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)), false, nil)
+	mux := http.NewServeMux()
+	service.Register(mux)
+	email := fmt.Sprintf("auth-types-%d@example.test", time.Now().UnixNano())
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
+	register := func(password string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"email": email, "name": "Types", "password": password, "ageConfirmed": true})
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Origin", "http://127.0.0.1:4318")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != http.StatusAccepted {
+			t.Fatalf("register: %d %s", w.Code, w.Body.String())
+		}
+	}
+	check := func(when string) {
+		t.Helper()
+		rows, err := pool.Query(ctx, "SELECT t.name FROM thought_types t JOIN users u ON u.id = t.user_id WHERE u.email = $1 ORDER BY t.id", email)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := []string{}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				t.Fatal(err)
+			}
+			names = append(names, name)
+		}
+		if rows.Err() != nil {
+			t.Fatal(rows.Err())
+		}
+		if strings.Join(names, ",") != "Gratitude,Idea,Question" {
+			t.Fatalf("%s: thought types = %q", when, names)
+		}
+		var counted, want int64
+		if err := pool.QueryRow(ctx, "SELECT u.storage_bytes, (SELECT sum(octet_length(name) + 256) FROM thought_types WHERE user_id = u.id) FROM users u WHERE u.email = $1", email).Scan(&counted, &want); err != nil {
+			t.Fatal(err)
+		}
+		if counted != want || want != 3*256+int64(len("Gratitude")+len("Idea")+len("Question")) {
+			t.Fatalf("%s: storage_bytes = %d, rows sum to %d", when, counted, want)
+		}
+	}
+	register("first password 123")
+	check("after sign-up")
+	register("second password 123")
+	check("after signing up again before verifying")
 }
 
 func TestReRegisterSharesMailBudget(t *testing.T) {
@@ -982,6 +1040,36 @@ func TestPurgeExpiredSessionsAndTokens(t *testing.T) {
 	}
 }
 
+func TestPurgeExpiredDropsOldMailCounts(t *testing.T) {
+	ctx, pool, service, now, _, _, _ := purgeFixture(t)
+	days := map[string]bool{}
+	for back, kept := range []bool{true, true, false, false} {
+		days[now.AddDate(0, 0, -back).Format(time.DateOnly)] = kept
+	}
+	for day := range days {
+		if _, err := pool.Exec(ctx, `INSERT INTO mail_daily_counts (day, sent) VALUES ($1, 3) ON CONFLICT (day) DO NOTHING`, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		for day := range days {
+			_, _ = pool.Exec(context.Background(), `DELETE FROM mail_daily_counts WHERE day = $1`, day)
+		}
+	})
+	if _, err := service.PurgeExpired(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for day, kept := range days {
+		var found bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM mail_daily_counts WHERE day = $1)`, day).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		if found != kept {
+			t.Errorf("mail count for %s kept = %v, want %v", day, found, kept)
+		}
+	}
+}
+
 func TestRunPurgeOnePurgePerTick(t *testing.T) {
 	_, _, service, now, stamp, insert, exists := purgeFixture(t)
 	day := 24 * time.Hour
@@ -1090,7 +1178,7 @@ func TestSignInPastEmailCapWithBotCheck(t *testing.T) {
 }
 
 func TestEmailChangeMailBudget(t *testing.T) {
-	pool, _, mail, request := accountMux(t)
+	pool, service, mail, request := accountMux(t)
 	stamp := time.Now().UnixNano()
 	password := "owner password 123"
 	signIn := func(email string) *http.Cookie {
@@ -1137,6 +1225,13 @@ func TestEmailChangeMailBudget(t *testing.T) {
 	}
 	if code := change(accounts[2], fmt.Sprintf("auth-other-target-%d@example.test", stamp)); code != 202 {
 		t.Fatalf("address cap spent the account budget: %d", code)
+	}
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	for key := range service.attempts {
+		if strings.HasPrefix(key, "email-change") && strings.Contains(key, "@") {
+			t.Errorf("the 24-hour email-change budget keeps an address in memory: %q", key)
+		}
 	}
 }
 

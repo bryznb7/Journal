@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { EditorMode } from "../components/editor-mode";
 import { Markdown } from "../components/markdown";
-import { markdownToPlain, parseInline, parseMarkdown, safeHref } from "../lib/markdown";
+import { linkAddress, markdownToPlain, parseInline, parseMarkdown, safeHref } from "../lib/markdown";
 
 const html = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }));
 
@@ -57,6 +57,20 @@ test("links: only http, https and mailto, opened in a new tab without a referrer
   }
 });
 
+test("on paper a link keeps its address after its text, once", () => {
+  const link = (text: string, href: string) => ({ href, children: parseInline(text) });
+  assert.equal(linkAddress(link("site", "https://example.com/a")), "https://example.com/a");
+  assert.equal(linkAddress(link("https://example.com/a", "https://example.com/a")), null);
+  assert.equal(linkAddress(link("mail me", "mailto:me@example.com")), "me@example.com");
+  assert.equal(linkAddress(link("me@example.com", "mailto:me@example.com")), null);
+  assert.equal(linkAddress(link("**site**", "https://example.com")), "https://example.com");
+  const paper = (text: string) => renderToStaticMarkup(createElement(Markdown, { text, linkAddresses: true }));
+  assert.equal(paper("[site](https://example.com/a) and https://example.com/b"),
+    '<div class="markdown"><p><a href="https://example.com/a" target="_blank" rel="noopener noreferrer nofollow">site</a><span class="link-address"> (https://example.com/a)</span> and <a href="https://example.com/b" target="_blank" rel="noopener noreferrer nofollow">https://example.com/b</a></p></div>');
+  assert.match(paper("- [ ] [list](https://example.com/l)\n> [quote](mailto:q@example.com)"), /\(https:\/\/example\.com\/l\)[\s\S]*\(q@example\.com\)/);
+  assert.doesNotMatch(html("[site](https://example.com/a)"), /link-address/);
+});
+
 test("stored HTML stays text", () => {
   const out = html('<script>alert(1)</script> <img src=x onerror="alert(1)"> **<b>hi</b>**');
   assert.doesNotMatch(out, /<script|<img|<b>/);
@@ -96,7 +110,7 @@ test("the journal and thought editors offer Write and Read, and previews use the
     assert.match(src, /<EditorMode /, path);
     assert.match(src, /<Markdown /, path);
   }
-  assert.match(read("features/thoughts/thought-list-page.tsx"), /markdownToPlain\(thought\.content\)/);
+  assert.match(read("features/thoughts/thought-list-page.tsx"), /markdownToPlain\(preview\)/);
   assert.match(read("features/memories/memories-view.tsx"), /markdownToPlain\(item\.excerpt\)/);
   assert.match(read("features/dashboard/home-view.tsx"), /markdownToPlain\(first\.excerpt\)/);
 });

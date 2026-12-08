@@ -13,6 +13,8 @@ type journalStore interface {
 	GetDailyEntry(context.Context, int64, string) (daily.DailyEntry, error)
 	SaveDailyEntry(context.Context, int64, string, string, *string, bool, time.Time) (daily.DailyEntry, error)
 	ListJournalVersions(context.Context, int64, string) ([]daily.JournalVersion, error)
+	ListJournalVersionPreviews(context.Context, int64, string) ([]daily.JournalVersionPreview, error)
+	GetJournalVersion(context.Context, int64, string, int64) (daily.JournalVersionText, error)
 	DeleteJournalVersions(context.Context, int64, string) error
 	HasJournalEntries(context.Context, int64) (bool, error)
 	ListJournalMonth(context.Context, int64, string) ([]string, error)
@@ -26,6 +28,8 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_date", Message: err.Error()})
 		case errors.Is(err, daily.ErrInvalidEntry):
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_entry", Message: err.Error()})
+		case errors.Is(err, daily.ErrVersionMissing):
+			notFound(response)
 		default:
 			writeStorageError(response, request, options.Logger, err)
 		}
@@ -88,6 +92,49 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		value, err := options.Store.ListJournalVersions(request.Context(), id, date)
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSONList(response, value)
+	})
+	mux.HandleFunc("GET /api/journal/versions/{date}/previews", func(response http.ResponseWriter, request *http.Request) {
+		id, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		release, ok := options.heavy.acquire(response, request, id)
+		if !ok {
+			return
+		}
+		defer release()
+		date := request.PathValue("date")
+		if _, err := daily.Date(date); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		value, err := options.Store.ListJournalVersionPreviews(request.Context(), id, date)
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, value)
+	})
+	mux.HandleFunc("GET /api/journal/versions/{date}/{id}", func(response http.ResponseWriter, request *http.Request) {
+		user, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		date := request.PathValue("date")
+		if _, err := daily.Date(date); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		id, ok := pathID(response, request)
+		if !ok {
+			return
+		}
+		value, err := options.Store.GetJournalVersion(request.Context(), user, date, id)
 		if err != nil {
 			handleError(response, request, err)
 			return

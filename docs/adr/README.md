@@ -77,3 +77,15 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0060](0060-home-overlay-tailscale-socket-directory.md) | Operations | The home overlay mounts tailscaled's runtime directory read-only, not its socket file |
 | [0061](0061-feature-css-modules.md) | Web | Feature styles live in CSS modules beside their components; globals.css keeps tokens and shared primitives |
 | [0062](0062-thought-delete-undo-and-flush.md) | Web | A thought delete waits behind Undo and is flushed when the page is left |
+| [0063](0063-search-and-on-this-day-indexes.md) | API | Search and On this day read indexes, not every row of the account |
+| [0064](0064-journal-version-previews.md) | API | Version history lists previews and fetches one full text at a time |
+| [0066](0066-typed-addresses-leave-memory.md) | Accounts | Typed addresses leave server memory on a timer, and Help and /privacy quote numbers the auth tests generate |
+| [0067](0067-storage-counter.md) | API | Account size is a counter kept by triggers, and every writer of an account takes its row lock first |
+| [0068](0068-postgres-major-upgrades-by-hand.md) | Operations | PostgreSQL major upgrades are done by hand, never by a version-update pull request |
+| [0069](0069-journal-import.md) | API | Journal import reads files in the browser and sends only dated text through one bounded route |
+| [0070](0070-print-in-the-browser.md) | Web | Print and PDF are laid out by the browser from the journal-only read, and paper always takes the light tokens |
+| [0071](0071-passkeys.md) | Accounts | Passkeys sign in on their own, are verified on the server with go-webauthn, and are off on an IP-address origin |
+| [0072](0072-life-in-weeks.md) | Web | Life in weeks counts weeks from birthdays and reads written days as dates |
+| [0073](0073-instant-shell-and-settled-regions.md) | Web | The signed-in shell paints before the account check, and data regions appear once their first load settles |
+| [0074](0074-signed-in-route-params-404-in-proxy.md) | Web | Signed-in route params are checked in the proxy, so a bad one answers 404 |
+| [0075](0075-accessible-names-from-visible-text.md) | Web | A control's accessible name is its visible text, with extra words visually hidden |

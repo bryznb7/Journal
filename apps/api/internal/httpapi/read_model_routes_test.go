@@ -23,6 +23,7 @@ type fakeReadModelStore struct {
 	memories   readmodels.MemoryPage
 	onThisDay  readmodels.OnThisDay
 	yearReview readmodels.YearReview
+	written    readmodels.WrittenDays
 	err        error
 	userID     int64
 	month      string
@@ -59,6 +60,15 @@ func (store *fakeReadModelStore) ListOnThisDay(_ context.Context, userID int64, 
 func (store *fakeReadModelStore) GetYearReview(_ context.Context, userID int64, year int) (readmodels.YearReview, error) {
 	store.userID, store.year, store.calls = userID, year, store.calls+1
 	return store.yearReview, store.err
+}
+
+func (store *fakeReadModelStore) ListWrittenDays(_ context.Context, userID int64) (readmodels.WrittenDays, error) {
+	store.userID, store.calls = userID, store.calls+1
+	return store.written, store.err
+}
+
+func (*fakeSettingsStore) ListWrittenDays(context.Context, int64) (readmodels.WrittenDays, error) {
+	return readmodels.WrittenDays{Dates: []string{}}, nil
 }
 
 func (*fakeSettingsStore) GetYearReview(context.Context, int64, int) (readmodels.YearReview, error) {
@@ -102,6 +112,20 @@ func TestReadModelRoutesPreserveTheLegacyContract(t *testing.T) {
 	memories := serve(handler, http.MethodGet, "/api/memories?timeZone=Asia%2FTaipei&cursor=abc", "", "")
 	if memories.Code != 200 || store.timeZone != "Asia/Taipei" || store.cursor != "abc" || !strings.Contains(memories.Body.String(), `"kind":"journal"`) {
 		t.Fatalf("memories = %d %q zone=%q cursor=%q", memories.Code, memories.Body.String(), store.timeZone, store.cursor)
+	}
+	before := serve(handler, http.MethodGet, "/api/memories?timeZone=Asia%2FTaipei&before=2026-12-02", "", "")
+	start, _ := readmodels.MemoriesCursor("", "2026-12-02", "Asia/Taipei")
+	if before.Code != 200 || store.cursor != start || start == "" {
+		t.Fatalf("memories before = %d cursor=%q want %q", before.Code, store.cursor, start)
+	}
+	later := serve(handler, http.MethodGet, "/api/memories?timeZone=UTC&cursor=abc&before=2026-12-02", "", "")
+	if later.Code != 200 || store.cursor != "abc" {
+		t.Fatalf("memories cursor and before = %d cursor=%q", later.Code, store.cursor)
+	}
+	calls := store.calls
+	invalid := serve(handler, http.MethodGet, "/api/memories?timeZone=UTC&before=2026-02-30", "", "")
+	if invalid.Code != 400 || invalid.Body.String() != `{"error":{"code":"invalid_input","message":"Invalid date"}}`+"\n" || store.calls != calls {
+		t.Fatalf("memories invalid before = %d %q calls=%d", invalid.Code, invalid.Body.String(), store.calls-calls)
 	}
 }
 
@@ -184,6 +208,28 @@ func TestYearReviewRouteValidatesYear(t *testing.T) {
 	response := serve(handler, http.MethodGet, "/api/review/year/2999", "", "")
 	if response.Code != 200 || store.calls != 1 || store.year != 2999 || store.userID != 7 || !strings.Contains(response.Body.String(), `"year":2999`) {
 		t.Fatalf("response = %d %q store=%#v", response.Code, response.Body.String(), store)
+	}
+}
+
+func TestWrittenDaysRouteReadsTheSessionUser(t *testing.T) {
+	store := &fakeReadModelStore{written: readmodels.WrittenDays{Dates: []string{"2019-03-01", "2026-09-02"}}}
+	handler := readModelTestHandler(store)
+	response := serve(handler, http.MethodGet, "/api/review/written-days?userId=8", "", "")
+	want := `{"dates":["2019-03-01","2026-09-02"]}` + "\n"
+	if response.Code != 200 || response.Body.String() != want || store.calls != 1 || store.userID != 7 {
+		t.Fatalf("response = %d %q calls=%d user=%d, want %q", response.Code, response.Body.String(), store.calls, store.userID, want)
+	}
+	store.err = errors.New("database details")
+	hidden := serve(handler, http.MethodGet, "/api/review/written-days", "", "")
+	if hidden.Code != 500 || strings.Contains(hidden.Body.String(), "database details") {
+		t.Fatalf("hidden = %d %q", hidden.Code, hidden.Body.String())
+	}
+	store.err = nil
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
+		calls := store.calls
+		if response := serve(handler, method, "/api/review/written-days", "", "https://daybook.test"); response.Code < 400 || store.calls != calls {
+			t.Fatalf("%s = %d calls=%d", method, response.Code, store.calls)
+		}
 	}
 }
 

@@ -1,8 +1,13 @@
 import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import backup from "./fixtures/daybook-backup.json";
 import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
+import { otherDaysBefore } from "../lib/memories";
+import { goalEndsOn } from "../lib/wishlist";
+import { daysDuring, oneOf, pathDay } from "./today";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
 const OFFLINE = "Can't reach Dearo. Kept on this device, will retry";
@@ -233,12 +238,23 @@ const otherDevice = async (page: Page, date: string) => {
   await expect(otherDeviceNote(page)).toBeVisible();
 };
 
-test("version history lists, restores and reopens", async ({ page }) => {
+test("version history lists previews, opens one full text at a time, restores and reopens", async ({ page }) => {
+  const fullLists: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET" && /^\/api\/journal\/versions\/[^/]+$/.test(new URL(request.url()).pathname)) fullLists.push(request.url());
+  });
   await otherDevice(page, "2026-09-05");
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   const dialog = historyDialog(page);
   await otherDeviceNote(page).getByRole("button", { name: "View" }).click();
-  await expect(dialog.locator("pre")).toHaveText(["Synthetic other device", "Synthetic first version"]);
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
+  await expect(dialog.getByRole("listitem").nth(1)).toContainText("Synthetic first version");
+  await dialog.getByRole("button", { name: /^Show version 2 of 2/ }).click();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic first version");
+  await expect(dialog.getByRole("listitem").first()).toContainText("Synthetic other device");
+  await dialog.getByRole("button", { name: /^Show version 1 of 2/ }).click();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
   await dialog.getByRole("listitem").filter({ hasText: "Synthetic other device" }).getByRole("button", { name: /^Restore version/ }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -247,7 +263,8 @@ test("version history lists, restores and reopens", async ({ page }) => {
   await expect(editor).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Version restored" })).toBeVisible();
   await openHistory(page);
-  await expect(dialog.locator("pre").first()).toHaveText("Synthetic this device");
+  await expect(dialog.locator("pre")).toHaveText("Synthetic this device");
+  expect(fullLists).toEqual([]);
 });
 
 test("load the other text and dismiss", async ({ page }) => {
@@ -269,7 +286,8 @@ test("version history fits the phone width", async ({ page }, testInfo) => {
   await otherDevice(page, "2026-09-05");
   await fits(page, "other-device note");
   await otherDeviceNote(page).getByRole("button", { name: "View" }).click();
-  await expect(historyDialog(page).locator("pre")).toHaveCount(2);
+  await expect(historyDialog(page).getByRole("listitem")).toHaveCount(2);
+  await expect(historyDialog(page).locator("pre")).toHaveCount(1);
   await fits(page, "version history dialog");
 });
 
@@ -284,8 +302,9 @@ test("restore waits for a saved day and load errors offer retry", async ({ page 
 
   await openHistory(page);
   const restores = dialog.getByRole("button", { name: /^Restore version/ });
-  await expect(restores).toHaveCount(2);
-  for (const restore of await restores.all()) await expect(restore).toBeDisabled();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
+  await expect(restores).toHaveCount(1);
+  await expect(restores).toBeDisabled();
   await expect(dialog.getByText("Restore is available once this day's text is saved.")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
@@ -296,7 +315,21 @@ test("restore waits for a saved day and load errors offer retry", async ({ page 
   await expect(failed).toBeVisible();
   await page.unroute("**/api/journal/versions/**");
   await failed.getByRole("button", { name: "Retry" }).click();
-  await expect(dialog.locator("pre")).toHaveCount(2);
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+
+  const oneVersion = /\/api\/journal\/versions\/2026-09-05\/\d+$/;
+  await page.route(oneVersion, (route) => route.fulfill({ status: 500, json: { error: { code: "x", message: "x" } } }));
+  await openHistory(page);
+  const textFailed = dialog.getByRole("alert").filter({ hasText: "Unable to load this version." });
+  await expect(textFailed).toBeVisible();
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: /^Copy version 1 of 2/ })).toBeDisabled();
+  await page.unroute(oneVersion);
+  await textFailed.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByRole("button", { name: /^Show version 1 of 2/ })).toBeFocused();
+  await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
 });
 
 test("copy and delete history", async ({ context, page }) => {
@@ -417,7 +450,7 @@ test("hashtags open search", async ({ page }) => {
   await expect(dialog.getByRole("option", { name: /Hashtag synthetic thought/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Wishlist" })).toBeDisabled();
   await dialog.getByRole("combobox", { name: "Search your journal" }).focus();
-  const count = await dialog.locator("input, button:not([disabled])").count();
+  const count = await dialog.locator("input, button:not([disabled])").filter({ visible: true }).count();
   for (let index = 0; index < count; index += 1) await page.keyboard.press("Tab");
   await expect(dialog.getByRole("combobox", { name: "Search your journal" })).toBeFocused();
 });
@@ -454,6 +487,7 @@ test("search filters", async ({ page }) => {
 });
 
 test("prompt shuffle carries from dashboard to journal, and Home writes today in place", async ({ page }) => {
+  const opened = localDateString();
   await page.goto("/dashboard");
   const card = page.getByRole("region", { name: "Today’s question" });
   const prompt = card.locator("p[aria-live]");
@@ -462,28 +496,34 @@ test("prompt shuffle carries from dashboard to journal, and Home writes today in
   await expect(prompt).not.toHaveText(before);
   const shuffled = (await prompt.textContent()) ?? "";
   await page.getByRole("link", { name: "Open full page" }).click();
-  await expect(page).toHaveURL(new RegExp(`/journal/${localDateString()}$`));
+  await expect(page).toHaveURL(/\/journal\/\d{4}-\d{2}-\d{2}$/);
+  expect(pathDay(page.url(), "/journal/")).toMatch(oneOf([opened, localDateString()]));
   await expect(page.getByRole("region", { name: "Today’s question" }).locator("p[aria-live]")).toHaveText(shuffled);
   await page.getByRole("textbox", { name: JOURNAL_PROMPT }).fill("Synthetic line after shuffle");
   await expect(savedStatus(page)).toBeVisible();
   await page.goto("/dashboard");
   const home = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(home).toHaveValue("Synthetic line after shuffle");
+  const homePage = await page.getByRole("link", { name: "Open full page" }).getAttribute("href");
   await home.fill("Synthetic line written on Home");
   await expect(savedStatus(page)).toBeVisible();
-  await page.goto(`/journal/${localDateString()}`);
+  await page.goto(homePage!);
   await expect(page.getByRole("textbox", { name: JOURNAL_PROMPT })).toHaveValue("Synthetic line written on Home");
 });
 
 test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await page.goto("/wishlist?new=1");
-  const dialog = page.getByRole("dialog", { name: "New wishlist item" });
+  const dialog = page.getByRole("dialog", { name: "New goal" });
   await expect(dialog.getByRole("textbox", { name: "Title" })).toBeFocused();
+  const startsOn = await dialog.getByLabel("Starts on").inputValue();
+  await expect(dialog.getByLabel("Ends on")).toHaveValue(goalEndsOn(startsOn));
   await dialog.getByRole("textbox", { name: "Title" }).fill("Fresh synthetic wish");
-  await dialog.getByRole("button", { name: "Add item" }).click();
+  await dialog.getByRole("button", { name: "Add goal" }).click();
   const fresh = page.getByRole("article", { name: "Fresh synthetic wish" });
   await expect(fresh).toBeVisible();
   await expect(fresh).toBeFocused();
+  await expect(fresh).toContainText(/Ends \d+ \w{3}/);
+  await expect(fresh).not.toContainText("Ended");
 
   const all = page.getByRole("tab", { name: /^All/ });
   const working = page.getByRole("tab", { name: /^Working on/ });
@@ -522,7 +562,7 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Undo for Synthetic wish search marker" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Moved to Done" })).toHaveCount(1);
   await expect(page.getByText("Moved to Done", { exact: true })).toBeVisible();
-  const editDialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  const editDialog = page.getByRole("dialog", { name: "Edit goal" });
   await openRow(page, "Synthetic wish search marker");
   await active.getByRole("button", { name: /^Edit / }).click();
   await editDialog.getByLabel("Status").selectOption("dropped");
@@ -540,7 +580,7 @@ test("wishlist dialog stays open and cannot cancel or delete during a held save"
   const item = page.getByRole("article", { name: "Synthetic wish search marker" });
   await openRow(page, "Synthetic wish search marker");
   await item.getByRole("button", { name: /^Edit / }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  const dialog = page.getByRole("dialog", { name: "Edit goal" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Saved after waiting");
   let releaseSave!: () => void;
   let saveStarted!: () => void;
@@ -553,7 +593,7 @@ test("wishlist dialog stays open and cannot cancel or delete during a held save"
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await pendingSave;
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Delete item" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Delete goal" })).toBeDisabled();
   await expect(dialog).toBeVisible();
   releaseSave();
   await expect(dialog).toHaveCount(0);
@@ -579,7 +619,7 @@ test("wishlist edit waits for an earlier quick action and keeps its returned sta
   await item.getByRole("button", { name: "Mark complete Synthetic wish search marker" }).click();
   await pendingQuickAction;
   await item.getByRole("button", { name: /^Edit / }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  const dialog = page.getByRole("dialog", { name: "Edit goal" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Edited after completion");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   releaseQuickAction();
@@ -622,8 +662,11 @@ test("on this day card", async ({ page }) => {
 test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items: [] } }));
   let pages = 0;
+  const opened = localDateString();
+  const queries: URLSearchParams[] = [];
   await page.route("**/api/memories?*", async (route) => {
     pages++;
+    queries.push(new URL(route.request().url()).searchParams);
     await route.fulfill({ json: pages === 1
       ? { items: [{ kind: "journal", date: "2026-09-02", occurredOn: "2026-09-02", excerpt: "Synthetic journal", wordCount: 2 }], nextCursor: "synthetic-cursor" }
       : { items: [{ kind: "thought", id: 1, occurredOn: "2026-09-01", createdAt: "2026-09-01T10:00:00.000Z", title: "Older synthetic thought", typeName: "Sample", excerpt: "Older" }], nextCursor: null } });
@@ -633,16 +676,37 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /^Tuesday 1 September( 2026)?/ })).toBeFocused();
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
   expect(pages).toBe(2);
+  expect(queries[0].get("before")).toMatch(oneOf([opened, localDateString()].map(otherDaysBefore)));
+  expect(queries[0].has("cursor")).toBe(false);
+  expect(queries[1].get("cursor")).toBe("synthetic-cursor");
+  expect(queries[1].has("before")).toBe(false);
 });
 
 test("memories empty first page offers new writing and no pagination", async ({ page }) => {
   await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items: [] } }));
   await page.route("**/api/memories?*", (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
-  await page.goto("/memories");
-  await expect(page.getByRole("heading", { name: "Nothing to look back on yet" })).toBeVisible();
+  const days = await daysDuring(async () => {
+    await page.goto("/memories");
+    await expect(page.getByRole("heading", { name: "Nothing to look back on yet" })).toBeVisible();
+  });
   await expect(page.getByRole("link", { name: "Write today's page" })).toHaveCount(1);
-  await expect(page.getByRole("link", { name: "Write today's page" })).toHaveAttribute("href", `/journal/${localDateString()}`);
+  await expect(page.getByRole("link", { name: "Write today's page" })).toHaveAttribute("href", oneOf(days.map((day) => `/journal/${day}`)));
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
+});
+
+test("a tagged row shows its tag once, and a missing thought offers a way back", async ({ page }) => {
+  await page.goto("/thoughts");
+  await page.getByRole("textbox", { name: "Your thought" }).fill("Synthetic tagged title\nSynthetic tagged body #synthtag");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const row = page.getByRole("link", { name: /Synthetic tagged title/ });
+  await expect(row).toContainText("Synthetic tagged body");
+  expect((await row.innerText()).match(/#synthtag/g)?.length).toBe(1);
+
+  await page.goto("/thoughts/999999999");
+  await expect(page.getByRole("heading", { level: 2, name: "Thought not found." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to thoughts" })).toHaveAttribute("href", "/thoughts");
+  await expect(page.getByRole("button", { name: "Retry thought" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveCount(0);
 });
 
 test("a captured thought is deleted with Undo from its page", async ({ page }) => {
@@ -760,7 +824,7 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
     await route.continue();
   });
   await page.getByLabel("Restore backup file").setInputFiles({ name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  await expect(page.getByText("This file holds 1 daily entries, 1 thought types, 2 thoughts, 3 wishlist items.")).toBeVisible();
+  await expect(page.getByText("This file holds 1 daily entries, 1 thought types, 2 thoughts, 3 goals.")).toBeVisible();
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
@@ -784,6 +848,77 @@ test("markdown export downloads the whole journal", async ({ page }) => {
   expect((await readFile(await download.path(), "utf8")).startsWith("# Dearo journal")).toBe(true);
 });
 
+test("print view opens from Settings with the title page and the chosen days", async ({ page }) => {
+  await page.goto("/settings#print");
+  await expect(page.getByRole("heading", { level: 2, name: "Print or save as PDF" })).toBeVisible();
+  await page.getByRole("radio", { name: /^Another year/ }).check();
+  await page.getByLabel("Year", { exact: true }).fill("20");
+  await page.getByRole("button", { name: "Open print view" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter the year as four digits." })).toBeVisible();
+  await expect(page.getByLabel("Year", { exact: true })).toBeFocused();
+  await expect(page).toHaveURL(/\/settings#print$/);
+
+  await page.getByRole("radio", { name: "Choose dates" }).check();
+  for (const [name, day] of [["From", "1"], ["To", "30"]]) {
+    const group = page.getByRole("group", { name, exact: true });
+    await group.getByLabel("Day").fill(day);
+    await group.getByLabel("Month").selectOption("9");
+    await group.getByLabel("Year").fill("2026");
+  }
+  await page.getByRole("button", { name: "Open print view" }).click();
+  await expect(page).toHaveURL(/\/print\?from=2026-09-01&to=2026-09-30$/);
+  await expect(page).toHaveTitle("Dearo journal – 1 to 30 September 2026");
+  const sheet = page.getByRole("article");
+  await expect(sheet.getByRole("heading", { level: 1, name: "Dearo journal" })).toBeVisible();
+  await expect(sheet.getByText("1 to 30 September 2026", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("1 day · 4 words", { exact: true })).toBeVisible();
+  await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(["Wednesday 2 September 2026"]);
+  await expect(sheet.getByText("Synthetic journal search marker.", { exact: true })).toBeVisible();
+  await fits(page, "print view");
+
+  const options = page.getByRole("region", { name: "Print options" });
+  await expect(options.getByRole("status")).toHaveText("Ready to print.");
+  const newPages = options.getByRole("checkbox", { name: "Start each day on a new page" });
+  await expect(newPages).not.toBeChecked();
+  await newPages.check();
+  await page.evaluate(() => { Object.assign(window, { printed: 0, print: () => { (window as unknown as { printed: number }).printed += 1; } }); });
+  await options.getByRole("button", { name: "Print or save as PDF" }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  const heading = sheet.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveCSS("color", "rgb(236, 238, 241)");
+  await page.emulateMedia({ media: "print" });
+  await expect(heading).toHaveCSS("color", "rgb(28, 28, 30)");
+  await expect(page.getByRole("region", { name: "Print options" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Primary navigation" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Sidebar" })).toHaveCount(0);
+  await expect(sheet.getByText("Synthetic journal search marker.", { exact: true })).toBeVisible();
+  await page.emulateMedia({ media: "screen" });
+
+  await options.getByRole("button", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/settings#print$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Print or save as PDF" })).toBeVisible();
+});
+
+test("print view explains an empty range or a bad link, and the year review links its year", async ({ page }) => {
+  await page.goto("/print?from=2026-09-03&to=2026-09-04");
+  await expect(page.getByText("Nothing written from 3 to 4 September 2026.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choose other days" })).toHaveAttribute("href", "/settings#print");
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toHaveCount(0);
+
+  await page.goto("/print?from=2026-09-04&to=2026-09-03");
+  await expect(page.getByText("This print link's first day comes after its last day.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Choose the days" })).toHaveAttribute("href", "/settings#print");
+
+  await page.goto("/year/2026");
+  const link = page.getByRole("link", { name: "Print this year" });
+  await expect(link).toHaveAttribute("href", "/print?from=2026-01-01&to=2026-12-31");
+  await link.click();
+  await expect(page).toHaveURL(/\/print\?from=2026-01-01&to=2026-12-31$/);
+  await expect(page.getByRole("article").getByRole("heading", { level: 2 })).toHaveText(["Wednesday 2 September 2026"]);
+});
+
 test("weekly review", async ({ page }) => {
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Review your week" }).click();
@@ -791,10 +926,11 @@ test("weekly review", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
   await expect(page.getByText(/^You wrote on \d of the last 7 days, /)).toBeVisible();
   for (const name of ["Journal", "Thoughts", "Goals due or overdue"]) await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
-  const today = localDateString();
-  await page.goto("/dashboard");
-  await expect(page.getByRole("link", { name: /Review your week/ })).toHaveAttribute("href", "/week");
-  await expect(page.getByRole("link", { name: /Year in review/ })).toHaveAttribute("href", `/year/${reviewYear(today)}`);
+  const days = await daysDuring(async () => {
+    await page.goto("/dashboard");
+    await expect(page.getByRole("link", { name: /Review your week/ })).toHaveAttribute("href", "/week");
+  });
+  await expect(page.getByRole("link", { name: /Year in review/ })).toHaveAttribute("href", oneOf(days.map((day) => `/year/${reviewYear(day)}`)));
 });
 
 test("year in review", async ({ page }) => {
@@ -803,10 +939,34 @@ test("year in review", async ({ page }) => {
   await expect(page.getByRole("heading", { name: `${year} in review` })).toBeVisible();
   await expect(page.getByRole("link", { name: "Next year" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next year, not yet" })).toHaveAttribute("aria-disabled", "true");
+  const pastDay = `${year - 1}-02-11`;
+  const saved = await page.request.put(`/api/journal/${pastDay}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { content: "Synthetic past year page", base: "" } });
+  expect(saved.ok(), `Past-year save failed with HTTP ${saved.status()}`).toBeTruthy();
   await page.getByRole("link", { name: "Previous year" }).click();
   await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
+  const months = page.getByRole("region", { name: "Month by month" });
+  await expect(months.getByRole("heading", { level: 3 })).toHaveCount(12);
+  await expect(months.getByRole("link", { name: "January", exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-01-01`);
+  await expect(months.getByRole("link", { name: "December", exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-12-01`);
+  await expect(months.locator(`a[href="/journal/${pastDay}"]`)).toHaveAttribute("aria-label", /, 4 words$/);
   await page.goto("/year/abc");
   await expect(page.getByRole("heading", { level: 1, name: "Page not found." })).toBeVisible();
+});
+
+test("an invalid signed-in URL answers 404 with the not-found page inside the app", async ({ page }) => {
+  for (const path of ["/journal/2026-13-45", "/year/12", "/thoughts/abc"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found." }), path).toBeFocused();
+    await expect(page.getByRole("main"), path).toHaveCount(1);
+    await expect(page.getByRole("navigation", { name: "Primary navigation" }).first(), path).toBeVisible();
+    for (const name of ["Sign in", "Create account"]) await expect(page.getByRole("link", { name, exact: true }), `${path} ${name}`).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeAttached();
+  await expect(page.getByText("Loading journal…")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest("main") !== null)).toBe(true);
 });
 
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
@@ -844,7 +1004,6 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
 
 test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one viewport is enough for the focus checks");
-  const today = localDateString();
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
   const h1 = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
   await page.goto("/dashboard");
@@ -853,21 +1012,29 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
     await nav.getByRole("link", { name: title, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
-  await nav.locator('a[href="/journal"]').click();
-  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
-  await expect(page).toHaveURL(new RegExp(`/journal/${today}$`));
+  const journalDays = await daysDuring(async () => {
+    await nav.locator('a[href="/journal"]').click();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await expect(page).toHaveURL(/\/journal\/\d{4}-\d{2}-\d{2}$/);
+  });
+  expect(pathDay(page.url(), "/journal/")).toMatch(oneOf(journalDays));
   await page.getByRole("complementary", { name: "Month and this day" }).getByRole("link", { name: "New thought" }).click();
   await expect(page).toHaveURL(/\/thoughts\/new$/);
   await expect(h1("Thoughts")).toBeFocused();
   await nav.getByRole("link", { name: "Home", exact: true }).click();
   await page.getByRole("link", { name: "Review your week" }).click();
   await expect(h1("Your week")).toBeFocused();
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
-  await page.getByRole("link", { name: /Year in review/ }).click();
-  await expect(h1(`${reviewYear(today)} in review`)).toBeFocused();
+  const reviewDays = await daysDuring(async () => {
+    await nav.getByRole("link", { name: "Home", exact: true }).click();
+    await page.getByRole("link", { name: /Year in review/ }).click();
+    await expect(page).toHaveURL(/\/year\/\d{4}$/);
+  });
+  const shownYear = pathDay(page.url(), "/year/");
+  expect(shownYear).toMatch(oneOf(reviewDays.map(reviewYear)));
+  await expect(h1(`${shownYear} in review`)).toBeFocused();
   for (const [link, title] of [["Settings", "Settings"], ["Account settings", "Account"]]) {
     await page.getByRole("button", { name: /^Account menu for / }).click();
-    await page.getByRole("group", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();
+    await page.getByRole("region", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
 });
@@ -947,7 +1114,7 @@ test("wishlist rows in every tab", async ({ page }) => {
     expect(total, `tab ${i} rows`).toBeGreaterThan(0);
     await expect(page.getByRole("tabpanel").locator("article input[type=checkbox]")).toHaveCount(0);
     for (const article of await articles.all()) await expect(article).toContainText(/Ends |Ended |Finished|Set aside at /);
-    for (const title of await page.getByRole("tabpanel").locator("article h3").allTextContents()) seen.add(title.trim());
+    for (const title of await page.getByRole("tabpanel").locator("article h2").allTextContents()) seen.add(title.trim());
   }
   for (const title of items.map((item) => item.title)) expect(seen.has(title), `${title} appears in a tab`).toBe(true);
   await page.getByRole("tab", { name: /^Set aside/ }).click();
@@ -1097,7 +1264,7 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
   }
 });
 
-const STORAGE_FULL = "Your Dearo storage is full (40 MiB). Delete or shorten something, or delete a day's version history, to keep saving.";
+const storageFullMessage = (): string => JSON.parse(readFileSync(join(test.info().project.testDir, "../../api/internal/postgres/testdata/storage-cap.json"), "utf8")).storageFullMessage;
 const OUTDATED = "Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device.";
 const refuse = (status: number, code: string, message: string) => (route: Route) =>
   route.request().method() === "PUT" || route.request().method() === "POST"
@@ -1105,7 +1272,8 @@ const refuse = (status: number, code: string, message: string) => (route: Route)
     : route.fallback();
 
 test("a full account shows the server message and keeps the writing", async ({ page }) => {
-  await page.route("**/api/journal/*", refuse(413, "storage_full", STORAGE_FULL));
+  const message = storageFullMessage();
+  await page.route("**/api/journal/*", refuse(413, "storage_full", message));
   await page.goto("/journal/2026-09-02");
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(editor).toBeEnabled();
@@ -1113,15 +1281,15 @@ test("a full account shows the server message and keeps the writing", async ({ p
   await expect(page.getByRole("status").filter({ hasText: "Not saved" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
   await expect(page.locator("#status")).toHaveAttribute("data-state", "error");
-  await expect(page.locator("#status")).toHaveText(STORAGE_FULL);
+  await expect(page.locator("#status")).toHaveText(message);
 
-  await page.route("**/api/thoughts", refuse(413, "storage_full", STORAGE_FULL));
+  await page.route("**/api/thoughts", refuse(413, "storage_full", message));
   await page.goto("/thoughts/new");
   await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Synthetic thought for a full account");
   await expect(page.getByRole("status").filter({ hasText: "Not saved" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry save" })).toBeVisible();
   await expect(page.locator("#status")).toHaveAttribute("data-state", "error");
-  await expect(page.locator("#status")).toHaveText(STORAGE_FULL);
+  await expect(page.locator("#status")).toHaveText(message);
 });
 
 test("an outdated page shows the reload banner, no Retry save, and Reload runs without a dialog", async ({ page }) => {
