@@ -7,7 +7,7 @@ import test from "node:test";
 test("font aliases are defined where Next font variables exist", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const root = /^:root\s*\{([\s\S]*?)^\}/m.exec(css)?.[1] ?? "";
-  const body = /^body\s*\{([^}]*)\}/m.exec(css)?.[1] ?? "";
+  const body = block(css, "body");
   assert.doesNotMatch(root, /--(?:reading|ui):/);
   assert.match(body, /--reading:\s*var\(--font-literata\)/);
   assert.match(body, /--ui:\s*var\(--font-figtree\)/);
@@ -15,16 +15,18 @@ test("font aliases are defined where Next font variables exist", () => {
 
 test("text inputs keep their size, border and inherited font", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /input\s*\{[^}]*font:\s*inherit/);
-  assert.match(css, /input\s*\{[^}]*padding:\s*\.68rem\s+\.8rem/);
-  assert.match(css, /input\s*\{[^}]*border:\s*1px solid var\(--control\)/);
+  const input = block(css, "input");
+  assert.match(input, /font:\s*inherit/);
+  assert.match(input, /padding:\s*\.68rem\s+\.8rem/);
+  assert.match(input, /border:\s*1px solid var\(--control\)/);
 });
 
 function block(css: string, selector: string): string {
-  const start = css.indexOf(`${selector} {`);
-  assert.notEqual(start, -1, `${selector} block exists`);
+  const match = new RegExp(`^[ \\t]*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{`, "m").exec(css);
+  assert.ok(match, `${selector} block exists`);
+  const start = match.index;
   let depth = 0;
-  for (let i = css.indexOf("{", start); i < css.length; i++) {
+  for (let i = start + match[0].length - 1; i < css.length; i++) {
     if (css[i] === "{") depth++;
     else if (css[i] === "}" && --depth === 0) return css.slice(start, i);
   }
@@ -87,7 +89,7 @@ test("the Open Planner token names are gone from globals.css and every module", 
     }
   }
   assert.deepEqual(hits, []);
-  assert.doesNotMatch(/^body\s*\{([^}]*)\}/m.exec(css)?.[1] ?? "", /background-image/, "the desk grid is gone");
+  assert.doesNotMatch(block(css, "body"), /background-image/, "the desk grid is gone");
 });
 
 test("globals.css keeps no screen styles that moved into modules", () => {

@@ -58,7 +58,6 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 - A final full e2e run and UX re-audit on a throwaway stack.
 - Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
-- `styles.test.ts` still finds `body` and `input` blocks by the first closing brace, the pattern #86 fixed for theme blocks.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
 ## Waiting for the owner
