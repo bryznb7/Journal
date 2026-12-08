@@ -4,6 +4,26 @@ const fail = (message: string, status: number, code: string) => Object.assign(ne
 
 export type ApiClient = <T>(path: string, init?: RequestInit) => Promise<T>;
 
+export const READ_WAIT_MS = 30_000;
+
+async function answer(request: typeof fetch, path: string, init: RequestInit): Promise<Response> {
+  if (init.method && init.method.toUpperCase() !== "GET") return request(path, init);
+  const limit = new AbortController();
+  const caller = init.signal;
+  if (caller?.aborted) limit.abort(caller.reason);
+  else caller?.addEventListener("abort", () => limit.abort(caller.reason), { once: true });
+  let late = false;
+  const timer = setTimeout(() => { late = true; limit.abort(); }, READ_WAIT_MS);
+  try {
+    return await request(path, { ...init, signal: limit.signal });
+  } catch (cause) {
+    if (late && !caller?.aborted) throw fail("Dearo is taking too long to answer. Check your connection and try again.", 0, "timeout");
+    throw cause;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function createShellIdentity() {
   let shellUserId: string | null = null;
   let requestUserId: string | null = null;
@@ -46,7 +66,7 @@ export function createApiClient(options: {
     headers.set("X-Daybook-Contract", String(API_CONTRACT));
     const timeZone = browserTimeZone();
     if (timeZone) headers.set("X-Daybook-Time-Zone", timeZone);
-    const response = await request(path, { ...init, headers });
+    const response = await answer(request, path, { ...init, headers });
     if (options.getUserId() !== userId) throw fail("Your account changed. Reload to continue.", 0, "account_changed");
 
     const body = response.status === 204 ? null : await response.json().catch(() => ({}));

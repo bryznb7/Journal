@@ -29,6 +29,7 @@ No not-found boundary imports a stylesheet: `app/not-found.tsx` reads the cookie
 ## Consequences
 
 The slowest first read gates its region, so an optional read that hangs delays its region until it fails; a failed optional read still shows the region without it.
+Because a region waits for its reads, every GET through the API client fails after `READ_WAIT_MS` (30 s) without an answer, as an ordinary error the page retries, not an `AbortError` it ignores; the limit stops once the answer starts, so a large export still streams, and writes have no limit, because cutting off a save whose request may already have reached the server would turn a slow save into a false failure.
 Showing a region piece by piece as reads arrive, or adding a status line above content that is already on screen, brings the layout shift back.
 Home's numbers after a save come from the browser's word count, which can differ from the server's only where ADR 0019's character lists differ; the next date change or load reads the server's numbers again.
 Another page that reads today's entry should claim it too, or the shell reads it a second time.
@@ -38,6 +39,7 @@ The account button cannot be used during the check, and a slow check shows the s
 ## Code
 
 - `apps/web/components/app-shell.tsx`: `AppShell`, `DaybookContext.claimDay`, `setTodayWritten`
+- `apps/web/lib/api.ts`: `READ_WAIT_MS`, `answer`
 - `apps/web/components/shell-skeleton.tsx`: `ShellSkeleton`, `skeletonKind`
 - `apps/web/app/(authenticated)/layout.tsx`: the server date passed as `today`
 - `apps/web/public/theme-bootstrap.js`, `apps/web/lib/sidebar.ts`: `showCollapsed`

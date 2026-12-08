@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { API_CONTRACT, checkAccount, createApiClient, createShellIdentity } from "../lib/api";
+import { API_CONTRACT, READ_WAIT_MS, checkAccount, createApiClient, createShellIdentity } from "../lib/api";
 
 type Failure = Error & { status: number; code: string };
 
@@ -169,4 +169,54 @@ test("AC-16 426 client_outdated calls onOutdated once", async () => {
   assert.equal(outdated, 1);
   await assert.rejects(make("other")("/x"), (e: Failure) => e.code === "other");
   assert.equal(outdated, 1);
+});
+
+function hangingFetch(seen: { signal?: AbortSignal | null; method?: string }[]): typeof fetch {
+  return (_path, init) => {
+    seen.push({ signal: init?.signal, method: init?.method });
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+    });
+  };
+}
+
+test("a read that gets no answer in READ_WAIT_MS fails with an error the page can retry", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const seen: { signal?: AbortSignal | null }[] = [];
+  const client = createApiClient({ getUserId: () => "user_alice", onUnauthenticated: () => {}, fetch: hangingFetch(seen) });
+  const read = client("/api/dashboard");
+  t.mock.timers.tick(READ_WAIT_MS - 1);
+  assert.equal(seen[0].signal?.aborted, false);
+  t.mock.timers.tick(1);
+  await assert.rejects(read, (error: Failure) => error.name !== "AbortError" && error.code === "timeout" && error.status === 0 && /taking too long/.test(error.message));
+});
+
+test("a caller's own abort still ends a read as AbortError", async () => {
+  const controller = new AbortController();
+  const client = createApiClient({ getUserId: () => "user_alice", onUnauthenticated: () => {}, fetch: hangingFetch([]) });
+  const read = client("/api/dashboard", { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(read, (error: Error) => error.name === "AbortError");
+});
+
+test("writes have no time limit", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const seen: { signal?: AbortSignal | null; method?: string }[] = [];
+  const client = createApiClient({ getUserId: () => "user_alice", onUnauthenticated: () => {}, fetch: hangingFetch(seen) });
+  for (const method of ["PUT", "POST", "DELETE"]) void client("/api/journal/2026-12-08", { method }).catch(() => {});
+  t.mock.timers.tick(READ_WAIT_MS * 10);
+  assert.deepEqual(seen.map((call) => [call.method, call.signal?.aborted ?? false]), [["PUT", false], ["POST", false], ["DELETE", false]]);
+});
+
+test("the read limit stops once the answer starts, so a long body can stream", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let signal: AbortSignal | null | undefined;
+  const client = createApiClient({
+    getUserId: () => "user_alice",
+    onUnauthenticated: () => {},
+    fetch: async (_path, init) => { signal = init?.signal; return Response.json({ ok: true }); }
+  });
+  assert.deepEqual(await client("/api/backup?markdown=1"), { ok: true });
+  t.mock.timers.tick(READ_WAIT_MS * 2);
+  assert.equal(signal?.aborted, false);
 });

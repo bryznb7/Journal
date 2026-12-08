@@ -30,7 +30,10 @@ test("the version list asks for previews only, never every full text", async () 
   const { api, sent } = server({ "/api/journal/versions/2026-11-07/previews": () => Response.json(previews) });
   const controller = new AbortController();
   assert.deepEqual(await loadVersionPreviews(api, "2026-11-07", controller.signal), previews);
-  assert.deepEqual(sent, [{ url: "/api/journal/versions/2026-11-07/previews", method: "GET", signal: controller.signal }]);
+  assert.deepEqual(sent.map(({ url, method }) => ({ url, method })), [{ url: "/api/journal/versions/2026-11-07/previews", method: "GET" }]);
+  assert.equal(sent[0].signal?.aborted, false);
+  controller.abort();
+  assert.equal(sent[0].signal?.aborted, true, "the caller's abort reaches the request");
 });
 
 test("one version's full text is fetched by its id, and an aborted fetch rejects as an abort", async () => {
@@ -38,9 +41,10 @@ test("one version's full text is fetched by its id, and an aborted fetch rejects
   const { api, sent } = server({ "/api/journal/versions/2026-11-07/7": () => Response.json(text) });
   const controller = new AbortController();
   assert.deepEqual(await loadVersion(api, "2026-11-07", 7, controller.signal), text);
-  assert.deepEqual(sent, [{ url: "/api/journal/versions/2026-11-07/7", method: "GET", signal: controller.signal }]);
+  assert.deepEqual(sent.map(({ url, method }) => ({ url, method })), [{ url: "/api/journal/versions/2026-11-07/7", method: "GET" }]);
 
   controller.abort();
+  assert.equal(sent[0].signal?.aborted, true, "the caller's abort reaches the request");
   await assert.rejects(loadVersion(api, "2026-11-07", 7, controller.signal), { name: "AbortError" });
   await assert.rejects(loadVersion(api, "2026-11-07", 99), { status: 404 });
 });
