@@ -290,7 +290,7 @@ test("verify-email asks for the sign-up password before verifying", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
   const start = all.indexOf("export function VerifyEmailForm");
   const src = all.slice(start, all.indexOf("export function", start + 1));
-  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify", password', 'location.assign("/dashboard")']) assert.ok(src.includes(s), s);
+  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify", password', 'fullPageLoad("/dashboard")']) assert.ok(src.includes(s), s);
 });
 
 test("verify-email offers resend only for invalid links", () => {

@@ -23,7 +23,7 @@ Back online, the page reloads unless the person is writing; then it offers "Save
 
 Offline, the app shows only this page; there is no offline reading.
 A change to any precached file bumps `CACHE` and the `// precache-hash` line in `sw.js`.
-`offline.js` is a static page outside Next, so it navigates with `location.assign`.
+`offline.js` is a static page outside Next, so it navigates with `location.assign`, through a local `fullPageLoad` of the same shape as the app's (ADR 0033).
 
 ## Code
 

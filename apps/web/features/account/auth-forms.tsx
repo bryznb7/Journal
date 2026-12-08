@@ -7,6 +7,7 @@ import { useBotCheck } from "./bot-check";
 import { icons } from "../../components/icons";
 import { useClientValue } from "../../components/use-client-value";
 import { AGE_RULE } from "../../lib/brand";
+import { fullPageLoad } from "../../lib/full-page-load";
 import { localDateString, longDay } from "../../lib/dates";
 import { cleanCode } from "../../lib/two-factor";
 import { usePasskeySignIn } from "./passkey-sign-in";
@@ -338,8 +339,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   }, []);
   async function verify(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); location.assign("/dashboard"); }
+    try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); fullPageLoad("/dashboard"); }
     catch (failure) {
       const error = failure as ApiError;
       if (error.code === "invalid_token") { expired.current = true; setToken(""); setPassword(""); setMessage(error.message); setCanResend(true); }

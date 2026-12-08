@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
+import { fullPageLoad } from "../../lib/full-page-load";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, glyphs, type SaveState } from "../settings/settings-frame";
 import { PasskeysCard } from "./passkeys-card";
 import { SessionsCard } from "./sessions-card";
@@ -90,8 +91,7 @@ function ProfilePane() {
         if (!confirm("Permanently delete your Dearo account and all its data?")) return;
         await change("/api/account", "DELETE", { password: deletePassword });
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        location.assign("/sign-up");
+        fullPageLoad("/sign-up");
       })}>
         <p className={frameStyles.settingHelp}>Everything you have written is deleted for good, on every device. If you might want it later, <Link href="/settings#backup">download a backup</Link> first.</p>
         <div className="field"><label htmlFor="account-delete-password">Current password</label><input id="account-delete-password" type="password" autoComplete="current-password" required autoFocus value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} /></div>
@@ -121,8 +121,7 @@ function PasswordBlock() {
     </div>
     {open && <form id="account-password" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
       await change("/api/account/password", "PUT", { currentPassword, newPassword });
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      location.assign("/sign-in");
+      fullPageLoad("/sign-in");
     })}>
       <div className="field"><label htmlFor="account-current-password">Current password</label><input id="account-current-password" type="password" autoComplete="current-password" required autoFocus value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></div>
       <div className="field"><label htmlFor="account-new-password">New password</label><input id="account-new-password" type="password" autoComplete="new-password" minLength={12} required aria-describedby="account-password-hint" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><p className="field-hint" id="account-password-hint">At least 12 characters. Changing it signs you out on every device and removes any passkeys.</p></div>

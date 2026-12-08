@@ -9,6 +9,7 @@ const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate
 let user = null;
 try { const id = localStorage.getItem("daybook:offline-user"); if (/^\d+$/.test(id ?? "")) user = id; } catch {}
 const key = user && `daybook:${user}:journal:${today}`;
+const fullPageLoad = (path) => location.assign(path);
 
 const reload = () => {
   if (writing) { open.hidden = false; status.textContent = "You're back online."; return; }
@@ -30,6 +31,5 @@ if (key) {
       status.textContent = "This browser can't keep text right now. Copy it somewhere safe.";
     }
   });
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  open.addEventListener("click", () => location.assign(`/journal/${today}`));
+  open.addEventListener("click", () => fullPageLoad(`/journal/${today}`));
 }

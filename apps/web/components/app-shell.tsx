@@ -16,6 +16,7 @@ import {
   type ReactNode
 } from "react";
 import { createApiClient, createShellIdentity, readWithLimit, type ApiClient } from "../lib/api";
+import { fullPageLoad } from "../lib/full-page-load";
 import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetThisDevice } from "../lib/push";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
@@ -159,8 +160,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     await signOutDevice(fetch, localStorage, userId!);
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    location.assign("/sign-in");
+    fullPageLoad("/sign-in");
   }, [identity, userId]);
 
   const signOut =useCallback(async () => {

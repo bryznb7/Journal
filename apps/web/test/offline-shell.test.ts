@@ -43,7 +43,7 @@ test("AC-19: sign-out confirms before deleting drafts and account deletion clear
   const account = read("features/account/account-page.tsx");
   const deleted = account.indexOf('"/api/account", "DELETE"');
   const cleared = account.indexOf("userDraftKeys(");
-  assert.ok(deleted >= 0 && deleted < cleared && cleared < account.indexOf('location.assign("/sign-up")'));
+  assert.ok(deleted >= 0 && deleted < cleared && cleared < account.indexOf('fullPageLoad("/sign-up")'));
 });
 
 test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", () => {
