@@ -46,13 +46,13 @@ What remains for launch is mostly owner work on the server: README "Production s
 | test: test-quality batch (A6a) | Explicit content types in the httpapi helper, LF-pinned shape fixtures, contract versions checked together, AuthPage and autosave tests without suppressions, JSX text read with the TypeScript parser, theme blocks found by brace depth; #75 and #84 were already fixed by earlier commits | #67 #68 #73 #81 #82 #85 #86, #75 #84 |
 | fix(web): reads give up after 30 s | An API-client read, the shell's session check and the account check before an autosave retry fail after `READ_WAIT_MS` with no answer, so Retry appears instead of a region or frame that never settles | ADR 0073 |
 | fix(web): passkey autofill asks only while seen | The sign-in page starts and renews its conditional passkey request only while the tab is visible, so background sign-in tabs on a shared address cannot use up the 50-per-IP `passkey-begin:` limit | ADR 0071 |
+| refactor(web): no lint suppressions left (A6b) | Account boundaries leave through `fullPageLoad`; the theme bootstrap is a nonced inline script in `head` (one request fewer, offline cache `daybook-static-v10`); a thought save returns `{ thought, created }` instead of writing refs from render; Settings and the reminder card cancel loads per run; verify-email reads its fragment during render. `grep eslint-disable apps/web` finds nothing; comment baseline 13 to 2 | #74 #76 #78 #79 #80, ADR 0033 0035 0036 0038 0039 |
 
 Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
 ### In flight
 
 Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged into the session branch by the orchestrator after review and the full gate:
-- A6b: the component lint suppressions #74 #76 #78 #79 #80 and #95.
 - U3: visual and accessibility polish from the UX audit, and a rewrite of `apps/web/DESIGN.md` for the Day Leaf design.
 
 ### Backlog after this pass
@@ -66,6 +66,7 @@ Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged
 
 - Merge PR #98 to `main`, deploy, and run its migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
 - Close Dependabot #92 (ADR 0068); decide #27 (Node 24 to 26: needs a CI run and the matching `.github/workflows/ci.yml` node version).
+- #95 (a rendered test of the thought editor's first save) needs a DOM for the unit tests: approve a dev dependency such as `happy-dom` or `jsdom`; the plan is in the issue thread of this pass's A6b report (export `ShellContext`, render `ThoughtEditorPage` with Next's router contexts and a fake `api`, assert the single route replace, Discard draft and the 404).
 - Passkeys need a domain-name origin: on the server that is the public HTTPS origin; a local `start.cmd` stack on `127.0.0.1` shows no passkey controls.
 - Stage 0 and 1 server work and gates (README "Production server" O1 to O7, AC-11 to AC-24), the lawyer's review of the legal text (it now also covers import and passkeys), store accounts.
 
