@@ -53,7 +53,7 @@ test("only deletions confirm in red; other confirmations use the neutral tone", 
   for (const path of ["features/account/sessions-card.tsx", "features/journal/version-history-dialog.tsx", "features/settings/settings-page.tsx"]) {
     assert.match(read(path), /<ConfirmDialog[^>]*?tone="neutral"/, path);
   }
-  for (const [path, label] of [["features/journal/version-history-dialog.tsx", "Delete history"], ["features/thoughts/thought-types-dialog.tsx", "Delete type"], ["features/wishlist/wishlist-page.tsx", "Delete item"], ["components/app-shell.tsx", "Sign out and delete unsaved writing"]]) {
+  for (const [path, label] of [["features/journal/version-history-dialog.tsx", "Delete history"], ["features/thoughts/thought-types-dialog.tsx", "Delete type"], ["features/wishlist/wishlist-page.tsx", "Delete goal"], ["components/app-shell.tsx", "Sign out and delete unsaved writing"]]) {
     const src = read(path);
     const at = src.indexOf(`confirmLabel="${label}"`);
     assert.ok(at > 0, label);

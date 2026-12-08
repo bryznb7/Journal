@@ -151,7 +151,7 @@ export function WishlistPage() {
       await refresh(focusId);
       return saved;
     } catch (cause) {
-      setStatus(cause instanceof Error ? cause.message : "Unable to update this item.", "error");
+      setStatus(cause instanceof Error ? cause.message : "Unable to update this goal.", "error");
       throw cause;
     } finally {
       setPending((current) => { const next = new Set(current); next.delete(key); return next; });
@@ -285,7 +285,7 @@ export function WishlistPage() {
       setItems((current) => wishlistUpsert(current ?? [], saved));
       void refresh(`wishlist-item-${saved.id}`);
     }} onDelete={(item) => { setEditing(null); setDeleting(item); }} />}
-    {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.title}? This cannot be undone.`} confirmLabel="Delete item" onClose={() => setDeleting(null)} onConfirm={async () => {
+    {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.title}? This cannot be undone.`} confirmLabel="Delete goal" onClose={() => setDeleting(null)} onConfirm={async () => {
       await api<null>(`/api/wishlist/${deleting.id}`, { method: "DELETE" });
       focusAfterRender.current = `wishlist-filter-${filter}`;
       setItems((current) => current ? wishlistRemove(current, deleting.id) : []);

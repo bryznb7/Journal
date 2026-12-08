@@ -147,7 +147,7 @@ test("a Dearo backup adds its journal days and counts what it leaves out", async
     { name: "dearo-2026-12-01.json", reason: "Day 2: not a valid day" },
     { name: "other.json", reason: "Not a Day One, Journey or Dearo file" }
   ]);
-  assert.ok(leftOutLines(reading, today).includes("Only journal days are imported from a Dearo backup; 3 thoughts and wishlist items were left out."));
+  assert.ok(leftOutLines(reading, today).includes("Only journal days are imported from a Dearo backup; 3 thoughts and goals were left out."));
 });
 
 test("days combine timed entries first, drop NUL, future and too-long days, and never repeat a tag", () => {

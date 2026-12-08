@@ -379,7 +379,7 @@ export function leftOutLines(reading: ImportReading, today: string): string[] {
   if (reading.media) lines.push(`Photos and other media in ${count(reading.media, "entry", "entries")} were left out; only the text is imported.`);
   if (reading.otherFiles) lines.push(`${count(reading.otherFiles, "other file, such as a photo, was", "other files, such as photos, were")} not read.`);
   if (reading.droppedTags.length) lines.push(`Tags Dearo cannot keep: ${reading.droppedTags.join(", ")}.`);
-  if (reading.backupOther) lines.push(`Only journal days are imported from a Dearo backup; ${count(reading.backupOther, "thought or wishlist item was", "thoughts and wishlist items were")} left out.`);
+  if (reading.backupOther) lines.push(`Only journal days are imported from a Dearo backup; ${count(reading.backupOther, "thought or goal was", "thoughts and goals were")} left out.`);
   if (reading.future) lines.push(`${count(reading.future, "day dated in the future was", "days dated in the future were")} left out.`);
   if (reading.tooLong.length) lines.push(`Too long for one day: ${reading.tooLong.map((date) => shortDay(date, today)).join(", ")}.`);
   for (const { name, reason } of reading.notImported) lines.push(`${name}: ${reason}.`);

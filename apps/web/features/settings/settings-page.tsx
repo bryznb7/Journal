@@ -26,7 +26,7 @@ const modes: { value: AppearanceMode; label: string; note: string }[] = [
 ];
 const restorePrompt = "Choose a backup to see what it holds before anything changes.";
 function countText(counts: { dailyEntries: number; thoughtTypes: number; thoughts: number; wishlistItems: number }) {
-  return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} wishlist items.`;
+  return `${counts.dailyEntries} daily entries, ${counts.thoughtTypes} thought types, ${counts.thoughts} thoughts, ${counts.wishlistItems} goals.`;
 }
 
 function MiniApp({ tone }: { tone: "light" | "dark" }) {
@@ -217,7 +217,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   };
 
   return <Pane id="backup-heading" title="Backup and restore" text="Keep a copy of everything you have written, and bring it back if you ever need to.">
-    <Row label="Download a backup" help="One file with every entry, thought, wish and setting. Version history is not included.">
+    <Row label="Download a backup" help="One file with every entry, thought, goal and setting. Version history is not included.">
       <a className="button-link primary" href="/api/backup">Download a backup</a>
     </Row>
     <Row label="Restore a backup" help="Replaces what is in your account with the file. You see what it holds before anything changes." wide>

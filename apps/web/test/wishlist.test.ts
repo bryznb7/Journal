@@ -23,7 +23,7 @@ test("wishlist update sends only accepted fields and applies terminal changes", 
 });
 
 test("terminal changes cannot send both completed and dropped timestamps", () => {
-  assert.throws(() => wishlistUpdatePayload({ ...item, droppedAt: "2026-09-06T00:00:00.000Z" }, { completedAt: "2026-09-07T00:00:00.000Z" }), /both completed and dropped/);
+  assert.throws(() => wishlistUpdatePayload({ ...item, droppedAt: "2026-09-06T00:00:00.000Z" }, { completedAt: "2026-09-07T00:00:00.000Z" }), /cannot be both done and set aside/);
 });
 
 test("active tab includes the three nonterminal states", () => {
@@ -278,7 +278,7 @@ test("the page keeps its API calls, one ink primary, the welcome, the shared Sav
   assert.ok(page.includes("wishlistEmptyText(filter)"));
   assert.ok(!page.includes("StatusPill"));
   const dialog = src("features/wishlist/wishlist-dialog.tsx");
-  for (const text of ["Edit wishlist item", "New wishlist item", "Save changes", "Add item", "Delete item", '<option value="dropped">Set aside</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
+  for (const text of ["Edit goal", "New goal", "Save changes", "Add goal", "Delete goal", '<option value="dropped">Set aside</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
   assert.ok(dialog.includes('api<WishlistItem>("/api/wishlist", {'));
 });
 

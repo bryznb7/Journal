@@ -64,15 +64,15 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
       dialog.current?.close();
       onSaved(saved);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to save this item.");
+      setError(cause instanceof Error ? cause.message : "Unable to save this goal.");
       setPending(false);
     }
   };
 
   return mounted ? createPortal(<dialog className={styles.dialog} ref={dialog} aria-labelledby="wishlist-dialog-title" aria-describedby="wishlist-dialog-description" onCancel={(event) => { if (pending) event.preventDefault(); }}>
     <form className={styles.form} onSubmit={save}>
-      <h2 id="wishlist-dialog-title" className={styles.title}>{item ? "Edit wishlist item" : "New wishlist item"}</h2>
-      <p id="wishlist-dialog-description" className={styles.description}>Choose when this wish belongs, and add any detail you want to remember.</p>
+      <h2 id="wishlist-dialog-title" className={styles.title}>{item ? "Edit goal" : "New goal"}</h2>
+      <p id="wishlist-dialog-description" className={styles.description}>Choose when this goal starts and ends, and add any detail you want to remember.</p>
       {error && <p role="alert" className="field-error">{error}</p>}
       <div className="field">
         <label htmlFor="wishlist-title">Title</label>
@@ -100,9 +100,9 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
       </div>
       <p className="field-hint" aria-live="polite">{startsOn && endsOn ? `From ${dayRange(startsOn, endsOn, today)}` : "Choose a start and end date."}</p>
       <div className={styles.actions}>
-        {item && <button type="button" className={`danger ${styles.delete}`} disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete item</button>}
+        {item && <button type="button" className={`danger ${styles.delete}`} disabled={pending} onClick={() => { dialog.current?.close(); if (invoker.current?.isConnected) invoker.current.focus(); onDelete(item); }}>Delete goal</button>}
         <button type="button" className="secondary" disabled={pending} onClick={() => dialog.current?.close()}>Cancel</button>
-        <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add item"}</button>
+        <button type="submit" className="primary" disabled={pending}>{item ? "Save changes" : "Add goal"}</button>
       </div>
     </form>
   </dialog>, document.body) : null;

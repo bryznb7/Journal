@@ -15,7 +15,7 @@ export function wishlistUpdatePayload(item: WishlistItem, changes: Partial<Wishl
     completedAt: changes.completedAt === undefined ? item.completedAt : changes.completedAt,
     droppedAt: changes.droppedAt === undefined ? item.droppedAt : changes.droppedAt
   };
-  if (payload.completedAt && payload.droppedAt) throw new Error("A wish cannot be both completed and dropped.");
+  if (payload.completedAt && payload.droppedAt) throw new Error("A goal cannot be both done and set aside.");
   return payload;
 }
 

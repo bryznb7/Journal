@@ -513,12 +513,12 @@ test("prompt shuffle carries from dashboard to journal, and Home writes today in
 
 test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await page.goto("/wishlist?new=1");
-  const dialog = page.getByRole("dialog", { name: "New wishlist item" });
+  const dialog = page.getByRole("dialog", { name: "New goal" });
   await expect(dialog.getByRole("textbox", { name: "Title" })).toBeFocused();
   const startsOn = await dialog.getByLabel("Starts on").inputValue();
   await expect(dialog.getByLabel("Ends on")).toHaveValue(goalEndsOn(startsOn));
   await dialog.getByRole("textbox", { name: "Title" }).fill("Fresh synthetic wish");
-  await dialog.getByRole("button", { name: "Add item" }).click();
+  await dialog.getByRole("button", { name: "Add goal" }).click();
   const fresh = page.getByRole("article", { name: "Fresh synthetic wish" });
   await expect(fresh).toBeVisible();
   await expect(fresh).toBeFocused();
@@ -562,7 +562,7 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Undo for Synthetic wish search marker" })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Moved to Done" })).toHaveCount(1);
   await expect(page.getByText("Moved to Done", { exact: true })).toBeVisible();
-  const editDialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  const editDialog = page.getByRole("dialog", { name: "Edit goal" });
   await openRow(page, "Synthetic wish search marker");
   await active.getByRole("button", { name: /^Edit / }).click();
   await editDialog.getByLabel("Status").selectOption("dropped");
@@ -580,7 +580,7 @@ test("wishlist dialog stays open and cannot cancel or delete during a held save"
   const item = page.getByRole("article", { name: "Synthetic wish search marker" });
   await openRow(page, "Synthetic wish search marker");
   await item.getByRole("button", { name: /^Edit / }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  const dialog = page.getByRole("dialog", { name: "Edit goal" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Saved after waiting");
   let releaseSave!: () => void;
   let saveStarted!: () => void;
@@ -593,7 +593,7 @@ test("wishlist dialog stays open and cannot cancel or delete during a held save"
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await pendingSave;
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Delete item" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Delete goal" })).toBeDisabled();
   await expect(dialog).toBeVisible();
   releaseSave();
   await expect(dialog).toHaveCount(0);
@@ -619,7 +619,7 @@ test("wishlist edit waits for an earlier quick action and keeps its returned sta
   await item.getByRole("button", { name: "Mark complete Synthetic wish search marker" }).click();
   await pendingQuickAction;
   await item.getByRole("button", { name: /^Edit / }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit wishlist item" });
+  const dialog = page.getByRole("dialog", { name: "Edit goal" });
   await dialog.getByRole("textbox", { name: "Title" }).fill("Edited after completion");
   await dialog.getByRole("button", { name: "Save changes" }).click();
   releaseQuickAction();
@@ -824,7 +824,7 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
     await route.continue();
   });
   await page.getByLabel("Restore backup file").setInputFiles({ name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
-  await expect(page.getByText("This file holds 1 daily entries, 1 thought types, 2 thoughts, 3 wishlist items.")).toBeVisible();
+  await expect(page.getByText("This file holds 1 daily entries, 1 thought types, 2 thoughts, 3 goals.")).toBeVisible();
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
   await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
