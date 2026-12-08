@@ -76,3 +76,4 @@ With `-f deploy/compose.home.yaml` added, `config -q` must also pass with `DAYBO
 Run `bash -n scripts/backup-postgres.sh`, and exercise `--dump-only` then `--check` against a throwaway project such as `daybook-backup-test` (kill the insert loop with `kill -9` in Git Bash, then `down -v`).
 `scripts/test-api.sh` also fails when `gofmt` would change a Go file, and prints the Docker command that formats them; it reads each file with carriage returns removed, because `core.autocrlf` gives a Windows checkout CRLF and plain `gofmt -l` would flag every file.
 `.gitattributes` checks out `*.sh` and `.githooks/*` with LF, because Bash fails on CRLF scripts and `core.autocrlf` would convert them on a Windows checkout.
+It also checks out the API shape fixtures in `apps/api/internal/httpapi/testdata/shapes/` with LF, because `TestResponseShapes` compares their bytes with what the API writes.

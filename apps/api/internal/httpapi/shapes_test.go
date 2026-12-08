@@ -63,7 +63,7 @@ func TestResponseShapes(t *testing.T) {
 			t.Errorf("%s was missing and has been written; review it, then run the tests again", name)
 			continue
 		}
-		if !bytes.Equal(bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n")), got) {
+		if !bytes.Equal(want, got) {
 			t.Errorf("%s no longer matches what the API sends; delete it and run the tests again to regenerate it", name)
 		}
 	}
