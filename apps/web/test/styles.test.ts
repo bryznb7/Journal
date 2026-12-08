@@ -23,7 +23,12 @@ test("text inputs keep their size, border and inherited font", () => {
 function block(css: string, selector: string): string {
   const start = css.indexOf(`${selector} {`);
   assert.notEqual(start, -1, `${selector} block exists`);
-  return css.slice(start, css.indexOf("}", start));
+  let depth = 0;
+  for (let i = css.indexOf("{", start); i < css.length; i++) {
+    if (css[i] === "{") depth++;
+    else if (css[i] === "}" && --depth === 0) return css.slice(start, i);
+  }
+  assert.fail(`${selector} block is never closed`);
 }
 
 const TOKENS: Record<string, [string, string]> = {
