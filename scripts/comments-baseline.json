@@ -7,6 +7,5 @@
   "apps/web/features/settings/settings-page.tsx": 1,
   "apps/web/features/thoughts/thought-editor-page.tsx": 2,
   "apps/web/public/offline.js": 1,
-  "apps/web/test/autosave.test.ts": 1,
   "scripts/db-counts.sql": 2
 }

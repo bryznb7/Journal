@@ -310,16 +310,15 @@ test("cancel during backoff clears the timer and the captured callback does noth
 });
 
 test("an account change found by verify stops every later save", async () => {
-  // eslint-disable-next-line prefer-const
-  let verifyError: Error | undefined;
+  const state: { verifyError?: Error } = {};
   let saves = 0;
   const { saver, statuses, delays, fire } = setup(async () => { saves++; throw offlineError(); }, {
-    verify: async () => { if (verifyError) throw verifyError; }
+    verify: async () => { if (state.verifyError) throw state.verifyError; }
   });
   saver.input("x");
   await saver.flush();
   const before = delays.length;
-  verifyError = accountChanged();
+  state.verifyError = accountChanged();
   await fire();
   assert.equal(saves, 1);
   assert.equal(statuses.at(-1), "Account changed");
