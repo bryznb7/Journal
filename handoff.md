@@ -48,24 +48,21 @@ What remains for launch is mostly owner work on the server: README "Production s
 | fix(web): passkey autofill asks only while seen | The sign-in page starts and renews its conditional passkey request only while the tab is visible, so background sign-in tabs on a shared address cannot use up the 50-per-IP `passkey-begin:` limit | ADR 0071 |
 | refactor(web): no lint suppressions left (A6b) | Account boundaries leave through `fullPageLoad`; the theme bootstrap is a nonced inline script in `head` (one request fewer, offline cache `daybook-static-v10`); a thought save returns `{ thought, created }` instead of writing refs from render; Settings and the reminder card cancel loads per run; verify-email reads its fragment during render. `grep eslint-disable apps/web` finds nothing; comment baseline 13 to 2 | #74 #76 #78 #79 #80, ADR 0033 0035 0036 0038 0039 |
 | fix(web): trailing tags in linear time (R4) | The independent review of Life, Print, U1, U2, A6b and the small fixes found one defect: a titled thought holding a long unbroken token (a pasted data URL or key) froze the Thoughts list for minutes per render, because the trailing-tag regex was quadratic; the rest of that work checked out | |
+| fix(web): design and accessibility finish (U3) | Controls named by their visible text, heading order and an "Account" region (axe on 39 screens, both themes, phone and desktop: 0 name, heading, region and landmark findings, from 98 before); search fits a phone with clean snippets and a Close button on touch; icons centred in buttons; History at every width and the segmented Write/Read switch; "goal" for a wishlist entry everywhere in the web app; the public footer pinned on short pages; the offline page drawn in Day Leaf with its fonts precached (`daybook-static-v11`); `apps/web/DESIGN.md` rewritten from the shipped CSS | ADR 0075, 0036 |
 
 Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
-### In flight
-
-Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged into the session branch by the orchestrator after review and the full gate:
-- U3: visual and accessibility polish from the UX audit, and a rewrite of `apps/web/DESIGN.md` for the Day Leaf design.
-
 ### Backlog after this pass
 
-- A final full e2e run and UX re-audit on a throwaway stack.
 - A product decision: an unsaved draft of a thought deleted on another device stays listed under "Unsaved writing on this device" but its link shows "Thought not found.", so the text can be neither read nor discarded there (it was unreachable before this pass too); options are showing the draft with "Discard draft" or offering "Save as a new thought".
+- The year review's day squares are 22 px, under axe's 24 px touch-target size on phones; larger squares would break the two-months-per-row layout, and every day is also reachable from the journal's calendar and Previous/Next day.
 - Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
 ## Waiting for the owner
 
+- Confirm the wording and design calls made in this pass: "The import stopped." when an import fails part-way; "goal" for a wishlist entry in the web app and the privacy text (the API's own error messages still say "wishlist item"); the search placeholder "Search entries, thoughts, goals" and its touch-screen Close button; about 165 KB of fonts cached for the offline page (its colour tokens are a copy of `globals.css`); Formatting and History wrapping under Write/Read at 360 px; and the U2 calls (404s for bad signed-in params, a new goal ending three months on, Gratitude, Idea and Question for new accounts, a past year's own months, Other days from seven days back, the memories and thought-not-found copy, 499 for cancelled requests). The app icon is still the 3x3 grid.
 - Merge PR #98 to `main`, deploy, and run its migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
 - Close Dependabot #92 (ADR 0068); decide #27 (Node 24 to 26: needs a CI run and the matching `.github/workflows/ci.yml` node version).
 - #95 (a rendered test of the thought editor's first save) needs a DOM for the unit tests: approve a dev dependency such as `happy-dom` or `jsdom`; the planned test (export `ShellContext`, render `ThoughtEditorPage` with Next's router contexts and a fake `api`, assert the single route replace, Discard draft and the 404).
