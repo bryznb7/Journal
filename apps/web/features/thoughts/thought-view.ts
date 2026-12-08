@@ -32,9 +32,13 @@ export function rowText(text: string, shown: string[]): string {
   const hidden = new Set(shown.map((tag) => tag.toLowerCase()));
   const kept: string[] = [];
   let rest = text.trimEnd();
-  for (let word = /\S+$/u.exec(rest); word && isTagWord(word[0]); word = /\S+$/u.exec(rest)) {
-    if (!hidden.has(word[0].slice(1).toLowerCase())) kept.unshift(word[0]);
-    rest = rest.slice(0, word.index).trimEnd();
+  for (;;) {
+    let start = rest.length;
+    while (start > 0 && !/\s/.test(rest[start - 1])) start -= 1;
+    const word = rest.slice(start);
+    if (!word || !isTagWord(word)) break;
+    if (!hidden.has(word.slice(1).toLowerCase())) kept.unshift(word);
+    rest = rest.slice(0, start).trimEnd();
   }
   return [rest, ...kept].filter(Boolean).join(" ");
 }

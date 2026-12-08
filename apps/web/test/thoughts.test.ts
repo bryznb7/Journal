@@ -439,6 +439,14 @@ test("a row's title and preview leave out the trailing tags its chips already sh
   assert.equal(rowText("Ends with a hash #", ["x"]), "Ends with a hash #");
 });
 
+test("rowText reads a long unbroken run in linear time", () => {
+  const run = "x".repeat(200_000);
+  const started = performance.now();
+  assert.equal(rowText(`${run} after #walks`, ["walks"]), `${run} after`);
+  assert.equal(rowText(`Title ${run} tail`, []), `Title ${run} tail`);
+  assert.ok(performance.now() - started < 1000, `took ${Math.round(performance.now() - started)} ms`);
+});
+
 test("the thought list rows use rowText for the title and preview", () => {
   const list = readFileSync(new URL("../features/thoughts/thought-list-page.tsx", import.meta.url), "utf8");
   assert.match(list, /const shownTags = tags\.slice\(0, 2\);/);
