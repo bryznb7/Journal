@@ -110,7 +110,7 @@ test("the journal and thought editors offer Write and Read, and previews use the
     assert.match(src, /<EditorMode /, path);
     assert.match(src, /<Markdown /, path);
   }
-  assert.match(read("features/thoughts/thought-list-page.tsx"), /markdownToPlain\(thought\.content\)/);
+  assert.match(read("features/thoughts/thought-list-page.tsx"), /markdownToPlain\(preview\)/);
   assert.match(read("features/memories/memories-view.tsx"), /markdownToPlain\(item\.excerpt\)/);
   assert.match(read("features/dashboard/home-view.tsx"), /markdownToPlain\(first\.excerpt\)/);
 });

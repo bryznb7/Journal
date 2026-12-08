@@ -28,6 +28,17 @@ export function thoughtTags(thought: Pick<Thought, "title" | "content">): string
   return parseTags(`${thought.title ?? ""} ${thought.content}`);
 }
 
+export function rowText(text: string, shown: string[]): string {
+  const hidden = new Set(shown.map((tag) => tag.toLowerCase()));
+  const kept: string[] = [];
+  let rest = text.trimEnd();
+  for (let word = /\S+$/u.exec(rest); word && isTagWord(word[0]); word = /\S+$/u.exec(rest)) {
+    if (!hidden.has(word[0].slice(1).toLowerCase())) kept.unshift(word[0]);
+    rest = rest.slice(0, word.index).trimEnd();
+  }
+  return [rest, ...kept].filter(Boolean).join(" ");
+}
+
 const isTagLine = (line: string) => {
   const words = line.trim().split(/\s+/);
   return words[0] !== "" && words.every(isTagWord);

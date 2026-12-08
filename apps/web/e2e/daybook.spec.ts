@@ -687,6 +687,21 @@ test("memories empty first page offers new writing and no pagination", async ({ 
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
+test("a tagged row shows its tag once, and a missing thought offers a way back", async ({ page }) => {
+  await page.goto("/thoughts");
+  await page.getByRole("textbox", { name: "Your thought" }).fill("Synthetic tagged title\nSynthetic tagged body #synthtag");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const row = page.getByRole("link", { name: /Synthetic tagged title/ });
+  await expect(row).toContainText("Synthetic tagged body");
+  expect((await row.innerText()).match(/#synthtag/g)?.length).toBe(1);
+
+  await page.goto("/thoughts/999999999");
+  await expect(page.getByRole("heading", { level: 2, name: "Thought not found." })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to thoughts" })).toHaveAttribute("href", "/thoughts");
+  await expect(page.getByRole("button", { name: "Retry thought" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveCount(0);
+});
+
 test("a captured thought is deleted with Undo from its page", async ({ page }) => {
   await page.goto("/thoughts");
   const capture = page.getByRole("textbox", { name: "Your thought" });

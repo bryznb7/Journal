@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDeleteQueue, createThoughtSave, flushOnLeave, forgetThoughtCreate, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
 import { createThoughtFilterNavigation } from "../features/thoughts/thought-list-page";
-import { addTagToLine, countLine, createdLabel, dayHeading, dropTag, endLine, filterCounts, groupByDay, joinCapture, joinTagLine, newestTypeId, savedAtLabel, splitCapture, splitTagLine, starters, thoughtsHref, upsertThought } from "../features/thoughts/thought-view";
+import { addTagToLine, countLine, createdLabel, dayHeading, dropTag, endLine, filterCounts, groupByDay, joinCapture, joinTagLine, newestTypeId, rowText, savedAtLabel, splitCapture, splitTagLine, starters, thoughtsHref, upsertThought } from "../features/thoughts/thought-view";
+import { ThoughtMissing } from "../features/thoughts/thought-missing";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { Thought } from "../lib/types";
 
 test("search blur to the unchanged type selector applies the edited query once", () => {
@@ -415,4 +418,34 @@ test("the list keeps the search label and the one Filters button", () => {
   assert.match(source, /placeholder="Search titles, text and tags"/);
   assert.match(source, /<ThoughtFilterMenu /);
   assert.match(source, /<ThoughtTypesDialog /);
+});
+
+test("a row's title and preview leave out the trailing tags its chips already show", () => {
+  assert.equal(rowText("Evening pottery (Tue), Writing workshop (Sat). #decisions", ["decisions"]), "Evening pottery (Tue), Writing workshop (Sat).");
+  assert.equal(rowText("Ask Sam about the trail map for Saturday #walks", ["walks"]), "Ask Sam about the trail map for Saturday");
+  assert.equal(rowText("Quiet morning\n\n#Mornings #light #extra", ["mornings", "light"]), "Quiet morning #extra");
+  assert.equal(rowText("A #walk in the rain", ["walk"]), "A #walk in the rain");
+  assert.equal(rowText("No tags here.", []), "No tags here.");
+  assert.equal(rowText("#gifts", ["gifts"]), "");
+  assert.equal(rowText("Ends with a hash #", ["x"]), "Ends with a hash #");
+});
+
+test("the thought list rows use rowText for the title and preview", () => {
+  const list = readFileSync(new URL("../features/thoughts/thought-list-page.tsx", import.meta.url), "utf8");
+  assert.match(list, /const shownTags = tags\.slice\(0, 2\);/);
+  assert.match(list, /rowText\(thoughtLabel\(thought\), shownTags\) \|\| thoughtLabel\(thought\)/);
+  assert.match(list, /const preview = thought\.title \? rowText\(thought\.content, shownTags\) : "";/);
+  assert.match(list, /\{preview && <span className=\{styles\.rowPreview\}>\{markdownToPlain\(preview\)\}<\/span>\}/);
+});
+
+test("a thought that is not there shows a not-found leaf with a way back, not an empty editor", () => {
+  const html = renderToStaticMarkup(createElement(ThoughtMissing, { filters: { q: "basil", typeId: "", tag: "" } }));
+  assert.match(html, /<section class="leaf [^"]*" aria-labelledby="thought-leaf-title"><h2 id="thought-leaf-title"[^>]*>Thought not found\.<\/h2>/);
+  assert.ok(html.includes("It may have been deleted, or the link is not quite right."));
+  assert.match(html, /<a class="button-link primary" href="\/thoughts\?q=basil">Back to thoughts<\/a>/);
+  assert.match(html, /<a class="button-link secondary" href="\/thoughts\/new">New thought<\/a>/);
+  assert.ok(!html.includes("Retry") && !html.includes("<textarea") && !html.includes(`id="thought-title"`));
+  const source = editorSource();
+  assert.match(source, /if \(!controller\.signal\.aborted && cause\.name !== "AbortError"\) \{\s*if \(id !== null && \(cause as Error & \{ status\?: number \}\)\.status === 404\) setMissing\(true\);\s*else setError/);
+  assert.match(source, /if \(missing\) return <ThoughtMissing filters=\{filters\} \/>;/);
 });
