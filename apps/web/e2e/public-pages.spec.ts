@@ -67,7 +67,14 @@ test("unknown and invalid routes return the branded 404", async ({ baseURL }) =>
   expect(hinted.body).toContain('href="/dashboard"');
 
   const year = await get("/year/abcd");
+  expect(year.status).toBe(404);
   expect(year.body).toContain("Page not found.");
+
+  for (const path of ["/journal/not-a-date", "/journal/2026-13-45", "/year/12", "/thoughts/abc"]) {
+    expect((await get(path)).status, path).toBe(404);
+    expect((await get(path, { cookie: "daybook_session=x" })).status, `${path} with the cookie hint`).toBe(404);
+  }
+  for (const path of ["/journal/2026-12-08", "/year/2026", "/thoughts/new"]) expect((await get(path)).status, path).toBe(200);
 });
 
 test("expired verification link offers a new one", async ({ page }) => {

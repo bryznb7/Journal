@@ -18,6 +18,7 @@ PostgreSQL major versions are ignored in `deploy/` too (ADR 0068): a new major c
 
 Caddy's site address is `{$DAYBOOK_SITE_ADDRESS::8080}` (plain `:8080` when unset) and every response carries a one-year `Strict-Transport-Security` and an enforcing `Content-Security-Policy`.
 Page responses get theirs from `apps/web/proxy.ts`, which mints a per-request nonce for `script-src` (`'unsafe-eval'` only in development); its matcher lists the real static files (`public/` and the three metadata routes), so an unknown dotted path such as `/index.html` renders the 404 page with a nonce, and a new `public/` file must be added to the matcher (`proxy.test.ts` fails otherwise).
+The proxy also answers 404 for an invalid signed-in route param (see the web app's 404 pages and ADR 0074).
 Caddy's `?Content-Security-Policy` is only the default for responses without one (the API, static files and `offline.html`), so a page never gets two.
 `script-src` has no `'unsafe-inline'` in either policy (`style-src` still allows it).
 Both pin Cloudflare Turnstile's host `https://challenges.cloudflare.com` for `script-src` and `frame-src`; `apps/web/features/legal/privacy-text.tsx` names the same host, so change both together.

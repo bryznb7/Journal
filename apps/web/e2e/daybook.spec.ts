@@ -910,6 +910,20 @@ test("year in review", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Page not found." })).toBeVisible();
 });
 
+test("an invalid signed-in URL answers 404 with the not-found page inside the app", async ({ page }) => {
+  for (const path of ["/journal/2026-13-45", "/year/12", "/thoughts/abc"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found." }), path).toBeFocused();
+    await expect(page.getByRole("main"), path).toHaveCount(1);
+    await expect(page.getByRole("navigation", { name: "Primary navigation" }).first(), path).toBeVisible();
+    for (const name of ["Sign in", "Create account"]) await expect(page.getByRole("link", { name, exact: true }), `${path} ${name}`).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeFocused();
+});
+
 test("desktop and mobile route captures", async ({ page }, testInfo) => {
   const year = new Date().getFullYear();
   const pageHead = new Set(["thoughts", "thought-editor", "wishlist", "memories", "week", "year"]);

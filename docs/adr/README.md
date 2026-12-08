@@ -86,3 +86,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0070](0070-print-in-the-browser.md) | Web | Print and PDF are laid out by the browser from the journal-only read, and paper always takes the light tokens |
 | [0071](0071-passkeys.md) | Accounts | Passkeys sign in on their own, are verified on the server with go-webauthn, and are off on an IP-address origin |
 | [0072](0072-life-in-weeks.md) | Web | Life in weeks counts weeks from birthdays and reads written days as dates |
+| [0074](0074-signed-in-route-params-404-in-proxy.md) | Web | Signed-in route params are checked in the proxy, so a bad one answers 404 |
