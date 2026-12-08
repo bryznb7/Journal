@@ -98,6 +98,7 @@ Open tabs keep running old web code, and the service worker gives them no new co
 Every web request carries `X-Daybook-Contract` (`API_CONTRACT` in `apps/web/lib/api.ts`).
 A POST, PUT, PATCH or DELETE on the protected routes whose header is below `max(Options.MinWebContract, minWebContract)` (`handler.go`; a missing or unparseable header counts as 0) gets 426 `client_outdated` ("Dearo has been updated. Reload to continue."), after the Origin and session checks; health, auth and account routes and every read are never refused.
 Bump `minWebContract`, `API_CONTRACT` and `CONTRACT` in `scripts/load-test.mjs` together, in the release that stops accepting the previous web build's writes; all three are 0 today.
+`test/load-test.test.js` fails `npm test` when `minWebContract` differs from `API_CONTRACT` or the load test's journal writes send another number.
 The client's `onOutdated` drives `UpdateBanner`.
 Tabs from before the handshake send no header, so after the first bump they get a generic "Not saved".
 Expand-then-contract still applies to response shapes, because reads are never refused.
