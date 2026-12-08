@@ -43,6 +43,7 @@ test("whitespace collapses as HTML does and unclosed tags still give text", () =
   assert.equal(htmlToMarkdown("a < b and c<3"), "a < b and c<3");
   assert.equal(htmlToMarkdown("<p>line<br><br><br><br>gap</p>"), "line\n\ngap");
   assert.equal(htmlToMarkdown("<img src=\"photo.jpg\"><p></p><br>"), "");
+  assert.equal(htmlToMarkdown("<ul>loose <b>text</b><li>a</li>\n</ul><ol>\n<li>one</li>\n<li>two</li>\n</ol>"), "- loose\n- **text**\n- a\n\n1. one\n2. two");
 });
 
 test("only text holding a tag is read as HTML", () => {
@@ -50,4 +51,27 @@ test("only text holding a tag is read as HTML", () => {
   assert.equal(looksLikeHtml("line<br/>break"), true);
   assert.equal(looksLikeHtml("I <3 this, 2 < 3"), false);
   assert.equal(looksLikeHtml("plain text"), false);
+  assert.equal(looksLikeHtml("a <b c> d"), true);
+  assert.equal(looksLikeHtml("a <b c d"), false);
+  assert.equal(looksLikeHtml("> a <b c d"), false);
+  assert.equal(looksLikeHtml("</p>"), true);
+});
+
+test("malformed or hostile HTML converts in linear time and deep nesting never overflows the stack", () => {
+  const started = performance.now();
+  const unclosed = "<a".repeat(60_000);
+  assert.equal(htmlToMarkdown(`<p>x</p>${unclosed}`), `x\n\n${unclosed}`);
+  const quoted = "<a \"".repeat(30_000);
+  assert.equal(htmlToMarkdown(`<p>x</p>${quoted}>`), "x");
+  assert.equal(htmlToMarkdown(`<p>x</p>${quoted}`), `x\n\n${quoted.trim()}`);
+  assert.equal(looksLikeHtml(`>${"<a ".repeat(60_000)}`), false);
+  const spaced = `a${" ".repeat(60_000)}b`;
+  assert.equal(htmlToMarkdown(`<b>${spaced}</b>`), `**${spaced}**`);
+  const many = htmlToMarkdown(`${"<span>".repeat(20_000)}${"<div>x</div>".repeat(20_000)}`);
+  assert.equal(many.match(/x/g)?.length, 20_000);
+  for (const open of ["<div>", "<b>", "<ul><li>", "<blockquote><p>", "<a href=\"https://example.com/\">"]) {
+    const deep = htmlToMarkdown(`${open.repeat(20_000)}deep`);
+    assert.ok(deep.includes("deep"), open);
+  }
+  assert.ok(performance.now() - started < 3000, `took ${Math.round(performance.now() - started)} ms`);
 });
