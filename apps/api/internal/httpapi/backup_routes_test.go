@@ -142,7 +142,6 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 		name, body, code, message string
 		status                    int
 	}{
-		{"content type", `{}`, "invalid_content_type", "Requests must use application/json.", 400},
 		{"invalid json", `{`, "invalid_json", "Request body must be valid JSON object.", 400},
 		{"invalid backup", strings.Replace(minimalBackupJSON, `"schemaVersion":4`, `"schemaVersion":5`, 1), "invalid_backup", "Unsupported backup schema.", 400},
 	}
@@ -154,6 +153,10 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 				t.Fatalf("response = %d %q", response.Code, response.Body.String())
 			}
 		})
+	}
+	missingContentType := serveWithoutContentType(handler, http.MethodPost, "/api/restore", `{}`, "https://daybook.test")
+	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
+		t.Fatalf("missing content type = %d %q", missingContentType.Code, missingContentType.Body.String())
 	}
 	if store.calls != 0 {
 		t.Fatalf("storage calls = %d", store.calls)

@@ -163,7 +163,6 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 		{"content", http.MethodPut, "/api/journal/2026-09-02", `{"content":null}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
 		{"base type", http.MethodPut, "/api/journal/2026-09-02", `{"base":5,"content":"x"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
 		{"snapshot type", http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","snapshot":"yes"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
-		{"content type", http.MethodPut, "/api/journal/2026-09-02", `{}`, "https://daybook.test", 400, "invalid_content_type", "Requests must use application/json."},
 		{"invalid json", http.MethodPut, "/api/journal/2026-09-02", `{`, "https://daybook.test", 400, "invalid_json", "Request body must be valid JSON object."},
 	}
 	for _, test := range tests {
@@ -174,6 +173,11 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 				t.Fatalf("response = %d %q, want %d %q", response.Code, response.Body.String(), test.status, want)
 			}
 		})
+	}
+
+	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/journal/2026-09-02", `{}`, "https://daybook.test")
+	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
+		t.Fatalf("missing content type = %d %q, want 400 %q", missingContentType.Code, missingContentType.Body.String(), want)
 	}
 
 	request := httptest.NewRequest(http.MethodPut, "/api/journal/2026-09-02", strings.NewReader(strings.Repeat(" ", maxBodyBytes+1)))

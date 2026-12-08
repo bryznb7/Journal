@@ -103,7 +103,6 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 		code, message                    string
 	}{
 		{name: "origin first", method: http.MethodPut, path: "/api/settings", body: `{`, status: 403, code: "FORBIDDEN_ORIGIN", message: "Request origin is not allowed."},
-		{name: "content type", method: http.MethodPut, path: "/api/settings", body: `{}`, origin: "https://daybook.test", status: 400, code: "invalid_content_type", message: "Requests must use application/json."},
 		{name: "invalid json", method: http.MethodPut, path: "/api/settings", body: `{`, origin: "https://daybook.test", status: 400, code: "invalid_json", message: "Request body must be valid JSON object."},
 		{name: "invalid setting", method: http.MethodPut, path: "/api/settings", body: `{"appearanceMode":"night","accentColor":"green"}`, origin: "https://daybook.test", status: 400, code: "invalid_input", message: "Invalid appearance mode."},
 		{name: "unknown", method: http.MethodGet, path: "/api/missing", status: 404, code: "NOT_FOUND", message: "Not found"},
@@ -118,6 +117,12 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 			assertHeaders(t, response, "application/json; charset=utf-8")
 		})
 	}
+
+	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/settings", `{}`, "https://daybook.test")
+	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
+		t.Fatalf("missing content type = %d %q, want 400 %q", missingContentType.Code, missingContentType.Body.String(), want)
+	}
+	assertHeaders(t, missingContentType, "application/json; charset=utf-8")
 
 	tooLarge := serve(handler, http.MethodPut, "/api/settings", strings.Repeat(" ", 2*1024*1024+1), "https://daybook.test")
 	if tooLarge.Code != http.StatusRequestEntityTooLarge {
@@ -290,9 +295,21 @@ func testAuth(next http.Handler) http.Handler {
 }
 
 func serve(handler http.Handler, method, path, body, origin string) *httptest.ResponseRecorder {
+	contentType := ""
+	if body != "" {
+		contentType = "application/json"
+	}
+	return serveWithContentType(handler, method, path, contentType, body, origin)
+}
+
+func serveWithoutContentType(handler http.Handler, method, path, body, origin string) *httptest.ResponseRecorder {
+	return serveWithContentType(handler, method, path, "", body, origin)
+}
+
+func serveWithContentType(handler http.Handler, method, path, contentType, body, origin string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))
-	if body != "" && body != "{}" {
-		request.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
 	}
 	if origin != "" {
 		request.Header.Set("Origin", origin)
