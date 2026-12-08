@@ -116,7 +116,7 @@ function PasswordBlock() {
       <h3 id="account-password-heading" className={styles.blockTitle}>Password</h3>
     </div>
     <div className={styles.blockBody}>
-      <div className={styles.blockText}><p className={styles.text}>At least 12 characters. Changing it signs you out on every device, this one included.</p></div>
+      <div className={styles.blockText}><p className={styles.text}>At least 12 characters. Changing it signs you out on every device, this one included, and removes any passkeys.</p></div>
       <button type="button" className="secondary" aria-expanded={open} aria-controls="account-password" disabled={pending} onClick={toggle}>{open ? "Cancel" : "Change password"}</button>
     </div>
     {open && <form id="account-password" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
@@ -125,7 +125,7 @@ function PasswordBlock() {
       location.assign("/sign-in");
     })}>
       <div className="field"><label htmlFor="account-current-password">Current password</label><input id="account-current-password" type="password" autoComplete="current-password" required autoFocus value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></div>
-      <div className="field"><label htmlFor="account-new-password">New password</label><input id="account-new-password" type="password" autoComplete="new-password" minLength={12} required aria-describedby="account-password-hint" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><p className="field-hint" id="account-password-hint">At least 12 characters. Changing it signs you out on every device.</p></div>
+      <div className="field"><label htmlFor="account-new-password">New password</label><input id="account-new-password" type="password" autoComplete="new-password" minLength={12} required aria-describedby="account-password-hint" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /><p className="field-hint" id="account-password-hint">At least 12 characters. Changing it signs you out on every device and removes any passkeys.</p></div>
       <div className={frameStyles.actions}><button className="primary" type="submit" disabled={pending}>Change password</button></div>
     </form>}
     {message && <p className={frameStyles.error} role="alert">{message}</p>}

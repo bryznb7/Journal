@@ -42,7 +42,7 @@ Known limits: a shared NAT shares the per-IP buckets, and 5 or more IPs can reac
 
 ## Session revocation
 
-Password changes and resets revoke all sessions and keep passkeys.
+Password changes and resets revoke all sessions and remove every passkey and pending passkey ceremony (`removePasskeys`).
 `GET /api/account/sessions` answers `{sessions: [{id, label, createdAt, lastSeenAt, current}]}` for the user's live sessions, this device first, then by `lastSeenAt` newest first.
 `DELETE /api/account/sessions/{id}` ends one of the user's live sessions (204, clearing the cookie when it is the current one); any other id, including another user's, answers 404 `not_found`.
 `POST /api/account/sessions/revoke-others` ends every other session of the user and answers 200 `{revoked: n}`.
@@ -73,7 +73,7 @@ WebAuthn refuses an IP address as a relying party ID, so when `DAYBOOK_ORIGIN`'s
 Migration `000018` adds `users.passkey_handle` (32 random bytes made on the first registration: the WebAuthn user handle, never the account id or the email, kept when the last passkey goes), the `passkeys` table (credential id, COSE public key, signature counter, AAGUID, transports, backup-eligible and backed-up flags, a name of 1 to 64 characters, `created_at`, `last_used_at`) and `passkey_ceremonies` (the SHA-256 of a random ceremony id, the purpose, the user for a registration, the library's session data as JSON, `expires_at` five minutes on), both cascading on account deletion.
 `GET /api/account/passkeys` answers `{passkeys: [{id, name, createdAt, lastUsedAt, synced}]}`, oldest first, with `lastUsedAt` null until the first sign-in.
 `POST /api/account/passkeys/begin` (`{password}`) checks the current password (401 `invalid_credentials`), answers 409 `passkey_limit` at 10 passkeys (`passkeyMax`), replaces the account's earlier registration ceremony, and answers `{ceremony, options}`: creation options that require user verification and a discoverable credential, offer EdDSA, ES256 and RS256, ask for no attestation and exclude the account's passkeys.
-`POST /api/account/passkeys/finish` (`{ceremony, credential}`) answers 201 `{passkey}`, 400 `passkey_expired` for a missing, used or expired ceremony, 400 `passkey_failed` for a credential that does not verify (400 rather than 401 on these account routes, because the web app treats 401 as a lost session), and 409 `passkey_limit` or `passkey_exists`.
+`POST /api/account/passkeys/finish` (`{ceremony, credential}`) answers 201 `{passkey}`, 400 `passkey_expired` for a missing, used or expired ceremony, 400 `passkey_failed` for a credential that does not verify (400 rather than 401 on these account routes, because the web app treats 401 as a lost session), 409 `passkey_limit` or `passkey_exists`, and 401 `UNAUTHENTICATED` when its session ended while the request was in flight, which a password change or reset does (the cap and the session are checked after the user row lock).
 A new passkey is named "Passkey on <system>" from `deviceLabel`, "Security key or phone" when the authenticator says it is cross-platform, or "Passkey".
 `PUT /api/account/passkeys/{id}` (`{name}`) renames without a password (400 `invalid_input`), and `DELETE /api/account/passkeys/{id}` (`{password}`) removes one (204) and ends no session; another account's id answers 404 `not_found`.
 `POST /api/auth/passkey/begin` (`{}`) answers `{ceremony, options}` for a discoverable sign-in with user verification required and no allowed credentials, so it takes no email and reveals no account.
@@ -82,8 +82,9 @@ It then checks that the credential is stored, the user handle is its account's, 
 Every one of those failures answers the same 401 `passkey_failed` ("That passkey didn't work. Try again, or sign in with your email and password."), so the answer never says whether an account or a passkey exists; a counter that went back also logs `passkey counter went back` at Warn with no ids.
 Only after a valid assertion does an account without a verified email get 403 `email_unverified`.
 A passkey sign-in does not ask for the two-factor code, because a user-verified passkey is already something the person has and something they are or know.
-It starts the session through `openSession`, which password sign-in shares, in one transaction that updates the counter, the backed-up flag and `last_used_at` only while the counter is still the one checked, and inserts the session only while the user row (`FOR SHARE`) has a verified email, so a passkey removed or used at the same moment gets 401 `passkey_failed`.
-Password changes and resets keep passkeys, as they keep two-factor sign-in, and per-account backups never include them.
+It starts the session through `openSession`, which password sign-in shares, in one transaction that inserts the session only while the user row (`FOR SHARE`) has a verified email, then updates the counter, the backed-up flag and `last_used_at` only while the counter is still the one checked, so a passkey removed, used or wiped by a password change at the same moment gets 401 `passkey_failed`.
+Every passkey write locks the user row before passkey rows, so sign-in, registration and a password change or reset cannot deadlock.
+Password changes and resets remove passkeys, unlike two-factor sign-in, which they keep; an email change keeps them, and per-account backups never include them.
 
 ## Invite-only sign-up
 

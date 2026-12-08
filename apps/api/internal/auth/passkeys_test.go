@@ -19,6 +19,8 @@ import (
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/protocol/webauthncbor"
 	"github.com/go-webauthn/webauthn/protocol/webauthncose"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (
@@ -638,31 +640,145 @@ func TestPasskeyLimitRenameAndRemove(t *testing.T) {
 	}
 }
 
-func TestPasskeysOutliveAPasswordChangeAndGoWithTheAccount(t *testing.T) {
+func (f *passkeyFixture) passkeyRows() int {
+	f.t.Helper()
+	return f.count(`SELECT count(*) FROM passkeys WHERE user_id = $1`, f.userID) + f.count(`SELECT count(*) FROM passkey_ceremonies WHERE user_id = $1`, f.userID)
+}
+
+func TestPasswordChangeRemovesPasskeys(t *testing.T) {
 	f := newPasskeyFixture(t)
 	key := newSoftKey(t)
 	f.add(key)
+	f.registerBegin(passkeyPassword)
 	if w := f.request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": passkeyPassword, "newPassword": "a brand new password 456"}, f.cookie, ""); w.Code != 204 {
 		t.Fatalf("change password: %d %s", w.Code, w.Body.String())
 	}
-	w := f.passkeySignIn(key)
-	cookie := sessionCookieOf(w)
-	if cookie == nil {
-		t.Fatalf("passkey after a password change: %d %s", w.Code, w.Body.String())
+	if n := f.passkeyRows(); n != 0 {
+		t.Fatalf("a password change left %d passkey rows", n)
 	}
-	f.cookie = cookie
-	if listed := f.passkeys(); len(listed) != 1 {
-		t.Fatalf("passkeys after a password change: %+v", listed)
+	if w := f.passkeySignIn(key); w.Code != 401 {
+		t.Fatalf("a passkey after a password change: %d %s", w.Code, w.Body.String())
 	}
-	f.registerBegin("a brand new password 456")
-	f.passkeyBegin()
+}
+
+func TestPasswordResetRemovesPasskeys(t *testing.T) {
+	f := newPasskeyFixture(t)
+	key := newSoftKey(t)
+	f.add(key)
+	f.registerBegin(passkeyPassword)
+	raw, hash, err := randomToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(t.Context(), `INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1, $2, 'reset', $3)`, hash[:], f.userID, f.now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if w := f.request(http.MethodPost, "/api/auth/reset-password", map[string]string{"token": raw, "password": "a brand new password 456"}, nil, ""); w.Code != 204 {
+		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
+	}
+	if n := f.passkeyRows(); n != 0 {
+		t.Fatalf("a password reset left %d passkey rows", n)
+	}
+	if w := f.passkeySignIn(key); w.Code != 401 {
+		t.Fatalf("a passkey after a password reset: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func waitForLockWait(t *testing.T, pool *pgxpool.Pool, query string) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		var waiting bool
+		if err := pool.QueryRow(context.Background(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE $1)`, query).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			return
+		}
+	}
+	t.Fatalf("no statement waited on a lock: %s", query)
+}
+
+func (f *passkeyFixture) openPasswordChange() pgx.Tx {
+	f.t.Helper()
+	ctx := context.Background()
+	change, err := f.pool.Begin(ctx)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.t.Cleanup(func() { _ = change.Rollback(ctx) })
+	if _, err := change.Exec(ctx, `UPDATE users SET password_hash = password_hash WHERE id = $1`, f.userID); err != nil {
+		f.t.Fatal(err)
+	}
+	return change
+}
+
+func (f *passkeyFixture) finishPasswordChange(change pgx.Tx) {
+	f.t.Helper()
+	ctx := context.Background()
+	if err := removePasskeys(ctx, change, f.userID); err != nil {
+		f.t.Fatalf("remove passkeys: %v", err)
+	}
+	if _, err := change.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1`, f.userID); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := change.Commit(ctx); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestPasskeySignInDuringAPasswordChangeIsRefused(t *testing.T) {
+	f := newPasskeyFixture(t)
+	key := newSoftKey(t)
+	f.add(key)
+	change := f.openPasswordChange()
+	begun := f.passkeyBegin()
+	assertion := key.assertion(begun.Options.Challenge)
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- f.passkeyFinish(begun.Ceremony, assertion) }()
+	waitForLockWait(t, f.pool, "INSERT INTO sessions%")
+	f.finishPasswordChange(change)
+	if w := <-done; w.Code != 401 || sessionCookieOf(w) != nil {
+		t.Fatalf("a passkey sign-in during a password change: %d %s", w.Code, w.Body.String())
+	}
+	if n := f.count(`SELECT count(*) FROM sessions WHERE user_id = $1`, f.userID) + f.passkeyRows(); n != 0 {
+		t.Fatalf("the password change left %d session or passkey rows", n)
+	}
+}
+
+func TestPasskeyRegistrationDuringAPasswordChangeIsRefused(t *testing.T) {
+	f := newPasskeyFixture(t)
+	w, begun := f.registerBegin(passkeyPassword)
+	if w.Code != 200 {
+		t.Fatalf("register begin: %d %s", w.Code, w.Body.String())
+	}
+	key := newSoftKey(t)
+	key.handle = unb64(t, begun.Options.User.ID)
+	attestation := key.attestation(begun.Options.Challenge)
+	change := f.openPasswordChange()
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() { done <- f.registerFinish(begun.Ceremony, attestation) }()
+	waitForLockWait(t, f.pool, "%FROM users WHERE id = $1 FOR UPDATE")
+	f.finishPasswordChange(change)
+	if w := <-done; w.Code != 401 {
+		t.Fatalf("a passkey registration during a password change: %d %s", w.Code, w.Body.String())
+	}
+	if n := f.passkeyRows(); n != 0 {
+		t.Fatalf("the password change left %d passkey rows", n)
+	}
+}
+
+func TestPasskeysGoWithTheAccount(t *testing.T) {
+	f := newPasskeyFixture(t)
+	key := newSoftKey(t)
+	f.add(key)
+	f.registerBegin(passkeyPassword)
 	if n := f.count(`SELECT count(*) FROM passkey_ceremonies WHERE user_id = $1`, f.userID); n != 1 {
 		t.Fatalf("pending registrations %d", n)
 	}
-	if w := f.request(http.MethodDelete, "/api/account", map[string]string{"password": "a brand new password 456"}, cookie, ""); w.Code != 204 {
+	if w := f.request(http.MethodDelete, "/api/account", map[string]string{"password": passkeyPassword}, f.cookie, ""); w.Code != 204 {
 		t.Fatalf("delete account: %d %s", w.Code, w.Body.String())
 	}
-	if n := f.count(`SELECT count(*) FROM passkeys WHERE user_id = $1`, f.userID) + f.count(`SELECT count(*) FROM passkey_ceremonies WHERE user_id = $1`, f.userID); n != 0 {
+	if n := f.passkeyRows(); n != 0 {
 		t.Fatalf("account deletion left %d passkey rows", n)
 	}
 	if w := f.passkeySignIn(key); w.Code != 401 {

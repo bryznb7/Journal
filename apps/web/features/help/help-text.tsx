@@ -27,7 +27,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p>If sign-up says this email already has an account, use Forgot password.</p>
       <p>Choose a new password of at least 12 characters. Resetting signs you out on every device and turns off reminders, so turn them back on after signing in.</p>
       <p>Resetting your password does not turn off two-factor sign-in: you still need your authenticator app or a recovery code.</p>
-      <p>Resetting your password keeps your passkeys. If you reset it because someone else got in, also open Account settings &gt; Security &gt; Passkeys and remove any you don’t recognise.</p>
+      <p>Resetting your password also removes your passkeys, so a passkey someone else added stops working too. Add yours again in Account settings &gt; Security &gt; Passkeys.</p>
     </section>
     <section aria-labelledby="two-factor">
       <h2 id="two-factor">Lost the phone with your authenticator app?</h2>

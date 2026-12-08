@@ -23,18 +23,24 @@ Sign-in is discoverable: begin takes no email and lists no credentials, so it ca
 Finish answers one 401 `passkey_failed` for every verification failure, including an unknown credential, another account's user handle and a counter that did not move forward (allowed only when it and the stored counter are both 0), and 403 `email_unverified` only after a valid assertion.
 Passkey sign-in looks the account up by credential id, as password sign-in looks it up by email; that authentication lookup is not a product query, and the one cross-tenant statement this adds is `PurgeExpired`'s ceremony delete (ADR 0015).
 A user-verified passkey sign-in skips the two-factor code, because the passkey is already something the person has and the screen lock something they are or know.
-The session starts through `openSession`, shared with password sign-in, in one transaction: a conditional update of the counter, the backed-up flag and `last_used_at` (`... AND sign_count = <the checked value>`) and a session insert that needs the user row `FOR SHARE` with a verified email, keeping ADR 0003's recheck.
+The session starts through `openSession`, shared with password sign-in, in one transaction: a session insert that needs the user row `FOR SHARE` with a verified email, keeping ADR 0003's recheck, then a conditional update of the counter, the backed-up flag and `last_used_at` (`... AND sign_count = <the checked value>`).
+Every passkey write locks the user row before passkey rows: sign-in as above, registration with `FOR UPDATE`, and a password change or reset with its `UPDATE users` before `removePasskeys`; the opposite order in sign-in deadlocked against a password change.
+Registration takes that lock in one statement and counts passkeys and checks that its session still exists in the next, because a statement that waited for a lock keeps its older snapshot for subqueries: the 10-passkey cap holds against two registrations at once, and a session that a password change ended while the request was in flight cannot add a passkey (401 `UNAUTHENTICATED`).
 There is no bot check on the passkey routes: there is no secret to guess, every attempt needs a signature from a key on the person's device, and the `passkey-begin:` and `passkey:` limits of 50 per IP per 15 minutes bound the rows and signature checks a client can cause.
 The two finish routes read up to 16 KiB, because a credential id can be 1023 bytes and appears base64url-encoded up to four times; every other auth body keeps 8 KiB.
 Failed account-route ceremonies answer 400, not 401, and a wrong password 401 `invalid_credentials`, as the two-factor routes do.
-Removing a passkey ends no session, adding one ends none, and a password change, reset or email change keeps passkeys; the Passkeys block says so and asks the person to remove passkeys they do not recognise.
+Removing a passkey ends no session and adding one ends none.
+A password change or reset removes every passkey and pending ceremony of the account (`removePasskeys`) in the transaction that revokes sessions (ADR 0004), because a passkey sign-in skips the two-factor code: a passkey added by someone who knew the password must not outlive the owner's recovery.
+An email change keeps passkeys, since it is not a recovery step and the passkeys give the owner a way back in if someone else changed the address.
+The Passkeys block, the Password block and Help say so, and the Passkeys block asks the person to remove passkeys they do not recognise.
 The web sends `clientExtensionResults: {}`, because Dearo asks for no extension and the library refuses outputs nobody asked for.
 The sign-in page starts a conditional request on load when the browser offers one and renews it every four minutes, inside the five-minute ceremony; it starts again by itself only after the server refused a passkey the person chose or after an attempt from the "Sign in with a passkey" button ended, so a failing begin can never loop.
 
 ## Consequences
 
 `http://127.0.0.1:4318` cannot use passkeys: local testing needs `DAYBOOK_ORIGIN=http://localhost:4318`, and `e2e/passkeys.spec.ts` skips on an IP-address base URL, which `scripts/e2e-ci.sh` still uses.
-A passkey added by someone who knew the password survives the owner's later password reset, unlike sessions and links (ADR 0004); the owner has to remove it in the Passkeys block, which is why that block shows every passkey with when it was added and last used.
+After a password change or reset the person adds their passkeys again; a passkey someone else added is gone with the rest.
+Until then, a passkey added by someone who knew the password works, which is why the Passkeys block shows every passkey with when it was added and last used.
 The name a password manager shows for a passkey is the email at the time it was added; an email change does not update it, because the WebAuthn Signal API is not used.
 Rolling migration `000018` back deletes every passkey, and everyone adds theirs again.
 Per-account backups and exports never include passkeys or ceremonies, and account deletion removes them by cascade.
@@ -48,7 +54,7 @@ Changing the relying party ID, the user handle or the accepted origin strands ev
 - `apps/api/internal/auth/routes.go`: `Service.openSession`, `Service.startSession`, `readJSONLimit`
 - `apps/api/internal/auth/auth.go`: `New`, `Service.PurgeExpired`
 - `apps/api/db/migrations/000018_create_passkeys.up.sql`
-- `apps/api/internal/auth/passkeys_test.go`: `softKey`, `TestPasskeyAddAndSignIn`, `TestPasskeySignInSkipsTwoFactor`, `TestPasskeySignInRefusals`, `TestPasskeySignCounter`, `TestPasskeySignInNeedsVerifiedEmail`, `TestPasskeyRegistrationRefusals`, `TestPasskeyLimitRenameAndRemove`, `TestPasskeysOutliveAPasswordChangeAndGoWithTheAccount`, `TestPurgeExpiredDropsPasskeyCeremonies`, `TestPasskeysAreOffForAnIPAddressOrigin`, `TestPasskeySignInLimitsAndBodies`
+- `apps/api/internal/auth/passkeys_test.go`: `softKey`, `TestPasskeyAddAndSignIn`, `TestPasskeySignInSkipsTwoFactor`, `TestPasskeySignInRefusals`, `TestPasskeySignCounter`, `TestPasskeySignInNeedsVerifiedEmail`, `TestPasskeyRegistrationRefusals`, `TestPasskeyLimitRenameAndRemove`, `TestPasswordChangeRemovesPasskeys`, `TestPasswordResetRemovesPasskeys`, `TestPasskeySignInDuringAPasswordChangeIsRefused`, `TestPasskeyRegistrationDuringAPasswordChangeIsRefused`, `TestPasskeysGoWithTheAccount`, `TestPurgeExpiredDropsPasskeyCeremonies`, `TestPasskeysAreOffForAnIPAddressOrigin`, `TestPasskeySignInLimitsAndBodies`
 - `apps/web/lib/passkeys.ts`: `creationOptions`, `requestOptions`, `registrationJSON`, `assertionJSON`, `passkeySupport`, `addPasskey`, `signInWithPasskey`, `passkeyMessage`
 - `apps/web/features/account/passkey-sign-in.ts`: `usePasskeySignIn`
 - `apps/web/features/account/passkeys-card.tsx`: `PasskeysCard`

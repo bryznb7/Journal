@@ -62,6 +62,10 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "change password", err)
 		return
 	}
+	if err = removePasskeys(r.Context(), tx, id); err != nil {
+		s.internalError(w, r, "remove passkeys", err)
+		return
+	}
 	if _, err = tx.Exec(r.Context(), `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
 		s.internalError(w, r, "revoke sessions", err)
 		return

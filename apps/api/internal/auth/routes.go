@@ -567,6 +567,9 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 		}
 	case "reset":
 		err = tx.QueryRow(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING lower(email)`, id, passwordHash).Scan(&email)
+		if err == nil {
+			err = removePasskeys(ctx, tx, id)
+		}
 	case "email":
 		if pending == nil {
 			return "", errInvalidToken

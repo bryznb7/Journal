@@ -36,6 +36,13 @@ var errCeremonyMissing = errors.New("passkey ceremony missing or expired")
 
 var errPasskeyLimit = errors.New("passkey limit reached")
 
+var errPasskeySessionEnded = errors.New("session ended before the passkey was stored")
+
+func removePasskeys(ctx context.Context, q execer, userID int64) error {
+	_, err := q.Exec(ctx, `WITH ceremonies AS (DELETE FROM passkey_ceremonies WHERE user_id = $1) DELETE FROM passkeys WHERE user_id = $1`, userID)
+	return err
+}
+
 type Passkey struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
@@ -370,8 +377,12 @@ func (s *Service) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) 
 		writeAuthError(w, 400, "passkey_failed", "That passkey couldn't be added. Try again.")
 		return
 	}
-	passkey, err := s.insertPasskey(r.Context(), id, credential, defaultPasskeyName(r.UserAgent(), parsed.AuthenticatorAttachment))
+	digest := currentSession(r.Context()).digest
+	passkey, err := s.insertPasskey(r.Context(), id, digest[:], credential, defaultPasskeyName(r.UserAgent(), parsed.AuthenticatorAttachment))
 	switch {
+	case errors.Is(err, errPasskeySessionEnded):
+		writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
+		return
 	case errors.Is(err, errPasskeyLimit):
 		writeAuthError(w, 409, "passkey_limit", "You have 10 passkeys, the most Dearo keeps. Remove one to add another.")
 		return
@@ -386,7 +397,7 @@ func (s *Service) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) 
 	writeAuthJSON(w, 201, map[string]Passkey{"passkey": passkey})
 }
 
-func (s *Service) insertPasskey(ctx context.Context, userID int64, credential *webauthn.Credential, name string) (Passkey, error) {
+func (s *Service) insertPasskey(ctx context.Context, userID int64, sessionDigest []byte, credential *webauthn.Credential, name string) (Passkey, error) {
 	aaguid := credential.Authenticator.AAGUID
 	if len(aaguid) != 16 {
 		aaguid = make([]byte, 16)
@@ -396,9 +407,16 @@ func (s *Service) insertPasskey(ctx context.Context, userID int64, credential *w
 		return Passkey{}, err
 	}
 	defer tx.Rollback(ctx)
-	var count int
-	if err = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM passkeys WHERE user_id = $1) FROM users WHERE id = $1 FOR UPDATE`, userID).Scan(&count); err != nil {
+	if _, err = tx.Exec(ctx, `SELECT FROM users WHERE id = $1 FOR UPDATE`, userID); err != nil {
 		return Passkey{}, err
+	}
+	var count int
+	var signedIn bool
+	if err = tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM passkeys WHERE user_id = $1), EXISTS (SELECT 1 FROM sessions WHERE user_id = $1 AND token_hash = $2 AND expires_at > $3)`, userID, sessionDigest, s.now()).Scan(&count, &signedIn); err != nil {
+		return Passkey{}, err
+	}
+	if !signedIn {
+		return Passkey{}, errPasskeySessionEnded
 	}
 	if count >= passkeyMax {
 		return Passkey{}, errPasskeyLimit
@@ -558,11 +576,11 @@ func (s *Service) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
 			return false, err
 		}
 		defer tx.Rollback(ctx)
-		tag, err := tx.Exec(ctx, `UPDATE passkeys SET sign_count = $3, backed_up = $4, last_used_at = $5 WHERE id = $1 AND user_id = $2 AND sign_count = $6`, owner.id, owner.userID, int64(credential.Authenticator.SignCount), credential.Flags.BackupState, row.now, owner.signCount)
+		tag, err := tx.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $4, $4, $5 FROM users WHERE id = $2 AND email_verified_at IS NOT NULL FOR SHARE`, row.digest, owner.userID, row.expires, row.now, row.label)
 		if err != nil || tag.RowsAffected() != 1 {
 			return false, err
 		}
-		tag, err = tx.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $4, $4, $5 FROM users WHERE id = $2 AND email_verified_at IS NOT NULL FOR SHARE`, row.digest, owner.userID, row.expires, row.now, row.label)
+		tag, err = tx.Exec(ctx, `UPDATE passkeys SET sign_count = $3, backed_up = $4, last_used_at = $5 WHERE id = $1 AND user_id = $2 AND sign_count = $6`, owner.id, owner.userID, int64(credential.Authenticator.SignCount), credential.Flags.BackupState, row.now, owner.signCount)
 		if err != nil || tag.RowsAffected() != 1 {
 			return false, err
 		}

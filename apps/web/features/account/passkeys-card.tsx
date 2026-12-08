@@ -149,7 +149,7 @@ function PasskeysBlock({ canAdd }: { canAdd: boolean }) {
       <div className={styles.blockText}>
         {passkeys === null && !loadError && <p className={frameStyles.settingHelp} role="status">Checking…</p>}
         {passkeys && <p className={styles.text}>Sign in with your fingerprint, face or screen lock instead of your password. A passkey also skips the two-factor code.</p>}
-        {passkeys && passkeys.length > 0 && <p className={frameStyles.settingHelp}>Changing your password keeps your passkeys, so remove any you don&apos;t recognise.</p>}
+        {passkeys && passkeys.length > 0 && <p className={frameStyles.settingHelp}>Remove any you don&apos;t recognise. Changing or resetting your password removes them all, and you can add yours again after.</p>}
         {passkeys && !canAdd && <p className={frameStyles.settingHelp}>This browser can&apos;t add passkeys. You can still rename or remove them here.</p>}
         {canAdd && full && <p className={frameStyles.settingHelp}>You have 10 passkeys, the most Dearo keeps. Remove one to add another.</p>}
       </div>

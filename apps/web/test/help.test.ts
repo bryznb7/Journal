@@ -34,7 +34,7 @@ test("AC-26 help answers", () => {
     "The reply is the same whether or not an account exists.", "The verify page asks for the sign-up password.",
     "Only verified accounts get a link, and it lasts 1 hour.", "The deletion is immediate and permanent, and unsent drafts on this device are cleared.", "wait 15 minutes",
     "not Forgot password", "already has an account", 'href="/forgot-password"', "12 characters", "signs you out on every device",
-    "turns off reminders", "Download a backup gives", "replaces everything", "version history", "cannot be restored", "Download a backup first", "Print or save as PDF lays out the days you choose for paper.",
+    "turns off reminders", "also removes your passkeys", "Download a backup gives", "replaces everything", "version history", "cannot be restored", "Download a backup first", "Print or save as PDF lays out the days you choose for paper.",
     'href="#export"', "Delete account", "current password", "other devices"]) assert.ok(html.includes(s), s);
 });
 
