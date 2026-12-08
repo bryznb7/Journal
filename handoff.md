@@ -1,6 +1,6 @@
 # Dearo handoff
 
-Last updated: 2026-12-07 by the orchestrator session on branch `ccr-e413a133-dgosfv` (draft PR #98 into `main`).
+Last updated: 2026-12-08 by the orchestrator session on branch `ccr-e413a133-dgosfv` (draft PR #98 into `main`).
 This file is the entry point for whoever takes the project next: what Dearo is, where it stands, what is in flight, what only the owner can do, and how to verify work.
 Facts about the running code live in `docs/CODEBASE.md` and `docs/codebase/*.md`; reasons live in `docs/adr/`. When this file and those disagree, they win; fix this file.
 
@@ -24,38 +24,51 @@ What remains for launch is mostly owner work on the server: README "Production s
 
 ### Done in this pass (on `ccr-e413a133-dgosfv`, verified)
 
-| Commit | Change | Issues |
+| Change | Why | Issues, ADR |
 |---|---|---|
-| fix(api): `\x0b` in blank-entry SQL | `E'\v'` is the letter v before PostgreSQL 18; entries of only "v" counted as blank | |
-| build(deps): no PostgreSQL major bumps | Dependabot #92 (18 to 19) would have left production unable to start its database; ADR 0068 | |
-| perf(api): index search and On this day | Migration 000014 (`pg_trgm`, stored `search_vector`, GIN); search 0.9 s to 4 ms on a 10-year account; ADR 0063 | #60 #62 #66 |
-| fix(api,web): version previews | Version history no longer sends 20 full texts (up to 80 MiB); previews plus one full text on demand; old route kept for old tabs; ADR 0064 | #72 |
-| fix(api): lease reminder claims | Migration 000015 `reminder_claims`: crash-safe leases, every claimed time remembered, bounded send pool | #63 #64 #65 |
-| fix(auth): privacy memory promise | Limiter pruned by ticker, email-change budget keyed by HMAC, unbiased recovery codes, migration 000016 persisted mail count, shared legal-value check; ADR 0066 | #90 #56 #58 #57 #61 |
-| perf(api): storage counter | Migration 000017 trigger-kept `users.storage_bytes`; capped saves 3x faster at the cap; ADR 0067 | #71 #70 #69 |
+| fix(api): `\x0b` in blank-entry SQL | `E'\v'` is the letter v before PostgreSQL 18; entries of only "v" counted as blank | ADR 0019 |
+| build(deps): no PostgreSQL major bumps | Dependabot #92 (18 to 19) would have left production unable to start its database | ADR 0068 |
+| perf(api): index search and On this day | Migration 000014 (`pg_trgm`, stored `search_vector`, GIN); search 0.9 s to 4 ms on a 10-year account | #60 #62 #66, ADR 0063 |
+| fix(api,web): version previews | Version history no longer sends 20 full texts (up to 80 MiB); previews plus one full text on demand | #72, ADR 0064 |
+| fix(api): lease reminder claims | Migration 000015 `reminder_claims`: crash-safe leases, every claimed time remembered, bounded send pool; the claim skips an account locked by a delete or a write instead of waiting | #63 #64 #65, ADR 0026 |
+| fix(auth): privacy memory promise | Limiter pruned by ticker, email-change budget keyed by HMAC, unbiased recovery codes, migration 000016 persisted mail count, shared legal-value check | #90 #56 #58 #57 #61, ADR 0066 |
+| perf(api): storage counter | Migration 000017 trigger-kept `users.storage_bytes`; capped saves 3x faster at the cap | #71 #70 #69, ADR 0067 |
+| feat: Life in weeks | `/life` draws the weeks of a life from the birth date and the written days (`GET /api/review/written-days`) | ADR 0072 |
+| feat(web): print or save as PDF | Settings > Print or save as PDF and `/print?from=&to=`, laid out by the browser from the journal-only read; "Print this year" on the year review | ADR 0070 |
+| feat(auth): passkeys | Migration 000018; sign in with a passkey (also skips the two-factor code), add, rename and remove in Security; off on an IP-address origin | ADR 0071 |
+| fix(auth): password change or reset removes passkeys | A passkey added by an intruder no longer survives the owner's reset; lock order fixed (a passkey sign-in during a password change deadlocked; a registration could outlive it) | ADR 0071, 0004 |
+| feat: journal import | Settings > Import reads Day One, Journey, Markdown or text files and Dearo backups in the browser and sends only dated text to `POST /api/import` (preview, then skip, add below or replace); no migration | ADR 0069 |
+| test(e2e): CI stack on `localhost` | `scripts/e2e-ci.sh` now uses `http://localhost:4318`, so the passkey e2e test runs in CI | ADR 0071 |
+
+Research behind the feature choices: `docs/superpowers/reports/2026-12-07-competitive-landscape.md`.
 
 ### In flight
 
-Agents work in git worktrees under `.claude/worktrees/` and are merged into the session branch by the orchestrator after review:
-- Journal import (ADR 0069), print / PDF export (ADR 0070), passkeys (migration 000018, ADR 0071), Life in weeks (ADR 0072).
-- An end-to-end run plus UX audit of every screen (report only), and an adversarial review of the merged reliability work.
+Agents work in git worktrees under `.claude/worktrees/` (ignored) and are merged into the session branch by the orchestrator after review and the full gate:
+- U1: Home and shell speed and trust (ADR 0073 planned), from the UX audit.
+- U2: cross-screen correctness from the UX audit: real 404s for bad signed-in route params (#77), goal end dates, default thought types for new accounts, a past year's review months, This week vs Other days on memories, thought tags and not-found, landing wording while legal is draft, cancelled-request logging, an e2e midnight flake (ADR 0074 planned).
+- R3: adversarial review of import and passkeys (leads: how long an import holds the account lock against autosave, a quadratic regex on hostile Journey HTML, days ahead of the browser's time zone dropped as future).
+- A6a: test-quality issues #67 #68 #73 #75 #81 #82 #84 #85 #86.
 
 ### Backlog after this pass
 
-- Code quality (open issues): lint suppressions #74 #76 #78 #79 #80 #81 #82, test quality #84 #85 #86 #95 #73 #67 #68, `goalsInProgress` parameter #75, real HTTP 404 for invalid params under signed-in routes #77.
+- A6b, after U1 and U2 land: the component lint suppressions #74 #76 #78 #79 #80 and #95 (render the thought editor in its tests).
+- U3: visual and accessibility polish from the UX audit (search on phones, icon alignment, version-history discoverability, Write/Read consistency, short-page footer, offline page heading and alert, axe label-in-name), and rewriting `apps/web/DESIGN.md`, which still describes the Open Planner design, not the shipped Day Leaf design.
+- A final full e2e run and UX re-audit on a throwaway stack.
+- Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
-- Open Dependabot pull requests: #92 must be closed, not merged (ADR 0068); #27 (Node 24 to 26) needs a CI run and the matching `.github/workflows/ci.yml` node version before merging.
-- `apps/web/DESIGN.md` still describes the Open Planner design, not the shipped Day Leaf design.
 - `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
 ## Waiting for the owner
 
-- Merge PR #98 to `main`, deploy, and run its migrations (000014 to 000018, all additive; README "Rollback" lists which downs are safe).
-- Close Dependabot #92; decide #27.
-- Stage 0 and 1 server work and gates (README "Production server"), legal review, store accounts.
+- Merge PR #98 to `main`, deploy, and run its migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
+- Close Dependabot #92 (ADR 0068); decide #27 (Node 24 to 26: needs a CI run and the matching `.github/workflows/ci.yml` node version).
+- Passkeys need a domain-name origin: on the server that is the public HTTPS origin; a local `start.cmd` stack on `127.0.0.1` shows no passkey controls.
+- Stage 0 and 1 server work and gates (README "Production server" O1 to O7, AC-11 to AC-24), the lawyer's review of the legal text (it now also covers import and passkeys), store accounts.
 
 ## How to verify
 
-With Docker (the owner's machine and CI): `bash scripts/ci.sh` runs `npm test`, the Go checks against PostgreSQL 18 in Docker, the sqlc drift check and the web build; `bash scripts/e2e-ci.sh` runs the Playwright suite against a throwaway Compose project.
-Without Docker (cloud sessions): PostgreSQL 16 from the OS packages, Go via `GOTOOLCHAIN=go1.27.4`, sqlc 1.31.1 from `go install`, and golang-migrate through `go run`; the orchestrator's helper scripts for this live outside the repository (`/var/tmp/daybook-bin/` in its container) and mirror `scripts/test-api.sh` minus the Docker parts.
+With Docker (the owner's machine and CI): `bash scripts/ci.sh` runs `npm test`, the Go checks against PostgreSQL 18 in Docker, the sqlc drift check and the web build; `bash scripts/e2e-ci.sh` runs the Playwright suite against a throwaway Compose project on `http://localhost:4318`.
+Without Docker (cloud sessions): PostgreSQL 16 from the OS packages, Go via `GOTOOLCHAIN=go1.27.4`, sqlc 1.31.1 from `go install`, and golang-migrate through `go run`; the orchestrator's helper scripts for this live outside the repository (`/var/tmp/daybook-bin/` in its container, with a README) and mirror `scripts/test-api.sh` minus the Docker parts.
 Since the `\x0b` fix, the whole Go suite also passes on PostgreSQL 16.
+govulncheck cannot reach vuln.go.dev from the cloud container; the CI `security` job runs it.
