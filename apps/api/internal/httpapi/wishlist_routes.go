@@ -33,7 +33,7 @@ func registerWishlistRoutes(mux *http.ServeMux, options Options) {
 		}
 	}
 	parseInput := func(response http.ResponseWriter, request *http.Request) (wishlist.Input, bool) {
-		object, requestError := readJSONObject(request, maxBodyBytes)
+		object, requestError := readJSONObject(request, maxSealedBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)
 			return wishlist.Input{}, false

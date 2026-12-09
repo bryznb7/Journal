@@ -89,3 +89,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0073](0073-instant-shell-and-settled-regions.md) | Web | The signed-in shell paints before the account check, and data regions appear once their first load settles |
 | [0074](0074-signed-in-route-params-404-in-proxy.md) | Web | Signed-in route params are checked in the proxy, so a bad one answers 404 |
 | [0075](0075-accessible-names-from-visible-text.md) | Web | A control's accessible name is its visible text, with extra words visually hidden |
+| [0076](0076-end-to-end-encryption.md) | Accounts | Journals are encrypted in the browser, and the server keeps only envelopes, dates and word counts |

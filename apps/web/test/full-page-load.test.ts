@@ -22,9 +22,9 @@ test("ADR 0033: sign-out, password change, account deletion and sign-up verifica
   const signOut = shell.slice(shell.indexOf("const signOutNow"), shell.indexOf("const signOut ="));
   assert.match(signOut, /identity\.sync\(null\);\s*fullPageLoad\("\/sign-in"\);/);
   const account = read("features/account/account-page.tsx");
-  assert.match(account, /await change\("\/api\/account\/password", "PUT", \{ currentPassword, newPassword \}\);\s*fullPageLoad\("\/sign-in"\);/);
-  assert.match(account, /forgetOfflineUser\(localStorage\); \} catch \{\}\s*fullPageLoad\("\/sign-up"\);/);
+  assert.match(account, /await change\("\/api\/account\/password", "PUT", await passwordChange\(account\.email, currentPassword, newPassword\)\);\s*fullPageLoad\("\/sign-in"\);/);
+  assert.match(account, /forgetOfflineUser\(localStorage\); \} catch \{\}\s*await forgetDeviceKey\(Number\(userId\)\)\.catch\(\(\) => \{\}\);\s*fullPageLoad\("\/sign-up"\);/);
   const forms = read("features/account/auth-forms.tsx");
-  assert.match(forms, /accountRequest\("\/api\/auth\/verify", \{ token, purpose: "verify", password \}\); fullPageLoad\("\/dashboard"\);/);
+  assert.match(forms, /sendPassword<SignedIn>\("\/api\/auth\/verify", account, password, \{ token, purpose: "verify" \}\);\s*await finishSignIn\(answer, wrapKey, setSetup, \(\) => fullPageLoad\("\/dashboard"\)\);/);
   for (const source of [shell, account, forms]) assert.doesNotMatch(source, /location\.assign\("/);
 });

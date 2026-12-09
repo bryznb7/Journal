@@ -18,7 +18,7 @@ const PARTS = [
 ] as const;
 
 const FACTS = [
-  { title: "Who can read it", body: "Entries are not end-to-end encrypted. The operator can technically read them but does not." },
+  { title: "Who can read it", body: "Only you. Your writing is encrypted in your browser before it is sent, so the operator cannot read it. Dates and word counts are not encrypted." },
   { title: "No tracking", body: "No analytics, ads or tracking. Nothing is sold or used for advertising." },
   { title: "Yours to take or delete", body: "Export a backup or Markdown whenever you like. Deleting your account deletes your data, and backup copies expire within about 8 weeks." }
 ];

@@ -23,18 +23,18 @@ func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {
 	bob := newTestUser(t, tx)
 	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
 	later, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{
-		Title: "Later", Notes: "", Category: "Uncategorized", StartsOn: "2026-09-03", EndsOn: "2026-09-05",
+		Title: seal("Later"), Notes: "", Category: seal("Uncategorized"), StartsOn: "2026-09-03", EndsOn: "2026-09-05",
 	}, now, "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
 	first, err := store.CreateWishlistItem(ctx, alice, wishlist.Input{
-		Title: "First", Notes: "note", Category: "Work", Progress: 35, StartsOn: "2026-09-01", EndsOn: "2026-09-30",
+		Title: seal("First"), Notes: seal("note"), Category: seal("Work"), Progress: 35, StartsOn: "2026-09-01", EndsOn: "2026-09-30",
 	}, now, "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.CreatedAt != "2026-09-02T10:11:12.345Z" || first.State != "active" || later.State != "upcoming" {
+	if first.CreatedAt != "2026-09-02T10:11:12.345Z" || first.State != "active" || later.State != "upcoming" || first.Title != seal("First") || first.Notes != seal("note") || first.Category != seal("Work") || later.Notes != "" {
 		t.Fatalf("first=%#v later=%#v", first, later)
 	}
 	items, err := store.ListWishlistItems(ctx, alice, "2026-09-02")
@@ -45,7 +45,7 @@ func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {
 		t.Fatalf("foreign get error = %v", err)
 	}
 	if _, err := store.UpdateWishlistItem(ctx, bob, first.ID, wishlist.Input{
-		Title: "No", Category: "Uncategorized", StartsOn: "2026-09-01", EndsOn: "2026-09-01",
+		Title: seal("No"), Category: seal("Uncategorized"), StartsOn: "2026-09-01", EndsOn: "2026-09-01",
 	}, now.Add(time.Hour), "2026-09-02"); !errors.Is(err, wishlist.ErrMissing) {
 		t.Fatalf("foreign update error = %v", err)
 	}
@@ -63,7 +63,7 @@ func TestConcurrentWishlistUpdateDeleteStaysTenantScoped(t *testing.T) {
 	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", []int64{alice, bob})
 	})
-	input := wishlist.Input{Title: "Keep", Category: "Uncategorized", StartsOn: "2026-09-01", EndsOn: "2026-09-30"}
+	input := wishlist.Input{Title: seal("Keep"), Category: seal("Uncategorized"), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}
 	item, err := store.CreateWishlistItem(ctx, alice, input, time.Now().UTC(), "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
@@ -112,14 +112,14 @@ func TestWishlistUpdatesPreserveCreationAndCanonicalizeTerminalTimes(t *testing.
 	userID := newTestUser(t, tx)
 	now := time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC)
 	created, err := store.CreateWishlistItem(ctx, userID, wishlist.Input{
-		Title: "Ship", Category: "Work", StartsOn: "2026-09-01", EndsOn: "2026-09-30",
+		Title: seal("Ship"), Category: seal("Work"), StartsOn: "2026-09-01", EndsOn: "2026-09-30",
 	}, now, "2026-09-02")
 	if err != nil {
 		t.Fatal(err)
 	}
 	completedAt := "2026-09-03T09:30:00.000Z"
 	updated, err := store.UpdateWishlistItem(ctx, userID, created.ID, wishlist.Input{
-		Title: "Ship", Category: "Work", Progress: 100, StartsOn: "2026-09-01", EndsOn: "2026-09-30", CompletedAt: &completedAt,
+		Title: seal("Ship"), Category: seal("Work"), Progress: 100, StartsOn: "2026-09-01", EndsOn: "2026-09-30", CompletedAt: &completedAt,
 	}, now.Add(24*time.Hour), "2026-09-03")
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestWishlistCreateAndUpdateStateMatchesListForCompatibilityZoneToday(t *tes
 	now := time.Date(2026, 11, 13, 17, 0, 0, 0, time.UTC)
 	const today = "2026-11-14"
 	created, err := store.CreateWishlistItem(ctx, userID, wishlist.Input{
-		Title: "x", Category: "Uncategorized", StartsOn: "2026-11-14", EndsOn: "2026-11-20",
+		Title: seal("x"), Category: seal("Uncategorized"), StartsOn: "2026-11-14", EndsOn: "2026-11-20",
 	}, now, today)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestWishlistCreateAndUpdateStateMatchesListForCompatibilityZoneToday(t *tes
 		t.Fatalf("created state = %q, listed state = %q, want both active", created.State, items[0].State)
 	}
 	updated, err := store.UpdateWishlistItem(ctx, userID, created.ID, wishlist.Input{
-		Title: "x", Category: "Uncategorized", StartsOn: "2026-11-10", EndsOn: "2026-11-13",
+		Title: seal("x"), Category: seal("Uncategorized"), StartsOn: "2026-11-10", EndsOn: "2026-11-13",
 	}, now, today)
 	if err != nil {
 		t.Fatal(err)

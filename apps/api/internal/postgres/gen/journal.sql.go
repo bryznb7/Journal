@@ -12,8 +12,8 @@ import (
 )
 
 const copyJournalVersionsForDates = `-- name: CopyJournalVersionsForDates :exec
-INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
-SELECT stored.user_id, stored.date, stored.content, stored.updated_at, GREATEST(stored.updated_at, $1::timestamptz)
+INSERT INTO journal_versions (user_id, date, content, words, excerpt, saved_at, created_at)
+SELECT stored.user_id, stored.date, stored.content, stored.words, stored.excerpt, stored.updated_at, GREATEST(stored.updated_at, $1::timestamptz)
 FROM daily_entries AS stored
 WHERE stored.user_id = $2::bigint AND stored.date = ANY($3::date[])
 ORDER BY stored.date
@@ -46,7 +46,7 @@ func (q *Queries) DeleteJournalVersions(ctx context.Context, arg DeleteJournalVe
 }
 
 const getDailyEntry = `-- name: GetDailyEntry :one
-SELECT date, content, created_at, updated_at
+SELECT date, content, words, excerpt, created_at, updated_at
 FROM daily_entries
 WHERE user_id = $1 AND date = $2
 `
@@ -59,6 +59,8 @@ type GetDailyEntryParams struct {
 type GetDailyEntryRow struct {
 	Date      pgtype.Date        `json:"date"`
 	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -69,6 +71,8 @@ func (q *Queries) GetDailyEntry(ctx context.Context, arg GetDailyEntryParams) (G
 	err := row.Scan(
 		&i.Date,
 		&i.Content,
+		&i.Words,
+		&i.Excerpt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -105,7 +109,7 @@ SELECT EXISTS (
     SELECT 1
     FROM daily_entries
     WHERE user_id = $1
-      AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+      AND words > 0
 )
 `
 
@@ -117,11 +121,14 @@ func (q *Queries) HasJournalEntries(ctx context.Context, userID int64) (bool, er
 }
 
 const importDailyEntries = `-- name: ImportDailyEntries :exec
-INSERT INTO daily_entries (user_id, date, content, created_at, updated_at)
-SELECT $1::bigint, imported.date, imported.content, $2::timestamptz, $2::timestamptz
-FROM (SELECT unnest($3::date[]) AS date, unnest($4::text[]) AS content) AS imported
+INSERT INTO daily_entries (user_id, date, content, words, excerpt, created_at, updated_at)
+SELECT $1::bigint, imported.date, imported.content, imported.words, imported.excerpt, $2::timestamptz, $2::timestamptz
+FROM (SELECT unnest($3::date[]) AS date, unnest($4::text[]) AS content,
+             unnest($5::integer[]) AS words, unnest($6::text[]) AS excerpt) AS imported
 ON CONFLICT (user_id, date) DO UPDATE
 SET content = EXCLUDED.content,
+    words = EXCLUDED.words,
+    excerpt = EXCLUDED.excerpt,
     updated_at = GREATEST(daily_entries.updated_at, EXCLUDED.updated_at)
 `
 
@@ -130,6 +137,8 @@ type ImportDailyEntriesParams struct {
 	Now      pgtype.Timestamptz `json:"now"`
 	Dates    []pgtype.Date      `json:"dates"`
 	Contents []string           `json:"contents"`
+	Words    []int32            `json:"words"`
+	Excerpts []string           `json:"excerpts"`
 }
 
 func (q *Queries) ImportDailyEntries(ctx context.Context, arg ImportDailyEntriesParams) error {
@@ -138,19 +147,23 @@ func (q *Queries) ImportDailyEntries(ctx context.Context, arg ImportDailyEntries
 		arg.Now,
 		arg.Dates,
 		arg.Contents,
+		arg.Words,
+		arg.Excerpts,
 	)
 	return err
 }
 
 const insertJournalVersion = `-- name: InsertJournalVersion :exec
-INSERT INTO journal_versions (user_id, date, content, saved_at, created_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO journal_versions (user_id, date, content, words, excerpt, saved_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertJournalVersionParams struct {
 	UserID    int64              `json:"user_id"`
 	Date      pgtype.Date        `json:"date"`
 	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 	SavedAt   pgtype.Timestamptz `json:"saved_at"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
@@ -160,6 +173,8 @@ func (q *Queries) InsertJournalVersion(ctx context.Context, arg InsertJournalVer
 		arg.UserID,
 		arg.Date,
 		arg.Content,
+		arg.Words,
+		arg.Excerpt,
 		arg.SavedAt,
 		arg.CreatedAt,
 	)
@@ -187,7 +202,7 @@ func (q *Queries) LatestJournalVersionCreatedAt(ctx context.Context, arg LatestJ
 }
 
 const listDailyEntriesByDates = `-- name: ListDailyEntriesByDates :many
-SELECT date, content
+SELECT date, octet_length(content)::bigint AS content_bytes, octet_length(excerpt)::bigint AS excerpt_bytes, words
 FROM daily_entries
 WHERE user_id = $1 AND date = ANY($2::date[])
 `
@@ -198,8 +213,10 @@ type ListDailyEntriesByDatesParams struct {
 }
 
 type ListDailyEntriesByDatesRow struct {
-	Date    pgtype.Date `json:"date"`
-	Content string      `json:"content"`
+	Date         pgtype.Date `json:"date"`
+	ContentBytes int64       `json:"content_bytes"`
+	ExcerptBytes int64       `json:"excerpt_bytes"`
+	Words        int32       `json:"words"`
 }
 
 func (q *Queries) ListDailyEntriesByDates(ctx context.Context, arg ListDailyEntriesByDatesParams) ([]ListDailyEntriesByDatesRow, error) {
@@ -211,7 +228,12 @@ func (q *Queries) ListDailyEntriesByDates(ctx context.Context, arg ListDailyEntr
 	var items []ListDailyEntriesByDatesRow
 	for rows.Next() {
 		var i ListDailyEntriesByDatesRow
-		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+		if err := rows.Scan(
+			&i.Date,
+			&i.ContentBytes,
+			&i.ExcerptBytes,
+			&i.Words,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -228,7 +250,7 @@ FROM daily_entries
 WHERE user_id = $1
   AND date >= $2
   AND date < $3
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date
 `
 
@@ -292,6 +314,52 @@ func (q *Queries) ListJournalVersionIDs(ctx context.Context, arg ListJournalVers
 	return items, nil
 }
 
+const listJournalVersionPreviews = `-- name: ListJournalVersionPreviews :many
+SELECT id, saved_at, words, excerpt
+FROM journal_versions
+WHERE user_id = $1 AND date = $2
+ORDER BY id DESC
+LIMIT $3
+`
+
+type ListJournalVersionPreviewsParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+	Limit  int32       `json:"limit"`
+}
+
+type ListJournalVersionPreviewsRow struct {
+	ID      int64              `json:"id"`
+	SavedAt pgtype.Timestamptz `json:"saved_at"`
+	Words   int32              `json:"words"`
+	Excerpt string             `json:"excerpt"`
+}
+
+func (q *Queries) ListJournalVersionPreviews(ctx context.Context, arg ListJournalVersionPreviewsParams) ([]ListJournalVersionPreviewsRow, error) {
+	rows, err := q.db.Query(ctx, listJournalVersionPreviews, arg.UserID, arg.Date, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListJournalVersionPreviewsRow
+	for rows.Next() {
+		var i ListJournalVersionPreviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SavedAt,
+			&i.Words,
+			&i.Excerpt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listJournalVersions = `-- name: ListJournalVersions :many
 SELECT content, saved_at
 FROM journal_versions
@@ -336,7 +404,7 @@ SELECT date
 FROM daily_entries
 WHERE user_id = $1
   AND date <= $2
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date DESC
 `
 
@@ -414,10 +482,12 @@ func (q *Queries) PruneJournalVersionsForDates(ctx context.Context, arg PruneJou
 }
 
 const saveDailyEntry = `-- name: SaveDailyEntry :one
-INSERT INTO daily_entries (user_id, date, content, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $4)
+INSERT INTO daily_entries (user_id, date, content, words, excerpt, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6)
 ON CONFLICT (user_id, date) DO UPDATE
 SET content = EXCLUDED.content,
+    words = EXCLUDED.words,
+    excerpt = EXCLUDED.excerpt,
     updated_at = EXCLUDED.updated_at
 RETURNING date, content, created_at, updated_at
 `
@@ -426,6 +496,8 @@ type SaveDailyEntryParams struct {
 	UserID    int64              `json:"user_id"`
 	Date      pgtype.Date        `json:"date"`
 	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
@@ -441,6 +513,8 @@ func (q *Queries) SaveDailyEntry(ctx context.Context, arg SaveDailyEntryParams) 
 		arg.UserID,
 		arg.Date,
 		arg.Content,
+		arg.Words,
+		arg.Excerpt,
 		arg.CreatedAt,
 	)
 	var i SaveDailyEntryRow

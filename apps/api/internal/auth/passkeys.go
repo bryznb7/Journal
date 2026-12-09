@@ -89,11 +89,13 @@ func (p passkeyRecord) credential() webauthn.Credential {
 
 type passkeyOwner struct {
 	passkeyRecord
-	userID   int64
-	handle   []byte
-	email    string
-	name     string
-	verified *time.Time
+	userID     int64
+	handle     []byte
+	email      string
+	name       string
+	verified   *time.Time
+	version    int16
+	encryption string
 }
 
 type execer interface {
@@ -515,8 +517,8 @@ func (s *Service) passkeySignInBegin(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) findPasskeyOwner(ctx context.Context, credentialID []byte) (passkeyOwner, error) {
 	var owner passkeyOwner
-	err := s.db.QueryRow(ctx, `SELECT p.id, p.credential_id, p.public_key, p.sign_count, p.aaguid, p.transports, p.backup_eligible, p.backed_up, u.id, u.passkey_handle, u.email, u.display_name, u.email_verified_at FROM passkeys AS p JOIN users AS u ON u.id = p.user_id WHERE p.credential_id = $1`, credentialID).Scan(
-		&owner.id, &owner.credentialID, &owner.publicKey, &owner.signCount, &owner.aaguid, &owner.transports, &owner.backupEligible, &owner.backedUp, &owner.userID, &owner.handle, &owner.email, &owner.name, &owner.verified)
+	err := s.db.QueryRow(ctx, `SELECT p.id, p.credential_id, p.public_key, p.sign_count, p.aaguid, p.transports, p.backup_eligible, p.backed_up, u.id, u.passkey_handle, u.email, u.display_name, u.email_verified_at, u.auth_version, u.encryption_state FROM passkeys AS p JOIN users AS u ON u.id = p.user_id WHERE p.credential_id = $1`, credentialID).Scan(
+		&owner.id, &owner.credentialID, &owner.publicKey, &owner.signCount, &owner.aaguid, &owner.transports, &owner.backupEligible, &owner.backedUp, &owner.userID, &owner.handle, &owner.email, &owner.name, &owner.verified, &owner.version, &owner.encryption)
 	return owner, err
 }
 
@@ -570,13 +572,18 @@ func (s *Service) passkeySignInFinish(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 403, "email_unverified", "Verify your email before signing in.")
 		return
 	}
-	s.openSession(w, r, owner.userID, owner.email, owner.name, func(ctx context.Context, row sessionRow) (bool, error) {
+	if owner.version == 0 {
+		passwordUpgrade(w)
+		return
+	}
+	reply := signedIn{Account: Account{ID: strconv.FormatInt(owner.userID, 10), Email: owner.email, Name: owner.name, Encryption: owner.encryption}}
+	s.openSession(w, r, reply, func(ctx context.Context, row sessionRow) (bool, error) {
 		tx, err := s.db.Begin(ctx)
 		if err != nil {
 			return false, err
 		}
 		defer tx.Rollback(ctx)
-		tag, err := tx.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $4, $4, $5 FROM users WHERE id = $2 AND email_verified_at IS NOT NULL FOR SHARE`, row.digest, owner.userID, row.expires, row.now, row.label)
+		tag, err := tx.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $4, $4, $5 FROM users WHERE id = $2 AND email_verified_at IS NOT NULL AND auth_version = 1 FOR SHARE`, row.digest, owner.userID, row.expires, row.now, row.label)
 		if err != nil || tag.RowsAffected() != 1 {
 			return false, err
 		}

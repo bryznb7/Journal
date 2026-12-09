@@ -101,7 +101,7 @@ test("README runbook covers release, rollback and patching", () => {
   assert.ok(!section("Deploy").includes("roll back the Caddyfile"));
   has("Rollback", ["--no-build", "keep the new checkout"]);
   const storageCommand = "dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql";
-  has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml", storageCommand, "30 MiB"]);
+  has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml", storageCommand, "42 MiB"]);
   const proxy = "dc up -d --no-deps --force-recreate proxy";
   for (const bullet of ["- **No migration in the release:**", "- **Additive migrations in the release:**"]) {
     const line = section("Rollback").split("\n").find((l) => l.startsWith(bullet)) ?? "";

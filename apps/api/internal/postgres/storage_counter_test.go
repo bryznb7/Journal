@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"daybook/api/internal/daily"
 	"daybook/api/internal/journalimport"
 	"daybook/api/internal/postgres/gen"
 	"daybook/api/internal/thoughts"
@@ -82,7 +83,7 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 
 	for index := range 26 {
 		clock = clock.Add(time.Second)
-		if _, err := roomy.SaveDailyEntry(ctx, users[0], dates[0], strings.Repeat("v", index+1), nil, true, clock); err != nil {
+		if _, err := roomy.SaveDailyEntry(ctx, users[0], dates[0], sealed(strings.Repeat("v", index+1)), nil, true, clock); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -90,10 +91,10 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 		t.Fatalf("versions after 26 snapshots = %d, want %d", len(got), maxJournalVersions)
 	}
 	check("pruned snapshots")
-	if _, err := roomy.SaveDailyEntry(ctx, users[0], dates[1], strings.Repeat("f", int(tight.storageCap)), nil, false, clock); err != nil {
+	if _, err := roomy.SaveDailyEntry(ctx, users[0], dates[1], sealed(strings.Repeat("f", int(tight.storageCap))), nil, false, clock); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tight.CreateThought(ctx, users[0], thoughts.Input{Content: "grows"}, clock); !errors.Is(err, ErrStorageFull) {
+	if _, err := tight.CreateThought(ctx, users[0], thoughtInput(nil, "grows"), clock); !errors.Is(err, ErrStorageFull) {
 		t.Fatalf("CreateThought over the tight cap: err = %v, want ErrStorageFull", err)
 	}
 	check("a refused write")
@@ -114,29 +115,29 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 				return err
 			}
 			base := []*string{nil, current.UpdatedAt, &stale}[random.IntN(3)]
-			_, err = store.SaveDailyEntry(ctx, user, date, content, base, random.IntN(3) == 0, clock)
+			_, err = store.SaveDailyEntry(ctx, user, date, sealed(content), base, random.IntN(3) == 0, clock)
 			return err
 		}},
 		{"DeleteJournalVersions", func(store *Store, user int64) error {
 			return store.DeleteJournalVersions(ctx, user, dates[random.IntN(len(dates))])
 		}},
 		{"CreateThoughtType", func(store *Store, user int64) error {
-			_, err := store.CreateThoughtType(ctx, user, []string{"Idea", "Plan", "Work", "Rêve", "\U0001F600"}[random.IntN(5)])
+			_, err := store.CreateThoughtType(ctx, user, seal([]string{"Idea", "Plan", "Work", "Rêve", "\U0001F600"}[random.IntN(5)]))
 			return err
 		}},
 		{"RenameThoughtType", func(store *Store, user int64) error {
-			_, err := store.RenameThoughtType(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)), "Renamed "+name(20))
+			_, err := store.RenameThoughtType(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)), seal("Renamed "+name(20)))
 			return err
 		}},
 		{"DeleteThoughtType", func(store *Store, user int64) error {
 			return store.DeleteThoughtType(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)))
 		}},
 		{"CreateThought", func(store *Store, user int64) error {
-			input := thoughts.Input{Content: text(800)}
+			var title *string
 			if random.IntN(2) == 0 {
-				title := "T" + name(40)
-				input.Title = &title
+				title = stringPointerPG("T" + name(40))
 			}
+			input := thoughtInput(title, text(800))
 			if id := pick(userIDs(t, tx, "SELECT id FROM thought_types WHERE user_id = $1", user)); id > 0 && random.IntN(2) == 0 {
 				input.TypeID = &id
 			}
@@ -144,11 +145,11 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 			return err
 		}},
 		{"UpdateThought", func(store *Store, user int64) error {
-			input := thoughts.Input{Content: text(800)}
+			var title *string
 			if random.IntN(2) == 0 {
-				title := "T" + name(40)
-				input.Title = &title
+				title = stringPointerPG("T" + name(40))
 			}
+			input := thoughtInput(title, text(800))
 			_, err := store.UpdateThought(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thoughts WHERE user_id = $1", user)), input, clock)
 			return err
 		}},
@@ -156,12 +157,12 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 			return store.DeleteThought(ctx, user, pick(userIDs(t, tx, "SELECT id FROM thoughts WHERE user_id = $1", user)))
 		}},
 		{"CreateWishlistItem", func(store *Store, user int64) error {
-			_, err := store.CreateWishlistItem(ctx, user, wishlist.Input{Title: "W" + name(40), Notes: text(400), Category: "C" + name(10), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, clock, "2026-09-01")
+			_, err := store.CreateWishlistItem(ctx, user, wishlist.Input{Title: seal("W" + name(40)), Notes: seal(text(400)), Category: seal("C" + name(10)), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, clock, "2026-09-01")
 			return err
 		}},
 		{"UpdateWishlistItem", func(store *Store, user int64) error {
 			id := pick(userIDs(t, tx, "SELECT id FROM wishlist_items WHERE user_id = $1", user))
-			_, err := store.UpdateWishlistItem(ctx, user, id, wishlist.Input{Title: "W" + name(40), Notes: text(400), Category: "C" + name(10), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, clock, "2026-09-01")
+			_, err := store.UpdateWishlistItem(ctx, user, id, wishlist.Input{Title: seal("W" + name(40)), Notes: seal(text(400)), Category: seal("C" + name(10)), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, clock, "2026-09-01")
 			return err
 		}},
 		{"DeleteWishlistItem", func(store *Store, user int64) error {
@@ -171,14 +172,15 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 			entries := []journalimport.Entry{}
 			for _, date := range dates {
 				if random.IntN(2) == 0 {
-					entries = append(entries, journalimport.Entry{Date: date, Content: "imported " + text(1500)})
+					action := []journalimport.Action{journalimport.Create, journalimport.Merge, journalimport.Replace}[random.IntN(3)]
+					entries = append(entries, entry(date, action, "imported "+text(1500)))
 				}
 			}
 			if len(entries) == 0 {
 				return nil
 			}
 			clock = clock.Add(time.Minute)
-			_, err := store.ImportDailyEntries(ctx, user, entries, []journalimport.Policy{journalimport.Skip, journalimport.Merge, journalimport.Replace}[random.IntN(3)], clock)
+			_, err := store.ImportDailyEntries(ctx, user, entries, clock)
 			return err
 		}},
 		{"RestoreBackup", func(store *Store, user int64) error {
@@ -204,7 +206,7 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 			return nil
 		}},
 	}
-	expected := []error{ErrStorageFull, thoughts.ErrDuplicateType, thoughts.ErrThoughtTypeMissing, thoughts.ErrThoughtMissing, wishlist.ErrMissing}
+	expected := []error{ErrStorageFull, thoughts.ErrThoughtTypeMissing, thoughts.ErrThoughtMissing, wishlist.ErrMissing}
 	ran := map[string]bool{}
 	for step := range 700 {
 		write := writes[0]
@@ -230,22 +232,27 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 	}
 }
 
-func TestStorageBytesMigrationBackfillsEveryAccount(t *testing.T) {
+func TestEncryptionMigrationBackfillsPreviewsAndKeepsTheCounter(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user, other := newTestUser(t, tx), newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	plain := func(text string) daily.Sealed { return daily.Sealed{Content: text, Words: goWordCount(text)} }
+	long := strings.Repeat("word ", 100) + "\u00a0end"
 	for _, id := range []int64{user, other} {
-		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-01", "first "+strings.Repeat("é", int(id%7)+1), nil, false, stamp); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-01", plain("first "+strings.Repeat("é", int(id%7)+1)), nil, false, stamp); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-01", "second", nil, true, stamp.Add(time.Minute)); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-01", plain(" second\u3000day "), nil, true, stamp.Add(time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.SaveDailyEntry(ctx, id, "2026-09-02", plain(long), nil, false, stamp); err != nil {
 			t.Fatal(err)
 		}
 		kind, err := store.CreateThoughtType(ctx, id, "Idea")
 		if err != nil {
 			t.Fatal(err)
 		}
-		title := "title"
+		title := "title words"
 		if _, err := store.CreateThought(ctx, id, thoughts.Input{TypeID: &kind.ID, Title: &title, Content: "\U0001F600 thought"}, stamp); err != nil {
 			t.Fatal(err)
 		}
@@ -254,9 +261,9 @@ func TestStorageBytesMigrationBackfillsEveryAccount(t *testing.T) {
 		}
 	}
 	migration := func(direction string) string {
-		paths, err := filepath.Glob(filepath.Join("..", "..", "db", "migrations", "000017_*."+direction+".sql"))
+		paths, err := filepath.Glob(filepath.Join("..", "..", "db", "migrations", "000019_*."+direction+".sql"))
 		if err != nil || len(paths) != 1 {
-			t.Fatalf("migration 000017 %s: %v, %v", direction, paths, err)
+			t.Fatalf("migration 000019 %s: %v, %v", direction, paths, err)
 		}
 		body, err := os.ReadFile(paths[0])
 		if err != nil {
@@ -275,7 +282,35 @@ func TestStorageBytesMigrationBackfillsEveryAccount(t *testing.T) {
 			t.Fatalf("after the migration: storage_bytes = %d, UserStorageBytes = %d", counter, sum)
 		}
 	}
-	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-02", "after", nil, false, stamp); err != nil {
+	for date, text := range map[string]string{"2026-09-01": " second\u3000day ", "2026-09-02": long} {
+		words, excerpt := dayPreview(t, tx, user, date)
+		wantWords, wantExcerpt := daily.Preview(text)
+		if words != wantWords || excerpt != "plain:"+wantExcerpt {
+			t.Fatalf("%s backfilled words = %d, excerpt = %q; want %d, %q", date, words, excerpt, wantWords, wantExcerpt)
+		}
+	}
+	var versionWords int
+	var versionExcerpt string
+	if err := tx.QueryRow(ctx, "SELECT words, excerpt FROM journal_versions WHERE user_id = $1", user).Scan(&versionWords, &versionExcerpt); err != nil {
+		t.Fatal(err)
+	}
+	if wantWords, wantExcerpt := daily.Preview("first " + strings.Repeat("é", int(user%7)+1)); versionWords != wantWords || versionExcerpt != wantExcerpt {
+		t.Fatalf("version backfilled words = %d, excerpt = %q", versionWords, versionExcerpt)
+	}
+	var thoughtWords int
+	var thoughtExcerpt string
+	if err := tx.QueryRow(ctx, "SELECT words, excerpt FROM thoughts WHERE user_id = $1", user).Scan(&thoughtWords, &thoughtExcerpt); err != nil {
+		t.Fatal(err)
+	}
+	if _, wantExcerpt := daily.Preview("\U0001F600 thought"); thoughtWords != 4 || thoughtExcerpt != wantExcerpt {
+		t.Fatalf("thought backfilled words = %d, excerpt = %q", thoughtWords, thoughtExcerpt)
+	}
+	var state string
+	var rev int64
+	if err := tx.QueryRow(ctx, "SELECT encryption_state, content_rev FROM users WHERE id = $1", user).Scan(&state, &rev); err != nil || state != "none" || rev == 0 {
+		t.Fatalf("after the migration: state = %q, content_rev = %d, %v", state, rev, err)
+	}
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-03", sealed("after"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	if counter, sum := storageCounter(t, tx, user); counter != sum {
@@ -290,22 +325,22 @@ func TestDeletesWaitForTheUserLockBeforeTheirRows(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", user) })
 	store := NewStore(pool)
 	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
-	kind, err := store.CreateThoughtType(ctx, user, "Idea")
+	kind, err := store.CreateThoughtType(ctx, user, seal("Idea"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	thought, err := store.CreateThought(ctx, user, thoughts.Input{Content: "thought"}, stamp)
+	thought, err := store.CreateThought(ctx, user, thoughtInput(nil, "thought"), stamp)
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := store.CreateWishlistItem(ctx, user, wishlist.Input{Title: "w", Category: "c", StartsOn: "2026-09-01", EndsOn: "2026-09-02"}, stamp, "2026-09-01")
+	item, err := store.CreateWishlistItem(ctx, user, wishlist.Input{Title: seal("w"), Category: seal("c"), StartsOn: "2026-09-01", EndsOn: "2026-09-02"}, stamp, "2026-09-01")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "old", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", sealed("old"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "new", nil, true, stamp.Add(time.Minute)); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", sealed("new"), nil, true, stamp.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 

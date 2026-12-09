@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DEFAULT_THOUGHT_TYPES } from "../lib/journal-keys";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createDeleteQueue, createThoughtSave, flushOnLeave, forgetThoughtCreate, isThoughtId, parseThoughtDraft, typeChipClass } from "../lib/thoughts";
@@ -308,8 +309,7 @@ test("the capture defaults to the type of the newest thought that still exists",
 });
 
 test("the thought types a new account starts with each get a starter and their own colour", () => {
-  const source = readFileSync(new URL("../../api/internal/auth/routes.go", import.meta.url), "utf8");
-  const names = [...(/defaultThoughtTypes = \[\]string\{([^}]*)\}/.exec(source)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  const names = DEFAULT_THOUGHT_TYPES;
   assert.deepEqual(names, ["Gratitude", "Idea", "Question"]);
   const types = names.map((name, index) => ({ id: index + 1, name }));
   assert.deepEqual(starters(types).map((item) => item.name), names);

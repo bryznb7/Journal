@@ -18,19 +18,17 @@ type thoughtStore interface {
 	CreateThought(context.Context, int64, thoughts.Input, time.Time) (thoughts.Thought, error)
 	UpdateThought(context.Context, int64, int64, thoughts.Input, time.Time) (thoughts.Thought, error)
 	DeleteThought(context.Context, int64, int64) error
-	SearchThoughts(context.Context, int64, string, *int64) ([]thoughts.Thought, error)
+	ListThoughts(context.Context, int64, *int64) ([]thoughts.Thought, error)
 	ListThoughtsCreatedBetween(context.Context, int64, time.Time, time.Time) ([]thoughts.Thought, error)
 }
 
 func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 	handleError := func(response http.ResponseWriter, request *http.Request, err error) {
 		switch {
-		case errors.Is(err, thoughts.ErrDuplicateType):
-			writeError(response, apiError{Status: http.StatusConflict, Code: "duplicate_type", Message: err.Error()})
 		case errors.Is(err, thoughts.ErrThoughtTypeMissing), errors.Is(err, thoughts.ErrThoughtMissing):
 			notFound(response)
 		case errors.Is(err, thoughts.ErrInvalidThoughtType), errors.Is(err, thoughts.ErrInvalidThought), errors.Is(err, thoughts.ErrInvalidTitle),
-			errors.Is(err, thoughts.ErrInvalidRange), errors.Is(err, thoughts.ErrInvalidSearch):
+			errors.Is(err, thoughts.ErrInvalidRange):
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()})
 		default:
 			writeStorageError(response, request, options.Logger, err)
@@ -54,7 +52,7 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		object, requestError := readJSONObject(request, maxBodyBytes)
+		object, requestError := readJSONObject(request, maxSealedBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)
 			return
@@ -80,7 +78,7 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		object, requestError := readJSONObject(request, maxBodyBytes)
+		object, requestError := readJSONObject(request, maxSealedBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)
 			return
@@ -140,12 +138,7 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 			}
 			typeID = &parsed
 		}
-		query, err := thoughts.SearchQuery(request.URL.Query().Get("q"))
-		if err != nil {
-			handleError(response, request, err)
-			return
-		}
-		values, err := options.Store.SearchThoughts(request.Context(), id, query, typeID)
+		values, err := options.Store.ListThoughts(request.Context(), id, typeID)
 		if err != nil {
 			handleError(response, request, err)
 			return
@@ -157,7 +150,7 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		object, requestError := readJSONObject(request, maxBodyBytes)
+		object, requestError := readJSONObject(request, maxSealedBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)
 			return
@@ -199,7 +192,7 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		object, requestError := readJSONObject(request, maxBodyBytes)
+		object, requestError := readJSONObject(request, maxSealedBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)
 			return

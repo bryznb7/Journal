@@ -31,7 +31,8 @@ func (s *Store) GetDailyEntry(ctx context.Context, userID int64, value string) (
 	return journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt), nil
 }
 
-func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content string, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
+func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value string, entry daily.Sealed, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
+	content := entry.Content
 	date, err := daily.Date(value)
 	if err != nil {
 		return daily.DailyEntry{}, err
@@ -56,10 +57,9 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	}
 	copied, other := false, false
 	var exempt int64
-	if exists && daily.TrimBlank(old.Content) != "" && old.Content != content {
+	if exists && old.Words > 0 && old.Content != content {
 		other = base != nil && *base != *timestampString(old.UpdatedAt)
-		kept := daily.TrimBlank(content)
-		undo := kept == "" || len(kept) < len(daily.TrimBlank(old.Content))/2
+		undo := entry.Words == 0 || entry.Words < int(old.Words)/2
 		due := other || snapshot || undo
 		intervalOnly := false
 		if !due {
@@ -73,15 +73,15 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 			due = now.Sub(ref.Time) >= journalVersionInterval
 			intervalOnly = due
 		}
-		if intervalOnly && before+int64(len(content))+256 > s.storageCap {
+		if intervalOnly && before+int64(len(content)+len(entry.Excerpt))+256 > s.storageCap {
 			due = false
 		}
 		if due && !other && (undo || snapshot && len(content) <= len(old.Content)) {
-			exempt = int64(len(old.Content)) + 256
+			exempt = int64(len(old.Content)+len(old.Excerpt)) + 256
 		}
 		if due {
 			if err := queries.InsertJournalVersion(ctx, gen.InsertJournalVersionParams{
-				UserID: userID, Date: day, Content: old.Content, SavedAt: old.UpdatedAt,
+				UserID: userID, Date: day, Content: old.Content, Words: old.Words, Excerpt: old.Excerpt, SavedAt: old.UpdatedAt,
 				CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 			}); err != nil {
 				return daily.DailyEntry{}, busy(err)
@@ -93,7 +93,7 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 		}
 	}
 	row, err := queries.SaveDailyEntry(ctx, gen.SaveDailyEntryParams{
-		UserID: userID, Date: day, Content: content,
+		UserID: userID, Date: day, Content: content, Words: int32(entry.Words), Excerpt: entry.Excerpt,
 		CreatedAt: pgtype.Timestamptz{Time: now, Valid: true},
 	})
 	if err != nil {
@@ -105,9 +105,9 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value, content
 	if err := tx.Commit(ctx); err != nil {
 		return daily.DailyEntry{}, busy(err)
 	}
-	entry := journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt)
-	entry.OtherDevice = copied && other
-	return entry, nil
+	saved := journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt)
+	saved.OtherDevice = copied && other
+	return saved, nil
 }
 
 func (s *Store) ListJournalVersions(ctx context.Context, userID int64, value string) ([]daily.JournalVersion, error) {
@@ -131,23 +131,13 @@ func (s *Store) ListJournalVersionPreviews(ctx context.Context, userID int64, va
 	if err != nil {
 		return nil, err
 	}
-	day := pgtype.Date{Time: date, Valid: true}
-	queries := gen.New(s.db)
-	ids, err := queries.ListJournalVersionIDs(ctx, gen.ListJournalVersionIDsParams{UserID: userID, Date: day, Limit: maxJournalVersions})
+	rows, err := gen.New(s.db).ListJournalVersionPreviews(ctx, gen.ListJournalVersionPreviewsParams{UserID: userID, Date: pgtype.Date{Time: date, Valid: true}, Limit: maxJournalVersions})
 	if err != nil {
 		return nil, err
 	}
-	values := make([]daily.JournalVersionPreview, 0, len(ids))
-	for _, id := range ids {
-		row, err := queries.GetJournalVersion(ctx, gen.GetJournalVersionParams{UserID: userID, Date: day, ID: id})
-		if errors.Is(err, pgx.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		words, excerpt := daily.Preview(row.Content)
-		values = append(values, daily.JournalVersionPreview{ID: row.ID, SavedAt: *timestampString(row.SavedAt), Words: words, Excerpt: excerpt})
+	values := make([]daily.JournalVersionPreview, len(rows))
+	for index, row := range rows {
+		values[index] = daily.JournalVersionPreview{ID: row.ID, SavedAt: *timestampString(row.SavedAt), Words: int(row.Words), Excerpt: row.Excerpt}
 	}
 	return values, nil
 }

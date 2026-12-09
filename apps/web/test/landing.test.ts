@@ -120,7 +120,7 @@ const PAGE_COPY = [
   "Export backup", "Export as Markdown", "Plain text to read, cannot be restored", "Export",
   "Settings, where you export a backup and turn on two-factor sign-in.",
   "Where it is kept", "In a PostgreSQL database on a server run by", ". Every page is served over HTTPS.",
-  "Who can read it", "Entries are not end-to-end encrypted. The operator can technically read them but does not.",
+  "Who can read it", "Only you. Your writing is encrypted in your browser before it is sent, so the operator cannot read it. Dates and word counts are not encrypted.",
   "No tracking", "No analytics, ads or tracking. Nothing is sold or used for advertising.",
   "Yours to take or delete", "Export a backup or Markdown whenever you like. Deleting your account deletes your data, and backup copies expire within about 8 weeks.",
   "Tomorrow", "A new page is waiting.",
@@ -134,12 +134,13 @@ const LEGAL_COPY = [
   "Privacy", "Terms", "Privacy Policy", "Terms of Service", "Effective", "Draft, pending legal review. Not yet in effect.", "Contact",
   "Questions or requests about your data or these terms go to", "Contact details have not been set up for this installation yet.",
   "is run by an individual, not a company:", ". This page explains what", "stores about you and who else can see it.",
-  "What we collect", "Your email address and display name.", "Your password, stored only as an Argon2 hash.",
-  "Your journal entries, thoughts, the thought types you create and the goals on your wishlist.",
+  "What we collect", "Your email address and display name.", "Your password never reaches the server. Your browser turns it into two keys: a sign-in key, which the server stores only as an Argon2 hash, and a key that locks your journal.",
+  "Your journal entries, thoughts, the thought types you create and the goals on your wishlist, encrypted in your browser before they are sent.",
   "Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.",
   "Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.",
   "Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.",
   "A new email address you asked for, kept until you confirm it or the link expires.",
+  "Your journal key, locked once with your password and once with your recovery key. The server cannot unlock either copy.",
   "If you turn on two-factor sign-in, its secret key and your recovery codes, the codes stored only as a hash. Turning it off or deleting your account removes them.",
   "If you add passkeys, for each one its public key and credential ID, the name you give it, when it was added and last used, the model ID its authenticator reports, and whether it is synced. The private key stays on your device or in your password manager and is never sent to us. While you add a passkey or sign in with one, the server keeps a one-time challenge for up to 5 minutes. Removing a passkey or deleting your account removes its data.",
   "Age", "Sign-up asks you to confirm: “", "If an account was made by someone this rule does not allow, use the contact below and it will be removed.",
@@ -147,14 +148,17 @@ const LEGAL_COPY = [
   "The legal basis is contract for your account, consent for push reminders, and legitimate interest for abuse prevention and the bot check.",
   "Where it is stored", "Your data is kept in a PostgreSQL database on a server run by", " in ",
   "If you live outside that region, using", "is an international transfer of your data.",
-  "Entries are stored unencrypted on the server and are not end-to-end encrypted: the operator can technically read them but does not.",
+  "Your writing is end-to-end encrypted: your browser encrypts your journal, its versions, your thoughts, thought types and wishlist with a key only your password or recovery key can unlock, and the server stores only the encrypted text. The operator cannot read it in the database, on the server’s disk or in backups.",
+  "Some things are not encrypted, so the server can do its part: the dates you wrote on and how many words each day, version and thought has, which drive reviews, Life in weeks, the streak and reminders; goal dates and progress; and your settings.",
+  "A web app has one limit: the server sends the page’s code, so a server changed to send different code could copy your password as you type it. Encryption protects what is stored, not against a server that turns against you.",
+  "Writing saved before encryption was turned on for your account can stay readable in the database’s free space and in backups until they are reused or expire, at most about 8 weeks.",
   "Every page is always served over HTTPS.",
   "Backups", "Backups are copied encrypted (restic) off the server to",
   ". A local copy stays on the server for up to 7 days. Off-server backups are kept as 14 daily and 8 weekly snapshots, so deleted data can remain in backups for about 8 weeks.",
   "How long we keep it", "Your account is kept until you delete it.", "Accounts that are never verified are deleted once they are 7 days old and no verification link we sent them is still valid.",
   "Version history is kept in the database, deleted with your account, and not included in the JSON export.",
   "Cookies and local storage", "An HttpOnly session cookie keeps you signed in. Page scripts cannot read it.",
-  "Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage. So you can write today’s entry without a connection, it also keeps the number that identifies your account until you sign out.",
+  "Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage. So you can write today’s entry without a connection, it also keeps the number that identifies your account until you sign out. Until you sign out it also keeps your journal key, which page scripts can use but cannot read out, and an encrypted copy of your journal for search.",
   "No analytics, ads or tracking.",
   "Who else sees it", ", which runs the server.", ", which stores the encrypted backups.",
   ", the email provider, which delivers verification, reset and email-change messages, so it handles your address and those messages.",
@@ -164,11 +168,12 @@ const LEGAL_COPY = [
   "To limit email-change links, the server counts them in memory for 24 hours, per account and per new address. For the new address it keeps only a one-way code made from it, never the address itself, and the count is not saved.",
   "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.",
   "Your rights", "You can ask for access to your data, its correction or deletion, and its portability, and you have the right to object. You can also complain to a data protection authority. Send requests to the contact address below.",
-  "Your choices", "Export a JSON backup or Markdown. Exports do not include version history.", "Delete the version history of a journal day.", "Restore a backup.",
+  "Your choices", "Export a JSON backup or Markdown. Exports are unlocked in your browser and saved as plain text, so keep them safe, and they do not include version history.", "Delete the version history of a journal day.", "Restore a backup.",
   "Import past writing from Day One, Journey, Markdown or text files, or a", " backup. The files are read in your browser, and only the dated text is sent to",
-  "; photos, other media and the files themselves stay on your device.", "Change your name, email or password.", "Add, rename or remove passkeys.", "Turn off reminders.",
+  ", encrypted; photos, other media and the files themselves stay on your device.", "Change your name, email or password.", "Add, rename or remove passkeys.", "Turn off reminders.",
   "Delete your account with your current password, which deletes your data.",
   "Security", "Passwords and sign-in tokens are stored only as hashes. Email links work once and expire.",
+  "If you forget your password, only your recovery key can unlock your journal. Nobody else can, including the operator, so a password reset without it erases your journal.",
   "Changes to this policy", "When this policy changes, the date on this page changes. Significant changes are shown here.",
   "Using the service", "is a free personal journal run by", ", an individual. By using it you agree to these terms.",
   "How your data is handled is explained in the", "To create an account you confirm: “",
@@ -290,7 +295,7 @@ test("verify-email asks for the sign-up password before verifying", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
   const start = all.indexOf("export function VerifyEmailForm");
   const src = all.slice(start, all.indexOf("export function", start + 1));
-  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify", password', 'fullPageLoad("/dashboard")']) assert.ok(src.includes(s), s);
+  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify" }', 'fullPageLoad("/dashboard")', 'Enter the email and password you signed up with.']) assert.ok(src.includes(s), s);
 });
 
 test("verify-email offers resend only for invalid links", () => {

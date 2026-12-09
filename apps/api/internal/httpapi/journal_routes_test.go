@@ -24,6 +24,7 @@ type fakeJournalStore struct {
 	userID     int64
 	calls      int
 
+	sealed      daily.Sealed
 	base        *string
 	snapshot    bool
 	otherDevice bool
@@ -45,15 +46,15 @@ func (store *fakeJournalStore) GetDailyEntry(_ context.Context, userID int64, da
 	return daily.DailyEntry{Date: date, Content: ""}, nil
 }
 
-func (store *fakeJournalStore) SaveDailyEntry(_ context.Context, userID int64, date, content string, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
+func (store *fakeJournalStore) SaveDailyEntry(_ context.Context, userID int64, date string, entry daily.Sealed, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
 	store.userID, store.calls, store.now = userID, store.calls+1, now
-	store.base, store.snapshot = base, snapshot
+	store.sealed, store.base, store.snapshot = entry, base, snapshot
 	if store.err != nil {
 		return daily.DailyEntry{}, store.err
 	}
 	stamp := now.UTC().Format("2006-01-02T15:04:05.000Z")
-	store.entry = daily.DailyEntry{Date: date, Content: content, CreatedAt: &stamp, UpdatedAt: &stamp, OtherDevice: store.otherDevice}
-	store.hasEntries = strings.TrimSpace(content) != ""
+	store.entry = daily.DailyEntry{Date: date, Content: entry.Content, CreatedAt: &stamp, UpdatedAt: &stamp, OtherDevice: store.otherDevice}
+	store.hasEntries = entry.Words > 0
 	return store.entry, nil
 }
 
@@ -102,8 +103,8 @@ func (store *fakeJournalStore) DeleteJournalVersions(_ context.Context, userID i
 func (*fakeSettingsStore) GetDailyEntry(_ context.Context, _ int64, date string) (daily.DailyEntry, error) {
 	return daily.DailyEntry{Date: date, Content: ""}, nil
 }
-func (*fakeSettingsStore) SaveDailyEntry(_ context.Context, _ int64, date, content string, _ *string, _ bool, _ time.Time) (daily.DailyEntry, error) {
-	return daily.DailyEntry{Date: date, Content: content}, nil
+func (*fakeSettingsStore) SaveDailyEntry(_ context.Context, _ int64, date string, entry daily.Sealed, _ *string, _ bool, _ time.Time) (daily.DailyEntry, error) {
+	return daily.DailyEntry{Date: date, Content: entry.Content}, nil
 }
 func (*fakeSettingsStore) ListJournalVersions(context.Context, int64, string) ([]daily.JournalVersion, error) {
 	return []daily.JournalVersion{}, nil
@@ -132,14 +133,17 @@ func TestJournalRoutesPreserveTheLegacyContract(t *testing.T) {
 	if response := serve(handler, http.MethodGet, "/api/journal/status", "", ""); response.Code != 200 || response.Body.String() != "{\"hasEntries\":false}\n" {
 		t.Fatalf("initial status = %d %q", response.Code, response.Body.String())
 	}
-	saved := serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"A local day","extra":true}`, "https://daybook.test")
-	if saved.Code != 200 || saved.Body.String() != "{\"date\":\"2026-09-02\",\"content\":\"A local day\",\"createdAt\":\"2026-09-02T10:11:12.345Z\",\"updatedAt\":\"2026-09-02T10:11:12.345Z\"}\n" {
+	saved := serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{`+sealedDay("A local day", 3)+`,"extra":true}`, "https://daybook.test")
+	if saved.Code != 200 || saved.Body.String() != "{\"date\":\"2026-09-02\",\"content\":\""+seal("A local day")+"\",\"createdAt\":\"2026-09-02T10:11:12.345Z\",\"updatedAt\":\"2026-09-02T10:11:12.345Z\"}\n" {
 		t.Fatalf("save = %d %q", saved.Code, saved.Body.String())
 	}
-	if store.userID != 7 || !store.now.Equal(now) {
-		t.Fatalf("store received user=%d now=%s", store.userID, store.now)
+	if want := (daily.Sealed{Content: seal("A local day"), Excerpt: seal("excerpt of A local day"), Words: 3}); store.userID != 7 || !store.now.Equal(now) || store.sealed != want {
+		t.Fatalf("store received user=%d now=%s entry=%+v", store.userID, store.now, store.sealed)
 	}
-	if response := serve(handler, http.MethodGet, "/api/journal/2026-09-02", "", ""); response.Code != 200 || !strings.Contains(response.Body.String(), "A local day") {
+	if response := serve(handler, http.MethodGet, "/api/journal/status", "", ""); response.Code != 200 || response.Body.String() != "{\"hasEntries\":true}\n" {
+		t.Fatalf("status after save = %d %q", response.Code, response.Body.String())
+	}
+	if response := serve(handler, http.MethodGet, "/api/journal/2026-09-02", "", ""); response.Code != 200 || !strings.Contains(response.Body.String(), seal("A local day")) {
 		t.Fatalf("get = %d %q", response.Code, response.Body.String())
 	}
 	if response := serve(handler, http.MethodGet, "/api/journal/month/2026-09", "", ""); response.Code != 200 || response.Body.String() != "[\"2026-09-01\",\"2026-09-02\"]\n" {
@@ -160,9 +164,18 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 	}{
 		{"date", http.MethodGet, "/api/journal/2026-02-30", "", "", 400, "invalid_date", "Date must be a real YYYY-MM-DD value."},
 		{"month", http.MethodGet, "/api/journal/month/2026-13", "", "", 400, "invalid_date", "Date must be a real YYYY-MM-DD value."},
-		{"content", http.MethodPut, "/api/journal/2026-09-02", `{"content":null}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
-		{"base type", http.MethodPut, "/api/journal/2026-09-02", `{"base":5,"content":"x"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
-		{"snapshot type", http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","snapshot":"yes"}`, "https://daybook.test", 400, "invalid_entry", "Content must be text."},
+		{"content", http.MethodPut, "/api/journal/2026-09-02", `{"content":null,"excerpt":"` + seal("e") + `","words":1}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"plain content", http.MethodPut, "/api/journal/2026-09-02", `{"content":"A local day","excerpt":"` + seal("e") + `","words":3}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"short envelope", http.MethodPut, "/api/journal/2026-09-02", `{"content":"e1.AAAA","excerpt":"` + seal("e") + `","words":1}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"envelope alphabet", http.MethodPut, "/api/journal/2026-09-02", `{"content":"` + seal("x")[:20] + "+" + seal("x")[21:] + `","excerpt":"` + seal("e") + `","words":1}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"missing excerpt", http.MethodPut, "/api/journal/2026-09-02", `{"content":"` + seal("x") + `","words":1}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"plain excerpt", http.MethodPut, "/api/journal/2026-09-02", `{"content":"` + seal("x") + `","excerpt":"x","words":1}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"missing words", http.MethodPut, "/api/journal/2026-09-02", `{"content":"` + seal("x") + `","excerpt":"` + seal("e") + `"}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"negative words", http.MethodPut, "/api/journal/2026-09-02", `{` + sealedDay("x", -1) + `}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"fractional words", http.MethodPut, "/api/journal/2026-09-02", `{"content":"` + seal("x") + `","excerpt":"` + seal("e") + `","words":1.5}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"text words", http.MethodPut, "/api/journal/2026-09-02", `{"content":"` + seal("x") + `","excerpt":"` + seal("e") + `","words":"1"}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"base type", http.MethodPut, "/api/journal/2026-09-02", `{"base":5,` + sealedDay("x", 1) + `}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
+		{"snapshot type", http.MethodPut, "/api/journal/2026-09-02", `{` + sealedDay("x", 1) + `,"snapshot":"yes"}`, "https://daybook.test", 400, "invalid_entry", "Content must be encrypted text."},
 		{"invalid json", http.MethodPut, "/api/journal/2026-09-02", `{`, "https://daybook.test", 400, "invalid_json", "Request body must be valid JSON object."},
 	}
 	for _, test := range tests {
@@ -174,15 +187,19 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 			}
 		})
 	}
+	if store.calls != 0 {
+		t.Fatalf("invalid saves reached the store %d times", store.calls)
+	}
 
 	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/journal/2026-09-02", `{}`, "https://daybook.test")
 	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
 		t.Fatalf("missing content type = %d %q, want 400 %q", missingContentType.Code, missingContentType.Body.String(), want)
 	}
 
-	request := httptest.NewRequest(http.MethodPut, "/api/journal/2026-09-02", strings.NewReader(strings.Repeat(" ", maxBodyBytes+1)))
+	request := httptest.NewRequest(http.MethodPut, "/api/journal/2026-09-02", strings.NewReader(strings.Repeat(" ", maxSealedBodyBytes+1)))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Origin", "https://daybook.test")
+	request.Header.Set("X-Daybook-Contract", "1")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusRequestEntityTooLarge {
@@ -193,16 +210,20 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 func TestJournalPutPassesSaveOptions(t *testing.T) {
 	store := &fakeJournalStore{}
 	handler := journalTestHandler(store, time.Date(2026, 9, 2, 10, 0, 0, 0, time.UTC))
-	response := serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","base":"b","snapshot":true}`, "https://daybook.test")
+	response := serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{`+sealedDay("x", 1)+`,"base":"b","snapshot":true}`, "https://daybook.test")
 	if response.Code != 200 || store.base == nil || *store.base != "b" || !store.snapshot || strings.Contains(response.Body.String(), "otherDevice") {
 		t.Fatalf("passed = %d base=%v snapshot=%v body=%q", response.Code, store.base, store.snapshot, response.Body.String())
 	}
-	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"x","base":null,"snapshot":null}`, "https://daybook.test")
+	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{`+sealedDay("x", 1)+`,"base":null,"snapshot":null}`, "https://daybook.test")
 	if response.Code != 200 || store.base != nil || store.snapshot {
 		t.Fatalf("nulls = %d base=%v snapshot=%v", response.Code, store.base, store.snapshot)
 	}
+	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{`+sealedDay("", 0)+`}`, "https://daybook.test")
+	if response.Code != 200 || store.sealed.Words != 0 || store.sealed.Content != seal("") {
+		t.Fatalf("an emptied day = %d %q entry=%+v", response.Code, response.Body.String(), store.sealed)
+	}
 	store.otherDevice = true
-	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{"content":"x"}`, "https://daybook.test")
+	response = serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{`+sealedDay("x", 1)+`}`, "https://daybook.test")
 	if response.Code != 200 || !strings.Contains(response.Body.String(), `"otherDevice":true`) {
 		t.Fatalf("other device = %d %q", response.Code, response.Body.String())
 	}

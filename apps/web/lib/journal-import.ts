@@ -2,7 +2,7 @@ import { addDays } from "./activity";
 import { dayInZone, isValidDate, shortDay } from "./dates";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-markdown";
 import { isTagWord, parseTags } from "./tags";
-import type { ImportConflict, ImportEntry, ImportPlan, ImportPolicy, ImportPreview, ImportResult } from "./types";
+import type { ImportConflict, ImportEntry, ImportPolicy, ImportPreview, ImportResult } from "./types";
 import { EntryError, listZip, PickError, readZipItem, zipReasons } from "./zip";
 
 const MiB = 1024 * 1024;
@@ -10,8 +10,6 @@ export const MAX_TEXT_FILE_BYTES = 8 * MiB;
 export const MAX_JSON_FILE_BYTES = 200 * MiB;
 export const MAX_PICK_BYTES = 200 * MiB;
 export const MAX_DAY_BYTES = 2 * MiB - 1024;
-export const MAX_BATCH_DAYS = 5000;
-export const MAX_BATCH_BYTES = 50 * MiB;
 export const LIST_LIMIT = 100;
 
 export const pickTooLarge = "These files hold more than 200 MiB of text. Choose fewer files.";
@@ -62,8 +60,6 @@ type Fields = Record<string, unknown>;
 const NUL = String.fromCharCode(0);
 const encoder = new TextEncoder();
 const byteLength = (text: string) => encoder.encode(text).length;
-const ENTRY_BYTES = byteLength(JSON.stringify({ date: "0000-00-00", content: "" })) - 2;
-const BODY_BYTES = byteLength(JSON.stringify({ entries: [], policy: "replace", dryRun: false }));
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
 const hasItems = (value: unknown) => Array.isArray(value) && value.length > 0;
@@ -79,10 +75,6 @@ export function saveBodyBytes(content: string): number {
 
 export function isBlankText(text: string): boolean {
   return !/[^\s\u0085]/.test(text);
-}
-
-export function importBody(entries: ImportEntry[], policy: ImportPolicy, dryRun: boolean): string {
-  return JSON.stringify({ entries: entries.map(({ date, content }) => ({ date, content })), policy, dryRun });
 }
 
 function segments(path: string): string[] {
@@ -263,24 +255,6 @@ export function combineDays(items: ImportItem[], today: string): { days: ImportE
   return { days, future, tooLong };
 }
 
-export function importBatches(days: ImportEntry[], maxDays = MAX_BATCH_DAYS, maxBytes = MAX_BATCH_BYTES): ImportEntry[][] {
-  const batches: ImportEntry[][] = [];
-  let batch: ImportEntry[] = [];
-  let size = BODY_BYTES;
-  for (const day of days) {
-    const bytes = ENTRY_BYTES + saveBodyBytes(day.content);
-    if (batch.length > 0 && (batch.length >= maxDays || size + 1 + bytes > maxBytes)) {
-      batches.push(batch);
-      batch = [];
-      size = BODY_BYTES;
-    }
-    size += (batch.length > 0 ? 1 : 0) + bytes;
-    batch.push(day);
-  }
-  if (batch.length > 0) batches.push(batch);
-  return batches;
-}
-
 const fileLimit = (kind: "json" | "text") => (kind === "json" ? MAX_JSON_FILE_BYTES : MAX_TEXT_FILE_BYTES);
 const tooLarge = (kind: "json" | "text") => (kind === "json" ? reasons.tooLargeJson : reasons.tooLargeText);
 
@@ -338,22 +312,6 @@ export async function readImportFiles(files: ImportFile[], options: { today: str
   return {
     days: combined.days, future: combined.future, tooLong: combined.tooLong, sources: found.sources, media: found.media,
     otherFiles: found.otherFiles, droppedTags: [...found.dropped.values()], backupOther: found.backupOther, notImported: found.notImported
-  };
-}
-
-export function addResults(a: ImportResult, b: ImportResult): ImportResult {
-  return {
-    created: a.created + b.created, merged: a.merged + b.merged, replaced: a.replaced + b.replaced,
-    skipped: a.skipped + b.skipped, identical: a.identical + b.identical, tooLong: [...a.tooLong, ...b.tooLong]
-  };
-}
-
-export function sumPreviews(previews: ImportPreview[]): ImportPreview {
-  const empty: ImportPlan = { created: 0, merged: 0, replaced: 0, skipped: 0, identical: 0, tooLong: [], bytes: 0 };
-  const plan = (policy: ImportPolicy) => previews.reduce<ImportPlan>((sum, preview) => ({ ...addResults(sum, preview[policy]), bytes: sum.bytes + preview[policy].bytes }), empty);
-  return {
-    skip: plan("skip"), merge: plan("merge"), replace: plan("replace"), conflicts: previews.flatMap((preview) => preview.conflicts),
-    used: Math.max(0, ...previews.map((preview) => preview.used)), cap: Math.max(0, ...previews.map((preview) => preview.cap))
   };
 }
 

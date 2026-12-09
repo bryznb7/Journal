@@ -11,12 +11,13 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <h2>What we collect</h2>
     <ul>
       <li>Your email address and display name.</li>
-      <li>Your password, stored only as an Argon2 hash.</li>
-      <li>Your journal entries, thoughts, the thought types you create and the goals on your wishlist.</li>
+      <li>Your password never reaches the server. Your browser turns it into two keys: a sign-in key, which the server stores only as an Argon2 hash, and a key that locks your journal.</li>
+      <li>Your journal entries, thoughts, the thought types you create and the goals on your wishlist, encrypted in your browser before they are sent.</li>
       <li>Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.</li>
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
       <li>Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.</li>
       <li>A new email address you asked for, kept until you confirm it or the link expires.</li>
+      <li>Your journal key, locked once with your password and once with your recovery key. The server cannot unlock either copy.</li>
       <li>If you turn on two-factor sign-in, its secret key and your recovery codes, the codes stored only as a hash. Turning it off or deleting your account removes them.</li>
       <li>If you add passkeys, for each one its public key and credential ID, the name you give it, when it was added and last used, the model ID its authenticator reports, and whether it is synced. The private key stays on your device or in your password manager and is never sent to us. While you add a passkey or sign in with one, the server keeps a one-time challenge for up to 5 minutes. Removing a passkey or deleting your account removes its data.</li>
     </ul>
@@ -29,7 +30,10 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <h2>Where it is stored</h2>
     <p>Your data is kept in a PostgreSQL database on a server run by {shown.host} in {shown.region}.</p>
     <p>If you live outside that region, using {PRODUCT_NAME} is an international transfer of your data.</p>
-    <p>Entries are stored unencrypted on the server and are not end-to-end encrypted: the operator can technically read them but does not.</p>
+    <p>Your writing is end-to-end encrypted: your browser encrypts your journal, its versions, your thoughts, thought types and wishlist with a key only your password or recovery key can unlock, and the server stores only the encrypted text. The operator cannot read it in the database, on the server’s disk or in backups.</p>
+    <p>Some things are not encrypted, so the server can do its part: the dates you wrote on and how many words each day, version and thought has, which drive reviews, Life in weeks, the streak and reminders; goal dates and progress; and your settings.</p>
+    <p>A web app has one limit: the server sends the page’s code, so a server changed to send different code could copy your password as you type it. Encryption protects what is stored, not against a server that turns against you.</p>
+    <p>Writing saved before encryption was turned on for your account can stay readable in the database’s free space and in backups until they are reused or expire, at most about 8 weeks.</p>
     <p>Every page is always served over HTTPS.</p>
     <h2>Backups</h2>
     <p>Backups are copied encrypted (restic) off the server to {shown.backupProvider}. A local copy stays on the server for up to 7 days. Off-server backups are kept as 14 daily and 8 weekly snapshots, so deleted data can remain in backups for about 8 weeks.</p>
@@ -39,7 +43,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <p>Version history is kept in the database, deleted with your account, and not included in the JSON export.</p>
     <h2>Cookies and local storage</h2>
     <p>An HttpOnly session cookie keeps you signed in. Page scripts cannot read it.</p>
-    <p>Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage. So you can write today’s entry without a connection, it also keeps the number that identifies your account until you sign out.</p>
+    <p>Your browser also keeps your appearance choice, sidebar and prompt preferences, and unsent drafts on this device, in local storage. So you can write today’s entry without a connection, it also keeps the number that identifies your account until you sign out. Until you sign out it also keeps your journal key, which page scripts can use but cannot read out, and an encrypted copy of your journal for search.</p>
     <p>No analytics, ads or tracking.</p>
     <h2>Who else sees it</h2>
     <ul>
@@ -56,10 +60,10 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <p>You can ask for access to your data, its correction or deletion, and its portability, and you have the right to object. You can also complain to a data protection authority. Send requests to the contact address below.</p>
     <h2>Your choices</h2>
     <ul>
-      <li>Export a JSON backup or Markdown. Exports do not include version history.</li>
+      <li>Export a JSON backup or Markdown. Exports are unlocked in your browser and saved as plain text, so keep them safe, and they do not include version history.</li>
       <li>Delete the version history of a journal day.</li>
       <li>Restore a backup.</li>
-      <li>Import past writing from Day One, Journey, Markdown or text files, or a {PRODUCT_NAME} backup. The files are read in your browser, and only the dated text is sent to {PRODUCT_NAME}; photos, other media and the files themselves stay on your device.</li>
+      <li>Import past writing from Day One, Journey, Markdown or text files, or a {PRODUCT_NAME} backup. The files are read in your browser, and only the dated text is sent to {PRODUCT_NAME}, encrypted; photos, other media and the files themselves stay on your device.</li>
       <li>Change your name, email or password.</li>
       <li>Add, rename or remove passkeys.</li>
       <li>Turn off reminders.</li>
@@ -67,6 +71,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     </ul>
     <h2>Security</h2>
     <p>Passwords and sign-in tokens are stored only as hashes. Email links work once and expire.</p>
+    <p>If you forget your password, only your recovery key can unlock your journal. Nobody else can, including the operator, so a password reset without it erases your journal.</p>
     <h2>Changes to this policy</h2>
     <p>When this policy changes, the date on this page changes. Significant changes are shown here.</p>
   </LegalPage>;

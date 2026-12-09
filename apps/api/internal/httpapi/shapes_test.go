@@ -9,6 +9,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"daybook/api/internal/encryption"
 )
 
 var responseShapes = map[string]any{
@@ -21,7 +23,6 @@ var responseShapes = map[string]any{
 	"thought.json":                  "GetThought",
 	"wishlist-item.json":            "GetWishlistItem",
 	"dashboard.json":                "GetDashboard",
-	"search.json":                   "SearchAll",
 	"memories.json":                 "ListMemories",
 	"on-this-day.json":              "ListOnThisDay",
 	"year-review.json":              "GetYearReview",
@@ -31,6 +32,12 @@ var responseShapes = map[string]any{
 	"import-preview.json":           "PreviewImport",
 	"import-result.json":            "ImportDailyEntries",
 	"reminder.json":                 reminderResponse{},
+	"encryption-keys.json":          "EncryptionKeys",
+	"encryption-entries.json":       []encryption.Entry{},
+	"encryption-versions.json":      []encryption.Version{},
+	"encryption-thoughts.json":      []encryption.Thought{},
+	"encryption-types.json":         []encryption.Type{},
+	"encryption-wishlist.json":      []encryption.Wish{},
 }
 
 func TestResponseShapes(t *testing.T) {

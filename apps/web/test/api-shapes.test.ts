@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import test from "node:test";
-import type { BackupDocument, Dashboard, ImportPreview, ImportResult, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, SearchResult, Settings, Thought, ThoughtType, WishlistItem, WrittenDays, YearReview } from "../lib/types";
+import type { EntryRow, ThoughtRow, TypeRow, VersionRow, WishRow } from "../lib/encrypt-journal";
+import type { ImportCounts, ImportRoom } from "../lib/import-plan";
+import type { WrappedKeys } from "../lib/crypto";
+import type { BackupDocument, Dashboard, JournalEntry, JournalVersion, JournalVersionPreview, JournalVersionText, MemoryPage, OnThisDay, Reminder, RestoreCounts, Settings, Thought, ThoughtType, WishlistItem, WrittenDays, YearReview } from "../lib/types";
 import type dashboard from "../../api/internal/httpapi/testdata/shapes/dashboard.json";
+import type encryptionEntries from "../../api/internal/httpapi/testdata/shapes/encryption-entries.json";
+import type encryptionKeys from "../../api/internal/httpapi/testdata/shapes/encryption-keys.json";
+import type encryptionThoughts from "../../api/internal/httpapi/testdata/shapes/encryption-thoughts.json";
+import type encryptionTypes from "../../api/internal/httpapi/testdata/shapes/encryption-types.json";
+import type encryptionVersions from "../../api/internal/httpapi/testdata/shapes/encryption-versions.json";
+import type encryptionWishlist from "../../api/internal/httpapi/testdata/shapes/encryption-wishlist.json";
 import type importPreview from "../../api/internal/httpapi/testdata/shapes/import-preview.json";
 import type importResult from "../../api/internal/httpapi/testdata/shapes/import-result.json";
 import type journalEntry from "../../api/internal/httpapi/testdata/shapes/journal-entry.json";
@@ -14,7 +23,6 @@ import type memories from "../../api/internal/httpapi/testdata/shapes/memories.j
 import type onThisDay from "../../api/internal/httpapi/testdata/shapes/on-this-day.json";
 import type reminder from "../../api/internal/httpapi/testdata/shapes/reminder.json";
 import type restoreCounts from "../../api/internal/httpapi/testdata/shapes/restore-counts.json";
-import type search from "../../api/internal/httpapi/testdata/shapes/search.json";
 import type settings from "../../api/internal/httpapi/testdata/shapes/settings.json";
 import type thought from "../../api/internal/httpapi/testdata/shapes/thought.json";
 import type thoughtTypes from "../../api/internal/httpapi/testdata/shapes/thought-types.json";
@@ -31,8 +39,14 @@ function fits<Type, Fixture extends Widen<Type>>(file: string): { file: string; 
 
 const checked = [
   fits<Dashboard, typeof dashboard>("dashboard.json"),
-  fits<ImportPreview, typeof importPreview>("import-preview.json"),
-  fits<ImportResult, typeof importResult>("import-result.json"),
+  fits<EntryRow[], typeof encryptionEntries>("encryption-entries.json"),
+  fits<WrappedKeys & { version: number }, typeof encryptionKeys>("encryption-keys.json"),
+  fits<ThoughtRow[], typeof encryptionThoughts>("encryption-thoughts.json"),
+  fits<TypeRow[], typeof encryptionTypes>("encryption-types.json"),
+  fits<VersionRow[], typeof encryptionVersions>("encryption-versions.json"),
+  fits<WishRow[], typeof encryptionWishlist>("encryption-wishlist.json"),
+  fits<ImportRoom, typeof importPreview>("import-preview.json"),
+  fits<ImportCounts, typeof importResult>("import-result.json"),
   fits<JournalEntry, typeof journalEntry>("journal-entry.json"),
   fits<BackupDocument, typeof journalExport>("journal-export.json"),
   fits<JournalVersion[], typeof journalVersions>("journal-versions.json"),
@@ -42,7 +56,6 @@ const checked = [
   fits<OnThisDay, typeof onThisDay>("on-this-day.json"),
   fits<Reminder, typeof reminder>("reminder.json"),
   fits<RestoreCounts, typeof restoreCounts>("restore-counts.json"),
-  fits<SearchResult, typeof search>("search.json"),
   fits<Settings, typeof settings>("settings.json"),
   fits<Thought, typeof thought>("thought.json"),
   fits<ThoughtType[], typeof thoughtTypes>("thought-types.json"),

@@ -7,11 +7,9 @@ import (
 	"math"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
-	"unicode/utf8"
 
-	"daybook/api/internal/daily"
+	"daybook/api/internal/envelope"
 )
 
 const maxSafeInteger = int64(9007199254740991)
@@ -22,9 +20,7 @@ var (
 	ErrInvalidTitle       = errors.New("Invalid title.")
 	ErrThoughtTypeMissing = errors.New("Thought type not found.")
 	ErrThoughtMissing     = errors.New("Thought not found.")
-	ErrDuplicateType      = errors.New("A thought type with this name already exists.")
 	ErrInvalidRange       = errors.New("Invalid date range.")
-	ErrInvalidSearch      = errors.New("Invalid search.")
 )
 
 type ThoughtType struct {
@@ -46,15 +42,13 @@ type Input struct {
 	TypeID  *int64
 	Title   *string
 	Content string
+	Excerpt string
+	Words   int
 }
 
 func ParseTypeName(object map[string]json.RawMessage) (string, error) {
-	var name string
-	if json.Unmarshal(object["name"], &name) != nil {
-		return "", ErrInvalidThoughtType
-	}
-	name = daily.TrimBlank(name)
-	if name == "" || utf8.RuneCountInString(name) > 50 || strings.ContainsRune(name, 0) {
+	name, ok := envelope.Field(object, "name", envelope.MaxNameBytes)
+	if !ok {
 		return "", ErrInvalidThoughtType
 	}
 	return name, nil
@@ -62,18 +56,18 @@ func ParseTypeName(object map[string]json.RawMessage) (string, error) {
 
 func ParseThought(object map[string]json.RawMessage) (Input, error) {
 	var input Input
-	rawContent, ok := object["content"]
-	if !ok || isNull(rawContent) || json.Unmarshal(rawContent, &input.Content) != nil || strings.ContainsRune(input.Content, 0) {
+	var ok bool
+	if input.Content, ok = envelope.Field(object, "content", envelope.MaxDayBytes); !ok {
 		return Input{}, ErrInvalidThought
 	}
-	if raw, ok := object["title"]; ok && !isNull(raw) {
-		var title string
-		if json.Unmarshal(raw, &title) != nil || utf8.RuneCountInString(title) > 200 || strings.ContainsRune(title, 0) {
-			return Input{}, ErrInvalidTitle
-		}
-		if title != "" {
-			input.Title = &title
-		}
+	if input.Excerpt, ok = envelope.Field(object, "excerpt", envelope.MaxExcerptBytes); !ok {
+		return Input{}, ErrInvalidThought
+	}
+	if input.Words, ok = envelope.Words(object, "words"); !ok {
+		return Input{}, ErrInvalidThought
+	}
+	if input.Title, ok = envelope.OptionalField(object, "title", envelope.MaxTitleBytes); !ok {
+		return Input{}, ErrInvalidTitle
 	}
 	if raw, ok := object["typeId"]; ok && !isNull(raw) {
 		id, err := jsonID(raw)
@@ -106,28 +100,6 @@ func NumericID(value string) (int64, error) {
 	return int64(number), nil
 }
 
-func SearchQuery(value string) (string, error) {
-	if strings.ContainsRune(value, 0) {
-		return "", ErrInvalidSearch
-	}
-	return value, nil
-}
-
-func LikePattern(query string) string {
-	query = strings.ToLower(query)
-	query = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(query)
-	return "%" + query + "%"
-}
-
-func ASCIIKey(value string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + ('a' - 'A')
-		}
-		return r
-	}, value)
-}
-
 func jsonID(raw json.RawMessage) (int64, error) {
 	var value float64
 	if json.Unmarshal(raw, &value) != nil || value < 1 || value > float64(maxSafeInteger) || math.Trunc(value) != value {
@@ -147,7 +119,7 @@ func ParseCreatedRange(query url.Values) (*CreatedRange, error) {
 	if from == "" && to == "" {
 		return nil, nil
 	}
-	if from == "" || to == "" || query.Get("q") != "" || query.Get("typeId") != "" {
+	if from == "" || to == "" || query.Get("typeId") != "" {
 		return nil, ErrInvalidRange
 	}
 	f, err := time.Parse(time.RFC3339Nano, from)

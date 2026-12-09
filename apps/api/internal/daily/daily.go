@@ -8,11 +8,13 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"daybook/api/internal/envelope"
 )
 
 var (
 	ErrInvalidDate    = errors.New("Date must be a real YYYY-MM-DD value.")
-	ErrInvalidEntry   = errors.New("Content must be text.")
+	ErrInvalidEntry   = errors.New("Content must be encrypted text.")
 	ErrVersionMissing = errors.New("Version not found.")
 )
 
@@ -95,16 +97,26 @@ func Month(value string) (time.Time, time.Time, error) {
 	return start, start.AddDate(0, 1, 0), nil
 }
 
-func Content(object map[string]json.RawMessage) (string, error) {
-	raw := bytes.TrimSpace(object["content"])
-	if len(raw) == 0 || raw[0] != '"' {
-		return "", ErrInvalidEntry
+type Sealed struct {
+	Content string
+	Excerpt string
+	Words   int
+}
+
+func SealedEntry(object map[string]json.RawMessage) (Sealed, error) {
+	content, ok := envelope.Field(object, "content", envelope.MaxDayBytes)
+	if !ok {
+		return Sealed{}, ErrInvalidEntry
 	}
-	var content string
-	if json.Unmarshal(raw, &content) != nil || strings.ContainsRune(content, 0) {
-		return "", ErrInvalidEntry
+	excerpt, ok := envelope.Field(object, "excerpt", envelope.MaxExcerptBytes)
+	if !ok {
+		return Sealed{}, ErrInvalidEntry
 	}
-	return content, nil
+	words, ok := envelope.Words(object, "words")
+	if !ok {
+		return Sealed{}, ErrInvalidEntry
+	}
+	return Sealed{Content: content, Excerpt: excerpt, Words: words}, nil
 }
 
 func IsBlank(r rune) bool {

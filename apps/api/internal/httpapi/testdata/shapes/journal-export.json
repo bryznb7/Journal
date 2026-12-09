@@ -4,6 +4,8 @@
     {
       "date": "text",
       "content": "text",
+      "words": 1,
+      "excerpt": "text",
       "createdAt": "text",
       "updatedAt": "text"
     }

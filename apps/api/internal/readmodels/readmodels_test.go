@@ -4,7 +4,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"net/url"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,10 +12,10 @@ import (
 
 func TestSummarizeMonthUsesElapsedDaysAndUnicodeWords(t *testing.T) {
 	entries := []JournalRow{
-		{Date: "2026-09-01", Content: "one\u00a0two"},
-		{Date: "2026-09-03", Content: "three"},
-		{Date: "2026-09-04", Content: "future"},
-		{Date: "2026-09-05", Content: "\u2003"},
+		{Date: "2026-09-01", Words: 2},
+		{Date: "2026-09-03", Words: 1},
+		{Date: "2026-09-04", Words: 1},
+		{Date: "2026-09-05", Words: 0},
 	}
 	tests := []struct {
 		today string
@@ -37,7 +36,7 @@ func TestSummarizeMonthUsesElapsedDaysAndUnicodeWords(t *testing.T) {
 }
 
 func TestActivityCountsWordsLikeSummarizeMonth(t *testing.T) {
-	got := Activity([]JournalRow{{Date: "2026-09-01", Content: "one two"}, {Date: "2026-09-03", Content: "\ufeffuno  dos tres"}})
+	got := Activity([]JournalRow{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}})
 	want := []DayActivity{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Activity = %#v; want %#v", got, want)
@@ -49,11 +48,11 @@ func TestActivityCountsWordsLikeSummarizeMonth(t *testing.T) {
 
 func TestSummarizeYearCountsWordsAndBreaksTiesEarliest(t *testing.T) {
 	rows := []JournalRow{
-		{Date: "2025-03-03", Content: "one\u00a0two"},
-		{Date: "2025-03-04", Content: "\ufeffthree four"},
-		{Date: "2025-03-05", Content: "\u2003"},
-		{Date: "2025-03-10", Content: "five"},
-		{Date: "2025-03-11", Content: "six"},
+		{Date: "2025-03-03", Words: 2},
+		{Date: "2025-03-04", Words: 2},
+		{Date: "2025-03-05", Words: 0},
+		{Date: "2025-03-10", Words: 1},
+		{Date: "2025-03-11", Words: 1},
 	}
 	got := SummarizeYear(2025, rows)
 	if got.Year != 2025 || got.DaysWritten != 4 || got.TotalWords != 6 {
@@ -75,7 +74,7 @@ func TestSummarizeYearCountsWordsAndBreaksTiesEarliest(t *testing.T) {
 }
 
 func TestSummarizeYearDaysStayInsideTheYear(t *testing.T) {
-	rows := []JournalRow{{Date: "2024-12-31", Content: "late"}, {Date: "2025-01-01", Content: "new year"}, {Date: "2025-12-31", Content: " "}, {Date: "2026-01-01", Content: "next"}}
+	rows := []JournalRow{{Date: "2024-12-31", Words: 1}, {Date: "2025-01-01", Words: 2}, {Date: "2025-12-31", Words: 0}, {Date: "2026-01-01", Words: 1}}
 	got := SummarizeYear(2025, rows)
 	if !reflect.DeepEqual(got.Days, []DayActivity{{Date: "2025-01-01", Words: 2}}) {
 		t.Fatalf("Days = %#v", got.Days)
@@ -83,7 +82,7 @@ func TestSummarizeYearDaysStayInsideTheYear(t *testing.T) {
 }
 
 func TestSummarizeYearWeekdayTieGoesMondayFirst(t *testing.T) {
-	got := SummarizeYear(2025, []JournalRow{{Date: "2025-03-01", Content: "sat"}, {Date: "2025-03-02", Content: "sun"}})
+	got := SummarizeYear(2025, []JournalRow{{Date: "2025-03-01", Words: 1}, {Date: "2025-03-02", Words: 1}})
 	if got.BusiestWeekday == nil || got.BusiestWeekday.Weekday != 6 || got.BusiestWeekday.Days != 1 {
 		t.Fatalf("BusiestWeekday = %#v; want Saturday (6) before Sunday (0)", got.BusiestWeekday)
 	}
@@ -91,8 +90,8 @@ func TestSummarizeYearWeekdayTieGoesMondayFirst(t *testing.T) {
 
 func TestSummarizeYearStreakStopsAtYearBoundary(t *testing.T) {
 	rows := []JournalRow{
-		{Date: "2024-12-30", Content: "a"}, {Date: "2024-12-31", Content: "b"},
-		{Date: "2025-01-01", Content: "c"}, {Date: "2025-01-02", Content: "d"},
+		{Date: "2024-12-30", Words: 1}, {Date: "2024-12-31", Words: 1},
+		{Date: "2025-01-01", Words: 1}, {Date: "2025-01-02", Words: 1},
 	}
 	for year, want := range map[int][2]string{2024: {"2024-12-30", "2024-12-31"}, 2025: {"2025-01-01", "2025-01-02"}} {
 		got := SummarizeYear(year, rows)
@@ -118,100 +117,6 @@ func TestParseYear(t *testing.T) {
 	}
 	if year, err := ParseYear("2999"); err != nil || year != 2999 {
 		t.Fatalf("ParseYear(2999) = %d, %v", year, err)
-	}
-}
-
-func TestSearchAndExcerptAreLiteralBoundedAndCollapsed(t *testing.T) {
-	if pattern, err := SearchPattern(`  %_\  `); err != nil || pattern != `%\%\_\\%` {
-		t.Fatalf("SearchPattern = %q, %v", pattern, err)
-	}
-	for _, query := range []string{"", "   ", strings.Repeat("x", 201), "a\x00b"} {
-		if _, err := SearchPattern(query); err == nil {
-			t.Fatalf("SearchPattern(%q) succeeded", query)
-		}
-	}
-	value := "  alpha\n\tbeta   " + strings.Repeat("x", 400)
-	excerpt := Excerpt(value)
-	if len([]rune(excerpt)) != 320 || !strings.HasPrefix(excerpt, "alpha beta ") || !strings.HasSuffix(excerpt, "…") || strings.Contains(excerpt, "  ") {
-		t.Fatalf("Excerpt = %q", excerpt)
-	}
-}
-
-func TestParseSearchBuildsPrefixQueryAndFilters(t *testing.T) {
-	params, err := ParseSearch(url.Values{"q": {"  Walk to park!  "}}, "2026-11-05")
-	if err != nil || *params.TSQuery != `'walk':* & 'to':* & 'park':*` || *params.Pattern != `%walk to park!%` || params.Section != "" || params.RowLimit != 11 || params.Today != "2026-11-05" || params.FromDate != nil || params.CreatedFrom != nil {
-		t.Fatalf("ParseSearch = %#v, %v", params, err)
-	}
-	if params, err := ParseSearch(url.Values{"q": {`%_\`}}, "2026-11-05"); err != nil || params.TSQuery != nil || *params.Pattern != `%\%\_\\%` {
-		t.Fatalf("literal ParseSearch = %#v, %v", params, err)
-	}
-	tokens := make([]string, 100)
-	for index := range tokens {
-		tokens[index] = string(rune('0' + index%10))
-	}
-	if params, err := ParseSearch(url.Values{"q": {strings.Join(tokens, " ")}}, "2026-11-05"); err != nil || *params.TSQuery != "'"+strings.Join(tokens, "':* & '")+"':*" {
-		t.Fatalf("long ParseSearch = %#v, %v", params, err)
-	}
-	if params, err := ParseSearch(url.Values{"q": {strings.Join(tokens, ",") + ",0"}}, "2026-11-05"); err != ErrInvalidSearch {
-		t.Fatalf("101-token ParseSearch = %#v, %v", params, err)
-	}
-	if params, err := ParseSearch(url.Values{"q": {"walk"}, "section": {"journal"}}, "2026-11-05"); err != nil || params.Section != "journal" || params.RowLimit != 51 {
-		t.Fatalf("section ParseSearch = %#v, %v", params, err)
-	}
-	invalid := []struct {
-		query url.Values
-		want  error
-	}{
-		{url.Values{"q": {strings.Repeat("x", 201)}}, ErrInvalidSearch},
-		{url.Values{"q": {"walk"}, "section": {"x"}}, ErrInvalidSearch},
-		{url.Values{"tag": {"1abc"}}, ErrInvalidSearch},
-		{url.Values{}, ErrInvalidSearch},
-		{url.Values{"q": {"walk"}, "from": {"2026-11-01"}}, ErrInvalidTimeZone},
-		{url.Values{"q": {"walk"}, "to": {"2026-11-01"}, "timeZone": {"Nowhere/Zone"}}, ErrInvalidTimeZone},
-		{url.Values{"q": {"walk"}, "from": {"2026-11-03"}, "to": {"2026-11-01"}, "timeZone": {"UTC"}}, ErrInvalidDate},
-		{url.Values{"q": {"walk"}, "from": {"2026-02-30"}, "timeZone": {"UTC"}}, ErrInvalidDate},
-	}
-	for _, test := range invalid {
-		if _, err := ParseSearch(test.query, "2026-11-05"); err != test.want {
-			t.Fatalf("ParseSearch(%v) error = %v, want %v", test.query, err, test.want)
-		}
-	}
-	params, err = ParseSearch(url.Values{"q": {"walk"}, "from": {"2026-11-01"}, "to": {"2026-11-03"}, "timeZone": {"Asia/Tokyo"}}, "2026-11-05")
-	if err != nil || params.FromDate.Format(time.DateOnly) != "2026-11-01" || params.ToDate.Format(time.DateOnly) != "2026-11-03" ||
-		!params.CreatedFrom.Equal(time.Date(2026, 10, 31, 15, 0, 0, 0, time.UTC)) || !params.CreatedTo.Equal(time.Date(2026, 11, 3, 15, 0, 0, 0, time.UTC)) {
-		t.Fatalf("dated ParseSearch = %#v, %v", params, err)
-	}
-	if params, err := ParseSearch(url.Values{"q": {"walk"}, "from": {"2026-11-03"}, "to": {"2026-11-03"}, "timeZone": {"UTC"}}, "2026-11-05"); err != nil || params.CreatedTo.Sub(*params.CreatedFrom) != 24*time.Hour {
-		t.Fatalf("one-day ParseSearch = %#v, %v", params, err)
-	}
-}
-
-func TestParseSearchTagBuildsPatternAndRejectsBadTags(t *testing.T) {
-	params, err := ParseSearch(url.Values{"tag": {"Work"}}, "2026-11-05")
-	if err != nil || params.TagPattern == nil || *params.TagPattern != `(^|[^[:alnum:]_/&#])#work($|[^[:alnum:]_-])` || params.Pattern != nil || params.TSQuery != nil {
-		t.Fatalf("tag ParseSearch = %#v, %v", params, err)
-	}
-	params, err = ParseSearch(url.Values{"q": {"standup"}, "tag": {"café_2-x"}}, "2026-11-05")
-	if err != nil || *params.TagPattern != `(^|[^[:alnum:]_/&#])#café_2-x($|[^[:alnum:]_-])` || *params.Pattern != `%standup%` {
-		t.Fatalf("q+tag ParseSearch = %#v, %v", params, err)
-	}
-	if params, err := ParseSearch(url.Values{"q": {"walk"}}, "2026-11-05"); err != nil || params.TagPattern != nil {
-		t.Fatalf("untagged ParseSearch = %#v, %v", params, err)
-	}
-	if _, err := ParseSearch(url.Values{"tag": {"a" + strings.Repeat("b", 49)}}, "2026-11-05"); err != nil {
-		t.Fatalf("50-character tag rejected: %v", err)
-	}
-	for _, query := range []url.Values{
-		{"tag": {"1abc"}},
-		{"tag": {"a b"}},
-		{"tag": {"a" + strings.Repeat("b", 50)}},
-		{"tag": {"#work"}},
-		{"q": {"walk"}, "tag": {"a b"}},
-		{},
-	} {
-		if _, err := ParseSearch(query, "2026-11-05"); err != ErrInvalidSearch {
-			t.Fatalf("ParseSearch(%v) error = %v, want ErrInvalidSearch", query, err)
-		}
 	}
 }
 
@@ -348,13 +253,13 @@ func TestOnThisDayCandidatesCoverEveryYearOfData(t *testing.T) {
 }
 
 func TestMergeMemoriesOrdersKindsAndPaginates(t *testing.T) {
-	entries := []JournalRow{{Date: "2026-09-11", Content: "  A journal\nentry  "}}
+	entries := []JournalRow{{Date: "2026-09-11", Words: 3, Excerpt: "e1.journal"}}
 	thoughtRows := []ThoughtRow{
-		{ID: 2, CreatedAt: "2026-09-10T16:30:00.000Z", Title: stringPointer("Midnight"), TypeName: "Ideas", Content: "A thought"},
-		{ID: 1, CreatedAt: "2026-09-10T15:30:00.000Z", Title: nil, TypeName: "Uncategorized", Content: "Earlier"},
+		{ID: 2, CreatedAt: "2026-09-10T16:30:00.000Z", Title: stringPointer("Midnight"), TypeName: "Ideas", Excerpt: "e1.thought"},
+		{ID: 1, CreatedAt: "2026-09-10T15:30:00.000Z", Title: nil, TypeName: "Uncategorized", Excerpt: "e1.earlier"},
 	}
 	for id := int64(3); id <= 22; id++ {
-		thoughtRows = append(thoughtRows, ThoughtRow{ID: id, CreatedAt: "2026-08-01T01:00:00.000Z", TypeName: "Uncategorized", Content: strings.Repeat("x", 400)})
+		thoughtRows = append(thoughtRows, ThoughtRow{ID: id, CreatedAt: "2026-08-01T01:00:00.000Z", TypeName: "Uncategorized", Excerpt: "e1.old"})
 	}
 	page, err := MergeMemories(entries, thoughtRows, "Asia/Taipei", Cursor{})
 	if err != nil {
@@ -366,7 +271,7 @@ func TestMergeMemoriesOrdersKindsAndPaginates(t *testing.T) {
 	if page.Items[0].Kind != "journal" || page.Items[1].OccurredOn != "2026-09-11" || page.Items[1].ID == nil || *page.Items[1].ID != 2 {
 		t.Fatalf("first items = %#v", page.Items[:2])
 	}
-	if page.Items[0].WordCount == nil || *page.Items[0].WordCount != 3 || page.Items[0].Excerpt != "A journal entry" {
+	if page.Items[0].WordCount == nil || *page.Items[0].WordCount != 3 || page.Items[0].Excerpt != "e1.journal" || page.Items[1].Excerpt != "e1.thought" {
 		t.Fatalf("journal item = %#v", page.Items[0])
 	}
 }

@@ -89,6 +89,7 @@ func main() {
 		VAPIDPublicKey: cfg.VAPIDPublicKey,
 		MailNearLimit:  mailer.NearLimit,
 		DBPing:         pool.Ping,
+		CheckPassword:  accounts.CheckPassword,
 	}), logger)
 	errorsFromServer := make(chan error, 1)
 	go func() {

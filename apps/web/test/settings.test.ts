@@ -206,7 +206,8 @@ test("interrupted restore reload recovers on a later Settings mount only once", 
 test("settings page keeps the JSON backup controls and labels Markdown export as not restorable", () => {
   const page = readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8");
   assert.ok(page.includes('accept=".json,application/json"'));
-  assert.ok(page.includes('href="/api/backup"'));
+  assert.ok(page.includes("downloadJson(`dearo-${today}.json`, await openBackup(vault, doc))"));
+  assert.ok(page.includes("sealBackup(vault, selectedBackup!)"));
   assert.ok(page.includes("cannot be restored"));
   assert.ok(!page.includes("unencrypted"));
 });

@@ -8,8 +8,9 @@ import { addDays } from "../lib/activity";
 import { browserTimeZone } from "../lib/api";
 import { localDateString } from "../lib/dates";
 import { tagQuery } from "../lib/tags";
-import { highlightRange, searchPaletteGroups, searchRequestPath, searchSection, type PaletteItem } from "../lib/search";
-import type { SearchResult } from "../lib/types";
+import { searchJournal } from "../lib/local-search";
+import { highlightRange, searchPaletteGroups, searchSection, type PaletteItem } from "../lib/search";
+import { loadJournal, type PlainBackup } from "../lib/snapshot";
 import { useResetOn } from "./use-reset-on";
 
 function marked(text: string, query: string): ReactNode {
@@ -25,7 +26,7 @@ function itemIcon(item: PaletteItem, dark: boolean): ReactNode {
 }
 
 export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme }: { open: boolean; initialQuery: string; dark: boolean; onClose(): void; onToggleTheme(): void }) {
-  const { api, todayWritten } = useDaybook();
+  const { api, vault, todayWritten } = useDaybook();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -33,7 +34,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const results = useRef<HTMLDivElement>(null);
   const keyMoved = useRef(false);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ path: string; results: SearchResult } | null>(null);
+  const [journal, setJournal] = useState<PlainBackup | null>(null);
   const [section, setSection] = useState<NonNullable<PaletteItem["filter"]> | null>(null);
   const [range, setRange] = useState<"any" | "month" | "year">("any");
   const [failed, setFailed] = useState(false);
@@ -46,7 +47,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const today = localDateString();
   const from = range === "any" ? null : addDays(today, range === "month" ? -30 : -365);
   const timeZone = browserTimeZone() || "UTC";
-  const path = trimmed ? searchRequestPath(trimmed, { section, from, timeZone }) : null;
 
   useEffect(() => {
     if (open) return;
@@ -60,7 +60,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     setQuery(initialQuery);
     setSection(null);
     setRange("any");
-    setFound(null);
     setFailed(false);
     setActive(0);
   });
@@ -81,20 +80,19 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     };
   }, [api, initialQuery, open]);
 
-  useResetOn([api, open, path, retry], () => setFailed(false));
+  const searching = open && trimmed !== "";
+  useResetOn([vault, searching, retry], () => setFailed(false));
   useEffect(() => {
-    if (!open || !path) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api<SearchResult>(path, { signal: controller.signal })
-        .then((results) => { if (!controller.signal.aborted) setFound({ path, results }); })
-        .catch((cause: Error) => { if (!controller.signal.aborted && cause.name !== "AbortError") setFailed(true); });
-    }, 200);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [api, open, path, retry]);
+    if (!searching) return;
+    let live = true;
+    loadJournal(vault)
+      .then((loaded) => { if (live) setJournal(loaded); })
+      .catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [vault, searching, retry]);
 
-  const fresh = found?.path === path;
-  const items = searchPaletteGroups(query, fresh ? found.results : null, recent, { todayWritten, dark, today, section: activeSection });
+  const found = journal && trimmed ? searchJournal(journal, trimmed, { section, from, timeZone, today }) : null;
+  const items = searchPaletteGroups(query, found, recent, { todayWritten, dark, today, section: activeSection });
   const current = items[Math.min(active, items.length - 1)];
 
   const choose = (item: PaletteItem) => {
@@ -200,9 +198,9 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
               ))}
             </div>
           ))}
-          {activeSection && fresh && found.results.more?.[activeSection] && <p className="note palette-more">Showing the first 50 – refine your search.</p>}
-          {!items.length && trimmed && fresh && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
-          {!items.length && trimmed && !fresh && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
+          {activeSection && found?.more[activeSection] && <p className="note palette-more">Showing the first 50 – refine your search.</p>}
+          {!items.length && trimmed && found && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
+          {!items.length && trimmed && !found && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
         </div>
         <p className="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></p>
       </div>

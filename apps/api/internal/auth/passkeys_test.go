@@ -23,15 +23,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+var passkeyPassword = secret("passkey password 12345")
+
 const (
-	passkeyOrigin   = "http://localhost:4318"
-	passkeyPassword = "passkey password 12345"
-	iPhoneSafari    = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
-	flagUP          = 0x01
-	flagUV          = 0x04
-	flagBE          = 0x08
-	flagBS          = 0x10
-	flagAT          = 0x40
+	passkeyOrigin = "http://localhost:4318"
+	iPhoneSafari  = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+	flagUP        = 0x01
+	flagUV        = 0x04
+	flagBE        = 0x08
+	flagBS        = 0x10
+	flagAT        = 0x40
 )
 
 func b64(value []byte) string {
@@ -276,7 +277,7 @@ func (f *passkeyFixture) passkeys() []Passkey {
 
 func TestPasskeyAddAndSignIn(t *testing.T) {
 	f := newPasskeyFixture(t)
-	if w, _ := f.registerBegin("wrong password 12345"); w.Code != 401 || errorCode(t, w) != "invalid_credentials" {
+	if w, _ := f.registerBegin(secret("wrong password 12345")); w.Code != 401 || errorCode(t, w) != "invalid_credentials" {
 		t.Fatalf("begin with a wrong password: %d %s", w.Code, w.Body.String())
 	}
 	if n := f.count(`SELECT count(*) FROM passkey_ceremonies WHERE user_id = $1`, f.userID); n != 0 {
@@ -620,7 +621,7 @@ func TestPasskeyLimitRenameAndRemove(t *testing.T) {
 	if passkeySession == nil {
 		t.Fatalf("sign-in before removal: %d %s", w.Code, w.Body.String())
 	}
-	if w := remove(f, first.ID, "wrong password 12345"); w.Code != 401 || errorCode(t, w) != "invalid_credentials" {
+	if w := remove(f, first.ID, secret("wrong password 12345")); w.Code != 401 || errorCode(t, w) != "invalid_credentials" {
 		t.Fatalf("remove with a wrong password: %d %s", w.Code, w.Body.String())
 	}
 	if w := remove(f, first.ID, passkeyPassword); w.Code != 204 {
@@ -650,7 +651,7 @@ func TestPasswordChangeRemovesPasskeys(t *testing.T) {
 	key := newSoftKey(t)
 	f.add(key)
 	f.registerBegin(passkeyPassword)
-	if w := f.request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": passkeyPassword, "newPassword": "a brand new password 456"}, f.cookie, ""); w.Code != 204 {
+	if w := f.request(http.MethodPut, "/api/account/password", map[string]string{"currentPassword": passkeyPassword, "newPassword": secret("a brand new password 456")}, f.cookie, ""); w.Code != 204 {
 		t.Fatalf("change password: %d %s", w.Code, w.Body.String())
 	}
 	if n := f.passkeyRows(); n != 0 {
@@ -673,7 +674,7 @@ func TestPasswordResetRemovesPasskeys(t *testing.T) {
 	if _, err := f.pool.Exec(t.Context(), `INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1, $2, 'reset', $3)`, hash[:], f.userID, f.now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if w := f.request(http.MethodPost, "/api/auth/reset-password", map[string]string{"token": raw, "password": "a brand new password 456"}, nil, ""); w.Code != 204 {
+	if w := f.request(http.MethodPost, "/api/auth/reset-password", map[string]string{"token": raw, "password": secret("a brand new password 456")}, nil, ""); w.Code != 204 {
 		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
 	}
 	if n := f.passkeyRows(); n != 0 {

@@ -1,3 +1,4 @@
+import { countWords } from "./crypto";
 import { dateSpan, isValidDate } from "./dates";
 import type { BackupDocument } from "./types";
 
@@ -12,11 +13,7 @@ type PartsResult = { value: string } | { error: string } | null;
 export const PRINT_FIRST = 40;
 export const PRINT_BATCH = 80;
 
-const blankRun = /[\s\u0085]+/;
-
-export function countWords(text: string): number {
-  return text.split(blankRun).filter(Boolean).length;
-}
+export { countWords };
 
 export function yearRange(year: number): PrintRange {
   const digits = String(year).padStart(4, "0");

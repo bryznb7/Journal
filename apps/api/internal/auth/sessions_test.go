@@ -136,7 +136,7 @@ func (f *sessionsFixture) list(cookie *http.Cookie) []DeviceSession {
 
 func TestSignedInDevices(t *testing.T) {
 	f := newSessionsFixture(t)
-	const password = "devices password 123"
+	password := secret("devices password 123")
 	_, email := f.account(password)
 	_, otherEmail := f.account(password)
 
@@ -230,7 +230,7 @@ func TestSignedInDevices(t *testing.T) {
 
 func TestSessionLastSeenIsWrittenAtMostHourly(t *testing.T) {
 	f := newSessionsFixture(t)
-	const password = "last seen password 123"
+	password := secret("last seen password 123")
 	_, email := f.account(password)
 	cookie := f.signIn(email, password, windowsChrome)
 	started := f.now()

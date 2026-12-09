@@ -60,9 +60,10 @@ type requestSession struct {
 }
 
 type Account struct {
-	ID    string `json:"id"`
-	Email string `json:"email"`
-	Name  string `json:"name"`
+	ID         string `json:"id"`
+	Email      string `json:"email"`
+	Name       string `json:"name"`
+	Encryption string `json:"encryption"`
 }
 
 type Sender interface {
@@ -229,7 +230,7 @@ func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	var account Account
 	var lastSeen time.Time
 	now := s.now()
-	err := s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL`, hash[:], now).Scan(&id, &account.Email, &account.Name, &lastSeen)
+	err := s.db.QueryRow(r.Context(), `SELECT u.id, u.email, u.display_name, u.encryption_state, sess.last_seen_at FROM sessions AS sess JOIN users AS u ON u.id = sess.user_id WHERE sess.token_hash = $1 AND sess.expires_at > $2 AND u.email_verified_at IS NOT NULL AND u.auth_version = 1`, hash[:], now).Scan(&id, &account.Email, &account.Name, &account.Encryption, &lastSeen)
 	account.ID = strconv.FormatInt(id, 10)
 	if err == nil && now.Sub(lastSeen) >= sessionTouchInterval {
 		if _, touchErr := s.db.Exec(r.Context(), `UPDATE sessions SET last_seen_at = $2 WHERE token_hash = $1 AND last_seen_at <= $3`, hash[:], now, now.Add(-sessionTouchInterval)); touchErr != nil && !ClientGone(r, touchErr) {

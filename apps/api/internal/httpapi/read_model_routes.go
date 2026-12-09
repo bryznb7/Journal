@@ -10,7 +10,6 @@ import (
 
 type readModelStore interface {
 	GetDashboard(context.Context, int64, string, string) (readmodels.Dashboard, error)
-	SearchAll(context.Context, int64, readmodels.SearchParams) (readmodels.SearchResult, error)
 	ListMemories(context.Context, int64, string, string) (readmodels.MemoryPage, error)
 	ListOnThisDay(context.Context, int64, readmodels.OnThisDayParams) (readmodels.OnThisDay, error)
 	GetYearReview(context.Context, int64, int) (readmodels.YearReview, error)
@@ -21,7 +20,7 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 	handleError := func(response http.ResponseWriter, request *http.Request, err error) {
 		switch {
 		case errors.Is(err, readmodels.ErrInvalidMonth), errors.Is(err, readmodels.ErrInvalidDate),
-			errors.Is(err, readmodels.ErrInvalidSearch), errors.Is(err, readmodels.ErrInvalidTimeZone),
+			errors.Is(err, readmodels.ErrInvalidTimeZone),
 			errors.Is(err, readmodels.ErrInvalidCursor), errors.Is(err, readmodels.ErrInvalidYear):
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()})
 		default:
@@ -35,23 +34,6 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		value, err := options.Store.GetDashboard(request.Context(), id, request.URL.Query().Get("month"), options.today(request))
-		if err != nil {
-			handleError(response, request, err)
-			return
-		}
-		writeJSON(response, http.StatusOK, value)
-	})
-	mux.HandleFunc("GET /api/search", func(response http.ResponseWriter, request *http.Request) {
-		id, ok := userID(response, request)
-		if !ok {
-			return
-		}
-		params, err := readmodels.ParseSearch(request.URL.Query(), options.today(request))
-		if err != nil {
-			handleError(response, request, err)
-			return
-		}
-		value, err := options.Store.SearchAll(request.Context(), id, params)
 		if err != nil {
 			handleError(response, request, err)
 			return

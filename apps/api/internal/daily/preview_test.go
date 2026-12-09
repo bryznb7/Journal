@@ -6,8 +6,16 @@ import (
 	"testing"
 
 	"daybook/api/internal/daily"
-	"daybook/api/internal/readmodels"
 )
+
+func collapsedExcerpt(value string) string {
+	collapsed := strings.Join(strings.Fields(strings.ReplaceAll(value, "\ufeff", " ")), " ")
+	runes := []rune(collapsed)
+	if len(runes) <= 320 {
+		return collapsed
+	}
+	return strings.TrimRight(string(runes[:319]), " ") + "…"
+}
 
 func TestPreviewMatchesMemoryWordsAndExcerpt(t *testing.T) {
 	values := []string{
@@ -30,7 +38,7 @@ func TestPreviewMatchesMemoryWordsAndExcerpt(t *testing.T) {
 		if want := len(strings.Fields(strings.ReplaceAll(value, "\ufeff", " "))); words != want {
 			t.Fatalf("Preview(%q) words = %d, want %d", value, words, want)
 		}
-		if want := readmodels.Excerpt(value); excerpt != want {
+		if want := collapsedExcerpt(value); excerpt != want {
 			t.Fatalf("Preview(%q) excerpt = %q, want %q", value, excerpt, want)
 		}
 	}

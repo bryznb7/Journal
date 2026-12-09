@@ -16,8 +16,8 @@ const (
 )
 
 type importStore interface {
-	PreviewImport(context.Context, int64, []journalimport.Entry) (journalimport.Preview, error)
-	ImportDailyEntries(context.Context, int64, []journalimport.Entry, journalimport.Policy, time.Time) (journalimport.Result, error)
+	PreviewImport(context.Context, int64, []journalimport.Entry) (journalimport.Room, error)
+	ImportDailyEntries(context.Context, int64, []journalimport.Entry, time.Time) (journalimport.Result, error)
 }
 
 type importCount struct {
@@ -94,7 +94,7 @@ func registerImportRoutes(mux *http.ServeMux, options Options) {
 			writeJSON(response, http.StatusOK, preview)
 			return
 		}
-		result, err := options.Store.ImportDailyEntries(request.Context(), id, parsed.Entries, parsed.Policy, options.Now())
+		result, err := options.Store.ImportDailyEntries(request.Context(), id, parsed.Entries, options.Now())
 		if err != nil {
 			writeStorageError(response, request, options.Logger, err)
 			return

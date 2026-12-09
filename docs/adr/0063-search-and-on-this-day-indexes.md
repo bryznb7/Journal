@@ -1,6 +1,6 @@
 # 0063. Search and On this day read indexes, not every row of the account
 
-Status: Accepted.
+Status: Superseded by 0076 for search, whose vectors, trigram indexes and `pg_trgm` migration `000019` drops; the On this day decisions still hold.
 Recorded: 2026-12-07, issues #60, #62 and #66.
 Related: [0024](0024-search-validated-sql.md), [0018](0018-local-day-time-zone.md).
 

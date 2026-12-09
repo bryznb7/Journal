@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { randomBytes } from 'node:crypto';
 
-const CONTRACT = '0';
+const CONTRACT = '1';
 const USAGE = 'usage: node scripts/load-test.mjs --api <http url> --mailpit <url> --origin <url> [--web <url>] [--rate 50] [--minutes 10] [--p95-ms 1500]';
 const usage = () => { console.error(USAGE); process.exit(2); };
 
@@ -68,11 +68,13 @@ async function mailToken(email) {
   return null;
 }
 
+const sealed = (bytes) => `e1.${randomBytes(28 + bytes).toString('base64url')}`;
+
 async function user(i) {
   await sleep(begin + (i * 60000) / rate - Date.now());
   const ip = `10.77.${Math.floor(i / 250)}.${(i % 250) + 1}`;
   const email = `load-${run}-${i}@loadtest.invalid`;
-  const password = randomBytes(15).toString('base64url');
+  const password = randomBytes(32).toString('base64url');
   const json = { 'Content-Type': 'application/json', Origin: origin, 'X-Real-IP': ip };
   registers++;
   const reg = await timed(`${api}/api/auth/register`, { method: 'POST', headers: json, body: JSON.stringify({ name: `Load User ${i}`, email, password, ageConfirmed: true, botCheckToken: 'XXXX.DUMMY.TOKEN.XXXX' }) }, [202]);
@@ -82,11 +84,13 @@ async function user(i) {
   const ver = await timed(`${api}/api/auth/verify`, { method: 'POST', headers: json, body: JSON.stringify({ token, password }) }, [200]);
   const cookie = ver.headers?.getSetCookie().find((c) => c.startsWith('daybook_session='))?.split(';')[0];
   if (ver.status !== 200 || !cookie) { if (ver.status === 200) misses++; return; }
+  const setup = await timed(`${api}/api/encryption/setup`, { method: 'POST', headers: { ...json, Cookie: cookie }, body: JSON.stringify({ currentPassword: password, password: sealed(32), recovery: sealed(32), types: [] }) }, [204]);
+  if (setup.status !== 204) return;
   verified++;
   const auth = { 'X-Real-IP': ip, Cookie: cookie };
   for (let n = 0; ; n++) {
     const day = taipeiToday();
-    await timed(`${api}/api/journal/${day}`, { method: 'PUT', headers: { ...json, Cookie: cookie }, body: JSON.stringify({ content: `load ${i} ${n}` }) }, [200, 204]);
+    await timed(`${api}/api/journal/${day}`, { method: 'PUT', headers: { ...json, Cookie: cookie }, body: JSON.stringify({ content: sealed(12 + String(n).length), excerpt: sealed(12 + String(n).length), words: 3 }) }, [200, 204]);
     await timed(`${api}/api/journal/${day}`, { headers: auth }, [200]);
     await timed(`${api}/api/dashboard?month=${day.slice(0, 7)}`, { headers: auth }, [200]);
     if (web) await timed(`${web}/journal`, { headers: { Cookie: cookie } }, [200]);

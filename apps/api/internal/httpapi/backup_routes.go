@@ -5,18 +5,20 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"daybook/api/internal/backup"
 	"daybook/api/internal/postgres"
 )
 
-const maxRestoreBodyBytes = 50 * 1024 * 1024
+const maxRestoreBodyBytes = 72 * 1024 * 1024
 
 type backupStore interface {
 	ExportBackup(context.Context, int64, time.Time) (postgres.BackupDocument, error)
 	ExportJournal(context.Context, int64) (postgres.JournalExport, error)
 	RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error)
+	ContentRev(context.Context, int64) (int64, error)
 }
 
 func registerBackupRoutes(mux *http.ServeMux, options Options) {
@@ -44,6 +46,18 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			_ = encoder.Encode(document)
 			return
 		}
+		rev, err := options.Store.ContentRev(request.Context(), id)
+		if err != nil {
+			writeStorageError(response, request, options.Logger, err)
+			return
+		}
+		tag := `"` + strconv.FormatInt(rev, 10) + `"`
+		if request.Header.Get("If-None-Match") == tag {
+			response.Header().Set("ETag", tag)
+			response.Header().Set("Cache-Control", "no-store")
+			response.WriteHeader(http.StatusNotModified)
+			return
+		}
 		document, err := options.Store.ExportBackup(request.Context(), id, options.Now())
 		if err != nil {
 			writeStorageError(response, request, options.Logger, err)
@@ -55,9 +69,10 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		if len(body) > maxRestoreBodyBytes {
-			writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "backup_too_large", Message: "This backup is larger than the 50 MiB a restore accepts, so it cannot be exported. Ask the server operator for a database backup."})
+			writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "backup_too_large", Message: "This backup is larger than the 72 MiB a restore accepts, so it cannot be exported. Ask the server operator for a database backup."})
 			return
 		}
+		response.Header().Set("ETag", tag)
 		response.Header().Set("Content-Disposition", `attachment; filename="dearo-`+options.today(request)+`.json"`)
 		writeJSONBytes(response, http.StatusOK, append(body, '\n'))
 	})

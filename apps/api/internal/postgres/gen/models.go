@@ -9,11 +9,13 @@ import (
 )
 
 type AccountToken struct {
-	TokenHash    []byte             `json:"token_hash"`
-	UserID       int64              `json:"user_id"`
-	Purpose      string             `json:"purpose"`
-	PendingEmail pgtype.Text        `json:"pending_email"`
-	ExpiresAt    pgtype.Timestamptz `json:"expires_at"`
+	TokenHash           []byte             `json:"token_hash"`
+	UserID              int64              `json:"user_id"`
+	Purpose             string             `json:"purpose"`
+	PendingEmail        pgtype.Text        `json:"pending_email"`
+	ExpiresAt           pgtype.Timestamptz `json:"expires_at"`
+	PendingPasswordHash pgtype.Text        `json:"pending_password_hash"`
+	PendingKeyPassword  pgtype.Text        `json:"pending_key_password"`
 }
 
 type AppSetting struct {
@@ -28,12 +30,13 @@ type AppSetting struct {
 }
 
 type DailyEntry struct {
-	UserID       int64              `json:"user_id"`
-	Date         pgtype.Date        `json:"date"`
-	Content      string             `json:"content"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	SearchVector interface{}        `json:"search_vector"`
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 }
 
 type JournalVersion struct {
@@ -43,6 +46,8 @@ type JournalVersion struct {
 	Content   string             `json:"content"`
 	SavedAt   pgtype.Timestamptz `json:"saved_at"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 }
 
 type MailDailyCount struct {
@@ -104,14 +109,15 @@ type Session struct {
 }
 
 type Thought struct {
-	ID           int64              `json:"id"`
-	UserID       int64              `json:"user_id"`
-	TypeID       pgtype.Int8        `json:"type_id"`
-	Title        pgtype.Text        `json:"title"`
-	Content      string             `json:"content"`
-	CreatedAt    pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
-	SearchVector interface{}        `json:"search_vector"`
+	ID        int64              `json:"id"`
+	UserID    int64              `json:"user_id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 }
 
 type ThoughtType struct {
@@ -133,6 +139,12 @@ type User struct {
 	TotpLastStep      pgtype.Int8        `json:"totp_last_step"`
 	StorageBytes      int64              `json:"storage_bytes"`
 	PasskeyHandle     []byte             `json:"passkey_handle"`
+	AuthVersion       int16              `json:"auth_version"`
+	EncryptionState   string             `json:"encryption_state"`
+	KeyVersion        pgtype.Int2        `json:"key_version"`
+	KeyPassword       pgtype.Text        `json:"key_password"`
+	KeyRecovery       pgtype.Text        `json:"key_recovery"`
+	ContentRev        int64              `json:"content_rev"`
 }
 
 type WishlistItem struct {

@@ -77,7 +77,7 @@ WITH timed AS (
           FROM daily_entries e
           WHERE e.user_id = d.user_id
             AND e.date = d.since::date
-            AND btrim(e.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+            AND e.words > 0
       )
 ), claimed AS (
     INSERT INTO reminder_claims AS c (user_id, day, reminder_time, claimed_at)
