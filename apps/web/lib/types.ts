@@ -1,3 +1,5 @@
+import type { Place } from "./place";
+
 export type AppearanceMode = "light" | "dark" | "system";
 export type AccentColor = "green" | "blue" | "plum" | "terracotta" | "gold";
 export type Account = { id: string; email: string; name: string; encryption: "none" | "migrating" | "on" };
@@ -20,6 +22,7 @@ export type Thought = {
   typeName: string;
   title: string | null;
   content: string;
+  place?: Place | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -53,6 +56,7 @@ export type Dashboard = {
 export type JournalEntry = {
   date: string;
   content: string;
+  place?: Place | null;
   createdAt: string | null;
   updatedAt: string | null;
   otherDevice?: boolean;
@@ -79,7 +83,7 @@ export type OnThisDay = { items: MemoryItem[] };
 
 export type MemoryPage = { items: MemoryItem[]; nextCursor: string | null };
 
-export type BackupDocument = { schemaVersion: number; dailyEntries: { date: string; content: string }[] };
+export type BackupDocument = { schemaVersion: number; dailyEntries: { date: string; content: string; place?: Place | null }[] };
 
 export type YearReview = {
   year: number;

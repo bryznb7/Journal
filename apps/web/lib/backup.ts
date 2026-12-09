@@ -1,6 +1,7 @@
 import { addDays } from "./activity";
 import type { ApiClient } from "./api";
 import type { BackupWish, PlainBackup, SealedBackup } from "./snapshot";
+import { PlaceError, placeMessages, readPlace, sealPlace, THOUGHT_PLACE_SCOPE, type Place } from "./place";
 import type { BackupDocument, RestoreCounts, Settings } from "./types";
 import { sealDay, sealThought, type Vault } from "./vault";
 
@@ -49,6 +50,17 @@ function day(value: unknown, message: string): string {
   return value as string;
 }
 
+function placeOf(version: number, item: Item): Place | null {
+  if (version < 5) return null;
+  if (!("place" in item)) return fail(placeMessages.invalid);
+  try {
+    return readPlace(item.place);
+  } catch (cause) {
+    if (cause instanceof PlaceError) return fail(placeMessages.invalid);
+    throw cause;
+  }
+}
+
 function presetEnd(timeframe: string, startsOn: string): string | null {
   if (timeframe === "day") return startsOn;
   if (timeframe === "week") return addDays(startsOn, 6);
@@ -88,7 +100,7 @@ function wishOf(item: unknown, legacy: boolean): BackupWish {
 export function readPlainBackup(value: unknown): PlainBackup {
   if (!isObject(value)) return fail("Unsupported backup schema.");
   const version = value.schemaVersion;
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 4) return fail("Unsupported backup schema.");
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 5) return fail("Unsupported backup schema.");
   const keys = ["schemaVersion", "exportedAt", "dailyEntries", "thoughtTypes", "thoughts", "wishlistItems", ...(version === 1 ? [] : ["settings"])];
   if (Object.keys(value).length !== keys.length || !keys.every((key) => key in value)) fail("Unsupported backup schema.");
   for (const key of ["dailyEntries", "thoughtTypes", "thoughts", "wishlistItems"]) if (!Array.isArray(value[key])) fail("Backup contains invalid data arrays.");
@@ -102,18 +114,18 @@ export function readPlainBackup(value: unknown): PlainBackup {
     return { id: type.id as number, name };
   });
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     exportedAt: value.exportedAt as string,
     settings: settingsOf(version, value.settings),
     dailyEntries: (value.dailyEntries as unknown[]).map((entry) => {
       if (!isObject(entry)) return fail("Backup contains an invalid daily entry.");
-      return { date: entry.date as string, content: day(entry.content, "Backup contains a day that is too long or invalid."), createdAt: entry.createdAt as string, updatedAt: entry.updatedAt as string };
+      return { date: entry.date as string, content: day(entry.content, "Backup contains a day that is too long or invalid."), place: placeOf(version, entry), createdAt: entry.createdAt as string, updatedAt: entry.updatedAt as string };
     }),
     thoughtTypes,
     thoughts: (value.thoughts as unknown[]).map((thought) => {
       if (!isObject(thought)) return fail("Backup contains an invalid thought.");
       const title = thought.title === null ? null : text(thought.title, 200, "Backup contains an invalid thought title.");
-      return { id: thought.id as number, typeId: (thought.typeId ?? null) as number | null, title, content: day(thought.content, "Backup contains an invalid thought."), createdAt: thought.createdAt as string, updatedAt: thought.updatedAt as string };
+      return { id: thought.id as number, typeId: (thought.typeId ?? null) as number | null, title, content: day(thought.content, "Backup contains an invalid thought."), place: placeOf(version, thought), createdAt: thought.createdAt as string, updatedAt: thought.updatedAt as string };
     }),
     wishlistItems: (value.wishlistItems as unknown[]).map((item) => wishOf(item, version === 1))
   };
@@ -121,14 +133,14 @@ export function readPlainBackup(value: unknown): PlainBackup {
 
 export async function sealBackup(vault: Vault, plain: PlainBackup): Promise<SealedBackup> {
   const [dailyEntries, thoughtTypes, thoughts, wishlistItems] = await Promise.all([
-    Promise.all(plain.dailyEntries.map(async (entry) => ({ date: entry.date, ...(await sealDay(vault, entry.date, entry.content)), createdAt: entry.createdAt, updatedAt: entry.updatedAt }))),
+    Promise.all(plain.dailyEntries.map(async (entry) => ({ date: entry.date, ...(await sealDay(vault, entry.date, entry.content)), place: await sealPlace(vault, entry.place, entry.date), createdAt: entry.createdAt, updatedAt: entry.updatedAt }))),
     Promise.all(plain.thoughtTypes.map(async ({ id, name }) => ({ id, name: await vault.seal("type", name) }))),
-    Promise.all(plain.thoughts.map(async (thought) => ({ id: thought.id, typeId: thought.typeId, ...(await sealThought(vault, thought.title, thought.content)), createdAt: thought.createdAt, updatedAt: thought.updatedAt }))),
+    Promise.all(plain.thoughts.map(async (thought) => ({ id: thought.id, typeId: thought.typeId, ...(await sealThought(vault, thought.title, thought.content)), place: await sealPlace(vault, thought.place, THOUGHT_PLACE_SCOPE), createdAt: thought.createdAt, updatedAt: thought.updatedAt }))),
     Promise.all(plain.wishlistItems.map(async (item) => ({
       ...item, title: await vault.seal("wish-title", item.title), notes: item.notes === "" ? "" : await vault.seal("wish-notes", item.notes), category: await vault.seal("wish-category", item.category)
     })))
   ]);
-  return { schemaVersion: 5, exportedAt: plain.exportedAt, settings: plain.settings, dailyEntries, thoughtTypes, thoughts, wishlistItems };
+  return { schemaVersion: 6, exportedAt: plain.exportedAt, settings: plain.settings, dailyEntries, thoughtTypes, thoughts, wishlistItems };
 }
 
 export function downloadJson(name: string, value: unknown) {

@@ -1,6 +1,7 @@
 {
   "date": "text",
   "content": "text",
+  "place": "text",
   "createdAt": "text",
   "updatedAt": "text",
   "otherDevice": true

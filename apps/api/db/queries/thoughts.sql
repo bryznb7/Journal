@@ -26,7 +26,7 @@ SELECT EXISTS (
 
 -- name: GetThought :one
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1 AND thoughts.id = $2;
@@ -42,13 +42,18 @@ SET type_id = $3, title = $4, content = $5, words = $6, excerpt = $7, updated_at
 WHERE user_id = $1 AND id = $2
 RETURNING id;
 
+-- name: SetThoughtPlace :execrows
+UPDATE thoughts
+SET place = $3
+WHERE user_id = $1 AND id = $2;
+
 -- name: DeleteThought :execrows
 DELETE FROM thoughts
 WHERE user_id = $1 AND id = $2;
 
 -- name: ListThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = sqlc.arg(user_id)
@@ -56,7 +61,7 @@ ORDER BY thoughts.updated_at DESC, thoughts.id DESC;
 
 -- name: ListThoughtsByType :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = sqlc.arg(user_id) AND thoughts.type_id = sqlc.arg(type_id)
@@ -64,7 +69,7 @@ ORDER BY thoughts.updated_at DESC, thoughts.id DESC;
 
 -- name: ListThoughtsCreatedBetween :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = sqlc.arg(user_id)

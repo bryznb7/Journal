@@ -61,6 +61,7 @@ func TestEnvelopeLimitsFitTheDatabaseChecks(t *testing.T) {
 		"wish title":    {MaxTitleBytes, 1200},
 		"type name":     {MaxNameBytes, 400},
 		"category":      {MaxNameBytes, 400},
+		"place":         {MaxPlaceBytes, 1500},
 	} {
 		if MaxLen(limit.plain) > limit.column {
 			t.Errorf("%s: envelope up to %d characters, column allows %d", name, MaxLen(limit.plain), limit.column)

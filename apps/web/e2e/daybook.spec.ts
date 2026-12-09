@@ -814,7 +814,7 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
   await page.getByRole("link", { name: "Download a backup" }).click();
   const download = await downloadPromise;
   const exported = JSON.parse(await readFile(await download.path(), "utf8"));
-  expect(exported.schemaVersion).toBe(4);
+  expect(exported.schemaVersion).toBe(5);
   for (const key of ["dailyEntries", "thoughtTypes", "thoughts", "wishlistItems"] as const) {
     expect(exported[key]).toHaveLength(backup[key].length);
   }

@@ -1,5 +1,5 @@
 -- name: GetDailyEntry :one
-SELECT date, content, words, excerpt, created_at, updated_at
+SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
 WHERE user_id = $1 AND date = $2;
 
@@ -11,7 +11,18 @@ SET content = EXCLUDED.content,
     words = EXCLUDED.words,
     excerpt = EXCLUDED.excerpt,
     updated_at = EXCLUDED.updated_at
-RETURNING date, content, created_at, updated_at;
+RETURNING date, content, place, created_at, updated_at;
+
+-- name: SetDayPlace :exec
+INSERT INTO daily_entries (user_id, date, place, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $4)
+ON CONFLICT (user_id, date) DO UPDATE
+SET place = EXCLUDED.place;
+
+-- name: ClearDayPlace :exec
+UPDATE daily_entries
+SET place = NULL
+WHERE user_id = $1 AND date = $2 AND place IS NOT NULL;
 
 -- name: HasJournalEntries :one
 SELECT EXISTS (

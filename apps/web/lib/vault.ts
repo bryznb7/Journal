@@ -1,5 +1,6 @@
 import type { ApiClient } from "./api";
 import { aad, countWords, DecryptError, excerptOf, isEnvelope, open, openFile, seal, sealFile, type Field } from "./crypto";
+import { openPlace, sealPlace, THOUGHT_PLACE_SCOPE, type Place } from "./place";
 import type { BackupDocument, Dashboard, JournalEntry, JournalVersionPreview, JournalVersionText, MemoryItem, Thought, ThoughtType, WishlistItem } from "./types";
 
 export type Vault = {
@@ -47,17 +48,19 @@ export async function sealThought(vault: Vault, title: string | null, content: s
 
 export const openTypeName = (vault: Vault, name: string) => name === UNCATEGORIZED ? Promise.resolve(name) : vault.open("type", name);
 
-export async function openEntry<T extends { date: string; content: string }>(vault: Vault, entry: T): Promise<T> {
-  return { ...entry, content: await vault.open("journal", entry.content, entry.date) };
+export async function openEntry<T extends { date: string; content: string; place?: unknown }>(vault: Vault, entry: T): Promise<T> {
+  const [content, place] = await Promise.all([vault.open("journal", entry.content, entry.date), "place" in entry ? openPlace(vault, entry.place, entry.date) : undefined]);
+  return { ...entry, content, ...("place" in entry ? { place } : {}) };
 }
 
 export async function openThought(vault: Vault, thought: Thought): Promise<Thought> {
-  const [title, content, typeName] = await Promise.all([
+  const [title, content, typeName, place] = await Promise.all([
     thought.title === null ? null : vault.open("thought-title", thought.title),
     vault.open("thought", thought.content),
-    openTypeName(vault, thought.typeName)
+    openTypeName(vault, thought.typeName),
+    "place" in thought ? openPlace(vault, thought.place, THOUGHT_PLACE_SCOPE) : undefined
   ]);
-  return { ...thought, title, content, typeName };
+  return { ...thought, title, content, typeName, ...("place" in thought ? { place } : {}) };
 }
 
 export async function openType(vault: Vault, type: ThoughtType): Promise<ThoughtType> {
@@ -96,6 +99,16 @@ const routes: { pattern: RegExp; request?: (vault: Vault, body: Record<string, u
     pattern: new RegExp(`^/api/journal/${DAY}$`),
     request: async (vault, body, match) => ({ ...body, ...(await sealDay(vault, match[1], String(body.content ?? ""))) }),
     response: (vault, value) => openEntry(vault, value as JournalEntry)
+  },
+  {
+    pattern: new RegExp(`^/api/journal/${DAY}/place$`),
+    request: async (vault, body, match) => ({ place: await sealPlace(vault, (body.place ?? null) as Place | null, match[1]) }),
+    response: async (vault, value, match) => ({ place: await openPlace(vault, (value as { place: unknown }).place, match[1]) })
+  },
+  {
+    pattern: /^\/api\/thoughts\/\d+\/place$/,
+    request: async (vault, body) => ({ place: await sealPlace(vault, (body.place ?? null) as Place | null, THOUGHT_PLACE_SCOPE) }),
+    response: async (vault, value) => ({ place: await openPlace(vault, (value as { place: unknown }).place, THOUGHT_PLACE_SCOPE) })
   },
   {
     pattern: new RegExp(`^/api/journal/versions/${DAY}/previews$`),

@@ -1,12 +1,13 @@
 import { countWords } from "./crypto";
 import { dateSpan, isValidDate } from "./dates";
+import type { Place } from "./place";
 import type { BackupDocument } from "./types";
 
 export type PrintRange = { from: string; to: string };
 export type PrintProblem = "missing" | "invalid" | "order";
 export type PrintChoice = "this-year" | "last-year" | "year" | "dates";
 export type PrintField = "year" | "from" | "to";
-export type PrintDay = { date: string; content: string; words: number };
+export type PrintDay = { date: string; content: string; words: number; place: Place | null };
 export type PrintBook = { days: PrintDay[]; words: number };
 type PartsResult = { value: string } | { error: string } | null;
 
@@ -71,7 +72,7 @@ export function emptyRangeText(range: PrintRange): string {
 export function printBook(doc: BackupDocument, range: PrintRange): PrintBook {
   const days = doc.dailyEntries
     .filter((entry) => entry.date >= range.from && entry.date <= range.to)
-    .map((entry) => ({ date: entry.date, content: entry.content, words: countWords(entry.content) }))
+    .map((entry) => ({ date: entry.date, content: entry.content, words: countWords(entry.content), place: entry.place ?? null }))
     .filter((day) => day.words > 0)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   return { days, words: days.reduce((total, day) => total + day.words, 0) };

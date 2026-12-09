@@ -103,7 +103,7 @@ func (q *Queries) DeleteThoughtType(ctx context.Context, arg DeleteThoughtTypePa
 
 const getThought = `-- name: GetThought :one
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1 AND thoughts.id = $2
@@ -120,6 +120,7 @@ type GetThoughtRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -133,6 +134,7 @@ func (q *Queries) GetThought(ctx context.Context, arg GetThoughtParams) (GetThou
 		&i.TypeName,
 		&i.Title,
 		&i.Content,
+		&i.Place,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -173,7 +175,7 @@ func (q *Queries) ListThoughtTypes(ctx context.Context, userID int64) ([]ListTho
 
 const listThoughts = `-- name: ListThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
@@ -186,6 +188,7 @@ type ListThoughtsRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -205,6 +208,7 @@ func (q *Queries) ListThoughts(ctx context.Context, userID int64) ([]ListThought
 			&i.TypeName,
 			&i.Title,
 			&i.Content,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -220,7 +224,7 @@ func (q *Queries) ListThoughts(ctx context.Context, userID int64) ([]ListThought
 
 const listThoughtsByType = `-- name: ListThoughtsByType :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1 AND thoughts.type_id = $2
@@ -238,6 +242,7 @@ type ListThoughtsByTypeRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -257,6 +262,7 @@ func (q *Queries) ListThoughtsByType(ctx context.Context, arg ListThoughtsByType
 			&i.TypeName,
 			&i.Title,
 			&i.Content,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -272,7 +278,7 @@ func (q *Queries) ListThoughtsByType(ctx context.Context, arg ListThoughtsByType
 
 const listThoughtsCreatedBetween = `-- name: ListThoughtsCreatedBetween :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
@@ -293,6 +299,7 @@ type ListThoughtsCreatedBetweenRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -312,6 +319,7 @@ func (q *Queries) ListThoughtsCreatedBetween(ctx context.Context, arg ListThough
 			&i.TypeName,
 			&i.Title,
 			&i.Content,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -348,6 +356,26 @@ func (q *Queries) RenameThoughtType(ctx context.Context, arg RenameThoughtTypePa
 	var i RenameThoughtTypeRow
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
+}
+
+const setThoughtPlace = `-- name: SetThoughtPlace :execrows
+UPDATE thoughts
+SET place = $3
+WHERE user_id = $1 AND id = $2
+`
+
+type SetThoughtPlaceParams struct {
+	UserID int64       `json:"user_id"`
+	ID     int64       `json:"id"`
+	Place  pgtype.Text `json:"place"`
+}
+
+func (q *Queries) SetThoughtPlace(ctx context.Context, arg SetThoughtPlaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setThoughtPlace, arg.UserID, arg.ID, arg.Place)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const typeExists = `-- name: TypeExists :one

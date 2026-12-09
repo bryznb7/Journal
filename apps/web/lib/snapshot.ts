@@ -1,5 +1,6 @@
 import { API_CONTRACT, browserTimeZone } from "./api";
 import { readDeviceSnapshot, saveDeviceSnapshot } from "./device-key";
+import { openPlace, THOUGHT_PLACE_SCOPE, type Place } from "./place";
 import type { Settings } from "./types";
 import type { Vault } from "./vault";
 
@@ -11,22 +12,22 @@ export type BackupWish = {
 };
 
 export type SealedBackup = {
-  schemaVersion: 5;
+  schemaVersion: 6;
   exportedAt: string;
   settings: Settings;
-  dailyEntries: ({ date: string; createdAt: string; updatedAt: string } & SealedText)[];
+  dailyEntries: ({ date: string; place: string | null; createdAt: string; updatedAt: string } & SealedText)[];
   thoughtTypes: { id: number; name: string }[];
-  thoughts: ({ id: number; typeId: number | null; title: string | null; createdAt: string; updatedAt: string } & SealedText)[];
+  thoughts: ({ id: number; typeId: number | null; title: string | null; place: string | null; createdAt: string; updatedAt: string } & SealedText)[];
   wishlistItems: BackupWish[];
 };
 
 export type PlainBackup = {
-  schemaVersion: 4;
+  schemaVersion: 5;
   exportedAt: string;
   settings: Settings;
-  dailyEntries: { date: string; content: string; createdAt: string; updatedAt: string }[];
+  dailyEntries: { date: string; content: string; place: Place | null; createdAt: string; updatedAt: string }[];
   thoughtTypes: { id: number; name: string }[];
-  thoughts: { id: number; typeId: number | null; title: string | null; content: string; createdAt: string; updatedAt: string }[];
+  thoughts: { id: number; typeId: number | null; title: string | null; content: string; place: Place | null; createdAt: string; updatedAt: string }[];
   wishlistItems: BackupWish[];
 };
 
@@ -51,16 +52,19 @@ export async function fetchSealedBackup(userId: number, request: typeof fetch = 
 
 export async function openBackup(vault: Vault, doc: SealedBackup): Promise<PlainBackup> {
   const [dailyEntries, thoughtTypes, thoughts, wishlistItems] = await Promise.all([
-    Promise.all(doc.dailyEntries.map(async ({ date, content, createdAt, updatedAt }) => ({ date, content: await vault.open("journal", content, date), createdAt, updatedAt }))),
+    Promise.all(doc.dailyEntries.map(async ({ date, content, place, createdAt, updatedAt }) => ({
+      date, content: await vault.open("journal", content, date), place: await openPlace(vault, place, date), createdAt, updatedAt
+    }))),
     Promise.all(doc.thoughtTypes.map(async ({ id, name }) => ({ id, name: await vault.open("type", name) }))),
-    Promise.all(doc.thoughts.map(async ({ id, typeId, title, content, createdAt, updatedAt }) => ({
-      id, typeId, title: title === null ? null : await vault.open("thought-title", title), content: await vault.open("thought", content), createdAt, updatedAt
+    Promise.all(doc.thoughts.map(async ({ id, typeId, title, content, place, createdAt, updatedAt }) => ({
+      id, typeId, title: title === null ? null : await vault.open("thought-title", title), content: await vault.open("thought", content),
+      place: await openPlace(vault, place, THOUGHT_PLACE_SCOPE), createdAt, updatedAt
     }))),
     Promise.all(doc.wishlistItems.map(async (item) => ({
       ...item, title: await vault.open("wish-title", item.title), notes: await vault.open("wish-notes", item.notes), category: await vault.open("wish-category", item.category)
     })))
   ]);
-  return { schemaVersion: 4, exportedAt: doc.exportedAt, settings: doc.settings, dailyEntries, thoughtTypes, thoughts, wishlistItems };
+  return { schemaVersion: 5, exportedAt: doc.exportedAt, settings: doc.settings, dailyEntries, thoughtTypes, thoughts, wishlistItems };
 }
 
 const opened = new Map<number, { vault: Vault; etag: string; plain: Promise<PlainBackup> }>();

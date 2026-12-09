@@ -33,6 +33,8 @@ type fakeJournalStore struct {
 	texts       map[int64]daily.JournalVersionText
 	versionDate string
 	deletedDate string
+	placeDate   string
+	place       *string
 }
 
 func (store *fakeJournalStore) GetDailyEntry(_ context.Context, userID int64, date string) (daily.DailyEntry, error) {
@@ -56,6 +58,12 @@ func (store *fakeJournalStore) SaveDailyEntry(_ context.Context, userID int64, d
 	store.entry = daily.DailyEntry{Date: date, Content: entry.Content, CreatedAt: &stamp, UpdatedAt: &stamp, OtherDevice: store.otherDevice}
 	store.hasEntries = entry.Words > 0
 	return store.entry, nil
+}
+
+func (store *fakeJournalStore) SetDayPlace(_ context.Context, userID int64, date string, place *string, now time.Time) error {
+	store.userID, store.calls, store.now = userID, store.calls+1, now
+	store.placeDate, store.place = date, place
+	return store.err
 }
 
 func (store *fakeJournalStore) HasJournalEntries(_ context.Context, userID int64) (bool, error) {
@@ -116,7 +124,10 @@ func (*fakeSettingsStore) GetJournalVersion(context.Context, int64, string, int6
 	return daily.JournalVersionText{}, daily.ErrVersionMissing
 }
 func (*fakeSettingsStore) DeleteJournalVersions(context.Context, int64, string) error { return nil }
-func (*fakeSettingsStore) HasJournalEntries(context.Context, int64) (bool, error)     { return false, nil }
+func (*fakeSettingsStore) SetDayPlace(context.Context, int64, string, *string, time.Time) error {
+	return nil
+}
+func (*fakeSettingsStore) HasJournalEntries(context.Context, int64) (bool, error) { return false, nil }
 func (*fakeSettingsStore) ListJournalMonth(context.Context, int64, string) ([]string, error) {
 	return []string{}, nil
 }
@@ -134,7 +145,7 @@ func TestJournalRoutesPreserveTheLegacyContract(t *testing.T) {
 		t.Fatalf("initial status = %d %q", response.Code, response.Body.String())
 	}
 	saved := serve(handler, http.MethodPut, "/api/journal/2026-09-02", `{`+sealedDay("A local day", 3)+`,"extra":true}`, "https://daybook.test")
-	if saved.Code != 200 || saved.Body.String() != "{\"date\":\"2026-09-02\",\"content\":\""+seal("A local day")+"\",\"createdAt\":\"2026-09-02T10:11:12.345Z\",\"updatedAt\":\"2026-09-02T10:11:12.345Z\"}\n" {
+	if saved.Code != 200 || saved.Body.String() != "{\"date\":\"2026-09-02\",\"content\":\""+seal("A local day")+"\",\"place\":null,\"createdAt\":\"2026-09-02T10:11:12.345Z\",\"updatedAt\":\"2026-09-02T10:11:12.345Z\"}\n" {
 		t.Fatalf("save = %d %q", saved.Code, saved.Body.String())
 	}
 	if want := (daily.Sealed{Content: seal("A local day"), Excerpt: seal("excerpt of A local day"), Words: 3}); store.userID != 7 || !store.now.Equal(now) || store.sealed != want {

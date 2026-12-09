@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -260,22 +261,42 @@ func TestEncryptionMigrationBackfillsPreviewsAndKeepsTheCounter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	migration := func(direction string) string {
-		paths, err := filepath.Glob(filepath.Join("..", "..", "db", "migrations", "000019_*."+direction+".sql"))
-		if err != nil || len(paths) != 1 {
-			t.Fatalf("migration 000019 %s: %v, %v", direction, paths, err)
-		}
-		body, err := os.ReadFile(paths[0])
+	migrations := func(direction string) []string {
+		paths, err := filepath.Glob(filepath.Join("..", "..", "db", "migrations", "*."+direction+".sql"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return string(body)
+		sort.Strings(paths)
+		bodies := []string{}
+		for _, path := range paths {
+			if filepath.Base(path) < "000019_" {
+				continue
+			}
+			body, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			bodies = append(bodies, string(body))
+		}
+		if len(bodies) == 0 {
+			t.Fatalf("no %s migrations from 000019", direction)
+		}
+		return bodies
 	}
-	if _, err := tx.Exec(ctx, migration("down")); err != nil {
+	place := seal(`{"label":"Home"}`)
+	if err := store.SetDayPlace(ctx, user, "2026-09-03", &place, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, migration("up")); err != nil {
-		t.Fatal(err)
+	downs := migrations("down")
+	for index := len(downs) - 1; index >= 0; index-- {
+		if _, err := tx.Exec(ctx, downs[index]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, up := range migrations("up") {
+		if _, err := tx.Exec(ctx, up); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, id := range []int64{user, other} {
 		if counter, sum := storageCounter(t, tx, id); counter != sum || sum == 0 {

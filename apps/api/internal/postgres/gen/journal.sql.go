@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearDayPlace = `-- name: ClearDayPlace :exec
+UPDATE daily_entries
+SET place = NULL
+WHERE user_id = $1 AND date = $2 AND place IS NOT NULL
+`
+
+type ClearDayPlaceParams struct {
+	UserID int64       `json:"user_id"`
+	Date   pgtype.Date `json:"date"`
+}
+
+func (q *Queries) ClearDayPlace(ctx context.Context, arg ClearDayPlaceParams) error {
+	_, err := q.db.Exec(ctx, clearDayPlace, arg.UserID, arg.Date)
+	return err
+}
+
 const copyJournalVersionsForDates = `-- name: CopyJournalVersionsForDates :exec
 INSERT INTO journal_versions (user_id, date, content, words, excerpt, saved_at, created_at)
 SELECT stored.user_id, stored.date, stored.content, stored.words, stored.excerpt, stored.updated_at, GREATEST(stored.updated_at, $1::timestamptz)
@@ -46,7 +62,7 @@ func (q *Queries) DeleteJournalVersions(ctx context.Context, arg DeleteJournalVe
 }
 
 const getDailyEntry = `-- name: GetDailyEntry :one
-SELECT date, content, words, excerpt, created_at, updated_at
+SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
 WHERE user_id = $1 AND date = $2
 `
@@ -61,6 +77,7 @@ type GetDailyEntryRow struct {
 	Content   string             `json:"content"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -73,6 +90,7 @@ func (q *Queries) GetDailyEntry(ctx context.Context, arg GetDailyEntryParams) (G
 		&i.Content,
 		&i.Words,
 		&i.Excerpt,
+		&i.Place,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -489,7 +507,7 @@ SET content = EXCLUDED.content,
     words = EXCLUDED.words,
     excerpt = EXCLUDED.excerpt,
     updated_at = EXCLUDED.updated_at
-RETURNING date, content, created_at, updated_at
+RETURNING date, content, place, created_at, updated_at
 `
 
 type SaveDailyEntryParams struct {
@@ -504,6 +522,7 @@ type SaveDailyEntryParams struct {
 type SaveDailyEntryRow struct {
 	Date      pgtype.Date        `json:"date"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -521,8 +540,33 @@ func (q *Queries) SaveDailyEntry(ctx context.Context, arg SaveDailyEntryParams) 
 	err := row.Scan(
 		&i.Date,
 		&i.Content,
+		&i.Place,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const setDayPlace = `-- name: SetDayPlace :exec
+INSERT INTO daily_entries (user_id, date, place, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $4)
+ON CONFLICT (user_id, date) DO UPDATE
+SET place = EXCLUDED.place
+`
+
+type SetDayPlaceParams struct {
+	UserID    int64              `json:"user_id"`
+	Date      pgtype.Date        `json:"date"`
+	Place     pgtype.Text        `json:"place"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) SetDayPlace(ctx context.Context, arg SetDayPlaceParams) error {
+	_, err := q.db.Exec(ctx, setDayPlace,
+		arg.UserID,
+		arg.Date,
+		arg.Place,
+		arg.CreatedAt,
+	)
+	return err
 }

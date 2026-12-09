@@ -428,7 +428,7 @@ func (q *Queries) ListOnThisDayThoughts(ctx context.Context, arg ListOnThisDayTh
 
 const listRecentThoughts = `-- name: ListRecentThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
@@ -442,6 +442,7 @@ type ListRecentThoughtsRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -461,6 +462,7 @@ func (q *Queries) ListRecentThoughts(ctx context.Context, userID int64) ([]ListR
 			&i.TypeName,
 			&i.Title,
 			&i.Content,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

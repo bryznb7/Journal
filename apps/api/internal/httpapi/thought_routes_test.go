@@ -103,6 +103,20 @@ func (store *fakeThoughtStore) DeleteThought(_ context.Context, userID, id int64
 	return nil
 }
 
+func (store *fakeThoughtStore) SetThoughtPlace(_ context.Context, userID, id int64, place *string) error {
+	store.userID, store.calls = userID, store.calls+1
+	if store.err != nil {
+		return store.err
+	}
+	value, ok := store.items[id]
+	if !ok {
+		return thoughts.ErrThoughtMissing
+	}
+	value.Place = place
+	store.items[id] = value
+	return nil
+}
+
 func (store *fakeThoughtStore) ListThoughts(_ context.Context, userID int64, typeID *int64) ([]thoughts.Thought, error) {
 	store.userID, store.calls, store.typeID = userID, store.calls+1, typeID
 	if store.err != nil {
@@ -119,6 +133,8 @@ func (store *fakeThoughtStore) ListThoughtsCreatedBetween(_ context.Context, use
 	store.userID, store.calls, store.from, store.to = userID, store.calls+1, from, to
 	return []thoughts.Thought{}, store.err
 }
+
+func (*fakeSettingsStore) SetThoughtPlace(context.Context, int64, int64, *string) error { return nil }
 
 func (*fakeSettingsStore) ListThoughtTypes(context.Context, int64) ([]thoughts.ThoughtType, error) {
 	return []thoughts.ThoughtType{}, nil

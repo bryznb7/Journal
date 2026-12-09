@@ -55,7 +55,7 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 	}
 	dates := map[string]bool{}
 	for _, raw := range dailyValues {
-		item, err := objectValue(raw, "Backup contains an invalid daily entry.", "date", "content", "words", "excerpt", "createdAt", "updatedAt")
+		item, err := objectValue(raw, "Backup contains an invalid daily entry.", "date", "content", "words", "excerpt", "place", "createdAt", "updatedAt")
 		if err != nil {
 			return postgres.BackupDocument{}, err
 		}
@@ -71,6 +71,10 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 		if err != nil {
 			return postgres.BackupDocument{}, err
 		}
+		place, err := nullableSealed(item["place"], envelope.MaxPlaceBytes)
+		if err != nil {
+			return postgres.BackupDocument{}, invalid("Backup contains an invalid place.")
+		}
 		createdAt, err := timestamp(item["createdAt"])
 		if err != nil {
 			return postgres.BackupDocument{}, err
@@ -79,7 +83,7 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 		if err != nil {
 			return postgres.BackupDocument{}, err
 		}
-		document.DailyEntries = append(document.DailyEntries, postgres.BackupDailyEntry{Date: date, Content: content, Words: words, Excerpt: excerpt, CreatedAt: createdAt, UpdatedAt: updatedAt})
+		document.DailyEntries = append(document.DailyEntries, postgres.BackupDailyEntry{Date: date, Content: content, Words: words, Excerpt: excerpt, Place: place, CreatedAt: createdAt, UpdatedAt: updatedAt})
 	}
 	typeIDs := map[int64]bool{}
 	for _, raw := range typeValues {
@@ -103,7 +107,7 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 	}
 	thoughtIDs := map[int64]bool{}
 	for _, raw := range thoughtValues {
-		item, err := objectValue(raw, "Backup contains an invalid thought.", "id", "typeId", "title", "content", "words", "excerpt", "createdAt", "updatedAt")
+		item, err := objectValue(raw, "Backup contains an invalid thought.", "id", "typeId", "title", "content", "words", "excerpt", "place", "createdAt", "updatedAt")
 		if err != nil {
 			return postgres.BackupDocument{}, err
 		}
@@ -123,6 +127,10 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 		if err != nil {
 			return postgres.BackupDocument{}, err
 		}
+		place, err := nullableSealed(item["place"], envelope.MaxPlaceBytes)
+		if err != nil {
+			return postgres.BackupDocument{}, invalid("Backup contains an invalid place.")
+		}
 		createdAt, err := timestamp(item["createdAt"])
 		if err != nil {
 			return postgres.BackupDocument{}, err
@@ -132,7 +140,7 @@ func Parse(object map[string]json.RawMessage, today string) (postgres.BackupDocu
 			return postgres.BackupDocument{}, err
 		}
 		thoughtIDs[id] = true
-		document.Thoughts = append(document.Thoughts, postgres.BackupThought{ID: id, TypeID: typeID, Title: title, Content: content, Words: words, Excerpt: excerpt, CreatedAt: createdAt, UpdatedAt: updatedAt})
+		document.Thoughts = append(document.Thoughts, postgres.BackupThought{ID: id, TypeID: typeID, Title: title, Content: content, Words: words, Excerpt: excerpt, Place: place, CreatedAt: createdAt, UpdatedAt: updatedAt})
 	}
 	wishlistIDs := map[int64]bool{}
 	for _, raw := range wishlistValues {

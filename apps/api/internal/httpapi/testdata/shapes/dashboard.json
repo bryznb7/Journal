@@ -16,6 +16,7 @@
       "typeName": "text",
       "title": "text",
       "content": "text",
+      "place": "text",
       "createdAt": "text",
       "updatedAt": "text"
     }

@@ -18,6 +18,7 @@ type thoughtStore interface {
 	CreateThought(context.Context, int64, thoughts.Input, time.Time) (thoughts.Thought, error)
 	UpdateThought(context.Context, int64, int64, thoughts.Input, time.Time) (thoughts.Thought, error)
 	DeleteThought(context.Context, int64, int64) error
+	SetThoughtPlace(context.Context, int64, int64, *string) error
 	ListThoughts(context.Context, int64, *int64) ([]thoughts.Thought, error)
 	ListThoughtsCreatedBetween(context.Context, int64, time.Time, time.Time) ([]thoughts.Thought, error)
 }
@@ -208,6 +209,25 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		writeJSON(response, http.StatusOK, value)
+	})
+	mux.HandleFunc("PUT /api/thoughts/{id}/place", func(response http.ResponseWriter, request *http.Request) {
+		user, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		id, ok := pathID(response, request)
+		if !ok {
+			return
+		}
+		place, ok := readPlace(response, request)
+		if !ok {
+			return
+		}
+		if err := options.Store.SetThoughtPlace(request.Context(), user, id, place); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, placeBody{Place: place})
 	})
 	mux.HandleFunc("DELETE /api/thoughts/{id}", func(response http.ResponseWriter, request *http.Request) {
 		user, ok := userID(response, request)

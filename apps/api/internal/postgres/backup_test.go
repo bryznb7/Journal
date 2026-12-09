@@ -35,7 +35,15 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateThought(ctx, source, withType(thoughtInput(stringPointerPG("Plan"), "Write"), &typeValue.ID), stamp); err != nil {
+	thought, err := store.CreateThought(ctx, source, withType(thoughtInput(stringPointerPG("Plan"), "Write"), &typeValue.ID), stamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dayPlace, thoughtPlace := seal(`{"label":"Home"}`), seal(`{"label":"Cafe"}`)
+	if err := store.SetDayPlace(ctx, source, "2026-09-02", &dayPlace, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetThoughtPlace(ctx, source, thought.ID, &thoughtPlace); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.CreateWishlistItem(ctx, source, wishlist.Input{Title: seal("Ship"), Notes: seal("Safely"), Category: seal("Work"), Progress: 10, StartsOn: "2026-09-02", EndsOn: "2026-09-03"}, stamp, stamp.Format(time.DateOnly)); err != nil {
@@ -67,10 +75,10 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if len(restored.ThoughtTypes) != 1 || restored.ThoughtTypes[0].ID == originalTypeID || restored.Thoughts[0].TypeID == nil || *restored.Thoughts[0].TypeID != restored.ThoughtTypes[0].ID {
 		t.Fatalf("restored IDs = %#v %#v", restored.ThoughtTypes, restored.Thoughts)
 	}
-	if want := document.DailyEntries; !reflect.DeepEqual(restored.DailyEntries, want) || want[1].Content != seal("Later") || want[1].Words != 1 || want[1].Excerpt != sealExcerpt("Later") {
+	if want := document.DailyEntries; !reflect.DeepEqual(restored.DailyEntries, want) || want[1].Content != seal("Later") || want[1].Words != 1 || want[1].Excerpt != sealExcerpt("Later") || want[0].Place == nil || *want[0].Place != dayPlace || want[1].Place != nil {
 		t.Fatalf("restored entries = %#v, want %#v", restored.DailyEntries, want)
 	}
-	if got := restored.Thoughts[0]; got.Title == nil || *got.Title != seal("Plan") || got.Content != seal("Write") || got.Words != 2 || got.Excerpt != sealExcerpt("Write") || restored.ThoughtTypes[0].Name != seal("Work") {
+	if got := restored.Thoughts[0]; got.Place == nil || *got.Place != thoughtPlace || got.Title == nil || *got.Title != seal("Plan") || got.Content != seal("Write") || got.Words != 2 || got.Excerpt != sealExcerpt("Write") || restored.ThoughtTypes[0].Name != seal("Work") {
 		t.Fatalf("restored thought = %#v, types = %#v", got, restored.ThoughtTypes)
 	}
 	if len(restored.WishlistItems) != 1 || restored.WishlistItems[0].Title != seal("Ship") || restored.WishlistItems[0].Notes != seal("Safely") || restored.WishlistItems[0].Category != seal("Work") || restored.Settings.BirthDate == nil || *restored.Settings.BirthDate != birthDate {

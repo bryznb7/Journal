@@ -47,9 +47,17 @@ const v4 = () => ({
   wishlistItems: [{ id: 7, title: "Trip", notes: "", timeframe: "custom", category: " Travel ", progress: 40, startsOn: "2026-01-01", endsOn: "2026-02-01", completedAt: null, droppedAt: null, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" }]
 });
 
-test("a plain backup is read as schema 4, trimming categories and keeping settings", () => {
+const v5 = () => ({
+  ...v4(), schemaVersion: 5,
+  dailyEntries: [{ ...v4().dailyEntries[0], place: { lat: 51.47871, lon: -0.29559, accuracy: 35.4, label: " Kew Gardens " } }],
+  thoughts: [{ ...v4().thoughts[0], place: { lat: null, lon: null, accuracy: null, label: "Library" } }]
+});
+
+test("a plain backup is read as schema 5, trimming categories and keeping settings", () => {
   const plain = readPlainBackup(v4());
-  assert.equal(plain.schemaVersion, 4);
+  assert.equal(plain.schemaVersion, 5);
+  assert.equal(plain.dailyEntries[0].place, null);
+  assert.equal(plain.thoughts[0].place, null);
   assert.deepEqual(plain.settings, { appearanceMode: "dark", accentColor: "blue", birthDate: "1990-05-01" });
   assert.equal(plain.wishlistItems[0].category, "Travel");
   assert.equal(plain.thoughts[0].title, "");
@@ -70,7 +78,14 @@ test("schema 1 and 2 backups get default settings, and schema 1 goals become cus
 
 test("a backup Dearo cannot restore is refused with the reason", () => {
   const refuse = (value: unknown, message: RegExp) => assert.throws(() => readPlainBackup(value), message);
-  refuse({ ...v4(), schemaVersion: 5 }, /Unsupported backup schema/);
+  refuse({ ...v4(), schemaVersion: 6 }, /Unsupported backup schema/);
+  refuse({ ...v5(), dailyEntries: [{ ...v5().dailyEntries[0], place: "Kew" }] }, /invalid place/);
+  refuse({ ...v5(), dailyEntries: [{ ...v5().dailyEntries[0], place: { lat: 91, lon: 0, accuracy: 1, label: "" } }] }, /invalid place/);
+  refuse({ ...v5(), thoughts: [{ ...v5().thoughts[0], place: { lat: null, lon: null, accuracy: null, label: "" } }] }, /invalid place/);
+  refuse({ ...v5(), thoughts: [{ ...v5().thoughts[0], place: { lat: null, lon: null, accuracy: null, label: "x".repeat(201) } }] }, /invalid place/);
+  const noPlace: Record<string, unknown> = { ...v5().dailyEntries[0] };
+  delete noPlace.place;
+  refuse({ ...v5(), dailyEntries: [noPlace] }, /invalid place/);
   refuse({ ...v4(), extra: 1 }, /Unsupported backup schema/);
   refuse({ ...v4(), thoughtTypes: [{ id: 1, name: "Idea" }, { id: 2, name: "IDEA" }] }, /duplicate or invalid thought types/);
   refuse({ ...v4(), thoughtTypes: [{ id: 1, name: " Idea" }] }, /duplicate or invalid thought types/);
@@ -79,11 +94,27 @@ test("a backup Dearo cannot restore is refused with the reason", () => {
   refuse({ ...v4(), thoughts: [{ ...v4().thoughts[0], title: "t".repeat(201) }] }, /invalid thought title/);
 });
 
+test("a schema 5 backup keeps places and seals them bound to their day or to thoughts", async () => {
+  const key = await importJournalKey(new Uint8Array(32).fill(9));
+  const vault = createVault(key, 4);
+  const plain = readPlainBackup(v5());
+  assert.deepEqual(plain.dailyEntries[0].place, { lat: 51.4787, lon: -0.2956, accuracy: 35, label: "Kew Gardens" });
+  assert.deepEqual(plain.thoughts[0].place, { lat: null, lon: null, accuracy: null, label: "Library" });
+  const sealed = await sealBackup(vault, plain);
+  assert.equal(sealed.schemaVersion, 6);
+  assert.deepEqual(JSON.parse(await open(key, aad(4, "place", "2026-11-30"), String(sealed.dailyEntries[0].place))), plain.dailyEntries[0].place);
+  assert.deepEqual(JSON.parse(await open(key, aad(4, "place", "thought"), String(sealed.thoughts[0].place))), plain.thoughts[0].place);
+  const opened = await openBackup(vault, sealed);
+  assert.deepEqual(opened.dailyEntries, plain.dailyEntries);
+  assert.deepEqual(opened.thoughts[0].place, plain.thoughts[0].place);
+  await assert.rejects(openBackup(vault, { ...sealed, dailyEntries: [{ ...sealed.dailyEntries[0], date: "2026-11-29" }] }));
+});
+
 test("sealing a backup encrypts every text field and counts words", async () => {
   const key = await importJournalKey(new Uint8Array(32).fill(9));
   const vault = createVault(key, 4);
   const sealed = await sealBackup(vault, readPlainBackup(v4()));
-  assert.equal(sealed.schemaVersion, 5);
+  assert.equal(sealed.schemaVersion, 6);
   const [day] = sealed.dailyEntries;
   assert.equal(day.words, 2);
   assert.equal(await open(key, aad(4, "journal", "2026-11-30"), day.content), "Two words");

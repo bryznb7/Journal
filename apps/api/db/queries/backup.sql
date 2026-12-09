@@ -1,5 +1,5 @@
 -- name: BackupDailyEntries :many
-SELECT date, content, words, excerpt, created_at, updated_at
+SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
 WHERE user_id = $1
 ORDER BY date;
@@ -11,7 +11,7 @@ WHERE user_id = $1
 ORDER BY id;
 
 -- name: BackupThoughts :many
-SELECT id, type_id, title, content, words, excerpt, created_at, updated_at
+SELECT id, type_id, title, content, words, excerpt, place, created_at, updated_at
 FROM thoughts
 WHERE user_id = $1
 ORDER BY id;
@@ -42,8 +42,8 @@ DELETE FROM thought_types WHERE user_id = $1;
 DELETE FROM daily_entries WHERE user_id = $1;
 
 -- name: RestoreDailyEntry :exec
-INSERT INTO daily_entries (user_id, date, content, words, excerpt, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO daily_entries (user_id, date, content, words, excerpt, place, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: RestoreThoughtType :one
 INSERT INTO thought_types (user_id, name)
@@ -51,8 +51,8 @@ VALUES ($1, $2)
 RETURNING id;
 
 -- name: RestoreThought :exec
-INSERT INTO thoughts (user_id, type_id, title, content, words, excerpt, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO thoughts (user_id, type_id, title, content, words, excerpt, place, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- name: RestoreWishlistItem :exec
 INSERT INTO wishlist_items (

@@ -12,7 +12,7 @@ import (
 )
 
 const backupDailyEntries = `-- name: BackupDailyEntries :many
-SELECT date, content, words, excerpt, created_at, updated_at
+SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
 WHERE user_id = $1
 ORDER BY date
@@ -23,6 +23,7 @@ type BackupDailyEntriesRow struct {
 	Content   string             `json:"content"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -41,6 +42,7 @@ func (q *Queries) BackupDailyEntries(ctx context.Context, userID int64) ([]Backu
 			&i.Content,
 			&i.Words,
 			&i.Excerpt,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -87,7 +89,7 @@ func (q *Queries) BackupThoughtTypes(ctx context.Context, userID int64) ([]Backu
 }
 
 const backupThoughts = `-- name: BackupThoughts :many
-SELECT id, type_id, title, content, words, excerpt, created_at, updated_at
+SELECT id, type_id, title, content, words, excerpt, place, created_at, updated_at
 FROM thoughts
 WHERE user_id = $1
 ORDER BY id
@@ -100,6 +102,7 @@ type BackupThoughtsRow struct {
 	Content   string             `json:"content"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -120,6 +123,7 @@ func (q *Queries) BackupThoughts(ctx context.Context, userID int64) ([]BackupTho
 			&i.Content,
 			&i.Words,
 			&i.Excerpt,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -240,8 +244,8 @@ func (q *Queries) LockBackupUser(ctx context.Context, id int64) (int64, error) {
 }
 
 const restoreDailyEntry = `-- name: RestoreDailyEntry :exec
-INSERT INTO daily_entries (user_id, date, content, words, excerpt, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO daily_entries (user_id, date, content, words, excerpt, place, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type RestoreDailyEntryParams struct {
@@ -250,6 +254,7 @@ type RestoreDailyEntryParams struct {
 	Content   string             `json:"content"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -261,6 +266,7 @@ func (q *Queries) RestoreDailyEntry(ctx context.Context, arg RestoreDailyEntryPa
 		arg.Content,
 		arg.Words,
 		arg.Excerpt,
+		arg.Place,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -291,8 +297,8 @@ func (q *Queries) RestoreSettings(ctx context.Context, arg RestoreSettingsParams
 }
 
 const restoreThought = `-- name: RestoreThought :exec
-INSERT INTO thoughts (user_id, type_id, title, content, words, excerpt, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO thoughts (user_id, type_id, title, content, words, excerpt, place, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type RestoreThoughtParams struct {
@@ -302,6 +308,7 @@ type RestoreThoughtParams struct {
 	Content   string             `json:"content"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -314,6 +321,7 @@ func (q *Queries) RestoreThought(ctx context.Context, arg RestoreThoughtParams) 
 		arg.Content,
 		arg.Words,
 		arg.Excerpt,
+		arg.Place,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)

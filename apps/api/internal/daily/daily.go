@@ -21,6 +21,7 @@ var (
 type DailyEntry struct {
 	Date        string  `json:"date"`
 	Content     string  `json:"content"`
+	Place       *string `json:"place"`
 	CreatedAt   *string `json:"createdAt"`
 	UpdatedAt   *string `json:"updatedAt"`
 	OtherDevice bool    `json:"otherDevice,omitempty"`

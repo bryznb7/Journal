@@ -150,6 +150,17 @@ test("a Dearo backup adds its journal days and counts what it leaves out", async
   assert.ok(leftOutLines(reading, today).includes("Only journal days are imported from a Dearo backup; 3 thoughts and goals were left out."));
 });
 
+test("a backup downloaded today, schema 5 with places, is read as a Dearo backup", async () => {
+  const reading = await read([file("dearo-2026-12-09.json", JSON.stringify({
+    schemaVersion: 5, exportedAt: "2026-12-09T10:00:00.000Z", settings: { appearanceMode: "system", accentColor: "green", birthDate: null },
+    dailyEntries: [{ date: "2026-12-08", content: "Kew.\n", place: { lat: 51.4787, lon: -0.2956, accuracy: 35, label: "Kew Gardens" }, createdAt: "2026-12-08T10:00:00.000Z", updatedAt: "2026-12-08T10:00:00.000Z" }],
+    thoughtTypes: [], thoughts: [], wishlistItems: []
+  }))]);
+  assert.deepEqual(reading.days, [{ date: "2026-12-08", content: "Kew." }]);
+  assert.deepEqual(sourceLines(reading.sources), ["Dearo backup: 1 file, 1 day"]);
+  assert.deepEqual(reading.notImported, []);
+});
+
 test("days combine timed entries first, drop NUL, future and too-long days, and never repeat a tag", () => {
   const item = (fields: Partial<ImportItem>): ImportItem => ({ date: "2024-05-01", text: "", tags: [], at: null, path: "a", ...fields });
   const nul = String.fromCharCode(0);

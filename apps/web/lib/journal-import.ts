@@ -185,7 +185,7 @@ function parseJourney(path: string, entries: Fields[], found: Found, timeZone: s
 }
 
 const isBackup = (value: unknown): value is Fields => isFields(value) && typeof value.schemaVersion === "number" && Number.isInteger(value.schemaVersion)
-  && value.schemaVersion >= 1 && value.schemaVersion <= 4 && Array.isArray(value.dailyEntries);
+  && value.schemaVersion >= 1 && value.schemaVersion <= 5 && Array.isArray(value.dailyEntries);
 
 function parseBackup(path: string, backup: Fields, found: Found) {
   const days = backup.dailyEntries as unknown[];

@@ -17,6 +17,7 @@ var (
 	dayContent     = seal("day content")
 	dayExcerpt     = seal("day excerpt")
 	typeName       = seal("work")
+	dayPlace       = seal(`{"lat":51.5,"lon":-0.1,"accuracy":20,"label":"Home"}`)
 	thoughtTitle   = seal("plan")
 	thoughtContent = seal("thought content")
 	thoughtExcerpt = seal("thought excerpt")
@@ -26,14 +27,14 @@ var (
 )
 
 var validBackup = fmt.Sprintf(`{
-  "schemaVersion":5,
+  "schemaVersion":6,
   "exportedAt":"2026-09-02T12:00:00.000Z",
   "settings":{"appearanceMode":"system","accentColor":"green","birthDate":"2000-01-02"},
-  "dailyEntries":[{"date":"2026-09-02","content":%q,"words":2,"excerpt":%q,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"}],
+  "dailyEntries":[{"date":"2026-09-02","content":%q,"words":2,"excerpt":%q,"place":%q,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"}],
   "thoughtTypes":[{"id":1,"name":%q}],
-  "thoughts":[{"id":1,"typeId":1,"title":%q,"content":%q,"words":2,"excerpt":%q,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"}],
+  "thoughts":[{"id":1,"typeId":1,"title":%q,"content":%q,"words":2,"excerpt":%q,"place":null,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"}],
   "wishlistItems":[{"id":1,"title":%q,"notes":%q,"timeframe":"custom","category":%q,"progress":10,"startsOn":"2026-09-02","endsOn":"2026-09-03","completedAt":null,"droppedAt":null,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"}]
-}`, dayContent, dayExcerpt, typeName, thoughtTitle, thoughtContent, thoughtExcerpt, wishTitle, wishNotes, wishCategory)
+}`, dayContent, dayExcerpt, dayPlace, typeName, thoughtTitle, thoughtContent, thoughtExcerpt, wishTitle, wishNotes, wishCategory)
 
 func quoted(value string) string { return `"` + value + `"` }
 
@@ -42,15 +43,15 @@ func TestParseAcceptsCurrentBackup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 5 || document.Settings.BirthDate == nil || *document.Settings.BirthDate != "2000-01-02" {
+	if document.SchemaVersion != 6 || document.Settings.BirthDate == nil || *document.Settings.BirthDate != "2000-01-02" {
 		t.Fatalf("document = %#v", document)
 	}
 	entry := document.DailyEntries[0]
-	if entry.Content != dayContent || entry.Excerpt != dayExcerpt || entry.Words != 2 {
+	if entry.Content != dayContent || entry.Excerpt != dayExcerpt || entry.Words != 2 || entry.Place == nil || *entry.Place != dayPlace {
 		t.Fatalf("entry = %#v", entry)
 	}
 	thought := document.Thoughts[0]
-	if thought.TypeID == nil || *thought.TypeID != 1 || thought.Title == nil || *thought.Title != thoughtTitle || thought.Content != thoughtContent || thought.Excerpt != thoughtExcerpt || thought.Words != 2 {
+	if thought.TypeID == nil || *thought.TypeID != 1 || thought.Title == nil || *thought.Title != thoughtTitle || thought.Content != thoughtContent || thought.Excerpt != thoughtExcerpt || thought.Words != 2 || thought.Place != nil {
 		t.Fatalf("thought = %#v", thought)
 	}
 	item := document.WishlistItems[0]
@@ -77,24 +78,28 @@ func TestParseAcceptsNullsAndEmptyNotes(t *testing.T) {
 func TestParseRejectsMalformedBackupsBeforeStorage(t *testing.T) {
 	sub := func(old, replacement string) string { return strings.Replace(validBackup, old, replacement, 1) }
 	tests := map[string]string{
-		"legacy schema":      sub(`"schemaVersion":5`, `"schemaVersion":4`),
-		"future schema":      sub(`"schemaVersion":5`, `"schemaVersion":6`),
-		"extra top key":      sub(`"schemaVersion":5`, `"schemaVersion":5,"extra":true`),
-		"wrong arrays":       sub(`"dailyEntries":[`, `"dailyEntries":null,"ignored":[`),
-		"bad exported time":  sub(`2026-09-02T12:00:00.000Z`, `2026-09-02T12:00:00Z`),
-		"bad date":           sub(`"date":"2026-09-02"`, `"date":"2026-02-30"`),
-		"duplicate day":      sub(`"dailyEntries":[{`, `"dailyEntries":[{"date":"2026-09-02","content":`+quoted(dayContent)+`,"words":1,"excerpt":`+quoted(dayExcerpt)+`,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"},{`),
-		"plain day content":  sub(quoted(dayContent), `"Day"`),
-		"plain excerpt":      sub(quoted(dayExcerpt), `"Day"`),
-		"missing words":      sub(`"words":2,"excerpt":`+quoted(dayExcerpt), `"excerpt":`+quoted(dayExcerpt)),
-		"negative words":     sub(`"words":2,"excerpt":`+quoted(dayExcerpt), `"words":-1,"excerpt":`+quoted(dayExcerpt)),
-		"plain type name":    sub(quoted(typeName), `"Work"`),
-		"type too long":      sub(quoted(typeName), quoted(seal(strings.Repeat("x", 201)))),
-		"duplicate type id":  sub(`"thoughtTypes":[{"id":1,"name":`+quoted(typeName)+`}]`, `"thoughtTypes":[{"id":1,"name":`+quoted(typeName)+`},{"id":1,"name":`+quoted(typeName)+`}]`),
-		"missing type":       sub(`"typeId":1`, `"typeId":2`),
-		"plain title":        sub(quoted(thoughtTitle), `"Plan"`),
-		"long title":         sub(quoted(thoughtTitle), quoted(seal(strings.Repeat("x", 801)))),
-		"plain thought body": sub(quoted(thoughtContent), `"Write"`),
+		"legacy schema":         sub(`"schemaVersion":6`, `"schemaVersion":5`),
+		"future schema":         sub(`"schemaVersion":6`, `"schemaVersion":7`),
+		"extra top key":         sub(`"schemaVersion":6`, `"schemaVersion":6,"extra":true`),
+		"plain place":           sub(quoted(dayPlace), `"Home"`),
+		"long place":            sub(quoted(dayPlace), quoted(seal(strings.Repeat("x", 1025)))),
+		"missing day place":     sub(`,"place":`+quoted(dayPlace), ``),
+		"missing thought place": sub(`,"place":null`, ``),
+		"wrong arrays":          sub(`"dailyEntries":[`, `"dailyEntries":null,"ignored":[`),
+		"bad exported time":     sub(`2026-09-02T12:00:00.000Z`, `2026-09-02T12:00:00Z`),
+		"bad date":              sub(`"date":"2026-09-02"`, `"date":"2026-02-30"`),
+		"duplicate day":         sub(`"dailyEntries":[{`, `"dailyEntries":[{"date":"2026-09-02","content":`+quoted(dayContent)+`,"words":1,"excerpt":`+quoted(dayExcerpt)+`,"place":null,"createdAt":"2026-09-02T09:00:00.000Z","updatedAt":"2026-09-02T09:00:00.000Z"},{`),
+		"plain day content":     sub(quoted(dayContent), `"Day"`),
+		"plain excerpt":         sub(quoted(dayExcerpt), `"Day"`),
+		"missing words":         sub(`"words":2,"excerpt":`+quoted(dayExcerpt), `"excerpt":`+quoted(dayExcerpt)),
+		"negative words":        sub(`"words":2,"excerpt":`+quoted(dayExcerpt), `"words":-1,"excerpt":`+quoted(dayExcerpt)),
+		"plain type name":       sub(quoted(typeName), `"Work"`),
+		"type too long":         sub(quoted(typeName), quoted(seal(strings.Repeat("x", 201)))),
+		"duplicate type id":     sub(`"thoughtTypes":[{"id":1,"name":`+quoted(typeName)+`}]`, `"thoughtTypes":[{"id":1,"name":`+quoted(typeName)+`},{"id":1,"name":`+quoted(typeName)+`}]`),
+		"missing type":          sub(`"typeId":1`, `"typeId":2`),
+		"plain title":           sub(quoted(thoughtTitle), `"Plan"`),
+		"long title":            sub(quoted(thoughtTitle), quoted(seal(strings.Repeat("x", 801)))),
+		"plain thought body":    sub(quoted(thoughtContent), `"Write"`),
 		"bad thought time": sub(`"updatedAt":"2026-09-02T09:00:00.000Z"}],
   "wishlistItems"`, `"updatedAt":"not-a-date"}],
   "wishlistItems"`),
@@ -149,7 +154,7 @@ func TestParsePreservesBackupErrorMessages(t *testing.T) {
 	tests := []struct {
 		name, value, message string
 	}{
-		{"schema", sub(`"schemaVersion":5`, `"schemaVersion":4`), "Unsupported backup schema."},
+		{"schema", sub(`"schemaVersion":6`, `"schemaVersion":5`), "Unsupported backup schema."},
 		{"identifier", sub(`"wishlistItems":[{"id":1`, `"wishlistItems":[{"id":0`), "Backup contains an invalid identifier."},
 		{"text", sub(quoted(wishCategory), `"Work"`), "Backup contains invalid text."},
 		{"notes", sub(quoted(wishNotes), `"notes"`), "Backup contains invalid text."},

@@ -55,7 +55,7 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	}
 	recent := make([]thoughts.Thought, len(recentRows))
 	for index, row := range recentRows {
-		recent[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt)
+		recent[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt)
 	}
 	wishlistRows, err := queries.ListDashboardWishlist(ctx, userID)
 	if err != nil {

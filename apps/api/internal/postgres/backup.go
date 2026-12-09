@@ -13,7 +13,7 @@ import (
 
 var errTransactionsUnavailable = errors.New("database does not support transactions")
 
-const BackupSchemaVersion = 5
+const BackupSchemaVersion = 6
 
 type BackupDocument struct {
 	SchemaVersion int                  `json:"schemaVersion"`
@@ -26,12 +26,13 @@ type BackupDocument struct {
 }
 
 type BackupDailyEntry struct {
-	Date      string `json:"date"`
-	Content   string `json:"content"`
-	Words     int    `json:"words"`
-	Excerpt   string `json:"excerpt"`
-	CreatedAt string `json:"createdAt"`
-	UpdatedAt string `json:"updatedAt"`
+	Date      string  `json:"date"`
+	Content   string  `json:"content"`
+	Words     int     `json:"words"`
+	Excerpt   string  `json:"excerpt"`
+	Place     *string `json:"place"`
+	CreatedAt string  `json:"createdAt"`
+	UpdatedAt string  `json:"updatedAt"`
 }
 
 type BackupThoughtType struct {
@@ -46,6 +47,7 @@ type BackupThought struct {
 	Content   string  `json:"content"`
 	Words     int     `json:"words"`
 	Excerpt   string  `json:"excerpt"`
+	Place     *string `json:"place"`
 	CreatedAt string  `json:"createdAt"`
 	UpdatedAt string  `json:"updatedAt"`
 }
@@ -130,7 +132,7 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 	for index, row := range thoughtRows {
 		document.Thoughts[index] = BackupThought{
 			ID: row.ID, TypeID: int8Pointer(row.TypeID), Title: textPointer(row.Title), Content: row.Content,
-			Words: int(row.Words), Excerpt: row.Excerpt,
+			Words: int(row.Words), Excerpt: row.Excerpt, Place: textPointer(row.Place),
 			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
 		}
 	}
@@ -162,7 +164,7 @@ func backupDailyEntries(rows []gen.BackupDailyEntriesRow) []BackupDailyEntry {
 	entries := make([]BackupDailyEntry, len(rows))
 	for index, row := range rows {
 		entries[index] = BackupDailyEntry{
-			Date: row.Date.Time.Format(time.DateOnly), Content: row.Content, Words: int(row.Words), Excerpt: row.Excerpt,
+			Date: row.Date.Time.Format(time.DateOnly), Content: row.Content, Words: int(row.Words), Excerpt: row.Excerpt, Place: textPointer(row.Place),
 			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
 		}
 	}
@@ -208,7 +210,7 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 		}
 		if err := queries.RestoreDailyEntry(ctx, gen.RestoreDailyEntryParams{
 			UserID: userID, Date: pgtype.Date{Time: date, Valid: true}, Content: item.Content, Words: int32(item.Words), Excerpt: item.Excerpt,
-			CreatedAt: createdAt, UpdatedAt: updatedAt,
+			Place: textFromPointer(item.Place), CreatedAt: createdAt, UpdatedAt: updatedAt,
 		}); err != nil {
 			return BackupCounts{}, err
 		}
@@ -237,7 +239,7 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 		}
 		if err := queries.RestoreThought(ctx, gen.RestoreThoughtParams{
 			UserID: userID, TypeID: int8FromPointer(typeID), Title: textFromPointer(item.Title), Content: item.Content,
-			Words: int32(item.Words), Excerpt: item.Excerpt, CreatedAt: createdAt, UpdatedAt: updatedAt,
+			Words: int32(item.Words), Excerpt: item.Excerpt, Place: textFromPointer(item.Place), CreatedAt: createdAt, UpdatedAt: updatedAt,
 		}); err != nil {
 			return BackupCounts{}, err
 		}

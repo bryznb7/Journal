@@ -1,0 +1,56 @@
+.place {
+  margin: 24px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.heading {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+.shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+}
+
+.name {
+  margin: 0;
+  font-family: var(--ui);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.form {
+  display: grid;
+  gap: 10px;
+  max-width: 34rem;
+}
+
+.found,
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.error {
+  margin: 8px 0 0;
+  color: var(--red-text);
+  font-size: 13px;
+  line-height: 18px;
+}

@@ -1,4 +1,5 @@
 import { dayInZone } from "./dates";
+import type { Place } from "./place";
 import type { PlainBackup } from "./snapshot";
 import { tagQuery } from "./tags";
 import type { SearchResult, Thought, WishlistItem } from "./types";
@@ -32,6 +33,8 @@ function tagMatcher(tag: string): (...fields: (string | null)[]) => boolean {
   return (...fields) => fields.some((field) => field !== null && pattern.test(field));
 }
 
+const label = (place: Place | null | undefined) => place?.label || null;
+
 const localDay = (timestamp: string, timeZone: string) => dayInZone(Date.parse(timestamp), timeZone) ?? timestamp.slice(0, 10);
 
 export function wishState(item: Pick<WishlistItem, "completedAt" | "droppedAt" | "startsOn" | "endsOn">, today: string): string {
@@ -57,8 +60,8 @@ export function searchJournal(journal: PlainBackup, query: string, filters: Loca
   const wanted = (name: "journal" | "thoughts" | "wishlist") => section === null || section === name;
 
   const days = !wanted("journal") ? [] : journal.dailyEntries
-    .filter((entry) => (!filters.from || entry.date >= filters.from) && (!tag || tag(entry.content)) && (!text || text.matches(entry.content)))
-    .map((entry) => ({ entry, rank: text ? text.rank(entry.content) : 0 }))
+    .filter((entry) => (!filters.from || entry.date >= filters.from) && (!tag || tag(entry.content)) && (!text || text.matches(entry.content, label(entry.place))))
+    .map((entry) => ({ entry, rank: text ? text.rank(entry.content, label(entry.place)) : 0 }))
     .sort((a, b) => b.rank - a.rank || newest(a.entry, b.entry) || (a.entry.date < b.entry.date ? 1 : -1))
     .map(({ entry }) => ({ date: entry.date, content: entry.content, createdAt: entry.createdAt, updatedAt: entry.updatedAt }));
 
@@ -67,8 +70,8 @@ export function searchJournal(journal: PlainBackup, query: string, filters: Loca
     .map((thought) => ({ ...thought, typeName: thought.typeId === null ? UNCATEGORIZED : typeNames.get(thought.typeId) ?? UNCATEGORIZED }))
     .filter((thought) => (!filters.from || localDay(thought.createdAt, filters.timeZone) >= filters.from)
       && (!tag || tag(thought.title, thought.content))
-      && (!text || text.matches(thought.title, thought.content) || (thought.typeId !== null && text.matches(thought.typeName))))
-    .map((thought) => ({ thought, rank: text ? text.rank(thought.title, thought.content) : 0 }))
+      && (!text || text.matches(thought.title, thought.content, label(thought.place)) || (thought.typeId !== null && text.matches(thought.typeName))))
+    .map((thought) => ({ thought, rank: text ? text.rank(thought.title, thought.content, label(thought.place)) : 0 }))
     .sort((a, b) => b.rank - a.rank || newest(a.thought, b.thought) || b.thought.id - a.thought.id)
     .map(({ thought }) => thought);
 
@@ -90,5 +93,5 @@ export function thoughtMatches(thought: Thought, query: string): boolean {
   const trimmed = query.trim();
   if (!trimmed) return true;
   const text = matcher(trimmed);
-  return !!text && (text.matches(thought.title, thought.content) || (thought.typeId !== null && text.matches(thought.typeName)));
+  return !!text && (text.matches(thought.title, thought.content, label(thought.place)) || (thought.typeId !== null && text.matches(thought.typeName)));
 }

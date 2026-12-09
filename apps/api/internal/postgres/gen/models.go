@@ -37,6 +37,7 @@ type DailyEntry struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 }
 
 type JournalVersion struct {
@@ -130,6 +131,7 @@ type Thought struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 	Words     int32              `json:"words"`
 	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
 }
 
 type ThoughtType struct {

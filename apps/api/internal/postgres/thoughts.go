@@ -69,7 +69,7 @@ func (s *Store) GetThought(ctx context.Context, userID, id int64) (thoughts.Thou
 	if err != nil {
 		return thoughts.Thought{}, err
 	}
-	return thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt), nil
+	return thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.Input, now time.Time) (thoughts.Thought, error) {
@@ -118,6 +118,16 @@ func (s *Store) UpdateThought(ctx context.Context, userID, id int64, input thoug
 	return s.GetThought(ctx, userID, id)
 }
 
+func (s *Store) SetThoughtPlace(ctx context.Context, userID, id int64, place *string) error {
+	return s.withCap(ctx, userID, func(queries *gen.Queries) error {
+		count, err := queries.SetThoughtPlace(ctx, gen.SetThoughtPlaceParams{UserID: userID, ID: id, Place: textFromPointer(place)})
+		if err == nil && count == 0 {
+			return thoughts.ErrThoughtMissing
+		}
+		return err
+	})
+}
+
 func (s *Store) DeleteThought(ctx context.Context, userID, id int64) error {
 	return s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
 		count, err := queries.DeleteThought(ctx, gen.DeleteThoughtParams{UserID: userID, ID: id})
@@ -140,7 +150,7 @@ func (s *Store) ListThoughts(ctx context.Context, userID int64, typeID *int64) (
 			return nil, err
 		}
 		for _, row := range rows {
-			values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt))
+			values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt))
 		}
 		return values, nil
 	}
@@ -151,7 +161,7 @@ func (s *Store) ListThoughts(ctx context.Context, userID int64, typeID *int64) (
 		return nil, err
 	}
 	for _, row := range rows {
-		values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt))
+		values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt))
 	}
 	return values, nil
 }
@@ -170,9 +180,9 @@ func (s *Store) validateThoughtType(ctx context.Context, userID int64, id *int64
 	return nil
 }
 
-func thoughtFromRow(id int64, typeID pgtype.Int8, typeName string, title pgtype.Text, content string, createdAt, updatedAt pgtype.Timestamptz) thoughts.Thought {
+func thoughtFromRow(id int64, typeID pgtype.Int8, typeName string, title pgtype.Text, content string, place pgtype.Text, createdAt, updatedAt pgtype.Timestamptz) thoughts.Thought {
 	return thoughts.Thought{
-		ID: id, TypeID: int8Pointer(typeID), TypeName: typeName, Title: textPointer(title), Content: content,
+		ID: id, TypeID: int8Pointer(typeID), TypeName: typeName, Title: textPointer(title), Content: content, Place: textPointer(place),
 		CreatedAt: *timestampString(createdAt), UpdatedAt: *timestampString(updatedAt),
 	}
 }
@@ -224,7 +234,7 @@ func (s *Store) ListThoughtsCreatedBetween(ctx context.Context, userID int64, fr
 	}
 	values := make([]thoughts.Thought, len(rows))
 	for index, row := range rows {
-		values[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt)
+		values[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt)
 	}
 	return values, nil
 }

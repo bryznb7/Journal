@@ -1,4 +1,5 @@
 import { MONTH_NAMES, WEEKDAY_NAMES } from "./dates";
+import { placeLine } from "./place";
 import type { BackupDocument } from "./types";
 
 
@@ -14,7 +15,8 @@ export function toMarkdown(doc: BackupDocument, year: string | null): string {
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
     .map((entry) => {
       const d = new Date(`${entry.date}T00:00:00Z`);
-      return `## ${WEEKDAY_NAMES[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}\n\n${entry.content.trimEnd()}`;
+      const place = entry.place ? `*${placeLine(entry.place).replace(/[*_\\]/g, "\\$&")}*\n\n` : "";
+      return `## ${WEEKDAY_NAMES[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}\n\n${place}${entry.content.trimEnd()}`;
     });
   return [year === null ? "# Dearo journal" : `# Dearo journal – ${year}`, ...blocks].join("\n\n") + "\n";
 }

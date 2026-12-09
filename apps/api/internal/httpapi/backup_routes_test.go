@@ -67,14 +67,14 @@ func (*fakeSettingsStore) RestoreBackup(context.Context, int64, postgres.BackupD
 func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	store := &fakeBackupStore{
 		document: postgres.BackupDocument{
-			SchemaVersion: 5, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
+			SchemaVersion: 6, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
 			DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{},
 		},
 		counts: postgres.BackupCounts{DailyEntries: 1, ThoughtTypes: 2, Thoughts: 3, WishlistItems: 4},
 	}
 	handler := backupTestHandler(store)
 	download := serve(handler, http.MethodGet, "/api/backup", "", "")
-	if download.Code != 200 || !strings.HasPrefix(download.Body.String(), "{\n  \"schemaVersion\": 5,") || !strings.HasSuffix(download.Body.String(), "\n") {
+	if download.Code != 200 || !strings.HasPrefix(download.Body.String(), "{\n  \"schemaVersion\": 6,") || !strings.HasSuffix(download.Body.String(), "\n") {
 		t.Fatalf("download = %d %q", download.Code, download.Body.String())
 	}
 	if got := download.Header().Get("Content-Disposition"); got != `attachment; filename="dearo-2026-09-22.json"` {
@@ -83,7 +83,7 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	assertHeaders(t, download, "application/json; charset=utf-8")
 
 	restore := serve(handler, http.MethodPost, "/api/restore", minimalBackupJSON, "https://daybook.test")
-	if restore.Code != 200 || restore.Body.String() != `{"dailyEntries":1,"thoughtTypes":2,"thoughts":3,"wishlistItems":4}`+"\n" || store.userID != 7 || store.restored.SchemaVersion != 5 {
+	if restore.Code != 200 || restore.Body.String() != `{"dailyEntries":1,"thoughtTypes":2,"thoughts":3,"wishlistItems":4}`+"\n" || store.userID != 7 || store.restored.SchemaVersion != 6 {
 		t.Fatalf("restore = %d %q store=%#v", restore.Code, restore.Body.String(), store)
 	}
 
@@ -98,7 +98,7 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 }
 
 func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
-	store := &fakeBackupStore{rev: 42, document: postgres.BackupDocument{SchemaVersion: 5, DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}}
+	store := &fakeBackupStore{rev: 42, document: postgres.BackupDocument{SchemaVersion: 6, DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}}
 	handler := backupTestHandler(store)
 	get := func(tag string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, "/api/backup", nil)
@@ -111,7 +111,7 @@ func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
 	}
 
 	first := get("")
-	if first.Code != 200 || first.Header().Get("ETag") != `"42"` || !strings.Contains(first.Body.String(), `"schemaVersion": 5`) || store.calls != 1 || store.revCalls != 1 || store.userID != 7 {
+	if first.Code != 200 || first.Header().Get("ETag") != `"42"` || !strings.Contains(first.Body.String(), `"schemaVersion": 6`) || store.calls != 1 || store.revCalls != 1 || store.userID != 7 {
 		t.Fatalf("first = %d etag=%q calls=%d rev calls=%d", first.Code, first.Header().Get("ETag"), store.calls, store.revCalls)
 	}
 	assertHeaders(t, first, "application/json; charset=utf-8")
@@ -161,10 +161,10 @@ func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
 	newStore := func() *fakeBackupStore {
 		return &fakeBackupStore{
 			document: postgres.BackupDocument{
-				SchemaVersion: 5, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
+				SchemaVersion: 6, ExportedAt: "2026-09-02T12:00:00.000Z", Settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green"},
 				DailyEntries: entries, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{},
 			},
-			journal: postgres.JournalExport{SchemaVersion: 5, DailyEntries: entries},
+			journal: postgres.JournalExport{SchemaVersion: 6, DailyEntries: entries},
 		}
 	}
 	plain := serve(backupTestHandler(newStore()), http.MethodGet, "/api/backup", "", "")
@@ -181,7 +181,7 @@ func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
 		DailyEntries  []postgres.BackupDailyEntry `json:"dailyEntries"`
 	}
 	raw := markdown.Body.String()
-	if err := json.Unmarshal([]byte(raw), &decoded); err != nil || len(decoded.DailyEntries) != 37 || decoded.SchemaVersion != 5 || decoded.DailyEntries[1].Words != 1 || decoded.DailyEntries[1].Excerpt != seal("excerpt") {
+	if err := json.Unmarshal([]byte(raw), &decoded); err != nil || len(decoded.DailyEntries) != 37 || decoded.SchemaVersion != 6 || decoded.DailyEntries[1].Words != 1 || decoded.DailyEntries[1].Excerpt != seal("excerpt") {
 		t.Fatalf("decoded = %v entries=%d version=%d", err, len(decoded.DailyEntries), decoded.SchemaVersion)
 	}
 	if !strings.Contains(raw, "<&>") || strings.Contains(raw, `\u003c`) || strings.Contains(raw, `"thoughts"`) || strings.Contains(raw, "{\n  ") {
@@ -216,8 +216,9 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 		status                    int
 	}{
 		{"invalid json", `{`, "invalid_json", "Request body must be valid JSON object.", 400},
-		{"schema 4", strings.Replace(minimalBackupJSON, `"schemaVersion":5`, `"schemaVersion":4`, 1), "invalid_backup", "Unsupported backup schema.", 400},
-		{"schema 6", strings.Replace(minimalBackupJSON, `"schemaVersion":5`, `"schemaVersion":6`, 1), "invalid_backup", "Unsupported backup schema.", 400},
+		{"schema 5", strings.Replace(minimalBackupJSON, `"schemaVersion":6`, `"schemaVersion":5`, 1), "invalid_backup", "Unsupported backup schema.", 400},
+		{"schema 7", strings.Replace(minimalBackupJSON, `"schemaVersion":6`, `"schemaVersion":7`, 1), "invalid_backup", "Unsupported backup schema.", 400},
+		{"plain place", strings.Replace(sealedBackupJSON, `"place":null`, `"place":"Home"`, 1), "invalid_backup", "Backup contains an invalid place.", 400},
 		{"plain day", strings.Replace(sealedBackupJSON, `"content":"`+seal("day")+`"`, `"content":"day"`, 1), "invalid_backup", "Backup contains invalid text.", 400},
 		{"day without words", strings.Replace(sealedBackupJSON, `"words":1,`, ``, 1), "invalid_backup", "Backup contains an invalid daily entry.", 400},
 		{"plain thought type", strings.Replace(sealedBackupJSON, `"name":"`+seal("Work")+`"`, `"name":"Work"`, 1), "invalid_backup", "Backup contains invalid text.", 400},
@@ -283,10 +284,10 @@ func backupTestHandler(store *fakeBackupStore) http.Handler {
 	})
 }
 
-const minimalBackupJSON = `{"schemaVersion":5,"exportedAt":"2026-09-02T12:00:00.000Z","settings":{"appearanceMode":"system","accentColor":"green","birthDate":null},"dailyEntries":[],"thoughtTypes":[],"thoughts":[],"wishlistItems":[]}`
+const minimalBackupJSON = `{"schemaVersion":6,"exportedAt":"2026-09-02T12:00:00.000Z","settings":{"appearanceMode":"system","accentColor":"green","birthDate":null},"dailyEntries":[],"thoughtTypes":[],"thoughts":[],"wishlistItems":[]}`
 
-var sealedBackupJSON = `{"schemaVersion":5,"exportedAt":"2026-09-02T12:00:00.000Z","settings":{"appearanceMode":"system","accentColor":"green","birthDate":null},` +
-	`"dailyEntries":[{"date":"2026-09-01",` + sealedDay("day", 1) + `,"createdAt":"2026-09-01T12:00:00.000Z","updatedAt":"2026-09-01T12:00:00.000Z"}],` +
+var sealedBackupJSON = `{"schemaVersion":6,"exportedAt":"2026-09-02T12:00:00.000Z","settings":{"appearanceMode":"system","accentColor":"green","birthDate":null},` +
+	`"dailyEntries":[{"date":"2026-09-01",` + sealedDay("day", 1) + `,"place":null,"createdAt":"2026-09-01T12:00:00.000Z","updatedAt":"2026-09-01T12:00:00.000Z"}],` +
 	`"thoughtTypes":[{"id":3,"name":"` + seal("Work") + `"}],` +
-	`"thoughts":[{"id":4,"typeId":3,"title":"` + seal("T") + `",` + sealedDay("idea", 2) + `,"createdAt":"2026-09-01T12:00:00.000Z","updatedAt":"2026-09-01T12:00:00.000Z"}],` +
+	`"thoughts":[{"id":4,"typeId":3,"title":"` + seal("T") + `",` + sealedDay("idea", 2) + `,"place":"` + seal("cafe") + `","createdAt":"2026-09-01T12:00:00.000Z","updatedAt":"2026-09-01T12:00:00.000Z"}],` +
 	`"wishlistItems":[{"id":5,"title":"` + seal("W") + `","notes":"","timeframe":"custom","category":"` + seal("c") + `","progress":0,"startsOn":"2026-09-01","endsOn":"2026-09-07","completedAt":null,"droppedAt":null,"createdAt":"2026-09-01T12:00:00.000Z","updatedAt":"2026-09-01T12:00:00.000Z"}]}`

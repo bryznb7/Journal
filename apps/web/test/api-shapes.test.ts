@@ -33,7 +33,10 @@ import type yearReview from "../../api/internal/httpapi/testdata/shapes/year-rev
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean
   : T extends readonly (infer Item)[] ? Widen<Item>[] : T extends object ? { [Key in keyof T]: Widen<T[Key]> } : T;
 
-function fits<Type, Fixture extends Widen<Type>>(file: string): { file: string; fixture?: Fixture } {
+type Wire<T> = T extends readonly (infer Item)[] ? Wire<Item>[]
+  : T extends object ? { [Key in keyof T]: Key extends "place" ? string | null : Wire<T[Key]> } : T;
+
+function fits<Type, Fixture extends Widen<Wire<Type>>>(file: string): { file: string; fixture?: Fixture } {
   return { file };
 }
 

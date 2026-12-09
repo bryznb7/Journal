@@ -6,6 +6,7 @@
       "content": "text",
       "words": 1,
       "excerpt": "text",
+      "place": "text",
       "createdAt": "text",
       "updatedAt": "text"
     }

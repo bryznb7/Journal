@@ -34,6 +34,7 @@ type Thought struct {
 	TypeName  string  `json:"typeName"`
 	Title     *string `json:"title"`
 	Content   string  `json:"content"`
+	Place     *string `json:"place"`
 	CreatedAt string  `json:"createdAt"`
 	UpdatedAt string  `json:"updatedAt"`
 }

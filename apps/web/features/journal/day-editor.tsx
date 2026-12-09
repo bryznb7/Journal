@@ -8,6 +8,8 @@ import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
 import { MediaStrip } from "../../components/media-strip";
+import { PlaceControl } from "../../components/place-control";
+import type { Place } from "../../lib/place";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { usePromptOffset } from "../../components/use-prompt-offset";
@@ -114,6 +116,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   const savedKeys = useRef(new Set<string>());
   const today = useLocalToday(null);
   const [loadedDate, setLoadedDate] = useState("");
+  const [place, setPlace] = useState<Place | null>(null);
   const [content, setContent] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -183,6 +186,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
       const draft = saver.restore();
       const resume = draft !== null && restoredDraftState(localStorage.getItem(`${draftKey}:base`), entry.updatedAt, entry.content) === "resume";
       setContent(resume ? draft : entry.content);
+      setPlace(entry.place ?? null);
       setLoadedDate(date);
       if (date === localDateString()) setTodayWritten(!isBlankEntry(entry.content));
       if (resume) void resumeJournalDraft(forceSnapshot, saver);
@@ -370,6 +374,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
         <button type="button" className="plain" onClick={() => setOtherDevice(null)}>Dismiss</button>
       </div>}
       {home && ready && parseTags(content).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={content} /></p>}
+      {!home && ready && <PlaceControl key={date} path={`/api/journal/${date}/place`} initial={place} subject={fullDate} />}
       {!home && ready && <MediaStrip owner={{ date }} subject={fullDate} />}
       </>}
     </article>

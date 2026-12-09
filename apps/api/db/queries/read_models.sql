@@ -14,7 +14,7 @@ ORDER BY date;
 
 -- name: ListRecentThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1

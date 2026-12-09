@@ -13,6 +13,7 @@ import { useResetOn } from "../../components/use-reset-on";
 import { loadMarkdownDocument } from "../../lib/backup";
 import { listMedia, openMedia, openMeta } from "../../lib/media";
 import { dateSpan, fullDay } from "../../lib/dates";
+import { placeLine } from "../../lib/place";
 import { emptyRangeText, parsePrintRange, printBook, PRINT_BATCH, PRINT_FIRST, type PrintBook, type PrintProblem } from "../../lib/print";
 import type { BackupDocument } from "../../lib/types";
 import styles from "./print-page.module.css";
@@ -172,6 +173,7 @@ export function PrintDocument({ from, to, book, shown, newPages, photos, sheetRe
     {children}
     {days.map((day) => <section key={day.date} className={styles.day}>
       <h2 className={styles.dayTitle}>{fullDay(day.date)}</h2>
+      {day.place && <p className={styles.place}>{placeLine(day.place)}</p>}
       <Markdown text={day.content} className={styles.text} linkAddresses />
       {photos?.[day.date]?.length ? <div className={styles.photos}>
         {photos[day.date].map((photo) => <figure key={photo.url} className={styles.figure}>

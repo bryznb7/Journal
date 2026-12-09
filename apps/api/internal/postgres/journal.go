@@ -28,7 +28,7 @@ func (s *Store) GetDailyEntry(ctx context.Context, userID int64, value string) (
 	if err != nil {
 		return daily.DailyEntry{}, err
 	}
-	return journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt), nil
+	return journalEntry(row.Date, row.Content, row.Place, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value string, entry daily.Sealed, base *string, snapshot bool, now time.Time) (daily.DailyEntry, error) {
@@ -105,9 +105,29 @@ func (s *Store) SaveDailyEntry(ctx context.Context, userID int64, value string, 
 	if err := tx.Commit(ctx); err != nil {
 		return daily.DailyEntry{}, busy(err)
 	}
-	saved := journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt)
+	saved := journalEntry(row.Date, row.Content, row.Place, row.CreatedAt, row.UpdatedAt)
 	saved.OtherDevice = copied && other
 	return saved, nil
+}
+
+func (s *Store) SetDayPlace(ctx context.Context, userID int64, value string, place *string, now time.Time) error {
+	date, err := daily.Date(value)
+	if err != nil {
+		return err
+	}
+	if now.IsZero() {
+		return daily.ErrInvalidEntry
+	}
+	day := pgtype.Date{Time: date, Valid: true}
+	return s.withCap(ctx, userID, func(queries *gen.Queries) error {
+		if place == nil {
+			return queries.ClearDayPlace(ctx, gen.ClearDayPlaceParams{UserID: userID, Date: day})
+		}
+		return queries.SetDayPlace(ctx, gen.SetDayPlaceParams{
+			UserID: userID, Date: day, Place: textFromPointer(place),
+			CreatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
+		})
+	})
 }
 
 func (s *Store) ListJournalVersions(ctx context.Context, userID int64, value string) ([]daily.JournalVersion, error) {
@@ -210,10 +230,11 @@ func (s *Store) GetStreak(ctx context.Context, userID int64, today string) (dail
 	return daily.CalculateStreak(values, today), nil
 }
 
-func journalEntry(date pgtype.Date, content string, createdAt, updatedAt pgtype.Timestamptz) daily.DailyEntry {
+func journalEntry(date pgtype.Date, content string, place pgtype.Text, createdAt, updatedAt pgtype.Timestamptz) daily.DailyEntry {
 	return daily.DailyEntry{
 		Date:      date.Time.Format(time.DateOnly),
 		Content:   content,
+		Place:     textPointer(place),
 		CreatedAt: timestampString(createdAt),
 		UpdatedAt: timestampString(updatedAt),
 	}

@@ -127,6 +127,12 @@
   letter-spacing: -.01em;
 }
 
+.place {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font: 400 14px/20px var(--ui);
+}
+
 .text {
   font: 400 17px/1.7 var(--reading);
 }

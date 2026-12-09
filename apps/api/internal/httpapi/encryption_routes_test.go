@@ -210,6 +210,7 @@ func TestProductWritesNeedEncryption(t *testing.T) {
 		on                 int
 	}{
 		{http.MethodPut, "/api/journal/2026-09-20", `{` + sealedDay("x", 1) + `}`, 200},
+		{http.MethodPut, "/api/journal/2026-09-20/place", `{"place":"` + seal("place") + `"}`, 200},
 		{http.MethodPatch, "/api/journal/2026-09-20", `{` + sealedDay("x", 1) + `}`, 404},
 		{http.MethodDelete, "/api/journal/versions/2026-09-20", "", 204},
 		{http.MethodPost, "/api/thought-types", `{"name":"` + seal("Work") + `"}`, 201},
@@ -217,6 +218,7 @@ func TestProductWritesNeedEncryption(t *testing.T) {
 		{http.MethodDelete, "/api/thought-types/1", "", 204},
 		{http.MethodPost, "/api/thoughts", thought, 201},
 		{http.MethodPut, "/api/thoughts/1", thought, 200},
+		{http.MethodPut, "/api/thoughts/1/place", `{"place":"` + seal("place") + `"}`, 200},
 		{http.MethodDelete, "/api/thoughts/1", "", 204},
 		{http.MethodPost, "/api/wishlist", wish, 201},
 		{http.MethodPut, "/api/wishlist/1", wish, 200},
