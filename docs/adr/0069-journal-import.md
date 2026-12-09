@@ -1,14 +1,14 @@
 # 0069. Journal import reads files in the browser and sends only dated text through one bounded route
 
 Status: Accepted.
-Recorded: 2026-12-07, from the journal import spec (`docs/superpowers/specs/2026-12-07-journal-import-design.md`); amended 2026-12-08 to commit in chunks and to bound the HTML tokenizer.
+Recorded: 2026-12-07, from the journal import spec (`docs/superpowers/specs/2026-12-07-journal-import-design.md`); amended 2026-12-08 to commit in chunks and to bound the HTML tokenizer, and 2026-12-09 for end-to-end encryption (ADR 0076): the browser now classifies each day against its decrypted journal and sends each day's final encrypted text with its action (`create`, `merge`, `replace`); the server writes them in its chunks, copies versions and keeps the cap, and the dry run only reports bytes, used and cap.
 Related: [0015](0015-tenant-isolation.md), [0016](0016-request-resource-bounds.md), [0020](0020-storage-cap.md), [0021](0021-journal-version-history.md), [0032](0032-markdown-react-only.md), [0067](0067-storage-counter.md).
 
 ## Context
 
 People leaving Day One, Journey or a folder of dated Markdown notes need their past writing in Dearo, and an older Dearo backup should add its days without replacing the account the way restore does.
 Exports hold photos, videos, locations and HTML, can pass several gigabytes, and arrive as zips that could be crafted to inflate without bound or to name paths outside a folder.
-The API runs on one small server, every account is capped at 40 MiB, and the storage counter is kept by statement-level triggers.
+The API runs on one small server, every account is capped at 56 MiB, and the storage counter is kept by statement-level triggers.
 
 ## Decision
 
@@ -19,7 +19,7 @@ It grows an entry's buffer as the inflated bytes arrive, from 64 KiB up to the d
 Journey HTML becomes Markdown text through a small tokenizer (`htmlToMarkdown`) that never builds DOM nodes or page HTML, and the text is rendered later as React elements like any entry (ADR 0032).
 The tokenizer finds a tag's end with a walk that remembers where an unclosed tag failed, instead of a regular expression that rescans to the end of the text from every `<`, and nests at most 64 elements, so a malformed or hostile entry costs time in proportion to its length and cannot overflow the stack: the regular expression took 2.7 s for 80 KB of `<a`, and 5000 nested `<div>` threw `RangeError` and failed the whole pick.
 A day joins its entries with a blank line, keeps fitting tags as a last line of `#tags`, and must fit one journal save (`daily.MaxDayBytes`, 2 MiB less 1 KiB of JSON), so every imported day can still be edited.
-`POST /api/import` takes at most 5000 days in a body of at most 50 MiB, re-validates every rule in `internal/journalimport`, and answers a dry run with the counts and the growth in bytes of all three policies, so the preview changes policy without another request.
+`POST /api/import` takes at most 5000 sealed days in a body of at most 72 MiB, each with its date, action, envelope, excerpt and word count, re-validates them in `internal/journalimport`, and answers a dry run with the growth in bytes and the account's used bytes and cap; the browser works out all three policies from the decrypted journal, so the preview changes policy without another request.
 The browser and the server both refuse only days after tomorrow in the device's zone, so an entry written just after midnight in a time zone ahead of the device is kept; the browser first left out every day after today, which dropped those entries as "dated after today" though the server would take them.
 A commit classifies every day again under the user's row lock, so a save from another device between preview and commit is respected: a blank or missing day is created, the same text is identical, and a written day is skipped, replaced or added to, with the replaced text copied into its version history and pruned to 20.
 Add below never repeats text: it does nothing when the stored text holds the import and writes the import alone when the import holds the stored text, so importing the same files again changes nothing.
@@ -44,7 +44,7 @@ A new source format is a parser in `lib/journal-import.ts` and needs no API chan
 - `apps/web/lib/zip.ts`: `listZip`, `readZipItem`, `collect`
 - `apps/web/lib/html-to-markdown.ts`: `htmlToMarkdown`, `looksLikeHtml`, `tagEnds`, `MAX_DEPTH`
 - `apps/web/features/settings/import-pane.tsx`: `ImportPane`
-- `apps/api/internal/journalimport/journalimport.go`: `Parse`, `Chunks`, `Classify`, `Previews`
+- `apps/api/internal/journalimport/journalimport.go`: `Parse`, `Chunks`, `Plan`; the browser side is `apps/web/lib/import-plan.ts`
 - `apps/api/internal/daily/daily.go`: `MaxDayBytes`, `SaveBodyBytes`
 - `apps/api/internal/postgres/import.go`: `Store.PreviewImport`, `Store.ImportDailyEntries`, `importChunkBytes`, `importChunkDays`
 - `apps/api/db/queries/journal.sql`: `ListDailyEntriesByDates`, `CopyJournalVersionsForDates`, `PruneJournalVersionsForDates`, `ImportDailyEntries`

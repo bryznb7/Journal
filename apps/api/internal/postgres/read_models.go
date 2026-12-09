@@ -8,7 +8,6 @@ import (
 	"daybook/api/internal/postgres/gen"
 	"daybook/api/internal/readmodels"
 	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -26,7 +25,7 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	}
 	entries := make([]readmodels.JournalRow, len(entryRows))
 	for index, row := range entryRows {
-		entries[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content}
+		entries[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words)}
 	}
 	monthSummary, err := readmodels.SummarizeMonth(month, today, entries)
 	if err != nil {
@@ -44,7 +43,7 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	}
 	activity := make([]readmodels.JournalRow, len(yearRows))
 	for index, row := range yearRows {
-		activity[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content}
+		activity[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words)}
 	}
 	streak, err := s.GetStreak(ctx, userID, today)
 	if err != nil {
@@ -56,7 +55,7 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	}
 	recent := make([]thoughts.Thought, len(recentRows))
 	for index, row := range recentRows {
-		recent[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt)
+		recent[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt)
 	}
 	wishlistRows, err := queries.ListDashboardWishlist(ctx, userID)
 	if err != nil {
@@ -81,64 +80,6 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	return readmodels.Dashboard{Month: monthSummary, Streak: streak, RecentThoughts: recent, Wishlist: summary, BirthDate: settings.BirthDate, Activity: readmodels.Activity(activity)}, nil
 }
 
-func (s *Store) SearchAll(ctx context.Context, userID int64, params readmodels.SearchParams) (readmodels.SearchResult, error) {
-	queries := gen.New(s.db)
-	result := readmodels.SearchResult{Journal: []daily.DailyEntry{}, Thoughts: []thoughts.Thought{}, Wishlist: []wishlist.WishlistItem{}}
-	keep := int(params.RowLimit) - 1
-	wants := func(section string) bool { return params.Section == "" || params.Section == section }
-	if wants("journal") {
-		rows, err := queries.SearchJournal(ctx, gen.SearchJournalParams{
-			UserID: userID, Pattern: textFromPointer(params.Pattern), Tsq: textFromPointer(params.TSQuery),
-			FromDate: dateFromTime(params.FromDate), ToDate: dateFromTime(params.ToDate), TagPattern: textFromPointer(params.TagPattern), RowLimit: params.RowLimit,
-		})
-		if err != nil {
-			return readmodels.SearchResult{}, err
-		}
-		result.More.Journal = len(rows) > keep
-		for _, row := range rows[:min(len(rows), keep)] {
-			result.Journal = append(result.Journal, journalEntry(row.Date, row.Content, row.CreatedAt, row.UpdatedAt))
-		}
-	}
-	if wants("thoughts") {
-		rows, err := queries.SearchAllThoughts(ctx, gen.SearchAllThoughtsParams{
-			UserID: userID, Pattern: textFromPointer(params.Pattern), Tsq: textFromPointer(params.TSQuery),
-			CreatedFrom: timestamptzFromTime(params.CreatedFrom), CreatedTo: timestamptzFromTime(params.CreatedTo), TagPattern: textFromPointer(params.TagPattern), RowLimit: params.RowLimit,
-		})
-		if err != nil {
-			return readmodels.SearchResult{}, err
-		}
-		result.More.Thoughts = len(rows) > keep
-		for _, row := range rows[:min(len(rows), keep)] {
-			result.Thoughts = append(result.Thoughts, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt))
-		}
-	}
-	if wants("wishlist") && params.FromDate == nil && params.ToDate == nil && params.TagPattern == nil {
-		rows, err := queries.SearchWishlist(ctx, gen.SearchWishlistParams{UserID: userID, Pattern: *params.Pattern, RowLimit: params.RowLimit})
-		if err != nil {
-			return readmodels.SearchResult{}, err
-		}
-		result.More.Wishlist = len(rows) > keep
-		for _, row := range rows[:min(len(rows), keep)] {
-			result.Wishlist = append(result.Wishlist, wishlistFromRow(row.ID, row.Title, row.Notes, row.Category, row.Progress, row.StartsOn, row.EndsOn, row.CompletedAt, row.DroppedAt, row.CreatedAt, row.UpdatedAt, params.Today))
-		}
-	}
-	return result, nil
-}
-
-func dateFromTime(value *time.Time) pgtype.Date {
-	if value == nil {
-		return pgtype.Date{}
-	}
-	return pgtype.Date{Time: *value, Valid: true}
-}
-
-func timestamptzFromTime(value *time.Time) pgtype.Timestamptz {
-	if value == nil {
-		return pgtype.Timestamptz{}
-	}
-	return pgtype.Timestamptz{Time: *value, Valid: true}
-}
-
 func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor string) (readmodels.MemoryPage, error) {
 	positions, err := readmodels.DecodeCursor(cursor, timeZone)
 	if err != nil {
@@ -153,7 +94,7 @@ func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor
 			return readmodels.MemoryPage{}, err
 		}
 		for _, row := range rows {
-			entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content})
+			entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words), Excerpt: row.Excerpt})
 		}
 	} else {
 		date, _ := daily.Date(*positions.JournalBefore)
@@ -164,7 +105,7 @@ func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor
 			return readmodels.MemoryPage{}, err
 		}
 		for _, row := range rows {
-			entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content})
+			entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words), Excerpt: row.Excerpt})
 		}
 	}
 	thoughtRows := []readmodels.ThoughtRow{}
@@ -174,7 +115,7 @@ func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor
 			return readmodels.MemoryPage{}, err
 		}
 		for _, row := range rows {
-			thoughtRows = append(thoughtRows, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Content: row.Content, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
+			thoughtRows = append(thoughtRows, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Excerpt: row.Excerpt, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
 		}
 	} else {
 		createdAt, _ := time.Parse("2006-01-02T15:04:05.000Z", positions.ThoughtBefore.CreatedAt)
@@ -185,7 +126,7 @@ func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor
 			return readmodels.MemoryPage{}, err
 		}
 		for _, row := range rows {
-			thoughtRows = append(thoughtRows, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Content: row.Content, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
+			thoughtRows = append(thoughtRows, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Excerpt: row.Excerpt, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
 		}
 	}
 	return readmodels.MergeMemories(entries, thoughtRows, timeZone, positions)
@@ -209,7 +150,7 @@ func (s *Store) ListOnThisDay(ctx context.Context, userID int64, params readmode
 				return readmodels.OnThisDay{}, err
 			}
 			for _, row := range entryRows {
-				entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content})
+				entries = append(entries, readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words), Excerpt: row.Excerpt})
 			}
 		}
 	}
@@ -230,7 +171,7 @@ func (s *Store) ListOnThisDay(ctx context.Context, userID int64, params readmode
 				return readmodels.OnThisDay{}, err
 			}
 			for _, row := range thoughtRows {
-				memoryThoughts = append(memoryThoughts, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Content: row.Content, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
+				memoryThoughts = append(memoryThoughts, readmodels.ThoughtRow{ID: row.ID, Title: textPointer(row.Title), Excerpt: row.Excerpt, CreatedAt: *timestampString(row.CreatedAt), TypeName: row.TypeName})
 			}
 		}
 	}
@@ -262,7 +203,7 @@ func (s *Store) GetYearReview(ctx context.Context, userID int64, year int) (read
 	}
 	entries := make([]readmodels.JournalRow, len(rows))
 	for index, row := range rows {
-		entries[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Content: row.Content}
+		entries[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words)}
 	}
 	return readmodels.SummarizeYear(year, entries), nil
 }

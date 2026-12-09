@@ -84,7 +84,7 @@ func (c *twoFactorClient) turnOn(cookie *http.Cookie) []string {
 
 func TestTwoFactorSignIn(t *testing.T) {
 	f := newSessionsFixture(t)
-	c := &twoFactorClient{f: f, password: "two factor password 123"}
+	c := &twoFactorClient{f: f, password: secret("two factor password 123")}
 	_, c.email = f.account(c.password)
 	laptop := f.signIn(c.email, c.password, windowsChrome)
 	phone := f.signIn(c.email, c.password, androidFirefox)
@@ -92,7 +92,7 @@ func TestTwoFactorSignIn(t *testing.T) {
 		t.Fatalf("new account: enabled=%v left=%d", enabled, left)
 	}
 
-	if w := f.request(http.MethodPost, "/api/account/two-factor/setup", map[string]string{"password": "wrong password 123"}, laptop, ""); w.Code != 401 {
+	if w := f.request(http.MethodPost, "/api/account/two-factor/setup", map[string]string{"password": secret("wrong password 123")}, laptop, ""); w.Code != 401 {
 		t.Fatalf("setup with a wrong password: %d", w.Code)
 	}
 	if w := f.request(http.MethodPost, "/api/account/two-factor/enable", map[string]string{"code": "123456"}, laptop, ""); w.Code != 400 || !strings.Contains(w.Body.String(), "setup_expired") {
@@ -160,7 +160,7 @@ func TestTwoFactorSignIn(t *testing.T) {
 	if w := f.request(http.MethodPost, "/api/account/two-factor/disable", map[string]string{"password": c.password}, laptop, ""); w.Code != 400 {
 		t.Fatalf("disable without a code: %d", w.Code)
 	}
-	if w := f.request(http.MethodPost, "/api/account/two-factor/disable", map[string]string{"password": "wrong password 123", "code": fresh[0]}, laptop, ""); w.Code != 401 {
+	if w := f.request(http.MethodPost, "/api/account/two-factor/disable", map[string]string{"password": secret("wrong password 123"), "code": fresh[0]}, laptop, ""); w.Code != 401 {
 		t.Fatalf("disable with a wrong password: %d", w.Code)
 	}
 	if w := f.request(http.MethodPost, "/api/account/two-factor/disable", map[string]string{"password": c.password, "code": "000000"}, laptop, ""); w.Code != 400 || !strings.Contains(w.Body.String(), "invalid_code") {
@@ -179,7 +179,7 @@ func TestTwoFactorSignIn(t *testing.T) {
 
 func TestTwoFactorCodeGuessesAreLimited(t *testing.T) {
 	f := newSessionsFixture(t)
-	c := &twoFactorClient{f: f, password: "guess limit password 123"}
+	c := &twoFactorClient{f: f, password: secret("guess limit password 123")}
 	_, c.email = f.account(c.password)
 	c.turnOn(f.signIn(c.email, c.password, windowsChrome))
 	f.advance(totpPeriod * time.Second)
@@ -199,7 +199,7 @@ func TestTwoFactorCodeGuessesAreLimited(t *testing.T) {
 
 func TestPasswordResetKeepsTwoFactor(t *testing.T) {
 	f := newSessionsFixture(t)
-	c := &twoFactorClient{f: f, password: "reset keeps password 123"}
+	c := &twoFactorClient{f: f, password: secret("reset keeps password 123")}
 	id, email := f.account(c.password)
 	c.email = email
 	c.turnOn(f.signIn(c.email, c.password, windowsChrome))
@@ -210,7 +210,7 @@ func TestPasswordResetKeepsTwoFactor(t *testing.T) {
 	if _, err := f.pool.Exec(t.Context(), `INSERT INTO account_tokens (token_hash, user_id, purpose, expires_at) VALUES ($1, $2, 'reset', $3)`, hash[:], id, f.now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	c.password = "a brand new password 456"
+	c.password = secret("a brand new password 456")
 	if w := f.request(http.MethodPost, "/api/auth/reset-password", map[string]string{"token": raw, "password": c.password}, nil, ""); w.Code != 204 {
 		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
 	}

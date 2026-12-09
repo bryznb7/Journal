@@ -1,12 +1,17 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"os"
 	"testing"
 	"time"
 
+	"daybook/api/internal/daily"
+	"daybook/api/internal/envelope"
 	"daybook/api/internal/postgres/gen"
+	"daybook/api/internal/thoughts"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -81,4 +86,56 @@ func newTestUser(t *testing.T, db gen.DBTX) int64 {
 		t.Fatal(err)
 	}
 	return id
+}
+
+const envelopeHeader = 28
+
+func sealWith(mark byte, text string) string {
+	return envelope.Prefix + base64.RawURLEncoding.EncodeToString(append(bytes.Repeat([]byte{mark}, envelopeHeader), text...))
+}
+
+func seal(text string) string { return sealWith('c', text) }
+
+func sealExcerpt(text string) string { return sealWith('x', text) }
+
+func opened(value string) string {
+	if len(value) < len(envelope.Prefix) || value[:len(envelope.Prefix)] != envelope.Prefix {
+		return "plain:" + value
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(value[len(envelope.Prefix):])
+	if err != nil || len(raw) < envelopeHeader {
+		return "broken:" + value
+	}
+	return string(raw[envelopeHeader:])
+}
+
+func wordCount(text string) int {
+	words, _ := daily.Preview(text)
+	return words
+}
+
+func sealed(text string) daily.Sealed {
+	words, excerpt := daily.Preview(text)
+	return daily.Sealed{Content: seal(text), Excerpt: sealExcerpt(excerpt), Words: words}
+}
+
+func thoughtInput(title *string, text string) thoughts.Input {
+	_, excerpt := daily.Preview(text)
+	input := thoughts.Input{Content: seal(text), Excerpt: sealExcerpt(excerpt), Words: wordCount(text)}
+	if title != nil {
+		sealedTitle := seal(*title)
+		input.Title = &sealedTitle
+		input.Words = wordCount(*title + " " + text)
+	}
+	return input
+}
+
+func withType(input thoughts.Input, typeID *int64) thoughts.Input {
+	input.TypeID = typeID
+	return input
+}
+
+func withTitle(input thoughts.Input, title *string) thoughts.Input {
+	input.Title = title
+	return input
 }

@@ -1,10 +1,5 @@
 {
   "created": 1,
   "merged": 1,
-  "replaced": 1,
-  "skipped": 1,
-  "identical": 1,
-  "tooLong": [
-    "text"
-  ]
+  "replaced": 1
 }

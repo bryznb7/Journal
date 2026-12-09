@@ -43,21 +43,21 @@ func TestThoughtWriteAfterConcurrentTypeDelete(t *testing.T) {
 	userID := newTestUser(t, pool)
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID) })
 	plain := NewStore(pool)
-	existing, err := plain.CreateThought(ctx, userID, thoughts.Input{Content: "Keep"}, time.Now())
+	existing, err := plain.CreateThought(ctx, userID, thoughtInput(nil, "Keep"), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, write := range map[string]func(*Store, *int64) error{
 		"create": func(store *Store, typeID *int64) error {
-			_, err := store.CreateThought(ctx, userID, thoughts.Input{TypeID: typeID, Content: "New"}, time.Now())
+			_, err := store.CreateThought(ctx, userID, withType(thoughtInput(nil, "New"), typeID), time.Now())
 			return err
 		},
 		"update": func(store *Store, typeID *int64) error {
-			_, err := store.UpdateThought(ctx, userID, existing.ID, thoughts.Input{TypeID: typeID, Content: "Changed"}, time.Now())
+			_, err := store.UpdateThought(ctx, userID, existing.ID, withType(thoughtInput(nil, "Changed"), typeID), time.Now())
 			return err
 		},
 	} {
-		typeValue, err := plain.CreateThoughtType(ctx, userID, "Doomed "+name)
+		typeValue, err := plain.CreateThoughtType(ctx, userID, seal("Doomed "+name))
 		if err != nil {
 			t.Fatal(err)
 		}

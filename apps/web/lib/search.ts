@@ -63,24 +63,10 @@ export function highlightRange(text: string, query: string): [start: number, end
   return best;
 }
 
-type SearchFilters ={ section: "journal" | "thoughts" | "wishlist" | null; from: string | null; timeZone: string };
+type Section = "journal" | "thoughts" | "wishlist" | null;
 
-export function searchSection(query: string, section: SearchFilters["section"]): SearchFilters["section"] {
+export function searchSection(query: string, section: Section): Section {
   return section === "wishlist" && tagQuery(query) ? null : section;
-}
-
-export function searchRequestPath(query: string, filters: SearchFilters): string {
-  const tagged = tagQuery(query);
-  const section = searchSection(query, filters.section);
-  const params = new URLSearchParams();
-  if (tagged) params.set("tag", tagged.tag);
-  if (!tagged || tagged.rest) params.set("q", tagged ? tagged.rest : query);
-  if (section) params.set("section", section);
-  if (filters.from && section !== "wishlist") {
-    params.set("from", filters.from);
-    params.set("timeZone", filters.timeZone);
-  }
-  return `/api/search?${params}`;
 }
 
 export function searchPaletteGroups(

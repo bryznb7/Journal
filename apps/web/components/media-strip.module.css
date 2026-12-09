@@ -1,0 +1,159 @@
+.strip {
+  margin: 24px 0 28px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.heading {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: normal;
+}
+
+.items {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.photo,
+.audio {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.photo {
+  width: 160px;
+}
+
+.audio {
+  min-width: min(100%, 280px);
+}
+
+.thumbButton {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+  overflow: hidden;
+  width: 160px;
+  height: 120px;
+  cursor: zoom-in;
+}
+
+.thumb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.draft .thumb {
+  width: 160px;
+  height: 120px;
+  border-radius: var(--radius-sm);
+}
+
+.thumbMissing,
+.broken {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.player {
+  width: 100%;
+  max-width: 360px;
+}
+
+.delete {
+  align-self: flex-start;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.note,
+.recording,
+.undo,
+.error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.note,
+.undo {
+  color: var(--muted);
+}
+
+.recording {
+  color: var(--red-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  color: var(--red-text);
+}
+
+.viewer {
+  max-width: min(96vw, 1200px);
+  max-height: 96vh;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--leaf);
+  color: var(--ink);
+}
+
+.viewer::backdrop {
+  background: var(--backdrop);
+}
+
+.full {
+  display: block;
+  max-width: 100%;
+  max-height: calc(96vh - 80px);
+  margin: 0 auto 12px;
+}
+
+@media print {
+  .actions,
+  .delete,
+  .undo,
+  .note {
+    display: none;
+  }
+}
+
+.full {
+  width: auto;
+  height: auto;
+}

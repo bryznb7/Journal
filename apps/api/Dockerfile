@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/daybook-api ./cmd/
 
 FROM alpine:3.25
 
-RUN addgroup -S daybook && adduser -S -G daybook daybook
+RUN addgroup -S daybook && adduser -S -G daybook daybook && mkdir -p /data/media && chown daybook:daybook /data/media && chmod 700 /data/media
 COPY --from=build /out/daybook-api /usr/local/bin/daybook-api
 USER daybook
 EXPOSE 8080

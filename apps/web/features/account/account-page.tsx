@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
+import { forgetDeviceKey } from "../../lib/device-key";
 import { fullPageLoad } from "../../lib/full-page-load";
+import { emailChange, passwordChange, passwordSecret } from "../../lib/journal-keys";
+import { RecoveryKeySetup } from "./journal-lock";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, glyphs, type SaveState } from "../settings/settings-frame";
 import { PasskeysCard } from "./passkeys-card";
 import { SessionsCard } from "./sessions-card";
@@ -69,7 +72,7 @@ function ProfilePane() {
       <button type="button" className="secondary" aria-expanded={open === "email"} aria-controls="account-email" disabled={pending} onClick={() => toggle("email")}>{open === "email" ? "Cancel" : <>Change<span className="visually-hidden"> email</span></>}</button>
     </Row>
     {open === "email" && <form id="account-email" className={`${frameStyles.form} ${styles.rowForm}`} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
-      await change("/api/account/email", "PUT", { email, currentPassword: emailPassword });
+      await change("/api/account/email", "PUT", await emailChange(account.email, email, emailPassword));
       setEmailPassword(""); setOpen(null); setMessage("Check your new email to confirm the change.");
     })}>
       <div className="field"><label htmlFor="account-new-email">New email</label><input id="account-new-email" type="email" autoComplete="email" required autoFocus value={email} onChange={(event) => setEmail(event.target.value)} /></div>
@@ -89,8 +92,9 @@ function ProfilePane() {
       </div>
       {open === "delete" && <form id="account-delete" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
         if (!confirm("Permanently delete your Dearo account and all its data?")) return;
-        await change("/api/account", "DELETE", { password: deletePassword });
+        await change("/api/account", "DELETE", { password: await passwordSecret(account.email, deletePassword) });
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
+        await forgetDeviceKey(Number(userId)).catch(() => {});
         fullPageLoad("/sign-up");
       })}>
         <p className={frameStyles.settingHelp}>Everything you have written is deleted for good, on every device. If you might want it later, <Link href="/settings#backup">download a backup</Link> first.</p>
@@ -102,6 +106,7 @@ function ProfilePane() {
 }
 
 function PasswordBlock() {
+  const { account } = useDaybook();
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -120,7 +125,7 @@ function PasswordBlock() {
       <button type="button" className="secondary" aria-expanded={open} aria-controls="account-password" disabled={pending} onClick={toggle}>{open ? "Cancel" : "Change password"}</button>
     </div>
     {open && <form id="account-password" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
-      await change("/api/account/password", "PUT", { currentPassword, newPassword });
+      await change("/api/account/password", "PUT", await passwordChange(account.email, currentPassword, newPassword));
       fullPageLoad("/sign-in");
     })}>
       <div className="field"><label htmlFor="account-current-password">Current password</label><input id="account-current-password" type="password" autoComplete="current-password" required autoFocus value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></div>
@@ -131,6 +136,24 @@ function PasswordBlock() {
   </section>;
 }
 
+function RecoveryBlock() {
+  const { account, userId } = useDaybook();
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  return <section className={styles.block} aria-labelledby="account-recovery-heading">
+    <div className={styles.blockHead}>
+      <span className={styles.blockIcon}>{glyphs.password}</span>
+      <h3 id="account-recovery-heading" className={styles.blockTitle}>Recovery key</h3>
+    </div>
+    <div className={styles.blockBody}>
+      <div className={styles.blockText}><p className={styles.text}>The only way back to your journal if you forget your password. Make a new one if you lost it or think someone else has seen it.</p></div>
+      <button type="button" className="secondary" aria-expanded={open} aria-controls="account-recovery" onClick={() => { setOpen(!open); setMessage(""); }}>{open ? "Cancel" : "Make a new key"}</button>
+    </div>
+    {open && <div id="account-recovery"><RecoveryKeySetup email={account.email} userId={Number(userId)} renew onDone={() => { setOpen(false); setMessage("Your new recovery key is saved. The old one no longer works."); }} /></div>}
+    {message && <p className={frameStyles.message} role="status">{message}</p>}
+  </section>;
+}
+
 export function AccountPage() {
   return <SettingsFrame page="account">{(open) => <>
     {open === "profile" && <ProfilePane />}
@@ -138,6 +161,7 @@ export function AccountPage() {
       <TwoFactorCard />
       <PasskeysCard />
       <PasswordBlock />
+      <RecoveryBlock />
     </Pane>}
     {open === "devices" && <SessionsCard />}
   </>}</SettingsFrame>;

@@ -1,9 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import backup from "./fixtures/daybook-backup.json";
 import { lifeRowLabel, lifeSummary, lifeWeeks, type LifeWeeks } from "../lib/life-weeks";
+import { expect, restoreBackup, test, writeHeaders } from "./journal";
 import { pathDay } from "./today";
 
-const origin = () => process.env.DAYBOOK_E2E_BASE_URL!;
 const phoneWidth = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 const fits = async (page: Page, at: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${at} horizontal overflow`).toBe(true);
 const h1 = (page: Page) => page.getByRole("heading", { level: 1, name: "Life in weeks", exact: true });
@@ -17,13 +17,12 @@ const reviewLinks = async (page: Page) => {
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-  const response = await page.request.post("/api/restore", { headers: { origin: origin() }, data: backup });
-  expect(response.ok(), `Synthetic restore failed with HTTP ${response.status()}`).toBeTruthy();
+  await restoreBackup(page.request);
 });
 
 test("Life in weeks without a birth date explains the view and leads to Settings and back", async ({ page }) => {
   const { appearanceMode, accentColor } = backup.settings;
-  const cleared = await page.request.put("/api/settings", { headers: { origin: origin() }, data: { appearanceMode, accentColor, birthDate: null } });
+  const cleared = await page.request.put("/api/settings", { headers: writeHeaders(), data: { appearanceMode, accentColor, birthDate: null } });
   expect(cleared.ok(), `Clearing the birth date failed with HTTP ${cleared.status()}`).toBeTruthy();
 
   await page.goto("/life");

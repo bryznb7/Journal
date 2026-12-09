@@ -15,18 +15,24 @@ test("AC-6 the Caddyfile sends the CSP", () => {
   assert.equal(lines.length, 1);
   assert.ok(/^\s*\?Content-Security-Policy /.test(lines[0]));
   const value = lines[0].match(/"([^"]*)"/)?.[1] ?? "";
-  const directives = ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com", "frame-src https://challenges.cloudflare.com", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'self'", "object-src 'none'"];
+  const directives = ["default-src 'self'", "script-src 'self' https://challenges.cloudflare.com", "frame-src https://challenges.cloudflare.com", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "frame-ancestors 'none'", "form-action 'self'", "base-uri 'self'", "object-src 'none'"];
   const parts = value.split(";").map((s) => s.trim());
   for (const d of directives) assert.ok(parts.includes(d), d);
   const rest = parts.filter((s) => !s.startsWith("script-src") && !s.startsWith("frame-src"));
   assert.ok(!rest.join(";").includes("challenges.cloudflare.com"));
   assert.ok(!value.includes("upgrade-insecure-requests"));
-  assert.equal(parts.length, 13);
+  assert.equal(parts.length, 14);
   assert.ok(!parts.some((p) => p.startsWith("script-src") && p.includes("'unsafe-inline'")));
   const proxy = root("apps/web/proxy.ts");
   assert.ok(proxy.includes("`'self' 'nonce-${nonce}' https://challenges.cloudflare.com")&& proxy.includes("`script-src ${scriptSrc}`"));
   assert.ok(!proxy.replace(/\/\/.*/g, "").includes("strict-dynamic"));
   assert.ok(root("apps/web/features/legal/privacy-text.tsx").includes("as a script and frame from challenges.cloudflare.com"));
+});
+
+test("Caddy and the web proxy send the same Permissions-Policy", () => {
+  const policy = "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()";
+  assert.ok(root("deploy/Caddyfile").includes(`Permissions-Policy "${policy}"`));
+  assert.ok(root("apps/web/proxy.ts").includes(`"Permissions-Policy", "${policy}"`));
 });
 
 test("AC-7 Caddy drops proxy error logs", () => {
@@ -103,7 +109,7 @@ test("AC-27 storage-bytes.sql matches the quota query", () => {
   const parts = quota.match(/\(SELECT coalesce\(.*? FROM (\w+) WHERE \1\.user_id = u\.id\)/g) ?? [];
   assert.equal(parts.length, 5);
   for (const p of parts) assert.ok(flat.includes(p), p);
-  assert.ok(root("docs/codebase/operations.md").includes("storage|<largest account bytes>|<accounts over 30 MiB>|<largest account's version bytes>"));
+  assert.ok(root("docs/codebase/operations.md").includes("storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>"));
   assert.ok(flat.includes("BEGIN READ ONLY;"));
   assert.ok(script.includes("\set QUIET on"));
   assert.equal(flat.split("SELECT 'storage'").length - 1, 1);
@@ -111,5 +117,5 @@ test("AC-27 storage-bytes.sql matches the quota query", () => {
   assert.ok(last.length > 0);
   for (const s of ["email", "u.id"]) assert.ok(!last.includes(s), s);
   const counts = createHash("sha256").update(root("scripts/db-counts.sql").replaceAll("\r\n", "\n")).digest("hex");
-  assert.equal(counts, "8e867c1770d23afd45af25db47bc297322d42f1579e1122ab6675406488e7122");
+  assert.equal(counts, "88b1a36bec6733f81b1d6a410afb2f9d1c5123f085697410232c0995b6565a2a");
 });

@@ -6,7 +6,9 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
-import { backupPreview, loadMarkdownDocument } from "../../lib/backup";
+import { backupPreview, downloadJson, loadMarkdownDocument, readPlainBackup, sealBackup } from "../../lib/backup";
+import { fetchSealedBackup, openBackup, type PlainBackup } from "../../lib/snapshot";
+import { downloadBlob, formatBytes, listMedia, mediaArchive } from "../../lib/media";
 import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
@@ -194,10 +196,23 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   load(): Promise<void>;
   setLoadingError(message: string): void;
 }) {
-  const { api, userId, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useDaybook();
+  const { plainApi, vault, userId, today, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useDaybook();
   const fileRead = useRef(0);
   const restoreFile = useRef<HTMLInputElement>(null);
-  const [selectedBackup, setSelectedBackup] = useState<unknown>(null);
+  const [selectedBackup, setSelectedBackup] = useState<PlainBackup | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+
+  const download = async () => {
+    setDownloading(true);
+    setDownloadError("");
+    try {
+      const { doc } = await fetchSealedBackup(vault.userId);
+      downloadJson(`dearo-${today}.json`, await openBackup(vault, doc));
+    } catch (cause) {
+      setDownloadError(cause instanceof Error && cause.message ? cause.message : "Dearo could not prepare the backup. Try again.");
+    } finally { setDownloading(false); }
+  };
   const [preview, setPreview] = useState(restorePrompt);
   const [confirmRestore, setConfirmRestore] = useState(false);
 
@@ -208,8 +223,9 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
     try {
       const backup: unknown = JSON.parse(await file.text());
       const counts = backupPreview(backup);
+      const plain = readPlainBackup(backup);
       if (version !== fileRead.current) return;
-      setSelectedBackup(backup);
+      setSelectedBackup(plain);
       setPreview(`This file holds ${countText(counts)}`);
     } catch (cause) {
       if (version === fileRead.current) setPreview(cause instanceof Error ? cause.message : "Backup file is not valid JSON.");
@@ -217,9 +233,13 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   };
 
   return <Pane id="backup-heading" title="Backup and restore" text="Keep a copy of everything you have written, and bring it back if you ever need to.">
-    <Row label="Download a backup" help="One file with every entry, thought, goal and setting. Version history is not included.">
-      <a className="button-link primary" href="/api/backup">Download a backup</a>
+    <Row label="Download a backup" help="One file with every entry, thought, goal and setting, unlocked on this device so you can read it anywhere. Keep it somewhere safe. Version history is not included.">
+      <div className={frameStyles.actions}>
+        <button className="primary" type="button" disabled={downloading} onClick={() => { void download(); }}>{downloading ? "Preparing the backup…" : "Download a backup"}</button>
+        {downloadError && <p role="alert" className={frameStyles.error}>{downloadError}</p>}
+      </div>
     </Row>
+    <MediaDownloadRow />
     <Row label="Restore a backup" help="Replaces what is in your account with the file. You see what it holds before anything changes." wide>
       <form className={styles.restore} onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
         <div className="field">
@@ -233,13 +253,13 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
       </form>
     </Row>
 
-    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted. Photos and audio on days are kept; photos and audio on thoughts are deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
       lockSettings();
       setRestoring(true);
       try {
         await settingsWriter.idle();
         await restoreAndReload(
-          () => api("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(selectedBackup) }),
+          async () => plainApi("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(await sealBackup(vault, selectedBackup!)) }),
           (counts) => {
             try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
             suspendSettings();
@@ -258,6 +278,42 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
       } finally { setRestoring(false); }
     }} />}
   </Pane>;
+}
+
+function MediaDownloadRow() {
+  const { plainApi, vault, today } = useDaybook();
+  const [usage, setUsage] = useState<{ used: number; cap: number } | null>(null);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listMedia(plainApi, null, controller.signal).then((list) => setUsage({ used: list.used, cap: list.cap })).catch(() => {});
+    return () => controller.abort();
+  }, [plainApi]);
+
+  const download = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { blob, count, skipped } = await mediaArchive(plainApi, vault, (done, total) => setProgress(total ? `Unlocking ${done} of ${total}…` : ""));
+      if (count === 0 && skipped === 0) { setProgress("There are no photos or audio to download."); return; }
+      downloadBlob(`dearo-photos-and-audio-${today}.zip`, blob);
+      setProgress(skipped ? `Downloaded ${count}. ${skipped} could not be opened and were left out.` : `Downloaded ${count}.`);
+    } catch (cause) {
+      setProgress("");
+      setError(cause instanceof Error && cause.message ? cause.message : "Dearo could not prepare the download. Try again.");
+    } finally { setBusy(false); }
+  };
+
+  return <Row label="Download photos and audio" help={`A zip of every photo and recording, unlocked on this device and named by date. It cannot be restored, and the backup file above does not include them.${usage ? ` Using ${formatBytes(usage.used)} of ${formatBytes(usage.cap)}.` : ""}`}>
+    <div className={frameStyles.actions}>
+      <button className="secondary" type="button" disabled={busy} onClick={() => { void download(); }}>{busy ? "Preparing the download…" : "Download photos and audio"}</button>
+      {progress && <p role="status" className={frameStyles.settingHelp}>{progress}</p>}
+      {error && <p role="alert" className={frameStyles.error}>{error}</p>}
+    </div>
+  </Row>;
 }
 
 function MarkdownPane() {

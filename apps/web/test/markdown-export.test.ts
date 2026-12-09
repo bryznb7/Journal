@@ -32,3 +32,18 @@ test("entryYears lists non-blank years descending", () => {
 test("toMarkdown keeps entry markdown verbatim", () => {
   assert.match(toMarkdown({ schemaVersion: 4, dailyEntries: [{ date: "2025-01-02", content: "# Plan\n" }] }, null), /\n\n# Plan\n$/);
 });
+
+test("toMarkdown puts a day's place under its heading", () => {
+  const placed = {
+    schemaVersion: 5,
+    dailyEntries: [
+      { date: "2025-01-02", content: "Walk", place: { lat: 51.4787, lon: -0.2956, accuracy: 40, label: "Kew Gardens" } },
+      { date: "2025-01-03", content: "Train", place: { lat: 48.8566, lon: 2.3522, accuracy: 30, label: "" } },
+      { date: "2025-01-04", content: "Home", place: null },
+    ],
+  };
+  assert.equal(
+    toMarkdown(placed, null),
+    "# Dearo journal\n\n## Thursday, 2 January 2025\n\n*Kew Gardens (51.4787, -0.2956)*\n\nWalk\n\n## Friday, 3 January 2025\n\n*48.8566, 2.3522*\n\nTrain\n\n## Saturday, 4 January 2025\n\nHome\n"
+  );
+});

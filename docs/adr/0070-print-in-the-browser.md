@@ -9,7 +9,7 @@ Related: [0022](0022-backup-round-trip.md), [0032](0032-markdown-react-only.md),
 People want a stretch of their journal on paper or as a PDF, for a chosen date range.
 A server-side renderer or a PDF library would see journal text in a second place, add a dependency to audit, and give the API a slow, memory-hungry route.
 Every browser already prints, and Chrome, Edge, Firefox and Safari all offer "Save as PDF" in their print dialog.
-`GET /api/backup?markdown=1` already returns the journal alone, compact, uncached and bounded by the 40 MiB account cap, for the Markdown export.
+`GET /api/backup?markdown=1` already returns the journal alone, compact, uncached and bounded by the 56 MiB account cap, for the Markdown export.
 Ten years of daily entries is about 3,650 days; rendering all of them as React elements in one commit blocks the page for seconds, but paper needs every day in the DOM when the print dialog takes its snapshot.
 The app's dark theme makes light text, which prints almost invisibly on white paper, because browsers leave backgrounds out by default.
 

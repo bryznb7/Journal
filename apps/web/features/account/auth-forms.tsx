@@ -11,19 +11,19 @@ import { fullPageLoad } from "../../lib/full-page-load";
 import { localDateString, longDay } from "../../lib/dates";
 import { cleanCode } from "../../lib/two-factor";
 import { usePasskeySignIn } from "./passkey-sign-in";
+import { RecoveryKeySetup } from "./journal-lock";
+import { deriveSecrets, parseRecoveryKey, recoveryWrapKey, unwrapJournalKey, wrapJournalKey } from "../../lib/crypto";
+import { postJSON, sendPassword, unlockWithWrapKey, type SignedIn } from "../../lib/journal-keys";
 import styles from "./auth-forms.module.css";
 
 type ApiError = Error & { code?: string };
 
-async function accountRequest<T = void>(path: string, body: object): Promise<T> {
-  const response = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  const result = response.status === 204 || response.status === 202 ? null : await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(result?.error?.message ?? "Please try again.") as ApiError;
-    error.code = result?.error?.code;
-    throw error;
-  }
-  return result as T;
+const accountRequest = <T = void>(path: string, body: object) => postJSON<T>(path, body);
+
+async function finishSignIn(answer: SignedIn, wrapKey: CryptoKey, onSetup: (answer: SignedIn) => void, next: () => void) {
+  if (answer.encryption === "none") { onSetup(answer); return; }
+  if (answer.keys) await unlockWithWrapKey(Number(answer.id), answer.keys.password, wrapKey).catch(() => {});
+  next();
 }
 
 function returnTo() {
@@ -76,7 +76,7 @@ export function AuthHead({ title, lede, date = true, headingRef }: { title: stri
   </div>;
 }
 
-function FormError({ id, children }: { id: string; children: ReactNode }) {
+export function FormError({ id, children }: { id: string; children: ReactNode }) {
   return <p id={id} role="alert" className={styles.alert}>{icons.alert}<span>{children}</span></p>;
 }
 
@@ -92,7 +92,7 @@ function EmailField({ id, autoComplete, value, onChange, inputRef, invalid, erro
   </div>;
 }
 
-function PasswordField({ id, label = "Password", autoComplete, value, onChange, inputRef, hint, minLength, invalid, errorId, onInvalid }: {
+export function PasswordField({ id, label = "Password", autoComplete, value, onChange, inputRef, hint, minLength, invalid, errorId, onInvalid }: {
   id: string; label?: string; autoComplete: "current-password" | "new-password"; value: string; onChange: (value: string) => void;
   inputRef?: Ref<HTMLInputElement>; hint?: string; minLength?: number; invalid?: boolean; errorId?: string; onInvalid?: FormEventHandler<HTMLInputElement>;
 }) {
@@ -129,6 +129,7 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   const [codeNeeded, setCodeNeeded] = useState(false);
   const [recovery, setRecovery] = useState(false);
   const [code, setCode] = useState("");
+  const [setup, setSetup] = useState<SignedIn | null>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
   const codeInput = useRef<HTMLInputElement>(null);
@@ -140,10 +141,13 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setNotice(""); setUnverified(false);
     const withCheck = checkNeeded;
-    const body: Record<string, string> = { email, password };
+    const body: Record<string, string> = { email };
     if (withCheck) body.botCheckToken = bot.token;
     if (codeNeeded) body.code = cleanCode(code);
-    try { await accountRequest("/api/auth/sign-in", body); location.assign(returnTo()); }
+    try {
+      const { answer, wrapKey } = await sendPassword<SignedIn>("/api/auth/sign-in", email, password, body);
+      await finishSignIn(answer, wrapKey, setSetup, () => location.assign(returnTo()));
+    }
     catch (failure) {
       const problem = failure as ApiError;
       flushSync(() => {
@@ -177,6 +181,7 @@ export function SignInForm({ siteKey }: { siteKey?: string }) {
   }
   const codeInvalid = invalid === "code" && !!error;
   const credentialsInvalid = invalid === "credentials" && !!error;
+  if (setup) return <RecoveryKeySetup email={setup.email} userId={Number(setup.id)} password={password} onDone={() => location.assign(returnTo())} />;
   return <>
     {codeNeeded && <button type="button" className={`plain ${styles.back}`} onClick={() => leaveCode("password")}>{icons.left}Back</button>}
     {codeNeeded
@@ -245,7 +250,11 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
   }, [sentTo]);
   async function submit(event: FormEvent) {
     event.preventDefault(); setPending(true); setMessage(""); setInvalid("");
-    try { await accountRequest("/api/auth/register", { name, email, password, ageConfirmed: true, botCheckToken: bot.token }); setSentTo(email.trim()); setPassword(""); }
+    try {
+      const { authSecret } = await deriveSecrets(email, password);
+      await accountRequest("/api/auth/register", { name, email, password: authSecret, ageConfirmed: true, botCheckToken: bot.token });
+      setSentTo(email.trim()); setPassword("");
+    }
     catch (failure) {
       const problem = failure as ApiError;
       setMessage(calm(problem, SIGN_UP_WORDS));
@@ -308,10 +317,10 @@ export function ForgotPasswordForm({ siteKey }: { siteKey?: string }) {
   </>;
 }
 
-export function readVerifyLink(fragment: string): { token: string; emailToken: string } {
+export function readVerifyLink(fragment: string): { token: string; emailToken: string; email: string } {
   const values = new URLSearchParams(fragment.slice(1));
   const token = values.get("token") ?? "";
-  return values.get("purpose") === "email" ? { token: "", emailToken: token } : { token, emailToken: "" };
+  return values.get("purpose") === "email" ? { token: "", emailToken: token, email: "" } : { token, emailToken: "", email: values.get("email") ?? "" };
 }
 
 const readFragment = () => location.hash;
@@ -328,12 +337,15 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   const [pending, setPending] = useState(false);
   const [token, setToken] = useState("");
   const [password, setPassword] = useState("");
+  const [account, setAccount] = useState("");
+  const [linkHasEmail, setLinkHasEmail] = useState(false);
+  const [setup, setSetup] = useState<SignedIn | null>(null);
   const resendEmail = useRef<HTMLInputElement>(null);
   const expired = useRef(false);
   if (emailToken === null && fragment !== null) {
     const link = readVerifyLink(fragment);
     setEmailToken(link.emailToken);
-    if (link.token) { setToken(link.token); setMessage(""); }
+    if (link.token) { setToken(link.token); setMessage(""); setAccount(link.email); setLinkHasEmail(!!link.email); }
     else if (!link.emailToken) { setMessage("This verification link is invalid."); setCanResend(true); }
   }
   useEffect(() => {
@@ -350,7 +362,10 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   }, [emailToken]);
   async function verify(event: FormEvent) {
     event.preventDefault(); setPending(true); setProblem("");
-    try { await accountRequest("/api/auth/verify", { token, purpose: "verify", password }); fullPageLoad("/dashboard"); }
+    try {
+      const { answer, wrapKey } = await sendPassword<SignedIn>("/api/auth/verify", account, password, { token, purpose: "verify" });
+      await finishSignIn(answer, wrapKey, setSetup, () => fullPageLoad("/dashboard"));
+    }
     catch (failure) {
       const error = failure as ApiError;
       if (error.code === "invalid_token") { expired.current = true; setToken(""); setPassword(""); setMessage(error.message); setCanResend(true); }
@@ -364,11 +379,13 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
     catch (failure) { setProblem((failure as Error).message); }
     finally { setPending(false); bot.spent(); }
   }
+  if (setup) return <RecoveryKeySetup email={setup.email} userId={Number(setup.id)} password={password} onDone={() => fullPageLoad("/dashboard")} />;
   return <>
     <AuthHead title="Confirm your email" />
     {message && <p role="status" className={styles.notice}>{message}</p>}
     {token && <form className={styles.form} onSubmit={verify} aria-labelledby="auth-title">
-      <p className={styles.formLede}>Enter the password you chose when you signed up.</p>
+      <p className={styles.formLede}>{linkHasEmail ? "Enter the password you chose when you signed up." : "Enter the email and password you signed up with."}</p>
+      {!linkHasEmail && <EmailField id="verify-email" autoComplete="username" value={account} onChange={setAccount} />}
       <PasswordField id="verify-password" autoComplete="current-password" value={password} onChange={setPassword} invalid={!!problem} errorId="verify-error" />
       {problem && <FormError id="verify-error">{problem}</FormError>}
       <button type="submit" className="primary" disabled={pending}>Verify and sign in</button>
@@ -384,29 +401,80 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
   </>;
 }
 
+const ERASE_PHRASE = "erase my journal";
+
 export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [link, setLink] = useState<{ email: string; recovery: string | null } | null>(null);
+  const [hasKey, setHasKey] = useState<boolean | null>(null);
+  const [recoveryText, setRecoveryText] = useState("");
+  const [phrase, setPhrase] = useState("");
   const fragmentToken = useClientValue<string | null>(() => new URLSearchParams(location.hash.slice(1)).get("token") ?? "", null);
   const [usedToken, setUsedToken] = useState<string | null>(null);
   const token = usedToken ?? fragmentToken;
   const problem = token === "" ? "This reset link is invalid." : error;
+  useEffect(() => {
+    if (!token || usedToken) return;
+    let live = true;
+    accountRequest<{ email: string; recovery: string | null }>("/api/auth/reset-password/key", { token })
+      .then((answer) => { if (live) setLink(answer); })
+      .catch((failure: Error) => { if (live) setError(failure.message); });
+    return () => { live = false; };
+  }, [token, usedToken]);
+  const protectedJournal = !!link?.recovery;
   async function submit(event: FormEvent) {
-    event.preventDefault(); setPending(true); setMessage(""); setError("");
-    try { await accountRequest("/api/auth/reset-password", { token, password }); setUsedToken(token); history.replaceState(null, "", location.pathname); setMessage("Password updated. Sign in with your new password."); }
+    event.preventDefault();
+    if (!link) return;
+    setMessage(""); setError("");
+    if (protectedJournal && hasKey === null) { setError("Choose whether you have your recovery key."); return; }
+    if (protectedJournal && hasKey === false && phrase.trim().toLowerCase() !== ERASE_PHRASE) { setError(`Type “${ERASE_PHRASE}” to start again with an empty journal.`); return; }
+    let raw: Uint8Array | null = null;
+    if (protectedJournal && hasKey) {
+      const recovery = parseRecoveryKey(recoveryText);
+      if (!recovery) { setError("That recovery key is not complete. Check each group and try again."); return; }
+      try { raw = await unwrapJournalKey(link.recovery!, await recoveryWrapKey(recovery)); }
+      catch { setError("That recovery key does not match this account."); return; }
+    }
+    setPending(true);
+    try {
+      const { authSecret, wrapKey } = await deriveSecrets(link.email, password);
+      const body: Record<string, unknown> = { token, password: authSecret };
+      if (raw) body.keys = { password: await wrapJournalKey(raw, wrapKey) };
+      if (protectedJournal && hasKey === false) body.erase = true;
+      await accountRequest("/api/auth/reset-password", body);
+      setUsedToken(token); history.replaceState(null, "", location.pathname);
+      setMessage(protectedJournal && hasKey === false ? "Password updated and your journal was erased. Sign in with your new password to start again." : "Password updated. Sign in with your new password.");
+    }
     catch (failure) { setError((failure as Error).message); }
     finally { setPending(false); }
   }
+  const done = !!usedToken;
   return <>
     <AuthHead title="Choose a new password" />
     <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
+      {protectedJournal && !done && <fieldset className={styles.form}>
+        <legend>Do you have your recovery key?</legend>
+        <p className={styles.formLede}>Your journal is locked with your password. Only your recovery key can unlock it with a new one.</p>
+        <label><input type="radio" name="has-key" checked={hasKey === true} onChange={() => setHasKey(true)} /> Yes, I have it</label>
+        <label><input type="radio" name="has-key" checked={hasKey === false} onChange={() => setHasKey(false)} /> No, I lost it</label>
+      </fieldset>}
+      {protectedJournal && hasKey && !done && <div className="field">
+        <label htmlFor="reset-recovery">Recovery key</label>
+        <input id="reset-recovery" autoComplete="off" spellCheck={false} value={recoveryText} onChange={(event) => setRecoveryText(event.currentTarget.value)} required />
+      </div>}
+      {protectedJournal && hasKey === false && !done && <div className="field">
+        <p role="alert" className={styles.formLede}>Without the recovery key nobody, including Dearo, can unlock what you wrote. A new password starts an empty journal and erases every entry, thought and goal now.</p>
+        <label htmlFor="reset-erase">Type “{ERASE_PHRASE}” to continue</label>
+        <input id="reset-erase" autoComplete="off" value={phrase} onChange={(event) => setPhrase(event.currentTarget.value)} required />
+      </div>}
       <PasswordField id="reset-password" label="New password" autoComplete="new-password" minLength={12} hint="Use at least 12 characters." value={password} onChange={setPassword}
         invalid={!!error} errorId="reset-error" onInvalid={weakPassword(() => setError(WEAK_PASSWORD))} />
       {problem && <FormError id="reset-error">{problem}</FormError>}
       {message && <p role="status" className={styles.notice}>{message}</p>}
-      <button type="submit" className="primary" disabled={pending || !token}>Update password</button>
+      <button type="submit" className="primary" disabled={pending || !token || !link || done}>{protectedJournal && hasKey === false ? "Erase and update password" : "Update password"}</button>
     </form>
     <SwitchLine href="/sign-in">Back to sign in</SwitchLine>
   </>;

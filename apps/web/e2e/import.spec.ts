@@ -1,8 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import backup from "./fixtures/daybook-backup.json";
 import { zipBytes } from "../test/zip-fixture";
+import { expect, readDay, restoreBackup, test } from "./journal";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
 const IMPORTED = "Imported text for the second of September.";
@@ -31,11 +31,7 @@ async function openImport(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-  const response = await page.request.post("/api/restore", {
-    headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! },
-    data: backup
-  });
-  expect(response.ok(), `Synthetic restore failed with HTTP ${response.status()}`).toBeTruthy();
+  await restoreBackup(page.request);
 });
 
 test("an import previews, skips written days, replaces into version history and does nothing the second time", async ({ page }) => {
@@ -55,8 +51,8 @@ test("an import previews, skips written days, replaces into version history and 
   const skipped = "Imported 2 new days. 1 day you had already written was left as written.";
   await expect(pane(page).getByText(skipped)).toBeFocused();
   await expect(page.locator("#status")).toHaveText(skipped);
-  expect((await (await page.request.get("/api/journal/2026-09-02")).json()).content).toBe("Synthetic journal search marker.");
-  expect((await (await page.request.get("/api/journal/2026-08-31")).json()).content).toBe("Synthetic imported day two.");
+  expect(await readDay(page.request, "2026-09-02")).toBe("Synthetic journal search marker.");
+  expect(await readDay(page.request, "2026-08-31")).toBe("Synthetic imported day two.");
 
   await page.getByRole("button", { name: "Import more" }).click();
   await choose(page, notes);
@@ -117,10 +113,10 @@ test("a refused import says why and continues from the part that failed", async 
   const alert = page.getByRole("alert").filter({ hasText: message });
   await expect(alert).toContainText(`The import stopped. ${message}`);
   await expect(alert).toBeFocused();
-  expect((await (await page.request.get("/api/journal/2026-08-30")).json()).content).toBe("");
+  expect(await readDay(page.request, "2026-08-30")).toBe("");
   refuse = false;
   await alert.getByRole("button", { name: "Continue import" }).click();
   await expect(pane(page).getByText("Imported 2 new days.")).toBeFocused();
-  expect((await (await page.request.get("/api/journal/2026-08-30")).json()).content).toBe("Synthetic imported day one.");
+  expect(await readDay(page.request, "2026-08-30")).toBe("Synthetic imported day one.");
   await fits(page, "import result");
 });

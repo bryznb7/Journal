@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -290,7 +291,7 @@ func testAuth(next http.Handler) http.Handler {
 			writeError(w, apiError{Status: 403, Code: "FORBIDDEN_ORIGIN", Message: "Request origin is not allowed."})
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), 7)))
+		next.ServeHTTP(w, r.WithContext(auth.WithEncryption(auth.WithUserID(r.Context(), 7), "on")))
 	})
 }
 
@@ -314,9 +315,18 @@ func serveWithContentType(handler http.Handler, method, path, contentType, body,
 	if origin != "" {
 		request.Header.Set("Origin", origin)
 	}
+	request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response
+}
+
+func seal(text string) string {
+	return "e1." + base64.RawURLEncoding.EncodeToString(append([]byte(strings.Repeat("#", 28)), text...))
+}
+
+func sealedDay(text string, words int) string {
+	return `"content":"` + seal(text) + `","excerpt":"` + seal("excerpt of "+text) + `","words":` + strconv.Itoa(words)
 }
 
 func assertHeaders(t *testing.T, response *httptest.ResponseRecorder, contentType string) {
@@ -333,13 +343,13 @@ func assertHeaders(t *testing.T, response *httptest.ResponseRecorder, contentTyp
 
 func TestQuotaAndBusyErrors(t *testing.T) {
 	routes := []struct{ method, path, body string }{
-		{http.MethodPut, "/api/journal/2026-09-20", `{"content":"x"}`},
-		{http.MethodPost, "/api/thought-types", `{"name":"Work"}`},
-		{http.MethodPut, "/api/thought-types/1", `{"name":"Career"}`},
-		{http.MethodPost, "/api/thoughts", `{"typeId":1,"title":"T","content":"c"}`},
-		{http.MethodPut, "/api/thoughts/1", `{"typeId":1,"title":"T","content":"c"}`},
-		{http.MethodPost, "/api/wishlist", `{"title":"W","startsOn":"2026-09-02","endsOn":"2026-09-04"}`},
-		{http.MethodPut, "/api/wishlist/1", `{"title":"W","startsOn":"2026-09-02","endsOn":"2026-09-04"}`},
+		{http.MethodPut, "/api/journal/2026-09-20", `{` + sealedDay("x", 1) + `}`},
+		{http.MethodPost, "/api/thought-types", `{"name":"` + seal("Work") + `"}`},
+		{http.MethodPut, "/api/thought-types/1", `{"name":"` + seal("Career") + `"}`},
+		{http.MethodPost, "/api/thoughts", `{"typeId":1,"title":"` + seal("T") + `",` + sealedDay("c", 1) + `}`},
+		{http.MethodPut, "/api/thoughts/1", `{"typeId":1,"title":"` + seal("T") + `",` + sealedDay("c", 1) + `}`},
+		{http.MethodPost, "/api/wishlist", `{"title":"` + seal("W") + `","category":"` + seal("Uncategorized") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`},
+		{http.MethodPut, "/api/wishlist/1", `{"title":"` + seal("W") + `","category":"` + seal("Uncategorized") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`},
 	}
 	cases := []struct {
 		err    error
@@ -410,8 +420,21 @@ func TestRequireContract(t *testing.T) {
 	if response := contractRequest(h, http.MethodGet, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
 		t.Fatalf("headerless GET = %d", response.Code)
 	}
-	if response := contractRequest(requireContract(minWebContract, ok), http.MethodPut, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
-		t.Fatalf("minWebContract headerless PUT = %d", response.Code)
+	if minWebContract != 1 {
+		t.Fatalf("minWebContract = %d, want 1", minWebContract)
+	}
+	if response := contractRequest(requireContract(minWebContract, ok), http.MethodPut, "/api/settings", "", "", "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
+		t.Fatalf("minWebContract headerless PUT = %d %q", response.Code, response.Body.String())
+	}
+	if response := contractRequest(requireContract(minWebContract, ok), http.MethodPut, "/api/settings", "", "", "1", true); response.Code != http.StatusOK {
+		t.Fatalf("minWebContract PUT with contract 1 = %d", response.Code)
+	}
+	defaults := New(Options{
+		Store: &fakeSettingsStore{}, Authenticate: testAuth,
+		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	if response := contractRequest(defaults, http.MethodPut, "/api/settings", `{"appearanceMode":"system","accentColor":"green"}`, "https://daybook.test", "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
+		t.Fatalf("headerless PUT with the default options = %d %q", response.Code, response.Body.String())
 	}
 
 	newHandler := func(authenticate func(http.Handler) http.Handler) http.Handler {
@@ -438,7 +461,7 @@ func TestContractScope(t *testing.T) {
 	store := &fakeBackupStore{}
 	noContent := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
 	handler := New(Options{
-		Store: store, Authenticate: testAuth, MinWebContract: 1,
+		Store: store, Authenticate: testAuth, MinWebContract: 1, Now: time.Now,
 		RegisterAuth: func(mux *http.ServeMux) {
 			mux.HandleFunc("POST /api/auth/sign-in", noContent)
 			mux.HandleFunc("PUT /api/account/name", noContent)
@@ -446,8 +469,12 @@ func TestContractScope(t *testing.T) {
 		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	good := "https://daybook.test"
-	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", `{"content":"x"}`, good, "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
+	day := `{` + sealedDay("x", 1) + `}`
+	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", day, good, "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
 		t.Fatalf("journal PUT = %d %q", response.Code, response.Body.String())
+	}
+	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", day, good, "1", true); response.Code != http.StatusOK {
+		t.Fatalf("journal PUT with contract 1 = %d %q", response.Code, response.Body.String())
 	}
 	if response := contractRequest(handler, http.MethodPost, "/api/restore", minimalBackupJSON, good, "", false); response.Code != http.StatusUpgradeRequired || store.calls != 0 {
 		t.Fatalf("restore = %d calls=%d", response.Code, store.calls)
@@ -460,7 +487,7 @@ func TestContractScope(t *testing.T) {
 	if response := contractRequest(handler, http.MethodGet, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
 		t.Fatalf("GET settings = %d %q", response.Code, response.Body.String())
 	}
-	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", `{"content":"x"}`, "https://evil.test", "", false); response.Code != http.StatusForbidden {
+	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", day, "https://evil.test", "", false); response.Code != http.StatusForbidden {
 		t.Fatalf("journal bad origin = %d", response.Code)
 	}
 }

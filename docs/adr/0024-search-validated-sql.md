@@ -1,6 +1,6 @@
 # 0024. Search runs in SQL on parameters validated in Go
 
-Status: Accepted.
+Status: Superseded by 0076: search runs in the browser on the decrypted snapshot.
 Recorded: 2026-12-01, from code comments; amended 2026-12-07 (issues #60 and #66).
 Related: [0063](0063-search-and-on-this-day-indexes.md).
 

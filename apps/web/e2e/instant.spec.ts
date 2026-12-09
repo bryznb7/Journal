@@ -1,8 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
-import backup from "./fixtures/daybook-backup.json";
+import type { Page } from "@playwright/test";
 import { localDateString } from "../lib/dates";
+import { expect, restoreBackup, test } from "./journal";
 
-const origin = () => process.env.DAYBOOK_E2E_BASE_URL!;
 const phoneWidth = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
 const savedStatus = (page: Page) => page.getByRole("status").filter({ hasText: /^\s*Saved\s*$/ }).first();
 const journalLink = (page: Page) => page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: /^Journal/ });
@@ -14,8 +13,7 @@ const pagesThisYear = async (page: Page) => Number((await yearRegion(page).inner
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-  const response = await page.request.post("/api/restore", { headers: { origin: origin() }, data: backup });
-  expect(response.ok(), `Synthetic restore failed with HTTP ${response.status()}`).toBeTruthy();
+  await restoreBackup(page.request);
 });
 
 test("each save of today updates Home and the Journal mark without another read", async ({ page }) => {
@@ -140,10 +138,13 @@ test("signed-in hard loads keep their layout still", async ({ page }) => {
 
 test("signed-in pages preload no stylesheet they do not use", async ({ page }) => {
   for (const path of ["/dashboard", "/journal", "/thoughts", "/memories", "/settings"]) {
-    const html = await (await page.request.get(path)).text();
-    const links = [...html.matchAll(/<link\b[^>]*>/g)].map(([tag]) => Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value])));
-    const used = new Set(links.filter((link) => link.rel === "stylesheet").map((link) => link.href));
-    const unused = links.filter((link) => link.rel === "preload" && link.as === "style" && !used.has(link.href)).map((link) => link.href);
+    await page.goto(path);
+    await expect(page.locator("main h1").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const unused = await page.evaluate(() => {
+      const applied = new Set([...document.styleSheets].map((sheet) => sheet.href));
+      return [...document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="style"]')].map((link) => link.href).filter((href) => !applied.has(href));
+    });
     expect(unused, `${path} preloads stylesheets it never applies`).toEqual([]);
   }
 });

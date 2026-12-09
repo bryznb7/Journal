@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-const maxUserStorageMiB = 40
+const maxUserStorageMiB = 56
 
 const maxUserStorageBytes int64 = maxUserStorageMiB << 20
 

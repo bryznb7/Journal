@@ -108,8 +108,9 @@ func TestWishlistRoutesPreserveTheLegacyContract(t *testing.T) {
 	now := time.Date(2026, 9, 5, 10, 11, 12, 345000000, time.UTC)
 	store := &fakeWishlistStore{items: map[int64]wishlist.WishlistItem{}}
 	handler := wishlistTestHandler(store, now)
-	created := serve(handler, http.MethodPost, "/api/wishlist", `{"title":" Today task ","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test")
-	if created.Code != 201 || !strings.Contains(created.Body.String(), `"category":"Uncategorized","progress":0`) || !strings.Contains(created.Body.String(), `"state":"active"`) {
+	task, other := seal("Today task"), seal("Uncategorized")
+	created := serve(handler, http.MethodPost, "/api/wishlist", `{"title":"`+task+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test")
+	if created.Code != 201 || !strings.Contains(created.Body.String(), `"title":"`+task+`","notes":"","category":"`+other+`","progress":0`) || !strings.Contains(created.Body.String(), `"state":"active"`) {
 		t.Fatalf("created = %d %q", created.Code, created.Body.String())
 	}
 	if store.userID != 7 || !store.now.Equal(now) || store.today != "2026-09-02" {
@@ -120,14 +121,15 @@ func TestWishlistRoutesPreserveTheLegacyContract(t *testing.T) {
 		t.Fatalf("listed = %d %q today=%q", listed.Code, listed.Body.String(), store.today)
 	}
 	completedAt := "2026-09-03T09:30:00.000Z"
-	updated := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"Today task","notes":"","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"`+completedAt+`"}`, "https://daybook.test")
-	if updated.Code != 200 || !strings.Contains(updated.Body.String(), `"completedAt":"`+completedAt+`"`) {
+	notes := seal("Some notes")
+	updated := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"`+task+`","notes":"`+notes+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"`+completedAt+`"}`, "https://daybook.test")
+	if updated.Code != 200 || !strings.Contains(updated.Body.String(), `"completedAt":"`+completedAt+`"`) || !strings.Contains(updated.Body.String(), `"notes":"`+notes+`"`) {
 		t.Fatalf("updated = %d %q", updated.Code, updated.Body.String())
 	}
 	if response := serve(handler, http.MethodDelete, "/api/wishlist/1", "", "https://daybook.test"); response.Code != 204 {
 		t.Fatalf("delete = %d", response.Code)
 	}
-	if response := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"Gone","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test"); response.Code != 404 {
+	if response := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"`+seal("Gone")+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test"); response.Code != 404 {
 		t.Fatalf("missing update = %d", response.Code)
 	}
 }
@@ -140,12 +142,17 @@ func TestWishlistRouteErrorsMatchNode(t *testing.T) {
 		status           int
 		code, message    string
 	}{
-		{"title", "/api/wishlist", `{"title":" ","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist title."},
-		{"category", "/api/wishlist", `{"title":"x","category":7,"startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
-		{"progress", "/api/wishlist", `{"title":"x","progress":101,"startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist progress."},
-		{"range", "/api/wishlist", `{"title":"x","startsOn":"2026-09-05","endsOn":"2026-09-04"}`, 400, "invalid_date_range", "Invalid date range."},
-		{"completion", "/api/wishlist", `{"title":"x","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"2026-09-02T12:00:00Z"}`, 400, "invalid_input", "Invalid completion date."},
-		{"status", "/api/wishlist", `{"title":"x","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"2026-09-02T12:00:00.000Z","droppedAt":"2026-09-02T12:00:00.000Z"}`, 400, "invalid_input", "Invalid wishlist status."},
+		{"title", "/api/wishlist", `{"title":" ","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist title."},
+		{"plain title", "/api/wishlist", `{"title":"Today task","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist title."},
+		{"missing title", "/api/wishlist", `{"category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist item."},
+		{"plain notes", "/api/wishlist", `{"title":"` + seal("x") + `","notes":"plain","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist item."},
+		{"category", "/api/wishlist", `{"title":"` + seal("x") + `","category":7,"startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
+		{"plain category", "/api/wishlist", `{"title":"` + seal("x") + `","category":"Uncategorized","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
+		{"missing category", "/api/wishlist", `{"title":"` + seal("x") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
+		{"progress", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","progress":101,"startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist progress."},
+		{"range", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","startsOn":"2026-09-05","endsOn":"2026-09-04"}`, 400, "invalid_date_range", "Invalid date range."},
+		{"completion", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"2026-09-02T12:00:00Z"}`, 400, "invalid_input", "Invalid completion date."},
+		{"status", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"2026-09-02T12:00:00.000Z","droppedAt":"2026-09-02T12:00:00.000Z"}`, 400, "invalid_input", "Invalid wishlist status."},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -155,6 +162,9 @@ func TestWishlistRouteErrorsMatchNode(t *testing.T) {
 				t.Fatalf("response = %d %q, want %d %q", response.Code, response.Body.String(), test.status, want)
 			}
 		})
+	}
+	if store.calls != 0 {
+		t.Fatalf("invalid items reached the store %d times", store.calls)
 	}
 
 	store.err = errors.New("database details")

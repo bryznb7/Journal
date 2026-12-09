@@ -12,8 +12,8 @@ import (
 )
 
 const createThought = `-- name: CreateThought :one
-INSERT INTO thoughts (user_id, type_id, title, content, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $5)
+INSERT INTO thoughts (user_id, type_id, title, content, words, excerpt, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
 RETURNING id
 `
 
@@ -22,6 +22,8 @@ type CreateThoughtParams struct {
 	TypeID    pgtype.Int8        `json:"type_id"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }
 
@@ -31,6 +33,8 @@ func (q *Queries) CreateThought(ctx context.Context, arg CreateThoughtParams) (i
 		arg.TypeID,
 		arg.Title,
 		arg.Content,
+		arg.Words,
+		arg.Excerpt,
 		arg.CreatedAt,
 	)
 	var id int64
@@ -41,7 +45,6 @@ func (q *Queries) CreateThought(ctx context.Context, arg CreateThoughtParams) (i
 const createThoughtType = `-- name: CreateThoughtType :one
 INSERT INTO thought_types (user_id, name)
 VALUES ($1, $2)
-ON CONFLICT DO NOTHING
 RETURNING id, name
 `
 
@@ -100,7 +103,7 @@ func (q *Queries) DeleteThoughtType(ctx context.Context, arg DeleteThoughtTypePa
 
 const getThought = `-- name: GetThought :one
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1 AND thoughts.id = $2
@@ -117,6 +120,7 @@ type GetThoughtRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -130,6 +134,7 @@ func (q *Queries) GetThought(ctx context.Context, arg GetThoughtParams) (GetThou
 		&i.TypeName,
 		&i.Title,
 		&i.Content,
+		&i.Place,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -140,7 +145,7 @@ const listThoughtTypes = `-- name: ListThoughtTypes :many
 SELECT id, name
 FROM thought_types
 WHERE user_id = $1
-ORDER BY translate(name, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') COLLATE "C", id
+ORDER BY id
 `
 
 type ListThoughtTypesRow struct {
@@ -168,9 +173,112 @@ func (q *Queries) ListThoughtTypes(ctx context.Context, userID int64) ([]ListTho
 	return items, nil
 }
 
+const listThoughts = `-- name: ListThoughts :many
+SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
+FROM thoughts
+LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
+WHERE thoughts.user_id = $1
+ORDER BY thoughts.updated_at DESC, thoughts.id DESC
+`
+
+type ListThoughtsRow struct {
+	ID        int64              `json:"id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	TypeName  string             `json:"type_name"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListThoughts(ctx context.Context, userID int64) ([]ListThoughtsRow, error) {
+	rows, err := q.db.Query(ctx, listThoughts, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListThoughtsRow
+	for rows.Next() {
+		var i ListThoughtsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TypeID,
+			&i.TypeName,
+			&i.Title,
+			&i.Content,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listThoughtsByType = `-- name: ListThoughtsByType :many
+SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
+FROM thoughts
+LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
+WHERE thoughts.user_id = $1 AND thoughts.type_id = $2
+ORDER BY thoughts.updated_at DESC, thoughts.id DESC
+`
+
+type ListThoughtsByTypeParams struct {
+	UserID int64       `json:"user_id"`
+	TypeID pgtype.Int8 `json:"type_id"`
+}
+
+type ListThoughtsByTypeRow struct {
+	ID        int64              `json:"id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	TypeName  string             `json:"type_name"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListThoughtsByType(ctx context.Context, arg ListThoughtsByTypeParams) ([]ListThoughtsByTypeRow, error) {
+	rows, err := q.db.Query(ctx, listThoughtsByType, arg.UserID, arg.TypeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListThoughtsByTypeRow
+	for rows.Next() {
+		var i ListThoughtsByTypeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TypeID,
+			&i.TypeName,
+			&i.Title,
+			&i.Content,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listThoughtsCreatedBetween = `-- name: ListThoughtsCreatedBetween :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
@@ -191,6 +299,7 @@ type ListThoughtsCreatedBetweenRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -210,6 +319,7 @@ func (q *Queries) ListThoughtsCreatedBetween(ctx context.Context, arg ListThough
 			&i.TypeName,
 			&i.Title,
 			&i.Content,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -248,113 +358,24 @@ func (q *Queries) RenameThoughtType(ctx context.Context, arg RenameThoughtTypePa
 	return i, err
 }
 
-const searchThoughts = `-- name: SearchThoughts :many
-SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
-FROM thoughts
-LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
-WHERE thoughts.user_id = $1
-  AND (lower(coalesce(thoughts.title, '')) LIKE $2::text ESCAPE '\'
-       OR lower(thoughts.content) LIKE $2::text ESCAPE '\')
-ORDER BY thoughts.updated_at DESC, thoughts.id DESC
+const setThoughtPlace = `-- name: SetThoughtPlace :execrows
+UPDATE thoughts
+SET place = $3
+WHERE user_id = $1 AND id = $2
 `
 
-type SearchThoughtsParams struct {
-	UserID  int64  `json:"user_id"`
-	Pattern string `json:"pattern"`
+type SetThoughtPlaceParams struct {
+	UserID int64       `json:"user_id"`
+	ID     int64       `json:"id"`
+	Place  pgtype.Text `json:"place"`
 }
 
-type SearchThoughtsRow struct {
-	ID        int64              `json:"id"`
-	TypeID    pgtype.Int8        `json:"type_id"`
-	TypeName  string             `json:"type_name"`
-	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) SearchThoughts(ctx context.Context, arg SearchThoughtsParams) ([]SearchThoughtsRow, error) {
-	rows, err := q.db.Query(ctx, searchThoughts, arg.UserID, arg.Pattern)
+func (q *Queries) SetThoughtPlace(ctx context.Context, arg SetThoughtPlaceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setThoughtPlace, arg.UserID, arg.ID, arg.Place)
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	defer rows.Close()
-	var items []SearchThoughtsRow
-	for rows.Next() {
-		var i SearchThoughtsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TypeID,
-			&i.TypeName,
-			&i.Title,
-			&i.Content,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchThoughtsByType = `-- name: SearchThoughtsByType :many
-SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
-FROM thoughts
-LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
-WHERE thoughts.user_id = $1 AND thoughts.type_id = $2
-  AND (lower(coalesce(thoughts.title, '')) LIKE $3::text ESCAPE '\'
-       OR lower(thoughts.content) LIKE $3::text ESCAPE '\')
-ORDER BY thoughts.updated_at DESC, thoughts.id DESC
-`
-
-type SearchThoughtsByTypeParams struct {
-	UserID  int64       `json:"user_id"`
-	TypeID  pgtype.Int8 `json:"type_id"`
-	Pattern string      `json:"pattern"`
-}
-
-type SearchThoughtsByTypeRow struct {
-	ID        int64              `json:"id"`
-	TypeID    pgtype.Int8        `json:"type_id"`
-	TypeName  string             `json:"type_name"`
-	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) SearchThoughtsByType(ctx context.Context, arg SearchThoughtsByTypeParams) ([]SearchThoughtsByTypeRow, error) {
-	rows, err := q.db.Query(ctx, searchThoughtsByType, arg.UserID, arg.TypeID, arg.Pattern)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchThoughtsByTypeRow
-	for rows.Next() {
-		var i SearchThoughtsByTypeRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TypeID,
-			&i.TypeName,
-			&i.Title,
-			&i.Content,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return result.RowsAffected(), nil
 }
 
 const typeExists = `-- name: TypeExists :one
@@ -377,7 +398,7 @@ func (q *Queries) TypeExists(ctx context.Context, arg TypeExistsParams) (bool, e
 
 const updateThought = `-- name: UpdateThought :one
 UPDATE thoughts
-SET type_id = $3, title = $4, content = $5, updated_at = $6
+SET type_id = $3, title = $4, content = $5, words = $6, excerpt = $7, updated_at = $8
 WHERE user_id = $1 AND id = $2
 RETURNING id
 `
@@ -388,6 +409,8 @@ type UpdateThoughtParams struct {
 	TypeID    pgtype.Int8        `json:"type_id"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
@@ -398,6 +421,8 @@ func (q *Queries) UpdateThought(ctx context.Context, arg UpdateThoughtParams) (i
 		arg.TypeID,
 		arg.Title,
 		arg.Content,
+		arg.Words,
+		arg.Excerpt,
 		arg.UpdatedAt,
 	)
 	var id int64

@@ -9,7 +9,8 @@ export function proxy(request: NextRequest) {
     `script-src ${scriptSrc}`,
     "frame-src https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
     "font-src 'self' data:",
     "connect-src 'self'",
     "worker-src 'self'",
@@ -26,6 +27,7 @@ export function proxy(request: NextRequest) {
   const missing = invalidRouteParam(request.nextUrl.pathname) && !request.headers.has("rsc");
   const response = NextResponse.next({ request: { headers }, status: missing ? 404 : undefined });
   response.headers.set("Content-Security-Policy", csp);
+  response.headers.set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()");
   return response;
 }
 

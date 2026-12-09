@@ -27,11 +27,13 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/auth/sign-in", s.public(s.signIn))
 	mux.HandleFunc("POST /api/auth/forgot-password", s.public(s.forgotPassword))
 	mux.HandleFunc("POST /api/auth/reset-password", s.public(s.resetPassword))
+	mux.HandleFunc("POST /api/auth/reset-password/key", s.public(s.resetKey))
 	mux.Handle("POST /api/auth/sign-out", s.Middleware(http.HandlerFunc(s.signOut)))
 	mux.Handle("GET /api/auth/me", s.Middleware(http.HandlerFunc(s.me)))
 	mux.Handle("PUT /api/account/name", s.Middleware(http.HandlerFunc(s.changeName)))
 	mux.Handle("PUT /api/account/password", s.Middleware(http.HandlerFunc(s.changePassword)))
 	mux.Handle("PUT /api/account/email", s.Middleware(http.HandlerFunc(s.changeEmail)))
+	mux.Handle("PUT /api/encryption/recovery", s.Middleware(http.HandlerFunc(s.changeRecoveryKey)))
 	mux.Handle("DELETE /api/account", s.Middleware(http.HandlerFunc(s.deleteAccount)))
 	mux.Handle("GET /api/account/sessions", s.Middleware(http.HandlerFunc(s.listSessions)))
 	mux.Handle("DELETE /api/account/sessions/{id}", s.Middleware(http.HandlerFunc(s.revokeSession)))
@@ -158,6 +160,9 @@ func (s *Service) sendLink(to, purpose, raw string) error {
 	if purpose == "email" {
 		link += "&purpose=email"
 	}
+	if purpose == "verify" {
+		link += "&email=" + url.QueryEscape(to)
+	}
 	life := "1 hour"
 	if h := int(tokenLifetime(purpose).Hours()); h != 1 {
 		life = fmt.Sprintf("%d hours", h)
@@ -165,7 +170,7 @@ func (s *Service) sendLink(to, purpose, raw string) error {
 	return s.mail.Send(to, subject, body+link+"\n\nThis link expires in "+life+". If you did not request it, you can ignore this message.")
 }
 
-func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pendingEmail string) (string, error) {
+func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pendingEmail, pendingHash, pendingKey string) (string, error) {
 	raw, hash, err := randomToken()
 	if err != nil {
 		return "", err
@@ -179,7 +184,7 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 	if _, err = tx.Exec(ctx, `DELETE FROM account_tokens WHERE user_id = $1 AND purpose = $2`, userID, purpose); err != nil {
 		return "", err
 	}
-	if _, err = tx.Exec(ctx, `INSERT INTO account_tokens (token_hash, user_id, purpose, pending_email, expires_at) VALUES ($1,$2,$3,NULLIF($4,''),$5)`, hash[:], userID, purpose, pendingEmail, expiry); err != nil {
+	if _, err = tx.Exec(ctx, `INSERT INTO account_tokens (token_hash, user_id, purpose, pending_email, expires_at, pending_password_hash, pending_key_password) VALUES ($1,$2,$3,NULLIF($4,''),$5,NULLIF($6,''),NULLIF($7,''))`, hash[:], userID, purpose, pendingEmail, expiry, pendingHash, pendingKey); err != nil {
 		return "", err
 	}
 	if err = tx.Commit(ctx); err != nil {
@@ -187,8 +192,6 @@ func (s *Service) issueToken(ctx context.Context, userID int64, purpose, pending
 	}
 	return raw, nil
 }
-
-var defaultThoughtTypes = []string{"Gratitude", "Idea", "Question"}
 
 func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	var input struct {
@@ -200,7 +203,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email, name := validEmail(input.Email), validName(input.Name)
-	if email == "" || name == "" || !validPassword(input.Password) {
+	if email == "" || name == "" || !validSecret(input.Password) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email, name, and password of at least 12 characters.")
 		return
 	}
@@ -237,7 +240,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var id int64
-	err = tx.QueryRow(r.Context(), `UPDATE users SET display_name = $2, password_hash = $3, created_at = $4 WHERE lower(email) = $1 AND email_verified_at IS NULL AND password_hash IS NOT NULL RETURNING id`, email, name, hash, s.now().UTC()).Scan(&id)
+	err = tx.QueryRow(r.Context(), `UPDATE users SET display_name = $2, password_hash = $3, created_at = $4, auth_version = 1 WHERE lower(email) = $1 AND email_verified_at IS NULL AND password_hash IS NOT NULL RETURNING id`, email, name, hash, s.now().UTC()).Scan(&id)
 	switch {
 	case err == nil:
 		if s.limited("verify:"+email, mailEmailMax) {
@@ -262,10 +265,6 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 			s.internalError(w, r, "create settings", err)
 			return
 		}
-		if _, err = tx.Exec(r.Context(), `INSERT INTO thought_types (user_id, name) SELECT $1, name FROM unnest($2::text[]) WITH ORDINALITY AS defaults(name, position) ORDER BY position`, id, defaultThoughtTypes); err != nil {
-			s.internalError(w, r, "create thought types", err)
-			return
-		}
 	default:
 		s.internalError(w, r, "find pending account", err)
 		return
@@ -274,7 +273,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "commit registration", err)
 		return
 	}
-	raw, err := s.issueToken(r.Context(), id, "verify", "")
+	raw, err := s.issueToken(r.Context(), id, "verify", "", "", "")
 	if err != nil {
 		s.internalError(w, r, "create verification", err)
 		return
@@ -287,7 +286,10 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Token, Purpose, Password string }
+	var input struct {
+		Token, Purpose, Password string
+		AuthSecret               string `json:"authSecret"`
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
@@ -303,7 +305,7 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if input.Purpose == "email" {
-		if _, err := s.consumeToken(r.Context(), input.Token, "email", ""); err != nil {
+		if _, err := s.consumeToken(r.Context(), input.Token, "email", tokenUse{}); err != nil {
 			s.tokenError(w, r, err)
 			return
 		}
@@ -315,9 +317,7 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		s.tokenError(w, r, errInvalidToken)
 		return
 	}
-	var id int64
-	var hash, email, name string
-	err := s.db.QueryRow(r.Context(), `SELECT t.user_id, u.password_hash, u.email, u.display_name FROM account_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = $1 AND t.purpose = 'verify' AND t.expires_at > $2`, digest, s.now()).Scan(&id, &hash, &email, &name)
+	account, err := s.findLogin(r.Context(), `JOIN account_tokens t ON t.user_id = u.id WHERE t.token_hash = $1 AND t.purpose = 'verify' AND t.expires_at > $2`, digest, s.now())
 	if errors.Is(err, pgx.ErrNoRows) {
 		s.tokenError(w, r, errInvalidToken)
 		return
@@ -326,15 +326,18 @@ func (s *Service) verify(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "find verification", err)
 		return
 	}
-	if !verifyPassword(input.Password, hash) {
-		writeAuthError(w, 401, "wrong_password", "That password doesn't match the one chosen at sign-up.")
+	upgrade, ok := s.checkLogin(w, r, account, input.Password, input.AuthSecret)
+	if !ok {
+		if upgrade == "" {
+			writeAuthError(w, 401, "wrong_password", "That password doesn't match the one chosen at sign-up.")
+		}
 		return
 	}
-	if _, err := s.consumeToken(r.Context(), input.Token, "verify", hash); err != nil {
+	if _, err := s.consumeToken(r.Context(), input.Token, "verify", tokenUse{hash: account.hash}); err != nil {
 		s.tokenError(w, r, err)
 		return
 	}
-	s.startSession(w, r, id, email, name, hash, nil)
+	s.startSession(w, r, account, upgrade)
 }
 
 func (s *Service) resendVerification(w http.ResponseWriter, r *http.Request) {
@@ -370,7 +373,7 @@ func (s *Service) mailLinkLater(r *http.Request, find, email, purpose, step stri
 		if err := s.db.QueryRow(ctx, find, email).Scan(&id); err != nil {
 			return
 		}
-		raw, err := s.issueToken(ctx, id, purpose, "")
+		raw, err := s.issueToken(ctx, id, purpose, "", "", "")
 		if err != nil {
 			return
 		}
@@ -383,6 +386,7 @@ func (s *Service) mailLinkLater(r *http.Request, find, email, purpose, step stri
 func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Email, Password string
+		AuthSecret      string `json:"authSecret"`
 		BotCheckToken   string `json:"botCheckToken"`
 		Code            string `json:"code"`
 	}
@@ -409,12 +413,7 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var id int64
-	var name, hash string
-	var verified *time.Time
-	var totpSecret []byte
-	var totpLastStep *int64
-	err := s.db.QueryRow(r.Context(), `SELECT id, display_name, password_hash, email_verified_at, totp_secret, totp_last_step FROM users WHERE lower(email) = $1 AND password_hash IS NOT NULL`, email).Scan(&id, &name, &hash, &verified, &totpSecret, &totpLastStep)
+	account, err := s.findLogin(r.Context(), `WHERE lower(u.email) = $1 AND u.password_hash IS NOT NULL`, email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		dummyPasswordCheck(input.Password)
 		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
@@ -424,19 +423,71 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "find account", err)
 		return
 	}
-	if !verifyPassword(input.Password, hash) {
-		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
+	upgrade, ok := s.checkLogin(w, r, account, input.Password, input.AuthSecret)
+	if !ok {
+		if upgrade == "" {
+			writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
+		}
 		return
 	}
-	if verified == nil {
+	if account.verified == nil {
 		writeAuthError(w, 403, "email_unverified", "Verify your email before signing in.")
 		return
 	}
-	if totpSecret != nil && !s.secondFactorPassed(w, r, id, totpSecret, totpLastStep, input.Code, 401) {
+	if account.totp != nil && !s.secondFactorPassed(w, r, account.id, account.totp, account.totpLastStep, input.Code, 401) {
 		return
 	}
 	s.clearLimit("login:" + email + "|" + ip)
-	s.startSession(w, r, id, email, name, hash, totpSecret)
+	s.startSession(w, r, account, upgrade)
+}
+
+type login struct {
+	id           int64
+	email, name  string
+	hash         string
+	verified     *time.Time
+	totp         []byte
+	totpLastStep *int64
+	version      int16
+	encryption   string
+	keyPassword  *string
+	keyRecovery  *string
+}
+
+func (s *Service) findLogin(ctx context.Context, where string, args ...any) (login, error) {
+	var account login
+	err := s.db.QueryRow(ctx, `SELECT u.id, u.email, u.display_name, u.password_hash, u.email_verified_at, u.totp_secret, u.totp_last_step, u.auth_version, u.encryption_state, u.key_password, u.key_recovery FROM users AS u `+where, args...).Scan(
+		&account.id, &account.email, &account.name, &account.hash, &account.verified, &account.totp, &account.totpLastStep, &account.version, &account.encryption, &account.keyPassword, &account.keyRecovery)
+	return account, err
+}
+
+const upgradeRefused = "refused"
+
+func (s *Service) checkLogin(w http.ResponseWriter, r *http.Request, account login, password, authSecret string) (string, bool) {
+	if account.version == 1 {
+		if authSecret != "" || !validSecret(password) {
+			dummyPasswordCheck(password)
+			return "", false
+		}
+		return "", verifyPassword(password, account.hash)
+	}
+	if authSecret == "" {
+		passwordUpgrade(w)
+		return upgradeRefused, false
+	}
+	if !validSecret(authSecret) {
+		writeAuthError(w, 400, "invalid_input", "Enter a valid password.")
+		return upgradeRefused, false
+	}
+	if !verifyPassword(password, account.hash) {
+		return "", false
+	}
+	hash, err := hashPassword(authSecret)
+	if err != nil {
+		s.internalError(w, r, "hash password", err)
+		return upgradeRefused, false
+	}
+	return hash, true
 }
 
 type sessionRow struct {
@@ -446,7 +497,7 @@ type sessionRow struct {
 	label   string
 }
 
-func (s *Service) openSession(w http.ResponseWriter, r *http.Request, id int64, email, name string, store func(context.Context, sessionRow) (bool, error), refuse func(http.ResponseWriter)) {
+func (s *Service) openSession(w http.ResponseWriter, r *http.Request, reply signedIn, store func(context.Context, sessionRow) (bool, error), refuse func(http.ResponseWriter)) {
 	raw, digest, err := randomToken()
 	if err != nil {
 		s.internalError(w, r, "new session", err)
@@ -464,13 +515,30 @@ func (s *Service) openSession(w http.ResponseWriter, r *http.Request, id int64, 
 		return
 	}
 	s.setCookie(w, raw, row.expires)
-	writeAuthJSON(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
+	writeAuthJSON(w, 200, reply)
 }
 
-func (s *Service) startSession(w http.ResponseWriter, r *http.Request, id int64, email, name, checkedHash string, checkedTOTP []byte) {
-	s.openSession(w, r, id, email, name, func(ctx context.Context, row sessionRow) (bool, error) {
-		tag, err := s.db.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) AND totp_secret IS NOT DISTINCT FROM $8 FOR SHARE`, row.digest, id, row.expires, checkedHash, email, row.now, row.label, checkedTOTP)
-		return tag.RowsAffected() == 1, err
+func (s *Service) startSession(w http.ResponseWriter, r *http.Request, account login, upgrade string) {
+	reply := signedIn{Account: Account{ID: strconv.FormatInt(account.id, 10), Email: account.email, Name: account.name, Encryption: account.encryption}, Keys: wrapped(account.keyPassword, account.keyRecovery)}
+	s.openSession(w, r, reply, func(ctx context.Context, row sessionRow) (bool, error) {
+		tx, err := s.db.Begin(ctx)
+		if err != nil {
+			return false, err
+		}
+		defer tx.Rollback(ctx)
+		hash := account.hash
+		if upgrade != "" {
+			tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $3, auth_version = 1 WHERE id = $1 AND password_hash = $2 AND auth_version = 0`, account.id, account.hash, upgrade)
+			if err != nil || tag.RowsAffected() != 1 {
+				return false, err
+			}
+			hash = upgrade
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO sessions (token_hash, user_id, expires_at, created_at, last_seen_at, device_label) SELECT $1, id, $3, $6, $6, $7 FROM users WHERE id = $2 AND password_hash = $4 AND lower(email) = lower($5) AND totp_secret IS NOT DISTINCT FROM $8 AND auth_version = 1 AND encryption_state = $9 FOR SHARE`, row.digest, account.id, row.expires, hash, account.email, row.now, row.label, account.totp, account.encryption)
+		if err != nil || tag.RowsAffected() != 1 {
+			return false, err
+		}
+		return true, tx.Commit(ctx)
 	}, func(w http.ResponseWriter) {
 		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
 	})
@@ -503,11 +571,15 @@ func (s *Service) forgotPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Token, Password string }
+	var input struct {
+		Token, Password string
+		Keys            *keyInput
+		Erase           bool
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
-	if !validPassword(input.Password) {
+	if !validSecret(input.Password) || !validKeys(input.Keys) || (input.Keys != nil && input.Erase) {
 		writeAuthError(w, 400, "invalid_input", "Password must be at least 12 characters.")
 		return
 	}
@@ -520,7 +592,11 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, "hash password", err)
 		return
 	}
-	email, err := s.consumeToken(r.Context(), input.Token, "reset", hash)
+	email, err := s.consumeToken(r.Context(), input.Token, "reset", tokenUse{hash: hash, keyPassword: wrappedPassword(input.Keys), erase: input.Erase})
+	if errors.Is(err, errResetChoice) {
+		writeAuthError(w, 409, "reset_choice", "Use your recovery key to keep your journal, or confirm that it will be erased.")
+		return
+	}
 	if err != nil {
 		s.tokenError(w, r, err)
 		return
@@ -548,7 +624,13 @@ var errInvalidToken = errors.New("invalid or expired token")
 
 const revokeAccountTokens = `DELETE FROM account_tokens WHERE user_id = $1 AND purpose <> 'verify'`
 
-func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash string) (string, error) {
+type tokenUse struct {
+	hash        string
+	keyPassword string
+	erase       bool
+}
+
+func (s *Service) consumeToken(ctx context.Context, raw, purpose string, use tokenUse) (string, error) {
 	digest, ok := tokenDigest(raw)
 	if !ok {
 		return "", errInvalidToken
@@ -559,32 +641,45 @@ func (s *Service) consumeToken(ctx context.Context, raw, purpose, passwordHash s
 	}
 	defer tx.Rollback(ctx)
 	var id int64
-	var pending *string
-	var email string
-	err = tx.QueryRow(ctx, `DELETE FROM account_tokens WHERE token_hash = $1 AND purpose = $2 AND expires_at > $3 RETURNING user_id, pending_email`, digest, purpose, s.now()).Scan(&id, &pending)
+	var pending, pendingHash, pendingKey *string
+	var email, state string
+	err = tx.QueryRow(ctx, `DELETE FROM account_tokens WHERE token_hash = $1 AND purpose = $2 AND expires_at > $3 RETURNING user_id, pending_email, pending_password_hash, pending_key_password`, digest, purpose, s.now()).Scan(&id, &pending, &pendingHash, &pendingKey)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", errInvalidToken
 	}
 	if err != nil {
 		return "", err
 	}
+	if err = tx.QueryRow(ctx, `SELECT encryption_state FROM users WHERE id = $1 FOR UPDATE`, id).Scan(&state); err != nil {
+		return "", err
+	}
 	switch purpose {
 	case "verify":
 		var tag pgconn.CommandTag
-		tag, err = tx.Exec(ctx, `UPDATE users SET email_verified_at = $2 WHERE id = $1 AND password_hash = $3`, id, s.now(), passwordHash)
+		tag, err = tx.Exec(ctx, `UPDATE users SET email_verified_at = $2 WHERE id = $1 AND password_hash = $3`, id, s.now(), use.hash)
 		if err == nil && tag.RowsAffected() == 0 {
 			return "", errInvalidToken
 		}
 	case "reset":
-		err = tx.QueryRow(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING lower(email)`, id, passwordHash).Scan(&email)
+		if (state == "none") != (use.keyPassword == "" && !use.erase) {
+			return "", errResetChoice
+		}
+		if use.erase {
+			if err = eraseJournal(ctx, tx, id); err != nil {
+				return "", err
+			}
+			err = tx.QueryRow(ctx, `UPDATE users SET password_hash = $2, auth_version = 1, encryption_state = 'none', key_version = NULL, key_password = NULL, key_recovery = NULL WHERE id = $1 RETURNING lower(email)`, id, use.hash).Scan(&email)
+		} else {
+			err = tx.QueryRow(ctx, `UPDATE users SET password_hash = $2, auth_version = 1, key_password = COALESCE(NULLIF($3, ''), key_password) WHERE id = $1 RETURNING lower(email)`, id, use.hash, use.keyPassword).Scan(&email)
+		}
 		if err == nil {
 			err = removePasskeys(ctx, tx, id)
 		}
 	case "email":
-		if pending == nil {
+		if pending == nil || pendingHash == nil || (state != "none" && pendingKey == nil) {
 			return "", errInvalidToken
 		}
-		_, err = tx.Exec(ctx, `UPDATE users SET email = $2, email_verified_at = $3 WHERE id = $1`, id, *pending, s.now())
+		_, err = tx.Exec(ctx, `UPDATE users SET email = $2, email_verified_at = $3, password_hash = $4, auth_version = 1, key_password = CASE WHEN encryption_state = 'none' THEN NULL ELSE $5 END WHERE id = $1`, id, *pending, s.now(), *pendingHash, pendingKey)
 	}
 	if err != nil {
 		return "", err

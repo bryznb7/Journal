@@ -12,3 +12,4 @@ FROM users u ORDER BY u.id;
 SELECT 'global', 'sessions', count(*) FROM sessions;
 SELECT 'global', 'account_tokens', count(*) FROM account_tokens;
 SELECT 'global', 'push_subscriptions', count(*) FROM push_subscriptions;
+SELECT 'global', 'media', count(*) FROM media;

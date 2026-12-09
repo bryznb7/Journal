@@ -6,20 +6,20 @@ import (
 	"encoding/base64"
 	"errors"
 	"strings"
-	"unicode/utf8"
 
+	"daybook/api/internal/envelope"
 	"golang.org/x/crypto/argon2"
 )
 
 const passwordPrefix = "$argon2id$v=19$m=65536,t=3,p=1$"
 
-func validPassword(password string) bool {
-	return utf8.RuneCountInString(password) >= 12 && len(password) <= 1024
+func validSecret(secret string) bool {
+	return envelope.ValidAuthSecret(secret)
 }
 
 func hashPassword(password string) (string, error) {
-	if !validPassword(password) {
-		return "", errors.New("Password must be at least 12 characters and at most 1024 bytes.")
+	if !validSecret(password) {
+		return "", errors.New("the auth secret must be 43 base64url characters")
 	}
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {

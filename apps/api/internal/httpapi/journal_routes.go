@@ -11,7 +11,8 @@ import (
 
 type journalStore interface {
 	GetDailyEntry(context.Context, int64, string) (daily.DailyEntry, error)
-	SaveDailyEntry(context.Context, int64, string, string, *string, bool, time.Time) (daily.DailyEntry, error)
+	SaveDailyEntry(context.Context, int64, string, daily.Sealed, *string, bool, time.Time) (daily.DailyEntry, error)
+	SetDayPlace(context.Context, int64, string, *string, time.Time) error
 	ListJournalVersions(context.Context, int64, string) ([]daily.JournalVersion, error)
 	ListJournalVersionPreviews(context.Context, int64, string) ([]daily.JournalVersionPreview, error)
 	GetJournalVersion(context.Context, int64, string, int64) (daily.JournalVersionText, error)
@@ -174,17 +175,37 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 		}
 		writeJSON(response, http.StatusOK, value)
 	})
+	mux.HandleFunc("PUT /api/journal/{date}/place", func(response http.ResponseWriter, request *http.Request) {
+		id, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		date := request.PathValue("date")
+		if _, err := daily.Date(date); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		place, ok := readPlace(response, request)
+		if !ok {
+			return
+		}
+		if err := options.Store.SetDayPlace(request.Context(), id, date, place, options.Now()); err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, placeBody{Place: place})
+	})
 	mux.HandleFunc("PUT /api/journal/{date}", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {
 			return
 		}
-		object, requestError := readJSONObject(request, maxBodyBytes)
+		object, requestError := readJSONObject(request, maxSealedBodyBytes)
 		if requestError != nil {
 			writeError(response, *requestError)
 			return
 		}
-		content, err := daily.Content(object)
+		entry, err := daily.SealedEntry(object)
 		if err != nil {
 			handleError(response, request, err)
 			return
@@ -199,7 +220,7 @@ func registerJournalRoutes(mux *http.ServeMux, options Options) {
 			handleError(response, request, err)
 			return
 		}
-		value, err := options.Store.SaveDailyEntry(request.Context(), id, date, content, base, snapshot, options.Now())
+		value, err := options.Store.SaveDailyEntry(request.Context(), id, date, entry, base, snapshot, options.Now())
 		if err != nil {
 			handleError(response, request, err)
 			return

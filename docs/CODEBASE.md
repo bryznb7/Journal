@@ -8,18 +8,22 @@ Each sentence in these files sits on its own line, which `apps/web/test/docs.tes
 ## The app
 
 Dearo is a self-hosted multi-user journal application.
-The product name is Dearo (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), but internal names keep `daybook` on purpose: the `daybook_session` cookie (renaming signs every user out), the `daybook:*` `localStorage` keys (renaming drops unsent drafts), the `daybook-` service worker cache prefix (renaming strands old caches), the Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext`.
+The product name is Dearo (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), but internal names keep `daybook` on purpose: the `daybook_session` cookie (renaming signs every user out), the `daybook:*` `localStorage` keys (renaming drops unsent drafts), the `daybook-` service worker cache prefix (renaming strands old caches), the `daybook-keys` IndexedDB database (renaming locks every device until the password is typed again), the Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext`.
 Users can write daily entries, thoughts, and wishlist items; browse dashboard, calendar, memories, and search; choose appearance and a birth date, from which Life in weeks draws their weeks; export or restore their own content; and import past writing from Day One, Journey, Markdown or text files, or a Dearo backup.
 Users can also set a daily reminder: an opt-in push notification, one per account, sent when the day has no entry yet.
+Users can add photos and audio clips to a day or a thought, up to 1 GiB per account, and download them all as a zip.
+Users can also give a day or a thought one place: a typed name, a position the browser finds once on request, or both, with a link to OpenStreetMap and no map or geocoder in the app.
+The journal is end-to-end encrypted: the browser seals every entry, version, thought, thought type, wishlist text and place with a journal key that only the password or the recovery key unlocks, so the server stores and backs up only envelopes, and search runs in the browser.
+Photos and audio are sealed with the same key, kept as files on the `daybook-media` volume with one database row each, and backed up as ciphertext.
 
 ## Where the facts live
 
 | Area file | Read it when your work touches |
 |---|---|
-| [`codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, search, autosave and drafts, Markdown reading, the landing page, appearance, the installable app |
-| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords, rate limits, the bot check, email links, mail sending |
-| [`codebase/api.md`](codebase/api.md) | product routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
-| [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the proxy and its headers, logs, the backup, alert and usage scripts, the Google Play settings |
+| [`codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page, appearance, the installable app |
+| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
+| [`codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
+| [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
 | [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |
 | [`codebase/workflows.md`](codebase/workflows.md) | `.claude/workflows/`, the `daybook-company` and `delete-comment` skills, the owner dashboard |
 

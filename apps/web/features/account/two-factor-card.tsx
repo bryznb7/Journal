@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useDaybook } from "../../components/app-shell";
+import { passwordSecret } from "../../lib/journal-keys";
 import { qrMatrix, qrPath } from "../../lib/qr";
 import { cleanCode, groupedKey, recoveryCodesFile, type RecoveryCodes, type TwoFactorSetup } from "../../lib/two-factor";
 import { frameStyles, glyphs, useSettingsSummary } from "../settings/settings-frame";
@@ -104,7 +105,7 @@ export function TwoFactorCard() {
     {message && <p className={frameStyles.message} role="status">{message}</p>}
 
     {step === "password" && <form className={frameStyles.form} onSubmit={(event) => run(event, async () => {
-      setSetup(await post<TwoFactorSetup>("/api/account/two-factor/setup", { password }));
+      setSetup(await post<TwoFactorSetup>("/api/account/two-factor/setup", { password: await passwordSecret(account.email, password) }));
       setPassword(""); setStep("scan");
     })}>
       <p className={frameStyles.settingHelp}>First, confirm it&apos;s you.</p>
@@ -145,7 +146,7 @@ export function TwoFactorCard() {
     </div>}
 
     {step === "regenerate" && <form className={frameStyles.form} onSubmit={(event) => run(event, async () => {
-      const body = await post<RecoveryCodes>("/api/account/two-factor/recovery-codes", { password });
+      const body = await post<RecoveryCodes>("/api/account/two-factor/recovery-codes", { password: await passwordSecret(account.email, password) });
       setStatus({ enabled: true, recoveryCodesLeft: body.recoveryCodes.length });
       showCodes(body.recoveryCodes);
     })}>
@@ -155,7 +156,7 @@ export function TwoFactorCard() {
     </form>}
 
     {step === "disable" && <form className={frameStyles.form} onSubmit={(event) => run(event, async () => {
-      await post("/api/account/two-factor/disable", { password, code: cleanCode(code) });
+      await post("/api/account/two-factor/disable", { password: await passwordSecret(account.email, password), code: cleanCode(code) });
       setStatus({ enabled: false, recoveryCodesLeft: 0 });
       go("idle"); setMessage("Two-factor sign-in is off.");
     })}>

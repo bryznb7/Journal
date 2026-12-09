@@ -25,6 +25,8 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Use <a href="/forgot-password">Forgot password</a> and follow the link we email you. Never verified? Use Resend verification email, not Forgot password.</p>
       <p>Only verified accounts get a link, and it lasts 1 hour.</p>
       <p>If sign-up says this email already has an account, use Forgot password.</p>
+      <p>Your journal is encrypted with your password, so a reset asks for the recovery key you saved when Dearo first protected your journal. With it, your journal stays as it was. Without it, Dearo has no way to unlock what you wrote, so the reset starts an empty journal and erases the old one.</p>
+      <p>Lost your recovery key but still know your password? Make a new one in Account settings &gt; Security &gt; Recovery key.</p>
       <p>Choose a new password of at least 12 characters. Resetting signs you out on every device and turns off reminders, so turn them back on after signing in.</p>
       <p>Resetting your password does not turn off two-factor sign-in: you still need your authenticator app or a recovery code.</p>
       <p>Resetting your password also removes your passkeys, so a passkey someone else added stops working too. Add yours again in Account settings &gt; Security &gt; Passkeys.</p>
@@ -38,11 +40,13 @@ export function HelpText({ email }: { email: string | null }) {
     </section>
     <section aria-labelledby="export">
       <h2 id="export">How do I export my journal?</h2>
-      <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password.</p>
+      <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password. The file is unlocked on your device and holds your writing as plain text, so keep it somewhere safe.</p>
       <p>Restoring replaces everything currently in your journal and clears version history.</p>
+      <p>Photos and audio are not in that file. Settings &gt; Backup and restore &gt; Download photos and audio gives a zip of them, unlocked on your device and named by day; it cannot be restored. Restoring a backup keeps the photos and audio on your days and deletes those on thoughts. Photos and audio have their own space of 1 GiB, and each file can be up to 25 MiB.</p>
+      <p>The place you add to a day or a thought is in the backup file, and a day&apos;s place is also in the Markdown export and on printed pages.</p>
       <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
       <p>Settings &gt; Print or save as PDF lays out the days you choose for paper. Your browser&apos;s Print can also save them as a PDF.</p>
-      <p>Each account holds up to 40 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day&apos;s version history and choose Delete history for this day.</p>
+      <p>Each account holds up to 56 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day&apos;s version history and choose Delete history for this day.</p>
     </section>
     <section aria-labelledby="delete">
       <h2 id="delete">How do I delete my account?</h2>

@@ -99,11 +99,12 @@ test("a failed sign-in keeps the email, clears and focuses the password and poin
 });
 
 test("a verify-email link asks for the sign-up password, confirms an email change, or is invalid", () => {
-  assert.deepEqual(readVerifyLink("#token=abc"), { token: "abc", emailToken: "" });
-  assert.deepEqual(readVerifyLink("#token=abc&purpose=verify"), { token: "abc", emailToken: "" });
-  assert.deepEqual(readVerifyLink("#token=abc&purpose=other"), { token: "abc", emailToken: "" });
-  assert.deepEqual(readVerifyLink("#token=abc&purpose=email"), { token: "", emailToken: "abc" });
-  for (const fragment of ["", "#", "#purpose=email", "#token=", "#token=&purpose=email"]) assert.deepEqual(readVerifyLink(fragment), { token: "", emailToken: "" }, fragment);
+  assert.deepEqual(readVerifyLink("#token=abc"), { token: "abc", emailToken: "", email: "" });
+  assert.deepEqual(readVerifyLink("#token=abc&email=ann%40example.com"), { token: "abc", emailToken: "", email: "ann@example.com" });
+  assert.deepEqual(readVerifyLink("#token=abc&purpose=verify"), { token: "abc", emailToken: "", email: "" });
+  assert.deepEqual(readVerifyLink("#token=abc&purpose=other"), { token: "abc", emailToken: "", email: "" });
+  assert.deepEqual(readVerifyLink("#token=abc&purpose=email&email=ann%40example.com"), { token: "", emailToken: "abc", email: "" });
+  for (const fragment of ["", "#", "#purpose=email", "#token=", "#token=&purpose=email"]) assert.deepEqual(readVerifyLink(fragment), { token: "", emailToken: "", email: "" }, fragment);
 });
 
 test("verify-email renders the waiting message on the server, before it can read the fragment", () => {

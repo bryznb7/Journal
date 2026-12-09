@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -127,7 +127,7 @@ test("an unchanged status keeps the same state object, so a keystroke does not r
 test("the shell's today re-checks on wake and pages read it from the shell", () => {
   const shell = read("components/app-shell.tsx");
   assert.ok(shell.includes("watchLocalDay("));
-  assert.ok(/const context = signedIn && userId \? \{[^}]*\btoday\b/.test(shell), "today is provided by the shell context");
+  assert.ok(/const context = signedIn && userId && vault \? \{[^}]*\btoday\b/.test(shell), "today is provided by the shell context");
   for (const file of ["features/dashboard/dashboard-page.tsx", "features/review/week-page.tsx", "features/memories/memories-page.tsx"]) {
     const source = read(file);
     assert.ok(!source.includes("localDateString()"), `${file} must not read the clock once on mount`);
@@ -141,4 +141,17 @@ test("AC-17 UpdateBanner", () => {
   assert.ok(html.includes('role="alert"'));
   assert.ok(html.includes("Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device."));
   assert.ok(html.includes('<button type="button">Reload</button>'));
+});
+
+test("components the shell renders outside its unlocked page only mount once the shell has an account, a user id and a vault", () => {
+  const shell = read("components/app-shell.tsx");
+  const provider = shell.slice(shell.indexOf("<ShellContext.Provider value={context}>"), shell.indexOf("</ShellContext.Provider>"));
+  const unlocked = provider.slice(provider.indexOf(": ready && unlocked"), provider.indexOf("<ShellSkeleton"));
+  const outside = provider.replace(unlocked, "");
+  for (const file of readdirSync(new URL("../components/", import.meta.url)).filter((name) => name.endsWith(".tsx"))) {
+    if (file === "app-shell.tsx" || !read(`components/${file}`).includes("useDaybook()")) continue;
+    for (const name of [...read(`components/${file}`).matchAll(/export function (\w+)/g)].map((match) => match[1])) {
+      for (const use of outside.matchAll(new RegExp(`\\{([^{}]*)<${name}\\b`, "g"))) assert.match(use[1], /\bsignedIn && userId && vault &&\s*$/, `<${name}> renders before the shell has a context`);
+    }
+  }
 });

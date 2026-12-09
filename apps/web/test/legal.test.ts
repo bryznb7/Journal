@@ -142,7 +142,7 @@ test("the legal frame links the contact address and falls back", () => {
 
 test("the privacy page says what it must plainly", () => {
   const src = read("features/legal/privacy-text.tsx");
-  for (const s of ["not end-to-end encrypted", "run by an individual"]) assert.ok(src.includes(s), s);
+  for (const s of ["is end-to-end encrypted", "Some things are not encrypted", "run by an individual"]) assert.ok(src.includes(s), s);
 });
 
 test("AC-18 draft markers and banner", () => {
@@ -181,7 +181,7 @@ test("AC-19 deploy passes the legal settings", () => {
 test("AC-20 privacy says what it must", () => {
   const html = render(PrivacyText, {});
   for (const s of ["challenges.cloudflare.com", "Cloudflare Turnstile", "No analytics, ads or tracking", "always served over HTTPS",
-    "not end-to-end encrypted", "the operator can technically read", "but does not", "run by an individual", "legitimate interest",
+    "end-to-end encrypted", "The operator cannot read it", "recovery key", "a server that turns against you", "run by an individual", "legitimate interest",
     "consent", "international", "right to object", "portability", "data protection authority", "restic", "push service", "time zone",
     "session cookie", "version history", "until you delete"]) assert.ok(html.includes(s), s);
   for (const s of ["no third-party fonts or embeds", "when the operator sets it up"]) assert.ok(!html.includes(s), s);
@@ -245,7 +245,7 @@ test("privacy states the log rule", () => {
   for (const f of ["docs/codebase/operations.md", "README.md"]) assert.ok(root(f).includes(s), f);
 });
 
-test("privacy says an import is read in the browser and sends only dated text", () => {
-  const s = "Import past writing from Day One, Journey, Markdown or text files, or a Dearo backup. The files are read in your browser, and only the dated text is sent to Dearo; photos, other media and the files themselves stay on your device.";
+test("privacy says an import is read in the browser and sends only dated text, encrypted", () => {
+  const s = "Import past writing from Day One, Journey, Markdown or text files, or a Dearo backup. The files are read in your browser, and only the dated text is sent to Dearo, encrypted; photos, other media and the files themselves stay on your device.";
   assert.ok(render(PrivacyText, {}).includes(s));
 });

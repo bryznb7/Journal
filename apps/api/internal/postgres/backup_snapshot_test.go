@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/thoughts"
-
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -57,12 +55,12 @@ func TestExportBackupReadsOneSnapshot(t *testing.T) {
 	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID) })
 	other := NewStore(pool)
 	db := &afterTypesRead{Pool: pool, hook: func() {
-		typeValue, err := other.CreateThoughtType(ctx, userID, "Late type")
+		typeValue, err := other.CreateThoughtType(ctx, userID, seal("Late type"))
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		if _, err := other.CreateThought(ctx, userID, thoughts.Input{TypeID: &typeValue.ID, Content: "Late thought"}, time.Now()); err != nil {
+		if _, err := other.CreateThought(ctx, userID, withType(thoughtInput(nil, "Late thought"), &typeValue.ID), time.Now()); err != nil {
 			t.Error(err)
 		}
 	}}

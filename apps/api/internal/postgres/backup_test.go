@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/thoughts"
 	"daybook/api/internal/wishlist"
 )
 
@@ -26,34 +25,42 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	target := newTestUser(t, tx)
 	other := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-03", "Later", nil, false, stamp.Add(time.Hour)); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-03", sealed("Later"), nil, false, stamp.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-02", "Earlier", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, source, "2026-09-02", sealed("Earlier"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
-	typeValue, err := store.CreateThoughtType(ctx, source, "Work")
+	typeValue, err := store.CreateThoughtType(ctx, source, seal("Work"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateThought(ctx, source, thoughts.Input{TypeID: &typeValue.ID, Title: stringPointerPG("Plan"), Content: "Write"}, stamp); err != nil {
+	thought, err := store.CreateThought(ctx, source, withType(thoughtInput(stringPointerPG("Plan"), "Write"), &typeValue.ID), stamp)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateWishlistItem(ctx, source, wishlist.Input{Title: "Ship", Notes: "Safely", Category: "Work", Progress: 10, StartsOn: "2026-09-02", EndsOn: "2026-09-03"}, stamp, stamp.Format(time.DateOnly)); err != nil {
+	dayPlace, thoughtPlace := seal(`{"label":"Home"}`), seal(`{"label":"Cafe"}`)
+	if err := store.SetDayPlace(ctx, source, "2026-09-02", &dayPlace, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetThoughtPlace(ctx, source, thought.ID, &thoughtPlace); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateWishlistItem(ctx, source, wishlist.Input{Title: seal("Ship"), Notes: seal("Safely"), Category: seal("Work"), Progress: 10, StartsOn: "2026-09-02", EndsOn: "2026-09-03"}, stamp, stamp.Format(time.DateOnly)); err != nil {
 		t.Fatal(err)
 	}
 	birthDate := "2000-01-02"
 	if _, err := store.UpdateSettings(ctx, source, SettingsUpdate{AppearanceMode: "dark", AccentColor: "blue", BirthDate: &birthDate, SetBirthDate: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, other, "2026-09-04", "Keep", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, other, "2026-09-04", sealed("Keep"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	document, err := store.ExportBackup(ctx, source, time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 4 || document.ExportedAt != "2026-09-02T12:00:00.000Z" || len(document.DailyEntries) != 2 || document.DailyEntries[0].Date != "2026-09-02" {
+	if document.SchemaVersion != BackupSchemaVersion || document.ExportedAt != "2026-09-02T12:00:00.000Z" || len(document.DailyEntries) != 2 || document.DailyEntries[0].Date != "2026-09-02" {
 		t.Fatalf("document = %#v", document)
 	}
 	originalTypeID := document.ThoughtTypes[0].ID
@@ -68,11 +75,17 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if len(restored.ThoughtTypes) != 1 || restored.ThoughtTypes[0].ID == originalTypeID || restored.Thoughts[0].TypeID == nil || *restored.Thoughts[0].TypeID != restored.ThoughtTypes[0].ID {
 		t.Fatalf("restored IDs = %#v %#v", restored.ThoughtTypes, restored.Thoughts)
 	}
-	if len(restored.WishlistItems) != 1 || restored.WishlistItems[0].Title != "Ship" || restored.Settings.BirthDate == nil || *restored.Settings.BirthDate != birthDate {
+	if want := document.DailyEntries; !reflect.DeepEqual(restored.DailyEntries, want) || want[1].Content != seal("Later") || want[1].Words != 1 || want[1].Excerpt != sealExcerpt("Later") || want[0].Place == nil || *want[0].Place != dayPlace || want[1].Place != nil {
+		t.Fatalf("restored entries = %#v, want %#v", restored.DailyEntries, want)
+	}
+	if got := restored.Thoughts[0]; got.Place == nil || *got.Place != thoughtPlace || got.Title == nil || *got.Title != seal("Plan") || got.Content != seal("Write") || got.Words != 2 || got.Excerpt != sealExcerpt("Write") || restored.ThoughtTypes[0].Name != seal("Work") {
+		t.Fatalf("restored thought = %#v, types = %#v", got, restored.ThoughtTypes)
+	}
+	if len(restored.WishlistItems) != 1 || restored.WishlistItems[0].Title != seal("Ship") || restored.WishlistItems[0].Notes != seal("Safely") || restored.WishlistItems[0].Category != seal("Work") || restored.Settings.BirthDate == nil || *restored.Settings.BirthDate != birthDate {
 		t.Fatalf("restored data = %#v %#v", restored.WishlistItems, restored.Settings)
 	}
 	kept, err := store.GetDailyEntry(ctx, other, "2026-09-04")
-	if err != nil || kept.Content != "Keep" {
+	if err != nil || kept.Content != seal("Keep") {
 		t.Fatalf("other tenant = %#v, %v", kept, err)
 	}
 }
@@ -85,7 +98,7 @@ func TestBackupRestoreClearsOnlyTargetVersions(t *testing.T) {
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
 	const insert = "INSERT INTO journal_versions (user_id, date, content, saved_at, created_at) VALUES ($1, '2026-09-02', 'old', now(), now())"
 	for _, userID := range []int64{source, target, other} {
-		if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-02", "Today", nil, false, stamp); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-02", sealed("Today"), nil, false, stamp); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,7 +150,7 @@ func TestBackupRestoreRollsBackOnSQLFailure(t *testing.T) {
 	store := NewStore(tx)
 	userID := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 9, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", "Keep", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", sealed("Keep"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	document := backupDocument("Replacement")
@@ -146,7 +159,7 @@ func TestBackupRestoreRollsBackOnSQLFailure(t *testing.T) {
 		t.Fatal("restore succeeded")
 	}
 	entry, err := store.GetDailyEntry(ctx, userID, "2026-09-01")
-	if err != nil || entry.Content != "Keep" {
+	if err != nil || entry.Content != seal("Keep") {
 		t.Fatalf("entry = %#v, %v", entry, err)
 	}
 }
@@ -179,8 +192,8 @@ func TestConcurrentRestoresCommitOneWholeDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state := []string{got.DailyEntries[0].Date, got.DailyEntries[0].Content}
-	if !reflect.DeepEqual(state, []string{"2026-09-02", "Alpha"}) && !reflect.DeepEqual(state, []string{"2026-09-03", "Beta"}) {
+	state := []string{got.DailyEntries[0].Date, opened(got.DailyEntries[0].Content), opened(got.DailyEntries[0].Excerpt)}
+	if !reflect.DeepEqual(state, []string{"2026-09-02", "Alpha", "Alpha"}) && !reflect.DeepEqual(state, []string{"2026-09-03", "Beta", "Beta"}) {
 		t.Fatalf("mixed state = %#v", got.DailyEntries)
 	}
 }
@@ -188,8 +201,8 @@ func TestConcurrentRestoresCommitOneWholeDocument(t *testing.T) {
 func backupDocument(content string) BackupDocument {
 	stamp := "2026-09-02T09:00:00.000Z"
 	return BackupDocument{
-		SchemaVersion: 4, ExportedAt: stamp, Settings: Settings{AppearanceMode: "system", AccentColor: "green"},
-		DailyEntries: []BackupDailyEntry{{Date: "2026-09-02", Content: content, CreatedAt: stamp, UpdatedAt: stamp}},
+		SchemaVersion: BackupSchemaVersion, ExportedAt: stamp, Settings: Settings{AppearanceMode: "system", AccentColor: "green"},
+		DailyEntries: []BackupDailyEntry{{Date: "2026-09-02", Content: seal(content), Words: wordCount(content), Excerpt: sealExcerpt(content), CreatedAt: stamp, UpdatedAt: stamp}},
 		ThoughtTypes: []BackupThoughtType{}, Thoughts: []BackupThought{}, WishlistItems: []BackupWishlistItem{},
 	}
 }
@@ -202,14 +215,14 @@ func TestExportJournalIsJournalOnlyAndTenantScoped(t *testing.T) {
 		user          int64
 		date, content string
 	}{{a, "2026-09-02", "Second"}, {a, "2026-09-01", "First"}, {b, "2026-09-01", "Bob"}} {
-		if _, err := store.SaveDailyEntry(ctx, row.user, row.date, row.content, nil, false, now); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, row.user, row.date, sealed(row.content), nil, false, now); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := store.CreateThought(ctx, a, thoughts.Input{Content: "thought"}, now); err != nil {
+	if _, err := store.CreateThought(ctx, a, thoughtInput(nil, "thought"), now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateWishlistItem(ctx, a, wishlist.Input{Title: "Item", Category: "Uncategorized", StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, now, "2026-09-02"); err != nil {
+	if _, err := store.CreateWishlistItem(ctx, a, wishlist.Input{Title: seal("Item"), Category: seal("Uncategorized"), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, now, "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.ExportJournal(ctx, a)
@@ -220,8 +233,8 @@ func TestExportJournalIsJournalOnlyAndTenantScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SchemaVersion != 4 || len(got.DailyEntries) != 2 || !reflect.DeepEqual(got.DailyEntries, full.DailyEntries) ||
-		got.DailyEntries[0].Date != "2026-09-01" || got.DailyEntries[1].Content != "Second" {
+	if got.SchemaVersion != BackupSchemaVersion || len(got.DailyEntries) != 2 || !reflect.DeepEqual(got.DailyEntries, full.DailyEntries) ||
+		got.DailyEntries[0].Date != "2026-09-01" || got.DailyEntries[1].Content != seal("Second") || got.DailyEntries[1].Words != 1 || got.DailyEntries[1].Excerpt != sealExcerpt("Second") {
 		t.Fatalf("export = %#v", got)
 	}
 	none, err := store.ExportJournal(ctx, empty)

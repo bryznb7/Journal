@@ -5,21 +5,17 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"net/url"
-	"reflect"
 	"strings"
 	"testing"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/readmodels"
 	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
 )
 
 type fakeReadModelStore struct {
 	fakeWishlistStore
 	dashboard  readmodels.Dashboard
-	search     readmodels.SearchResult
 	memories   readmodels.MemoryPage
 	onThisDay  readmodels.OnThisDay
 	yearReview readmodels.YearReview
@@ -33,18 +29,12 @@ type fakeReadModelStore struct {
 	calls      int
 
 	onThisDayParams readmodels.OnThisDayParams
-	searchParams    readmodels.SearchParams
 	year            int
 }
 
 func (store *fakeReadModelStore) GetDashboard(_ context.Context, userID int64, month, today string) (readmodels.Dashboard, error) {
 	store.userID, store.month, store.today, store.calls = userID, month, today, store.calls+1
 	return store.dashboard, store.err
-}
-
-func (store *fakeReadModelStore) SearchAll(_ context.Context, userID int64, params readmodels.SearchParams) (readmodels.SearchResult, error) {
-	store.userID, store.searchParams, store.calls = userID, params, store.calls+1
-	return store.search, store.err
 }
 
 func (store *fakeReadModelStore) ListMemories(_ context.Context, userID int64, timeZone, cursor string) (readmodels.MemoryPage, error) {
@@ -80,9 +70,6 @@ func (*fakeSettingsStore) ListOnThisDay(context.Context, int64, readmodels.OnThi
 func (*fakeSettingsStore) GetDashboard(context.Context, int64, string, string) (readmodels.Dashboard, error) {
 	return readmodels.Dashboard{}, nil
 }
-func (*fakeSettingsStore) SearchAll(context.Context, int64, readmodels.SearchParams) (readmodels.SearchResult, error) {
-	return readmodels.SearchResult{Journal: []daily.DailyEntry{}, Thoughts: []thoughts.Thought{}, Wishlist: []wishlist.WishlistItem{}}, nil
-}
 func (*fakeSettingsStore) ListMemories(context.Context, int64, string, string) (readmodels.MemoryPage, error) {
 	return readmodels.MemoryPage{Items: []readmodels.MemoryItem{}}, nil
 }
@@ -96,21 +83,19 @@ func TestReadModelRoutesPreserveTheLegacyContract(t *testing.T) {
 			Streak: daily.Streak{Count: 2, EndsOn: &endsOn}, RecentThoughts: []thoughts.Thought{},
 			Wishlist: readmodels.WishlistSummary{Active: 1, Completed: 2, Dropped: 1},
 		},
-		search:   readmodels.SearchResult{Journal: []daily.DailyEntry{}, Thoughts: []thoughts.Thought{}, Wishlist: []wishlist.WishlistItem{}},
-		memories: readmodels.MemoryPage{Items: []readmodels.MemoryItem{{Kind: "journal", Date: &journalDate, OccurredOn: journalDate, Excerpt: "Two words", WordCount: &words}}},
+		memories: readmodels.MemoryPage{Items: []readmodels.MemoryItem{{Kind: "journal", Date: &journalDate, OccurredOn: journalDate, Excerpt: seal("Two words"), WordCount: &words}}},
 	}
 	handler := readModelTestHandler(store)
 	dashboard := serve(handler, http.MethodGet, "/api/dashboard?month=2026-09", "", "")
 	if dashboard.Code != 200 || !strings.Contains(dashboard.Body.String(), `"completionPercent":29`) || store.userID != 7 || store.month != "2026-09" || store.today != "2026-09-07" {
 		t.Fatalf("dashboard = %d %q store=%#v", dashboard.Code, dashboard.Body.String(), store)
 	}
-	search := serve(handler, http.MethodGet, "/api/search?q=%25_%5C", "", "")
-	wantParams, _ := readmodels.ParseSearch(url.Values{"q": {`%_\`}}, "2026-09-07")
-	if search.Code != 200 || !reflect.DeepEqual(store.searchParams, wantParams) || search.Body.String() != `{"journal":[],"thoughts":[],"wishlist":[],"more":{"journal":false,"thoughts":false,"wishlist":false}}`+"\n" {
-		t.Fatalf("search = %d %q params=%#v", search.Code, search.Body.String(), store.searchParams)
+	calls := store.calls
+	if search := serve(handler, http.MethodGet, "/api/search?q=standup", "", ""); search.Code != 404 || search.Body.String() != `{"error":{"code":"NOT_FOUND","message":"Not found"}}`+"\n" || store.calls != calls {
+		t.Fatalf("search = %d %q", search.Code, search.Body.String())
 	}
 	memories := serve(handler, http.MethodGet, "/api/memories?timeZone=Asia%2FTaipei&cursor=abc", "", "")
-	if memories.Code != 200 || store.timeZone != "Asia/Taipei" || store.cursor != "abc" || !strings.Contains(memories.Body.String(), `"kind":"journal"`) {
+	if memories.Code != 200 || store.timeZone != "Asia/Taipei" || store.cursor != "abc" || !strings.Contains(memories.Body.String(), `"kind":"journal"`) || !strings.Contains(memories.Body.String(), `"excerpt":"`+seal("Two words")+`","wordCount":2`) {
 		t.Fatalf("memories = %d %q zone=%q cursor=%q", memories.Code, memories.Body.String(), store.timeZone, store.cursor)
 	}
 	before := serve(handler, http.MethodGet, "/api/memories?timeZone=Asia%2FTaipei&before=2026-12-02", "", "")
@@ -122,7 +107,7 @@ func TestReadModelRoutesPreserveTheLegacyContract(t *testing.T) {
 	if later.Code != 200 || store.cursor != "abc" {
 		t.Fatalf("memories cursor and before = %d cursor=%q", later.Code, store.cursor)
 	}
-	calls := store.calls
+	calls = store.calls
 	invalid := serve(handler, http.MethodGet, "/api/memories?timeZone=UTC&before=2026-02-30", "", "")
 	if invalid.Code != 400 || invalid.Body.String() != `{"error":{"code":"invalid_input","message":"Invalid date"}}`+"\n" || store.calls != calls {
 		t.Fatalf("memories invalid before = %d %q calls=%d", invalid.Code, invalid.Body.String(), store.calls-calls)
@@ -138,7 +123,6 @@ func TestReadModelRouteErrorsMatchNode(t *testing.T) {
 		message    string
 	}{
 		{"missing month", "/api/dashboard", readmodels.ErrInvalidMonth, "Invalid month"},
-		{"invalid search", "/api/search?q=", readmodels.ErrInvalidSearch, "Invalid search."},
 		{"invalid zone", "/api/memories?timeZone=Not%2FAZone", readmodels.ErrInvalidTimeZone, "Invalid time zone."},
 		{"invalid cursor", "/api/memories?timeZone=UTC&cursor=%25", readmodels.ErrInvalidCursor, "Invalid memories cursor."},
 	}
@@ -230,23 +214,6 @@ func TestWrittenDaysRouteReadsTheSessionUser(t *testing.T) {
 		if response := serve(handler, method, "/api/review/written-days", "", "https://daybook.test"); response.Code < 400 || store.calls != calls {
 			t.Fatalf("%s = %d calls=%d", method, response.Code, store.calls)
 		}
-	}
-}
-
-func TestSearchRouteValidatesTag(t *testing.T) {
-	store := &fakeReadModelStore{}
-	handler := readModelTestHandler(store)
-	tooLong := strings.Repeat("a", 51)
-	for _, path := range []string{"/api/search", "/api/search?tag=1abc", "/api/search?tag=a%20b", "/api/search?tag=" + tooLong} {
-		response := serve(handler, http.MethodGet, path, "", "")
-		want := `{"error":{"code":"invalid_input","message":"Invalid search."}}` + "\n"
-		if response.Code != 400 || response.Body.String() != want || store.calls != 0 {
-			t.Fatalf("%s = %d %q calls=%d, want %q", path, response.Code, response.Body.String(), store.calls, want)
-		}
-	}
-	response := serve(handler, http.MethodGet, "/api/search?q=standup&tag=Work", "", "")
-	if response.Code != 200 || store.calls != 1 || store.userID != 7 || store.searchParams.TagPattern == nil || store.searchParams.Pattern == nil {
-		t.Fatalf("response = %d %q params=%#v", response.Code, response.Body.String(), store.searchParams)
 	}
 }
 

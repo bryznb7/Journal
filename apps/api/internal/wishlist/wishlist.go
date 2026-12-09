@@ -5,10 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"strings"
-	"unicode/utf8"
 
 	"daybook/api/internal/daily"
+	"daybook/api/internal/envelope"
 )
 
 var (
@@ -52,27 +51,22 @@ type WishlistItem struct {
 }
 
 func ParseInput(object map[string]json.RawMessage) (Input, error) {
-	title, ok := requiredString(object["title"])
-	if !ok {
+	if _, ok := requiredString(object["title"]); !ok {
 		return Input{}, ErrInvalidItem
 	}
-	title = daily.TrimBlank(title)
-	if title == "" || utf8.RuneCountInString(title) > 200 || strings.ContainsRune(title, 0) {
+	title, ok := envelope.Field(object, "title", envelope.MaxTitleBytes)
+	if !ok {
 		return Input{}, ErrInvalidTitle
 	}
 	notes, err := optionalString(object, "notes", "", ErrInvalidItem)
 	if err != nil {
 		return Input{}, err
 	}
-	if strings.ContainsRune(notes, 0) {
+	if notes != "" && !envelope.Valid(notes, envelope.MaxDayBytes) {
 		return Input{}, ErrInvalidItem
 	}
-	category, err := optionalString(object, "category", "Uncategorized", ErrInvalidCategory)
-	if err != nil {
-		return Input{}, err
-	}
-	category = daily.TrimBlank(category)
-	if category == "" || utf8.RuneCountInString(category) > 50 || strings.ContainsRune(category, 0) {
+	category, ok := envelope.Field(object, "category", envelope.MaxNameBytes)
+	if !ok {
 		return Input{}, ErrInvalidCategory
 	}
 	progress, err := progressValue(object["progress"])

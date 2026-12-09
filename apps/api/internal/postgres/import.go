@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"daybook/api/internal/journalimport"
@@ -11,23 +10,21 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func (s *Store) PreviewImport(ctx context.Context, userID int64, entries []journalimport.Entry) (journalimport.Preview, error) {
+func (s *Store) PreviewImport(ctx context.Context, userID int64, entries []journalimport.Entry) (journalimport.Room, error) {
 	dates, err := importDates(entries)
 	if err != nil {
-		return journalimport.Preview{}, err
+		return journalimport.Room{}, err
 	}
 	queries := gen.New(s.db)
 	used, err := queries.StorageBytes(ctx, userID)
 	if err != nil {
-		return journalimport.Preview{}, err
+		return journalimport.Room{}, err
 	}
 	stored, err := storedDays(ctx, queries, userID, dates)
 	if err != nil {
-		return journalimport.Preview{}, err
+		return journalimport.Room{}, err
 	}
-	preview := journalimport.Previews(stored, entries)
-	preview.Used, preview.Cap = used, s.storageCap
-	return preview, nil
+	return journalimport.Room{Bytes: journalimport.Plan(stored, entries).Bytes, Used: used, Cap: s.storageCap}, nil
 }
 
 const (
@@ -35,26 +32,25 @@ const (
 	importChunkDays  = 250
 )
 
-func (s *Store) ImportDailyEntries(ctx context.Context, userID int64, entries []journalimport.Entry, policy journalimport.Policy, now time.Time) (journalimport.Result, error) {
+func (s *Store) ImportDailyEntries(ctx context.Context, userID int64, entries []journalimport.Entry, now time.Time) (journalimport.Result, error) {
 	if now.IsZero() {
 		return journalimport.Result{}, errors.New("invalid import time")
 	}
 	if _, err := journalimport.Dates(entries); err != nil {
 		return journalimport.Result{}, err
 	}
-	total := journalimport.Result{TooLong: []string{}}
+	total := journalimport.Result{}
 	for _, chunk := range journalimport.Chunks(entries, importChunkBytes, importChunkDays) {
-		result, err := s.importChunk(ctx, userID, chunk, policy, now)
+		result, err := s.importChunk(ctx, userID, chunk, now)
 		if err != nil {
 			return journalimport.Result{}, err
 		}
 		total = total.Add(result)
 	}
-	slices.Sort(total.TooLong)
 	return total, nil
 }
 
-func (s *Store) importChunk(ctx context.Context, userID int64, entries []journalimport.Entry, policy journalimport.Policy, now time.Time) (journalimport.Result, error) {
+func (s *Store) importChunk(ctx context.Context, userID int64, entries []journalimport.Entry, now time.Time) (journalimport.Result, error) {
 	dates, err := importDates(entries)
 	if err != nil {
 		return journalimport.Result{}, err
@@ -68,21 +64,22 @@ func (s *Store) importChunk(ctx context.Context, userID int64, entries []journal
 	if err != nil {
 		return journalimport.Result{}, busy(err)
 	}
-	outcome := journalimport.Classify(stored, entries, policy)
-	if len(outcome.Writes) == 0 {
-		return outcome.Result, nil
-	}
+	outcome := journalimport.Plan(stored, entries)
 	days := make(map[string]pgtype.Date, len(entries))
 	for index, entry := range entries {
 		days[entry.Date] = dates[index]
 	}
 	written := make([]pgtype.Date, 0, len(outcome.Writes))
 	contents := make([]string, 0, len(outcome.Writes))
+	excerpts := make([]string, 0, len(outcome.Writes))
+	words := make([]int32, 0, len(outcome.Writes))
 	copies := make([]pgtype.Date, 0, len(outcome.Writes))
 	for _, write := range outcome.Writes {
 		day := days[write.Date]
 		written = append(written, day)
-		contents = append(contents, write.Content)
+		contents = append(contents, write.Entry.Content)
+		excerpts = append(excerpts, write.Entry.Excerpt)
+		words = append(words, int32(write.Entry.Words))
 		if write.Copy {
 			copies = append(copies, day)
 		}
@@ -96,7 +93,7 @@ func (s *Store) importChunk(ctx context.Context, userID int64, entries []journal
 			return journalimport.Result{}, busy(err)
 		}
 	}
-	if err := queries.ImportDailyEntries(ctx, gen.ImportDailyEntriesParams{UserID: userID, Dates: written, Contents: contents, Now: stamp}); err != nil {
+	if err := queries.ImportDailyEntries(ctx, gen.ImportDailyEntriesParams{UserID: userID, Dates: written, Contents: contents, Words: words, Excerpts: excerpts, Now: stamp}); err != nil {
 		return journalimport.Result{}, busy(err)
 	}
 	if err := s.checkCap(ctx, queries, userID, before, 0); err != nil {
@@ -120,14 +117,14 @@ func importDates(entries []journalimport.Entry) ([]pgtype.Date, error) {
 	return dates, nil
 }
 
-func storedDays(ctx context.Context, queries *gen.Queries, userID int64, dates []pgtype.Date) (map[string]string, error) {
+func storedDays(ctx context.Context, queries *gen.Queries, userID int64, dates []pgtype.Date) (map[string]journalimport.Stored, error) {
 	rows, err := queries.ListDailyEntriesByDates(ctx, gen.ListDailyEntriesByDatesParams{UserID: userID, Dates: dates})
 	if err != nil {
 		return nil, err
 	}
-	stored := make(map[string]string, len(rows))
+	stored := make(map[string]journalimport.Stored, len(rows))
 	for _, row := range rows {
-		stored[row.Date.Time.Format(time.DateOnly)] = row.Content
+		stored[row.Date.Time.Format(time.DateOnly)] = journalimport.Stored{Bytes: row.ContentBytes + row.ExcerptBytes, Words: int(row.Words)}
 	}
 	return stored, nil
 }

@@ -5,12 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
-	"unicode"
 
 	"daybook/api/internal/daily"
+	"daybook/api/internal/envelope"
 	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -31,6 +32,9 @@ func versions(t *testing.T, db gen.DBTX, userID int64, date string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for index, content := range contents {
+		contents[index] = opened(content)
+	}
 	return contents
 }
 
@@ -47,11 +51,11 @@ func TestJournalEntriesAreTenantScopedAndDerived(t *testing.T) {
 	bob := newTestUser(t, tx)
 
 	created := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
-	first, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", "Alice first", nil, false, created)
+	first, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", sealed("Alice first"), nil, false, created)
 	if err != nil {
 		t.Fatal(err)
 	}
-	updated, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", "Alice edited", nil, false, created.Add(time.Hour))
+	updated, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", sealed("Alice edited"), nil, false, created.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,13 +65,21 @@ func TestJournalEntriesAreTenantScopedAndDerived(t *testing.T) {
 	if got, err := store.GetDailyEntry(ctx, bob, "2026-09-01"); err != nil || got.Content != "" || got.CreatedAt != nil {
 		t.Fatalf("Bob entry = %#v, %v", got, err)
 	}
+	if got, err := store.GetDailyEntry(ctx, alice, "2026-09-01"); err != nil || got.Content != seal("Alice edited") {
+		t.Fatalf("Alice entry = %#v, %v", got, err)
+	}
+	var words int
+	var excerpt string
+	if err := tx.QueryRow(ctx, "SELECT words, excerpt FROM daily_entries WHERE user_id = $1 AND date = '2026-09-01'", alice).Scan(&words, &excerpt); err != nil || words != 2 || excerpt != sealExcerpt("Alice edited") {
+		t.Fatalf("stored words = %d, excerpt = %q, %v", words, opened(excerpt), err)
+	}
 
 	for day, content := range map[int]string{
 		2: "Second", 3: blankText,
 		10: "Future",
 	} {
 		date := fmt.Sprintf("2026-09-%02d", day)
-		if _, err := store.SaveDailyEntry(ctx, alice, date, content, nil, false, created.AddDate(0, 0, day)); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, date, sealed(content), nil, false, created.AddDate(0, 0, day)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,7 +113,7 @@ func TestConcurrentDailySavesCreateOneRow(t *testing.T) {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			_, saveErr := NewStore(pool).SaveDailyEntry(ctx, userID, "2026-09-01", fmt.Sprintf("worker %d", worker), strp(""), false, time.Now().UTC())
+			_, saveErr := NewStore(pool).SaveDailyEntry(ctx, userID, "2026-09-01", sealed(fmt.Sprintf("worker %d", worker)), strp(""), false, time.Now().UTC())
 			errors <- saveErr
 		}()
 	}
@@ -132,11 +144,11 @@ func TestOtherWriterBaseCopiesAndFlags(t *testing.T) {
 	alice := newTestUser(t, tx)
 	t0 := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
 
-	first, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", "A", nil, false, t0)
+	first, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", sealed("A"), nil, false, t0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", "B", strp("2000-01-01T00:00:00.000Z"), false, t0.Add(time.Minute))
+	second, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", sealed("B"), strp("2000-01-01T00:00:00.000Z"), false, t0.Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +175,7 @@ func TestIntervalRuleAndClamp(t *testing.T) {
 	var previous daily.DailyEntry
 	save := func(content string, at time.Time, wantVersions int) {
 		t.Helper()
-		entry, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", content, previous.UpdatedAt, false, at)
+		entry, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", sealed(content), previous.UpdatedAt, false, at)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,18 +213,19 @@ func TestForcedClearingAndShrinkCopies(t *testing.T) {
 	}{
 		{"snapshot", "text", "text more", true, 1},
 		{"clearing", "text", blankText, false, 1},
-		{"shrink below half", "abcdefgh", "abc", false, 1},
-		{"shrink to exactly half", "abcdefgh", "abcd", false, 0},
+		{"shrink below half the words", "a b c d e f g h", "a b c", false, 1},
+		{"shrink to exactly half the words", "a b c d e f g h", "a b c d", false, 0},
+		{"fewer bytes but as many words", "abcdefgh ijklmnop", "a b", false, 0},
 		{"blank old text", blankText, "text", true, 0},
-		{"identical text", "same", "same", true, 0},
+		{"identical envelope", "same", "same", true, 0},
 		{"byte order mark clears", "x", "\ufeff ", false, 1},
 	} {
 		date := fmt.Sprintf("2026-09-%02d", index+1)
-		first, err := store.SaveDailyEntry(ctx, alice, date, test.old, nil, false, t0)
+		first, err := store.SaveDailyEntry(ctx, alice, date, sealed(test.old), nil, false, t0)
 		if err != nil {
 			t.Fatal(err)
 		}
-		entry, err := store.SaveDailyEntry(ctx, alice, date, test.content, first.UpdatedAt, test.snapshot, t0.Add(time.Minute))
+		entry, err := store.SaveDailyEntry(ctx, alice, date, sealed(test.content), first.UpdatedAt, test.snapshot, t0.Add(time.Minute))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -232,13 +245,13 @@ func TestPruneKeepsNewestTwenty(t *testing.T) {
 	t0 := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
 
 	for i := range 2 {
-		if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-02", fmt.Sprintf("other %d", i), nil, true, t0.Add(time.Duration(i-5)*time.Minute)); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-02", sealed(fmt.Sprintf("other %d", i)), nil, true, t0.Add(time.Duration(i-5)*time.Minute)); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	for i := range 25 {
-		if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", fmt.Sprintf("text %d", i), nil, true, t0.Add(time.Duration(i)*time.Second)); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, alice, "2026-09-01", sealed(fmt.Sprintf("text %d", i)), nil, true, t0.Add(time.Duration(i)*time.Second)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -249,7 +262,7 @@ func TestPruneKeepsNewestTwenty(t *testing.T) {
 	if got := versions(t, tx, alice, "2026-09-01"); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("versions = %q, want %q", got, want)
 	}
-	if entry, err := store.GetDailyEntry(ctx, alice, "2026-09-01"); err != nil || entry.Content != "text 24" {
+	if entry, err := store.GetDailyEntry(ctx, alice, "2026-09-01"); err != nil || opened(entry.Content) != "text 24" {
 		t.Fatalf("entry = %#v, %v", entry, err)
 	}
 	if got := versions(t, tx, alice, "2026-09-02"); fmt.Sprint(got) != fmt.Sprint([]string{"other 0"}) {
@@ -267,13 +280,13 @@ func TestJournalVersionsAreTenantScoped(t *testing.T) {
 		name string
 	}{{alice, "Alice"}, {bob, "Bob"}} {
 		for i := range 2 {
-			if _, err := store.SaveDailyEntry(ctx, user.id, "2026-09-01", fmt.Sprintf("%s %d", user.name, i), nil, true, t0.Add(time.Duration(i)*time.Minute)); err != nil {
+			if _, err := store.SaveDailyEntry(ctx, user.id, "2026-09-01", sealed(fmt.Sprintf("%s %d", user.name, i)), nil, true, t0.Add(time.Duration(i)*time.Minute)); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	got, err := store.ListJournalVersions(ctx, bob, "2026-09-01")
-	if err != nil || len(got) != 1 || got[0].Content != "Bob 0" || got[0].SavedAt != "2026-09-01T10:00:00.000Z" {
+	if err != nil || len(got) != 1 || opened(got[0].Content) != "Bob 0" || got[0].SavedAt != "2026-09-01T10:00:00.000Z" {
 		t.Fatalf("Bob versions = %#v, %v", got, err)
 	}
 	if empty, err := store.ListJournalVersions(ctx, bob, "2026-09-05"); err != nil || empty == nil || len(empty) != 0 {
@@ -294,7 +307,7 @@ func TestJournalVersionPreviewsAndTextsAreTenantScoped(t *testing.T) {
 		date, content string
 	}{{alice, "2026-09-01", "Alice first"}, {alice, "2026-09-01", "Alice second"}, {bob, "2026-09-01", "  Bob\n\nfirst draft  "}, {bob, "2026-09-01", "Bob second"}, {bob, "2026-09-01", "Bob third"}, {bob, "2026-09-02", "Bob other day"}, {bob, "2026-09-02", "Bob other day again"}} {
 		t0 = t0.Add(time.Minute)
-		if _, err := store.SaveDailyEntry(ctx, save.user, save.date, save.content, nil, true, t0); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, save.user, save.date, sealed(save.content), nil, true, t0); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -314,8 +327,8 @@ func TestJournalVersionPreviewsAndTextsAreTenantScoped(t *testing.T) {
 
 	got, err := store.ListJournalVersionPreviews(ctx, bob, "2026-09-01")
 	want := []daily.JournalVersionPreview{
-		{ID: bobIDs[0], SavedAt: "2026-09-01T10:04:00.000Z", Words: 2, Excerpt: "Bob second"},
-		{ID: bobIDs[1], SavedAt: "2026-09-01T10:03:00.000Z", Words: 3, Excerpt: "Bob first draft"},
+		{ID: bobIDs[0], SavedAt: "2026-09-01T10:04:00.000Z", Words: 2, Excerpt: sealExcerpt("Bob second")},
+		{ID: bobIDs[1], SavedAt: "2026-09-01T10:03:00.000Z", Words: 3, Excerpt: sealExcerpt("Bob first draft")},
 	}
 	if err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("Bob previews = %#v, %v; want %#v", got, err, want)
@@ -328,7 +341,7 @@ func TestJournalVersionPreviewsAndTextsAreTenantScoped(t *testing.T) {
 	}
 
 	text, err := store.GetJournalVersion(ctx, bob, "2026-09-01", bobIDs[1])
-	if err != nil || text != (daily.JournalVersionText{ID: bobIDs[1], SavedAt: "2026-09-01T10:03:00.000Z", Content: "  Bob\n\nfirst draft  "}) {
+	if err != nil || text != (daily.JournalVersionText{ID: bobIDs[1], SavedAt: "2026-09-01T10:03:00.000Z", Content: seal("  Bob\n\nfirst draft  ")}) {
 		t.Fatalf("Bob version = %#v, %v", text, err)
 	}
 	for _, missing := range []struct {
@@ -343,7 +356,7 @@ func TestJournalVersionPreviewsAndTextsAreTenantScoped(t *testing.T) {
 	if _, err := store.GetJournalVersion(ctx, bob, "2026-02-30", bobIDs[0]); !errors.Is(err, daily.ErrInvalidDate) {
 		t.Fatalf("invalid date error = %v", err)
 	}
-	if got, err := store.GetJournalVersion(ctx, alice, "2026-09-01", aliceIDs[0]); err != nil || got.Content != "Alice first" {
+	if got, err := store.GetJournalVersion(ctx, alice, "2026-09-01", aliceIDs[0]); err != nil || opened(got.Content) != "Alice first" {
 		t.Fatalf("Alice version = %#v, %v", got, err)
 	}
 }
@@ -351,11 +364,16 @@ func TestJournalVersionPreviewsAndTextsAreTenantScoped(t *testing.T) {
 func TestJournalVersionPreviewsStayBoundedForTheLargestTexts(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)
-	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "today", nil, false, time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", sealed("today"), nil, false, time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
-	const insert = "INSERT INTO journal_versions (user_id, date, content, saved_at, created_at) SELECT $1, '2026-09-01', repeat(chr(1) || ' ', 1048576), now(), now() FROM generate_series(1, 21)"
-	if _, err := tx.Exec(ctx, insert, user); err != nil {
+	largestContent := envelope.MaxLen(envelope.MaxDayBytes)
+	largestExcerpt := sealWith('x', strings.Repeat("\u4e00", envelope.MaxExcerptBytes/3))
+	if !envelope.Valid(largestExcerpt, envelope.MaxExcerptBytes) {
+		t.Fatalf("excerpt of %d characters is not a valid largest excerpt", len(largestExcerpt))
+	}
+	const insert = "INSERT INTO journal_versions (user_id, date, content, words, excerpt, saved_at, created_at) SELECT $1, '2026-09-01', 'e1.' || repeat('A', $2::int - 3), 1048576, $3, now(), now() FROM generate_series(1, 21)"
+	if _, err := tx.Exec(ctx, insert, user, largestContent, largestExcerpt); err != nil {
 		t.Fatal(err)
 	}
 	previews, err := store.ListJournalVersionPreviews(ctx, user, "2026-09-01")
@@ -366,8 +384,8 @@ func TestJournalVersionPreviewsStayBoundedForTheLargestTexts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if previews[0].Words != 1048576 || len(encoded) > 48<<10 {
-		t.Fatalf("20 previews of 2 MiB texts: words = %d, %d bytes of JSON, want at most 48 KiB", previews[0].Words, len(encoded))
+	if previews[0].Words != 1048576 || previews[0].Excerpt != largestExcerpt || len(encoded) > 48<<10 {
+		t.Fatalf("20 previews of 2 MiB envelopes: words = %d, %d bytes of JSON, want at most 48 KiB", previews[0].Words, len(encoded))
 	}
 }
 
@@ -381,7 +399,7 @@ func TestDeleteJournalVersionsKeepsEverythingElse(t *testing.T) {
 		date string
 	}{{bob, "2026-09-01"}, {bob, "2026-09-02"}, {alice, "2026-09-01"}} {
 		for i := range 2 {
-			if _, err := store.SaveDailyEntry(ctx, day.user, day.date, fmt.Sprintf("text %d", i), nil, true, t0.Add(time.Duration(i)*time.Minute)); err != nil {
+			if _, err := store.SaveDailyEntry(ctx, day.user, day.date, sealed(fmt.Sprintf("text %d", i)), nil, true, t0.Add(time.Duration(i)*time.Minute)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -392,7 +410,7 @@ func TestDeleteJournalVersionsKeepsEverythingElse(t *testing.T) {
 	if got := versions(t, tx, bob, "2026-09-01"); len(got) != 0 {
 		t.Fatalf("Bob 09-01 versions = %q, want none", got)
 	}
-	if entry, err := store.GetDailyEntry(ctx, bob, "2026-09-01"); err != nil || entry.Content != "text 1" {
+	if entry, err := store.GetDailyEntry(ctx, bob, "2026-09-01"); err != nil || opened(entry.Content) != "text 1" {
 		t.Fatalf("Bob 09-01 entry = %#v, %v", entry, err)
 	}
 	if b, a := versions(t, tx, bob, "2026-09-02"), versions(t, tx, alice, "2026-09-01"); len(b) != 1 || len(a) != 1 {
@@ -431,7 +449,7 @@ func TestJournalVersionsFollowTheirDay(t *testing.T) {
 
 	const insert = "INSERT INTO journal_versions (user_id, date, content, saved_at, created_at) VALUES ($1, $2, 'v', now(), now())"
 	for _, userID := range []int64{alice, bob} {
-		if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", "today", nil, false, time.Now().UTC()); err != nil {
+		if _, err := store.SaveDailyEntry(ctx, userID, "2026-09-01", sealed("today"), nil, false, time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -474,48 +492,11 @@ func TestJournalVersionsFollowTheirDay(t *testing.T) {
 	}
 }
 
-func TestBlankEntryCharsetMatchesGo(t *testing.T) {
-	ctx, tx, store := journalTx(t)
-	user := newTestUser(t, tx)
-	day := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
-	from := pgtype.Date{Time: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), Valid: true}
-	to := pgtype.Date{Time: time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC), Valid: true}
-
-	for r := rune(0); r <= unicode.MaxRune; r++ {
-		if !unicode.IsSpace(r) && r != 0xFEFF {
-			continue
-		}
-		t.Run(fmt.Sprintf("U+%04X", r), func(t *testing.T) {
-			if daily.TrimBlank(string(r)) != "" {
-				t.Fatal("daily.TrimBlank does not treat the character as blank")
-			}
-			if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", string(r), nil, false, day); err != nil {
-				t.Fatal(err)
-			}
-			if has, err := store.HasJournalEntries(ctx, user); err != nil || has {
-				t.Errorf("HasJournalEntries = %v, %v, want false", has, err)
-			}
-			if month, err := store.ListJournalMonth(ctx, user, "2026-09"); err != nil || len(month) != 0 {
-				t.Errorf("ListJournalMonth = %v, %v, want none", month, err)
-			}
-			if streak, err := store.GetStreak(ctx, user, "2026-09-01"); err != nil || streak.Count != 0 {
-				t.Errorf("GetStreak = %#v, %v, want count 0", streak, err)
-			}
-			if rows, err := gen.New(tx).ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{UserID: user, Date: from, Date_2: to}); err != nil || len(rows) != 0 {
-				t.Errorf("ListDashboardEntries = %v, %v, want none", rows, err)
-			}
-			if written, err := store.ListWrittenDays(ctx, user); err != nil || len(written.Dates) != 0 {
-				t.Errorf("ListWrittenDays = %v, %v, want none", written, err)
-			}
-		})
-	}
-}
-
 func TestEntryOfLetterVIsWritten(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)
 	day := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", "v", nil, false, day); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, user, "2026-09-01", sealed("v"), nil, false, day); err != nil {
 		t.Fatal(err)
 	}
 	if has, err := store.HasJournalEntries(ctx, user); err != nil || !has {
@@ -532,15 +513,15 @@ func TestEntryOfLetterVIsWritten(t *testing.T) {
 	}
 }
 
-func TestNELIsBlankInEveryQuery(t *testing.T) {
+func TestZeroWordRowsAreUnwrittenInEveryQuery(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)
 	const nel = "\u0085"
 	created := time.Date(2025, 11, 18, 9, 0, 0, 0, time.UTC)
-	if _, err := tx.Exec(ctx, "INSERT INTO daily_entries (user_id, date, content, created_at, updated_at) VALUES ($1, '2025-11-18', $2, $3, $3)", user, nel, created); err != nil {
+	if _, err := tx.Exec(ctx, "INSERT INTO daily_entries (user_id, date, content, words, excerpt, created_at, updated_at) VALUES ($1, '2025-11-18', $2, 0, $3, $4, $4)", user, seal(nel), sealExcerpt(""), created); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.Exec(ctx, "INSERT INTO thoughts (user_id, content, created_at, updated_at) VALUES ($1, $2, $3, $3)", user, nel, created); err != nil {
+	if _, err := tx.Exec(ctx, "INSERT INTO thoughts (user_id, title, content, words, excerpt, created_at, updated_at) VALUES ($1, $2, $2, 0, $3, $4, $4)", user, seal(nel), sealExcerpt(""), created); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.Exec(ctx, "INSERT INTO push_subscriptions (endpoint, user_id) VALUES ($1, $2)", endpoint(t, 1), user); err != nil {
@@ -562,7 +543,7 @@ func TestNELIsBlankInEveryQuery(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if n != 0 {
-			t.Errorf("%s returned %d rows for a U+0085-only row", name, n)
+			t.Errorf("%s returned %d rows for a row of zero words", name, n)
 		}
 	}
 	has, err := store.HasJournalEntries(ctx, user)
@@ -596,6 +577,21 @@ func TestNELIsBlankInEveryQuery(t *testing.T) {
 	})
 	check("ListOnThisDayThoughts", len(otdT), err)
 	if ids := claim(t, store, time.Date(2025, 11, 18, 12, 5, 0, 0, time.UTC)); !claimed(ids, user) {
-		t.Error("ClaimDueReminders skipped a user whose only entry is U+0085")
+		t.Error("ClaimDueReminders skipped a user whose only entry has zero words")
+	}
+	if _, err := tx.Exec(ctx, "UPDATE daily_entries SET words = 1 WHERE user_id = $1", user); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, "UPDATE thoughts SET words = 1 WHERE user_id = $1", user); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := store.HasJournalEntries(ctx, user); err != nil || !has {
+		t.Errorf("HasJournalEntries after one word = %v, %v", has, err)
+	}
+	if written, err := q.ListWrittenDates(ctx, user); err != nil || len(written) != 1 {
+		t.Errorf("ListWrittenDates after one word = %v, %v", written, err)
+	}
+	if rows, err := q.ListFirstMemoryThoughts(ctx, gen.ListFirstMemoryThoughtsParams{UserID: user, RowLimit: 10}); err != nil || len(rows) != 1 || rows[0].Excerpt != sealExcerpt("") {
+		t.Errorf("ListFirstMemoryThoughts after one word = %v, %v", rows, err)
 	}
 }

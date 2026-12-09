@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { thoughtMatches } from "../../lib/local-search";
 import { useDaybook } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHead } from "../../components/page-head";
@@ -89,11 +90,9 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
   useEffect(() => {
     const key = `${query}\n${typeId}\n${revision}`;
     const controller = new AbortController();
-    const params = new URLSearchParams();
-    if (query) params.set("q", query);
-    const everything = `/api/thoughts?${params}`;
-    if (typeId) params.set("typeId", typeId);
-    const listed = `/api/thoughts?${params}`;
+    const everything = "/api/thoughts";
+    const listed = typeId ? `/api/thoughts?${new URLSearchParams({ typeId })}` : everything;
+    const matching = (list: Thought[]) => list.filter((thought) => thoughtMatches(thought, query));
     Promise.all([
       api<ThoughtType[]>("/api/thought-types", { signal: controller.signal }),
       api<Thought[]>(listed, { signal: controller.signal }),
@@ -101,8 +100,8 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
     ]).then(([loadedTypes, loadedThoughts, loadedAll]) => {
       if (controller.signal.aborted) return;
       setTypes(loadedTypes);
-      setThoughts(loadedThoughts);
-      setAll(loadedAll ?? loadedThoughts);
+      setThoughts(matching(loadedThoughts));
+      setAll(matching(loadedAll ?? loadedThoughts));
       setLoadedKey(key);
     }).catch((cause: Error) => {
       if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load thoughts.");

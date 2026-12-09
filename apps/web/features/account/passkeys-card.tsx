@@ -9,6 +9,7 @@ import {
   addPasskey, passkeyDates, passkeyMessage, passkeySupport, withoutPasskey, withPasskey, PASSKEY_MAX, PASSKEY_NAME_MAX,
   type Passkey, type PasskeyProblem, type Passkeys
 } from "../../lib/passkeys";
+import { passwordSecret } from "../../lib/journal-keys";
 import { frameStyles } from "../settings/settings-frame";
 import styles from "./account.module.css";
 import own from "./passkeys-card.module.css";
@@ -32,7 +33,7 @@ export function PasskeysCard() {
 }
 
 function PasskeysBlock({ canAdd }: { canAdd: boolean }) {
-  const { api } = useDaybook();
+  const { api, account } = useDaybook();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [now, setNow] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -74,7 +75,7 @@ function PasskeysBlock({ canAdd }: { canAdd: boolean }) {
   async function add(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setMessage("");
     try {
-      const passkey = await addPasskey(password);
+      const passkey = await addPasskey(await passwordSecret(account.email, password));
       flushSync(() => {
         setPasskeys((list) => withPasskey(list ?? [], passkey)); setNow(new Date());
         setAdding(false); setPassword(""); setPending(false); setMessage("Passkey added. You can rename it here.");
@@ -125,7 +126,7 @@ function PasskeysBlock({ canAdd }: { canAdd: boolean }) {
   }
 
   async function remove(passkey: Passkey) {
-    try { await send(`/api/account/passkeys/${encodeURIComponent(passkey.id)}`, "DELETE", { password: removePassword }); }
+    try { await send(`/api/account/passkeys/${encodeURIComponent(passkey.id)}`, "DELETE", { password: await passwordSecret(account.email, removePassword) }); }
     catch (problem) { if ((problem as PasskeyProblem).status !== 404) throw problem; }
     removed.current = true;
     flushSync(() => { setPasskeys((list) => list && withoutPasskey(list, passkey.id)); setMessage(`${passkey.name} is removed.`); });

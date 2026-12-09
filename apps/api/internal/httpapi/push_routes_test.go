@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -107,6 +108,7 @@ func TestReminderPutValidatesBeforeStorage(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPut, "/api/reminder", strings.NewReader(validPut))
 	request.Header.Set("Content-Type", "text/plain")
 	request.Header.Set("Origin", origin)
+	request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != 400 || !strings.Contains(response.Body.String(), "invalid_content_type") {

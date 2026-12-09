@@ -17,8 +17,8 @@ import (
 )
 
 func TestPasswordAndToken(t *testing.T) {
-	hash, err := hashPassword("correct horse battery staple")
-	if err != nil || !verifyPassword("correct horse battery staple", hash) || verifyPassword("wrong password", hash) {
+	hash, err := hashPassword(secret("correct horse battery staple"))
+	if err != nil || !verifyPassword(secret("correct horse battery staple"), hash) || verifyPassword("wrong password", hash) {
 		t.Fatalf("password hash did not verify safely: %v", err)
 	}
 	if _, err := hashPassword("short"); err == nil {
@@ -353,7 +353,7 @@ func TestTokenRoutesRateLimited(t *testing.T) {
 	}
 	for path, body := range map[string]string{
 		"/api/auth/verify":         `{"token":"x"}`,
-		"/api/auth/reset-password": `{"token":"x","password":"long enough password"}`,
+		"/api/auth/reset-password": `{"token":"x","password":"` + secret("long enough password") + `"}`,
 	} {
 		w := postJSON(service, path, body)
 		var got struct{ Error struct{ Code string } }
@@ -401,18 +401,18 @@ func postRegisterFrom(service *Service, ip, password string) (*httptest.Response
 func TestRegisterInviteGate(t *testing.T) {
 	service := inviteService(time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC))
 	for i := range signupClosedIPMax {
-		w, code, message := postRegisterFrom(service, "198.51.100.1", "long enough password")
+		w, code, message := postRegisterFrom(service, "198.51.100.1", secret("long enough password"))
 		if w.Code != 403 || code != "signup_closed" || message != signupClosedMessage || w.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("post %d: %d %q %q %q", i+1, w.Code, code, message, w.Header().Get("Cache-Control"))
 		}
 	}
-	if w, code, _ := postRegisterFrom(service, "198.51.100.1", "long enough password"); w.Code != 429 || code != "rate_limited" {
+	if w, code, _ := postRegisterFrom(service, "198.51.100.1", secret("long enough password")); w.Code != 429 || code != "rate_limited" {
 		t.Fatalf("post 31: %d %q", w.Code, code)
 	}
-	if w, code, _ := postRegisterFrom(service, "198.51.100.2", "long enough password"); w.Code != 403 || code != "signup_closed" {
+	if w, code, _ := postRegisterFrom(service, "198.51.100.2", secret("long enough password")); w.Code != 403 || code != "signup_closed" {
 		t.Fatalf("other IP: %d %q", w.Code, code)
 	}
-	if w, code, _ := postRegisterFrom(service, "198.51.100.3", `long enough password","botCheckToken":"x`); w.Code != 403 || code != "signup_closed" {
+	if w, code, _ := postRegisterFrom(service, "198.51.100.3", secret("long enough password")+`","botCheckToken":"x`); w.Code != 403 || code != "signup_closed" {
 		t.Fatalf("token with no check: %d %q", w.Code, code)
 	}
 }
@@ -429,7 +429,7 @@ func TestRegisterRequiresAgeConfirmation(t *testing.T) {
 	mux := http.NewServeMux()
 	service.Register(mux)
 	for _, extra := range []string{``, `,"ageConfirmed":false`} {
-		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{"email":"ann@example.com","name":"Ann","password":"long enough password"`+extra+`}`))
+		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{"email":"ann@example.com","name":"Ann","password":"`+secret("long enough password")+`"`+extra+`}`))
 		r.Header.Set("Origin", "http://127.0.0.1:4318")
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
@@ -482,7 +482,7 @@ func TestBotCheckRejects(t *testing.T) {
 		{errors.New("down"), 503, "bot_check_unavailable", "The bot check isn't responding. Try again in a minute."},
 	} {
 		for path, body := range map[string]string{
-			"/api/auth/register":            `{"email":"ann@example.com","name":"Ann","password":"long enough password","ageConfirmed":true,"botCheckToken":"tok"}`,
+			"/api/auth/register":            `{"email":"ann@example.com","name":"Ann","password":"` + secret("long enough password") + `","ageConfirmed":true,"botCheckToken":"tok"}`,
 			"/api/auth/forgot-password":     `{"email":"ann@example.com","botCheckToken":"tok"}`,
 			"/api/auth/resend-verification": `{"email":"ann@example.com","botCheckToken":"tok"}`,
 		} {
@@ -534,7 +534,7 @@ func TestBotCheckAfterIPLimit(t *testing.T) {
 	for range registerIPMax {
 		invited.limited("register:198.51.100.1", registerIPMax)
 	}
-	body := `{"email":"ann@example.com","name":"Ann","password":"long enough password","ageConfirmed":true,"botCheckToken":"tok"}`
+	body := `{"email":"ann@example.com","name":"Ann","password":"` + secret("long enough password") + `","ageConfirmed":true,"botCheckToken":"tok"}`
 	if w, code, _ := postFrom(invited, "/api/auth/register", "198.51.100.1", body); w.Code != 429 || code != "rate_limited" || len(check.tokens) != 0 {
 		t.Fatalf("register: %d %q %q", w.Code, code, check.tokens)
 	}
@@ -551,7 +551,7 @@ func TestRegisterBodyFitsLongestInputs(t *testing.T) {
 	body, err := json.Marshal(map[string]any{
 		"email":         email,
 		"name":          strings.Repeat("\U0001F600", 80),
-		"password":      strings.Repeat(`"`, 1024),
+		"password":      strings.Repeat("A", 43),
 		"ageConfirmed":  true,
 		"botCheckToken": strings.Repeat("t", 2048),
 	})
@@ -570,7 +570,7 @@ func TestSignInPastEmailCapAsksForBotCheck(t *testing.T) {
 			service.signInLimits("owner@example.test", fmt.Sprintf("192.0.2.%d", i+10))
 		}
 	}
-	body := `{"email":"owner@example.test","password":"long enough password"}`
+	body := `{"email":"owner@example.test","password":"` + secret("long enough password") + `"}`
 	plain := testService(&now, true)
 	fill(plain)
 	if w, code, _ := postFrom(plain, "/api/auth/sign-in", "198.51.100.7", body); w.Code != 429 || code != "rate_limited" {
@@ -584,7 +584,7 @@ func TestSignInPastEmailCapAsksForBotCheck(t *testing.T) {
 	if w.Code != 429 || code != "bot_check_required" || message != "Too many sign-in attempts for this email. Complete the bot check, then sign in again." || len(check.tokens) != 0 {
 		t.Fatalf("capped without a token: %d %s, tokens %v", w.Code, w.Body.String(), check.tokens)
 	}
-	w, code, _ = postFrom(service, "/api/auth/sign-in", "198.51.100.7", `{"email":"owner@example.test","password":"long enough password","botCheckToken":"tok"}`)
+	w, code, _ = postFrom(service, "/api/auth/sign-in", "198.51.100.7", `{"email":"owner@example.test","password":"`+secret("long enough password")+`","botCheckToken":"tok"}`)
 	if w.Code != 400 || code != "bot_check_failed" || len(check.tokens) != 1 || check.tokens[0] != "tok" {
 		t.Fatalf("capped with a failing token: %d %s, tokens %v", w.Code, w.Body.String(), check.tokens)
 	}

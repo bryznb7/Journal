@@ -15,6 +15,7 @@ import (
 	"daybook/api/internal/auth"
 	"daybook/api/internal/config"
 	"daybook/api/internal/httpapi"
+	"daybook/api/internal/media"
 	"daybook/api/internal/postgres"
 	"daybook/api/internal/push"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -66,6 +67,15 @@ func main() {
 	purgeTicker := time.NewTicker(time.Hour)
 	defer purgeTicker.Stop()
 	go accounts.RunPurge(ctx, purgeTicker.C)
+	var mediaFiles *media.Files
+	if cfg.MediaDir != "" {
+		mediaFiles = &media.Files{Dir: cfg.MediaDir, Now: time.Now}
+		sweepTicker := time.NewTicker(time.Hour)
+		defer sweepTicker.Stop()
+		go runMediaSweep(ctx, sweepTicker.C, mediaFiles, store, logger)
+	} else {
+		logger.Warn("DAYBOOK_MEDIA_DIR is not set: photos and audio are turned off")
+	}
 	schedulerDone := make(chan struct{})
 	go accounts.RunPrune(ctx)
 	if cfg.VAPIDKey != nil {
@@ -89,6 +99,8 @@ func main() {
 		VAPIDPublicKey: cfg.VAPIDPublicKey,
 		MailNearLimit:  mailer.NearLimit,
 		DBPing:         pool.Ping,
+		CheckPassword:  accounts.CheckPassword,
+		Media:          mediaFiles,
 	}), logger)
 	errorsFromServer := make(chan error, 1)
 	go func() {
@@ -120,4 +132,20 @@ func newServer(cfg config.Config, handler http.Handler, logger *slog.Logger) *ht
 	return &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 5 * time.Second,
 		ErrorLog:    slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		ReadTimeout: 5 * time.Minute, IdleTimeout: 120 * time.Second}
+}
+
+func runMediaSweep(ctx context.Context, ticks <-chan time.Time, files *media.Files, store *postgres.Store, logger *slog.Logger) {
+	for {
+		removed, err := files.Sweep(ctx, store.KnownMediaIDs)
+		if err != nil && ctx.Err() == nil {
+			logger.Error("sweep media files", "error", err)
+		} else if removed > 0 {
+			logger.Info("swept media files", "removed", removed)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks:
+		}
+	}
 }

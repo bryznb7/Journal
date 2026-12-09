@@ -1,6 +1,7 @@
 package journalimport
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,10 @@ import (
 	"daybook/api/internal/daily"
 )
 
+func sealed(text string) string {
+	return "e1." + base64.RawURLEncoding.EncodeToString(append(make([]byte, 28), text...))
+}
+
 func object(t *testing.T, body string) map[string]json.RawMessage {
 	t.Helper()
 	var value map[string]json.RawMessage
@@ -22,159 +27,104 @@ func object(t *testing.T, body string) map[string]json.RawMessage {
 }
 
 func body(entries string) string {
-	return `{"entries":` + entries + `,"policy":"skip","dryRun":true}`
+	return `{"entries":` + entries + `,"dryRun":true}`
 }
 
-func days(count int, content string) string {
+func day(date, action, content string, words int) string {
+	return fmt.Sprintf(`{"date":%q,"action":%q,"content":%q,"excerpt":%q,"words":%d}`, date, action, content, sealed("excerpt"), words)
+}
+
+func days(count int) string {
 	items := make([]string, count)
 	start := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	for index := range items {
-		items[index] = fmt.Sprintf(`{"date":%q,"content":%q}`, start.AddDate(0, 0, index).Format(time.DateOnly), content)
+		items[index] = day(start.AddDate(0, 0, index).Format(time.DateOnly), "create", sealed("day"), 1)
 	}
 	return "[" + strings.Join(items, ",") + "]"
 }
 
 func TestParseRefusesEachInvalidImportWithItsOwnMessage(t *testing.T) {
 	const today = "2026-12-07"
+	good := day("2026-01-01", "create", sealed("a"), 1)
 	for _, test := range []struct{ body, message string }{
-		{`{"entries":[],"policy":"skip"}`, "Import must have entries, policy and dryRun."},
-		{`{"entries":[],"policy":"skip","dryRun":true,"extra":1}`, "Import must have entries, policy and dryRun."},
-		{`{"entries":[{"date":"2026-01-01","content":"a"}],"policy":"overwrite","dryRun":true}`, "Import policy must be skip, merge or replace."},
-		{`{"entries":[{"date":"2026-01-01","content":"a"}],"policy":1,"dryRun":true}`, "Import policy must be skip, merge or replace."},
-		{`{"entries":[{"date":"2026-01-01","content":"a"}],"policy":null,"dryRun":true}`, "Import policy must be skip, merge or replace."},
-		{`{"entries":[{"date":"2026-01-01","content":"a"}],"policy":"skip","dryRun":"yes"}`, "Import dryRun must be true or false."},
-		{`{"entries":[{"date":"2026-01-01","content":"a"}],"policy":"skip","dryRun":null}`, "Import dryRun must be true or false."},
+		{`{"entries":[]}`, "Import must have entries and dryRun."},
+		{`{"entries":[],"dryRun":true,"extra":1}`, "Import must have entries and dryRun."},
+		{`{"entries":[` + good + `],"policy":"skip","dryRun":true}`, "Import must have entries and dryRun."},
+		{`{"entries":[` + good + `],"dryRun":"yes"}`, "Import dryRun must be true or false."},
+		{`{"entries":[` + good + `],"dryRun":null}`, "Import dryRun must be true or false."},
 		{body(`{}`), "Import must have 1 to 5000 days."},
 		{body(`null`), "Import must have 1 to 5000 days."},
 		{body(`[]`), "Import must have 1 to 5000 days."},
-		{body(days(MaxEntries+1, "a")), "Import must have 1 to 5000 days."},
-		{body(`[{"date":"2026-01-01","content":"a","extra":1}]`), "Import contains an invalid day."},
-		{body(`[{"date":"2026-01-01"}]`), "Import contains an invalid day."},
-		{body(`[{"date":20260101,"content":"a"}]`), "Import contains an invalid day."},
-		{body(`[{"date":"2026-01-01","content":5}]`), "Import contains an invalid day."},
-		{body(`[{"date":"2026-01-01","content":null}]`), "Import contains an invalid day."},
+		{body(days(MaxEntries + 1)), "Import must have 1 to 5000 days."},
+		{body(`[` + strings.TrimSuffix(good, "}") + `,"extra":1}]`), "Import contains an invalid day."},
+		{body(`[{"date":"2026-01-01","action":"create","content":"` + sealed("a") + `","words":1}]`), "Import contains an invalid day."},
 		{body(`["2026-01-01"]`), "Import contains an invalid day."},
-		{body(`[{"date":"2023-02-30","content":"a"}]`), "Import contains an invalid date."},
-		{body(`[{"date":"2026-1-01","content":"a"}]`), "Import contains an invalid date."},
-		{body(`[{"date":"2026-12-09","content":"a"}]`), "Import contains a date in the future."},
-		{body(`[{"date":"2026-01-01","content":"a"},{"date":"2026-01-01","content":"b"}]`), "Import contains the same date twice."},
-		{body(`[{"date":"2026-01-01","content":"a\u0000b"}]`), "Import contains text Dearo cannot store."},
-		{body(`[{"date":"2026-01-01","content":" \t\n\u3000\ufeff"}]`), "Import contains a day with no text."},
-		{body(`[{"date":"2026-01-01","content":"` + strings.Repeat("a", daily.MaxDayBytes-1) + `"}]`), "Import contains a day longer than one journal page can hold."},
-		{body(`[{"date":"2026-01-01","content":"` + strings.Repeat(`\"`, daily.MaxDayBytes/2) + `"}]`), "Import contains a day longer than one journal page can hold."},
+		{body(`[` + day("2026-01-01", "skip", sealed("a"), 1) + `]`), "Import contains an invalid day."},
+		{body(`[` + strings.Replace(good, `"date":"2026-01-01"`, `"date":20260101`, 1) + `]`), "Import contains an invalid day."},
+		{body(`[` + day("2023-02-30", "create", sealed("a"), 1) + `]`), "Import contains an invalid date."},
+		{body(`[` + day("2026-1-01", "create", sealed("a"), 1) + `]`), "Import contains an invalid date."},
+		{body(`[` + day("2026-12-09", "create", sealed("a"), 1) + `]`), "Import contains a date in the future."},
+		{body(`[` + good + `,` + day("2026-01-01", "merge", sealed("b"), 1) + `]`), "Import contains the same date twice."},
+		{body(`[` + day("2026-01-01", "create", "plain text", 2) + `]`), "Import contains a day Dearo cannot store."},
+		{body(`[` + day("2026-01-01", "create", sealed(strings.Repeat("a", daily.MaxDayBytes+1)), 1) + `]`), "Import contains a day Dearo cannot store."},
+		{body(`[` + day("2026-01-01", "create", sealed("a"), -1) + `]`), "Import contains a day Dearo cannot store."},
+		{body(`[` + day("2026-01-01", "create", sealed(""), 0) + `]`), "Import contains a day with no text."},
 	} {
 		_, err := Parse(object(t, test.body), today)
 		if !errors.Is(err, ErrInvalidImport) || err.Error() != test.message {
-			t.Fatalf("Parse(%.120s) = %v, want %q", test.body, err, test.message)
+			t.Fatalf("Parse(%.160s) = %v, want %q", test.body, err, test.message)
 		}
 	}
 }
 
 func TestParseAcceptsTomorrowFiveThousandDaysAndTheLargestDay(t *testing.T) {
-	request, err := Parse(object(t, `{"entries":[{"date":"2026-12-08","content":" kept as sent \n"}],"policy":"replace","dryRun":false}`), "2026-12-07")
-	if err != nil || request.DryRun || request.Policy != Replace || !reflect.DeepEqual(request.Entries, []Entry{{Date: "2026-12-08", Content: " kept as sent \n"}}) {
+	request, err := Parse(object(t, `{"entries":[`+day("2026-12-08", "replace", sealed("kept"), 3)+`],"dryRun":false}`), "2026-12-07")
+	want := []Entry{{Date: "2026-12-08", Action: Replace, Sealed: daily.Sealed{Content: sealed("kept"), Excerpt: sealed("excerpt"), Words: 3}}}
+	if err != nil || request.DryRun || !reflect.DeepEqual(request.Entries, want) {
 		t.Fatalf("tomorrow = %#v, %v", request, err)
 	}
-	request, err = Parse(object(t, body(days(MaxEntries, "day"))), "2026-12-07")
-	if err != nil || len(request.Entries) != MaxEntries || !request.DryRun || request.Policy != Skip {
+	request, err = Parse(object(t, body(days(MaxEntries))), "2026-12-07")
+	if err != nil || len(request.Entries) != MaxEntries || !request.DryRun {
 		t.Fatalf("5000 days = %d, %v", len(request.Entries), err)
 	}
-	largest := strings.Repeat("a", daily.MaxDayBytes-2)
-	if request, err = Parse(object(t, body(`[{"date":"2026-01-01","content":"`+largest+`"}]`)), "2026-12-07"); err != nil || request.Entries[0].Content != largest {
+	largest := sealed(strings.Repeat("a", daily.MaxDayBytes))
+	if request, err = Parse(object(t, body(`[`+day("2026-01-01", "merge", largest, 1)+`]`)), "2026-12-07"); err != nil || request.Entries[0].Sealed.Content != largest || request.Entries[0].Action != Merge {
 		t.Fatalf("the largest day: %v", err)
 	}
-	if _, err := Parse(object(t, body(`[{"date":"2026-01-01","content":"a"}]`)), "not a date"); err == nil || errors.Is(err, ErrInvalidImport) {
+	if _, err := Parse(object(t, body(`[`+day("2026-01-01", "create", sealed("a"), 1)+`]`)), "not a date"); err == nil || errors.Is(err, ErrInvalidImport) {
 		t.Fatalf("a broken today must not read as the client's error: %v", err)
 	}
 }
 
-func TestClassifyAppliesEachPolicyToEachKindOfDay(t *testing.T) {
-	stored := map[string]string{
-		"2026-01-02": " \n\ufeff",
-		"2026-01-03": "Same text\n",
-		"2026-01-04": "Mine",
-		"2026-01-05": "Mine and more",
-		"2026-01-06": "Mine",
+func TestPlanCountsActionsCopiesWrittenDaysAndCountsBytes(t *testing.T) {
+	entry := func(date string, action Action, content string) Entry {
+		return Entry{Date: date, Action: action, Sealed: daily.Sealed{Content: content, Excerpt: "ex", Words: 1}}
 	}
-	entries := []Entry{
-		{Date: "2026-01-01", Content: "New day"},
-		{Date: "2026-01-02", Content: "Over blank"},
-		{Date: "2026-01-03", Content: "  Same text"},
-		{Date: "2026-01-04", Content: "Theirs\n"},
-		{Date: "2026-01-05", Content: "and more"},
-		{Date: "2026-01-06", Content: "Mine\n\nTheirs"},
+	stored := map[string]Stored{
+		"2026-01-02": {Bytes: 10, Words: 4},
+		"2026-01-03": {Bytes: 6, Words: 0},
 	}
-	for _, test := range []struct {
-		policy Policy
-		result Result
-		writes []Write
-	}{
-		{Skip, Result{Created: 2, Skipped: 3, Identical: 1, TooLong: []string{}}, []Write{
-			{Date: "2026-01-01", Content: "New day"}, {Date: "2026-01-02", Content: "Over blank"},
-		}},
-		{Replace, Result{Created: 2, Replaced: 3, Identical: 1, TooLong: []string{}}, []Write{
-			{Date: "2026-01-01", Content: "New day"}, {Date: "2026-01-02", Content: "Over blank"},
-			{Date: "2026-01-04", Content: "Theirs\n", Copy: true}, {Date: "2026-01-05", Content: "and more", Copy: true},
-			{Date: "2026-01-06", Content: "Mine\n\nTheirs", Copy: true},
-		}},
-		{Merge, Result{Created: 2, Merged: 2, Identical: 2, TooLong: []string{}}, []Write{
-			{Date: "2026-01-01", Content: "New day"}, {Date: "2026-01-02", Content: "Over blank"},
-			{Date: "2026-01-04", Content: "Mine\n\nTheirs\n", Copy: true}, {Date: "2026-01-06", Content: "Mine\n\nTheirs", Copy: true},
-		}},
-	} {
-		outcome := Classify(stored, entries, test.policy)
-		if !reflect.DeepEqual(outcome.Result, test.result) || !reflect.DeepEqual(outcome.Writes, test.writes) {
-			t.Fatalf("%s: result %#v writes %#v", test.policy, outcome.Result, outcome.Writes)
-		}
-	}
-}
-
-func TestClassifyCountsGrowthInStorageCounterUnits(t *testing.T) {
-	stored := map[string]string{"2026-01-02": "  ", "2026-01-03": "Mine"}
-	entries := []Entry{{Date: "2026-01-01", Content: "é"}, {Date: "2026-01-02", Content: "Over"}, {Date: "2026-01-03", Content: "Theirs"}}
-	if got := Classify(stored, entries, Skip).Bytes; got != (2+256)+(4-2) {
-		t.Fatalf("skip growth = %d", got)
-	}
-	if got := Classify(stored, entries, Replace).Bytes; got != (2+256)+(4-2)+(6-4)+(4+256) {
-		t.Fatalf("replace growth = %d", got)
-	}
-	if got := Classify(stored, entries, Merge).Bytes; got != int64((2+256)+(4-2)+(len("Mine\n\nTheirs")-4)+(4+256)) {
-		t.Fatalf("merge growth = %d", got)
-	}
-}
-
-func TestClassifyLeavesAJoinedDayThatWouldNotFitAsTooLong(t *testing.T) {
-	half := strings.Repeat("日", daily.MaxDayBytes/6)
-	other := strings.Repeat("語", daily.MaxDayBytes/6)
-	stored := map[string]string{"2026-01-02": half}
-	outcome := Classify(stored, []Entry{{Date: "2026-01-02", Content: half + "x" + half}}, Merge)
-	if len(outcome.Writes) != 1 || outcome.Writes[0].Content != half+"x"+half || outcome.Result.Merged != 1 || !reflect.DeepEqual(outcome.Result.TooLong, []string{}) {
-		t.Fatalf("an import that holds the stored text is written as sent: %d writes, %#v", len(outcome.Writes), outcome.Result)
-	}
-	outcome = Classify(stored, []Entry{{Date: "2026-01-02", Content: other}}, Merge)
-	if len(outcome.Writes) != 0 || !reflect.DeepEqual(outcome.Result.TooLong, []string{"2026-01-02"}) || outcome.Bytes != 0 {
-		t.Fatalf("joined over the bound = %d writes, %#v", len(outcome.Writes), outcome.Result)
-	}
-	if outcome = Classify(stored, []Entry{{Date: "2026-01-02", Content: other}}, Replace); outcome.Result.Replaced != 1 {
-		t.Fatalf("replace never joins: %#v", outcome.Result)
-	}
-}
-
-func TestPreviewsAnswerForEveryPolicyWithSortedConflicts(t *testing.T) {
-	stored := map[string]string{"2026-01-03": "one two three", "2026-01-01": "four", "2026-01-02": "same"}
-	preview := Previews(stored, []Entry{
-		{Date: "2026-01-03", Content: "a b"}, {Date: "2026-01-02", Content: "same "}, {Date: "2026-01-01", Content: "five six"}, {Date: "2026-01-04", Content: "new"},
+	outcome := Plan(stored, []Entry{
+		entry("2026-01-01", Create, "aaaa"),
+		entry("2026-01-02", Merge, "bbbbbbbb"),
+		entry("2026-01-03", Replace, "cc"),
 	})
-	want := []Conflict{{Date: "2026-01-01", ExistingWords: 1, ImportedWords: 2}, {Date: "2026-01-03", ExistingWords: 3, ImportedWords: 2}}
-	if !reflect.DeepEqual(preview.Conflicts, want) {
-		t.Fatalf("conflicts = %#v", preview.Conflicts)
+	if outcome.Result != (Result{Created: 1, Merged: 1, Replaced: 1}) {
+		t.Fatalf("result = %#v", outcome.Result)
 	}
-	if preview.Skip.Skipped != 2 || preview.Replace.Replaced != 2 || preview.Merge.Merged != 2 || preview.Skip.Created != 1 || preview.Merge.Identical != 1 {
-		t.Fatalf("plans = %#v", preview)
+	copies := []bool{}
+	for _, write := range outcome.Writes {
+		copies = append(copies, write.Copy)
 	}
-	encoded, err := json.Marshal(Previews(map[string]string{}, []Entry{{Date: "2026-01-01", Content: "a"}}))
-	if err != nil || !strings.Contains(string(encoded), `"conflicts":[]`) || !strings.Contains(string(encoded), `"skip":{"created":1,"merged":0,"replaced":0,"skipped":0,"identical":0,"tooLong":[],"bytes":257}`) {
-		t.Fatalf("encoded = %s, %v", encoded, err)
+	if !reflect.DeepEqual(copies, []bool{false, true, false}) {
+		t.Fatalf("copies = %v; only a stored day with words is copied", copies)
+	}
+	want := int64(6+rowBytes) + int64(10+rowBytes) + int64(4-6)
+	if outcome.Bytes != want {
+		t.Fatalf("bytes = %d, want %d", outcome.Bytes, want)
+	}
+	if outcome.Writes[1].Entry.Content != "bbbbbbbb" || outcome.Writes[1].Date != "2026-01-02" {
+		t.Fatalf("write = %#v", outcome.Writes[1])
 	}
 }
 
@@ -192,7 +142,10 @@ func TestDatesRefuseRepeatsAndInvalidDates(t *testing.T) {
 }
 
 func TestChunksKeepOrderAndBoundBytesAndDays(t *testing.T) {
-	entries := []Entry{{Date: "a", Content: "1234"}, {Date: "b", Content: "56"}, {Date: "c", Content: "123456789"}, {Date: "d", Content: "1"}, {Date: "e", Content: "2"}, {Date: "f", Content: "3"}}
+	entry := func(date, content string) Entry {
+		return Entry{Date: date, Sealed: daily.Sealed{Content: content}}
+	}
+	entries := []Entry{entry("a", "1234"), entry("b", "56"), entry("c", "123456789"), entry("d", "1"), entry("e", "2"), entry("f", "3")}
 	var got [][]string
 	for _, chunk := range Chunks(entries, 6, 2) {
 		var dates []string
@@ -207,8 +160,7 @@ func TestChunksKeepOrderAndBoundBytesAndDays(t *testing.T) {
 	if chunks := Chunks(nil, 6, 2); len(chunks) != 0 {
 		t.Fatalf("no entries gave %d chunks", len(chunks))
 	}
-	sum := Result{Created: 1, TooLong: []string{}}.Add(Result{Merged: 2, TooLong: []string{}})
-	if sum.Created != 1 || sum.Merged != 2 || sum.TooLong == nil {
+	if sum := (Result{Created: 1, Replaced: 3}).Add(Result{Merged: 2, Replaced: 1}); sum != (Result{Created: 1, Merged: 2, Replaced: 4}) {
 		t.Fatalf("sum = %#v", sum)
 	}
 }

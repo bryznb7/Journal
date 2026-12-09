@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"testing"
 	"time"
 
 	"daybook/api/internal/thoughts"
 )
 
-func TestThoughtsAreTenantScopedOrderedAndLiteral(t *testing.T) {
+func TestThoughtsAreTenantScopedAndOrdered(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	tx, err := pool.Begin(ctx)
@@ -23,43 +22,61 @@ func TestThoughtsAreTenantScopedOrderedAndLiteral(t *testing.T) {
 	alice := newTestUser(t, tx)
 	bob := newTestUser(t, tx)
 
-	work, err := store.CreateThoughtType(ctx, alice, "Work")
+	work, err := store.CreateThoughtType(ctx, alice, seal("Work"))
+	if err != nil || work.Name != seal("Work") {
+		t.Fatalf("work = %#v, %v", work, err)
+	}
+	again, err := store.CreateThoughtType(ctx, alice, seal("Work"))
+	if err != nil || again.ID == work.ID {
+		t.Fatalf("a second type of the same name = %#v, %v", again, err)
+	}
+	first, err := store.CreateThoughtType(ctx, alice, seal("A first by name"))
 	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.CreateThoughtType(ctx, alice, "work"); !errors.Is(err, thoughts.ErrDuplicateType) {
-		t.Fatalf("duplicate error = %v", err)
-	}
-	upper, err := store.CreateThoughtType(ctx, alice, "É")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.CreateThoughtType(ctx, alice, "é"); err != nil {
 		t.Fatal(err)
 	}
 	types, err := store.ListThoughtTypes(ctx, alice)
-	if err != nil || len(types) != 3 || types[0].ID != work.ID || types[1].ID != upper.ID {
+	if err != nil || len(types) != 3 || types[0] != work || types[1] != again || types[2] != first {
 		t.Fatalf("types = %#v, %v", types, err)
+	}
+	if foreign, err := store.ListThoughtTypes(ctx, bob); err != nil || len(foreign) != 0 {
+		t.Fatalf("Bob's types = %#v, %v", foreign, err)
 	}
 
 	createdAt := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
-	created, err := store.CreateThought(ctx, alice, thoughts.Input{TypeID: &work.ID, Content: `Literal %_\ search.`}, createdAt)
-	if err != nil {
-		t.Fatal(err)
+	created, err := store.CreateThought(ctx, alice, withType(thoughtInput(stringPointerPG("Plan"), "Write  the\nplan"), &work.ID), createdAt)
+	if err != nil || created.Content != seal("Write  the\nplan") || created.Title == nil || *created.Title != seal("Plan") || created.TypeName != seal("Work") {
+		t.Fatalf("created = %#v, %v", created, err)
 	}
-	if _, err := store.CreateThought(ctx, bob, thoughts.Input{TypeID: &work.ID, Content: "foreign"}, createdAt); !errors.Is(err, thoughts.ErrInvalidThoughtType) {
+	var words int
+	var excerpt string
+	if err := tx.QueryRow(ctx, "SELECT words, excerpt FROM thoughts WHERE id = $1", created.ID).Scan(&words, &excerpt); err != nil || words != 4 || excerpt != sealExcerpt("Write the plan") {
+		t.Fatalf("stored words = %d, excerpt = %q, %v", words, opened(excerpt), err)
+	}
+	if _, err := store.CreateThought(ctx, bob, withType(thoughtInput(nil, "foreign"), &work.ID), createdAt); !errors.Is(err, thoughts.ErrInvalidThoughtType) {
 		t.Fatalf("foreign type error = %v", err)
 	}
 	if got, err := store.GetThought(ctx, bob, created.ID); !errors.Is(err, thoughts.ErrThoughtMissing) || got.ID != 0 {
 		t.Fatalf("Bob thought = %#v, %v", got, err)
 	}
-	results, err := store.SearchThoughts(ctx, alice, `%_\`, &work.ID)
-	if err != nil || len(results) != 1 || results[0].ID != created.ID {
-		t.Fatalf("literal results = %#v, %v", results, err)
+	if _, err := store.CreateThought(ctx, alice, withType(thoughtInput(nil, "other type"), &again.ID), createdAt); err != nil {
+		t.Fatal(err)
 	}
-	updated, err := store.UpdateThought(ctx, alice, created.ID, thoughts.Input{Content: "newer"}, createdAt.Add(time.Hour))
-	if err != nil || updated.CreatedAt != "2026-09-02T12:00:00.000Z" || updated.UpdatedAt != "2026-09-02T13:00:00.000Z" {
+	results, err := store.ListThoughts(ctx, alice, &work.ID)
+	if err != nil || len(results) != 1 || results[0].ID != created.ID {
+		t.Fatalf("thoughts of one type = %#v, %v", results, err)
+	}
+	if _, err := store.ListThoughts(ctx, bob, &work.ID); !errors.Is(err, thoughts.ErrInvalidThoughtType) {
+		t.Fatalf("Bob listing Alice's type: %v", err)
+	}
+	if all, err := store.ListThoughts(ctx, bob, nil); err != nil || len(all) != 0 {
+		t.Fatalf("Bob's thoughts = %#v, %v", all, err)
+	}
+	updated, err := store.UpdateThought(ctx, alice, created.ID, thoughtInput(nil, "newer"), createdAt.Add(time.Hour))
+	if err != nil || updated.CreatedAt != "2026-09-02T12:00:00.000Z" || updated.UpdatedAt != "2026-09-02T13:00:00.000Z" || updated.Title != nil || updated.Content != seal("newer") {
 		t.Fatalf("updated = %#v, %v", updated, err)
+	}
+	if err := tx.QueryRow(ctx, "SELECT words, excerpt FROM thoughts WHERE id = $1", created.ID).Scan(&words, &excerpt); err != nil || words != 1 || excerpt != sealExcerpt("newer") {
+		t.Fatalf("updated words = %d, excerpt = %q, %v", words, opened(excerpt), err)
 	}
 	if err := store.DeleteThoughtType(ctx, alice, work.ID); err != nil {
 		t.Fatal(err)
@@ -73,46 +90,7 @@ func TestThoughtsAreTenantScopedOrderedAndLiteral(t *testing.T) {
 	}
 }
 
-func TestConcurrentThoughtTypeCreationKeepsOneASCIIKey(t *testing.T) {
-	pool := testPool(t)
-	ctx := context.Background()
-	userID := newTestUser(t, pool)
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = $1", userID) })
-
-	names := []string{"Work", "work"}
-	var wait sync.WaitGroup
-	errs := make(chan error, len(names))
-	for _, name := range names {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
-			_, createErr := NewStore(pool).CreateThoughtType(ctx, userID, name)
-			errs <- createErr
-		}()
-	}
-	wait.Wait()
-	close(errs)
-	var succeeded, duplicated int
-	for err := range errs {
-		switch {
-		case err == nil:
-			succeeded++
-		case errors.Is(err, thoughts.ErrDuplicateType):
-			duplicated++
-		default:
-			t.Fatal(err)
-		}
-	}
-	if succeeded != 1 || duplicated != 1 {
-		t.Fatalf("succeeded=%d duplicated=%d", succeeded, duplicated)
-	}
-	var count int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM thought_types WHERE user_id = $1", userID).Scan(&count); err != nil || count != 1 {
-		t.Fatalf("count = %d, %v", count, err)
-	}
-}
-
-func TestThoughtSearchUsesStableUpdatedOrder(t *testing.T) {
+func TestThoughtListUsesStableUpdatedOrder(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	tx, err := pool.Begin(ctx)
@@ -124,12 +102,16 @@ func TestThoughtSearchUsesStableUpdatedOrder(t *testing.T) {
 	userID := newTestUser(t, tx)
 	stamp := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	for index := range 2 {
-		if _, err := store.CreateThought(ctx, userID, thoughts.Input{Content: fmt.Sprintf("match %d", index)}, stamp); err != nil {
+		if _, err := store.CreateThought(ctx, userID, thoughtInput(nil, fmt.Sprintf("match %d", index)), stamp); err != nil {
 			t.Fatal(err)
 		}
 	}
-	results, err := store.SearchThoughts(ctx, userID, "MATCH", nil)
-	if err != nil || len(results) != 2 || results[0].ID < results[1].ID {
+	older, err := store.CreateThought(ctx, userID, thoughtInput(nil, "older"), stamp.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	results, err := store.ListThoughts(ctx, userID, nil)
+	if err != nil || len(results) != 3 || results[0].ID < results[1].ID || results[2].ID != older.ID {
 		t.Fatalf("results = %#v, %v", results, err)
 	}
 }
@@ -150,7 +132,7 @@ func TestThoughtsCreatedBetweenAreHalfOpenOrderedAndTenantScoped(t *testing.T) {
 	to := from.Add(24 * time.Hour)
 	create := func(user int64, content string, at time.Time) thoughts.Thought {
 		t.Helper()
-		value, err := store.CreateThought(ctx, user, thoughts.Input{Content: content}, at)
+		value, err := store.CreateThought(ctx, user, thoughtInput(nil, content), at)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -175,7 +157,7 @@ func TestThoughtsCreatedBetweenAreHalfOpenOrderedAndTenantScoped(t *testing.T) {
 	}
 }
 
-func TestRenameThoughtTypeMissingOrForeignIsNotDuplicate(t *testing.T) {
+func TestRenameThoughtTypeMissingOrForeign(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	tx, err := pool.Begin(ctx)
@@ -187,20 +169,21 @@ func TestRenameThoughtTypeMissingOrForeignIsNotDuplicate(t *testing.T) {
 	alice := newTestUser(t, tx)
 	bob := newTestUser(t, tx)
 
-	work, err := store.CreateThoughtType(ctx, alice, "Work")
+	work, err := store.CreateThoughtType(ctx, alice, seal("Work"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.CreateThoughtType(ctx, alice, "Home"); err != nil {
+	if _, err := store.CreateThoughtType(ctx, alice, seal("Home")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RenameThoughtType(ctx, alice, 999999, "x"); !errors.Is(err, thoughts.ErrThoughtTypeMissing) {
+	if _, err := store.RenameThoughtType(ctx, alice, 999999, seal("x")); !errors.Is(err, thoughts.ErrThoughtTypeMissing) {
 		t.Fatalf("missing rename error = %v", err)
 	}
-	if _, err := store.RenameThoughtType(ctx, bob, work.ID, "x"); !errors.Is(err, thoughts.ErrThoughtTypeMissing) {
+	if _, err := store.RenameThoughtType(ctx, bob, work.ID, seal("x")); !errors.Is(err, thoughts.ErrThoughtTypeMissing) {
 		t.Fatalf("foreign rename error = %v", err)
 	}
-	if _, err := store.RenameThoughtType(ctx, alice, work.ID, "home"); !errors.Is(err, thoughts.ErrDuplicateType) {
-		t.Fatalf("duplicate rename error = %v", err)
+	renamed, err := store.RenameThoughtType(ctx, alice, work.ID, seal("Home"))
+	if err != nil || renamed != (thoughts.ThoughtType{ID: work.ID, Name: seal("Home")}) {
+		t.Fatalf("rename to another type's name = %#v, %v", renamed, err)
 	}
 }

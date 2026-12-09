@@ -1,4 +1,4 @@
-export const API_CONTRACT = 0;
+export const API_CONTRACT = 1;
 
 const fail = (message: string, status: number, code: string) => Object.assign(new Error(message), { status, code });
 

@@ -118,7 +118,7 @@ func TestAnotherAccountsLongWriteNeverMakesThisAccountBusy(t *testing.T) {
 		claimed <- err
 	}()
 	time.Sleep(300 * time.Millisecond)
-	if _, err := store.SaveDailyEntry(ctx, bystander, "2026-12-09", "typing", nil, false, now); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, bystander, "2026-12-09", sealed("typing"), nil, false, now); err != nil {
 		t.Errorf("another account's long write made this account's save fail: %v", err)
 	}
 	if err := <-claimed; err != nil {

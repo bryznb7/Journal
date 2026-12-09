@@ -127,6 +127,12 @@
   letter-spacing: -.01em;
 }
 
+.place {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font: 400 14px/20px var(--ui);
+}
+
 .text {
   font: 400 17px/1.7 var(--reading);
 }
@@ -238,4 +244,31 @@
     overflow: visible;
     white-space: pre-wrap;
   }
+}
+
+.photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.figure {
+  margin: 0;
+  max-width: 100%;
+  break-inside: avoid;
+}
+
+.photo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 9cm;
+}
+
+.caption {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }

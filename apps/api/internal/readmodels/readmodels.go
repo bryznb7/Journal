@@ -6,17 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
-	"net/url"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"daybook/api/internal/daily"
 	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
 )
 
 const memoriesPageSize = 20
@@ -24,27 +19,23 @@ const memoriesPageSize = 20
 var (
 	ErrInvalidMonth    = errors.New("Invalid month")
 	ErrInvalidDate     = errors.New("Invalid date")
-	ErrInvalidSearch   = errors.New("Invalid search.")
 	ErrInvalidTimeZone = errors.New("Invalid time zone.")
 	ErrInvalidCursor   = errors.New("Invalid memories cursor.")
 	ErrInvalidYear     = errors.New("Invalid year.")
 )
 
 type JournalRow struct {
-	Date      string
-	Content   string
-	CreatedAt string
-	UpdatedAt string
+	Date    string
+	Words   int
+	Excerpt string
 }
 
 type ThoughtRow struct {
 	ID        int64
-	TypeID    *int64
 	TypeName  string
 	Title     *string
-	Content   string
+	Excerpt   string
 	CreatedAt string
-	UpdatedAt string
 }
 
 type MonthSummary struct {
@@ -67,19 +58,6 @@ type Dashboard struct {
 	Wishlist       WishlistSummary    `json:"wishlist"`
 	BirthDate      *string            `json:"birthDate"`
 	Activity       []DayActivity      `json:"activity"`
-}
-
-type SearchResult struct {
-	Journal  []daily.DailyEntry      `json:"journal"`
-	Thoughts []thoughts.Thought      `json:"thoughts"`
-	Wishlist []wishlist.WishlistItem `json:"wishlist"`
-	More     More                    `json:"more"`
-}
-
-type More struct {
-	Journal  bool `json:"journal"`
-	Thoughts bool `json:"thoughts"`
-	Wishlist bool `json:"wishlist"`
 }
 
 type ThoughtPosition struct {
@@ -198,7 +176,7 @@ func SummarizeMonth(month, today string, entries []JournalRow) (MonthSummary, er
 	summary := MonthSummary{ElapsedDays: elapsedDays}
 	elapsedWritten := 0
 	for _, entry := range entries {
-		words := countWords(entry.Content)
+		words := entry.Words
 		if words == 0 {
 			continue
 		}
@@ -228,102 +206,6 @@ func MonthBounds(month string) (time.Time, time.Time, error) {
 		return time.Time{}, time.Time{}, ErrInvalidDate
 	}
 	return start, end, nil
-}
-
-func SearchPattern(query string) (string, error) {
-	query = daily.TrimBlank(query)
-	if query == "" || utf8.RuneCountInString(query) > 200 || strings.ContainsRune(query, 0) {
-		return "", ErrInvalidSearch
-	}
-	return thoughts.LikePattern(query), nil
-}
-
-type SearchParams struct {
-	Pattern, TSQuery       *string
-	TagPattern             *string
-	Section                string
-	FromDate, ToDate       *time.Time
-	CreatedFrom, CreatedTo *time.Time
-	RowLimit               int32
-	Today                  string
-}
-
-var (
-	searchToken = regexp.MustCompile(`[\p{L}\p{M}\p{N}]+`)
-	searchTag   = regexp.MustCompile(`^\p{L}[\p{L}\p{N}_-]{0,49}$`)
-)
-
-func ParseSearch(query url.Values, today string) (SearchParams, error) {
-	params := SearchParams{Section: query.Get("section"), RowLimit: 11, Today: today}
-	if tag, ok := query["tag"]; ok {
-		if !searchTag.MatchString(tag[0]) {
-			return SearchParams{}, ErrInvalidSearch
-		}
-		tagPattern := `(^|[^[:alnum:]_/&#])#` + strings.ToLower(tag[0]) + `($|[^[:alnum:]_-])`
-		params.TagPattern = &tagPattern
-	}
-	if query.Get("q") != "" || params.TagPattern == nil {
-		pattern, err := SearchPattern(query.Get("q"))
-		if err != nil {
-			return SearchParams{}, err
-		}
-		params.Pattern = &pattern
-	}
-	tokens := searchToken.FindAllString(strings.ToLower(strings.TrimSpace(query.Get("q"))), -1)
-	if len(tokens) > 0 {
-		tsquery := "'" + strings.Join(tokens, "':* & '") + "':*"
-		params.TSQuery = &tsquery
-	}
-	switch params.Section {
-	case "":
-	case "journal", "thoughts", "wishlist":
-		params.RowLimit = 51
-	default:
-		return SearchParams{}, ErrInvalidSearch
-	}
-	for _, bound := range []struct {
-		value string
-		date  **time.Time
-	}{{query.Get("from"), &params.FromDate}, {query.Get("to"), &params.ToDate}} {
-		if bound.value == "" {
-			continue
-		}
-		day, err := daily.Date(bound.value)
-		if err != nil {
-			return SearchParams{}, ErrInvalidDate
-		}
-		*bound.date = &day
-	}
-	if params.FromDate == nil && params.ToDate == nil {
-		return params, nil
-	}
-	if params.FromDate != nil && params.ToDate != nil && params.FromDate.After(*params.ToDate) {
-		return SearchParams{}, ErrInvalidDate
-	}
-	zone, err := location(query.Get("timeZone"))
-	if err != nil {
-		return SearchParams{}, err
-	}
-	if params.FromDate != nil {
-		year, month, day := params.FromDate.Date()
-		from := time.Date(year, month, day, 0, 0, 0, 0, zone)
-		params.CreatedFrom = &from
-	}
-	if params.ToDate != nil {
-		year, month, day := params.ToDate.Date()
-		to := time.Date(year, month, day+1, 0, 0, 0, 0, zone)
-		params.CreatedTo = &to
-	}
-	return params, nil
-}
-
-func Excerpt(value string) string {
-	text := strings.Join(strings.Fields(strings.ReplaceAll(value, "\ufeff", " ")), " ")
-	runes := []rune(text)
-	if len(runes) <= 320 {
-		return text
-	}
-	return strings.TrimRightFunc(string(runes[:319]), unicode.IsSpace) + "…"
 }
 
 func EncodeCursor(timeZone string, positions Cursor) (string, error) {
@@ -403,8 +285,8 @@ func MergeMemories(entries []JournalRow, thoughtRows []ThoughtRow, timeZone stri
 	items := make([]MemoryItem, 0, len(entries)+len(thoughtRows))
 	for _, entry := range entries {
 		date := entry.Date
-		count := len(strings.Fields(strings.ReplaceAll(entry.Content, "\ufeff", " ")))
-		items = append(items, MemoryItem{Kind: "journal", Date: &date, OccurredOn: date, Excerpt: Excerpt(entry.Content), WordCount: &count})
+		count := entry.Words
+		items = append(items, MemoryItem{Kind: "journal", Date: &date, OccurredOn: date, Excerpt: entry.Excerpt, WordCount: &count})
 	}
 	for _, thought := range thoughtRows {
 		parsed, err := time.Parse("2006-01-02T15:04:05.000Z", thought.CreatedAt)
@@ -414,7 +296,7 @@ func MergeMemories(entries []JournalRow, thoughtRows []ThoughtRow, timeZone stri
 		id, createdAt, typeName, title := thought.ID, thought.CreatedAt, thought.TypeName, thought.Title
 		items = append(items, MemoryItem{
 			Kind: "thought", ID: &id, OccurredOn: parsed.In(zone).Format(time.DateOnly), CreatedAt: &createdAt,
-			Title: &title, TypeName: &typeName, Excerpt: Excerpt(thought.Content),
+			Title: &title, TypeName: &typeName, Excerpt: thought.Excerpt,
 		})
 	}
 	sort.Slice(items, func(left, right int) bool {
@@ -537,7 +419,7 @@ func SummarizeYear(year int, rows []JournalRow) YearReview {
 	run := YearStreak{}
 	for _, row := range rows {
 		day, err := daily.Date(row.Date)
-		words := countWords(row.Content)
+		words := row.Words
 		if err != nil || day.Year() != year || words == 0 {
 			continue
 		}
@@ -568,14 +450,10 @@ func SummarizeYear(year int, rows []JournalRow) YearReview {
 	return review
 }
 
-func countWords(content string) int {
-	return len(strings.Fields(strings.ReplaceAll(content, "\ufeff", " ")))
-}
-
 func Activity(entries []JournalRow) []DayActivity {
 	out := []DayActivity{}
 	for _, entry := range entries {
-		if words := countWords(entry.Content); words > 0 {
+		if words := entry.Words; words > 0 {
 			out = append(out, DayActivity{Date: entry.Date, Words: words})
 		}
 	}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { highlightRange, searchPaletteGroups, searchRequestPath, searchResultHref, searchSection, searchSnippet, thoughtLabel } from "../lib/search";
+import { highlightRange, searchPaletteGroups, searchResultHref, searchSection, searchSnippet, thoughtLabel } from "../lib/search";
 import type { SearchResult, Thought } from "../lib/types";
 
 test("thoughtLabel prefers a nonempty title, then first content line, then fallback", () => {
@@ -89,26 +89,10 @@ test("section mode lists up to 50 rows of that group only", () => {
   assert.ok(!items.some((item) => item.group === "Thoughts" || item.group === "Wishlist" || item.action === "section"));
 });
 
-test("searchRequestPath sends q, section, then from and timeZone only with from and not for the wishlist", () => {
-  const zone = "Europe/London";
-  assert.equal(searchRequestPath("walk", { section: null, from: null, timeZone: zone }), "/api/search?q=walk");
-  assert.equal(searchRequestPath("walk", { section: "thoughts", from: "2026-10-05", timeZone: zone }), "/api/search?q=walk&section=thoughts&from=2026-10-05&timeZone=Europe%2FLondon");
-  assert.equal(searchRequestPath("walk", { section: "wishlist", from: "2026-10-05", timeZone: zone }), "/api/search?q=walk&section=wishlist");
-  assert.equal(searchRequestPath("a b&c", { section: null, from: "2026-10-05", timeZone: zone }), "/api/search?q=a+b%26c&from=2026-10-05&timeZone=Europe%2FLondon");
-});
-
-test("searchRequestPath sends a leading hashtag as tag and the rest as q", () => {
-  const f = { section: null, from: null, timeZone: "UTC" };
-  assert.equal(searchRequestPath("#work", f), "/api/search?tag=work");
-  assert.equal(searchRequestPath("#work standup", f), "/api/search?tag=work&q=standup");
-  assert.equal(searchRequestPath("#wor", f), "/api/search?tag=wor");
-});
-
 test("a hashtag search ignores a chosen Wishlist section, which has no tags", () => {
   assert.equal(searchSection("#travel", "wishlist"), null);
   assert.equal(searchSection("#travel", "thoughts"), "thoughts");
   assert.equal(searchSection("travel", "wishlist"), "wishlist");
-  assert.equal(searchRequestPath("#travel", { section: "wishlist", from: "2026-10-05", timeZone: "UTC" }), "/api/search?tag=travel&from=2026-10-05&timeZone=UTC");
 });
 
 const longEntry = "The morning began slowly with coffee on the balcony and a long look at the river before work. Later the train was late again, so I read a chapter of the novel and wrote a few lines about the walk to the market. In the evening we cooked together, talked about spring and the trip we keep putting off, and fell asleep early on the sofa.";

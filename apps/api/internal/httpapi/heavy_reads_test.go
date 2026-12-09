@@ -39,6 +39,10 @@ func (store *blockingStore) ExportBackup(_ context.Context, userID int64, _ time
 	return postgres.BackupDocument{}, store.wait(userID)
 }
 
+func (store *blockingStore) ContentRev(context.Context, int64) (int64, error) {
+	return 1, nil
+}
+
 func (store *blockingStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {
 	return postgres.JournalExport{}, store.wait(userID)
 }
@@ -52,7 +56,7 @@ func (store *blockingStore) ListJournalVersionPreviews(_ context.Context, userID
 }
 
 func (store *blockingStore) GetJournalVersion(_ context.Context, _ int64, _ string, id int64) (daily.JournalVersionText, error) {
-	return daily.JournalVersionText{ID: id, SavedAt: "2026-11-18T08:00:00.000Z", Content: "one version"}, nil
+	return daily.JournalVersionText{ID: id, SavedAt: "2026-11-18T08:00:00.000Z", Content: seal("one version")}, nil
 }
 
 func TestHeavyReadsOnePerAccount(t *testing.T) {
@@ -62,7 +66,7 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 		Authenticate: func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				id, _ := strconv.ParseInt(r.Header.Get("X-Test-User"), 10, 64)
-				next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), id)))
+				next.ServeHTTP(w, r.WithContext(auth.WithEncryption(auth.WithUserID(r.Context(), id), "on")))
 			})
 		},
 	})
@@ -88,7 +92,7 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 	if got := store.calls.Load(); got != 1 {
 		t.Fatalf("store calls = %d, want 1", got)
 	}
-	if response := get("1", "/api/journal/versions/2026-11-18/4"); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), "one version") {
+	if response := get("1", "/api/journal/versions/2026-11-18/4"); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), seal("one version")) {
 		t.Fatalf("one version while busy = %d %q", response.Code, response.Body.String())
 	}
 	if response := get("2", "/api/backup"); response.Code != http.StatusOK {
@@ -152,13 +156,14 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 		Authenticate: func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				id, _ := strconv.ParseInt(r.Header.Get("X-Test-User"), 10, 64)
-				next.ServeHTTP(w, r.WithContext(auth.WithUserID(r.Context(), id)))
+				next.ServeHTTP(w, r.WithContext(auth.WithEncryption(auth.WithUserID(r.Context(), id), "on")))
 			})
 		},
 	})
 	send := func(user, method, path, body string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(method, path, strings.NewReader(body))
 		request.Header.Set("X-Test-User", user)
+		request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
 		if body != "" {
 			request.Header.Set("Content-Type", "application/json")
 		}

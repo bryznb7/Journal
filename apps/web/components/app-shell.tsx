@@ -17,7 +17,10 @@ import {
 } from "react";
 import { createApiClient, createShellIdentity, readWithLimit, type ApiClient } from "../lib/api";
 import { fullPageLoad } from "../lib/full-page-load";
-import { pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
+import { OFFLINE_USER_KEY, pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
+import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
+import { createSealedApi, createVault, type Vault } from "../lib/vault";
+import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
 import { forgetThisDevice } from "../lib/push";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
@@ -41,6 +44,8 @@ export type DaybookContext = {
   updateAccount(account: Account): void;
   signOut(): Promise<void>;
   api: ApiClient;
+  plainApi: ApiClient;
+  vault: Vault;
   settings: Settings;
   applySettings(settings: Settings): void;
   settingsWriter: ReturnType<typeof createSettingsSaver>;
@@ -76,6 +81,15 @@ export function useDaybook(): DaybookContext {
   const value = useContext(ShellContext);
   if (!value) throw new Error("useDaybook must be used inside AppShell.");
   return value;
+}
+
+const reloadPage = () => location.reload();
+
+async function signedOutElsewhere(userId: string | null) {
+  let id = userId;
+  try { id ??= localStorage.getItem(OFFLINE_USER_KEY); } catch {}
+  if (id && /^\d+$/.test(id)) await forgetDeviceKey(Number(id)).catch(() => {});
+  redirectToSignIn();
 }
 
 function redirectToSignIn() {
@@ -129,12 +143,13 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const today = useLocalToday(renderedToday ?? localDateString());
   const dayClaims = useRef(new Map<string, number>());
+  const [journalKey, setJournalKey] = useState<CryptoKey | null | undefined>(undefined);
 
   useEffect(() => {
     const controller = new AbortController();
     readWithLimit(fetch, "/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (response.status === 401) { redirectToSignIn(); return; }
+        if (response.status === 401) { await signedOutElsewhere(null); return; }
         if (!response.ok) throw new Error("Account unavailable.");
         const signedIn = await response.json() as Account;
         setAccount(signedIn);
@@ -149,15 +164,23 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     setStatusValue((previous) => previous.message === message && previous.state === state ? previous : { message, state });
   }, []);
 
-  const api = useMemo(() => createApiClient({
+  const plainApi = useMemo(() => createApiClient({
     getUserId: identity.getUserId,
-    onUnauthenticated: redirectToSignIn,
+    onUnauthenticated: () => signedOutElsewhere(identity.getShellUserId()),
     onOutdated: () => setOutdated(true)
   }), [identity]);
+  const vault = useMemo(() => journalKey && userId ? createVault(journalKey, Number(userId)) : null, [journalKey, userId]);
+  const api = useMemo(() => vault ? createSealedApi(plainApi, vault) : plainApi, [plainApi, vault]);
+  const readJournalKey = useCallback(() => {
+    if (!userId) return;
+    loadDeviceKey(Number(userId)).then(setJournalKey, () => setJournalKey(null));
+  }, [userId]);
+  useEffect(() => { readJournalKey(); }, [readJournalKey]);
 
   const signOutNow = useCallback(async () => {
     await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
+    await forgetDeviceKey(Number(userId)).catch(() => {});
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
     fullPageLoad("/sign-in");
@@ -193,12 +216,12 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,
-    save: (next) => api<Settings>("/api/settings", {
+    save: (next) => plainApi<Settings>("/api/settings", {
       method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(next)
     }),
     apply: (next) => { if (identity.getUserId()) applySettings(next); },
     onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); }
-  }), [api, applySettings, identity, setStatus]);
+  }), [applySettings, identity, plainApi, setStatus]);
 
   const acceptSettings = useCallback((value: Settings, version: number) => {
     if (!identity.getUserId() || !settingsWriter.accept(value, version)) return false;
@@ -243,7 +266,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     if (!identityValid || !isSignedIn || !userId) return;
     const controller = new AbortController();
     const version = settingsWriter.version();
-    api<Settings>("/api/settings", { signal: controller.signal })
+    plainApi<Settings>("/api/settings", { signal: controller.signal })
       .then((value) => {
         if (identity.getUserId() === userId) acceptSettings(value, version);
       })
@@ -251,7 +274,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         if (identity.getUserId() === userId && settingsWriter.version() === version && error.name !== "AbortError") setStatus("Unable to load appearance. Using system defaults.", "error");
       });
     return () => controller.abort();
-  }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
+  }, [acceptSettings, identity, identityValid, isSignedIn, plainApi, setStatus, settingsWriter, userId]);
 
   const claimDay = useCallback((date: string) => {
     const claims = dayClaims.current;
@@ -264,13 +287,13 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   }, []);
 
   useEffect(() => {
-    if (!identityValid || !userId || dayClaims.current.has(today)) return;
+    if (!identityValid || !userId || !vault || account?.encryption !== "on" || dayClaims.current.has(today)) return;
     const controller = new AbortController();
     api<JournalEntry>(`/api/journal/${today}`, { signal: controller.signal })
       .then((entry) => setTodayWrittenValue(!isBlankEntry(entry.content)))
       .catch(() => {});
     return () => controller.abort();
-  }, [api, identityValid, pathname, today, userId]);
+  }, [account?.encryption, api, identityValid, pathname, today, userId, vault]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -361,7 +384,9 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const email = signedIn?.email ?? "";
   const initial = name.slice(0, 1).toUpperCase();
   const visibleDark = ready && (settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
-  const context = signedIn && userId ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch } : null;
+  const encryption = signedIn?.encryption;
+  const unlocked = !!vault && encryption === "on";
+  const context = signedIn && userId && vault ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, plainApi, vault, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch } : null;
 
   const unwritten = ready && todayWritten === false;
   const toggleMenu = (button: HTMLButtonElement) => { accountButton.current = button; setMenuOpen(!menuOpen); };
@@ -429,12 +454,18 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
           <main id="main-content" tabIndex={-1} aria-busy={ready ? undefined : true}>
             {loadError
               ? <div className="configuration-error" role="alert"><p>Unable to load your account.</p><button type="button" className="secondary" onClick={() => location.reload()}>Retry</button></div>
-              : ready
-                ? <>
-                  {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
-                  {children}
-                </>
-                : <ShellSkeleton pathname={pathname} />}
+              : ready && encryption === "none"
+                ? <RecoveryKeySetup email={signedIn!.email} userId={Number(userId)} onDone={() => location.reload()} />
+                : ready && journalKey === null
+                  ? <UnlockJournal email={signedIn!.email} userId={Number(userId)} onUnlocked={readJournalKey} onSignOut={signOut} />
+                  : ready && vault && encryption === "migrating"
+                    ? <EncryptingJournal api={plainApi} vault={vault} onDone={reloadPage} />
+                    : ready && unlocked
+                      ? <>
+                        {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
+                        {children}
+                      </>
+                      : <ShellSkeleton pathname={pathname} />}
           </main>
         </div>
         <nav className={styles.tabBar} aria-label="Primary navigation"><ul className={styles.tabList}>{navLinks("tab")}</ul></nav>
@@ -464,7 +495,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         </div>
       )}
       {signedIn && confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
-      {signedIn && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
+      {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>
   );

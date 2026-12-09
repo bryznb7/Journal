@@ -87,6 +87,12 @@ test("the book holds the written days of the range, oldest first, ends included"
   assert.deepEqual(printBook(leap, { from: "2024-02-29", to: "2024-02-29" }).days.map((day) => day.content), ["leap day"]);
 });
 
+test("a printed day keeps its place", () => {
+  const place = { lat: null, lon: null, accuracy: null, label: "Grandma's house" };
+  const book = printBook({ schemaVersion: 5, dailyEntries: [{ date: "2026-09-01", content: "Lunch", place }, { date: "2026-09-02", content: "Rain" }] }, { from: "2026-09-01", to: "2026-09-30" });
+  assert.deepEqual(book.days.map((day) => day.place), [place, null]);
+});
+
 test("an empty range says what was empty in words", () => {
   assert.equal(emptyRangeText({ from: "2026-03-03", to: "2026-06-09" }), "Nothing written from 3 March to 9 June 2026.");
   assert.equal(emptyRangeText(yearRange(2025)), "Nothing written in 2025.");

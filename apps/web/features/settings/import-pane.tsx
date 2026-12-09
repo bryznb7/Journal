@@ -5,11 +5,13 @@ import { useDaybook } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useClientValue } from "../../components/use-client-value";
 import { localDateString } from "../../lib/dates";
+import { classify, importBody, journalDays, previewImport, writeBatches, type ImportCounts, type ImportRoom, type ImportWrite } from "../../lib/import-plan";
 import {
-  addResults, checkingText, conflictLine, foundText, importBatches, importBody, importQuestion, importResultText, leftOutLines, LIST_LIMIT, planLines,
-  progressText, readImportFiles, sourceLines, stoppedText, storageText, sumPreviews, writtenDays, type ImportReading
+  checkingText, conflictLine, foundText, importQuestion, importResultText, leftOutLines, LIST_LIMIT, planLines,
+  progressText, readImportFiles, sourceLines, stoppedText, storageText, writtenDays, type ImportReading
 } from "../../lib/journal-import";
-import type { ImportEntry, ImportPolicy, ImportPreview, ImportResult } from "../../lib/types";
+import { loadJournal } from "../../lib/snapshot";
+import type { ImportPolicy, ImportPreview, ImportResult } from "../../lib/types";
 import { PickError } from "../../lib/zip";
 import { Pane, Row, frameStyles } from "./settings-frame";
 import styles from "./import-pane.module.css";
@@ -40,9 +42,7 @@ function readFailure(cause: unknown): string {
   return cause instanceof PickError ? cause.message : "Dearo could not read these files. Choose them again.";
 }
 
-function request(entries: ImportEntry[], policy: ImportPolicy, dryRun: boolean): RequestInit {
-  return { method: "POST", headers: { "content-type": "application/json" }, body: importBody(entries, policy, dryRun) };
-}
+const request = (body: string): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body });
 
 function Lines({ lines }: { lines: string[] }) {
   return <>
@@ -52,7 +52,7 @@ function Lines({ lines }: { lines: string[] }) {
 }
 
 export function ImportPane({ restoring }: { restoring: boolean }) {
-  const { api, setStatus, setTodayWritten, today } = useDaybook();
+  const { plainApi, vault, setStatus, setTodayWritten, today } = useDaybook();
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement | null>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
@@ -64,9 +64,10 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
   const folders = useClientValue(() => "webkitdirectory" in document.createElement("input"), false);
   const [phase, setPhase] = useState<Phase>({ step: "idle" });
   const [reading, setReading] = useState<ImportReading | null>(null);
-  const [batches, setBatches] = useState<ImportEntry[][]>([]);
-  const [previews, setPreviews] = useState<ImportPreview[]>([]);
-  const [results, setResults] = useState<ImportResult[]>([]);
+  const [stored, setStored] = useState<Map<string, string>>(new Map());
+  const [summary, setSummary] = useState<ImportPreview | null>(null);
+  const [batches, setBatches] = useState<ImportWrite[][]>([]);
+  const [results, setResults] = useState<ImportCounts[]>([]);
   const [policy, setPolicy] = useState<ImportPolicy>("skip");
   const [confirming, setConfirming] = useState(false);
 
@@ -78,22 +79,21 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
     if (phase.step === "done") finished.current?.focus();
   }, [phase.step]);
 
-  const check = async (version: number, parts: ImportEntry[][], from: number, done: ImportPreview[]) => {
-    const answers = done.slice(0, from);
-    for (let part = from; part < parts.length; part++) {
-      setPhase({ step: "checking", part });
-      try {
-        answers.push(await api<ImportPreview>("/api/import", request(parts[part], "skip", true)));
-      } catch (cause) {
-        if (version !== pick.current) return;
-        setPreviews(answers);
-        setPhase({ step: "failed", message: requestFailure(cause), part });
-        return;
-      }
+  const check = async (version: number, found: ImportReading) => {
+    setPhase({ step: "checking", part: 0 });
+    try {
+      const journal = await loadJournal(vault);
+      const sample = found.days.find((day) => day.content.trim() !== "") ?? found.days[0];
+      const room = await plainApi<ImportRoom>("/api/import", request(await importBody(vault, [{ date: sample.date, action: "create", content: sample.content }], true)));
       if (version !== pick.current) return;
+      const days = journalDays(journal.dailyEntries);
+      setStored(days);
+      setSummary(previewImport(days, found.days, room));
+      setPhase({ step: "preview" });
+    } catch (cause) {
+      if (version !== pick.current) return;
+      setPhase({ step: "failed", message: requestFailure(cause), part: 0 });
     }
-    setPreviews(answers);
-    setPhase({ step: "preview" });
   };
 
   const choose = async (input: HTMLInputElement) => {
@@ -101,8 +101,8 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
     const files = Array.from(input.files ?? [], (file) => ({ path: file.webkitRelativePath || file.name, blob: file }));
     input.value = "";
     setReading(null);
+    setSummary(null);
     setBatches([]);
-    setPreviews([]);
     setResults([]);
     setPolicy("skip");
     if (files.length === 0) { setPhase({ step: "idle" }); return; }
@@ -115,30 +115,32 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
       return;
     }
     if (version !== pick.current) return;
-    const parts = importBatches(found.days);
     setReading(found);
-    setBatches(parts);
-    if (parts.length === 0) { setPhase({ step: "preview" }); return; }
-    await check(version, parts, 0, []);
+    if (found.days.length === 0) { setPhase({ step: "preview" }); return; }
+    await check(version, found);
   };
 
-  const commit = async (from: number, done: ImportResult[]) => {
+  const commit = async (from: number, done: ImportCounts[]) => {
     const version = pick.current;
+    const planned = reading ? classify(stored, reading.days, policy) : null;
+    if (!planned) return;
+    const parts = from === 0 ? writeBatches(planned.writes) : batches;
+    setBatches(parts);
     const answers = done.slice(0, from);
-    for (let part = from; part < batches.length; part++) {
+    for (let part = from; part < parts.length; part++) {
       setPhase({ step: "importing", part });
       try {
-        answers.push(await api<ImportResult>("/api/import", request(batches[part], policy, false)));
+        answers.push(await plainApi<ImportCounts>("/api/import", request(await importBody(vault, parts[part], false))));
       } catch (cause) {
-        if (version !== pick.current) { setStatus(`${stoppedText(part, batches.length)} ${requestFailure(cause)}`, "error"); return; }
+        if (version !== pick.current) { setStatus(`${stoppedText(part, parts.length)} ${requestFailure(cause)}`, "error"); return; }
         setResults(answers);
         setPhase({ step: "stopped", part, message: requestFailure(cause) });
         return;
       }
       const day = localDateString();
-      if (batches[part].some((entry) => entry.date === day)) setTodayWritten(true);
+      if (parts[part].some((entry) => entry.date === day)) setTodayWritten(true);
     }
-    const result = answers.reduce(addResults);
+    const result = planned.result;
     setStatus(importResultText(result), "success");
     if (version !== pick.current) return;
     setResults(answers);
@@ -148,8 +150,8 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
   const reset = () => {
     pick.current++;
     setReading(null);
+    setSummary(null);
     setBatches([]);
-    setPreviews([]);
     setResults([]);
     setPolicy("skip");
     setPhase({ step: "idle" });
@@ -157,7 +159,6 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
   };
 
   const working = phase.step === "reading" || phase.step === "checking" || phase.step === "importing";
-  const summary = batches.length > 0 && previews.length === batches.length ? sumPreviews(previews) : null;
   const plan = summary ? summary[policy] : null;
   const days = plan ? writtenDays(plan) : 0;
   const storage = summary ? storageText(summary, policy) : null;
@@ -175,10 +176,10 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
         <input ref={filesInput} type="file" multiple accept=".json,.zip,.md,.markdown,.txt" hidden onChange={(event) => { void choose(event.currentTarget); }} />
         <input ref={(element) => { folderInput.current = element; element?.setAttribute("webkitdirectory", ""); }} type="file" hidden onChange={(event) => { void choose(event.currentTarget); }} />
         {phase.step === "reading" && <p className={frameStyles.saveNote} role="status">Reading the files on this device…</p>}
-        {phase.step === "checking" && <p className={frameStyles.saveNote} role="status">{checkingText(phase.part, batches.length)}</p>}
+        {phase.step === "checking" && <p className={frameStyles.saveNote} role="status">{checkingText(0, 1)}</p>}
         {phase.step === "failed" && <div role="alert" className={styles.alert}>
           <p>{phase.message}</p>
-          {phase.part !== null && <button className="secondary" type="button" disabled={restoring} onClick={() => { void check(pick.current, batches, phase.part ?? 0, previews); }}>Try again</button>}
+          {phase.part !== null && reading && <button className="secondary" type="button" disabled={restoring} onClick={() => { void check(pick.current, reading); }}>Try again</button>}
         </div>}
       </div>
     </Row>

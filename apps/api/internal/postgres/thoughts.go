@@ -30,9 +30,6 @@ func (s *Store) CreateThoughtType(ctx context.Context, userID int64, name string
 		row, err = queries.CreateThoughtType(ctx, gen.CreateThoughtTypeParams{UserID: userID, Name: name})
 		return err
 	})
-	if errors.Is(err, pgx.ErrNoRows) || isDuplicateThoughtType(err) {
-		return thoughts.ThoughtType{}, thoughts.ErrDuplicateType
-	}
 	if err != nil {
 		return thoughts.ThoughtType{}, err
 	}
@@ -45,9 +42,6 @@ func (s *Store) RenameThoughtType(ctx context.Context, userID, id int64, name st
 		row, err = queries.RenameThoughtType(ctx, gen.RenameThoughtTypeParams{UserID: userID, ID: id, Name: name})
 		return err
 	})
-	if isDuplicateThoughtType(err) {
-		return thoughts.ThoughtType{}, thoughts.ErrDuplicateType
-	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return thoughts.ThoughtType{}, thoughts.ErrThoughtTypeMissing
 	}
@@ -75,7 +69,7 @@ func (s *Store) GetThought(ctx context.Context, userID, id int64) (thoughts.Thou
 	if err != nil {
 		return thoughts.Thought{}, err
 	}
-	return thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt), nil
+	return thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt), nil
 }
 
 func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.Input, now time.Time) (thoughts.Thought, error) {
@@ -89,6 +83,7 @@ func (s *Store) CreateThought(ctx context.Context, userID int64, input thoughts.
 	err := s.withCap(ctx, userID, func(queries *gen.Queries) (err error) {
 		id, err = queries.CreateThought(ctx, gen.CreateThoughtParams{
 			UserID: userID, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
+			Words: int32(input.Words), Excerpt: input.Excerpt,
 			CreatedAt: pgtype.Timestamptz{Time: now.UTC().Truncate(time.Millisecond), Valid: true},
 		})
 		return missingThoughtType(err)
@@ -109,6 +104,7 @@ func (s *Store) UpdateThought(ctx context.Context, userID, id int64, input thoug
 	err := s.withCap(ctx, userID, func(queries *gen.Queries) error {
 		_, err := queries.UpdateThought(ctx, gen.UpdateThoughtParams{
 			UserID: userID, ID: id, TypeID: int8FromPointer(input.TypeID), Title: textFromPointer(input.Title), Content: input.Content,
+			Words: int32(input.Words), Excerpt: input.Excerpt,
 			UpdatedAt: pgtype.Timestamptz{Time: now.UTC(), Valid: true},
 		})
 		return missingThoughtType(err)
@@ -122,6 +118,16 @@ func (s *Store) UpdateThought(ctx context.Context, userID, id int64, input thoug
 	return s.GetThought(ctx, userID, id)
 }
 
+func (s *Store) SetThoughtPlace(ctx context.Context, userID, id int64, place *string) error {
+	return s.withCap(ctx, userID, func(queries *gen.Queries) error {
+		count, err := queries.SetThoughtPlace(ctx, gen.SetThoughtPlaceParams{UserID: userID, ID: id, Place: textFromPointer(place)})
+		if err == nil && count == 0 {
+			return thoughts.ErrThoughtMissing
+		}
+		return err
+	})
+}
+
 func (s *Store) DeleteThought(ctx context.Context, userID, id int64) error {
 	return s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
 		count, err := queries.DeleteThought(ctx, gen.DeleteThoughtParams{UserID: userID, ID: id})
@@ -132,31 +138,30 @@ func (s *Store) DeleteThought(ctx context.Context, userID, id int64) error {
 	})
 }
 
-func (s *Store) SearchThoughts(ctx context.Context, userID int64, query string, typeID *int64) ([]thoughts.Thought, error) {
+func (s *Store) ListThoughts(ctx context.Context, userID int64, typeID *int64) ([]thoughts.Thought, error) {
 	if err := s.validateThoughtType(ctx, userID, typeID); err != nil {
 		return nil, err
 	}
-	pattern := thoughts.LikePattern(query)
 	queries := gen.New(s.db)
 	values := []thoughts.Thought{}
 	if typeID == nil {
-		rows, err := queries.SearchThoughts(ctx, gen.SearchThoughtsParams{UserID: userID, Pattern: pattern})
+		rows, err := queries.ListThoughts(ctx, userID)
 		if err != nil {
 			return nil, err
 		}
 		for _, row := range rows {
-			values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt))
+			values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt))
 		}
 		return values, nil
 	}
-	rows, err := queries.SearchThoughtsByType(ctx, gen.SearchThoughtsByTypeParams{
-		UserID: userID, TypeID: int8FromPointer(typeID), Pattern: pattern,
+	rows, err := queries.ListThoughtsByType(ctx, gen.ListThoughtsByTypeParams{
+		UserID: userID, TypeID: int8FromPointer(typeID),
 	})
 	if err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
-		values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt))
+		values = append(values, thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt))
 	}
 	return values, nil
 }
@@ -175,9 +180,9 @@ func (s *Store) validateThoughtType(ctx context.Context, userID int64, id *int64
 	return nil
 }
 
-func thoughtFromRow(id int64, typeID pgtype.Int8, typeName string, title pgtype.Text, content string, createdAt, updatedAt pgtype.Timestamptz) thoughts.Thought {
+func thoughtFromRow(id int64, typeID pgtype.Int8, typeName string, title pgtype.Text, content string, place pgtype.Text, createdAt, updatedAt pgtype.Timestamptz) thoughts.Thought {
 	return thoughts.Thought{
-		ID: id, TypeID: int8Pointer(typeID), TypeName: typeName, Title: textPointer(title), Content: content,
+		ID: id, TypeID: int8Pointer(typeID), TypeName: typeName, Title: textPointer(title), Content: content, Place: textPointer(place),
 		CreatedAt: *timestampString(createdAt), UpdatedAt: *timestampString(updatedAt),
 	}
 }
@@ -218,11 +223,6 @@ func missingThoughtType(err error) error {
 	return err
 }
 
-func isDuplicateThoughtType(err error) bool {
-	var databaseError *pgconn.PgError
-	return errors.As(err, &databaseError) && databaseError.Code == "23505" && databaseError.ConstraintName == "thought_types_user_ascii_name_unique"
-}
-
 func (s *Store) ListThoughtsCreatedBetween(ctx context.Context, userID int64, from, to time.Time) ([]thoughts.Thought, error) {
 	rows, err := gen.New(s.db).ListThoughtsCreatedBetween(ctx, gen.ListThoughtsCreatedBetweenParams{
 		UserID:      userID,
@@ -234,7 +234,7 @@ func (s *Store) ListThoughtsCreatedBetween(ctx context.Context, userID int64, fr
 	}
 	values := make([]thoughts.Thought, len(rows))
 	for index, row := range rows {
-		values[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.CreatedAt, row.UpdatedAt)
+		values[index] = thoughtFromRow(row.ID, row.TypeID, row.TypeName, row.Title, row.Content, row.Place, row.CreatedAt, row.UpdatedAt)
 	}
 	return values, nil
 }

@@ -1,6 +1,7 @@
 package daily
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -33,22 +34,47 @@ func TestMonthReturnsExactUTCBounds(t *testing.T) {
 	}
 }
 
-func TestContentRequiresAStringAndIgnoresExtraKeys(t *testing.T) {
-	content, err := Content(map[string]json.RawMessage{
-		"content": json.RawMessage(`"written"`),
-		"extra":   json.RawMessage(`true`),
-	})
-	if err != nil || content != "written" {
-		t.Fatalf("Content = %q, %v", content, err)
+func sealed(text string) string {
+	return "e1." + base64.RawURLEncoding.EncodeToString(append(make([]byte, 28), text...))
+}
+
+func TestSealedEntryNeedsEnvelopesAndWordsAndIgnoresExtraKeys(t *testing.T) {
+	quote := func(value string) json.RawMessage {
+		encoded, _ := json.Marshal(value)
+		return encoded
 	}
-	for _, object := range []map[string]json.RawMessage{
-		{},
-		{"content": json.RawMessage(`null`)},
-		{"content": json.RawMessage(`7`)},
-		{"content": json.RawMessage(`"a\u0000b"`)},
+	valid := func() map[string]json.RawMessage {
+		return map[string]json.RawMessage{
+			"content": quote(sealed("written")), "excerpt": quote(sealed("written")), "words": json.RawMessage(`1`), "extra": json.RawMessage(`true`),
+		}
+	}
+	entry, err := SealedEntry(valid())
+	if err != nil || entry != (Sealed{Content: sealed("written"), Excerpt: sealed("written"), Words: 1}) {
+		t.Fatalf("SealedEntry = %#v, %v", entry, err)
+	}
+	for name, change := range map[string][2]any{
+		"no content":     {"content", nil},
+		"null content":   {"content", json.RawMessage(`null`)},
+		"number content": {"content", json.RawMessage(`7`)},
+		"plain content":  {"content", quote("written")},
+		"short envelope": {"content", quote("e1.AAAA")},
+		"bad alphabet":   {"content", quote(sealed("written") + "+")},
+		"too long":       {"content", quote(sealed(strings.Repeat("x", MaxDayBytes+1)))},
+		"no excerpt":     {"excerpt", nil},
+		"plain excerpt":  {"excerpt", quote("written")},
+		"long excerpt":   {"excerpt", quote(sealed(strings.Repeat("x", 4*320+1)))},
+		"no words":       {"words", nil},
+		"text words":     {"words", quote("1")},
+		"negative words": {"words", json.RawMessage(`-1`)},
 	} {
-		if _, err := Content(object); err == nil {
-			t.Fatalf("Content(%s) succeeded", object["content"])
+		object := valid()
+		if change[1] == nil {
+			delete(object, change[0].(string))
+		} else {
+			object[change[0].(string)] = change[1].(json.RawMessage)
+		}
+		if _, err := SealedEntry(object); !errors.Is(err, ErrInvalidEntry) {
+			t.Fatalf("%s: SealedEntry error = %v", name, err)
 		}
 	}
 }

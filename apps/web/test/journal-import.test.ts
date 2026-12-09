@@ -4,8 +4,8 @@ import test from "node:test";
 import { categoryFromHash, categoryHref } from "../features/settings/settings-model";
 import { dayInZone } from "../lib/dates";
 import {
-  combineDays, conflictLine, foundText, importBatches, importBody, importQuestion, importResultText, leftOutLines, MAX_DAY_BYTES, planLines,
-  progressText, readImportFiles, saveBodyBytes, sourceLines, stoppedText, storageText, sumPreviews, writtenDays, type ImportFile, type ImportItem
+  combineDays, conflictLine, foundText, importQuestion, importResultText, leftOutLines, MAX_DAY_BYTES, planLines,
+  progressText, readImportFiles, saveBodyBytes, sourceLines, stoppedText, storageText, writtenDays, type ImportFile, type ImportItem
 } from "../lib/journal-import";
 import type { ImportPlan, ImportPreview, ImportResult } from "../lib/types";
 import { zipBlob } from "./zip-fixture";
@@ -150,6 +150,17 @@ test("a Dearo backup adds its journal days and counts what it leaves out", async
   assert.ok(leftOutLines(reading, today).includes("Only journal days are imported from a Dearo backup; 3 thoughts and goals were left out."));
 });
 
+test("a backup downloaded today, schema 5 with places, is read as a Dearo backup", async () => {
+  const reading = await read([file("dearo-2026-12-09.json", JSON.stringify({
+    schemaVersion: 5, exportedAt: "2026-12-09T10:00:00.000Z", settings: { appearanceMode: "system", accentColor: "green", birthDate: null },
+    dailyEntries: [{ date: "2026-12-08", content: "Kew.\n", place: { lat: 51.4787, lon: -0.2956, accuracy: 35, label: "Kew Gardens" }, createdAt: "2026-12-08T10:00:00.000Z", updatedAt: "2026-12-08T10:00:00.000Z" }],
+    thoughtTypes: [], thoughts: [], wishlistItems: []
+  }))]);
+  assert.deepEqual(reading.days, [{ date: "2026-12-08", content: "Kew." }]);
+  assert.deepEqual(sourceLines(reading.sources), ["Dearo backup: 1 file, 1 day"]);
+  assert.deepEqual(reading.notImported, []);
+});
+
 test("days combine timed entries first, drop NUL, future and too-long days, and never repeat a tag", () => {
   const item = (fields: Partial<ImportItem>): ImportItem => ({ date: "2024-05-01", text: "", tags: [], at: null, path: "a", ...fields });
   const nul = String.fromCharCode(0);
@@ -184,29 +195,12 @@ test("the save body size is the UTF-8 size of JSON.stringify", () => {
   assert.equal(saveBodyBytes("\u2028"), 5);
 });
 
-test("batches hold at most 5000 days and the byte limit, counted from the exact body, oldest first", () => {
-  const days = Array.from({ length: 12_001 }, (_, index) => ({ date: new Date(Date.UTC(1990, 0, 1 + index)).toISOString().slice(0, 10), content: `Day ${index} \u00e9 "q"` }));
-  const batches = importBatches(days);
-  assert.deepEqual(batches.map((batch) => batch.length), [5000, 5000, 2001]);
-  assert.deepEqual(batches.flat(), days);
-
-  const small = importBatches(days.slice(0, 50), 5000, 400);
-  for (const [index, batch] of small.entries()) {
-    const size = Buffer.byteLength(importBody(batch, "replace", false));
-    assert.ok(size <= 400, `batch ${index} is ${size} bytes`);
-    const next = small[index + 1]?.[0];
-    if (next) assert.ok(Buffer.byteLength(importBody([...batch, next], "replace", false)) > 400, `batch ${index} could hold one more day`);
-  }
-  assert.deepEqual(small.flat(), days.slice(0, 50));
-  assert.equal(importBody([{ date: "2024-01-01", content: "a" }], "skip", true), "{\"entries\":[{\"date\":\"2024-01-01\",\"content\":\"a\"}],\"policy\":\"skip\",\"dryRun\":true}");
-});
-
-test("previews of several batches add up, and the plan, question and result follow the counts", () => {
+test("the plan, question and result follow the counts", () => {
   const preview = (fields: Partial<ImportPreview>): ImportPreview => ({ skip: plan(), merge: plan(), replace: plan(), conflicts: [], used: 0, cap: 0, ...fields });
-  const sum = sumPreviews([
-    preview({ skip: plan({ created: 300, skipped: 5, bytes: 1000 }), replace: plan({ created: 300, replaced: 5, bytes: 4000 }), conflicts: [{ date: "2024-01-05", existingWords: 120, importedWords: 1 }], used: 10, cap: 100 }),
-    preview({ skip: plan({ created: 12, skipped: 4, identical: 4, bytes: 500 }), replace: plan({ created: 12, replaced: 4, identical: 4, bytes: 2000, tooLong: [] }), conflicts: [{ date: "2025-02-01", existingWords: 1, importedWords: 80 }], used: 10, cap: 100 })
-  ]);
+  const sum = preview({
+    skip: plan({ created: 312, skipped: 9, identical: 4, bytes: 1500 }), replace: plan({ created: 312, replaced: 9, identical: 4, bytes: 6000 }),
+    conflicts: [{ date: "2024-01-05", existingWords: 120, importedWords: 1 }, { date: "2025-02-01", existingWords: 1, importedWords: 80 }], used: 10, cap: 100
+  });
   assert.deepEqual(sum.skip, plan({ created: 312, skipped: 9, identical: 4, bytes: 1500 }));
   assert.deepEqual(sum.replace, plan({ created: 312, replaced: 9, identical: 4, bytes: 6000 }));
   assert.deepEqual(sum.conflicts.map((conflict) => conflict.date), ["2024-01-05", "2025-02-01"]);

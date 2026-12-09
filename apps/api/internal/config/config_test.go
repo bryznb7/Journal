@@ -402,3 +402,25 @@ func TestEmailDailyLimitConfig(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaDirConfig(t *testing.T) {
+	values := map[string]string{
+		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST":      "mailpit",
+		"SMTP_PORT":      "1025",
+		"SMTP_FROM":      "daybook@localhost",
+	}
+	get := func(key string) string { return values[key] }
+	if config, err := Load(get); err != nil || config.MediaDir != "" {
+		t.Fatalf("unset media dir = %q, %v", config.MediaDir, err)
+	}
+	values["DAYBOOK_MEDIA_DIR"] = " /data/media "
+	if config, err := Load(get); err != nil || config.MediaDir != "/data/media" {
+		t.Fatalf("media dir = %q, %v", config.MediaDir, err)
+	}
+	values["DAYBOOK_MEDIA_DIR"] = "data/media"
+	if _, err := Load(get); err == nil || !strings.Contains(err.Error(), "DAYBOOK_MEDIA_DIR") {
+		t.Fatalf("relative media dir accepted: %v", err)
+	}
+}

@@ -1,3 +1,4 @@
+import { countWords } from "./crypto";
 import { shortDay } from "./dates";
 import { addDays, lastDays } from "./activity";
 import { weekdayName } from "./review";
@@ -6,9 +7,7 @@ import type { Dashboard } from "./types";
 type Day = { date: string; words: number };
 export type SavedDay = { date: string; content: string };
 
-const separators = /[\s\u0085]+/;
-
-export const entryWords = (content: string) => content.split(separators).filter(Boolean).length;
+export const entryWords = countWords;
 export const isBlankEntry = (content: string) => entryWords(content) === 0;
 
 export function withSavedDay(activity: Dashboard["activity"], saved: SavedDay | null): Dashboard["activity"] {

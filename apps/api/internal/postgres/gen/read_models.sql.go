@@ -38,10 +38,10 @@ func (q *Queries) GetOnThisDayBounds(ctx context.Context, userID int64) (GetOnTh
 }
 
 const listDashboardEntries = `-- name: ListDashboardEntries :many
-SELECT date, content
+SELECT date, words
 FROM daily_entries
 WHERE user_id = $1 AND date >= $2 AND date < $3
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date
 `
 
@@ -52,8 +52,8 @@ type ListDashboardEntriesParams struct {
 }
 
 type ListDashboardEntriesRow struct {
-	Date    pgtype.Date `json:"date"`
-	Content string      `json:"content"`
+	Date  pgtype.Date `json:"date"`
+	Words int32       `json:"words"`
 }
 
 func (q *Queries) ListDashboardEntries(ctx context.Context, arg ListDashboardEntriesParams) ([]ListDashboardEntriesRow, error) {
@@ -65,7 +65,7 @@ func (q *Queries) ListDashboardEntries(ctx context.Context, arg ListDashboardEnt
 	var items []ListDashboardEntriesRow
 	for rows.Next() {
 		var i ListDashboardEntriesRow
-		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+		if err := rows.Scan(&i.Date, &i.Words); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -129,10 +129,10 @@ func (q *Queries) ListDashboardWishlist(ctx context.Context, userID int64) ([]Li
 }
 
 const listFirstMemoryEntries = `-- name: ListFirstMemoryEntries :many
-SELECT date, content
+SELECT date, words, excerpt
 FROM daily_entries
 WHERE user_id = $1
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date DESC
 LIMIT $2::int
 `
@@ -144,7 +144,8 @@ type ListFirstMemoryEntriesParams struct {
 
 type ListFirstMemoryEntriesRow struct {
 	Date    pgtype.Date `json:"date"`
-	Content string      `json:"content"`
+	Words   int32       `json:"words"`
+	Excerpt string      `json:"excerpt"`
 }
 
 func (q *Queries) ListFirstMemoryEntries(ctx context.Context, arg ListFirstMemoryEntriesParams) ([]ListFirstMemoryEntriesRow, error) {
@@ -156,7 +157,7 @@ func (q *Queries) ListFirstMemoryEntries(ctx context.Context, arg ListFirstMemor
 	var items []ListFirstMemoryEntriesRow
 	for rows.Next() {
 		var i ListFirstMemoryEntriesRow
-		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+		if err := rows.Scan(&i.Date, &i.Words, &i.Excerpt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -168,13 +169,12 @@ func (q *Queries) ListFirstMemoryEntries(ctx context.Context, arg ListFirstMemor
 }
 
 const listFirstMemoryThoughts = `-- name: ListFirstMemoryThoughts :many
-SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at,
+SELECT thoughts.id, thoughts.title, thoughts.excerpt, thoughts.created_at,
        coalesce(thought_types.name, 'Uncategorized')::text AS type_name
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
-  AND (btrim(coalesce(thoughts.title, ''), E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
-       OR btrim(thoughts.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> '')
+  AND thoughts.words > 0
 ORDER BY thoughts.created_at DESC, thoughts.id DESC
 LIMIT $2::int
 `
@@ -187,7 +187,7 @@ type ListFirstMemoryThoughtsParams struct {
 type ListFirstMemoryThoughtsRow struct {
 	ID        int64              `json:"id"`
 	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
+	Excerpt   string             `json:"excerpt"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	TypeName  string             `json:"type_name"`
 }
@@ -204,7 +204,7 @@ func (q *Queries) ListFirstMemoryThoughts(ctx context.Context, arg ListFirstMemo
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
-			&i.Content,
+			&i.Excerpt,
 			&i.CreatedAt,
 			&i.TypeName,
 		); err != nil {
@@ -219,10 +219,10 @@ func (q *Queries) ListFirstMemoryThoughts(ctx context.Context, arg ListFirstMemo
 }
 
 const listNextMemoryEntries = `-- name: ListNextMemoryEntries :many
-SELECT date, content
+SELECT date, words, excerpt
 FROM daily_entries
 WHERE user_id = $1 AND date < $2
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date DESC
 LIMIT $3::int
 `
@@ -235,7 +235,8 @@ type ListNextMemoryEntriesParams struct {
 
 type ListNextMemoryEntriesRow struct {
 	Date    pgtype.Date `json:"date"`
-	Content string      `json:"content"`
+	Words   int32       `json:"words"`
+	Excerpt string      `json:"excerpt"`
 }
 
 func (q *Queries) ListNextMemoryEntries(ctx context.Context, arg ListNextMemoryEntriesParams) ([]ListNextMemoryEntriesRow, error) {
@@ -247,7 +248,7 @@ func (q *Queries) ListNextMemoryEntries(ctx context.Context, arg ListNextMemoryE
 	var items []ListNextMemoryEntriesRow
 	for rows.Next() {
 		var i ListNextMemoryEntriesRow
-		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+		if err := rows.Scan(&i.Date, &i.Words, &i.Excerpt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -259,15 +260,14 @@ func (q *Queries) ListNextMemoryEntries(ctx context.Context, arg ListNextMemoryE
 }
 
 const listNextMemoryThoughts = `-- name: ListNextMemoryThoughts :many
-SELECT thoughts.id, thoughts.title, thoughts.content, thoughts.created_at,
+SELECT thoughts.id, thoughts.title, thoughts.excerpt, thoughts.created_at,
        coalesce(thought_types.name, 'Uncategorized')::text AS type_name
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
   AND (thoughts.created_at < $2
        OR (thoughts.created_at = $2 AND thoughts.id < $3))
-  AND (btrim(coalesce(thoughts.title, ''), E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
-       OR btrim(thoughts.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> '')
+  AND thoughts.words > 0
 ORDER BY thoughts.created_at DESC, thoughts.id DESC
 LIMIT $4::int
 `
@@ -282,7 +282,7 @@ type ListNextMemoryThoughtsParams struct {
 type ListNextMemoryThoughtsRow struct {
 	ID        int64              `json:"id"`
 	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
+	Excerpt   string             `json:"excerpt"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	TypeName  string             `json:"type_name"`
 }
@@ -304,7 +304,7 @@ func (q *Queries) ListNextMemoryThoughts(ctx context.Context, arg ListNextMemory
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
-			&i.Content,
+			&i.Excerpt,
 			&i.CreatedAt,
 			&i.TypeName,
 		); err != nil {
@@ -319,10 +319,10 @@ func (q *Queries) ListNextMemoryThoughts(ctx context.Context, arg ListNextMemory
 }
 
 const listOnThisDayEntries = `-- name: ListOnThisDayEntries :many
-SELECT date, content
+SELECT date, words, excerpt
 FROM daily_entries
 WHERE user_id = $1 AND date = ANY($2::date[])
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date DESC
 LIMIT 21
 `
@@ -334,7 +334,8 @@ type ListOnThisDayEntriesParams struct {
 
 type ListOnThisDayEntriesRow struct {
 	Date    pgtype.Date `json:"date"`
-	Content string      `json:"content"`
+	Words   int32       `json:"words"`
+	Excerpt string      `json:"excerpt"`
 }
 
 func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEntriesParams) ([]ListOnThisDayEntriesRow, error) {
@@ -346,7 +347,7 @@ func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEnt
 	var items []ListOnThisDayEntriesRow
 	for rows.Next() {
 		var i ListOnThisDayEntriesRow
-		if err := rows.Scan(&i.Date, &i.Content); err != nil {
+		if err := rows.Scan(&i.Date, &i.Words, &i.Excerpt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -358,18 +359,17 @@ func (q *Queries) ListOnThisDayEntries(ctx context.Context, arg ListOnThisDayEnt
 }
 
 const listOnThisDayThoughts = `-- name: ListOnThisDayThoughts :many
-SELECT matches.id, matches.title, matches.content, matches.created_at,
+SELECT matches.id, matches.title, matches.excerpt, matches.created_at,
        coalesce(thought_types.name, 'Uncategorized')::text AS type_name
 FROM unnest($1::tstzrange[]) AS spans (span)
 CROSS JOIN LATERAL (
-    SELECT thoughts.id, thoughts.user_id, thoughts.type_id, thoughts.title, thoughts.content, thoughts.created_at
+    SELECT thoughts.id, thoughts.user_id, thoughts.type_id, thoughts.title, thoughts.excerpt, thoughts.created_at
     FROM thoughts
     WHERE thoughts.user_id = $2
       AND thoughts.created_at >= lower(spans.span) AND thoughts.created_at < upper(spans.span)
       AND thoughts.created_at < $3
       AND to_char(thoughts.created_at AT TIME ZONE $4::text, 'MM-DD') = ANY($5::text[])
-      AND (btrim(coalesce(thoughts.title, ''), E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
-           OR btrim(thoughts.content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> '')
+      AND thoughts.words > 0
     ORDER BY thoughts.created_at DESC, thoughts.id DESC
     LIMIT 21
 ) AS matches
@@ -389,7 +389,7 @@ type ListOnThisDayThoughtsParams struct {
 type ListOnThisDayThoughtsRow struct {
 	ID        int64              `json:"id"`
 	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
+	Excerpt   string             `json:"excerpt"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	TypeName  string             `json:"type_name"`
 }
@@ -412,7 +412,7 @@ func (q *Queries) ListOnThisDayThoughts(ctx context.Context, arg ListOnThisDayTh
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
-			&i.Content,
+			&i.Excerpt,
 			&i.CreatedAt,
 			&i.TypeName,
 		); err != nil {
@@ -428,7 +428,7 @@ func (q *Queries) ListOnThisDayThoughts(ctx context.Context, arg ListOnThisDayTh
 
 const listRecentThoughts = `-- name: ListRecentThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
+       thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
 FROM thoughts
 LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
 WHERE thoughts.user_id = $1
@@ -442,6 +442,7 @@ type ListRecentThoughtsRow struct {
 	TypeName  string             `json:"type_name"`
 	Title     pgtype.Text        `json:"title"`
 	Content   string             `json:"content"`
+	Place     pgtype.Text        `json:"place"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
@@ -461,6 +462,7 @@ func (q *Queries) ListRecentThoughts(ctx context.Context, userID int64) ([]ListR
 			&i.TypeName,
 			&i.Title,
 			&i.Content,
+			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -478,7 +480,7 @@ const listWrittenDates = `-- name: ListWrittenDates :many
 SELECT date
 FROM daily_entries
 WHERE user_id = $1
-  AND btrim(content, E'\t\n\x0b\f\r ' || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196) || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232) || chr(8233) || chr(8239) || chr(8287) || chr(12288) || chr(65279) || chr(133)) <> ''
+  AND words > 0
 ORDER BY date
 `
 
@@ -495,222 +497,6 @@ func (q *Queries) ListWrittenDates(ctx context.Context, userID int64) ([]pgtype.
 			return nil, err
 		}
 		items = append(items, date)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchAllThoughts = `-- name: SearchAllThoughts :many
-SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
-       thoughts.title, thoughts.content, thoughts.created_at, thoughts.updated_at
-FROM thoughts
-LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_types.id = thoughts.type_id
-WHERE thoughts.user_id = $1
-  AND ($2::text IS NULL
-       OR thoughts.id IN (
-           SELECT matching.id
-           FROM thoughts AS matching
-           WHERE matching.user_id = $1
-             AND (lower(coalesce(matching.title, '')) LIKE $2::text ESCAPE '\'
-                  OR lower(matching.content) LIKE $2::text ESCAPE '\'
-                  OR ($3::text IS NOT NULL
-                      AND matching.search_vector @@ to_tsquery('simple'::regconfig, $3::text)))
-           UNION ALL
-           SELECT typed.id
-           FROM thoughts AS typed
-           JOIN thought_types AS matching_types ON matching_types.user_id = typed.user_id AND matching_types.id = typed.type_id
-           WHERE typed.user_id = $1
-             AND lower(matching_types.name) LIKE $2::text ESCAPE '\'))
-  AND ($4::timestamptz IS NULL OR thoughts.created_at >= $4::timestamptz)
-  AND ($5::timestamptz IS NULL OR thoughts.created_at < $5::timestamptz)
-  AND ($6::text IS NULL
-       OR coalesce(thoughts.title, '') ~* $6::text
-       OR thoughts.content ~* $6::text)
-ORDER BY coalesce(ts_rank(thoughts.search_vector, to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
-         thoughts.updated_at DESC, thoughts.id DESC
-LIMIT $7::int
-`
-
-type SearchAllThoughtsParams struct {
-	UserID      int64              `json:"user_id"`
-	Pattern     pgtype.Text        `json:"pattern"`
-	Tsq         pgtype.Text        `json:"tsq"`
-	CreatedFrom pgtype.Timestamptz `json:"created_from"`
-	CreatedTo   pgtype.Timestamptz `json:"created_to"`
-	TagPattern  pgtype.Text        `json:"tag_pattern"`
-	RowLimit    int32              `json:"row_limit"`
-}
-
-type SearchAllThoughtsRow struct {
-	ID        int64              `json:"id"`
-	TypeID    pgtype.Int8        `json:"type_id"`
-	TypeName  string             `json:"type_name"`
-	Title     pgtype.Text        `json:"title"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) SearchAllThoughts(ctx context.Context, arg SearchAllThoughtsParams) ([]SearchAllThoughtsRow, error) {
-	rows, err := q.db.Query(ctx, searchAllThoughts,
-		arg.UserID,
-		arg.Pattern,
-		arg.Tsq,
-		arg.CreatedFrom,
-		arg.CreatedTo,
-		arg.TagPattern,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchAllThoughtsRow
-	for rows.Next() {
-		var i SearchAllThoughtsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.TypeID,
-			&i.TypeName,
-			&i.Title,
-			&i.Content,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchJournal = `-- name: SearchJournal :many
-SELECT date, content, created_at, updated_at
-FROM daily_entries
-WHERE user_id = $1
-  AND ($2::text IS NULL
-       OR lower(content) LIKE $2::text ESCAPE '\'
-       OR ($3::text IS NOT NULL
-           AND search_vector @@ to_tsquery('simple'::regconfig, $3::text)))
-  AND ($4::date IS NULL OR date >= $4::date)
-  AND ($5::date IS NULL OR date <= $5::date)
-  AND ($6::text IS NULL OR content ~* $6::text)
-ORDER BY coalesce(ts_rank(search_vector, to_tsquery('simple'::regconfig, $3::text)), 0) DESC,
-         updated_at DESC, date DESC
-LIMIT $7::int
-`
-
-type SearchJournalParams struct {
-	UserID     int64       `json:"user_id"`
-	Pattern    pgtype.Text `json:"pattern"`
-	Tsq        pgtype.Text `json:"tsq"`
-	FromDate   pgtype.Date `json:"from_date"`
-	ToDate     pgtype.Date `json:"to_date"`
-	TagPattern pgtype.Text `json:"tag_pattern"`
-	RowLimit   int32       `json:"row_limit"`
-}
-
-type SearchJournalRow struct {
-	Date      pgtype.Date        `json:"date"`
-	Content   string             `json:"content"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) SearchJournal(ctx context.Context, arg SearchJournalParams) ([]SearchJournalRow, error) {
-	rows, err := q.db.Query(ctx, searchJournal,
-		arg.UserID,
-		arg.Pattern,
-		arg.Tsq,
-		arg.FromDate,
-		arg.ToDate,
-		arg.TagPattern,
-		arg.RowLimit,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchJournalRow
-	for rows.Next() {
-		var i SearchJournalRow
-		if err := rows.Scan(
-			&i.Date,
-			&i.Content,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const searchWishlist = `-- name: SearchWishlist :many
-SELECT id, title, notes, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at
-FROM wishlist_items
-WHERE user_id = $1
-  AND (lower(title) LIKE $2::text ESCAPE '\'
-       OR lower(notes) LIKE $2::text ESCAPE '\'
-       OR lower(category) LIKE $2::text ESCAPE '\')
-ORDER BY updated_at DESC, id DESC
-LIMIT $3::int
-`
-
-type SearchWishlistParams struct {
-	UserID   int64  `json:"user_id"`
-	Pattern  string `json:"pattern"`
-	RowLimit int32  `json:"row_limit"`
-}
-
-type SearchWishlistRow struct {
-	ID          int64              `json:"id"`
-	Title       string             `json:"title"`
-	Notes       string             `json:"notes"`
-	Category    string             `json:"category"`
-	Progress    int32              `json:"progress"`
-	StartsOn    pgtype.Date        `json:"starts_on"`
-	EndsOn      pgtype.Date        `json:"ends_on"`
-	CompletedAt pgtype.Timestamptz `json:"completed_at"`
-	DroppedAt   pgtype.Timestamptz `json:"dropped_at"`
-	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) SearchWishlist(ctx context.Context, arg SearchWishlistParams) ([]SearchWishlistRow, error) {
-	rows, err := q.db.Query(ctx, searchWishlist, arg.UserID, arg.Pattern, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SearchWishlistRow
-	for rows.Next() {
-		var i SearchWishlistRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.Notes,
-			&i.Category,
-			&i.Progress,
-			&i.StartsOn,
-			&i.EndsOn,
-			&i.CompletedAt,
-			&i.DroppedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

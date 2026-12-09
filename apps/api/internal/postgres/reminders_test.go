@@ -325,10 +325,10 @@ func TestClaimDueRemindersSkipsWrittenDaysAndRepeats(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := time.Date(2026, 11, 5, 1, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, b, "2026-11-05", "  \n　", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, b, "2026-11-05", sealed("  \n　"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, c, "2026-11-05", "Hi", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, c, "2026-11-05", sealed("Hi"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	first := time.Date(2026, 11, 5, 12, 5, 0, 0, time.UTC)
@@ -411,10 +411,10 @@ func TestClaimDueRemindersCrossesMidnight(t *testing.T) {
 	save(t, store, wrote, "23:30", zone, endpoint(t, 10), nil)
 	save(t, store, pending, "23:30", zone, endpoint(t, 11), nil)
 	stamp := time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)
-	if _, err := store.SaveDailyEntry(ctx, wrote, "2026-11-05", "Hi", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, wrote, "2026-11-05", sealed("Hi"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveDailyEntry(ctx, wrote, "2026-11-06", "  ", nil, false, stamp); err != nil {
+	if _, err := store.SaveDailyEntry(ctx, wrote, "2026-11-06", sealed("  "), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
 	late := at(zone, "2026-11-06 00:10:00")
@@ -470,7 +470,7 @@ func TestBackupLeavesReminderAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if document.SchemaVersion != 4 || strings.Contains(string(encoded), "reminder") || strings.Contains(string(encoded), "endpoint") {
+	if document.SchemaVersion != BackupSchemaVersion || strings.Contains(string(encoded), "reminder") || strings.Contains(string(encoded), "endpoint") {
 		t.Fatalf("export = %s", encoded)
 	}
 	if _, err := store.RestoreBackup(ctx, alice, document); err != nil {

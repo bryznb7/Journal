@@ -2,8 +2,11 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func (s *Service) changeName(w http.ResponseWriter, r *http.Request) {
@@ -17,12 +20,12 @@ func (s *Service) changeName(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	var email string
-	if err := s.db.QueryRow(r.Context(), `UPDATE users SET display_name = $2 WHERE id = $1 RETURNING email`, id, name).Scan(&email); err != nil {
+	account := Account{ID: strconv.FormatInt(id, 10), Name: name}
+	if err := s.db.QueryRow(r.Context(), `UPDATE users SET display_name = $2 WHERE id = $1 RETURNING email, encryption_state`, id, name).Scan(&account.Email, &account.Encryption); err != nil {
 		s.internalError(w, r, "change name", err)
 		return
 	}
-	writeAuthJSON(w, 200, Account{ID: strconv.FormatInt(id, 10), Email: email, Name: name})
+	writeAuthJSON(w, 200, account)
 }
 
 func (s *Service) checkCurrentPassword(ctx context.Context, id int64, password string) (bool, error) {
@@ -34,11 +37,14 @@ func (s *Service) checkCurrentPassword(ctx context.Context, id int64, password s
 }
 
 func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
-	var input struct{ CurrentPassword, NewPassword string }
+	var input struct {
+		CurrentPassword, NewPassword string
+		Keys                         *keyInput
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
-	if !validPassword(input.NewPassword) {
+	if !validSecret(input.NewPassword) || !validKeys(input.Keys) {
 		writeAuthError(w, 400, "invalid_input", "New password must be at least 12 characters.")
 		return
 	}
@@ -58,7 +64,12 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	var email string
-	if err = tx.QueryRow(r.Context(), `UPDATE users SET password_hash = $2 WHERE id = $1 RETURNING lower(email)`, id, hash).Scan(&email); err != nil {
+	err = tx.QueryRow(r.Context(), `UPDATE users SET password_hash = $2, key_password = CASE WHEN encryption_state = 'none' THEN NULL ELSE $3 END WHERE id = $1 AND (encryption_state = 'none' OR $3 <> '') RETURNING lower(email)`, id, hash, wrappedPassword(input.Keys)).Scan(&email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		keysRequired(w)
+		return
+	}
+	if err != nil {
 		s.internalError(w, r, "change password", err)
 		return
 	}
@@ -89,13 +100,20 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
-	var input struct{ Email, CurrentPassword string }
+	var input struct {
+		Email, CurrentPassword, NewPassword string
+		Keys                                *keyInput
+	}
 	if !readJSON(w, r, &input) {
 		return
 	}
 	email := validEmail(input.Email)
-	if email == "" {
+	if email == "" || !validSecret(input.NewPassword) || !validKeys(input.Keys) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid email.")
+		return
+	}
+	if Encryption(r.Context()) != "none" && input.Keys == nil {
+		keysRequired(w)
 		return
 	}
 	id, _ := UserID(r.Context())
@@ -115,7 +133,12 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
-	raw, err := s.issueToken(r.Context(), id, "email", email)
+	pendingHash, err := hashPassword(input.NewPassword)
+	if err != nil {
+		s.internalError(w, r, "hash new password", err)
+		return
+	}
+	raw, err := s.issueToken(r.Context(), id, "email", email, pendingHash, wrappedPassword(input.Keys))
 	if err != nil {
 		s.internalError(w, r, "create email verification", err)
 		return

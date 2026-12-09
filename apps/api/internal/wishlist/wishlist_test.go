@@ -1,6 +1,7 @@
 package wishlist
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -8,35 +9,70 @@ import (
 	"testing"
 )
 
-func TestParseInputAppliesDefaultsAndTrims(t *testing.T) {
+func seal(text string) string {
+	return "e1." + base64.RawURLEncoding.EncodeToString(append(make([]byte, 28), text...))
+}
+
+func quoted(value string) json.RawMessage { return json.RawMessage(`"` + value + `"`) }
+
+func validObject() map[string]json.RawMessage {
+	return map[string]json.RawMessage{
+		"title": quoted(seal("Ship")), "notes": quoted(seal("notes")), "category": quoted(seal("Work")),
+		"progress": json.RawMessage(`35`), "startsOn": json.RawMessage(`"2026-09-01"`), "endsOn": json.RawMessage(`"2026-09-30"`),
+	}
+}
+
+func TestParseInputKeepsSealedValuesAndDefaults(t *testing.T) {
+	title, category := seal("  Trip  "), seal(" Travel ")
 	input, err := ParseInput(map[string]json.RawMessage{
-		"title": json.RawMessage(`"  Trip  "`), "startsOn": json.RawMessage(`"2026-09-03"`), "endsOn": json.RawMessage(`"2026-09-05"`),
+		"title": quoted(title), "category": quoted(category), "startsOn": json.RawMessage(`"2026-09-03"`), "endsOn": json.RawMessage(`"2026-09-05"`),
 	})
-	want := Input{Title: "Trip", Notes: "", Category: "Uncategorized", Progress: 0, StartsOn: "2026-09-03", EndsOn: "2026-09-05"}
+	want := Input{Title: title, Notes: "", Category: category, Progress: 0, StartsOn: "2026-09-03", EndsOn: "2026-09-05"}
 	if err != nil || !reflect.DeepEqual(input, want) {
 		t.Fatalf("ParseInput = %#v, %v; want %#v", input, err, want)
+	}
+
+	full, err := ParseInput(validObject())
+	if err != nil || full.Notes != seal("notes") || full.Progress != 35 || full.Title != seal("Ship") || full.Category != seal("Work") {
+		t.Fatalf("ParseInput = %#v, %v", full, err)
+	}
+
+	withEmptyNotes := validObject()
+	withEmptyNotes["notes"] = json.RawMessage(`""`)
+	if input, err := ParseInput(withEmptyNotes); err != nil || input.Notes != "" {
+		t.Fatalf("empty notes = %#v, %v", input, err)
+	}
+	withNullNotes := validObject()
+	withNullNotes["notes"] = json.RawMessage(`null`)
+	if input, err := ParseInput(withNullNotes); err != nil || input.Notes != "" {
+		t.Fatalf("null notes = %#v, %v", input, err)
 	}
 }
 
 func TestParseInputValidatesFieldsAndStatuses(t *testing.T) {
-	valid := map[string]json.RawMessage{
-		"title": json.RawMessage(`"Ship"`), "notes": json.RawMessage(`"notes"`), "category": json.RawMessage(`"Work"`),
-		"progress": json.RawMessage(`35`), "startsOn": json.RawMessage(`"2026-09-01"`), "endsOn": json.RawMessage(`"2026-09-30"`),
-	}
+	valid := validObject()
 	tests := []struct {
 		name, key string
 		raw       json.RawMessage
 		want      error
 	}{
-		{"title", "title", json.RawMessage(`"` + strings.Repeat("x", 201) + `"`), ErrInvalidTitle},
-		{"NUL title", "title", json.RawMessage(`"a\u0000b"`), ErrInvalidTitle},
+		{"missing title", "title", nil, ErrInvalidItem},
+		{"null title", "title", json.RawMessage(`null`), ErrInvalidItem},
+		{"numeric title", "title", json.RawMessage(`7`), ErrInvalidItem},
+		{"plain title", "title", json.RawMessage(`"Ship"`), ErrInvalidTitle},
+		{"long title", "title", quoted(seal(strings.Repeat("x", 801))), ErrInvalidTitle},
 		{"notes", "notes", json.RawMessage(`7`), ErrInvalidItem},
-		{"NUL notes", "notes", json.RawMessage(`"a\u0000b"`), ErrInvalidItem},
-		{"category", "category", json.RawMessage(`" "`), ErrInvalidCategory},
-		{"NUL category", "category", json.RawMessage(`"a\u0000b"`), ErrInvalidCategory},
+		{"plain notes", "notes", json.RawMessage(`"notes"`), ErrInvalidItem},
+		{"long notes", "notes", quoted(seal(strings.Repeat("x", 2*1024*1024))), ErrInvalidItem},
+		{"missing category", "category", nil, ErrInvalidCategory},
+		{"plain category", "category", json.RawMessage(`"Work"`), ErrInvalidCategory},
+		{"long category", "category", quoted(seal(strings.Repeat("x", 201))), ErrInvalidCategory},
 		{"progress", "progress", json.RawMessage(`101`), ErrInvalidProgress},
+		{"negative progress", "progress", json.RawMessage(`-1`), ErrInvalidProgress},
 		{"fractional progress", "progress", json.RawMessage(`1.5`), ErrInvalidProgress},
+		{"missing start", "startsOn", nil, ErrInvalidDate},
 		{"start", "startsOn", json.RawMessage(`"2026-02-30"`), ErrInvalidDate},
+		{"missing end", "endsOn", nil, ErrInvalidEndDate},
 		{"end", "endsOn", json.RawMessage(`"2026-02-30"`), ErrInvalidEndDate},
 		{"completion", "completedAt", json.RawMessage(`"2026-09-02T12:00:00Z"`), ErrInvalidCompletionDate},
 		{"drop", "droppedAt", json.RawMessage(`"tomorrow"`), ErrInvalidDropDate},
@@ -44,7 +80,11 @@ func TestParseInputValidatesFieldsAndStatuses(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			object := clone(valid)
-			object[test.key] = test.raw
+			if test.raw == nil {
+				delete(object, test.key)
+			} else {
+				object[test.key] = test.raw
+			}
 			_, err := ParseInput(object)
 			if !errors.Is(err, test.want) {
 				t.Fatalf("error = %v, want %v", err, test.want)

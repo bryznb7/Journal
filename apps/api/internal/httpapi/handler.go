@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"daybook/api/internal/auth"
+	"daybook/api/internal/media"
 	"daybook/api/internal/postgres"
 	"daybook/api/internal/settings"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -18,7 +19,9 @@ import (
 
 const maxBodyBytes = 2 * 1024 * 1024
 
-const minWebContract = 0
+const maxSealedBodyBytes = 4 * 1024 * 1024
+
+const minWebContract = 1
 
 type settingsStore interface {
 	GetSettings(context.Context, int64) (postgres.Settings, error)
@@ -34,6 +37,8 @@ type store interface {
 	backupStore
 	importStore
 	pushStore
+	encryptionStore
+	mediaStore
 }
 
 type Options struct {
@@ -47,6 +52,8 @@ type Options struct {
 	MailNearLimit  func() bool
 	DBPing         func(context.Context) error
 	MinWebContract int
+	CheckPassword  func(context.Context, int64, string) error
+	Media          *media.Files
 
 	heavy   *heavyReads
 	imports *importLimiter
@@ -109,13 +116,15 @@ func New(options Options) http.Handler {
 	registerBackupRoutes(protected, options)
 	registerImportRoutes(protected, options)
 	registerPushRoutes(protected, options)
+	registerEncryptionRoutes(protected, options)
+	registerMediaRoutes(protected, options)
 	protected.Handle("/", notFound)
 	authenticated := options.Authenticate(requireContract(max(options.MinWebContract, minWebContract), http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodHead {
 			notFound.ServeHTTP(response, request)
 			return
 		}
-		protected.ServeHTTP(response, request)
+		requireEncrypted(protected).ServeHTTP(response, request)
 	})))
 
 	public := http.NewServeMux()

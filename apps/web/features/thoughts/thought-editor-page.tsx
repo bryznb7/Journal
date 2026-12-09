@@ -8,6 +8,9 @@ import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
+import { MediaStrip } from "../../components/media-strip";
+import { PlaceControl } from "../../components/place-control";
+import type { Place } from "../../lib/place";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
@@ -40,6 +43,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   const [value, setValue] = useState<ThoughtDraft>(emptyThought);
   const [parts, setParts] = useState({ body: "", tagLine: "" });
   const [createdAt, setCreatedAt] = useState<string | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
   const [loadedKey, setLoadedKey] = useState("");
   const [error, setError] = useState("");
   const [missing, setMissing] = useState(false);
@@ -117,6 +121,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
       setValue(next);
       setParts(splitTagLine(next.content));
       setCreatedAt(saved?.createdAt ?? null);
+      setPlace(saved?.place ?? null);
       setLoadedKey(draftKey);
       if (resume) void saver.flush();
     }).catch((cause: Error) => {
@@ -270,5 +275,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
         <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => document.getElementById("thought-content")?.focus()); }} />
       </div>
     </div>
+    {ready && id !== null && <PlaceControl key={id} path={`/api/thoughts/${id}/place`} initial={place} subject="this thought" />}
+    {ready && id !== null && <MediaStrip owner={{ thoughtId: id }} subject="this thought" />}
   </section>;
 }
