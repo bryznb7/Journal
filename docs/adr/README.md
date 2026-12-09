@@ -90,3 +90,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0074](0074-signed-in-route-params-404-in-proxy.md) | Web | Signed-in route params are checked in the proxy, so a bad one answers 404 |
 | [0075](0075-accessible-names-from-visible-text.md) | Web | A control's accessible name is its visible text, with extra words visually hidden |
 | [0076](0076-end-to-end-encryption.md) | Accounts | Journals are encrypted in the browser, and the server keeps only envelopes, dates and word counts |
+| [0077](0077-photos-and-audio.md) | API | Photos and audio are encrypted files on a disk volume, with their own 1 GiB cap |

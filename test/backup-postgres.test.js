@@ -22,6 +22,7 @@ const skip = bash ? false : 'bash not found';
 const stubs = {
   docker: `case "$*" in
   *pg_dump*) echo dump-bytes ;;
+  *tar*) [ "\${TAR_EXIT:-0}" = 0 ] && echo media-bytes; exit "\${TAR_EXIT:-0}" ;;
   *psql*) while IFS= read -r line; do
       case $line in
         *pg_export_snapshot*) echo 00000003-00000002-1 ;;
@@ -38,7 +39,7 @@ echo '/dev/sda1 100 40 60 40% /'`,
 
 const oldDump = 'daybook-20200101-000000.dump';
 
-function run({ repo = 'b2:bucket:daybook', resticExit = 0 } = {}) {
+function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'backup-postgres-'));
   try {
     for (const d of ['stubs', 'scripts', 'data/backups']) mkdirSync(path.join(dir, d), { recursive: true });
@@ -55,6 +56,7 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0 } = {}) {
       DAYBOOK_BACKUP_PING_URL: 'https://hc.example.test/backup',
       RESTIC_REPOSITORY: repo,
       RESTIC_EXIT: String(resticExit),
+      TAR_EXIT: String(tarExit),
       RESTIC_LOG: `${d}/restic.log`,
       CURL_LOG: `${d}/curl.log`,
     };
@@ -62,7 +64,7 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0 } = {}) {
     if (repo === null) delete env.RESTIC_REPOSITORY;
     const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${d}/scripts/backup-postgres.sh`], { cwd: dir, encoding: 'utf8', env });
     const read = (p) => (existsSync(path.join(dir, p)) ? readFileSync(path.join(dir, p), 'utf8').trim().split(/\r?\n/) : []);
-    return { status: r.status, stderr: r.stderr, log: read('data/backups/backup.log'), curl: read('curl.log'), restic: read('restic.log'), oldExists: existsSync(old) };
+    return { status: r.status, stderr: r.stderr, media: read('data/backups/media.tar'), partial: existsSync(path.join(dir, 'data', 'backups', 'media.tar.partial')), log: read('data/backups/backup.log'), curl: read('curl.log'), restic: read('restic.log'), oldExists: existsSync(old) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -75,7 +77,8 @@ test('AC-11 a good run copies, prunes the aged dump, logs OK last and pings', { 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.log.at(-1), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ OK daybook-\d{8}-\d{6}\.dump [0-9a-f]{64}$/);
   assert.equal(r.restic.length, 2);
-  assert.match(r.restic[0], /^backup .*\.dump .*\.dump\.counts$/);
+  assert.match(r.restic[0], /^backup .*\.dump .*\.dump\.counts data\/backups\/media\.tar$/);
+  assert.deepEqual(r.media, ['media-bytes']);
   assert.ok(!r.oldExists);
   assert.equal(r.curl.length, 1);
   assert.ok(r.curl[0].endsWith(` ${ping}`), r.curl[0]);
@@ -95,5 +98,14 @@ test('AC-11 a failed restic copy keeps the aged dump', { skip }, () => {
   assert.match(r.log.at(-1), / FAILED restic$/);
   assert.ok(!r.log.some((l) => l.includes(' OK ')));
   assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), [`${ping}/fail`]);
+  assert.ok(r.oldExists);
+});
+
+test('a failed media copy logs FAILED media, leaves no partial file and keeps the aged dump', { skip }, () => {
+  const r = run({ tarExit: 1 });
+  assert.equal(r.status, 1);
+  assert.match(r.log.at(-1), / FAILED media$/);
+  assert.equal(r.restic.length, 0);
+  assert.ok(!r.partial);
   assert.ok(r.oldExists);
 });

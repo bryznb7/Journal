@@ -112,17 +112,18 @@ export function problemsFor(r) {
   return problems;
 }
 
-const COUNT_LINE = [/^migration\|\d+\|[tf]$/, /^user\|\d+\|[tf](\|\d+){6}$/, /^global\|(sessions|account_tokens|push_subscriptions)\|\d+$/];
+const GLOBAL_TABLES = ['sessions', 'account_tokens', 'push_subscriptions', 'media'];
+const COUNT_LINE = [/^migration\|\d+\|[tf]$/, /^user\|\d+\|[tf](\|\d+){6}$/, new RegExp(`^global\\|(${GLOBAL_TABLES.join('|')})\\|\\d+$`)];
 const USER_TABLES = ['daily_entries', 'thought_types', 'thoughts', 'wishlist_items', 'app_settings', 'journal_versions'];
 
 export function checkCounts(text) {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const badLines = lines.filter((l) => !COUNT_LINE.some((re) => re.test(l))).length;
   const migrations = lines.filter((l) => l.startsWith('migration|'));
-  const globalsOnce = ['sessions', 'account_tokens', 'push_subscriptions'].every((g) => lines.filter((l) => l.startsWith(`global|${g}|`)).length === 1);
+  const globalsOnce = GLOBAL_TABLES.every((g) => lines.filter((l) => l.startsWith(`global|${g}|`)).length === 1);
   if (badLines || migrations.length !== 1 || !globalsOnce) return { ok: false, badLines };
   const [, version, dirty] = migrations[0].split('|');
-  const totals = Object.fromEntries([...USER_TABLES, 'sessions', 'account_tokens', 'push_subscriptions'].map((t) => [t, 0]));
+  const totals = Object.fromEntries([...USER_TABLES, ...GLOBAL_TABLES].map((t) => [t, 0]));
   let users = 0, verifiedUsers = 0;
   for (const line of lines) {
     const f = line.split('|');

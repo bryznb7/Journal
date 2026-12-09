@@ -58,6 +58,9 @@ services:
       DAYBOOK_API_ADDRESS: :8080
       DAYBOOK_TRUST_PROXY: "true"
       DAYBOOK_ORIGIN: ${DAYBOOK_ORIGIN:-http://127.0.0.1:4318}
+      DAYBOOK_MEDIA_DIR: /data/media
+    volumes:
+      - daybook-media:/data/media
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -122,4 +125,5 @@ services:
 
 volumes:
   daybook-postgres:
+  daybook-media:
   daybook-mail:

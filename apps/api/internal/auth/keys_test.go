@@ -42,6 +42,9 @@ func encryptedAccount(t *testing.T, pool *pgxpool.Pool, email, password string) 
 	if _, err := pool.Exec(context.Background(), `INSERT INTO thought_types (user_id, name) VALUES ($1, $2)`, id, fakeKey(4)); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(context.Background(), `INSERT INTO media (user_id, id, kind, entry_date, bytes, thumb_bytes, meta, created_at) VALUES ($1, '0123456789abcdef0123456789abcdef', 'audio', '2026-12-01', 500, 0, $2, now())`, id, fakeKey(5)); err != nil {
+		t.Fatal(err)
+	}
 	return id
 }
 
@@ -276,6 +279,10 @@ func TestResetKeepsOrErasesTheJournal(t *testing.T) {
 	}
 	if entries, types, state, keys := count(erasedID); entries != 0 || types != 0 || state != "none" || keys {
 		t.Fatalf("erased journal: %d entries, %d types, %q, keys %v", entries, types, state, keys)
+	}
+	var mediaRows, mediaBytes int64
+	if err := pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM media WHERE user_id = $1), media_bytes FROM users WHERE id = $1`, erasedID).Scan(&mediaRows, &mediaBytes); err != nil || mediaRows != 0 || mediaBytes != 0 {
+		t.Fatalf("erased media: %d rows, %d bytes, %v", mediaRows, mediaBytes, err)
 	}
 
 	plain := fmt.Sprintf("auth-reset-plain-%d@example.test", stamp)

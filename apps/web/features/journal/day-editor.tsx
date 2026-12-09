@@ -7,6 +7,7 @@ import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
+import { MediaStrip } from "../../components/media-strip";
 import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { usePromptOffset } from "../../components/use-prompt-offset";
@@ -369,6 +370,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
         <button type="button" className="plain" onClick={() => setOtherDevice(null)}>Dismiss</button>
       </div>}
       {home && ready && parseTags(content).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={content} /></p>}
+      {!home && ready && <MediaStrip owner={{ date }} subject={fullDate} />}
       </>}
     </article>
     {shown && !home && margin?.({

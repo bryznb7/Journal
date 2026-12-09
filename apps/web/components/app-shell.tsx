@@ -495,7 +495,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         </div>
       )}
       {signedIn && confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
-      {signedIn && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
+      {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>
   );

@@ -70,7 +70,7 @@ An account with keys that sends no `keys` gets 400 `keys_required` before the pa
 `PUT /api/encryption/recovery` (`{currentPassword, recovery}`) replaces `key_recovery` with a new wrapped key and answers 204, 400 `invalid_input` for a malformed key, or 409 `encryption_state` for an account without keys.
 `POST /api/auth/reset-password/key` (`{token}`) answers `{email, recovery}` for a live reset token, the address the browser derives the new auth secret from and the recovery-wrapped key (null for an account without keys), or 400 `invalid_token`.
 `POST /api/auth/reset-password` takes `{token, password, keys?, erase?}`: an account with keys must send `keys.password` (the journal key, unwrapped in the browser with the recovery key and wrapped by the new password) or `erase: true`, an account without keys neither, and otherwise gets 409 `reset_choice` ("Use your recovery key to keep your journal, or confirm that it will be erased.") with the token still usable; both at once is 400 `invalid_input`.
-`erase` deletes the account's journal versions, entries, thoughts, thought types and wishlist items (`eraseJournal` in `internal/auth/keys.go`) and clears the keys and sets `encryption_state` back to `none` in the transaction that stores the new hash, so the next sign-in sets up new keys on an empty journal.
+`erase` deletes the account's journal versions, entries, thoughts, thought types, wishlist items and `media` rows (`eraseJournal` in `internal/auth/keys.go`; the hourly media sweep then removes the files) and clears the keys and sets `encryption_state` back to `none` in the transaction that stores the new hash, so the next sign-in sets up new keys on an empty journal.
 A reset and an email-change confirmation also set `auth_version` 1.
 
 ## Two-factor sign-in
@@ -129,7 +129,7 @@ Any other verify error, such as a Cloudflare outage, a timeout or a non-visitor 
 ## Limits and account deletion
 
 Auth and account JSON bodies are limited to 8 KiB, which fits the longest legal register body with a 2048-character token; the two passkey finish routes take 16 KiB, because a credential id can be 1023 bytes and appears base64url-encoded up to four times in a registration response.
-Account deletion requires the current password and cascades to content, including subscriptions, journal versions, passkeys and passkey ceremonies.
+Account deletion requires the current password and cascades to content, including subscriptions, journal versions, `media` rows, passkeys and passkey ceremonies; the hourly media sweep removes the account's photo and audio files and then its folder.
 Each user has a 5-device cap.
 The reminder claim is safe across several instances, and so is the once-a-day logging of the daily mail count, while the account limiter stays process-local.
 

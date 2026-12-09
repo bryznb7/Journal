@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
@@ -10,6 +11,7 @@ import { Markdown } from "../../components/markdown";
 import { PageHeading } from "../../components/page-heading";
 import { useResetOn } from "../../components/use-reset-on";
 import { loadMarkdownDocument } from "../../lib/backup";
+import { listMedia, openMedia, openMeta } from "../../lib/media";
 import { dateSpan, fullDay } from "../../lib/dates";
 import { emptyRangeText, parsePrintRange, printBook, PRINT_BATCH, PRINT_FIRST, type PrintBook, type PrintProblem } from "../../lib/print";
 import type { BackupDocument } from "../../lib/types";
@@ -22,6 +24,8 @@ const problems: Record<PrintProblem, string> = {
   invalid: "This print link has a date that doesn't exist.",
   order: "This print link's first day comes after its last day."
 };
+
+export type PrintPhotos = Record<string, { url: string; alt: string; caption?: string; width: number; height: number }[]>;
 
 export const counted = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
@@ -42,7 +46,7 @@ export function PrintProblemView({ problem }: { problem: PrintProblem }) {
 }
 
 function PrintView({ from, to }: { from: string; to: string }) {
-  const { api } = useDaybook();
+  const { api, plainApi, vault } = useDaybook();
   const router = useRouter();
   const sheet = useRef<HTMLElement>(null);
   const [doc, setDoc] = useState<BackupDocument | null>(null);
@@ -50,6 +54,7 @@ function PrintView({ from, to }: { from: string; to: string }) {
   const [attempt, setAttempt] = useState(0);
   const [newPages, setNewPages] = useState(false);
   const [shown, setShown] = useState(PRINT_FIRST);
+  const [photos, setPhotos] = useState<PrintPhotos | null>(null);
 
   useResetOn([api, attempt], () => { setDoc(null); setError(""); });
   useEffect(() => {
@@ -63,8 +68,39 @@ function PrintView({ from, to }: { from: string; to: string }) {
   }, [api, attempt]);
 
   const book = useMemo(() => (doc ? printBook(doc, { from, to }) : null), [doc, from, to]);
+
+  useEffect(() => {
+    if (!book) return;
+    const controller = new AbortController();
+    const urls: string[] = [];
+    const days = new Set(book.days.map((day) => day.date));
+    void (async () => {
+      const found: PrintPhotos = {};
+      try {
+        const list = await listMedia(plainApi, { from, to }, controller.signal);
+        for (const item of list.items) {
+          if (item.kind !== "photo" || !item.date || !days.has(item.date)) continue;
+          try {
+            const meta = await openMeta(vault, item);
+            const url = URL.createObjectURL(await openMedia(vault, item, meta, false, undefined, controller.signal));
+            urls.push(url);
+            (found[item.date] ??= []).push({ url, alt: meta.caption || `Photo from ${fullDay(item.date)}`, caption: meta.caption, width: meta.width ?? 2048, height: meta.height ?? 1536 });
+          } catch {
+            if (controller.signal.aborted) return;
+          }
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      if (!controller.signal.aborted) setPhotos(found);
+    })();
+    return () => {
+      controller.abort();
+      for (const url of urls) URL.revokeObjectURL(url);
+    };
+  }, [book, from, to, plainApi, vault]);
   const total = book ? book.days.length : 0;
-  useResetOn([book], () => setShown(PRINT_FIRST));
+  useResetOn([book], () => { setShown(PRINT_FIRST); setPhotos(null); });
 
   useEffect(() => {
     if (shown >= total) return;
@@ -108,20 +144,21 @@ function PrintView({ from, to }: { from: string; to: string }) {
           <input type="checkbox" checked={newPages} onChange={(event) => setNewPages(event.currentTarget.checked)} />
           Start each day on a new page
         </label>
-        <p className={styles.progress} role="status">{shown >= total ? "Ready to print." : `Preparing ${counted(total, "day", "days")}…`}</p>
+        <p className={styles.progress} role="status">{shown >= total && photos ? "Ready to print." : `Preparing ${counted(total, "day", "days")}…`}</p>
         <button type="button" className={`primary ${styles.print}`} onClick={print}>{icons.print}Print or save as PDF</button>
       </>}
     </section>
-    <PrintDocument from={from} to={to} book={book} shown={shown} newPages={newPages} sheetRef={sheet}>{state}</PrintDocument>
+    <PrintDocument from={from} to={to} book={book} shown={shown} newPages={newPages} photos={photos ?? undefined} sheetRef={sheet}>{state}</PrintDocument>
   </div>;
 }
 
-export function PrintDocument({ from, to, book, shown, newPages, sheetRef, children }: {
+export function PrintDocument({ from, to, book, shown, newPages, photos, sheetRef, children }: {
   from: string;
   to: string;
   book: PrintBook | null;
   shown: number;
   newPages: boolean;
+  photos?: PrintPhotos;
   sheetRef?: Ref<HTMLElement>;
   children?: ReactNode;
 }) {
@@ -136,6 +173,12 @@ export function PrintDocument({ from, to, book, shown, newPages, sheetRef, child
     {days.map((day) => <section key={day.date} className={styles.day}>
       <h2 className={styles.dayTitle}>{fullDay(day.date)}</h2>
       <Markdown text={day.content} className={styles.text} linkAddresses />
+      {photos?.[day.date]?.length ? <div className={styles.photos}>
+        {photos[day.date].map((photo) => <figure key={photo.url} className={styles.figure}>
+          <Image src={photo.url} alt={photo.caption ? "" : photo.alt} width={photo.width} height={photo.height} unoptimized className={styles.photo} />
+          {photo.caption && <figcaption className={styles.caption}>{photo.caption}</figcaption>}
+        </figure>)}
+      </div> : null}
     </section>)}
   </article>;
 }

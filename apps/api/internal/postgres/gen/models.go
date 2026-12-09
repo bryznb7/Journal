@@ -55,6 +55,18 @@ type MailDailyCount struct {
 	Sent int32       `json:"sent"`
 }
 
+type Medium struct {
+	UserID     int64              `json:"user_id"`
+	ID         string             `json:"id"`
+	Kind       string             `json:"kind"`
+	EntryDate  pgtype.Date        `json:"entry_date"`
+	ThoughtID  pgtype.Int8        `json:"thought_id"`
+	Bytes      int64              `json:"bytes"`
+	ThumbBytes int64              `json:"thumb_bytes"`
+	Meta       string             `json:"meta"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type Passkey struct {
 	ID             int64              `json:"id"`
 	UserID         int64              `json:"user_id"`
@@ -145,6 +157,7 @@ type User struct {
 	KeyPassword       pgtype.Text        `json:"key_password"`
 	KeyRecovery       pgtype.Text        `json:"key_recovery"`
 	ContentRev        int64              `json:"content_rev"`
+	MediaBytes        int64              `json:"media_bytes"`
 }
 
 type WishlistItem struct {

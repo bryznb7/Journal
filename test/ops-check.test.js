@@ -129,12 +129,12 @@ test('CLI exit codes follow problems', async () => {
   } finally { await s.close(); }
 });
 
-const PASTE = 'migration|30|f\nuser|1|t|5|2|7|1|1|9\nuser|2|f|0|0|0|0|1|0\nglobal|sessions|3\nglobal|account_tokens|0\nglobal|push_subscriptions|1\n';
+const PASTE = 'migration|30|f\nuser|1|t|5|2|7|1|1|9\nuser|2|f|0|0|0|0|1|0\nglobal|sessions|3\nglobal|account_tokens|0\nglobal|push_subscriptions|1\nglobal|media|4\n';
 
 test('counts parses the documented format', () => {
   const want = {
     ok: true, migration: { version: 30, dirty: false }, users: 2, verifiedUsers: 1,
-    totals: { daily_entries: 5, thought_types: 2, thoughts: 7, wishlist_items: 1, app_settings: 2, journal_versions: 9, sessions: 3, account_tokens: 0, push_subscriptions: 1 },
+    totals: { daily_entries: 5, thought_types: 2, thoughts: 7, wishlist_items: 1, app_settings: 2, journal_versions: 9, sessions: 3, account_tokens: 0, push_subscriptions: 1, media: 4 },
   };
   assert.deepEqual(checkCounts(PASTE), want);
   assert.deepEqual(checkCounts(PASTE.replace(/\n/g, '\r\n')), want);
@@ -183,6 +183,15 @@ test('a trickling body hits the overall deadline', async () => {
     assert.equal(r.health.ok, false);
     assert.match(r.problems.join(), /TIMEOUT/);
   } finally { await s.close(); }
+});
+
+test('counts accepts exactly the global lines db-counts.sql prints', () => {
+  const globals = [...readFileSync(new URL('../scripts/db-counts.sql', import.meta.url), 'utf8').matchAll(/^SELECT 'global', '(\w+)'/gm)].map((m) => m[1]);
+  assert.ok(globals.length > 0);
+  const paste = `migration|30|f\nuser|1|t|0|0|0|0|0|0\n${globals.map((g) => `global|${g}|1\n`).join('')}`;
+  const result = checkCounts(paste);
+  assert.equal(result.ok, true);
+  for (const g of globals) assert.equal(result.totals[g], 1);
 });
 
 test('counts rejects a paste missing a global line', () => {

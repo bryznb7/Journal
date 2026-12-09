@@ -1,11 +1,13 @@
 import type { ApiClient } from "./api";
-import { aad, countWords, DecryptError, excerptOf, isEnvelope, open, seal, type Field } from "./crypto";
+import { aad, countWords, DecryptError, excerptOf, isEnvelope, open, openFile, seal, sealFile, type Field } from "./crypto";
 import type { BackupDocument, Dashboard, JournalEntry, JournalVersionPreview, JournalVersionText, MemoryItem, Thought, ThoughtType, WishlistItem } from "./types";
 
 export type Vault = {
   userId: number;
   seal(field: Field, text: string, scope?: string): Promise<string>;
   open(field: Field, value: string, scope?: string): Promise<string>;
+  sealFile(field: Field, bytes: Uint8Array, scope?: string): Promise<Uint8Array>;
+  openFile(field: Field, bytes: Uint8Array, scope?: string): Promise<Uint8Array>;
 };
 
 export const UNCATEGORIZED = "Uncategorized";
@@ -18,7 +20,9 @@ export function createVault(key: CryptoKey, userId: number): Vault {
       if (value === "") return Promise.resolve("");
       if (!isEnvelope(value)) return Promise.reject(new DecryptError());
       return open(key, aad(userId, field, scope), value);
-    }
+    },
+    sealFile: (field, bytes, scope) => sealFile(key, aad(userId, field, scope), bytes),
+    openFile: (field, bytes, scope) => openFile(key, aad(userId, field, scope), bytes)
   };
 }
 

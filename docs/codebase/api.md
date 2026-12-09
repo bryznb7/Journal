@@ -3,7 +3,7 @@
 ## API process and background jobs
 
 `apps/api/cmd/api/main.go` loads configuration, opens a pgx pool, creates the account service and product store, then serves HTTP with ReadHeaderTimeout 5s, ReadTimeout 5m (bounds request bodies, sized for a 72 MiB restore) and IdleTimeout 120s, set in `newServer`, which also sets `ErrorLog` to the JSON logger at error level so a handler panic writes one `"level":"ERROR"` line.
-`apps/api/internal/httpapi/` owns product routes and API response handling; `apps/api/internal/postgres/` owns tenant-scoped storage using queries in `apps/api/db/queries/` and generated code in `internal/postgres/gen/`.
+`apps/api/internal/httpapi/` owns product routes and API response handling; `apps/api/internal/postgres/` owns tenant-scoped storage using queries in `apps/api/db/queries/` and generated code in `internal/postgres/gen/`; `apps/api/internal/media/` owns the limits and the files of photos and audio (see Photos and audio).
 The Go API checks every private request against an internal numeric user ID attached by `apps/api/internal/auth/`.
 The old Node server and vanilla browser have been removed.
 SQLite is not part of the running app.
@@ -11,6 +11,9 @@ SQLite is not part of the running app.
 It always starts `auth.Service.RunPurge` on an hourly tick: `PurgeUnverified` deletes never-verified local accounts (no `email_verified_at`, a password hash, `created_at` older than `unverifiedLifetime`, 7 days) with `app_settings` and the rest going by cascade; signing up again resets `created_at`, so the 7 days restart, an account with an unexpired `verify` token is skipped (a resent link keeps it for that link's 24 hours), and verified accounts and legacy rows without a password hash are never touched.
 Each tick then runs `PurgeExpired`, which deletes expired sessions, account tokens and passkey ceremonies and the daily mail counts (`mail_daily_counts`, no user data) of days before yesterday in UTC; each purge logs its own error and the tick carries on.
 It also starts `auth.Service.RunPrune`, which deletes expired rate-limit entries from memory every 30 seconds until the server context ends (see Accounts and security).
+When `DAYBOOK_MEDIA_DIR` is set, `main.go` builds the `media.Files` for that directory, passes it to the handler as `Options.Media` and starts `runMediaSweep`, which runs `media.Files.Sweep` once at start and then every hour until the server context ends.
+The sweep reads each numeric user folder under the directory, asks `Store.KnownMediaIDs` for that user's `media` ids, deletes every file older than `media.OrphanAge` (one hour) that has no row, staged `.tmp-` files included, and removes the folder of an account that no longer exists once it is empty; it logs `sweep media files` at Error when it fails and `swept media files` with a count when it removed something.
+When `DAYBOOK_MEDIA_DIR` is unset, `main.go` logs the warning `DAYBOOK_MEDIA_DIR is not set: photos and audio are turned off`, starts no sweep, and the media routes that touch files answer 503 `media_unavailable`.
 `apps/api/internal/reminder/` parses and validates the `PUT /api/reminder` body, and the reminder and push-subscription queries are in `apps/api/db/queries/reminders.sql`.
 The cross-tenant statements are `ClaimDueReminders` and `UpsertPushSubscription` (in `reminders.sql`; the upsert moves an existing endpoint to the signed-in account, since an endpoint belongs to one browser), `PurgeUnverified` and the three expired-row deletes in `PurgeExpired` (ADR 0015).
 After bumping the postgres image, run the stored-zone check: `UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)`.
@@ -19,7 +22,7 @@ After bumping the postgres image, run the stored-zone check: `UPDATE app_setting
 
 `GET /api/health` is public and answers `{"ok":true}`, plus `"mailNearLimit":true` while the daily email count is at 80% of its limit.
 It pings the database through `Options.DBPing` (`pool.Ping` in `main.go`) with a 1 s timeout and shares one result for 5 s; when the ping fails it answers 503 `{"ok":false}` with no detail and writes no log line.
-The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with version history (`/api/journal/versions/{date}`, below) and month/status/streak views, thoughts and thought types, wishlist, dashboard, memories, backup export, restore, journal import (`POST /api/import`, below), and the encryption routes (`/api/encryption/*`, below); there is no search route, because search runs in the browser (ADR 0076).
+The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with version history (`/api/journal/versions/{date}`, below) and month/status/streak views, thoughts and thought types, wishlist, dashboard, memories, backup export, restore, journal import (`POST /api/import`, below), the encryption routes (`/api/encryption/*`, below) and photos and audio (`/api/media`, below); there is no search route, because search runs in the browser (ADR 0076).
 All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID.
 `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route.
 `GET /api/thoughts` lists every thought of the account, or of one type with `typeId`, newest change first, and takes no search; `GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `typeId`; `/journal/{date}` uses it for the thoughts under "This day" in its margin, and `/week` for the week's thoughts.
@@ -68,7 +71,7 @@ Request and response shapes are defined by route handlers and web types; keep th
 `TestResponseShapes` in `apps/api/internal/httpapi/shapes_test.go` writes one JSON fixture per response type to `testdata/shapes/`: the type a store method returns and the handler writes unchanged, or the handler's own `reminderResponse`.
 `apps/web/test/api-shapes.test.ts` type-checks each fixture against the type in `lib/types.ts` that mirrors it, so a removed, renamed or retyped field fails `npm test`; a field the API adds does not.
 After changing a response type, delete its fixture and run `bash scripts/test-api.sh`: the test writes the missing file and fails that run, and it passes on the next.
-The account responses of `internal/auth` have no fixture.
+The account responses of `internal/auth` and the media responses (mirrored by `MediaItem` and `MediaList` in `apps/web/lib/media.ts`) have no fixture.
 `apps/web/.dockerignore` keeps that web test out of the web image build, whose context holds no API files.
 
 ## Encryption and envelopes
@@ -83,7 +86,7 @@ A day or a thought counts as written when `words > 0`, which every query that us
 Dates, word counts, timestamps, wishlist dates, progress and state, and settings stay plain.
 `GET /api/thought-types` lists the types by id, which is creation order, because the server cannot sort names it cannot read, and two types may share a name; a thought or memory without a type still carries the plain `Uncategorized`.
 
-`requireEncrypted` (`encryption_routes.go`), which `handler.go` puts inside the contract check, gates every POST, PUT, PATCH and DELETE under `/api/journal/`, `/api/thought` (thoughts and thought types), `/api/wishlist`, `/api/restore` and `/api/import` on the session's `encryption_state`: `on` passes, `migrating` answers 409 `encryption_in_progress` and `none` 409 `encryption_required`, so a plain write never lands in a journal that should be sealed.
+`requireEncrypted` (`encryption_routes.go`), which `handler.go` puts inside the contract check, gates every POST, PUT, PATCH and DELETE under `/api/journal/`, `/api/thought` (thoughts and thought types), `/api/wishlist`, `/api/restore`, `/api/import` and `/api/media` (`writesContent`) on the session's `encryption_state`: `on` passes, `migrating` answers 409 `encryption_in_progress` and `none` 409 `encryption_required`, so a plain write never lands in a journal that should be sealed.
 Reads, settings, reminders, push subscriptions and the encryption routes are never gated.
 The encryption routes are `encryption_routes.go` over `postgres/encryption.go` and `db/queries/encryption.sql`; setup, begin, sealing and finish each run in one transaction that locks the user row first (`LockEncryptionState`) with a 3 s `lock_timeout`, so a lock wait answers 503 `busy`.
 `GET /api/encryption/keys` answers `{version, password, recovery}`, the two wrapped journal keys, or 404 `no_keys`.
@@ -94,7 +97,27 @@ While the account is `migrating`, `GET /api/encryption/plain?kind=&after=` (`kin
 `PUT /api/encryption/rows` (`{kind, rows}`, at most 500 rows in at most 8 MiB) seals what the browser sent, each row only while it is still plain and, for entries, thoughts and wishlist items, still has the `updatedAt` it was read with, and answers `{sealed}`, the number of rows written.
 `POST /api/encryption/finish` sets `on` and answers 204 once no plain row is left, and 409 `plain_rows_left` otherwise; any of the three in another state answers 409 `encryption_state`.
 A field counts as sealed when the SQL function `is_envelope` (migration `000019`) matches `^e1\.[A-Za-z0-9_-]{38,}$`, so plain text that happens to match stays as it is (ADR 0076).
-`users.content_rev` grows with every write to the five content tables (in `count_storage_bytes`) and with a restore's recount (`SetStorageBytes`), and `GET /api/backup` answers it as its `ETag` (see Backup, export and restore).
+`users.content_rev` grows with every write to the five content tables (in `count_storage_bytes`) and with a restore's recount (`SetStorageBytes`), and `GET /api/backup` answers it as its `ETag` (see Backup, export and restore); a media write does not move it.
+
+## Photos and audio
+
+A photo or an audio clip belongs to one day or one thought and reaches the API only as files the browser sealed with the journal key (ADR 0077; the browser side is in the web app's Photos and audio section).
+Each item is a file `DAYBOOK_MEDIA_DIR/<user id>/<id>`, plus `<id>.thumb` for a photo's thumbnail, and one `media` row (migration `000020`) with the id, `kind` (`photo` or `audio`), the owner (`entry_date` or `thought_id`, exactly one), `bytes` and `thumb_bytes` (the sealed sizes), `meta` (the sealed details) and `created_at` (the server's time of the upload).
+The id is 32 lowercase hex characters the browser picks at random, and the AAD of the file, the thumbnail and the details is `dearo/e1/<user id>/media`, `media-thumb` or `media-meta` followed by `/<id>`, so the server cannot swap files between items or accounts.
+A sealed file or thumbnail is the 12-byte IV, the AES-256-GCM ciphertext and the 16-byte tag with no prefix or base64, and the server checks only its size; `meta` is an envelope.
+`internal/media` holds the limits: `MaxFileBytes` (25 MiB) for a sealed file, `MaxThumbBytes` (512 KiB) for a sealed thumbnail, `MaxMetaBytes` (1 KiB) for the plain details inside `meta`, `MinCipherBytes` (28) as the smallest sealed file, and `MaxAccountBytes` (1 GiB) for all of an account's files and thumbnails together.
+`media.Files` (`files.go`) keeps the files: `Stage` streams one part into a new `.tmp-<random>` file (mode 0600, in a user folder made with mode 0700) and fails with `ErrTooLarge` past its limit, leaving nothing; `Publish` links the staged files to their final names with `os.Link`, which never replaces an existing file (`ErrExists`); `Open` and `Remove` read and delete an item's files, and `Sweep` is the hourly job above.
+The routes are in `internal/httpapi/media_routes.go`, over `postgres/media.go` and `db/queries/media.sql`.
+`POST /api/media?id=&kind=&date=` (or `&thoughtId=` instead of `date`) takes a `multipart/form-data` body of at most `MaxUploadBytes` (the two file limits plus 64 KiB) with the parts `meta`, `file` and, for a photo only, an optional `thumb`, each at most once.
+It stages each file part as it arrives, checks the details envelope and the sizes, publishes the files, then inserts the row in a transaction that locks the user row (`LockMediaBytes`), and answers 201 with the item `{id, kind, date, thoughtId, bytes, thumbBytes, meta, createdAt}` (`media.Item`).
+It answers 400 `invalid_input` ("Send one encrypted photo or audio clip.") for an invalid id, kind, date or thought id, no owner or both, a missing, repeated or unknown part, an invalid `meta` or a file under 28 bytes; 400 `invalid_content_type` for a body that is not multipart; 413 `media_too_large` ("That file is too large. Photos and audio can be up to 25 MiB each.") for a part or a body over its limit, before reading anything when `Content-Length` is already over; 413 `media_full` when the files would take the account past 1 GiB; 409 `media_exists` when the id is already used; 404 `NOT_FOUND` for a thought that is not the account's; and 503 `media_unavailable` ("Photos and audio are not set up on this server.") without `DAYBOOK_MEDIA_DIR`.
+Every refusal removes the files the request staged or published, and a file a crash leaves behind is removed by the sweep.
+`GET /api/media` answers `{items, used, cap}`: the items of one day (`date`), of one thought (`thoughtId`) or of the days from `from` to `to` inclusive, each list oldest first, or with no filter every item of the account, days first; `used` is `users.media_bytes` and `cap` the 1 GiB; two filters at once or an invalid one answer 400 `invalid_input`.
+`GET /api/media/{id}` and `GET /api/media/{id}/thumb` stream the sealed file or thumbnail as `application/octet-stream` with its `Content-Length` and `Cache-Control: private, max-age=31536000, immutable`, safe because an id is never reused; an invalid id, another account's id, a missing thumbnail or a missing file answers 404 `NOT_FOUND`.
+`DELETE /api/media/{id}` deletes the row and then the files and answers 204, or 404 `NOT_FOUND` when the account has no such item.
+`users.media_bytes` is the sum of `bytes` and `thumb_bytes` of the account's rows, kept by the statement-level triggers `media_bytes_insert` and `media_bytes_delete` (`count_media_bytes`); the upload checks it under the user row's lock, and it is separate from `users.storage_bytes`, so photos and audio never count toward the text cap.
+A day's items have no foreign key to `daily_entries`, so they stay when the day's text is cleared or a restore replaces the day; a thought's items reference `thoughts(user_id, id)` (`thoughts_user_id_id_key`) with `ON DELETE CASCADE`, so deleting the thought or a restore, which replaces every thought, deletes them.
+Erasing the journal on a password reset (`eraseJournal`) deletes every row, and account deletion cascades from `users`; the sweep then removes the files within two hours.
 
 ## Migrations
 
@@ -117,6 +140,8 @@ Migration `000019` is end-to-end encryption (ADR 0076): `auth_version`, `encrypt
 It also adds `is_envelope`, drops the search columns, their indexes and `pg_trgm` and the unique index on thought type names, widens the text checks of type names, thought and wishlist titles and categories to envelope lengths, and makes `count_storage_bytes` count excerpts and move `content_rev`.
 Existing accounts start with `auth_version` 0, new ones with 1, and both with `encryption_state` `none`.
 It drops columns the previous api reads, so it is not additive, and its down drops the wrapped keys, so once any account has keys a rollback by `down` leaves that journal unreadable for good.
+Migration `000020` is photos and audio (ADR 0077): `users.media_bytes`, the unique constraint `thoughts_user_id_id_key` on `thoughts (user_id, id)`, the `media` table with its checks (the id's form, the kind, exactly one owner, a thumbnail on photos only, and `meta` an envelope of at most 4096 bytes), the partial indexes `media_user_date` and `media_user_thought`, and `count_media_bytes` with its insert and delete triggers.
+It is additive, and its down drops all of them, which loses every item's row; an api with media then sweeps the files away an hour after it next runs, so a rollback by `down` loses every photo and recording.
 Old data is kept as read-only archives under ignored `data/` (and in the separate `daybook-local` volume where one still exists); the app does not use them.
 
 ## Releases and the version handshake
@@ -137,6 +162,7 @@ At least two releases and 30 days after the release that added them, remove that
 
 Settings exports and restores are scoped to one account and exclude account records.
 `GET /api/backup` answers the sealed schema 5 document (`BackupSchemaVersion`): every text is an envelope as stored, and each day also carries its sealed `excerpt` and plain `words`.
+The backup holds no photos or audio; a restore keeps the items of days and deletes those of thoughts (see Photos and audio).
 `POST /api/restore` accepts at most 72 MiB (`maxRestoreBodyBytes`), so `GET /api/backup` builds the indented document first and returns 413 `backup_too_large` instead of the document when it is larger; every exported backup is therefore restorable.
 The document carries `ETag: "<content_rev>"`, and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read and without reading the rows; the 304 still takes the heavy-read slot.
 `ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
@@ -167,6 +193,7 @@ A chunk that fails (the cap, a lock wait that answers 503 `busy`, a lost connect
 ## Storage cap
 
 Each account is capped at 56 MiB (`maxUserStorageMiB` in `postgres/storage.go`, which `NewStore` sets as the store's `storageCap`; a test lowers the cap on its own store).
+Photos and audio have their own counter and 1 GiB limit (`media.MaxAccountBytes`, which a test lowers through the store's `mediaCapBytes`) and are not part of this cap.
 An account's size is `users.storage_bytes`: the byte length of the stored envelopes, which are `daily_entries` and `journal_versions` content and excerpt, thought title, content and excerpt, wishlist title, notes and category, and thought type names, plus 256 bytes per row.
 The statement-level triggers of `count_storage_bytes` (migration `000017`, extended by `000019`) on those five tables add each insert, update and delete to the counter in the writer's transaction, cascades included (ADR 0067).
 `UserStorageBytes` in `db/queries/storage.sql` computes the same sum from the rows, and `TestStorageBytesCounterMatchesTheSum` compares the two after every step of a randomized run of every write kind, restores and account deletions included.

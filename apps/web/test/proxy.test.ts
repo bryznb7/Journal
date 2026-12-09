@@ -8,7 +8,7 @@ import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { config, proxy } from "../proxy";
 
 const POLICY = (nonce: string, dev = false) =>
-  `default-src 'self'; script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com${dev ? " 'unsafe-eval'" : ""}; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
+  `default-src 'self'; script-src 'self' 'nonce-${nonce}' https://challenges.cloudflare.com${dev ? " 'unsafe-eval'" : ""}; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'; object-src 'none'`;
 
 function nonceOf(policy: string | null) {
   return /'nonce-([A-Za-z0-9+/=]+)'/.exec(policy ?? "")?.[1] ?? "";
@@ -74,4 +74,9 @@ test("an invalid signed-in route param answers 404 before the shell streams; cli
     assert.equal(proxy(new NextRequest(`http://localhost${path}`)).status, 200, path);
   }
   assert.equal(proxy(new NextRequest("http://localhost/journal/2026-13-45", { headers: { rsc: "1" } })).status, 200);
+});
+
+test("pages allow the microphone and location for this site only, and no camera", () => {
+  const response = proxy(new NextRequest("http://localhost/"));
+  assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(self), geolocation=(self), payment=(), usb=()");
 });

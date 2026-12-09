@@ -20,7 +20,7 @@ esac
 
 on_exit() {
   rc=$?
-  if [ -n "$dump" ]; then rm -f "$dump.partial" "$dump.counts.partial"; fi
+  if [ -n "$dump" ]; then rm -f "$dump.partial" "$dump.counts.partial" data/backups/media.tar.partial; fi
   if [ -n "$c" ]; then docker rm -f -v "$c" >/dev/null 2>&1 || true; fi
   if [ -n "$got" ]; then rm -f "$got"; fi
   if [ "$mode" = normal ] && [ "$rc" -ne 0 ]; then
@@ -87,8 +87,11 @@ case $mode in
     mkdir -p data/backups
     reason="dump"
     snapshot_dump data/backups
+    reason="media"
+    dc exec -T api tar -C /data/media -cf - . > data/backups/media.tar.partial
+    mv data/backups/media.tar.partial data/backups/media.tar
     reason="restic"
-    restic backup "$dump" "$dump.counts"
+    restic backup "$dump" "$dump.counts" data/backups/media.tar
     restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune
     reason="prune"
     find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +"$KEEP" -delete

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/mail"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -37,6 +38,7 @@ type Config struct {
 	VAPIDKey          *ecdsa.PrivateKey
 	CompatibilityZone *time.Location
 	ShutdownTimeout   time.Duration
+	MediaDir          string
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -110,6 +112,10 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("load compatibility zone: %w", err)
 	}
+	mediaDir := strings.TrimSpace(getenv("DAYBOOK_MEDIA_DIR"))
+	if mediaDir != "" && !filepath.IsAbs(mediaDir) {
+		return Config{}, errors.New("DAYBOOK_MEDIA_DIR must be an absolute path")
+	}
 	apiAddress := strings.TrimSpace(getenv("DAYBOOK_API_ADDRESS"))
 	if apiAddress == "" {
 		apiAddress = ":8080"
@@ -174,6 +180,7 @@ func Load(getenv func(string) string) (Config, error) {
 		VAPIDKey:          vapidKey,
 		CompatibilityZone: compatibilityZone,
 		ShutdownTimeout:   5 * time.Second,
+		MediaDir:          mediaDir,
 	}, nil
 }
 

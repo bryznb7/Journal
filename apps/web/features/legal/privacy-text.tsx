@@ -13,6 +13,7 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
       <li>Your email address and display name.</li>
       <li>Your password never reaches the server. Your browser turns it into two keys: a sign-in key, which the server stores only as an Argon2 hash, and a key that locks your journal.</li>
       <li>Your journal entries, thoughts, the thought types you create and the goals on your wishlist, encrypted in your browser before they are sent.</li>
+      <li>Photos and audio you add to a day or a thought, with their captions and file names, encrypted in your browser before they are sent. Photos are made smaller and saved again in your browser first, which removes the location and camera details a phone stores in a picture. They are kept as files on the server’s disk, up to 1 GiB per account.</li>
       <li>Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.</li>
       <li>Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.</li>
       <li>Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.</li>
@@ -30,8 +31,8 @@ export function PrivacyText({ env }: { env: { [name: string]: string | undefined
     <h2>Where it is stored</h2>
     <p>Your data is kept in a PostgreSQL database on a server run by {shown.host} in {shown.region}.</p>
     <p>If you live outside that region, using {PRODUCT_NAME} is an international transfer of your data.</p>
-    <p>Your writing is end-to-end encrypted: your browser encrypts your journal, its versions, your thoughts, thought types and wishlist with a key only your password or recovery key can unlock, and the server stores only the encrypted text. The operator cannot read it in the database, on the server’s disk or in backups.</p>
-    <p>Some things are not encrypted, so the server can do its part: the dates you wrote on and how many words each day, version and thought has, which drive reviews, Life in weeks, the streak and reminders; goal dates and progress; and your settings.</p>
+    <p>Your writing is end-to-end encrypted: your browser encrypts your journal, its versions, your thoughts, thought types, wishlist, photos and audio with a key only your password or recovery key can unlock, and the server stores only the encrypted text and files. The operator cannot read it in the database, on the server’s disk or in backups.</p>
+    <p>Some things are not encrypted, so the server can do its part: the dates you wrote on and how many words each day, version and thought has, which drive reviews, Life in weeks, the streak and reminders; goal dates and progress; how many photos and recordings you added, their sizes and the day or thought they belong to; and your settings.</p>
     <p>A web app has one limit: the server sends the page’s code, so a server changed to send different code could copy your password as you type it. Encryption protects what is stored, not against a server that turns against you.</p>
     <p>Writing saved before encryption was turned on for your account can stay readable in the database’s free space and in backups until they are reused or expire, at most about 8 weeks.</p>
     <p>Every page is always served over HTTPS.</p>

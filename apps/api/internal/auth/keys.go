@@ -114,6 +114,7 @@ func eraseJournal(ctx context.Context, tx pgx.Tx, id int64) error {
 		`DELETE FROM thoughts WHERE user_id = $1`,
 		`DELETE FROM thought_types WHERE user_id = $1`,
 		`DELETE FROM wishlist_items WHERE user_id = $1`,
+		`DELETE FROM media WHERE user_id = $1`,
 	} {
 		if _, err := tx.Exec(ctx, statement, id); err != nil {
 			return err

@@ -45,7 +45,7 @@ func writesContent(request *http.Request) bool {
 	}
 	path := request.URL.Path
 	return strings.HasPrefix(path, "/api/journal/") || strings.HasPrefix(path, "/api/thought") || strings.HasPrefix(path, "/api/wishlist") ||
-		path == "/api/restore" || path == "/api/import"
+		path == "/api/restore" || path == "/api/import" || path == "/api/media" || strings.HasPrefix(path, "/api/media/")
 }
 
 func registerEncryptionRoutes(mux *http.ServeMux, options Options) {

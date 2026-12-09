@@ -27,8 +27,9 @@ type ReminderInput struct {
 }
 
 type Store struct {
-	db         gen.DBTX
-	storageCap int64
+	db            gen.DBTX
+	storageCap    int64
+	mediaCapBytes int64
 }
 
 func NewStore(db gen.DBTX) *Store {

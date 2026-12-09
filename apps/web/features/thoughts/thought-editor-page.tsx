@@ -8,6 +8,7 @@ import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
+import { MediaStrip } from "../../components/media-strip";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
@@ -270,5 +271,6 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
         <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => document.getElementById("thought-content")?.focus()); }} />
       </div>
     </div>
+    {ready && id !== null && <MediaStrip owner={{ thoughtId: id }} subject="this thought" />}
   </section>;
 }

@@ -8,6 +8,7 @@ import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
 import { backupPreview, downloadJson, loadMarkdownDocument, readPlainBackup, sealBackup } from "../../lib/backup";
 import { fetchSealedBackup, openBackup, type PlainBackup } from "../../lib/snapshot";
+import { downloadBlob, formatBytes, listMedia, mediaArchive } from "../../lib/media";
 import { userDraftKeys } from "../../lib/drafts";
 import { localDateString } from "../../lib/dates";
 import { downloadText, entryYears, toMarkdown } from "../../lib/markdown-export";
@@ -238,6 +239,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
         {downloadError && <p role="alert" className={frameStyles.error}>{downloadError}</p>}
       </div>
     </Row>
+    <MediaDownloadRow />
     <Row label="Restore a backup" help="Replaces what is in your account with the file. You see what it holds before anything changes." wide>
       <form className={styles.restore} onSubmit={(event) => { event.preventDefault(); if (selectedBackup && !settingsWriter.isLocked()) setConfirmRestore(true); }}>
         <div className="field">
@@ -251,7 +253,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
       </form>
     </Row>
 
-    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+    {confirmRestore && <ConfirmDialog title="Please confirm" description="Restore this backup? Current data will be replaced, version history is cleared and is not in backups, and unsaved writing on this device will be deleted. Photos and audio on days are kept; photos and audio on thoughts are deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
       lockSettings();
       setRestoring(true);
       try {
@@ -276,6 +278,42 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
       } finally { setRestoring(false); }
     }} />}
   </Pane>;
+}
+
+function MediaDownloadRow() {
+  const { plainApi, vault, today } = useDaybook();
+  const [usage, setUsage] = useState<{ used: number; cap: number } | null>(null);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listMedia(plainApi, null, controller.signal).then((list) => setUsage({ used: list.used, cap: list.cap })).catch(() => {});
+    return () => controller.abort();
+  }, [plainApi]);
+
+  const download = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { blob, count, skipped } = await mediaArchive(plainApi, vault, (done, total) => setProgress(total ? `Unlocking ${done} of ${total}…` : ""));
+      if (count === 0 && skipped === 0) { setProgress("There are no photos or audio to download."); return; }
+      downloadBlob(`dearo-photos-and-audio-${today}.zip`, blob);
+      setProgress(skipped ? `Downloaded ${count}. ${skipped} could not be opened and were left out.` : `Downloaded ${count}.`);
+    } catch (cause) {
+      setProgress("");
+      setError(cause instanceof Error && cause.message ? cause.message : "Dearo could not prepare the download. Try again.");
+    } finally { setBusy(false); }
+  };
+
+  return <Row label="Download photos and audio" help={`A zip of every photo and recording, unlocked on this device and named by date. It cannot be restored, and the backup file above does not include them.${usage ? ` Using ${formatBytes(usage.used)} of ${formatBytes(usage.cap)}.` : ""}`}>
+    <div className={frameStyles.actions}>
+      <button className="secondary" type="button" disabled={busy} onClick={() => { void download(); }}>{busy ? "Preparing the download…" : "Download photos and audio"}</button>
+      {progress && <p role="status" className={frameStyles.settingHelp}>{progress}</p>}
+      {error && <p role="alert" className={frameStyles.error}>{error}</p>}
+    </div>
+  </Row>;
 }
 
 function MarkdownPane() {
