@@ -1,7 +1,7 @@
 # End-to-end encryption, photos, audio and location
 
-Status: draft for owner review (2026-12-09).
-The owner chose four directions on 2026-12-09, recorded under "Owner answers"; the remaining calls are under "Open questions" and "Decisions (owner may override)".
+Status: approved for build (2026-12-09).
+The owner answered every open question on 2026-12-09, recorded under "Owner answers"; the remaining calls are under "Decisions (owner may override)".
 Mood check-in stays out (`2026-11-07-mood-check-in-design.md` is not built, and the owner said it is not necessary).
 
 ## Problem
@@ -22,6 +22,9 @@ Dearo also holds only text, so people coming from Day One or Journey lose their 
 2. **Server features:** the browser decrypts and does search, On this day text, excerpts and import merging. The server keeps, unencrypted, the dates that have an entry and each day's word count, so reviews, Life in weeks, the streak and "remind me only if I haven't written" keep working on the server.
 3. **Existing accounts:** encryption is mandatory. Each user's browser encrypts their journal at their next sign-in, after they save their recovery key. Every journal ends up encrypted.
 4. **Media:** encrypted files on a server disk volume beside PostgreSQL, 1 GiB per account, in the nightly restic backup. Photos are resized in the browser; audio clips are at most 10 minutes. Text keeps its own cap.
+5. **Reset without the recovery key:** the journal is erased at once, after the person types the confirmation.
+6. **Media backup:** a separate "Download photos and audio" ZIP that cannot be restored; the JSON backup stays text-only and restorable.
+7. **Dormant accounts:** an account nobody signs in to stays plain text until its owner returns, and `/privacy` says so.
 
 ## Scope
 
@@ -209,12 +212,6 @@ E3 migration `000021`: `place` on `daily_entries` and `thoughts`.
 - Passkey users type their password once per device; the WebAuthn PRF extension could remove that later where supported.
 - Legacy sign-in reveals whether a pre-E1 account exists for an email until it moves.
 - Disk use grows with media; the disk alert and `scripts/usage` must watch the media volume.
-
-## Open questions
-
-1. Reset without the recovery key: erase the journal at once (this spec), or keep the locked journal for 30 days so the old password can still open it?
-2. Media in the per-account backup: a separate "Download photos and audio" ZIP that cannot be restored (this spec), or a full ZIP backup (JSON plus files) that restore accepts?
-3. Should the encrypted-account migration also run for accounts nobody signs in to, or may those stay plain text until their owner returns (this spec: they stay until then, and `/privacy` says so)?
 
 ## Decisions (owner may override)
 
