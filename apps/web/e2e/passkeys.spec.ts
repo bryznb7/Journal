@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { authSecret, trustDevice } from "./journal";
 
-async function removeEveryPasskey(request: APIRequestContext, origin: string, email: string, password: string) {
+async function removeEveryPasskey(request: APIRequestContext, origin: string, email: string, typed: string) {
+  const password = await authSecret(email, typed);
   const signedIn = await request.post("/api/auth/sign-in", { headers: { origin }, data: { email, password } });
   expect(signedIn.ok(), `Sign-in failed with HTTP ${signedIn.status()}`).toBeTruthy();
   const listed = await request.get("/api/account/passkeys");
@@ -31,6 +33,7 @@ test("a passkey is added, signs in without the password and is removed", async (
       options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
     });
 
+    await trustDevice(page);
     await page.goto("/account#security");
     const block = page.getByRole("region", { name: "Passkeys" });
     await block.getByRole("button", { name: "Add a passkey" }).click();
@@ -59,6 +62,9 @@ test("a passkey is added, signs in without the password and is removed", async (
     await page.getByRole("button", { name: "Sign in with a passkey" }).click();
     expect((await finished).status()).toBe(200);
     await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("heading", { name: "Unlock your journal" })).toBeVisible();
+    await page.getByLabel("Password").fill(password!);
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
     expect(calls).toContain("/api/auth/passkey/begin");
     expect(calls).not.toContain("/api/auth/sign-in");

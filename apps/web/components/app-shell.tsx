@@ -216,12 +216,12 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,
-    save: (next) => api<Settings>("/api/settings", {
+    save: (next) => plainApi<Settings>("/api/settings", {
       method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(next)
     }),
     apply: (next) => { if (identity.getUserId()) applySettings(next); },
     onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); }
-  }), [api, applySettings, identity, setStatus]);
+  }), [applySettings, identity, plainApi, setStatus]);
 
   const acceptSettings = useCallback((value: Settings, version: number) => {
     if (!identity.getUserId() || !settingsWriter.accept(value, version)) return false;
@@ -266,7 +266,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     if (!identityValid || !isSignedIn || !userId) return;
     const controller = new AbortController();
     const version = settingsWriter.version();
-    api<Settings>("/api/settings", { signal: controller.signal })
+    plainApi<Settings>("/api/settings", { signal: controller.signal })
       .then((value) => {
         if (identity.getUserId() === userId) acceptSettings(value, version);
       })
@@ -274,7 +274,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         if (identity.getUserId() === userId && settingsWriter.version() === version && error.name !== "AbortError") setStatus("Unable to load appearance. Using system defaults.", "error");
       });
     return () => controller.abort();
-  }, [acceptSettings, api, identity, identityValid, isSignedIn, setStatus, settingsWriter, userId]);
+  }, [acceptSettings, identity, identityValid, isSignedIn, plainApi, setStatus, settingsWriter, userId]);
 
   const claimDay = useCallback((date: string) => {
     const claims = dayClaims.current;

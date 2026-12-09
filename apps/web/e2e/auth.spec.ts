@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { authSecret } from "./journal";
 
 for (const route of ["/thoughts/new?from=deep-link"] as const) {
   test(`signed-out deep route opens Dearo sign-in and preserves its return URL`, async ({ browser, baseURL }) => {
@@ -68,7 +69,7 @@ test("sign-up success is prominent and cannot resubmit", async ({ browser, baseU
   }
 });
 
-test("verify link asks for the sign-up password and signs in", async ({ browser, baseURL }) => {
+test("verify link asks for the sign-up password, then for a recovery key", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {
     const page = await context.newPage();
@@ -77,11 +78,11 @@ test("verify link asks for the sign-up password and signs in", async ({ browser,
     await page.route("**/api/auth/verify", async (route) => {
       body = route.request().postDataJSON();
       if (wrong) return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "wrong_password", message: "That password doesn't match the one chosen at sign-up." } }) });
-      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "u1", email: "synthetic@example.test", name: "Synthetic Tester" }) });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "1", email: "synthetic@example.test", name: "Synthetic Tester", encryption: "none", keys: null }) });
     });
-    await page.route("**/dashboard", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>dashboard</title>" }));
-    await page.goto("/verify-email#token=abc");
+    await page.goto("/verify-email#token=abc&email=synthetic%40example.test");
     await expect(page.getByLabel("Password")).toBeVisible();
+    await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Verify and sign in" })).toBeVisible();
     expect(new URL(page.url()).hash).toBe("");
     expect(body).toBeNull();
@@ -94,8 +95,8 @@ test("verify link asks for the sign-up password and signs in", async ({ browser,
     wrong = false;
     await page.getByLabel("Password").fill("synthetic-password-1");
     await page.getByRole("button", { name: "Verify and sign in" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
-    expect(body).toEqual({ token: "abc", purpose: "verify", password: "synthetic-password-1" });
+    await expect(page.getByRole("heading", { name: "Save your recovery key" })).toBeVisible();
+    expect(body).toEqual({ token: "abc", purpose: "verify", password: await authSecret("synthetic@example.test", "synthetic-password-1") });
   } finally {
     await context.close();
   }
@@ -107,7 +108,7 @@ test("an expired verify link drops the password form and offers a new link", asy
     const page = await context.newPage();
     await page.route("**/api/auth/verify", (route) => route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid_token", message: "This link has expired." } }) }));
     await page.route("**/api/auth/resend-verification", (route) => route.fulfill({ status: 202 }));
-    await page.goto("/verify-email#token=abc");
+    await page.goto("/verify-email#token=abc&email=synthetic%40example.test");
     await page.getByLabel("Password").fill("synthetic-password-1");
     await page.getByRole("button", { name: "Verify and sign in" }).click();
     await expect(page.getByLabel("Password")).toHaveCount(0);

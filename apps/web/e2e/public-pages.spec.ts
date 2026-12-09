@@ -84,7 +84,7 @@ test("expired verification link offers a new one", async ({ page }) => {
     bodies.push(route.request().postDataJSON());
     await route.fulfill({ status: 202, contentType: "application/json", body: "{}" });
   });
-  await page.goto("/verify-email#token=not-a-real-token");
+  await page.goto("/verify-email#token=not-a-real-token&email=synthetic%40example.test");
   await page.getByLabel("Password").fill("synthetic-password-1");
   await page.getByRole("button", { name: "Verify and sign in" }).click();
   await expect(page.getByText("This link is invalid or expired.")).toBeVisible();

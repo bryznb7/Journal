@@ -1,12 +1,14 @@
-import { expect, test, type BrowserContext, type Page, type Route } from "@playwright/test";
+import type { BrowserContext, Page, Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import backup from "./fixtures/daybook-backup.json";
+import { addDays } from "../lib/activity";
 import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
 import { otherDaysBefore } from "../lib/memories";
 import { goalEndsOn } from "../lib/wishlist";
+import backup from "./fixtures/daybook-backup.json";
+import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, sealWishes, test, trustDevice } from "./journal";
 import { daysDuring, oneOf, pathDay } from "./today";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
@@ -28,11 +30,7 @@ const showPane = (page: Page, key: string) => page.evaluate((k) => { location.ha
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-  const response = await page.request.post("/api/restore", {
-    headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! },
-    data: backup
-  });
-  expect(response.ok(), `Synthetic restore failed with HTTP ${response.status()}`).toBeTruthy();
+  await restoreBackup(page.request);
 });
 
 test("shell, search, account, and mobile navigation", async ({ page }) => {
@@ -213,7 +211,7 @@ test("stale draft shows a conflict and sends nothing until the user chooses", as
   await expect(conflict).toContainText("The saved version will stay in Version history.");
   await conflict.getByRole("button", { name: "Use this device's text" }).click();
   await expect(savedStatus(page)).toBeVisible();
-  expect(puts.map((body) => JSON.parse(body).content)).toEqual(["device text"]);
+  expect(await Promise.all(puts.map((body) => openSealed("journal", JSON.parse(body).content, "2026-09-02")))).toEqual(["device text"]);
   expect(JSON.parse(puts[0]).snapshot).toBe(true);
   await expect(editor).toHaveValue("device text");
 });
@@ -232,7 +230,7 @@ const otherDevice = async (page: Page, date: string) => {
   await page.goto(`/journal/${date}`);
   await editor.fill("Synthetic first version");
   await expect(savedStatus(page)).toBeVisible();
-  const response = await page.request.put(`/api/journal/${date}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { content: "Synthetic other device", base: "" } });
+  const response = await saveDay(page.request, date, "Synthetic other device");
   expect(response.ok(), `Other-device save failed with HTTP ${response.status()}`).toBeTruthy();
   await editor.fill("Synthetic this device");
   await expect(otherDeviceNote(page)).toBeVisible();
@@ -456,34 +454,43 @@ test("hashtags open search", async ({ page }) => {
 });
 
 test("search filters", async ({ page }) => {
-  const urls: URL[] = [];
-  await page.route("**/api/search?*", (route) => {
-    urls.push(new URL(route.request().url()));
-    route.fulfill({ json: { journal: [], thoughts: [], wishlist: [], more: { journal: true, thoughts: false, wishlist: false } } });
+  const today = localDateString();
+  const stamp = (date: string) => `${date}T12:00:00.000Z`;
+  const days = Array.from({ length: 51 }, (_, index) => addDays(today, -(index + 1)));
+  await restoreBackup(page.request, {
+    ...backup,
+    dailyEntries: days.map((date, index) => ({ date, content: `Synthetic walk ${index + 1}`, createdAt: stamp(date), updatedAt: stamp(date) })),
+    thoughts: [
+      { id: 1, typeId: null, title: "Synthetic recent walk", content: "Synthetic recent walk", createdAt: stamp(addDays(today, -2)), updatedAt: stamp(addDays(today, -2)) },
+      { id: 2, typeId: null, title: "Synthetic old walk", content: "Synthetic old walk", createdAt: stamp(addDays(today, -90)), updatedAt: stamp(addDays(today, -90)) }
+    ]
   });
   await page.goto("/dashboard");
   const trigger = page.getByRole("button", { name: "Search your journal" });
   const dialog = page.getByRole("dialog", { name: "Search" });
   const search = page.getByRole("combobox", { name: "Search your journal" });
+  const results = (text: string) => dialog.getByRole("option").filter({ hasText: text });
   await trigger.click();
   await search.fill("walk");
   await dialog.getByRole("button", { name: "Thoughts", exact: true }).click();
   await dialog.getByRole("button", { name: "Past month" }).click();
-  await expect.poll(() => urls.at(-1)?.searchParams.get("section")).toBe("thoughts");
-  expect(urls.at(-1)?.searchParams.get("from")).toBeTruthy();
-  expect(urls.at(-1)?.searchParams.get("timeZone")).toBeTruthy();
+  await expect(results("Synthetic recent walk")).toHaveCount(1);
+  await expect(results("Synthetic old walk")).toHaveCount(0);
+  await expect(results("Synthetic walk")).toHaveCount(0);
   await dialog.getByRole("button", { name: "All", exact: true }).click();
   await expect(dialog.getByText("Date and tag filters don’t apply to the wishlist.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Any time" }).click();
   await dialog.getByRole("option", { name: /Show all journal results/ }).click();
   await expect(dialog).toBeVisible();
-  await expect.poll(() => urls.at(-1)?.searchParams.get("section")).toBe("journal");
+  await expect(dialog.getByRole("button", { name: "Journal", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(results("Synthetic walk")).toHaveCount(50);
   await expect(dialog.getByText("Showing the first 50 – refine your search.")).toBeVisible();
   await page.keyboard.press("Escape");
   await trigger.click();
-  urls.length = 0;
   await search.fill("walk");
-  await expect.poll(() => urls.length).toBeGreaterThan(0);
-  expect([...urls[0].searchParams.keys()]).toEqual(["q"]);
+  await expect(dialog.getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByRole("button", { name: "Any time" })).toHaveAttribute("aria-pressed", "true");
+  await expect(results("Synthetic old walk")).toHaveCount(1);
 });
 
 test("prompt shuffle carries from dashboard to journal, and Home writes today in place", async ({ page }) => {
@@ -625,7 +632,7 @@ test("wishlist edit waits for an earlier quick action and keeps its returned sta
   releaseQuickAction();
   await expect(dialog).toHaveCount(0);
   expect(writes).toHaveLength(2);
-  expect(writes[1].title).toBe("Edited after completion");
+  expect(await openSealed("wish-title", writes[1].title)).toBe("Edited after completion");
   expect(writes[1].completedAt).toBe(writes[0].completedAt);
   await page.reload();
   await page.getByRole("tab", { name: /^Done/ }).click();
@@ -643,12 +650,12 @@ test("on this day card", async ({ page }) => {
 
   const today = localDateString();
   const past = (years: number) => `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
-  const items = [
+  const items = await sealMemories([
     { kind: "journal", date: past(1), occurredOn: past(1), excerpt: "Synthetic one", wordCount: 2 },
     { kind: "thought", id: 901, occurredOn: past(2), createdAt: `${past(2)}T10:00:00.000Z`, title: "Synthetic two", typeName: "Sample", excerpt: "Two" },
     { kind: "journal", date: past(3), occurredOn: past(3), excerpt: "Synthetic three", wordCount: 2 },
     { kind: "journal", date: past(4), occurredOn: past(4), excerpt: "Synthetic four", wordCount: 2 },
-  ];
+  ]);
   await page.unroute("**/api/memories/on-this-day*");
   await page.route("**/api/memories/on-this-day*", (route) => route.fulfill({ json: { items } }));
   await page.goto("/dashboard");
@@ -664,12 +671,12 @@ test("memories pagination moves focus and ends cleanly", async ({ page }) => {
   let pages = 0;
   const opened = localDateString();
   const queries: URLSearchParams[] = [];
+  const first = await sealMemories([{ kind: "journal", date: "2026-09-02", occurredOn: "2026-09-02", excerpt: "Synthetic journal", wordCount: 2 }]);
+  const second = await sealMemories([{ kind: "thought", id: 1, occurredOn: "2026-09-01", createdAt: "2026-09-01T10:00:00.000Z", title: "Older synthetic thought", typeName: "Sample", excerpt: "Older" }]);
   await page.route("**/api/memories?*", async (route) => {
     pages++;
     queries.push(new URL(route.request().url()).searchParams);
-    await route.fulfill({ json: pages === 1
-      ? { items: [{ kind: "journal", date: "2026-09-02", occurredOn: "2026-09-02", excerpt: "Synthetic journal", wordCount: 2 }], nextCursor: "synthetic-cursor" }
-      : { items: [{ kind: "thought", id: 1, occurredOn: "2026-09-01", createdAt: "2026-09-01T10:00:00.000Z", title: "Older synthetic thought", typeName: "Sample", excerpt: "Older" }], nextCursor: null } });
+    await route.fulfill({ json: pages === 1 ? { items: first, nextCursor: "synthetic-cursor" } : { items: second, nextCursor: null } });
   });
   await page.goto("/memories");
   await page.getByRole("button", { name: "Load older memories" }).click();
@@ -811,7 +818,7 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
 
   await showPane(page, "backup");
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("link", { name: "Download a backup" }).click();
+  await page.getByRole("button", { name: "Download a backup" }).click();
   const download = await downloadPromise;
   const exported = JSON.parse(await readFile(await download.path(), "utf8"));
   expect(exported.schemaVersion).toBe(5);
@@ -940,7 +947,7 @@ test("year in review", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Next year" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Next year, not yet" })).toHaveAttribute("aria-disabled", "true");
   const pastDay = `${year - 1}-02-11`;
-  const saved = await page.request.put(`/api/journal/${pastDay}`, { headers: { origin: process.env.DAYBOOK_E2E_BASE_URL! }, data: { content: "Synthetic past year page", base: "" } });
+  const saved = await saveDay(page.request, pastDay, "Synthetic past year page");
   expect(saved.ok(), `Past-year save failed with HTTP ${saved.status()}`).toBeTruthy();
   await page.getByRole("link", { name: "Previous year" }).click();
   await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
@@ -1093,13 +1100,13 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
 
 test("wishlist rows in every tab", async ({ page }) => {
   const base = { notes: "", category: "", progress: 0, createdAt: "2000-01-01T00:00:00Z", updatedAt: "2000-01-01T00:00:00Z", completedAt: null, droppedAt: null };
-  const items = [
+  const items = await sealWishes([
     { ...base, id: 9001, title: "Stub complete", startsOn: "2000-01-01", endsOn: "2000-12-31", progress: 100, completedAt: "2000-06-01T00:00:00Z", state: "complete" },
     { ...base, id: 9002, title: "Stub dropped", startsOn: "2000-01-01", endsOn: "9999-12-31", droppedAt: "2000-06-01T00:00:00Z", state: "dropped" },
     { ...base, id: 9003, title: "Stub upcoming", startsOn: "9998-01-01", endsOn: "9999-12-31", state: "upcoming" },
     { ...base, id: 9004, title: "Stub active", startsOn: "2000-01-01", endsOn: "9999-12-31", state: "active" },
     { ...base, id: 9005, title: "Stub overdue", startsOn: "2000-01-01", endsOn: "2000-12-31", state: "overdue" }
-  ];
+  ]);
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: items }) : route.continue());
   await page.goto("/wishlist");
   const tabs = page.getByRole("tablist", { name: "Wishlist status" }).getByRole("tab");
@@ -1116,7 +1123,7 @@ test("wishlist rows in every tab", async ({ page }) => {
     for (const article of await articles.all()) await expect(article).toContainText(/Ends |Ended |Finished|Set aside at /);
     for (const title of await page.getByRole("tabpanel").locator("article h2").allTextContents()) seen.add(title.trim());
   }
-  for (const title of items.map((item) => item.title)) expect(seen.has(title), `${title} appears in a tab`).toBe(true);
+  for (const title of ["Stub complete", "Stub dropped", "Stub upcoming", "Stub active", "Stub overdue"]) expect(seen.has(title), `${title} appears in a tab`).toBe(true);
   await page.getByRole("tab", { name: /^Set aside/ }).click();
   await expect(page.getByRole("article", { name: "Stub dropped" })).toBeVisible();
   await page.getByRole("tab", { name: /^Working on/ }).click();
@@ -1233,9 +1240,10 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
   test.skip(!email || !password, "needs the throwaway account's credentials");
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
-    const signedIn = await context.request.post("/api/auth/sign-in", { headers: { origin: new URL(baseURL!).origin }, data: { email, password } });
+    const signedIn = await context.request.post("/api/auth/sign-in", { headers: { origin: new URL(baseURL!).origin }, data: { email, password: await authSecret(email!, password!) } });
     expect(signedIn.ok(), `Sign-in failed with HTTP ${signedIn.status()}`).toBeTruthy();
     const page = await context.newPage();
+    await trustDevice(page);
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
     const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
