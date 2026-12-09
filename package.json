@@ -8,6 +8,6 @@
   "scripts": {
     "start": "start.cmd",
     "dashboard": "node scripts/company-dashboard.mjs",
-    "test": "node --test test/comments.test.js test/workflows.test.js test/company.test.js test/run-tokens.test.js test/ops-check.test.js test/ops-alert.test.js test/load-test.test.js test/company-dashboard.test.js test/store-assets.test.js test/backup-postgres.test.js && npm --prefix apps/web test"
+    "test": "node --test test/comments.test.js test/workflows.test.js test/company.test.js test/run-tokens.test.js test/ops-check.test.js test/ops-alert.test.js test/load-test.test.js test/company-dashboard.test.js test/store-assets.test.js test/backup-postgres.test.js test/deploy-home.test.js && npm --prefix apps/web test"
   }
 }

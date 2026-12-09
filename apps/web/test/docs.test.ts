@@ -61,6 +61,8 @@ test("README holds the home-server runbook", () => {
   const alias = "alias dc='docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml'";
   const fixes = ["RuntimeDirectoryPreserve=yes", "--snat-subnet-routes=false", "--ctorigdst", "git checkout <current> -- deploy/compose.home.yaml", "never start the stack's services"];
   fixes.push("ts-input", "connection.autoconnect yes", "STOP_CHARGE_THRESH_BAT0=80", "clevis luks bind -d", "tpm2-device=auto", "ExecStartPre=-/usr/bin/timeout 60");
+  fixes.push("### Home continuous deploy", "scripts/deploy-home.sh --poll", "daybook-deploy.timer", "DAYBOOK_DEPLOY_PING_URL", "--allow-migrations <sha>", "sudo systemctl stop daybook-deploy.timer");
+  for (let n = 1; n <= 3; n++) assert.ok(home.includes(`D-${n}:`), `D-${n}`);
   assert.match(readFileSync(new URL("../../../deploy/.env.example", import.meta.url), "utf8"), /^DAYBOOK_TAILSCALE_IP=\r?$/m, ".env.example lists DAYBOOK_TAILSCALE_IP");
   for (const s of [alias, "DAYBOOK_TAILSCALE_IP", "net.ipv4.ip_nonlocal_bind=1", "HandleLidSwitch=ignore", "compose.home.yaml", ...fixes]) assert.ok(home.includes(s), s);
   assert.ok(!home.includes("never start containers"), "backup --check does start a throwaway container");

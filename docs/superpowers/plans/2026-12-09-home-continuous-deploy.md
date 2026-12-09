@@ -30,21 +30,21 @@
 
 ### Task 1: Promotion workflow and its pin
 
-- [ ] Add `.github/workflows/promote-home.yml` per spec Behavior 1 (`workflow_run` of `CI`, branches `[main]`, `workflow_dispatch` with input `sha`; job `permissions: contents: write`; fetch `release/home` if it exists, `git merge-base --is-ancestor` check for `workflow_run`, then `git push origin <sha>:refs/heads/release/home --force`).
-- [ ] Add the AC-1 pin to `apps/web/test/operations.test.ts`.
-- [ ] Run `npm test`.
+- [x] Add `.github/workflows/promote-home.yml` per spec Behavior 1 (`workflow_run` of `CI`, branches `[main]`, `workflow_dispatch` with input `sha`; job `permissions: contents: write`; fetch `release/home` if it exists, `git merge-base --is-ancestor` check for `workflow_run`, then `git push origin <sha>:refs/heads/release/home --force`).
+- [x] Add the AC-1 pin to `apps/web/test/operations.test.ts`.
+- [x] Run `npm test`.
 
 ### Task 2: Deploy script and its stub test
 
-- [ ] Write `scripts/test-deploy-home.sh` first (AC-3 cases, stub `docker`, `curl` and backup on `PATH`, throwaway repository under `mktemp -d`), and wire it into root `npm test`; it fails.
-- [ ] Write `scripts/deploy-home.sh` per spec Behavior 3, then make the test pass.
-- [ ] Add the AC-2 pin; run `npm test`.
+- [x] Write `test/deploy-home.test.js` first (AC-3 cases, stub `docker`, `curl`, `date`, `sleep` and backup on `PATH`, throwaway repository under the OS temp directory), and wire it into root `npm test`; it fails.
+- [x] Write `scripts/deploy-home.sh` per spec Behavior 3, then make the test pass.
+- [x] Add the AC-2 pin; run `npm test`.
 
 ### Task 3: Units, README, area files and ADR
 
-- [ ] README "Home continuous deploy": `daybook-deploy.service` and `.timer` text, `DAYBOOK_DEPLOY_PING_URL`, branch protection for `main` and `release/home`, the hold and `--allow-migrations` steps, stopping the timer for a hand deploy, and gates AC-4 to AC-6.
-- [ ] `docs/codebase/operations.md` and `docs/codebase/testing.md` facts; `docs/adr/0079-home-deploy-pulls.md` and its index line.
-- [ ] Run `npm test`.
+- [x] README "Home continuous deploy": `daybook-deploy.service` and `.timer` text, `DAYBOOK_DEPLOY_PING_URL`, keeping repository write access to the owner, the hold and `--allow-migrations` steps, stopping the timer for a hand deploy, and gates D-1 to D-3.
+- [x] `docs/codebase/operations.md` and `docs/codebase/testing.md` facts; `docs/adr/0079-home-deploy-pulls.md` and its index line.
+- [x] Run `npm test`.
 
 ### Task 4: Verification gate
 
@@ -53,5 +53,5 @@
 
 ### Task 5: Owner steps (not agents)
 
-- [ ] Push, review and merge; create `release/home` at the deployed sha and protect it so only GitHub Actions can push.
-- [ ] On the laptop: write the deployed sha to `data/deploy/current`, add `DAYBOOK_DEPLOY_PING_URL`, install and enable the units, then run gates AC-4 to AC-6.
+- [ ] Push, review and merge; create `release/home` at the deployed sha with a manual Promote home run.
+- [ ] On the laptop: write the deployed sha to `data/deploy/current`, add `DAYBOOK_DEPLOY_PING_URL`, install and enable the units, then run gates D-1 to D-3.
