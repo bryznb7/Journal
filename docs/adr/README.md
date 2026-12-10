@@ -92,3 +92,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0076](0076-end-to-end-encryption.md) | Accounts | Journals are encrypted in the browser, and the server keeps only envelopes, dates and word counts |
 | [0077](0077-photos-and-audio.md) | API | Photos and audio are encrypted files on a disk volume, with their own 1 GiB cap |
 | [0078](0078-places.md) | API | A day or a thought can hold one encrypted place, found once on request and never looked up |
+| [0079](0079-home-deploy-pulls.md) | Operations | The home server pulls its releases from a branch that only passing CI moves |

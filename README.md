@@ -382,7 +382,7 @@ Every Deploy, Rollback and Restore command above then includes `deploy/compose.h
 - **O5:** no UptimeRobot, because it cannot reach the tailnet. The Healthchecks "ops-alert" check reports a dead laptop or internet connection (no ping arrives), a stopped proxy (`cert=unknown`), api errors and the disk. Keep the "backup" and "monthly-patch" checks.
 - **O6:** as written.
 - **O7:** as written; copy the dump with `scp` to the `ts.net` name.
-- **Deploy and Rollback:** as written, with the home `dc`. A checkout of a sha from before the home overlay existed (the first AC-22 rehearsal, or Restore step 3) deletes `deploy/compose.home.yaml`, and the home `dc` then fails. Put the file back with `git checkout <current> -- deploy/compose.home.yaml`, where `<current>` is the sha you are leaving, before any other `dc` command; never fall back to the two-file command.
+- **Deploy and Rollback:** Home continuous deploy below does them for every green `main` commit; by hand they are as written, with the home `dc`. A checkout of a sha from before the home overlay existed (the first AC-22 rehearsal, or Restore step 3) deletes `deploy/compose.home.yaml`, and the home `dc` then fails. Put the file back with `git checkout <current> -- deploy/compose.home.yaml`, where `<current>` is the sha you are leaving, before any other `dc` command; never fall back to the two-file command.
 - **Restore production, lost laptop:** set up the new machine with Home setup, remove the old machine from the tailnet first so the new one can take the same name, and set the new `DAYBOOK_TAILSCALE_IP`. A different name is a different origin: everyone is signed out, and drafts and reminders stay with the old origin (as in O7 step 5).
 
 ### Home gates
@@ -408,6 +408,60 @@ Wants=tailscaled.service
 [Service]
 ExecStartPre=-/usr/bin/timeout 60 /bin/sh -c 'until ip -4 addr show dev tailscale0 | grep -q inet; do sleep 1; done'
 ```
+
+### Home continuous deploy
+
+Once set up, a commit that lands on `main` and passes CI reaches the laptop without the hand-run Deploy. The design is `docs/superpowers/specs/2026-12-09-home-continuous-deploy-design.md`. Nothing in GitHub can reach the laptop: when the CI run of a push to `main` passes, the "Promote home" workflow (`.github/workflows/promote-home.yml`) moves the `release/home` branch to that commit, and a systemd timer on the laptop fetches the branch with the read-only deploy key every 5 minutes and runs `scripts/deploy-home.sh --poll`.
+
+The script deploys only between 08:00 and 22:00 Asia/Taipei. It runs the three-file `dc` itself, never the two-file one, and in order: refuses a dirty working tree; holds a release that adds, changes or removes a file under `apps/api/db/migrations/`; runs `scripts/backup-postgres.sh`; checks out the commit and sets `DAYBOOK_VERSION` (only that line of `deploy/.env` changes); runs `dc build --pull` and `dc up -d`, plus `dc up -d --no-deps --force-recreate proxy` when `deploy/` changed; waits up to 3 minutes for `/api/health` to answer `"ok":true` and then runs `scripts/ops-check.mjs` in a `node:24-alpine` container; and keeps the last three image tags and prunes the build cache. When the build fails it restores the previous checkout; when the stack or the health check fails it runs the Rollback "No migration in the release" steps itself. It prints step names and counts only, and keeps its state in `data/deploy/`: `current` (the deployed commit), `previous`, `held`, `failed`, `deploy.log` and `lock`. The timer skips a commit recorded in `held` or `failed`, so neither repeats every 5 minutes.
+
+Setup, once:
+
+1. Merge the workflow to `main`. In the Healthchecks project add a check "deploy" (period 30 days, grace 1 day, with the same phone alerts), and add `export DAYBOOK_DEPLOY_PING_URL=<its URL>` to `~/.daybook-backup.env`. The URL is a secret like the other ping URLs (Rotation).
+2. Create the branch at the commit the laptop runs: in GitHub, Actions > Promote home > Run workflow, with that full sha. A manual run accepts a `main` commit only if its CI push run passed. Keep write access to the repository to yourself: anyone who can run the workflow or push to `main` decides what the laptop runs.
+3. On the laptop, in `~/daybook`, with `DAYBOOK_VERSION` matching the checkout: `mkdir -p data/deploy && git rev-parse HEAD > data/deploy/current`.
+4. Write `/etc/systemd/system/daybook-deploy.service`:
+
+   ```ini
+   [Unit]
+   Description=Dearo deploy from release/home
+   After=docker.service tailscaled.service network-online.target
+   Wants=network-online.target
+
+   [Service]
+   Type=oneshot
+   User=daybook
+   WorkingDirectory=/home/daybook/daybook
+   ExecStart=/bin/bash -c '. /home/daybook/.daybook-backup.env && exec bash scripts/deploy-home.sh --poll'
+   TimeoutStartSec=45min
+   ```
+
+5. Write `/etc/systemd/system/daybook-deploy.timer`, then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now daybook-deploy.timer`:
+
+   ```ini
+   [Unit]
+   Description=Poll release/home for Dearo
+
+   [Timer]
+   OnBootSec=5min
+   OnUnitActiveSec=5min
+   RandomizedDelaySec=60
+
+   [Install]
+   WantedBy=timers.target
+   ```
+
+When the deploy check turns red (a hand run of the script needs `. ~/.daybook-backup.env` in that shell first):
+
+- **Held** (`HELD migrations=<n> <sha>` is the last line of `data/deploy/deploy.log`): read the migrations with `git diff $(cat data/deploy/current) <sha> -- apps/api/db/migrations/`. If they are additive (Deploy step 5), run `bash scripts/deploy-home.sh --allow-migrations <sha>`; it backs up and deploys, and on a failure after the stack starts it stops with `needs-owner` and never rolls back by itself, so follow Rollback. Otherwise deploy by hand (below).
+- **Failed** (`FAILED <step> <outcome> <sha>`): `rolled-back`, `restored` and `unchanged` mean the previous release still runs. Read `journalctl -u daybook-deploy --since today`, then fix forward with a new commit to `main`, or rerun the same commit with `bash scripts/deploy-home.sh <sha>` once the cause is gone (a dirty tree, a full disk). `needs-owner`, `restore-failed` and `rollback-failed` need the hand-run Rollback now.
+- **Deploy or roll back by hand:** run `sudo systemctl stop daybook-deploy.timer`, follow Deploy or Rollback with the home `dc`, run `git rev-parse HEAD > data/deploy/current`, then `sudo systemctl start daybook-deploy.timer`. To roll back to an older green commit without a shell, run Promote home with its sha; a rollback across a migration is held like any other.
+
+Gates, once after setup:
+
+- [ ] D-1: push a documentation-only commit to `main`. Within 15 minutes of CI passing (inside deploy hours), the last line of `data/deploy/deploy.log` is `OK <sha>`, `grep DAYBOOK_VERSION deploy/.env` shows its first 12 characters, and the deploy check is green.
+- [ ] D-2: on the laptop, make a throwaway commit that adds a migration and hand it to the script: `git switch -q -c hold-test`, `touch apps/api/db/migrations/999999_hold_test.up.sql`, `git add apps/api/db/migrations && git commit -qm hold-test`, `sha=$(git rev-parse HEAD)`, `git checkout -q --detach $(cat data/deploy/current)`, then `bash scripts/deploy-home.sh $sha`. It prints `held migrations=1`, the phone gets the deploy check's alert, and `git rev-parse HEAD` and `deploy/.env` are unchanged. Then run `git branch -D hold-test` and `rm data/deploy/held`; the check turns green at the next deploy.
+- [ ] D-3: in a quiet window, run `bash scripts/deploy-home.sh <sha>` for a new commit by hand, and run `dc stop api` in a second shell while it waits for health. The log ends with `FAILED health rolled-back <sha>`, and `curl -s https://<ts host>/api/health` answers `{"ok":true}` again.
 
 ## Google Play
 
