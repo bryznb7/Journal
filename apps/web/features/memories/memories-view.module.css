@@ -645,10 +645,8 @@
 
   .rail {
     padding: 8px;
-    background: var(--leaf);
-    border: 1px solid var(--hairline);
+    background: var(--ground-2);
     border-radius: var(--radius);
-    box-shadow: 0 1px 2px var(--shadow-near);
   }
 
   .railTitle {
@@ -685,8 +683,8 @@
 
   .yearRow[aria-current="page"],
   .yearRow[aria-current="page"]:hover {
-    background: var(--ground);
-    box-shadow: inset 0 0 0 1px var(--rule);
+    background: var(--leaf);
+    box-shadow: 0 0 0 1px var(--hairline);
   }
 
   .yearNum {
@@ -719,7 +717,7 @@
   .blankItem {
     margin-top: 4px;
     padding: 6px 14px;
-    border-top: 1px solid var(--hairline);
+    border-top: 1px solid var(--rule);
   }
 }
 

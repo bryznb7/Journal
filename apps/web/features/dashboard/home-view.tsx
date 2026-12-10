@@ -151,7 +151,7 @@ export function HomeView({ m, editor, waiting }: { m: Model | null; editor?: Rea
     <div className={styles.home}>
       <div className={styles.grid}>
         <div className={styles.slot}>{editor}</div>
-        {m ? <Parts m={m} /> : waiting && <div className={`leaf ${styles.rail} ${styles.waiting}`}>{waiting}</div>}
+        {m ? <Parts m={m} /> : waiting && <div className={`panel ${styles.rail} ${styles.waiting}`}>{waiting}</div>}
       </div>
     </div>
   );
@@ -161,12 +161,12 @@ function Parts({ m }: { m: Model }) {
   const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
   return (
     <>
-        <div className={`leaf ${styles.rail}`}>
+        <div className={`panel ${styles.rail}`}>
           <Week m={m} />
           <Memory m={m} />
           <Earlier m={m} />
         </div>
-        <div className={`leaf ${styles.below}`}>
+        <div className={`panel ${styles.below}`}>
           <Part id="home-goals" title="Goals" section="wishlist" link={{ href: "/wishlist", label: "Open wishlist" }}><Goals m={m} /></Part>
           <Part id="home-thoughts" title="Latest thoughts" section="thoughts" link={{ href: "/thoughts", label: "See all" }}><Thoughts m={m} /></Part>
           <section className={styles.year} data-section="home" aria-labelledby="home-year">

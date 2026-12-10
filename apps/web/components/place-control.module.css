@@ -4,6 +4,30 @@
   border-top: 1px solid var(--hairline);
 }
 
+.compact {
+  min-width: 0;
+}
+
+.compact:has(form) {
+  flex-basis: 100%;
+}
+
+.compact > button svg,
+.pill svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pill {
+  max-width: min(100%, 280px);
+}
+
+.pillName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .heading {
   margin: 0 0 10px;
   color: var(--muted);

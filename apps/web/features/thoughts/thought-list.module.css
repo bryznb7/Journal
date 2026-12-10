@@ -53,11 +53,23 @@
 .panes {
   display: grid;
   grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-areas: "list main";
   gap: 20px;
   align-items: start;
 }
 
+div.captureLeaf {
+  grid-area: main;
+  position: sticky;
+  top: 24px;
+  width: 100%;
+  max-width: 694px;
+  padding-right: 28px;
+  padding-left: 28px;
+}
+
 div.listPane {
+  grid-area: list;
   position: sticky;
   top: 24px;
   max-height: calc(100dvh - 48px);
@@ -69,21 +81,13 @@ div.listPane {
 
 .paneTop {
   flex: none;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-div.listPane:not(:global(.leaf-perforated)) .paneTop {
   padding-top: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .search {
   position: relative;
-  margin-top: 14px;
-}
-
-div.listPane:not(:global(.leaf-perforated)) .search {
-  margin-top: 0;
 }
 
 .search svg {
@@ -100,7 +104,7 @@ div.listPane:not(:global(.leaf-perforated)) .search {
 .search input {
   width: 100%;
   padding: 0 12px 0 36px;
-  background: var(--ground);
+  background: var(--leaf);
   border-color: var(--control);
   font-size: 15px;
 }
@@ -143,7 +147,7 @@ div.listPane:not(:global(.leaf-perforated)) .search {
   margin: 0;
   padding-bottom: 4px;
   color: var(--ink);
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--rule);
   font: 700 13px/18px var(--ui);
   letter-spacing: 0;
 }
@@ -155,7 +159,7 @@ div.listPane:not(:global(.leaf-perforated)) .search {
 }
 
 .rows > li + li {
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
 }
 
 .row {
@@ -229,7 +233,7 @@ div.listPane:not(:global(.leaf-perforated)) .search {
   margin: 10px 0 0;
   padding: 14px 0 10px;
   color: var(--muted);
-  border-top: 1px dashed var(--hairline);
+  border-top: 1px dashed var(--rule);
   font-size: 13px;
   line-height: 18px;
   text-align: center;
@@ -251,6 +255,7 @@ div.listPane:not(:global(.leaf-perforated)) .search {
 }
 
 .placeholder {
+  grid-area: main;
   position: sticky;
   top: 24px;
   padding: 32px;
@@ -289,6 +294,19 @@ div.listPane:not(:global(.leaf-perforated)) .search {
 @media (max-width: 1023px) {
   .panes {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+
+  div.captureLeaf,
+  div.listPane,
+  .placeholder {
+    grid-area: auto;
+  }
+
+  div.captureLeaf {
+    position: relative;
+    top: auto;
+    max-width: none;
   }
 
   div.listPane {
@@ -326,10 +344,14 @@ div.listPane:not(:global(.leaf-perforated)) .search {
     gap: 14px;
   }
 
-  .firstLeaf {
+  .firstLeaf,
+  div.captureLeaf {
     padding-right: 18px;
-    padding-bottom: 18px;
     padding-left: 18px;
+  }
+
+  .firstLeaf {
+    padding-bottom: 18px;
   }
 
   div.listPane {

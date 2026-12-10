@@ -46,9 +46,13 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   const signOut = page.getByRole("button", { name: "Sign out" });
   await expect(signOut).toBeVisible();
   expect(await signOut.evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-  await page.getByRole("link", { name: "Account settings" }).click();
-  await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole("heading", { name: "Account", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Account settings" })).toHaveCount(0);
+  await page.getByRole("region", { name: "Account", exact: true }).getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("heading", { name: "Settings", level: 1, exact: true })).toBeVisible();
+  await page.goto("/account#security");
+  await expect(page).toHaveURL(/\/settings#security$/);
+  await expect(page.getByRole("heading", { name: "Security", level: 2, exact: true })).toBeVisible();
   await page.goto("/dashboard");
   await openAccountMenu();
   await page.getByRole("radio", { name: "Light" }).click();
@@ -739,7 +743,14 @@ test("a captured thought is deleted with Undo from its page", async ({ page }) =
   await row.click();
   await expect(page).toHaveURL(/\/thoughts\/\d+\?q=Synthetic\+captured$/);
   const id = new URL(page.url()).pathname.split("/").pop();
-  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("link", { name: "New thought" })).toBeVisible();
+  const more = page.getByRole("button", { name: "More actions" });
+  await more.click();
+  await expect(page.locator("#thought-more")).toContainText("Created");
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(more).toBeFocused();
+  await more.click();
   await page.getByRole("button", { name: "Delete thought" }).click();
   await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
   await expect(page).toHaveURL(/\/thoughts\?q=Synthetic\+captured$/);
@@ -987,7 +998,6 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
     ["wishlist", "/wishlist", "Wishlist"],
     ["memories", "/memories", "Memories"],
     ["settings", "/settings", "Settings"],
-    ["account", "/account", "Account"],
     ["week", "/week", "Your week"],
     ["year", `/year/${year}`, `${year} in review`]
   ] as const;
@@ -1039,11 +1049,9 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   const shownYear = pathDay(page.url(), "/year/");
   expect(shownYear).toMatch(oneOf(reviewDays.map(reviewYear)));
   await expect(h1(`${shownYear} in review`)).toBeFocused();
-  for (const [link, title] of [["Settings", "Settings"], ["Account settings", "Account"]]) {
-    await page.getByRole("button", { name: /^Account menu for / }).click();
-    await page.getByRole("region", { name: "Account", exact: true }).getByRole("link", { name: link, exact: true }).click();
-    await expect(h1(title)).toBeFocused();
-  }
+  await page.getByRole("button", { name: /^Account menu for / }).click();
+  await page.getByRole("region", { name: "Account", exact: true }).getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(h1("Settings")).toBeFocused();
 });
 
 test("Home is a spread: today's page with the editor, then the week, then the year", async ({ page }) => {

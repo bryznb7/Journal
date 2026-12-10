@@ -59,7 +59,8 @@ const isTyping = (target: EventTarget | null) => target instanceof HTMLElement &
 
 type ThoughtScreenEditor =(props: { types: ThoughtType[]; typesVersion: number; filters: ThoughtFilters; onSaved(thought: Thought): void }) => ReactNode;
 
-export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: number | null; capture: boolean; editor?: ThoughtScreenEditor }) {
+export function ThoughtsScreen({ selectedId, editor }: { selectedId: number | null; editor?: ThoughtScreenEditor }) {
+  const capture = !editor;
   const { api, today } = useDaybook();
   const router = useRouter();
   const pathname = usePathname();
@@ -163,6 +164,7 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
   return <div className={`${styles.screen} ${editor ? styles.hasEditor : ""}`} data-section="thoughts">
     <div className={styles.head}>
       <PageHead section="thoughts" title="Thoughts" sub="Ideas, questions and things you are grateful for">
+        {selectedId !== null && <Link className="secondary button-link" href={thoughtsHref("/thoughts/new", filters)} {...linkGuard}>{icons.plus}New thought</Link>}
         <ThoughtTypesDialog types={types} onTypesChange={setTypes} onClosed={() => { setTypesVersion((value) => value + 1); setRevision((value) => value + 1); }} />
       </PageHead>
     </div>
@@ -172,9 +174,9 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
       <div className={`leaf leaf-perforated ${styles.firstLeaf}`}>{captureLeaf}</div>
       <p className={styles.firstNote}>Search, type filters and tags appear here once you have kept a few.</p>
     </div> : <div className={styles.panes}>
-      {shown && (visibleAll?.length || filtered || capture) ? <div className={`leaf ${capture ? "leaf-perforated" : ""} ${styles.listPane}`}>
+      {captureLeaf && <div className={`leaf leaf-perforated ${styles.captureLeaf}`}>{captureLeaf}</div>}
+      {shown && (visibleAll?.length || filtered || capture) ? <div className={`panel ${styles.listPane}`}>
         <div className={styles.paneTop}>
-          {captureLeaf}
           <form role="search" className={styles.search} onSubmit={submitSearch}>
             <label className="visually-hidden" htmlFor="thought-search">Search titles, text and tags</label>
             {icons.search}
@@ -214,17 +216,17 @@ export function ThoughtsScreen({ selectedId, capture, editor }: { selectedId: nu
           {shown.length > 0
             ? <p className={styles.listEnd}>{endLine(shown.length)}</p>
             : <div className={styles.empty}>
-                <p>{filtered ? `Nothing here matches${query ? ` “${query}”` : " these filters"}. Try fewer words, or clear the filters.` : "Nothing kept yet. Jot your first thought above."}</p>
+                <p>{filtered ? `Nothing here matches${query ? ` “${query}”` : " these filters"}. Try fewer words, or clear the filters.` : "Nothing kept yet."}</p>
                 {filtered && <Link className="secondary button-link" href={pathname} {...linkGuard}>Clear filters</Link>}
               </div>}
         </section>
       </div> : null}
-      {editorNode ?? (shown && visibleAll?.length ? <div className={`panel ${styles.placeholder}`}><p>Choose a thought to read and edit it here, or press <kbd>N</kbd> to jot a new one.</p></div> : null)}
+      {editorNode ?? (!capture && shown && visibleAll?.length ? <div className={`panel ${styles.placeholder}`}><p>Choose a thought to read and edit it here, or press <kbd>N</kbd> to jot a new one.</p></div> : null)}
     </div>}
     <ThoughtDeleteToast />
   </div>;
 }
 
 export function ThoughtListPage() {
-  return <ThoughtsScreen selectedId={null} capture />;
+  return <ThoughtsScreen selectedId={null} />;
 }

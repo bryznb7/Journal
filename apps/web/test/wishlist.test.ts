@@ -114,7 +114,7 @@ test("goalsInProgress orders overdue, active by endsOn, upcoming by startsOn, an
 
 const src = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const noop = () => undefined;
-const actions: WishlistRowActions = { onToggle: noop, onProgress: noop, onOpenExact: noop, onComplete: noop, onSetAside: noop, onBringBack: noop, onEdit: noop };
+const actions: WishlistRowActions = { onToggle: noop, onProgress: noop, onOpenExact: noop, onComplete: noop, onSetAside: noop, onBringBack: noop, onEdit: noop, onExtend: noop };
 const today = "2026-12-02";
 const row = (over: Partial<WishlistItem> = {}, props: { progress?: number; showGlyph?: boolean; open?: boolean } = {}) => {
   const value = { ...item, title: "Run 5 km", notes: "Three runs a week.", category: "Health", progress: 80, startsOn: "2026-10-01", endsOn: "2026-12-20", ...over };
@@ -134,6 +134,9 @@ test("filtered empty text is friendly per tab and the count line names the order
   assert.match(wishlistEmptyText("dropped"), /bring them back/);
   assert.equal(wishlistCountLine("active", 4), "4 goals, soonest end first");
   assert.equal(wishlistCountLine("active", 1), "1 goal, soonest end first");
+  assert.equal(wishlistCountLine("active", 5, 1), "5 goals, 1 past its end date");
+  assert.equal(wishlistCountLine("active", 5, 2), "5 goals, 2 past their end date");
+  assert.equal(wishlistCountLine("all", 6, 1), "6 goals");
   assert.equal(wishlistCountLine("all", 6), "6 goals");
   assert.equal(wishlistCountLine("complete", 1), "1 goal finished, latest first");
   assert.equal(wishlistCountLine("dropped", 2), "2 goals set aside");
@@ -159,10 +162,10 @@ test("the stepper moves in steps of 5, keys move 5 and 25, and values stay withi
   assert.equal(stepProgress(37, -5), 35);
   assert.equal(stepProgress(100, 5), 100);
   assert.equal(stepProgress(0, -5), 0);
-  assert.equal(progressForKey(40, "ArrowUp"), 45);
-  assert.equal(progressForKey(40, "ArrowRight"), 45);
-  assert.equal(progressForKey(40, "ArrowDown"), 35);
-  assert.equal(progressForKey(40, "ArrowLeft"), 35);
+  assert.equal(progressForKey(40, "ArrowUp"), 50);
+  assert.equal(progressForKey(40, "ArrowRight"), 50);
+  assert.equal(progressForKey(40, "ArrowDown"), 30);
+  assert.equal(progressForKey(40, "ArrowLeft"), 30);
   assert.equal(progressForKey(40, "PageUp"), 50);
   assert.equal(progressForKey(40, "PageDown"), 25);
   assert.equal(progressForKey(90, "PageUp"), 100);
@@ -208,8 +211,8 @@ test("a working row has the bar, a 44px stepper, the percent and Ends, and no co
   assert.ok(html.includes("Health · from 1 Oct"));
   assert.ok(html.includes("Ends 20 Dec"));
   assert.match(html, /role="group" aria-label="Progress for Run 5 km"/);
-  assert.match(html, /aria-label="5 percent less" aria-disabled="false"/);
-  assert.match(html, /aria-label="5 percent more" aria-disabled="false"/);
+  assert.match(html, /aria-label="10 percent less" aria-disabled="false"/);
+  assert.match(html, /aria-label="10 percent more" aria-disabled="false"/);
   assert.match(html, /aria-label="80%, set an exact percent"[^>]*>80%<\/button>/);
   assert.match(html, /--progress:80%/);
   assert.match(html, /aria-expanded="false"[^>]*>.*Actions for Run 5 km/);
@@ -220,10 +223,20 @@ test("a working row has the bar, a 44px stepper, the percent and Ends, and no co
 });
 
 test("the stepper is disabled with aria-disabled at 0 and 100, and 100 offers Mark complete in the row", () => {
-  assert.match(row({}, { progress: 0 }), /aria-label="5 percent less" aria-disabled="true"/);
+  assert.match(row({}, { progress: 0 }), /aria-label="10 percent less" aria-disabled="true"/);
   const full = row({}, { progress: 100 });
-  assert.match(full, /aria-label="5 percent more" aria-disabled="true"/);
+  assert.match(full, /aria-label="10 percent more" aria-disabled="true"/);
   assert.match(full, /Mark complete<span class="visually-hidden"> Run 5 km<\/span>/);
+});
+
+test("a working goal past its end date says so and offers to extend it; others do not", () => {
+  const late = row({ state: "overdue", endsOn: "2026-11-30" });
+  assert.match(late, /Past its end date<\/span><span>Ended 30 Nov<\/span>/);
+  assert.ok(!late.includes("Extend end date"));
+  assert.match(row({ state: "overdue", endsOn: "2026-11-30" }, { open: true }), /Extend end date<span class="visually-hidden"> Run 5 km<\/span>/);
+  const open = row({}, { open: true });
+  assert.ok(!open.includes("Past its end date"));
+  assert.ok(!open.includes("Extend end date"));
 });
 
 test("only the All tab shows a status glyph, with its label for screen readers and no hit area", () => {

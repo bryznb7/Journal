@@ -16,6 +16,7 @@ import styles from "./life-page.module.css";
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
 const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 };
 const settingsLink = "/settings#life";
+const YEARS_AHEAD = 10;
 
 export function LifePage() {
   const { api, today } = useDaybook();
@@ -75,11 +76,19 @@ const swatches = [
 ] as const;
 
 export function LifeView({ weeks }: { weeks: LifeWeeks }) {
-  const rows = useMemo(() => Array.from({ length: weeks.rows }, (_, age) => ({ age, paths: rowPaths(weeks, age), label: lifeRowLabel(weeks, age) })), [weeks]);
+  const [all, setAll] = useState(false);
+  const folded = Math.min(weeks.rows, weeks.current.age + YEARS_AHEAD + 1);
+  const count = all ? weeks.rows : folded;
+  const rows = useMemo(() => Array.from({ length: count }, (_, age) => ({ age, paths: rowPaths(weeks, age), label: lifeRowLabel(weeks, age) })), [weeks, count]);
   const [focusRow, setFocusRow] = useState(weeks.current.age);
   const [hoverRow, setHoverRow] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
-  useResetOn([weeks], () => { setFocusRow(weeks.current.age); setHoverRow(null); });
+  useResetOn([weeks], () => { setFocusRow(weeks.current.age); setHoverRow(null); setAll(false); });
+  const toggleAll = () => {
+    if (all && focusRow >= folded) setFocusRow(weeks.current.age);
+    setHoverRow(null);
+    setAll(!all);
+  };
 
   const rowOf = (event: SyntheticEvent) => {
     const row = (event.target as HTMLElement).closest<HTMLElement>("[data-age]");
@@ -88,10 +97,10 @@ export function LifeView({ weeks }: { weeks: LifeWeeks }) {
   const move = (event: KeyboardEvent<HTMLOListElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const from = rowOf(event) ?? focusRow;
-    const next = event.key in steps ? from + steps[event.key] : event.key === "Home" ? 0 : event.key === "End" ? weeks.rows - 1 : null;
+    const next = event.key in steps ? from + steps[event.key] : event.key === "Home" ? 0 : event.key === "End" ? count - 1 : null;
     if (next === null) return;
     event.preventDefault();
-    const target = Math.max(0, Math.min(weeks.rows - 1, next));
+    const target = Math.max(0, Math.min(count - 1, next));
     setFocusRow(target);
     list.current?.querySelector<HTMLElement>(`[data-age="${target}"]`)?.focus();
   };
@@ -130,6 +139,7 @@ export function LifeView({ weeks }: { weeks: LifeWeeks }) {
               </svg>
             </li>)}
           </ol>
+          {folded < weeks.rows && <p className={styles.more}><button type="button" className="secondary" aria-expanded={all} onClick={toggleAll}>{all ? "Show fewer years" : `Show the years to ${weeks.rows}`}</button></p>}
         </div>
         <div className={styles.side}>
           <p className={styles.readout} aria-hidden="true">{shown.label}</p>

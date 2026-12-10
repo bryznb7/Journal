@@ -277,7 +277,7 @@ Every screen builds them with `lib/dates.ts`, never the browser's locale.
 - **768 to 1023px:** the sidebar is always the 88px labelled icon rail.
 - **Below 768px:** a 56px top bar (wordmark, search icon, avatar) and a fixed bottom tab bar with the five sections, 22px icons over 13px labels; the tab bar hides while a text field has focus on a touch screen.
 - The content column is at most 1180px wide with gutters of `clamp(1.25rem, 3vw, 3rem)`, 16px on phones.
-- The account menu opens from the account button (the avatar on phones) as a named region with Appearance, the Reviews links on phones, Account settings, Settings, Help, Install app and Sign out.
+- The account menu opens from the account button (the avatar on phones) as a named region with Appearance, the Reviews links on phones, Settings, Help, Install app and Sign out.
 
 ### Screens
 Screens pair one leaf with one rail: on a journal page the leaf and the month margin, on Home the leaf with "Last 7 days" and "Earlier days" beside it and the goals and thoughts below.

@@ -191,6 +191,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+.late {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+}
+
+.lateLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.lateLabel svg {
+  width: 14px;
+  height: 14px;
+}
+
 .row .chevron {
   grid-area: chev;
   width: 44px;
@@ -343,6 +363,10 @@
     margin-top: 6px;
     justify-content: flex-end;
     white-space: nowrap;
+  }
+
+  .late {
+    align-items: flex-end;
   }
 
   .finish {

@@ -16,6 +16,7 @@ import { restoreAndReload } from "../../lib/settings";
 import { ImportPane } from "./import-pane";
 import { PrintPane } from "./print-pane";
 import { ReminderCard } from "./reminder-card";
+import { AccountPanes } from "../account/account-page";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, type SaveState } from "./settings-frame";
 import { dateParts, longDate, monthNames, partsDate, type DateParts } from "./settings-model";
 import type { AppearanceMode, BackupDocument, Settings } from "../../lib/types";
@@ -175,7 +176,7 @@ export function SettingsPage() {
   };
   const disabled = !settingsReady || settingsLocked || restoring;
 
-  return <SettingsFrame page="settings">{(open) => <>
+  return <SettingsFrame>{(open) => <>
     {loadingError && <div role="alert" className={styles.alert}><p>{loadingError}</p><button className="secondary" type="button" onClick={() => { void load().catch((error: Error) => setLoadingError(error.message)); }}>Retry settings</button></div>}
     {!settingsReady && !loadingError && <p className={frameStyles.saveNote} role="status">Loading settings…</p>}
     {open === "appearance" && <AppearancePane mode={settingsReady ? settings.appearanceMode : null} disabled={!settingsReady || settingsLocked || restoring} change={change} />}
@@ -185,6 +186,7 @@ export function SettingsPage() {
     {open === "import" && <ImportPane restoring={restoring} />}
     {open === "markdown" && <MarkdownPane />}
     {open === "print" && <PrintPane />}
+    <AccountPanes open={open} />
   </>}</SettingsFrame>;
 }
 

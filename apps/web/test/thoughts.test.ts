@@ -466,3 +466,36 @@ test("a thought that is not there shows a not-found leaf with a way back, not an
   assert.match(source, /if \(!controller\.signal\.aborted && cause\.name !== "AbortError"\) \{\s*if \(id !== null && \(cause as Error & \{ status\?: number \}\)\.status === 404\) setMissing\(true\);\s*else setError/);
   assert.match(source, /if \(missing\) return <ThoughtMissing filters=\{filters\} \/>;/);
 });
+
+test("the thoughts list is a flat panel and the quick capture is its own perforated leaf", () => {
+  const list = readFileSync(new URL("../features/thoughts/thought-list-page.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../features/thoughts/thought-list.module.css", import.meta.url), "utf8");
+  assert.match(list, /const capture = !editor;/);
+  assert.match(list, /\{captureLeaf && <div className=\{`leaf leaf-perforated \$\{styles\.captureLeaf\}`\}>\{captureLeaf\}<\/div>\}/);
+  assert.match(list, /<div className=\{`panel \$\{styles\.listPane\}`\}>/);
+  assert.ok(list.indexOf("styles.captureLeaf") < list.indexOf("styles.listPane"), "the capture comes first, so phones show it above the list");
+  assert.match(list, /selectedId !== null && <Link className="secondary button-link" href=\{thoughtsHref\("\/thoughts\/new", filters\)\}/);
+  assert.match(css, /grid-template-areas: "list main";/);
+  assert.match(css, /div\.captureLeaf \{\s*grid-area: main;/);
+  assert.match(css, /@media \(max-width: 1023px\) \{\s*\.panes \{\s*grid-template-columns: minmax\(0, 1fr\);\s*grid-template-areas: none;/);
+});
+
+test("the thought editor folds its type, created date, formatting help, place and media into small menus", () => {
+  const editor = readFileSync(new URL("../features/thoughts/thought-editor-page.tsx", import.meta.url), "utf8");
+  const place = readFileSync(new URL("../components/place-control.tsx", import.meta.url), "utf8");
+  const media = readFileSync(new URL("../components/media-strip.tsx", import.meta.url), "utf8");
+  const popover = readFileSync(new URL("../components/use-popover.ts", import.meta.url), "utf8");
+  assert.match(editor, /className=\{`leaf leaf-perforated \$\{styles\.leaf\}`\}/);
+  assert.match(editor, /aria-controls="thought-type-menu"/);
+  assert.match(editor, /\{ id: null, name: "No type" \}/);
+  assert.match(editor, /aria-label="More actions"/);
+  assert.match(editor, /<div id="thought-more"[^>]*>\s*\{createdAt && <p className=\{styles\.menuNote\}>\{createdLabel\(createdAt, today\)\}<\/p>\}/);
+  assert.ok(!editor.includes("styles.created"), "the created date lives in More");
+  assert.match(editor, /<PlaceControl [^>]*compact \/>/);
+  assert.match(editor, /<MediaStrip [^>]*compact \/>/);
+  assert.match(place, /className=\{compact \? "visually-hidden" : styles\.heading\}>Place</);
+  for (const label of ["Open in OpenStreetMap", "Change place", "Remove place"]) assert.ok(place.includes(`className="pop-menu-item"`) && place.includes(label), label);
+  assert.match(media, /className=\{compact \? "visually-hidden" : styles\.heading\}>Photos and audio</);
+  for (const label of [">Add photo<", ">Record audio<", ">Add audio file<", "Stop recording"]) assert.ok(media.includes(label), label);
+  assert.match(popover, /if \(event\.key !== "Escape"\) return;\s*event\.preventDefault\(\);\s*setOpen\(false\);\s*button\.current\?\.focus\(\);/);
+});

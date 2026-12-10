@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode, type Ref } from "react";
 import { useDaybook } from "../../components/app-shell";
 import { icons } from "../../components/icons";
@@ -8,10 +7,7 @@ import { PageHead } from "../../components/page-head";
 import type { DeviceSession, DeviceSessions } from "../../lib/sessions";
 import type { TwoFactorStatus } from "../../lib/two-factor";
 import type { Reminder } from "../../lib/types";
-import {
-  appearanceValue, categoryFromHash, categoryHref, defaultCategory, devicesValue, pageOf, reminderValue, twoFactorValue,
-  type CategoryKey, type SettingsPageName
-} from "./settings-model";
+import { appearanceValue, categoryFromHash, defaultCategory, devicesValue, reminderValue, twoFactorValue, type CategoryKey } from "./settings-model";
 import styles from "./settings-frame.module.css";
 
 const glyph = (paths: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{paths}</svg>;
@@ -28,8 +24,7 @@ export const glyphs = {
   devices: glyph(<><rect x="2.5" y="5" width="13" height="9" rx="1.5" /><path d="M1.5 17.5h15" /><rect x="17.5" y="8.5" width="5" height="10.5" rx="1.2" /></>),
   password: glyph(<><circle cx="8" cy="15" r="4" /><path d="m11 12 8.5-8.5M16 7l2.5 2.5" /></>),
   laptop: glyph(<><rect x="4.5" y="5" width="15" height="10" rx="1.5" /><path d="M2.5 18.5h19" /></>),
-  phone: glyph(<><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 17.5h2" /></>),
-  signOut: glyph(<><path d="M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2H14" /><path d="M10 12h10M16.5 8.5 20 12l-3.5 3.5" /></>)
+  phone: glyph(<><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M11 17.5h2" /></>)
 };
 
 type Summary = {
@@ -93,19 +88,17 @@ const accountRows: { key: CategoryKey; label: string }[] = [
   { key: "devices", label: "Signed-in devices" }
 ];
 
-const titles: Record<SettingsPageName, { title: string; sub: string }> = {
-  settings: { title: "Settings", sub: "Set up your writing space and keep it safely backed up." },
-  account: { title: "Account", sub: "Your name, how you sign in, and where you are signed in." }
-};
+const title = "Settings";
+const sub = "Your writing space, your account and how you sign in.";
 
 const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
-export function SettingsFrame({ page, children }: { page: SettingsPageName; children(open: CategoryKey): ReactNode }) {
-  const { api, account, settings, signOut } = useDaybook();
+export function SettingsFrame({ children }: { children(open: CategoryKey): ReactNode }) {
+  const { api, account, settings } = useDaybook();
   const hash = useSyncExternalStore(subscribeHash, readHash, serverHash);
   const wide = useSyncExternalStore(subscribeWide, readWide, serverWide);
-  const chosen = categoryFromHash(page, hash);
-  const open = chosen ?? (wide ? defaultCategory[page] : null);
+  const chosen = categoryFromHash(hash);
+  const open = chosen ?? (wide ? defaultCategory : null);
   const list = useRef<HTMLElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const moved = useRef<{ to: CategoryKey | null; from: CategoryKey | null } | null>(null);
@@ -164,9 +157,7 @@ export function SettingsFrame({ page, children }: { page: SettingsPageName; chil
 
   const target = (key: CategoryKey, className: string, content: ReactNode) => {
     const current = key === open ? "page" as const : undefined;
-    return pageOf(key) === page
-      ? <a href={`#${key}`} className={className} data-key={key} aria-current={current} onClick={(event) => select(event, key)}>{content}</a>
-      : <Link href={categoryHref(key)} className={className} data-key={key} aria-current={current}>{content}</Link>;
+    return <a href={`#${key}`} className={className} data-key={key} aria-current={current} onClick={(event) => select(event, key)}>{content}</a>;
   };
 
   const row = ({ key, label }: { key: CategoryKey; label: string }) => {
@@ -179,13 +170,11 @@ export function SettingsFrame({ page, children }: { page: SettingsPageName; chil
     </>)}</li>;
   };
 
-  const { title, sub } = titles[page];
-
   return <SummaryContext.Provider value={summary}>
     <div className={`${styles.page} ${chosen ? styles.detailOpen : ""}`}>
       <div className={styles.header}><PageHead title={title} sub={sub} /></div>
 
-      <nav ref={list} className={`leaf ${styles.list}`} aria-label="Settings categories">
+      <nav ref={list} className={`panel ${styles.list}`} aria-label="Settings categories">
         {target("profile", styles.profile, <>
           <span className={styles.avatar} aria-hidden="true">{account.name.slice(0, 1).toUpperCase()}</span>
           <span className={styles.profileText}>
@@ -202,16 +191,10 @@ export function SettingsFrame({ page, children }: { page: SettingsPageName; chil
           <p id="settings-group-account" className={styles.groupTitle}>Account</p>
           <ul className={styles.rows} aria-labelledby="settings-group-account">{accountRows.map(row)}</ul>
         </div>
-        <div className={styles.group}>
-          <button type="button" className={styles.row} onClick={signOut}>
-            <span className={styles.rowIcon}>{glyphs.signOut}</span>
-            <span className={styles.rowLabel}>Sign out</span>
-          </button>
-        </div>
       </nav>
 
       {open && <div ref={detail} className={styles.detail}>
-        <a href={page === "settings" ? "/settings" : "/account"} className={styles.back} onClick={(event) => select(event, null)}>
+        <a href="/settings" className={styles.back} onClick={(event) => select(event, null)}>
           {icons.left}<span>{title}</span>
         </a>
         {children(open)}

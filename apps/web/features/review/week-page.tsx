@@ -12,7 +12,7 @@ import { goalsDue, weekSummary } from "../../lib/review";
 import { excerpt, firstLine, yearAgoThisWeek } from "../../lib/review-calendar";
 import { thoughtLabel } from "../../lib/search";
 import type { Dashboard, JournalEntry, Thought, WishlistItem } from "../../lib/types";
-import { Proof, ReviewError, ReviewLoading, ReviewNav } from "./review-nav";
+import { ReviewError, ReviewLoading, ReviewNav } from "./review-nav";
 import shared from "./review.module.css";
 import styles from "./week-page.module.css";
 
@@ -99,7 +99,7 @@ export function WeekView({ m }: { m: WeekModel }) {
                   <span className="visually-hidden">{written ? ", written" : isToday ? ", write today’s page" : ", add a few lines"}</span>
                   {written
                     ? <span className={styles.writtenDot} aria-hidden="true" />
-                    : <span className={styles.invite} aria-hidden="true">{icons.plus}<span className={styles.wide}>{isToday ? "Write" : "Add a few lines"}</span></span>}
+                    : <span className={styles.invite} aria-hidden="true">{icons.plus}<span className={styles.wide}>{isToday ? "Write" : "Add"}</span></span>}
                 </Link>
               </li>
             );
@@ -110,9 +110,9 @@ export function WeekView({ m }: { m: WeekModel }) {
 
       <section className={`leaf ${shared.leaf}`} aria-label="This week">
         <p className={shared.summary}>
-          You wrote on {daysWritten ? <Proof href="#week-journal">{daysWritten} of the last 7 days</Proof> : `${daysWritten} of the last 7 days`}, {plural(totalWords, "word", "words")} in all.{" "}
-          {thoughtCount ? <><Proof href="#week-thoughts">{plural(thoughtCount, "thought", "thoughts")}</Proof> captured</> : "No thoughts captured"},{" "}
-          {due.length ? <><Proof href="#week-goals">{plural(due.length, "goal", "goals")}</Proof> {due.length === 1 ? "is" : "are"} due or overdue.</> : "and no goals are due."}
+          You wrote on {daysWritten ? <strong className={shared.count}>{daysWritten} of the last 7 days</strong> : `${daysWritten} of the last 7 days`}, {plural(totalWords, "word", "words")} in all.{" "}
+          {thoughtCount ? <><strong className={shared.count}>{plural(thoughtCount, "thought", "thoughts")}</strong> captured</> : "No thoughts captured"},{" "}
+          {due.length ? <><strong className={shared.count}>{plural(due.length, "goal", "goals")}</strong> {due.length === 1 ? "is" : "are"} due or overdue.</> : "and no goals are due."}
         </p>
         <section className={shared.section} data-section="journal" aria-labelledby="week-journal">
           <div className={shared.sectionHead}><h2 id="week-journal" className={cx(shared.sectionTitle, shared.markJournal)}>Journal</h2></div>

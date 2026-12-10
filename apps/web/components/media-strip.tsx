@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { useDaybook } from "./app-shell";
+import { icons } from "./icons";
+import { usePopover } from "./use-popover";
 import { useResetOn } from "./use-reset-on";
 import {
   deleteMedia, formatDuration, listMedia, MAX_AUDIO_SECONDS, mediaMessages, openMedia, openMeta, prepareAudio, preparePhoto, recorderType, uploadMedia,
@@ -22,9 +24,12 @@ const ownerOf = (key: string): MediaOwner => key.startsWith("d:") ? { date: key.
 
 type Pending = { entry: Shown; index: number; timer: ReturnType<typeof setTimeout> };
 
-export function MediaStrip({ owner, subject, editable = true }: { owner: MediaOwner; subject: string; editable?: boolean }) {
+export function MediaStrip({ owner, subject, editable = true, compact = false }: { owner: MediaOwner; subject: string; editable?: boolean; compact?: boolean }) {
   const { plainApi, vault } = useDaybook();
   const ids = useId();
+  const { open: menuOpen, toggle: toggleMenu, close: closeMenu, rootRef: menuRoot, buttonRef: menuButton } = usePopover();
+  const stopButton = useRef<HTMLButtonElement>(null);
+  const wasRecording = useRef(false);
   const [shown, setShown] = useState<Shown[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
@@ -171,6 +176,13 @@ export function MediaStrip({ owner, subject, editable = true }: { owner: MediaOw
     };
   }, [recording]);
 
+  useEffect(() => {
+    if (!compact) return;
+    if (recording) stopButton.current?.focus();
+    else if (wasRecording.current) menuButton.current?.focus();
+    wasRecording.current = recording !== null;
+  }, [compact, menuButton, recording]);
+
   const commitDelete = useCallback(() => {
     const due = pending.current;
     if (!due) return;
@@ -236,8 +248,13 @@ export function MediaStrip({ owner, subject, editable = true }: { owner: MediaOw
   const empty = state === "ready" && shown.length === 0 && !draft;
   if (!editable && (state !== "ready" || shown.length === 0)) return null;
 
-  return <section className={styles.strip} aria-labelledby={`${ids}-heading`}>
-    <h2 id={`${ids}-heading`} className={styles.heading}>Photos and audio</h2>
+  const pickers = <>
+    <input ref={photoInput} type="file" accept="image/*" hidden onChange={(event) => { void pickPhoto(event.target.files?.[0]); event.target.value = ""; }} />
+    <input ref={audioInput} type="file" accept="audio/*,.webm,.m4a,.ogg" hidden onChange={(event) => { void pickAudio(event.target.files?.[0]); event.target.value = ""; }} />
+  </>;
+
+  return <section className={compact ? `${styles.strip} ${styles.compact}` : styles.strip} aria-labelledby={`${ids}-heading`}>
+    <h2 id={`${ids}-heading`} className={compact ? "visually-hidden" : styles.heading}>Photos and audio</h2>
     {state === "loading" && <p className={styles.note} role="status">Loading photos and audio…</p>}
     {state === "error" && <p className={styles.note} role="alert">{"Dearo couldn't load the photos and audio. Reload to try again."}</p>}
     {shown.length > 0 && <ul className={styles.items}>
@@ -254,7 +271,7 @@ export function MediaStrip({ owner, subject, editable = true }: { owner: MediaOw
         {editable && <button type="button" className={`plain ${styles.delete}`} onClick={() => remove(entry)} aria-label={`Delete ${entry.item.kind === "photo" ? altFor(entry) : entry.meta?.name || "recording"}`}>Delete</button>}
       </li>)}
     </ul>}
-    {empty && editable && <p className={styles.note}>No photos or audio yet.</p>}
+    {empty && editable && !compact && <p className={styles.note}>No photos or audio yet.</p>}
     {undo && <p className={styles.undo} role="status">{undo.entry.item.kind === "photo" ? "Photo deleted." : "Audio deleted."} <button type="button" className="plain" onClick={restore}>Undo</button></p>}
     {draft && <div className={styles.draft}>
       <Image src={draft.preview} alt="" width={160} height={120} unoptimized className={styles.thumb} />
@@ -268,14 +285,24 @@ export function MediaStrip({ owner, subject, editable = true }: { owner: MediaOw
         <button type="button" className="secondary" disabled={!!busy} onClick={() => { forget(draft.preview); setDraft(null); }}>Cancel</button>
       </div>
     </div>}
-    {editable && !draft && <div className={styles.actions}>
+    {editable && !draft && compact && (recording
+      ? <button ref={stopButton} type="button" className="secondary" onClick={() => recording.recorder.stop()}>Stop recording</button>
+      : <div className="pop" ref={menuRoot}>
+          <button ref={menuButton} type="button" className="secondary" aria-expanded={menuOpen} aria-controls={`${ids}-add`} disabled={!!busy} onClick={toggleMenu}>{icons.plus}Add<span className="visually-hidden"> photo or audio</span></button>
+          <div id={`${ids}-add`} className="pop-menu" hidden={!menuOpen}>
+            <button type="button" className="pop-menu-item" onClick={() => { closeMenu(); photoInput.current?.click(); }}>Add photo</button>
+            <button type="button" className="pop-menu-item" onClick={() => { closeMenu(); void startRecording(); }}>Record audio</button>
+            <button type="button" className="pop-menu-item" onClick={() => { closeMenu(); audioInput.current?.click(); }}>Add audio file</button>
+          </div>
+        </div>)}
+    {editable && compact && pickers}
+    {editable && !draft && !compact && <div className={styles.actions}>
       <button type="button" className="secondary" disabled={!!busy || !!recording} onClick={() => photoInput.current?.click()}>Add photo</button>
       {recording
         ? <button type="button" onClick={() => recording.recorder.stop()}>Stop</button>
         : <button type="button" className="secondary" disabled={!!busy} onClick={() => void startRecording()}>Record audio</button>}
       <button type="button" className="secondary" disabled={!!busy || !!recording} onClick={() => audioInput.current?.click()}>Add audio file</button>
-      <input ref={photoInput} type="file" accept="image/*" hidden onChange={(event) => { void pickPhoto(event.target.files?.[0]); event.target.value = ""; }} />
-      <input ref={audioInput} type="file" accept="audio/*,.webm,.m4a,.ogg" hidden onChange={(event) => { void pickAudio(event.target.files?.[0]); event.target.value = ""; }} />
+      {pickers}
     </div>}
     {recording && <p className={styles.recording} role="status" aria-live="polite">Recording {formatDuration(elapsed)} of {formatDuration(MAX_AUDIO_SECONDS)}</p>}
     {busy && <p className={styles.note} role="status">{busy}</p>}

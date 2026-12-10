@@ -4,7 +4,7 @@ import { useState, type CSSProperties, type FormEvent, type KeyboardEvent, type 
 import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
 import type { WishlistItem } from "../../lib/types";
-import { parseExactProgress, progressForKey, stepProgress, wishlistGroup, wishlistGroupLabel, wishlistMeta, wishlistWhen, type WishlistGroup } from "../../lib/wishlist";
+import { parseExactProgress, progressForKey, progressStep, stepProgress, wishlistGroup, wishlistGroupLabel, wishlistMeta, wishlistWhen, type WishlistGroup } from "../../lib/wishlist";
 import styles from "./wishlist-row.module.css";
 
 const quickChoices = [25, 50, 75, 100];
@@ -28,6 +28,7 @@ export type WishlistRowActions = {
   onSetAside(): void;
   onBringBack(): void;
   onEdit(): void;
+  onExtend(): void;
 };
 
 export function WishlistRow({ item, today, progress, showGlyph, open, busy, actions }: {
@@ -63,12 +64,14 @@ export function WishlistRow({ item, today, progress, showGlyph, open, busy, acti
       <div className={styles.progress}>
         <span className={styles.bar} aria-hidden="true" style={{ "--progress": `${progress}%` } as CSSProperties} />
         {working ? <div className={styles.stepper} role="group" aria-label={`Progress for ${item.title}`} onKeyDown={stepKey}>
-          <button type="button" className={styles.step} aria-label="5 percent less" aria-disabled={progress === 0} onClick={step(-5, progress === 0)}>{minus}</button>
+          <button type="button" className={styles.step} aria-label={`${progressStep} percent less`} aria-disabled={progress === 0} onClick={step(-progressStep, progress === 0)}>{minus}</button>
           <button type="button" className={styles.value} aria-label={`${progress}%, set an exact percent`} onClick={actions.onOpenExact}>{progress}%</button>
-          <button type="button" className={styles.step} aria-label="5 percent more" aria-disabled={progress === 100} onClick={step(5, progress === 100)}>{icons.plus}</button>
+          <button type="button" className={styles.step} aria-label={`${progressStep} percent more`} aria-disabled={progress === 100} onClick={step(progressStep, progress === 100)}>{icons.plus}</button>
         </div> : <span className={styles.percent}>{progress}%</span>}
       </div>
-      <p className={styles.when}>{wishlistWhen(item, today)}</p>
+      {working && item.state === "overdue"
+        ? <p className={`${styles.when} ${styles.late}`}><span className={styles.lateLabel}>{icons.alert}Past its end date</span><span>{wishlistWhen(item, today)}</span></p>
+        : <p className={styles.when}>{wishlistWhen(item, today)}</p>}
       <button type="button" className={styles.chevron} aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={actions.onToggle}>
         {chevron}<span className="visually-hidden">Actions for {item.title}</span>
       </button>
@@ -117,6 +120,7 @@ function WishlistRowPanel({ id, item, group, progress, busy, named, actions }: {
       </form>
       <p className="field-hint">Mark complete moves it to Done, and Undo stays on screen for a few seconds.</p>
       <div className={styles.actions}>
+        {item.state === "overdue" && <button type="button" className="secondary" onClick={actions.onExtend}>{icons.calendar}{named("Extend end date")}</button>}
         <button type="button" className="secondary" disabled={busy} onClick={actions.onComplete}>{icons.check}{named("Mark complete")}</button>
         <button type="button" className="plain" disabled={busy} onClick={actions.onSetAside}>{named("Set aside")}</button>
         <button type="button" className="plain" onClick={actions.onEdit}>{named("Edit")}</button>

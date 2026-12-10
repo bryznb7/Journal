@@ -8,7 +8,7 @@ export function DeleteAccountText({ email }: { email: string | null }) {
       <h2 id="steps">Delete it yourself</h2>
       <ol>
         <li><Link href="/sign-in">Sign in</Link> to {PRODUCT_NAME}, in the app or in a browser. With two-factor sign-in on, use your authenticator code or a recovery code.</li>
-        <li>Open <Link href="/account">Account settings</Link>.</li>
+        <li>Open <Link href="/settings#profile">Settings</Link> and select your name at the top.</li>
         <li>Under Delete account, enter your current password, select Delete my account, then confirm.</li>
       </ol>
       <p>The deletion is immediate and cannot be undone. <Link href="/help#export">Export a backup first</Link> if you want to keep your writing.</p>

@@ -24,20 +24,20 @@ section.leaf {
   display: none;
 }
 
-.typeChips {
+.typePicker {
   grid-area: chips;
+  position: relative;
   min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  justify-self: start;
 }
 
-.typeChip {
-  padding: 0 12px;
+.typeButton {
+  max-width: 100%;
+  padding: 0 10px 0 12px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink-2);
+  color: var(--ink);
   background: var(--leaf);
   border: 1px solid var(--rule);
   border-radius: 999px;
@@ -46,17 +46,61 @@ section.leaf {
   line-height: 18px;
 }
 
-.typeChip:hover {
+.typeButton:hover,
+.typeButton[aria-expanded="true"] {
   color: var(--ink);
   background: var(--ground);
   border-color: var(--line);
 }
 
-.typeChip[aria-pressed="true"] {
+.typeButton svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.typeButton[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.typeMenu {
+  right: auto;
+  left: 0;
+}
+
+.option {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--ink);
-  background: var(--ground-2);
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.option:hover {
+  color: var(--ink);
+  background: var(--ground);
+}
+
+.option[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.optionName {
+  flex: 1;
+  min-width: 0;
+}
+
+.option svg {
+  width: 16px;
+  height: 16px;
 }
 
 .status {
@@ -92,17 +136,16 @@ section.leaf {
 }
 
 .moreToggle {
+  width: 44px;
   min-height: 44px;
   margin-right: -10px;
-  padding: 0 8px 0 12px;
-  display: inline-flex;
-  white-space: nowrap;
-  align-items: center;
-  gap: 4px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   color: var(--ink-2);
   background: transparent;
   border: 0;
-  font-size: 13px;
+  border-radius: 50%;
 }
 
 .moreToggle:hover,
@@ -112,12 +155,8 @@ section.leaf {
 }
 
 .moreToggle svg {
-  width: 16px;
-  height: 16px;
-}
-
-.moreToggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
+  width: 20px;
+  height: 20px;
 }
 
 .menu {
@@ -424,11 +463,14 @@ section.leaf {
   margin-left: auto;
 }
 
-.created {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+.attach {
+  margin: 16px 0 24px;
+  padding-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  border-top: 1px solid var(--hairline);
 }
 
 @media (max-width: 1199px) {
@@ -505,7 +547,7 @@ section.leaf {
 
 @media (max-width: 767px) {
   section.leaf {
-    padding: 6px 18px 0;
+    padding: 22px 18px 0;
   }
 
   .title {

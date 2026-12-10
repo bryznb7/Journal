@@ -487,7 +487,6 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
             <nav aria-labelledby="menu-reviews">{reviewLinks(closeMenu)}</nav>
           </div>
           <hr />
-          <Link href="/account" onClick={closeMenu}>Account settings</Link>
           <Link href="/settings" onClick={closeMenu}>Settings</Link>
           <Link href="/help" onClick={closeMenu}>Help</Link>
           <InstallButton />

@@ -26,15 +26,15 @@ export function HelpText({ email }: { email: string | null }) {
       <p>Only verified accounts get a link, and it lasts 1 hour.</p>
       <p>If sign-up says this email already has an account, use Forgot password.</p>
       <p>Your journal is encrypted with your password, so a reset asks for the recovery key you saved when Dearo first protected your journal. With it, your journal stays as it was. Without it, Dearo has no way to unlock what you wrote, so the reset starts an empty journal and erases the old one.</p>
-      <p>Lost your recovery key but still know your password? Make a new one in Account settings &gt; Security &gt; Recovery key.</p>
+      <p>Lost your recovery key but still know your password? Make a new one in Settings &gt; Security &gt; Recovery key.</p>
       <p>Choose a new password of at least 12 characters. Resetting signs you out on every device and turns off reminders, so turn them back on after signing in.</p>
       <p>Resetting your password does not turn off two-factor sign-in: you still need your authenticator app or a recovery code.</p>
-      <p>Resetting your password also removes your passkeys, so a passkey someone else added stops working too. Add yours again in Account settings &gt; Security &gt; Passkeys.</p>
+      <p>Resetting your password also removes your passkeys, so a passkey someone else added stops working too. Add yours again in Settings &gt; Security &gt; Passkeys.</p>
     </section>
     <section aria-labelledby="two-factor">
       <h2 id="two-factor">Lost the phone with your authenticator app?</h2>
       <p>When you turned on two-factor sign-in you got 10 recovery codes. Enter one in the Authentication code box when you sign in; each code works once.</p>
-      <p>Then open Account settings &gt; Security &gt; Two-factor sign-in, select Turn off, and turn it on again with your new phone. New recovery codes replace all the old ones.</p>
+      <p>Then open Settings &gt; Security &gt; Two-factor sign-in, select Turn off, and turn it on again with your new phone. New recovery codes replace all the old ones.</p>
       <p>A wrong code can be tried 10 times in 15 minutes. After that, wait and try again.</p>
       <p>No recovery codes left? Write to the contact address below from the email on your account. Without the codes, getting back in can take a while, because we have to be sure it is you.</p>
     </section>
@@ -52,7 +52,7 @@ export function HelpText({ email }: { email: string | null }) {
       <h2 id="delete">How do I delete my account?</h2>
       <p><a href="#export">Download a backup first</a>, because deleting cannot be undone.</p>
       <p>The deletion is immediate and permanent, and unsent drafts on this device are cleared.</p>
-      <p>Account settings &gt; Profile &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
+      <p>Settings &gt; your name &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
       <p>Unsent drafts on your other devices stay in those browsers until you clear the site’s data there. Backups can keep data for about 8 weeks.</p>
       <p>Can’t sign in to delete it? See <a href="/delete-account">Delete your Dearo account</a>.</p>
     </section>

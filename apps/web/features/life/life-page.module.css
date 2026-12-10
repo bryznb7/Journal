@@ -39,7 +39,7 @@
 }
 
 .lived {
-  fill: color-mix(in srgb, var(--ink) 50%, var(--leaf));
+  fill: color-mix(in srgb, var(--ink) 22%, var(--leaf));
   stroke: none;
 }
 
@@ -322,5 +322,20 @@
   .table th,
   .table td {
     padding-right: 8px;
+  }
+}
+
+.more {
+  margin: 10px 0 0;
+  padding-left: 40px;
+}
+
+.more button {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .more {
+    padding-left: 28px;
   }
 }

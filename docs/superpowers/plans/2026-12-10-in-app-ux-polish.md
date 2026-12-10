@@ -4,7 +4,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-10-in-app-ux-polish-design.md`
 
-Code starts only once the owner has answered the spec's open questions; each task below follows the proposed answer and changes with it.
+The owner answered the spec's open questions on 2026-12-10 by accepting the proposed answers.
 
 ## Tasks
 

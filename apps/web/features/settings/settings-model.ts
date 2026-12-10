@@ -1,28 +1,15 @@
 import { isValidDate, MONTH_NAMES } from "../../lib/dates";
 import type { AppearanceMode, Reminder } from "../../lib/types";
 
-export type SettingsPageName = "settings" | "account";
-type SettingsKey = "appearance" | "reminder" | "life" | "backup" | "import" | "markdown" | "print";
-type AccountKey = "profile" | "security" | "devices";
-export type CategoryKey = SettingsKey | AccountKey;
+export type CategoryKey = "appearance" | "reminder" | "life" | "backup" | "import" | "markdown" | "print" | "profile" | "security" | "devices";
 
-const settingsKeys: readonly SettingsKey[] = ["appearance", "reminder", "life", "backup", "import", "markdown", "print"];
-const accountKeys:readonly AccountKey[] = ["profile", "security", "devices"];
+const categoryKeys: readonly CategoryKey[] = ["appearance", "reminder", "life", "backup", "import", "markdown", "print", "profile", "security", "devices"];
 
-export const defaultCategory: Record<SettingsPageName, CategoryKey> = { settings: "appearance", account: "profile" };
+export const defaultCategory: CategoryKey = "appearance";
 
-export function pageOf(key: CategoryKey): SettingsPageName {
-  return (accountKeys as readonly string[]).includes(key) ? "account" : "settings";
-}
-
-export function categoryFromHash(page: SettingsPageName, hash: string): CategoryKey | null {
+export function categoryFromHash(hash: string): CategoryKey | null {
   const key = hash.replace(/^#/, "");
-  const keys: readonly string[] = page === "settings" ? settingsKeys : accountKeys;
-  return keys.includes(key) ? key as CategoryKey : null;
-}
-
-export function categoryHref(key: CategoryKey): string {
-  return `/${pageOf(key)}#${key}`;
+  return (categoryKeys as readonly string[]).includes(key) ? key as CategoryKey : null;
 }
 
 const modeLabels: Record<AppearanceMode, string> = { light: "Light", dark: "Dark", system: "System" };

@@ -25,6 +25,6 @@ A new flow that ends or starts a session must leave the same way.
 
 - `apps/web/lib/full-page-load.ts`: `fullPageLoad`
 - `apps/web/components/app-shell.tsx`: `AppShell` (`signOutNow`, `invalidated`)
-- `apps/web/features/account/account-page.tsx`: `AccountPage` (password change and account deletion)
+- `apps/web/features/account/account-page.tsx`: `PasswordBlock` and `ProfilePane` (password change and account deletion, in the account panes of Settings)
 - `apps/web/features/account/auth-forms.tsx`: `VerifyEmailForm` (`verify`), `SignInForm` (`submit`)
 - `apps/web/lib/api.ts`: `createShellIdentity`

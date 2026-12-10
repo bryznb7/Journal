@@ -45,6 +45,7 @@ export function WishlistPage() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [undoHeld, setUndoHeld] = useState(false);
   const [editing, setEditing] = useState<WishlistItem | "new" | null>(null);
+  const [editField, setEditField] = useState<"title" | "endsOn">("title");
   const [newTitle, setNewTitle] = useState("");
   const [deleting, setDeleting] = useState<WishlistItem | null>(null);
   const writeItem = useMemo(() => createWishlistItemWriter((id, payload) => api<WishlistItem>(`/api/wishlist/${id}`, {
@@ -215,8 +216,9 @@ export function WishlistPage() {
     await update(item, `${item.id}:state`, { completedAt: item.completedAt, droppedAt: item.droppedAt }, `wishlist-item-${item.id}`).catch(() => undefined);
   };
 
-  const openEditor = (item: WishlistItem) => {
+  const openEditor = (item: WishlistItem, field: "title" | "endsOn" = "title") => {
     if (saveTimers.current.has(item.id)) saveProgress(item.id);
+    setEditField(field);
     setEditing(itemsRef.current?.find((entry) => entry.id === item.id) ?? item);
   };
 
@@ -254,7 +256,7 @@ export function WishlistPage() {
       </div>
       <section className={`leaf ${styles.list}`} id="wishlist-panel" role="tabpanel" tabIndex={0} aria-labelledby={`wishlist-filter-${filter}`}>
         <div className={styles.listTop}>
-          <p className={styles.count}>{wishlistCountLine(filter, shown.length)}</p>
+          <p className={styles.count}>{wishlistCountLine(filter, shown.length, shown.filter((item) => item.state === "overdue").length)}</p>
           <p role="status" className={styles.saved}>{saveState === "saving" ? "Saving…" : saveState === "saved" ? <>{icons.check}Saved</> : ""}</p>
         </div>
         {shown.length ? <ul className={styles.rows}>
@@ -266,7 +268,8 @@ export function WishlistPage() {
               onComplete: () => void changeState(item, { completedAt: new Date().toISOString(), droppedAt: null }, "Moved to Done"),
               onSetAside: () => void changeState(item, { completedAt: null, droppedAt: new Date().toISOString() }, "Set aside"),
               onBringBack: () => void changeState(item, { completedAt: null, droppedAt: null }, "Back in Working on"),
-              onEdit: () => openEditor(item)
+              onEdit: () => openEditor(item),
+              onExtend: () => openEditor(item, "endsOn")
             }} />
           </li>)}
         </ul> : <p className={styles.empty}>{wishlistEmptyText(filter)}</p>}
@@ -279,7 +282,7 @@ export function WishlistPage() {
         <button id="wishlist-undo" type="button" onClick={() => void undoChange()}>Undo<span className="visually-hidden"> for {undo.item.title}</span></button>
       </div>}
     </div>
-    {editing && <WishlistDialog key={editing === "new" ? `new:${newTitle}` : editing.id} item={editing === "new" ? null : editing} initialTitle={newTitle} writeItem={writeItem} onClose={() => setEditing(null)} onSaved={(saved) => {
+    {editing && <WishlistDialog key={editing === "new" ? `new:${newTitle}` : editing.id} item={editing === "new" ? null : editing} initialTitle={newTitle} focusField={editing === "new" ? "title" : editField} writeItem={writeItem} onClose={() => setEditing(null)} onSaved={(saved) => {
       focusAfterRender.current = `wishlist-item-${saved.id}`;
       if (!wishlistMatchesFilter(saved, filter)) setFilter("all");
       setItems((current) => wishlistUpsert(current ?? [], saved));

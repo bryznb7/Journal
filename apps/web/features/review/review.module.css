@@ -76,6 +76,11 @@
   cursor: not-allowed;
 }
 
+.count {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .proof {
   padding-block: 6px;
   color: var(--ink);

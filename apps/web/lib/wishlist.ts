@@ -94,10 +94,10 @@ export function wishlistEmptyText(filter: WishlistFilter): string {
   }
 }
 
-export function wishlistCountLine(filter: WishlistFilter, count: number): string {
+export function wishlistCountLine(filter: WishlistFilter, count: number, late = 0): string {
   const goals = `${count} goal${count === 1 ? "" : "s"}`;
   switch (filter) {
-    case "active": return `${goals}, soonest end first`;
+    case "active": return late ? `${goals}, ${late} past ${late === 1 ? "its" : "their"} end date` : `${goals}, soonest end first`;
     case "complete": return `${goals} finished, latest first`;
     case "dropped": return `${goals} set aside`;
     default: return goals;
@@ -125,7 +125,9 @@ export function stepProgress(value: number, delta: number): number {
   return clampProgress(next);
 }
 
-const keySteps: Record<string, number> = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 25, PageDown: -25 };
+export const progressStep = 10;
+
+const keySteps: Record<string, number> = { ArrowUp: progressStep, ArrowRight: progressStep, ArrowDown: -progressStep, ArrowLeft: -progressStep, PageUp: 25, PageDown: -25 };
 
 export function progressForKey(value: number, key: string): number | null {
   if (key in keySteps) return stepProgress(value, keySteps[key]);

@@ -79,7 +79,7 @@ const SHOTS = [
   { name: "2-journal", path: `/journal/${today}`, read: true, top: ".editor-mode" },
   { name: "3-thoughts", path: "/thoughts", top: ".thought-list" },
   { name: "4-memories", path: "/memories" },
-  { name: "5-account", path: "/account", top: ".account-two-factor" },
+  { name: "5-account", path: "/settings#security", top: ".account-two-factor" },
 ];
 
 async function waitForServer() {

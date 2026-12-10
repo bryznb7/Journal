@@ -45,6 +45,13 @@ test("today's leaf comes first and holds the editor, then the rail, then goals a
   for (const section of ["journal", "memories", "wishlist", "thoughts"]) assert.ok(html.includes(`data-section="${section}"`), section);
 });
 
+test("the rail and the goals and thoughts sit on flat panels, leaving the day leaf as the one leaf", () => {
+  const html = render();
+  assert.equal(count(html, /class="leaf\b/g), 0);
+  assert.equal(count(html, /class="panel rail"/g), 1);
+  assert.equal(count(html, /class="panel below"/g), 1);
+});
+
 test("Last 7 days: one strip, word counts under the days, one caption, today marked", () => {
   const html = render();
   const week = region(html, "home-week");

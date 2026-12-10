@@ -17,7 +17,7 @@ In scope, in order of value:
 
 Non-goals: new features, data or API changes, the journal day page, the year review, the public pages, the Day Leaf tokens, and phone layouts beyond keeping today's behaviour.
 
-## Decisions (proposed)
+## Decisions
 
 ### 1. Thought editor (`features/thoughts/thought-editor-page.tsx`)
 
@@ -36,7 +36,7 @@ Non-goals: new features, data or API changes, the journal day page, the year rev
 - Home (`features/dashboard/home-view.tsx`): the rail and the goals-and-thoughts block become flat panels; the day leaf stays the only leaf.
 - Thoughts (`features/thoughts/thought-list-page.tsx`, `thought-editor-page.tsx`):
   - the list becomes a flat panel;
-  - with no thought open, the quick capture moves to the right as the leaf (perforated), replacing the "Choose a thought…" note;
+  - with no thought open on a wide screen, the quick capture moves to the right as the leaf (perforated), replacing the "Choose a thought…" note; on phones it stays at the top of the list;
   - with a thought open, the editor is the leaf and gets the perforated edge, and the page head gains a secondary "New thought" button.
 - Settings (`features/settings/settings-frame.tsx`): the category list becomes a flat panel; the pane stays a leaf.
 - Memories (`features/memories/memories-view.tsx`): the "Earlier years" card becomes a flat panel; the chosen year shows as a white row on it.
@@ -44,7 +44,7 @@ Non-goals: new features, data or API changes, the journal day page, the year rev
 ### 3. One Settings page (`features/settings`, `features/account`, `app/(authenticated)/account`)
 
 - The Profile, Security and Signed-in devices panes join the Settings frame under the Account group; the profile row at the top of the list opens Profile.
-- `/account` and `/account#<pane>` redirect to `/settings#<pane>`, so bookmarks, mail links and `/account/manage/...` keep working.
+- `/account` and `/account/manage/...` redirect to `/settings` with a 307 from `next.config.ts`; the browser keeps the fragment, so `/account#security` lands on `/settings#security` and bookmarks and mail links keep working.
 - The page head reads "Settings" with "Your writing space, your account and how you sign in."
 - Sign out leaves the settings list; it stays in the account menu.
 - The account menu's "Account settings" item goes, leaving Settings.
@@ -72,17 +72,27 @@ Non-goals: new features, data or API changes, the journal day page, the year rev
 
 - The counts in the summary sentence are bold ink text, not underlined links; the sections they named are right below.
 
+### As built (2026-12-10)
+
+- The type, More, Formatting help, place and Add menus are disclosure popovers (a button with `aria-expanded` and pressed buttons inside), like the existing Filters popover, not `role="menu"`, which would also need arrow-key focus.
+- Add place stays its own secondary button beside Add rather than an item in the Add menu, because `PlaceControl` and `MediaStrip` stay separate shared components.
+- A new thought still shows no place or media controls: both need a saved thought's id, as before.
+- Photos and audio keep their Delete button under each thumbnail; the viewer is unchanged.
+- With a thought open the list shows no quick capture; the head's "New thought" link replaces it.
+
 ### Dropped from the review
 
 - The year calendar's 28px day circles stay: on phones they are already not links, and on desktop 28px passes WCAG 2.2's 24px target minimum.
 
 ## Open questions
 
-1. Settings and Account: merge into one Settings page with `/account` redirecting (proposed), or keep two pages and only make the list a flat panel?
-2. Thoughts: is moving the quick capture from the top of the list to the right-hand leaf acceptable, given that the N shortcut and the head button both still start a new thought?
-3. Life in weeks: fold the years after the next ten by default (proposed), or keep all 90 rows open and only lighten the colour?
-4. Wishlist: is 10 percent the right step, or should the stepper go and the quick chips (25, 50, 75, 100) plus the exact field be enough?
-5. Week summary: drop the jump links from the counts entirely (proposed), or keep them as links without the underline?
+None left. The owner accepted the proposed answers on 2026-12-10:
+
+1. Settings and Account merge into one Settings page, and `/account` redirects.
+2. The quick capture moves to the right-hand leaf on wide screens; on phones, where one pane shows at a time, it stays at the top of the list.
+3. Life in weeks folds the years after the next ten by default.
+4. The wishlist stepper stays and moves by 10 percent.
+5. The week summary counts lose their jump links.
 
 ## Acceptance
 
@@ -92,5 +102,5 @@ Non-goals: new features, data or API changes, the journal day page, the year rev
 - `wishlist.test.ts`: a working goal past its end date is labelled, the count line names it, and a step moves progress by 10.
 - `review.test.ts` and `home-view.test.ts` follow the new strings.
 - `life-page`: rows past current age plus ten are absent until the button is pressed.
-- `docs/codebase/web.md` and `docs/codebase/accounts.md` describe one Settings page and the `/account` redirect; `DESIGN.md` needs no change, since the code moves toward it.
+- `docs/codebase/web.md` describes one Settings page and the `/account` redirect (`accounts.md` documents only the API, so it needs no change); `DESIGN.md` drops "Account settings" from the account menu.
 - `bash scripts/ci.sh` passes.

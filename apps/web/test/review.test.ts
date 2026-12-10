@@ -81,9 +81,10 @@ const renderWeek = (over: Partial<WeekModel> = {}) => renderToStaticMarkup(creat
 
 test("week review keeps the sentence and the three headings, with proofs that jump to them", () => {
   const html = renderWeek();
-  assert.match(html, /You wrote on <a[^>]*href="#week-journal"[^>]*>3 of the last 7 days<\/a>, 132 words in all\./);
-  assert.match(html, /<a[^>]*href="#week-thoughts"[^>]*>2 thoughts<\/a> captured/);
-  assert.match(html, /<a[^>]*href="#week-goals"[^>]*>1 goal<\/a> is due or overdue\./);
+  assert.match(html, /You wrote on <strong[^>]*>3 of the last 7 days<\/strong>, 132 words in all\./);
+  assert.match(html, /<strong[^>]*>2 thoughts<\/strong> captured/);
+  assert.match(html, /<strong[^>]*>1 goal<\/strong> is due or overdue\./);
+  assert.doesNotMatch(html, /href="#week-/);
   for (const [id, name] of [["week-journal", "Journal"], ["week-thoughts", "Thoughts"], ["week-goals", "Goals due or overdue"]]) assert.match(html, new RegExp(`<h2 id="${id}"[^>]*>${name}</h2>`));
   assert.ok(html.includes('href="/wishlist"'));
   assert.ok(html.includes("Goal 1") && !html.includes("Goal 2"));

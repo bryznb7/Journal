@@ -20,16 +20,22 @@ test("the grid says the weeks in one sentence and keys every mark in words", () 
 test("the drawn cells are hidden from assistive technology and the year rows take one tab stop", () => {
   const html = render("2000-01-02", ["2026-09-02"]);
   assert.match(html, /<ol[^>]*aria-label="Years of your life"/);
-  assert.equal(count(html, /<li data-age="\d+"/g), 90);
+  assert.equal(count(html, /<li data-age="\d+"/g), 37);
   assert.equal(count(html, 'tabindex="0"'), 1);
-  assert.equal(count(html, 'tabindex="-1"'), 89);
+  assert.equal(count(html, 'tabindex="-1"'), 36);
   assert.match(html, /<li data-age="26" tabindex="0" aria-label="Age 26, this year, 2 January to 1 January 2027: 49 of 52 weeks lived, you wrote in 1 of them\."/);
-  assert.match(html, /<li data-age="89" tabindex="-1" aria-label="Age 89, 2 January 2089 to 1 January 2090: weeks to come\."/);
+  assert.match(html, /<li data-age="36" tabindex="-1" aria-label="Age 36, 2 January 2036 to 1 January 2037: weeks to come\."/);
   const svgs = html.match(/<svg[^>]*>/g) ?? [];
-  assert.ok(svgs.length >= 94);
+  assert.ok(svgs.length >= 41);
   for (const svg of svgs) assert.match(svg, /aria-hidden="true"/);
-  for (const decade of [0, 10, 80]) assert.match(html, new RegExp(`data-age="${decade}"[^>]*><span[^>]*aria-hidden="true">${decade}</span>`));
+  for (const decade of [0, 10, 30]) assert.match(html, new RegExp(`data-age="${decade}"[^>]*><span[^>]*aria-hidden="true">${decade}</span>`));
   assert.match(html, /data-age="5"[^>]*><span[^>]*aria-hidden="true"><\/span>/);
+});
+
+test("the grid stops ten years ahead and offers the rest behind one button", () => {
+  const html = render("2000-01-02", ["2026-09-02"]);
+  assert.ok(!html.includes('data-age="37"'));
+  assert.match(html, /<button type="button" class="secondary" aria-expanded="false">Show the years to 90<\/button>/);
 });
 
 test("the weeks written by year table lists every year lived with its numbers", () => {
@@ -46,6 +52,7 @@ test("older people get whole extra decades of rows", () => {
   const html = render("1934-03-01", [], "2026-12-08");
   assert.equal(count(html, /<li data-age="\d+"/g), 100);
   assert.match(html, /<li data-age="92" tabindex="0"/);
+  assert.ok(!html.includes("Show the years to"));
 });
 
 test("without a birth date the screen explains itself and offers one way to Settings", () => {

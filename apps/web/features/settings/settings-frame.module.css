@@ -60,7 +60,7 @@
 .profile[aria-current="page"],
 .row[aria-current="page"] {
   color: var(--ink);
-  background: var(--ground-2);
+  background: var(--leaf);
   font-weight: 600;
 }
 
@@ -106,7 +106,7 @@
   flex-direction: column;
   gap: 2px;
   padding-top: 10px;
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--rule);
 }
 
 .groupTitle {
