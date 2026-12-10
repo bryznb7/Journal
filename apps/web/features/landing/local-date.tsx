@@ -1,7 +1,6 @@
 "use client";
 
 import { useClientValue } from "../../components/use-client-value";
-import { addDays } from "../../lib/activity";
 import { localDateString, MONTH_NAMES } from "../../lib/dates";
 import { weekdayName } from "../../lib/review";
 import styles from "./mockups.module.css";
@@ -18,12 +17,8 @@ export function describeDay(iso: string) {
   return { day, weekday: weekdayName(weekday), month: MONTH_NAMES[month - 1], year, week };
 }
 
-function useLocalDay(offset: number): string | null {
-  return useClientValue<string | null>(() => addDays(localDateString(), offset), null);
-}
-
 export function HeroDate() {
-  const iso = useLocalDay(0);
+  const iso = useClientValue<string | null>(() => localDateString(), null);
   const date = iso ? describeDay(iso) : null;
   return (
     <span className={styles.dateRow}>
@@ -34,10 +29,4 @@ export function HeroDate() {
       </span>
     </span>
   );
-}
-
-export function TomorrowDate() {
-  const iso = useLocalDay(1);
-  const date = iso ? describeDay(iso) : null;
-  return date ? `Tomorrow, ${date.weekday} ${date.day} ${date.month}` : "Tomorrow";
 }

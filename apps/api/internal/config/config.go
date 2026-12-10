@@ -145,9 +145,6 @@ func Load(getenv func(string) string) (Config, error) {
 	if explicitOpen && turnstileSecret == "" {
 		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY")
 	}
-	if explicitOpen && strings.TrimSpace(getenv("DAYBOOK_LEGAL_STATUS")) != "final" {
-		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs DAYBOOK_LEGAL_STATUS=final")
-	}
 	if explicitOpen {
 		for _, name := range legalValueNames {
 			v := strings.TrimSpace(getenv(name))

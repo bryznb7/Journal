@@ -284,7 +284,7 @@ Screens pair one leaf with one rail: on a journal page the leaf and the month ma
 The margin sits beside the leaf from 1280px, below it from 768px, and folds into disclosures on phones.
 Public pages (landing, auth, legal, help, 404) share one header and footer at 1200px; the shell is at least the viewport's height, so on a short page the footer sits at the bottom of the screen.
 
-Spacing runs on a 4px base: 4, 8, 12, 16, 24 and 32px, with 2 and 6px for tight inline gaps and 40 to 72px for landing sections.
+Spacing runs on a 4px base: 4, 8, 12, 16, 24 and 32px, with 2 and 6px for tight inline gaps and 48 to 112px for landing sections.
 The breakpoints are 767px (phone), 1023px (rail) and 1024px (sidebar), with content tiers at 1100, 1200 and 1280px and phone refinements at 639, 520 and 479px.
 
 ### Named rules

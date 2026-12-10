@@ -8,10 +8,9 @@ import { PrivacyText } from "../features/legal/privacy-text";
 import { TermsText } from "../features/legal/terms-text";
 import { PRODUCT_NAME } from "../lib/brand";
 import { contactEmail } from "../lib/contact";
-import { legalShown, legalValues } from "../lib/legal";
+import { legalDate, legalText, legalValues } from "../lib/legal";
 
 export const FULL = {
-  DAYBOOK_LEGAL_STATUS: " final ",
   DAYBOOK_LEGAL_OPERATOR: " Jane Owner ",
   DAYBOOK_LEGAL_REGION: " Frankfurt, Germany ",
   DAYBOOK_LEGAL_HOST: " Example Hosting ",
@@ -21,73 +20,60 @@ export const FULL = {
   DAYBOOK_LEGAL_EFFECTIVE_DATE: " 2026-12-01 ",
 } as const;
 
-test("AC-12 empty env is a draft with every value null", () => {
-  assert.deepEqual(legalValues({}), { status: "draft", operator: null, region: null, host: null, backupProvider: null,
-    emailProvider: null, governingLaw: null, effectiveDate: null });
+const NAMES = ["OPERATOR", "REGION", "HOST", "BACKUP_PROVIDER", "EMAIL_PROVIDER", "GOVERNING_LAW", "EFFECTIVE_DATE"].map((n) => `DAYBOOK_LEGAL_${n}`);
+
+test("AC-12 legal values are required and an empty env names every one", () => {
+  assert.throws(() => legalValues({}), (e: Error) => e.message.startsWith("Missing legal settings: ") && NAMES.every((n) => e.message.includes(n)));
 });
 
-test("AC-13 final trims every value", () => {
-  assert.deepEqual(legalValues(FULL), { status: "final", operator: "Jane Owner", region: "Frankfurt, Germany", host: "Example Hosting",
+test("AC-13 legal values are trimmed", () => {
+  assert.deepEqual(legalValues(FULL), { operator: "Jane Owner", region: "Frankfurt, Germany", host: "Example Hosting",
     backupProvider: "Example Backups", emailProvider: "Example Mail", governingLaw: "the laws of Ireland", effectiveDate: "2026-12-01" });
 });
 
-test("AC-14 final names every missing variable", () => {
-  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_REGION: undefined }), /Missing legal settings: .*DAYBOOK_LEGAL_REGION/);
-  assert.throws(() => legalValues({ DAYBOOK_LEGAL_STATUS: "final" }), (e: Error) =>
-    ["OPERATOR", "REGION", "HOST", "BACKUP_PROVIDER", "EMAIL_PROVIDER", "GOVERNING_LAW", "EFFECTIVE_DATE"]
-      .every((n) => e.message.includes(`DAYBOOK_LEGAL_${n}`)));
+test("AC-14 a missing or invalid value names its variable", () => {
+  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_REGION: undefined }), /Missing legal settings: DAYBOOK_LEGAL_REGION$/);
+  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_HOST: "<b>" }), /Missing legal settings: DAYBOOK_LEGAL_HOST$/);
+  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_EFFECTIVE_DATE: "2026-02-30" }), /Missing legal settings: DAYBOOK_LEGAL_EFFECTIVE_DATE$/);
 });
 
-test("AC-15 status is exact", () => {
-  for (const s of ["bogus", "Final"]) assert.throws(() => legalValues({ DAYBOOK_LEGAL_STATUS: s }), /Invalid DAYBOOK_LEGAL_STATUS/, s);
-  assert.equal(legalValues({ DAYBOOK_LEGAL_STATUS: " draft " }).status, "draft");
+test("AC-15 there is no draft status", () => {
+  assert.deepEqual(legalValues({ ...FULL, DAYBOOK_LEGAL_STATUS: "draft" }), legalValues(FULL));
+  assert.ok(!read("lib/legal.ts").includes("STATUS"));
 });
 
 test("AC-16 unsafe values are null", () => {
   for (const v of ["a<b", "a>b", "a\nb", "a\u007fb", "x".repeat(121), "   "]) {
-    assert.equal(legalValues({ DAYBOOK_LEGAL_OPERATOR: v }).operator, null, JSON.stringify(v));
+    assert.equal(legalText(v), null, JSON.stringify(v));
   }
-  assert.equal(legalValues({ DAYBOOK_LEGAL_OPERATOR: "x".repeat(120) }).operator, "x".repeat(120));
+  assert.equal(legalText("x".repeat(120)), "x".repeat(120));
 });
 
 test("AC-17 effective date is a real calendar date", () => {
   for (const v of ["2026-02-30", "2026-2-3", "2026-02-03T00:00", "9999-99-99"]) {
-    assert.equal(legalValues({ DAYBOOK_LEGAL_EFFECTIVE_DATE: v }).effectiveDate, null, v);
+    assert.equal(legalDate(v), null, v);
   }
-  assert.equal(legalValues({ DAYBOOK_LEGAL_EFFECTIVE_DATE: "2026-12-01" }).effectiveDate, "2026-12-01");
+  assert.equal(legalDate("2026-12-01"), "2026-12-01");
   const files = ["lib/legal.ts", ...readdirSync(new URL("../features/legal/", import.meta.url)).map((f) => `features/legal/${f}`)];
   for (const file of files) assert.ok(!read(file).includes("toLocaleDateString"), file);
 });
 
 test("legal values follow the same rule as the API's open sign-up check", () => {
-  const fixture: Record<"values" | "dates" | "statuses", { value: string; valid?: boolean; final?: boolean }[]> =
+  const fixture: Record<"values" | "dates", { value: string; valid: boolean }[]> =
     JSON.parse(readFileSync(new URL("../../api/internal/config/testdata/legal-values.json", import.meta.url), "utf8"));
-  for (const { value, valid } of fixture.values) {
-    assert.equal(legalValues({ DAYBOOK_LEGAL_OPERATOR: value }).operator !== null, valid, JSON.stringify(value));
-  }
-  for (const { value, valid } of fixture.dates) {
-    assert.equal(legalValues({ DAYBOOK_LEGAL_EFFECTIVE_DATE: value }).effectiveDate !== null, valid, JSON.stringify(value));
-  }
-  const final = (status: string) => {
+  const accepted = (value: string) => {
     try {
-      return legalValues({ ...FULL, DAYBOOK_LEGAL_STATUS: status }).status === "final";
+      legalValues({ ...FULL, DAYBOOK_LEGAL_OPERATOR: value });
+      return true;
     } catch {
       return false;
     }
   };
-  for (const { value, final: expected } of fixture.statuses) assert.equal(final(value), expected, JSON.stringify(value));
-});
-
-test("legalShown marks missing values and passes the rest through", () => {
-  assert.deepEqual(legalShown(legalValues({})), {
-    operator: "[owner to set: DAYBOOK_LEGAL_OPERATOR]", region: "[owner to set: DAYBOOK_LEGAL_REGION]",
-    host: "[owner to set: DAYBOOK_LEGAL_HOST]", backupProvider: "[owner to set: DAYBOOK_LEGAL_BACKUP_PROVIDER]",
-    emailProvider: "[owner to set: DAYBOOK_LEGAL_EMAIL_PROVIDER]", governingLaw: "[owner to set: DAYBOOK_LEGAL_GOVERNING_LAW]",
-    effectiveDate: "[owner to set: DAYBOOK_LEGAL_EFFECTIVE_DATE]",
-  });
-  const values: Partial<ReturnType<typeof legalValues>> = legalValues(FULL);
-  delete values.status;
-  assert.deepEqual(legalShown(legalValues(FULL)), values);
+  for (const { value, valid } of fixture.values) {
+    assert.equal(legalText(value) !== null, valid, JSON.stringify(value));
+    assert.equal(accepted(value), valid, JSON.stringify(value));
+  }
+  for (const { value, valid } of fixture.dates) assert.equal(legalDate(value) !== null, valid, JSON.stringify(value));
 });
 
 test("contactEmail rejects empty, malformed and injectable values", () => {
@@ -145,30 +131,25 @@ test("the privacy page says what it must plainly", () => {
   for (const s of ["is end-to-end encrypted", "Some things are not encrypted", "run by an individual"]) assert.ok(src.includes(s), s);
 });
 
-test("AC-18 draft markers and banner", () => {
-  const banner = "Draft, pending legal review. Not yet in effect.";
-  const used: [typeof PrivacyText, string[]][] = [
-    [PrivacyText, ["OPERATOR", "REGION", "HOST", "BACKUP_PROVIDER", "EMAIL_PROVIDER", "EFFECTIVE_DATE"]],
-    [TermsText, ["OPERATOR", "GOVERNING_LAW", "EFFECTIVE_DATE"]],
-  ];
-  for (const [component, names] of used) {
-    const draft = render(component, {});
-    assert.equal(draft.split(banner).length, 2, component.name);
-    for (const n of names) assert.ok(draft.includes(`[owner to set: DAYBOOK_LEGAL_${n}]`), `${component.name} ${n}`);
-    const final = render(component, FULL);
-    assert.ok(!final.includes("Draft, pending") && !final.includes("[owner to set"), component.name);
+test("AC-18 legal pages are final: no draft banner or placeholder, and a missing value fails closed", () => {
+  for (const component of [PrivacyText, TermsText]) {
+    const html = render(component, FULL);
+    for (const bad of ["Draft", "pending legal review", "owner to set", "Not yet in effect", "DAYBOOK_"]) assert.ok(!html.includes(bad), `${component.name} ${bad}`);
+    assert.throws(() => render(component, {}), /Missing legal settings/, component.name);
     assert.throws(() => render(component, { ...FULL, DAYBOOK_LEGAL_HOST: "" }), /DAYBOOK_LEGAL_HOST/, component.name);
   }
   const privacy = render(PrivacyText, FULL);
-  for (const s of ["Frankfurt, Germany", "Effective 2026-12-01"]) assert.ok(privacy.includes(s), s);
-  assert.ok(render(TermsText, FULL).includes("the laws of Ireland"));
-  assert.ok(!read("features/legal/legal-page.tsx").includes("LEGAL_UPDATED"));
+  for (const s of ["Jane Owner", "Example Hosting in Frankfurt, Germany", "Example Backups", "Example Mail", "Effective 2026-12-01"]) assert.ok(privacy.includes(s), s);
+  const terms = render(TermsText, FULL);
+  for (const s of ["Jane Owner", "the laws of Ireland", "Effective 2026-12-01"]) assert.ok(terms.includes(s), s);
+  for (const file of ["features/legal/legal-page.tsx", "features/legal/legal-page.module.css"]) assert.ok(!/draft/i.test(read(file)), file);
 });
 
 test("AC-19 deploy passes the legal settings", () => {
   const compose = root("deploy/compose.yaml");
   const example = root("deploy/.env.example");
-  const names = ["STATUS", "OPERATOR", "REGION", "HOST", "BACKUP_PROVIDER", "EMAIL_PROVIDER", "GOVERNING_LAW", "EFFECTIVE_DATE"].map((n) => `DAYBOOK_LEGAL_${n}`);
+  const names = NAMES;
+  for (const file of [compose, example]) assert.ok(!file.includes("DAYBOOK_LEGAL_STATUS"));
   const block = (name: string) => compose.slice(compose.search(new RegExp(`^  ${name}:`, "m"))).split(/\r?\n\r?\n/)[0];
   for (const n of names) {
     assert.ok(block("web").includes(`${n}: \${${n}:-}`), `web ${n}`);
@@ -179,7 +160,7 @@ test("AC-19 deploy passes the legal settings", () => {
 });
 
 test("AC-20 privacy says what it must", () => {
-  const html = render(PrivacyText, {});
+  const html = render(PrivacyText, FULL);
   for (const s of ["challenges.cloudflare.com", "Cloudflare Turnstile", "No analytics, ads or tracking", "always served over HTTPS",
     "end-to-end encrypted", "The operator cannot read it", "recovery key", "a server that turns against you", "run by an individual", "legitimate interest",
     "consent", "international", "right to object", "portability", "data protection authority", "restic", "push service", "time zone",
@@ -189,7 +170,7 @@ test("AC-20 privacy says what it must", () => {
 
 test("privacy says what a passkey stores, for as long as the code keeps it", () => {
   const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
-  const html = render(PrivacyText, {});
+  const html = render(PrivacyText, FULL);
   for (const s of ["public key and credential ID", "the name you give it", "when it was added and last used", "model ID its authenticator reports", "whether it is synced",
     "The private key stays on your device or in your password manager and is never sent to us.", `one-time challenge for up to ${stated.passkeyMinutes} minutes`,
     "Removing a passkey or deleting your account removes its data.", "Add, rename or remove passkeys."]) assert.ok(html.includes(s), s);
@@ -205,13 +186,13 @@ test("AC-22 privacy numbers come from the code", () => {
   const [, daily, weekly] = backup.match(/--keep-daily (\d+) --keep-weekly (\d+)/) ?? [];
   const keep = backup.match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
   assert.ok(days && daily && weekly && keep);
-  const html = render(PrivacyText, {});
+  const html = render(PrivacyText, FULL);
   for (const s of [`${days} days`, `${daily} daily`, `${weekly} weekly`, `about ${weekly} weeks`, `up to ${keep} days`]) assert.ok(html.includes(s), s);
 });
 
 test("privacy states how long the server keeps typed addresses and email-change counts, from the code", () => {
   const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
-  const html = render(PrivacyText, {});
+  const html = render(PrivacyText, FULL);
   const memory = [...html.matchAll(/in memory for (?:up to )?(\d+) (minutes?|hours?)/g)].map((m) => `${m[1]} ${m[2]}`);
   assert.deepEqual(memory, [`${stated.addressMemoryMinutes} minutes`, `${stated.emailChangeHours} hours`]);
   assert.ok(html.includes("the email you type in memory for up to"));
@@ -241,11 +222,11 @@ test("deploy files pass the contact address to the web service", () => {
 
 test("privacy states the log rule", () => {
   const s = "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.";
-  assert.ok(render(PrivacyText, {}).includes(s));
+  assert.ok(render(PrivacyText, FULL).includes(s));
   for (const f of ["docs/codebase/operations.md", "README.md"]) assert.ok(root(f).includes(s), f);
 });
 
 test("privacy says an import is read in the browser and sends only dated text, encrypted", () => {
   const s = "Import past writing from Day One, Journey, Markdown or text files, or a Dearo backup. The files are read in your browser, and only the dated text is sent to Dearo, encrypted; photos, other media and the files themselves stay on your device.";
-  assert.ok(render(PrivacyText, {}).includes(s));
+  assert.ok(render(PrivacyText, FULL).includes(s));
 });

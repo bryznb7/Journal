@@ -10,12 +10,16 @@ import { PrivacyText } from "../features/legal/privacy-text";
 import { TermsText } from "../features/legal/terms-text";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const LEGAL = {
+  DAYBOOK_LEGAL_OPERATOR: "Jane Owner", DAYBOOK_LEGAL_REGION: "Germany", DAYBOOK_LEGAL_HOST: "Example Hosting", DAYBOOK_LEGAL_BACKUP_PROVIDER: "Example Backups",
+  DAYBOOK_LEGAL_EMAIL_PROVIDER: "Example Mail", DAYBOOK_LEGAL_GOVERNING_LAW: "the laws of Germany", DAYBOOK_LEGAL_EFFECTIVE_DATE: "2026-12-01",
+};
 const TitledAuthPage = () => AuthPage({ title: "T", children: null });
 const pages: Record<string, string> = {
   landing: renderToStaticMarkup(createElement(LandingPage)),
   auth: renderToStaticMarkup(createElement(TitledAuthPage)),
-  privacy: renderToStaticMarkup(createElement(PrivacyText, { env: {} })),
-  terms: renderToStaticMarkup(createElement(TermsText, { env: {} })),
+  privacy: renderToStaticMarkup(createElement(PrivacyText, { env: LEGAL })),
+  terms: renderToStaticMarkup(createElement(TermsText, { env: LEGAL })),
   help: renderToStaticMarkup(createElement(HelpText, { email: null })),
 };
 

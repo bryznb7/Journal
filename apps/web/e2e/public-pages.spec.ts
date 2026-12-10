@@ -403,7 +403,8 @@ test("phone layout", async ({ browser, baseURL }) => {
   const phone = await open(browser, baseURL, PHONE);
   try {
     await phone.page.goto("/");
-    await expect(phone.page.locator("header nav")).toHaveCount(0);
+    await expect(phone.page.locator("header nav a[href=\"/sign-in\"]")).toBeVisible();
+    await expect(phone.page.locator("header nav a[href=\"/sign-up\"]")).toBeHidden();
     const labelWidth = await phone.page.locator("footer [role=radio] span", { hasText: "Light" }).evaluate((el) => el.getBoundingClientRect().width);
     expect(labelWidth).toBeLessThanOrEqual(2);
     for (const href of ["/sign-up", "/sign-in", "/help#invitation"]) {
@@ -416,7 +417,7 @@ test("phone layout", async ({ browser, baseURL }) => {
       expect(box!.y + box!.height).toBeLessThanOrEqual(PHONE.height);
     }
     const closing = phone.page.locator("main > :last-child");
-    await expect(closing.getByRole("heading", { level: 2, name: "A new page is waiting." })).toBeVisible();
+    await expect(closing.getByRole("heading", { level: 2, name: "Start your first page." })).toBeVisible();
     await expect(closing.locator("a")).toHaveCount(3);
     await expect(closing.locator("a[href=\"/privacy\"]")).toHaveCount(0);
     await expect(closing.locator("a.primary")).toHaveAttribute("href", "/help#invitation");
@@ -429,7 +430,7 @@ test("phone layout", async ({ browser, baseURL }) => {
       await page.goto("/");
       await expect(page.locator("main section[aria-labelledby=\"landing-title\"] a[href=\"/sign-in\"]")).toBeVisible();
       await expect(page.locator("footer [role=radio] span", { hasText: "Light" })).toBeVisible();
-      for (const name of ["Home is where today’s page opens.", "Write, keep, remember, look back.", "Run by an individual, not a company.", "A new page is waiting."]) {
+      for (const name of ["Today’s page, and the days around it.", "Everything a journal needs, nothing it doesn’t.", "Private by design.", "Start your first page."]) {
         await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
       }
       const leftover = await page.evaluate(() => ["journal", "memories", "thoughts", "wishlist"]

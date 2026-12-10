@@ -20,7 +20,7 @@ Read `AGENTS.md` first: no code comments (ratchet), spec then build, failing tes
 ## Where the project stands
 
 Code for stages 0 and 1 is built (invite-only and open sign-up, Turnstile bot check, SMTP, legal and help pages, nonce CSP, version handshake, monitoring scripts, backups, load test, Play prerequisites).
-What remains for launch is mostly owner work on the server: README "Production server" steps O1 to O7 and the go/no-go gates AC-11 to AC-24, the lawyer's review of the legal text, then `DAYBOOK_LEGAL_STATUS=final`.
+What remains for launch is mostly owner work on the server: README "Production server" steps O1 to O7 and the go/no-go gates AC-11 to AC-24, and setting the seven `DAYBOOK_LEGAL_*` values, without which `/privacy` and `/terms` answer 500 (the legal pages no longer have a draft state).
 
 ### Done in this pass (on `ccr-e413a133-dgosfv`, verified)
 

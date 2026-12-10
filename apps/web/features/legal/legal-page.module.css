@@ -26,29 +26,6 @@
   text-wrap: pretty;
 }
 
-.draft {
-  margin: 24px 0 0;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  background: var(--ground);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.draftMark {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  background: var(--amber);
-  border-radius: 50%;
-}
-
 .body {
   margin-top: 28px;
   padding-top: 28px;
