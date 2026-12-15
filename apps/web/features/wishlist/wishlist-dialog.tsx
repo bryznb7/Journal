@@ -9,9 +9,10 @@ import type { WishlistItem } from "../../lib/types";
 import { goalEndsOn, newGoalDates, type WishlistPayload } from "../../lib/wishlist";
 import styles from "./wishlist-dialog.module.css";
 
-export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, onSaved, onDelete }: {
+export function WishlistDialog({ item, initialTitle = "", focusField = "title", writeItem, onClose, onSaved, onDelete }: {
   item: WishlistItem | null;
   initialTitle?: string;
+  focusField?: "title" | "endsOn";
   writeItem(item: WishlistItem, changes: Partial<WishlistPayload>): Promise<WishlistItem>;
   onClose(): void;
   onSaved(item: WishlistItem): void;
@@ -44,9 +45,9 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
     };
     element.addEventListener("close", close);
     element.showModal();
-    element.querySelector<HTMLInputElement>("input")?.focus();
+    element.querySelector<HTMLInputElement>(focusField === "endsOn" ? "#wishlist-ends-on" : "input")?.focus();
     return () => { element.removeEventListener("close", close); if (element.open) element.close(); };
-  }, [mounted]);
+  }, [mounted, focusField]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,7 +86,7 @@ export function WishlistDialog({ item, initialTitle = "", writeItem, onClose, on
       <div className="field">
         <label htmlFor="wishlist-status">Status</label>
         <select id="wishlist-status" value={status} onChange={(event) => { setStatus(event.target.value); setStatusChanged(true); }}>
-          <option value="active">Working on</option><option value="completed">Done</option><option value="dropped">Set aside</option>
+          <option value="active">Working on</option><option value="completed">Done</option><option value="dropped">Paused</option>
         </select>
       </div>
       <div className={styles.dates}>

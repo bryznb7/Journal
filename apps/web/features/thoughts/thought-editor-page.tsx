@@ -11,6 +11,7 @@ import { Markdown } from "../../components/markdown";
 import { MediaStrip } from "../../components/media-strip";
 import { PlaceControl } from "../../components/place-control";
 import type { Place } from "../../lib/place";
+import { usePopover } from "../../components/use-popover";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
@@ -27,10 +28,11 @@ import styles from "./thought-editor.module.css";
 
 const emptyThought: ThoughtDraft = { typeId: null, title: null, content: "" };
 const chevron = <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="w-icon"><path d="m6 9 6 6 6-6" /></svg>;
+const dots = <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className="w-icon"><circle cx="5.5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18.5" cy="12" r="1.4" /></svg>;
 
 export function ThoughtEditorPage({ id }: { id: number | null }) {
   return <Suspense fallback={<p role="status">Loading thought…</p>}>
-    <ThoughtsScreen selectedId={id} capture={id !== null} editor={(props) => <ThoughtEditor id={id} typesVersion={props.typesVersion} filters={props.filters} onSaved={props.onSaved} />} />
+    <ThoughtsScreen selectedId={id} editor={(props) => <ThoughtEditor id={id} typesVersion={props.typesVersion} filters={props.filters} onSaved={props.onSaved} />} />
   </Suspense>;
 }
 
@@ -54,11 +56,10 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   const [revision, setRevision] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [view, setView] = useState<EditorView>("write");
-  const [moreOpen, setMoreOpen] = useState(false);
+  const { open: typeOpen, toggle: toggleType, close: closeType, rootRef: typeRoot, buttonRef: typeButton } = usePopover();
+  const { open: moreOpen, toggle: toggleMore, close: closeMore, rootRef: moreRoot, buttonRef: moreButton } = usePopover();
   const [newTag, setNewTag] = useState("");
   const [tagError, setTagError] = useState("");
-  const more = useRef<HTMLDivElement>(null);
-  const moreButton = useRef<HTMLButtonElement>(null);
   const base = useRef("");
   const [conflict, setConflict] = useState<{ draft: ThoughtDraft } | null>(null);
   const save = useMemo(() => createThoughtSave((path, init) => api<Thought>(path, init), id, draftKey), [api, draftKey, id]);
@@ -155,15 +156,6 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     return () => window.clearTimeout(timer);
   }, [savedAt]);
 
-  useEffect(() => {
-    if (!moreOpen) return;
-    const outside = (event: PointerEvent) => { if (!more.current?.contains(event.target as Node)) setMoreOpen(false); };
-    const escape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") { setMoreOpen(false); moreButton.current?.focus(); } };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
-  }, [moreOpen]);
-
   const ready = loadedKey === draftKey && !!saver && !error && corruptDraft === null && conflict === null && !leaving;
   const change = (next: ThoughtDraft) => { setValue(next); saver?.input(JSON.stringify(next)); };
   const changeBody = (body: string) => { setParts({ ...parts, body }); change({ ...value, content: joinTagLine(body, parts.tagLine) }); };
@@ -173,6 +165,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     setSaveStatus("");
     setStatus("");
   };
+  const chosenType = types.find((type) => type.id === value.typeId);
   const tags = ready ? parseTags(`${value.title ?? ""} ${value.content}`) : [];
   const removeTag = (tag: string) => {
     const next = dropTag({ title: value.title ?? "", body: parts.body, tagLine: parts.tagLine }, tag);
@@ -196,7 +189,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     if (id === null) return;
     const thoughtId = id;
     const key = draftKey;
-    setMoreOpen(false);
+    closeMore(false);
     const forgetDraft = () => { try { removeDraft(localStorage, key); } catch {} };
     thoughtDeletes.schedule(thoughtId, async (leaving) => {
       if (leaving) forgetDraft();
@@ -214,22 +207,28 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
 
   const saveText = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? (savedFresh || !savedAt ? "Saved just now" : savedAtLabel(savedAt)) : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : "";
 
-  return <section className={`leaf ${styles.leaf}`} aria-labelledby="thought-leaf-title">
+  return <section className={`leaf leaf-perforated ${styles.leaf}`} aria-labelledby="thought-leaf-title">
     <h2 id="thought-leaf-title" className="visually-hidden">{id === null ? "New thought" : "Edit thought"}</h2>
     <div className={styles.top}>
       <Link href={thoughtsHref("/thoughts", filters)} className={styles.back}>{icons.left}Thoughts</Link>
-      <div className={styles.typeChips} role="group" aria-label="Thought type">
-        {types.map((type) => <button key={type.id} type="button" className={styles.typeChip} aria-pressed={ready && value.typeId === type.id} disabled={!ready}
-          onClick={() => change({ ...value, typeId: value.typeId === type.id ? null : type.id })}>
-          <TypeDot types={types} typeId={type.id} />{type.name}
-        </button>)}
+      <div className={styles.typePicker} ref={typeRoot}>
+        <button ref={typeButton} type="button" className={styles.typeButton} aria-expanded={typeOpen} aria-controls="thought-type-menu" disabled={!ready} onClick={toggleType}>
+          <TypeDot types={types} typeId={chosenType?.id ?? null} /><span className="visually-hidden">Type: </span>{chosenType?.name ?? "No type"}{chevron}
+        </button>
+        <div id="thought-type-menu" className={`${styles.menu} ${styles.typeMenu}`} role="group" aria-label="Thought type" hidden={!typeOpen}>
+          {[...types.map((type) => ({ id: type.id as number | null, name: type.name })), { id: null, name: "No type" }].map((option) => <button key={option.id ?? "none"} type="button" className={styles.option} aria-pressed={value.typeId === option.id}
+            onClick={() => { change({ ...value, typeId: option.id }); closeType(); }}>
+            <TypeDot types={types} typeId={option.id} /><span className={styles.optionName}>{option.name}</span>{value.typeId === option.id && icons.check}
+          </button>)}
+        </div>
       </div>
       <div className={styles.status}>
         <p className={styles.saveState} role="status">{saveStatus === "Saved securely" && icons.check}{saveText}</p>
         {saveStatus === "Save failed" && corruptDraft === null && <button type="button" className="secondary" disabled={!ready} onClick={() => { if (id === null) forgetThoughtCreate(draftKey); void saver?.flush(); }}>Retry save</button>}
-        {id !== null && <div className={styles.more} ref={more}>
-          <button ref={moreButton} type="button" className={styles.moreToggle} aria-expanded={moreOpen} aria-controls="thought-more" disabled={!ready} onClick={() => setMoreOpen((open) => !open)}>More{chevron}</button>
+        {id !== null && <div className={styles.more} ref={moreRoot}>
+          <button ref={moreButton} type="button" className={styles.moreToggle} aria-expanded={moreOpen} aria-controls="thought-more" disabled={!ready} onClick={toggleMore}>{dots}More</button>
           <div id="thought-more" className={styles.menu} hidden={!moreOpen}>
+            {createdAt && <p className={styles.menuNote}>{createdLabel(createdAt, today)}</p>}
             <button type="button" className={styles.menuItem} aria-describedby="thought-undo-note" onClick={deleteThought}>Delete thought</button>
             <p id="thought-undo-note" className={styles.menuNote}>You can undo this for a few seconds.</p>
           </div>
@@ -251,7 +250,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     <label htmlFor="thought-title" className="visually-hidden">Title (optional)</label>
     <input id="thought-title" className={styles.title} maxLength={200} placeholder="Title" disabled={!ready} value={ready ? value.title ?? "" : ""} onChange={(event) => change({ ...value, title: event.target.value || null })} />
     <label htmlFor="thought-content" className="visually-hidden">Thought</label>
-    <textarea id="thought-content" className={styles.body} aria-describedby="thought-content-hint" hidden={view === "read"} disabled={!ready} value={ready ? parts.body : ""} onChange={(event) => changeBody(event.target.value)} />
+    <textarea id="thought-content" className={styles.body} aria-describedby="thought-content-hint" placeholder="Write more here (optional)" hidden={view === "read"} disabled={!ready} value={ready ? parts.body : ""} onChange={(event) => changeBody(event.target.value)} />
     <p id="thought-content-hint" className="visually-hidden">A #word you type becomes a tag.</p>
     {view === "read" && (ready && parts.body.trim() ? <Markdown className={styles.read} text={parts.body} /> : <p className={styles.nothing}>Nothing written yet.</p>)}
     <div className={styles.foot}>
@@ -271,11 +270,12 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
         {tagError && <p id="thought-tag-error" className={`field-error ${styles.tagError}`}>{tagError}</p>}
       </div>
       <div className={styles.footRow}>
-        {createdAt && <p className={styles.created}>{createdLabel(createdAt, today)}</p>}
         <EditorMode view={view} disabled={!ready} onChange={(next) => { setView(next); if (next === "write") requestAnimationFrame(() => document.getElementById("thought-content")?.focus()); }} />
       </div>
     </div>
-    {ready && id !== null && <PlaceControl key={id} path={`/api/thoughts/${id}/place`} initial={place} subject="this thought" />}
-    {ready && id !== null && <MediaStrip owner={{ thoughtId: id }} subject="this thought" />}
+    {ready && id !== null && <div className={styles.attach}>
+      <PlaceControl key={id} path={`/api/thoughts/${id}/place`} initial={place} subject="this thought" compact />
+      <MediaStrip owner={{ thoughtId: id }} subject="this thought" compact />
+    </div>}
   </section>;
 }

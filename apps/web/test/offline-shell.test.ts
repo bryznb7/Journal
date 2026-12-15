@@ -55,7 +55,7 @@ test("AC-39: deleting a thought or restoring a backup removes obsolete drafts", 
   const settings = read("features/settings/settings-page.tsx");
   const restored = settings.indexOf("(counts) =>");
   assert.ok(restored >= 0 && settings.indexOf("userDraftKeys(", restored) > restored);
-  assert.ok(settings.includes("unsaved writing on this device will be deleted"));
+  assert.ok(settings.includes("Unsaved writing on this device is deleted."));
 });
 
 test("AC-23 scheduleMidnight re-arms at each local midnight", (t) => {

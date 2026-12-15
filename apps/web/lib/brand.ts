@@ -1,2 +1,3 @@
 export const PRODUCT_NAME = "Dearo";
-export const AGE_RULE = "I'm 13 or older, and if I'm under the age of digital consent in my country, my parent or guardian agrees.";
+export const AGE_RULE_IN_FULL = "You are at least 13, and if you are under the age of digital consent in your country, your parent or guardian agrees to your use of the service.";
+export const AGE_RULE = "I'm 13 or older. If my country asks for a parent's OK at my age, I have it.";

@@ -30,7 +30,7 @@
 
 .total {
   margin: 0;
-  font: 700 18px/26px var(--ui);
+  font: 700 1.125rem/1.625rem var(--ui);
   letter-spacing: -.01em;
   text-wrap: balance;
 }
@@ -38,8 +38,8 @@
 .totalNote {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .monthsHead {
@@ -57,8 +57,8 @@
   align-items: center;
   gap: 16px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   white-space: nowrap;
 }
 
@@ -124,8 +124,8 @@
 
 .monthCount {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -138,9 +138,9 @@
 
 .initials {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
   font-weight: 600;
-  line-height: 22px;
+  line-height: 1.375rem;
   text-align: center;
 }
 
@@ -153,7 +153,7 @@
 }
 
 .day {
-  height: 28px;
+  height: 1.75rem;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -162,11 +162,11 @@
 }
 
 .dayNum {
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: .8125rem;
   line-height: 1;
   border-radius: 50%;
   font-variant-numeric: tabular-nums;
@@ -207,7 +207,7 @@ a.today:hover .dayNum {
   position: relative;
   padding-left: 18px;
   color: var(--ink-2);
-  font-size: 15px;
+  font-size: .9375rem;
   line-height: 1.5;
   text-wrap: pretty;
 }
@@ -270,8 +270,8 @@ a.today:hover .dayNum {
 
 .finishedMeta {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .footLinks {
@@ -322,8 +322,8 @@ a.today:hover .dayNum {
 
 @media (max-width: 767px) {
   .total {
-    font-size: 15px;
-    line-height: 22px;
+    font-size: .9375rem;
+    line-height: 1.375rem;
   }
 
   .totals > li:nth-child(even) {
@@ -376,8 +376,8 @@ a.today:hover .dayNum {
   }
 
   .initials {
-    font-size: 11px;
-    line-height: 18px;
+    font-size: .6875rem;
+    line-height: 1.125rem;
   }
 
   .day {
@@ -387,12 +387,16 @@ a.today:hover .dayNum {
   .dayNum {
     width: 20px;
     height: 20px;
-    font-size: 12px;
+    font-size: .75rem;
   }
 }
 
 @media (max-width: 519px) {
   .months {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :global(html[data-text-size]) .months {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

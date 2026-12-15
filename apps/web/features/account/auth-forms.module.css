@@ -10,9 +10,9 @@
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -27,7 +27,7 @@
 .title {
   margin: 0;
   color: var(--ink);
-  font: 800 28px/34px var(--ui);
+  font: 800 1.75rem/2.125rem var(--ui);
   letter-spacing: -.02em;
   text-wrap: balance;
 }
@@ -85,8 +85,8 @@
   background: transparent;
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -124,7 +124,7 @@
 }
 
 .input {
-  font-size: 15px;
+  font-size: .9375rem;
 }
 
 .input[aria-invalid="true"] {
@@ -154,7 +154,7 @@
   background: transparent;
   border: 0;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 700;
 }
 
@@ -168,7 +168,7 @@
 }
 
 .codeInput {
-  font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: .18em;
   text-align: center;
@@ -198,7 +198,7 @@
   align-items: center;
   color: var(--ink-2);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   text-decoration: none;
 }
@@ -249,8 +249,8 @@
   align-items: flex-start;
   gap: 12px;
   color: var(--ink-2);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   cursor: pointer;
 }
 
@@ -295,8 +295,8 @@
 .terms {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -321,7 +321,7 @@
 .form :global(.bot-check) p {
   margin: 0;
   color: var(--red-text);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
 }
 
@@ -370,8 +370,8 @@
 
 @media (max-width: 520px) {
   .title {
-    font-size: 24px;
-    line-height: 30px;
+    font-size: 1.5rem;
+    line-height: 1.875rem;
   }
 
   .form {

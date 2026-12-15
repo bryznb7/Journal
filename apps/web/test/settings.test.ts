@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { createSettingsSaver, createTypeRenamer, restoreAndReload } from "../lib/settings";
 import type { Settings, ThoughtType } from "../lib/types";
-import { appearanceValue, categoryFromHash, categoryHref, dateParts, devicesValue, longDate, pageOf, partsDate, parseTime, reminderValue, twoFactorValue } from "../features/settings/settings-model";
+import { appearanceValue, categoryFromHash, dateParts, defaultCategory, devicesValue, longDate, partsDate, parseTime, reminderValue, showTime, twoFactorValue } from "../features/settings/settings-model";
 
 const initial: Settings = { appearanceMode: "system", accentColor: "green", birthDate: null };
 
@@ -212,24 +212,31 @@ test("settings page keeps the JSON backup controls and labels Markdown export as
   assert.ok(!page.includes("unencrypted"));
 });
 
-test("the category list reads its pane from the hash and links each category to its own page", () => {
-  assert.equal(categoryFromHash("settings", "#reminder"), "reminder");
-  assert.equal(categoryFromHash("settings", "#security"), null);
-  assert.equal(categoryFromHash("account", "#security"), "security");
-  assert.equal(categoryFromHash("account", ""), null);
-  assert.equal(categoryHref("devices"), "/account#devices");
-  assert.equal(categoryHref("backup"), "/settings#backup");
-  assert.equal(pageOf("profile"), "account");
-  assert.equal(categoryFromHash("settings", "#print"), "print");
-  assert.equal(categoryFromHash("account", "#print"), null);
-  assert.equal(categoryHref("print"), "/settings#print");
+test("one Settings page reads every pane, writing space and account, from the hash", () => {
+  for (const key of ["appearance", "reminder", "life", "backup", "import", "markdown", "print", "profile", "security", "devices"]) assert.equal(categoryFromHash(`#${key}`), key);
+  assert.equal(categoryFromHash(""), null);
+  assert.equal(categoryFromHash("#sign-out"), null);
+  assert.equal(defaultCategory, "appearance");
+});
+
+test("Account lives in Settings: /account redirects there and the menu has no second way in", () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const config = read("next.config.ts");
+  assert.match(config, /\{ source: "\/account", destination: "\/settings", permanent: false \}/);
+  assert.match(config, /\{ source: "\/account\/manage\/:path\*", destination: "\/settings", permanent: false \}/);
+  assert.ok(!existsSync(new URL("../app/(authenticated)/account", import.meta.url)), "no account route is left to render");
+  assert.ok(!read("components/app-shell.tsx").includes("Account settings"));
+  const frame = read("features/settings/settings-frame.tsx");
+  assert.ok(!frame.includes("Link"), "every category is an anchor on this page");
+  assert.ok(!frame.includes("signOut"), "sign out lives in the account menu only");
+  assert.match(frame, /className=\{`panel \$\{styles\.list\}`\}/);
 });
 
 test("the print pane sits after the Markdown export and offers one primary that opens the print view", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const frame = read("features/settings/settings-frame.tsx");
   const pane = read("features/settings/print-pane.tsx");
-  assert.ok(frame.indexOf('{ key: "markdown", label: "Export as Markdown" }') < frame.indexOf('{ key: "print", label: "Print or save as PDF" }'));
+  assert.ok(frame.indexOf('{ key: "markdown", label: "Download as text" }') < frame.indexOf('{ key: "print", label: "Print or save as PDF" }'));
   assert.match(read("features/settings/settings-page.tsx"), /\{open === "print" && <PrintPane \/>\}/);
   assert.equal(pane.match(/className="primary"/g)?.length, 1);
   assert.match(pane, /<button className="primary" type="submit">Open print view<\/button>/);
@@ -252,13 +259,22 @@ test("category rows show live values only when they are known", () => {
   assert.equal(devicesValue(null), null);
 });
 
-test("reminder times are read as 24-hour times", () => {
+test("reminder times are read as 24-hour or 12-hour times and echoed the way they were typed", () => {
   assert.equal(parseTime("21:30"), "21:30");
   assert.equal(parseTime("9:05"), "09:05");
   assert.equal(parseTime("2130"), "21:30");
   assert.equal(parseTime("21.30"), "21:30");
-  assert.equal(parseTime("24:00"), null);
-  assert.equal(parseTime("9pm"), null);
+  for (const typed of ["9:30 pm", "9.30pm", "9:30PM", "9:30 p.m."]) assert.equal(parseTime(typed), "21:30", typed);
+  assert.equal(parseTime("9 pm"), "21:00");
+  assert.equal(parseTime("9pm"), "21:00");
+  assert.equal(parseTime("12am"), "00:00");
+  assert.equal(parseTime("12:15 pm"), "12:15");
+  assert.equal(parseTime("7 am"), "07:00");
+  for (const typed of ["24:00", "9:75", "9", "13pm", "0am", "21:30 pm", "nine"]) assert.equal(parseTime(typed), null, typed);
+  assert.equal(showTime("21:30", "9.30pm"), "9:30 pm");
+  assert.equal(showTime("00:05", "12:05 am"), "12:05 am");
+  assert.equal(showTime("12:00", "12 pm"), "12:00 pm");
+  assert.equal(showTime("21:30", "2130"), "21:30");
 });
 
 test("the birth date is entered as day, month and year and never after today", () => {
@@ -273,14 +289,15 @@ test("the birth date is entered as day, month and year and never after today", (
   assert.equal(longDate("1990-04-02"), "2 April 1990");
 });
 
-test("Settings and Account share one category list with a drill-down on phones and save on change", () => {
+test("Settings holds the account panes in one category list with a drill-down on phones and save on change", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const settings = read("features/settings/settings-page.tsx");
   const account = read("features/account/account-page.tsx");
   const frame = read("features/settings/settings-frame.tsx");
   const css = read("features/settings/settings-frame.module.css");
-  assert.match(settings, /<SettingsFrame page="settings">/);
-  assert.match(account, /<SettingsFrame page="account">/);
+  assert.match(settings, /<SettingsFrame>/);
+  assert.match(settings, /<AccountPanes open=\{open\} \/>/);
+  assert.match(account, /export function AccountPanes\(\{ open \}: \{ open: CategoryKey \}\)/);
   assert.match(frame, /aria-label="Settings categories"/);
   assert.match(frame, /chosen \? styles\.detailOpen/);
   assert.match(frame, /className=\{styles\.back\}/);

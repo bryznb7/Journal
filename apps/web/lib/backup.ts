@@ -75,19 +75,19 @@ function settingsOf(version: number, value: unknown): Settings {
 }
 
 function wishOf(item: unknown, legacy: boolean): BackupWish {
-  if (!isObject(item)) return fail("Backup contains an invalid wishlist item.");
+  if (!isObject(item)) return fail("Backup contains an invalid goal.");
   const timeframe = item.timeframe;
   const startsOn = item.startsOn;
   const endsOn = item.endsOn;
   if (typeof timeframe !== "string" || !["day", "week", "year", "custom"].includes(timeframe) || typeof startsOn !== "string" || typeof endsOn !== "string") {
-    return fail("Backup contains an invalid wishlist item.");
+    return fail("Backup contains an invalid goal.");
   }
-  if (timeframe !== "custom" && /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && presetEnd(timeframe, startsOn) !== endsOn) fail("Backup contains an invalid wishlist item.");
-  const title = text(item.title, 200, "Backup contains an invalid wishlist item.");
-  if (trimBlank(title) === "") fail("Backup contains an invalid wishlist item.");
-  const notes = day(item.notes, "Backup contains an invalid wishlist item.");
-  const category = legacy ? "Uncategorized" : trimBlank(text(item.category, 50, "Backup contains an invalid wishlist item."));
-  if (category === "") fail("Backup contains an invalid wishlist item.");
+  if (timeframe !== "custom" && /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && presetEnd(timeframe, startsOn) !== endsOn) fail("Backup contains an invalid goal.");
+  const title = text(item.title, 200, "Backup contains an invalid goal.");
+  if (trimBlank(title) === "") fail("Backup contains an invalid goal.");
+  const notes = day(item.notes, "Backup contains an invalid goal.");
+  const category = legacy ? "Uncategorized" : trimBlank(text(item.category, 50, "Backup contains an invalid goal."));
+  if (category === "") fail("Backup contains an invalid goal.");
   const completedAt = (item.completedAt ?? null) as string | null;
   return {
     id: item.id as number, title, notes, timeframe: "custom", category,
@@ -152,4 +152,11 @@ export function downloadJson(name: string, value: unknown) {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+export const NOT_A_BACKUP = "This file isn't a Dearo backup. Choose the file you downloaded from Dearo's Backup and restore.";
+
+export function backupFileError(cause: unknown): string {
+  if (cause instanceof SyntaxError || !(cause instanceof Error) || cause.message === "Unsupported backup schema.") return NOT_A_BACKUP;
+  return cause.message;
 }

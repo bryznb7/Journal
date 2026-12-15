@@ -1,5 +1,4 @@
 .markRed { --mark: var(--red); }
-.markBlue { --mark: var(--blue); }
 .markAmber { --mark: var(--amber); }
 
 .caption { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--muted); font-size: 13px; line-height: 18px; text-wrap: pretty; }
@@ -70,49 +69,6 @@
 .weekName { color: var(--muted); font-size: 13px; line-height: 18px; }
 .weekNumber { font-size: 20px; font-weight: 800; line-height: 26px; }
 .weekWords { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-
-.cropFigure { min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
-.crop { position: relative; min-width: 0; padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--leaf); border: 1px solid var(--hairline); border-radius: var(--radius-leaf); box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far); }
-.cropHead { min-height: 22px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.cropTitle { font-weight: 700; }
-.cropQuestion { font-weight: 700; line-height: 21px; text-wrap: balance; }
-.cropRule { height: 30px; border-bottom: 1px solid var(--rule); }
-.cropFoot { padding-top: 2px; color: var(--muted); font-size: 13px; line-height: 18px; }
-.rows { display: flex; flex-direction: column; }
-.row { padding: 8px 0; display: flex; flex-direction: column; gap: 4px; }
-.row + .row { border-top: 1px solid var(--hairline); }
-.rowTitle { font-weight: 600; }
-.rowMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; line-height: 18px; }
-.typeDot { width: 6px; height: 6px; background: var(--mark); border-radius: 50%; }
-.tag { padding: 0 8px; color: var(--ink-2); border: 1px solid var(--rule); border-radius: 999px; }
-.wishTop { display: flex; justify-content: space-between; gap: 12px; }
-.percent { font-weight: 700; font-variant-numeric: tabular-nums; }
-.track { height: 4px; display: block; overflow: hidden; background: var(--hairline); border-radius: 2px; }
-.trackFill { width: var(--progress); height: 100%; display: block; background: var(--green); }
-.memDate { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-.memYear { font-size: 40px; font-weight: 800; line-height: 42px; letter-spacing: -.04em; }
-
-.yearCrop { gap: 12px; }
-.legend { display: flex; flex-wrap: nowrap; gap: 16px; color: var(--muted); font-size: 13px; line-height: 18px; white-space: nowrap; }
-.legendItem { display: inline-flex; align-items: center; gap: 6px; }
-.swatch { width: 9px; height: 9px; border-radius: 50%; }
-.months { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
-.month { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.monthHead { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
-.monthName { font-size: 13px; font-weight: 700; line-height: 18px; }
-.monthGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-.dot { width: 100%; max-width: 7px; aspect-ratio: 1; justify-self: center; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--rule); }
-.tint1 { background: color-mix(in srgb, var(--ink) 24%, transparent); box-shadow: none; }
-.tint2 { background: color-mix(in srgb, var(--ink) 78%, transparent); box-shadow: none; }
-.future { background: var(--ground-2); box-shadow: none; }
-.dotToday { box-shadow: 0 0 0 1px var(--leaf), 0 0 0 2.5px var(--red); }
-
-.settingsCrop { gap: 0; padding: 18px 22px 8px; }
-.settingRow { min-height: 52px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-top: 1px solid var(--hairline); }
-.cropHead + .settingRow { margin-top: 10px; }
-.settingName { min-width: 0; display: flex; flex-direction: column; }
-.settingValue { flex: none; color: var(--ink-2); font-weight: 600; }
-.fakeButton { flex: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-weight: 600; }
 
 @container (max-width: 899px) {
   .screen { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "main"; }

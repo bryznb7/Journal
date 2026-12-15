@@ -188,8 +188,8 @@
 
 .themeNote {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -271,4 +271,82 @@
   .monthField {
     flex: 1 1 9rem;
   }
+}
+
+.textSize {
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 20px 0 0;
+  display: grid;
+  gap: 4px;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.textSize legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.sizes {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+  gap: 8px;
+}
+
+.size {
+  min-height: 88px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--ink);
+  background: var(--leaf);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: normal;
+  cursor: pointer;
+}
+
+.size:hover {
+  background: var(--ground);
+}
+
+.size:has(input:checked) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+.size:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.size input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sizeSample {
+  font-family: var(--reading);
+  line-height: 1;
+}
+
+.sizeSample[data-size="standard"] {
+  font-size: 20px;
+}
+
+.sizeSample[data-size="large"] {
+  font-size: 23px;
+}
+
+.sizeSample[data-size="largest"] {
+  font-size: 26px;
 }

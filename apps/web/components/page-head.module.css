@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font: 800 28px/34px var(--ui);
+  font: 800 1.75rem/2.125rem var(--ui);
   letter-spacing: -.02em;
 }
 
@@ -33,13 +33,13 @@
 
 .head .sub {
   color: var(--muted);
-  font-size: 15px;
+  font-size: .9375rem;
   text-wrap: pretty;
 }
 
 @media (max-width: 767px) {
   .head .title {
-    font-size: 24px;
-    line-height: 30px;
+    font-size: 1.5rem;
+    line-height: 1.875rem;
   }
 }

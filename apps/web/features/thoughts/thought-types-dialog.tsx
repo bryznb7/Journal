@@ -118,7 +118,7 @@ export function ThoughtTypesDialog({ types, onTypesChange, onClosed }: {
             onDelete={setDeleting} />)}</ul>
         : <p className={styles.note}>No types yet. Add one to start sorting your thoughts.</p>}
     </dialog>, document.body)}
-    {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.name}? Its writing will become Uncategorized.`} confirmLabel="Delete type" onClose={() => setDeleting(null)} onConfirm={async () => {
+    {deleting && <ConfirmDialog title="Delete this type?" description={`${deleting.name} is deleted. Its writing stays and becomes Uncategorized.`} confirmLabel="Delete type" onClose={() => setDeleting(null)} onConfirm={async () => {
       if (settingsLocked) return;
       await api<null>(`/api/thought-types/${deleting.id}`, { method: "DELETE" });
       onTypesChange((current) => current.filter((type) => type.id !== deleting.id));

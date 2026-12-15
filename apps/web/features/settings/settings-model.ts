@@ -1,28 +1,15 @@
 import { isValidDate, MONTH_NAMES } from "../../lib/dates";
 import type { AppearanceMode, Reminder } from "../../lib/types";
 
-export type SettingsPageName = "settings" | "account";
-type SettingsKey = "appearance" | "reminder" | "life" | "backup" | "import" | "markdown" | "print";
-type AccountKey = "profile" | "security" | "devices";
-export type CategoryKey = SettingsKey | AccountKey;
+export type CategoryKey = "appearance" | "reminder" | "life" | "backup" | "import" | "markdown" | "print" | "profile" | "security" | "devices";
 
-const settingsKeys: readonly SettingsKey[] = ["appearance", "reminder", "life", "backup", "import", "markdown", "print"];
-const accountKeys:readonly AccountKey[] = ["profile", "security", "devices"];
+const categoryKeys: readonly CategoryKey[] = ["appearance", "reminder", "life", "backup", "import", "markdown", "print", "profile", "security", "devices"];
 
-export const defaultCategory: Record<SettingsPageName, CategoryKey> = { settings: "appearance", account: "profile" };
+export const defaultCategory: CategoryKey = "appearance";
 
-export function pageOf(key: CategoryKey): SettingsPageName {
-  return (accountKeys as readonly string[]).includes(key) ? "account" : "settings";
-}
-
-export function categoryFromHash(page: SettingsPageName, hash: string): CategoryKey | null {
+export function categoryFromHash(hash: string): CategoryKey | null {
   const key = hash.replace(/^#/, "");
-  const keys: readonly string[] = page === "settings" ? settingsKeys : accountKeys;
-  return keys.includes(key) ? key as CategoryKey : null;
-}
-
-export function categoryHref(key: CategoryKey): string {
-  return `/${pageOf(key)}#${key}`;
+  return (categoryKeys as readonly string[]).includes(key) ? key as CategoryKey : null;
 }
 
 const modeLabels: Record<AppearanceMode, string> = { light: "Light", dark: "Dark", system: "System" };
@@ -47,12 +34,22 @@ export function devicesValue(count: number | null): string | null {
 }
 
 export function parseTime(input: string): string | null {
-  const match = /^\s*(\d{1,2})\s*[:.h]?\s*(\d{2})\s*$/.exec(input);
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours > 23 || minutes > 59) return null;
+  const match = /^\s*(\d{1,2})(?:\s*[:.h]?\s*(\d{2}))?\s*(?:([ap])\.?\s*m?\.?)?\s*$/i.exec(input);
+  if (!match || (match[2] === undefined && match[3] === undefined)) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2] ?? 0);
+  if (minutes > 59) return null;
+  if (match[3]) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (match[3].toLowerCase() === "p" ? 12 : 0);
+  } else if (hours > 23) return null;
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+export function showTime(value: string, typed: string): string {
+  if (!/[ap]/i.test(typed)) return value;
+  const [hours, minutes] = value.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "am" : "pm"}`;
 }
 
 export type DateParts = { day: string; month: string; year: string };

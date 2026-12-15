@@ -55,17 +55,6 @@
   box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far);
 }
 
-.cellToday::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  left: -1px;
-  height: 3px;
-  background: var(--red);
-  border-radius: 4px 4px 0 0;
-}
-
 .cellToday::after {
   content: "";
   position: absolute;
@@ -81,9 +70,9 @@
   justify-content: space-between;
   gap: 4px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .todayMark {
@@ -91,14 +80,14 @@
   top: 16px;
   right: 12px;
   color: var(--red-text);
-  font-size: 13px;
+  font-size: .8125rem;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .cellNum {
   margin: 6px 0 0 -2px;
-  font: 800 36px/1 var(--ui);
+  font: 800 2.25rem/1 var(--ui);
   letter-spacing: -.04em;
   font-variant-numeric: lining-nums;
 }
@@ -127,9 +116,9 @@
   align-self: flex-start;
   gap: 4px;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
   white-space: nowrap;
 }
 
@@ -192,7 +181,7 @@
 
 .whenDate {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -202,16 +191,12 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 1;
-  font: 400 15px/24px var(--reading);
-}
-
-.open {
-  color: var(--muted);
+  font: 400 .9375rem/1.5rem var(--reading);
 }
 
 .words {
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -282,8 +267,8 @@
 
 .meta {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .empty {
@@ -309,7 +294,7 @@
 .percent {
   flex: none;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -336,7 +321,7 @@
 
 .memory p {
   margin: 0;
-  font: 400 15px/24px var(--reading);
+  font: 400 .9375rem/1.5rem var(--reading);
   text-wrap: pretty;
 }
 
@@ -354,7 +339,7 @@
   }
 
   .cellNum {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
 
   .row,
@@ -385,7 +370,7 @@
 
   .cellNum {
     margin: 4px 0 0;
-    font-size: 24px;
+    font-size: 1.5rem;
   }
 
   .writtenDot {

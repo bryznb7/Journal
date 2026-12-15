@@ -16,7 +16,7 @@ Disabling the Appearance options while a choice saves drops focus, so the shell 
 The reminder reload after a save is quiet: it keeps the form mounted, so focus stays on Save while the server state is re-read, and it sets state only once the requests settle; a visible reload (Retry) clears the card itself first.
 `VersionHistoryDialog` is mounted only while open, and the day editor owns focus on close, returning it to the control that opened it (History, a version's Preview, or the other-device note's View) while that control is still on the page and enabled, and to the writing field otherwise.
 Retry for a version's full text unmounts with its alert, so the dialog first moves focus to that open version's "Show version …" button.
-Below 768px, opening a Settings or Account category from the list moves focus to the pane's heading, and going back moves it to that category's row in the list (`SettingsFrame`).
+Below 768px, opening a Settings category from the list moves focus to the pane's heading, and going back moves it to that category's row in the list (`SettingsFrame`).
 The search window remembers the last focused element outside it while closed, because its input autofocuses before effects run, and returns focus there when it closes.
 Tab wraps between the first and last control in the search window and otherwise moves natively.
 Arrow keys and Enter act on the result list only from the combobox input, so Enter on Retry presses Retry.
@@ -24,6 +24,8 @@ The highlighted result scrolls into view only after a keyboard move, so hovering
 Escape closes the search window wherever focus is: the window closes itself from its input, and the shell's handler covers focus being elsewhere.
 Ctrl or Cmd K does nothing while a native modal dialog is open, because the page behind it is inert and the search window could not take focus.
 Escape closes the account menu and returns focus to the account button that opened it, in the sidebar or in the phone top bar (`AppShell`).
+The thought editor's popovers (the type, More, Formatting, the place pill and Add) close on Escape and return focus to their button (`usePopover`); the compact place control moves focus to its field when its form opens and back to the pill or Add place after a save, removal or Cancel, and the compact media row moves focus to "Stop recording" while it records and back to Add afterwards.
+The journal page uses the same compact place control and media row, with the same focus moves.
 On Home, today's editor takes focus once its text has loaded, only on a fine pointer, so a touch screen opens no keyboard, and only on the first Home of a page load, so after client navigation focus stays on the new page's heading (`DayEditor`).
 
 ## Consequences
@@ -39,4 +41,5 @@ These handlers look redundant in isolation; removing one strands keyboard users.
 - `apps/web/features/journal/version-history-dialog.tsx`: `VersionHistoryDialog`
 - `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`openHistory`, `closeHistory`, the Home focus effect)
 - `apps/web/features/settings/settings-frame.tsx`: `SettingsFrame` (`select`, the focus effect)
+- `apps/web/components/use-popover.ts`: `usePopover`, used by `components/editor-mode.tsx`, `components/place-control.tsx`, `components/media-strip.tsx` and `features/thoughts/thought-editor-page.tsx`
 - `apps/web/components/search-palette.tsx`: `SearchPalette` (`onKeyDown`, the opener and scroll effects)

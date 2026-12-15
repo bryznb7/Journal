@@ -231,7 +231,7 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
       </div>
     </Row>}
 
-    {confirming && plan && <ConfirmDialog title="Please confirm" description={importQuestion(plan)} confirmLabel="Import" tone="neutral" onClose={() => {
+    {confirming && plan && <ConfirmDialog title="Import these days?" description={importQuestion(plan)} confirmLabel="Import" tone="neutral" onClose={() => {
       setConfirming(false);
       if (confirmed.current) { confirmed.current = false; setTimeout(() => progress.current?.focus(), 0); }
     }} onConfirm={async () => {

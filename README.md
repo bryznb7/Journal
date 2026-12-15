@@ -129,8 +129,8 @@ In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f depl
    - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`; `compose.prod.yaml` refuses to start without it. Use hex because the password goes unencoded into `DATABASE_URL`. Set it before the first `up`, because Postgres reads it only when the volume is initialised.
    - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
    - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
-   - Set the eight `DAYBOOK_LEGAL_*` values (see `deploy/.env.example`): `DAYBOOK_LEGAL_STATUS`, `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`). A value that does not apply gets explicit text, such as `none; backups stay with <host name>`, never a blank. Each value is at most 120 characters and has no `<` or `>`.
-   - Open sign-up checklist, in order: set all eight `DAYBOOK_LEGAL_*` values; set `DAYBOOK_LEGAL_STATUS=final` and restart `web` and `api`; open `/privacy` and `/terms` and check that neither shows a draft banner or an `[owner to set: ...]` marker (with a value missing, `final` makes them answer 500); only then add the production Turnstile keys and set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, after plans 1a-1e are done. The api refuses `open` without `DAYBOOK_LEGAL_STATUS=final` and the Turnstile keys.
+   - Set the seven `DAYBOOK_LEGAL_*` values (see `deploy/.env.example`): `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`). The legal pages have no draft state: until all seven are set, `/privacy` and `/terms` answer 500. A value that does not apply gets explicit text, such as `none; backups stay with <host name>`, never a blank. Each value is at most 120 characters and has no `<` or `>`.
+   - Open sign-up checklist, in order: set all seven `DAYBOOK_LEGAL_*` values and restart `web` and `api`; open `/privacy` and `/terms` and check that both answer 200 and name your values; only then add the production Turnstile keys and set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, after plans 1a-1e are done. The api refuses `open` without the seven legal values and the Turnstile keys.
    - Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from the Cloudflare Turnstile widget (Managed mode, hostname `<host>`), together with the 1c privacy text that names Cloudflare; `open` refuses to start without them.
    - Set `DAYBOOK_VERSION=$(git rev-parse --short=12 HEAD)`.
    - Set the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`), with port 587.
@@ -375,7 +375,7 @@ Every Deploy, Rollback and Restore command above then includes `deploy/compose.h
   - `DAYBOOK_ORIGIN=https://<machine>.<tailnet>.ts.net`, lower case, with no port and no slash.
   - `DAYBOOK_TAILSCALE_IP=` the output of `tailscale ip -4`.
   - `DAYBOOK_SIGNUP_ALLOWLIST` holds only your email, and both Turnstile keys stay empty.
-  - `DAYBOOK_LEGAL_HOST` and `DAYBOOK_LEGAL_REGION` describe the laptop, for example `the operator, on their own computer`. `DAYBOOK_LEGAL_STATUS` stays `draft` while yours is the only account.
+  - `DAYBOOK_LEGAL_HOST` and `DAYBOOK_LEGAL_REGION` describe the laptop, for example `the operator, on their own computer`.
   - SMTP is the provider the PC stack already uses, on port 587.
 - **O4:** skip it when mail goes out from the provider's own address (Gmail with an app password, for example): SPF, DKIM and DMARC are then the provider's. AC-18 still checks inbox delivery.
 - **Start empty:** `dc up -d --build` with the home `dc`. Caddy asks tailscaled for the `ts.net` certificate; check `dc logs proxy`.
@@ -494,6 +494,6 @@ npm test
 npm --prefix apps/web run build
 ```
 
-The Go API uses Go 1.27.4. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the workflow script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
+The Go API uses Go 1.27.5. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the workflow script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
 
 Historical migration plans under `docs/superpowers/` and `docs/SAAS_MIGRATION_PLAN.md` describe the earlier transition and are not startup instructions.

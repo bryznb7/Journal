@@ -45,7 +45,7 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0028](0028-response-shape-fixtures.md) | API | Web types mirror Go response shapes by hand, checked by generated fixtures |
 | [0029](0029-runtime-settings-per-request.md) | Web | Server pages read runtime settings per request |
 | [0030](0030-page-csp-proxy.md) | Web | Page CSP comes from proxy.ts with a per-request nonce and no strict-dynamic |
-| [0031](0031-owner-values-public-pages.md) | Web | Owner-set values on public pages are validated, rendered only as text, and final legal pages fail closed |
+| [0031](0031-owner-values-public-pages.md) | Web | Owner-set values on public pages are validated, rendered only as text, and legal pages fail closed |
 | [0032](0032-markdown-react-only.md) | Web | Markdown is parsed in-house and rendered as React elements only |
 | [0033](0033-full-page-load-at-account-boundaries.md) | Web | Account boundaries use a full page load, never client navigation |
 | [0034](0034-autosave-drafts.md) | Web | Autosave keeps every draft on the device until the server confirms it, and never overwrites newer text unasked |
@@ -93,3 +93,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0077](0077-photos-and-audio.md) | API | Photos and audio are encrypted files on a disk volume, with their own 1 GiB cap |
 | [0078](0078-places.md) | API | A day or a thought can hold one encrypted place, found once on request and never looked up |
 | [0079](0079-home-deploy-pulls.md) | Operations | The home server pulls its releases from a branch that only passing CI moves |
+| [0080](0080-text-size-in-rem.md) | Web | App text is sized in rem so one per-device Text size scales it |

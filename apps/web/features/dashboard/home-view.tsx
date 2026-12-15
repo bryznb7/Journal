@@ -151,23 +151,58 @@ export function HomeView({ m, editor, waiting }: { m: Model | null; editor?: Rea
     <div className={styles.home}>
       <div className={styles.grid}>
         <div className={styles.slot}>{editor}</div>
-        {m ? <Parts m={m} /> : waiting && <div className={`leaf ${styles.rail} ${styles.waiting}`}>{waiting}</div>}
+        {m ? <Parts m={m} /> : waiting && <div className={`panel ${styles.rail} ${styles.waiting}`}>{waiting}</div>}
       </div>
     </div>
   );
 }
 
+const guide: [Section, string, string, string][] = [
+  ["journal", "/journal", "Journal", "A page for every day"],
+  ["thoughts", "/thoughts", "Thoughts", "Small ideas, any time"],
+  ["memories", "/memories", "Memories", "Your pages come back a year later"],
+  ["wishlist", "/wishlist", "Goals", "Things you want to do"]
+];
+
+export function isNewcomer(dashboard: Dashboard): boolean {
+  const { active, completed, dropped } = dashboard.wishlist;
+  return !dashboard.activity.some((day) => day.words > 0) && dashboard.recentThoughts.length === 0 && active + completed + dropped === 0;
+}
+
+function Guide() {
+  return (
+    <div className={`panel ${styles.rail}`}>
+      <section className={styles.part} data-section="home" aria-labelledby="home-guide">
+        <div className={styles.head}><h2 id="home-guide" className={styles.title}>What’s in Dearo</h2></div>
+        <p className={styles.note}>Start with today’s page. These are the other places you can go.</p>
+        <ul className={styles.guide}>
+          {guide.map(([section, href, name, text]) => (
+            <li key={href} data-section={section}>
+              <Link className={styles.guideRow} href={href}>
+                <span className={styles.guideIcon}>{icons[section]}</span>
+                <span className={styles.guideText}><strong>{name}</strong><span>{text}</span></span>
+                {icons.right}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 function Parts({ m }: { m: Model }) {
+  if (isNewcomer(m.dashboard)) return <Guide />;
   const pages = dashboardStats(m.dashboard.activity, m.today).entriesThisYear;
   return (
     <>
-        <div className={`leaf ${styles.rail}`}>
+        <div className={`panel ${styles.rail}`}>
           <Week m={m} />
           <Memory m={m} />
           <Earlier m={m} />
         </div>
-        <div className={`leaf ${styles.below}`}>
-          <Part id="home-goals" title="Goals" section="wishlist" link={{ href: "/wishlist", label: "Open wishlist" }}><Goals m={m} /></Part>
+        <div className={`panel ${styles.below}`}>
+          <Part id="home-goals" title="Goals" section="wishlist" link={{ href: "/wishlist", label: "All goals" }}><Goals m={m} /></Part>
           <Part id="home-thoughts" title="Latest thoughts" section="thoughts" link={{ href: "/thoughts", label: "See all" }}><Thoughts m={m} /></Part>
           <section className={styles.year} data-section="home" aria-labelledby="home-year">
             <h2 id="home-year" className={styles.title}>Your year</h2>

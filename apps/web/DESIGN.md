@@ -80,9 +80,9 @@ typography:
     lineHeight: 1.5
   label:
     fontFamily: "Figtree, Segoe UI, system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 600
-    lineHeight: "18px"
+    lineHeight: "20px"
   writing:
     fontFamily: "Literata, Georgia, serif"
     fontSize: "18px"
@@ -192,7 +192,7 @@ The days already written sit beneath it as stacked leaf edges.
 Everything else (the week, the year, memories, thoughts, goals) is another leaf or a flat grey panel beside one.
 
 The palette is neutral on purpose, and colour comes from the calendar: red marks today, written days and Sundays, blue marks Saturdays and focus.
-Section accents (red Journal, blue Thoughts, amber Memories, green Wishlist) are small dots only.
+Section accents (red Journal, blue Thoughts, amber Memories, green Goals) are small dots only.
 Each view has at most one ink-filled primary action.
 Density is calm: one leaf, one rail, totals rather than counters, and no streaks.
 
@@ -214,7 +214,7 @@ The front matter lists every value; `night-*` is the dark value of the same toke
 - **Deep Calendar Red** (`red-text`): red text, and the fill of a danger button inside a dialog's actions.
 - **Saturday Blue** (`blue`, and `focus` with the same value): Saturday numerals and initials, the 2px focus ring, the Thoughts dot, and the search-match highlight.
 - **Amber** (`amber`, text `amber-text`): the Memories dot and memory marks.
-- **Progress Green** (`green`, text `green-text`): the Wishlist dot and goal progress fills.
+- **Progress Green** (`green`, text `green-text`): the Goals dot and goal progress fills.
 
 ### Neutrals
 - **Ground** (`ground`): the page behind everything, also the title-bar colour.
@@ -253,8 +253,10 @@ Section colour appears only as a 6 to 8px dot, and no surface carries a coloured
 - **Title small** (700, 20px/28px): dialog titles and section headings.
 - **Heading** (700, 15px/22px): rail and panel titles and row titles.
 - **Body** (15px/1.5): the interface default on `body`.
-- **Label** (600, 13px/18px): field labels, captions, meta lines, chips and group titles, in sentence case with no tracking.
-- **Writing** (Literata 400, 18px/36px): the day and thought editors over a ruled background with a line every 36px.
+- **Label** (600, 14px/20px): field labels, captions, meta lines, hints, chips and group titles, in sentence case with no tracking; 14px is the floor for app text, and only the numbers and initials inside the calendar, week and life grids go smaller (13px).
+
+Sizes are written here in px at the Standard text size; the CSS writes every font size and line height in `rem` (1rem = 16px), so the per-device Text size (Large 115%, Largest 130% of the root) scales all of them, the ruled writing lines included.
+- **Writing** (Literata 400, 18px/36px): the day and thought editors over a ruled background with a line every 36px (2.25rem, so the rules follow the text size).
 - **Reading** (Literata 400, 15px/24px): excerpts on Home, the week review, memories, thought previews and goal notes.
 
 ### Named rules
@@ -267,7 +269,7 @@ Rank comes from weight before size: 800 numerals and page heads, 700 titles, 600
 There is no uppercase or tracked text.
 
 **The Dates and Times Rule.**
-Day comes before month ("Wednesday 2 December", "2 Dec"), times are 24-hour ("07:52"), and the year shows only when it is not the current year.
+Day comes before month ("Wednesday 2 December", "2 Dec"), times are 24-hour ("07:52"), and the year shows only when it is not the current year; a time a person types may be 24-hour or 12-hour ("9:30 pm") and is shown back the way they typed it.
 Every screen builds them with `lib/dates.ts`, never the browser's locale.
 
 ## Layout
@@ -275,16 +277,16 @@ Every screen builds them with `lib/dates.ts`, never the browser's locale.
 ### The signed-in shell
 - **1024px and wider:** a 248px sidebar on a full-height `ground-2` column with a `rule` edge: the wordmark, a Search button with its key hint, the five sections, a "Reviews" group (This week, This year, Life in weeks), and Settings and the account button at the foot. It collapses to an 88px labelled icon rail, remembered per device.
 - **768 to 1023px:** the sidebar is always the 88px labelled icon rail.
-- **Below 768px:** a 56px top bar (wordmark, search icon, avatar) and a fixed bottom tab bar with the five sections, 22px icons over 13px labels; the tab bar hides while a text field has focus on a touch screen.
+- **Below 768px:** a 56px top bar (wordmark, search icon, avatar) and a fixed bottom tab bar with the five sections, 22px icons over 14px labels (at a larger Text size the labels stop at 4% of the screen width, so all five stay whole); the tab bar hides while a text field has focus on a touch screen.
 - The content column is at most 1180px wide with gutters of `clamp(1.25rem, 3vw, 3rem)`, 16px on phones.
-- The account menu opens from the account button (the avatar on phones) as a named region with Appearance, the Reviews links on phones, Account settings, Settings, Help, Install app and Sign out.
+- The account menu opens from the account button (the avatar on phones) as a named region with Appearance, the Reviews links on phones, Settings, Help, Install app and Sign out.
 
 ### Screens
 Screens pair one leaf with one rail: on a journal page the leaf and the month margin, on Home the leaf with "Last 7 days" and "Earlier days" beside it and the goals and thoughts below.
 The margin sits beside the leaf from 1280px, below it from 768px, and folds into disclosures on phones.
 Public pages (landing, auth, legal, help, 404) share one header and footer at 1200px; the shell is at least the viewport's height, so on a short page the footer sits at the bottom of the screen.
 
-Spacing runs on a 4px base: 4, 8, 12, 16, 24 and 32px, with 2 and 6px for tight inline gaps and 40 to 72px for landing sections.
+Spacing runs on a 4px base: 4, 8, 12, 16, 24 and 32px, with 2 and 6px for tight inline gaps and 48 to 112px for landing sections.
 The breakpoints are 767px (phone), 1023px (rail) and 1024px (sidebar), with content tiers at 1100, 1200 and 1280px and phone refinements at 639, 520 and 479px.
 
 ### Named rules
@@ -318,15 +320,17 @@ All buttons are at least 44px tall with a 1px border, weight 600 and a 10px radi
 - **Secondary** (`.secondary`): transparent with a `line` border; hover fills `ground` and darkens the border.
 - **Plain** (`.plain`): no border, ink text, the `soft` wash on hover; for "Another question", Previous day, History and rail links with a chevron.
 - **Danger** (`.danger`): `red-text` on transparent, filled `red-text` only inside a dialog's actions.
-- **Icons:** a button whose direct child is an SVG is an inline flex row, centred, with a 6px gap, so a 16px icon sits on the text's centre line.
+- **Icons:** a button or `.button-link` whose direct child is an SVG is an inline flex row, centred, with a 6px gap, so a 16px icon sits on the text's centre line; a left-aligned row in a menu or list sets `justify-content: flex-start` itself so that rule cannot centre it.
+- **Words:** every button says what it does in words beside its icon ("More", "Formatting"); the sidebar's collapse button is the one icon-only button.
+- **Confirmations:** a confirm dialog's title is the question ("Delete this goal?"), and its description says what happens in short sentences.
 - Every enabled button moves down 1px while pressed.
 
 ### Segmented controls
 A `ground-2` track with a 2px inset; the pressed or selected segment is a leaf tile with the raised-control shadow, the others `muted` text.
-It is the one pattern for switching a view in place: Write and Read on journal pages and thoughts (`.editor-mode-switch`, buttons with `aria-pressed`), the Wishlist's four tabs, and the Week and Year links on the reviews (with `aria-current`).
+It is the one pattern for switching a view in place: Write and Read on journal pages and thoughts (`.editor-mode-switch`, buttons with `aria-pressed`), the Goals page's four tabs, and the Week and Year links on the reviews (with `aria-current`).
 
 ### Chips
-- **Chip** (`.chip`): 13px weight 600 on `ground-2`, a pill; tags take a leaf fill with a `rule` outline.
+- **Chip** (`.chip`): 14px weight 600 on `ground-2`, a pill; tags take a leaf fill with a `rule` outline.
 - **Chip button** (`.chip-button`): a 44px pill with a leaf fill and `rule` outline; pressed or current flips to an ink fill. Search filters use the same form at 36px.
 
 ### Leaves and panels
@@ -336,7 +340,7 @@ It is the one pattern for switching a view in place: Write and Read on journal p
 - **Panel** (`.panel`): `ground-2`, 12px radius, no border or shadow.
 
 ### Fields
-- **Field** (`.field`): a 6px stack of a 13px label, the control, a 13px muted hint and a 13px `red-text` error.
+- **Field** (`.field`): a 6px stack of a 14px label, the control, a 14px muted hint and a 14px `red-text` error.
 - Controls have a leaf fill, a `control` outline, a 10px radius and a 44px minimum; hover darkens the outline to `ink-2`, and `aria-invalid` turns it red.
 - **Writing surface:** the day and thought editors are borderless Literata textareas over ruled `hairline` lines with a red caret; focused, the bottom rule becomes a 2px focus-blue line instead of a ring, and a 2px `CanvasText` outline in forced colours.
 
@@ -349,7 +353,7 @@ On a touch screen it hides the Esc and Enter key hints and the keyboard footer a
 The `#status` toast is an ink rectangle with `on-ink` text, bottom right on desktop and above the tab bar on phones; an error inverts to a leaf fill with `red-text`, and its action button is 44px.
 
 ### The day leaf
-In order: a 13px muted line ("Week 49 · Day 336 of 365"), the numeral with the weekday and month and a red "Today" mark, the day's question with "Another question", on a journal page a row with Write and Read, Formatting and History, the ruled writing area, and a footer with the word count and save state (and on Home "Open full page").
+In order: a 14px muted line ("Week 49 · Day 336 of 365"), the numeral with the weekday and month and a red "Today" mark, the day's question with "Another question", on a journal page a row with Write and Read, Formatting and History, the ruled writing area, and a footer with the word count and save state (and on Home "Open full page").
 
 ### The offline page
 `public/offline.html` is a static page outside Next with its own copy of the tokens: the leaf mark and wordmark, one perforated leaf on a stack with "Can't reach Dearo" and Try again, and, for a remembered account, today's entry in Literata on ruled lines.
@@ -386,11 +390,12 @@ Paper always takes the light tokens: the `@media print` block repeats the `:root
 - **Do** switch views in place with the segmented control.
 - **Do** keep targets at least 44px and honour reduced motion.
 - **Do** read every colour, size and font in a module through the `globals.css` tokens.
+- **Do** use everyday words a first-time user of any age knows: Goals, Paused, Resume, Download as text.
 
 ### Don't
 - **Don't** give a panel, a row or anything inside a leaf its own shadow.
 - **Don't** use coloured stripes, washed section backgrounds or coloured headings.
 - **Don't** use underlined links as secondary actions; use a plain or outlined button.
 - **Don't** set headings, labels or controls in Literata, or labels in uppercase.
-- **Don't** show streaks, flames or "behind" counts; show totals and calm empty states ("Add a few lines").
+- **Don't** show streaks, flames or "behind" counts; show totals and calm empty states; list only what exists (the week review lists the days with a page, and the strip above it invites the rest).
 - **Don't** give a control with visible words an `aria-label` that says something else.

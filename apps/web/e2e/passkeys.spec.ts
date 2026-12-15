@@ -34,7 +34,7 @@ test("a passkey is added, signs in without the password and is removed", async (
     });
 
     await trustDevice(page);
-    await page.goto("/account#security");
+    await page.goto("/settings#security");
     const block = page.getByRole("region", { name: "Passkeys" });
     await block.getByRole("button", { name: "Add a passkey" }).click();
     await expect(block.getByLabel("Current password")).toBeFocused();
@@ -70,7 +70,7 @@ test("a passkey is added, signs in without the password and is removed", async (
     expect(calls).not.toContain("/api/auth/sign-in");
     expect((await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials[0].signCount).toBeGreaterThan(0);
 
-    await page.goto("/account#security");
+    await page.goto("/settings#security");
     await expect(items).toHaveCount(1);
     await expect(items).not.toContainText("Not used yet");
     await block.getByRole("button", { name: `Remove ${name}` }).click();

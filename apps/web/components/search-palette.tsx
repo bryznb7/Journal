@@ -159,7 +159,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
         <div className="palette-filters">
           <div role="group" aria-label="Section" className="palette-filter">
             <span aria-hidden="true">Section</span>
-            {([[null, "All"], ["journal", "Journal"], ["thoughts", "Thoughts"], ["wishlist", "Wishlist"]] as const).map(([value, label]) => (
+            {([[null, "All"], ["journal", "Journal"], ["thoughts", "Thoughts"], ["wishlist", "Goals"]] as const).map(([value, label]) => (
               <button key={label} type="button" aria-pressed={activeSection === value} disabled={tagged && value === "wishlist"} onClick={() => { setSection(value); setActive(0); }}>{label}</button>
             ))}
           </div>
@@ -169,7 +169,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
               <button key={value} type="button" aria-pressed={range === value} disabled={activeSection === "wishlist"} onClick={() => { setRange(value); setActive(0); }}>{label}</button>
             ))}
           </div>
-          {!activeSection && (range !== "any" || tagged) && <p className="note">Date and tag filters don&rsquo;t apply to the wishlist.</p>}
+          {!activeSection && (range !== "any" || tagged) && <p className="note">Date and tag filters don&rsquo;t apply to goals.</p>}
         </div>
         {failed && (
           <p className="palette-error" role="alert">Search is unavailable. Try again. <button type="button" onClick={() => setRetry((count) => count + 1)}>Retry</button></p>

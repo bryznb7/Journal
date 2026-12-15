@@ -12,7 +12,7 @@
 .title {
   margin: 0;
   color: var(--ink);
-  font: 800 28px/34px var(--ui);
+  font: 800 1.75rem/2.125rem var(--ui);
   letter-spacing: -.02em;
   text-wrap: balance;
 }
@@ -21,32 +21,9 @@
   max-width: 36rem;
   margin: 10px 0 0;
   color: var(--muted);
-  font-size: 17px;
-  line-height: 26px;
+  font-size: 1.0625rem;
+  line-height: 1.625rem;
   text-wrap: pretty;
-}
-
-.draft {
-  margin: 24px 0 0;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink);
-  background: var(--ground);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.draftMark {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  background: var(--amber);
-  border-radius: 50%;
 }
 
 .body {
@@ -55,14 +32,14 @@
   border-top: 1px solid var(--hairline);
   color: var(--ink);
   font-family: var(--reading);
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.7;
 }
 
 .body h2 {
   margin: 40px 0 10px;
   color: var(--ink);
-  font: 700 20px/28px var(--ui);
+  font: 700 1.25rem/1.75rem var(--ui);
   letter-spacing: -.01em;
   text-wrap: balance;
   scroll-margin-top: 24px;
@@ -126,17 +103,17 @@
   }
 
   .title {
-    font-size: 24px;
-    line-height: 30px;
+    font-size: 1.5rem;
+    line-height: 1.875rem;
   }
 
   .body {
-    font-size: 15px;
+    font-size: .9375rem;
   }
 
   .body h2 {
     margin-top: 32px;
-    font-size: 18px;
-    line-height: 26px;
+    font-size: 1.125rem;
+    line-height: 1.625rem;
   }
 }

@@ -239,7 +239,7 @@ test("the journal page keeps its day navigation, calendar and margin contracts",
   assert.match(css, /scroll-padding-bottom/);
   assert.match(css, /\.foot \{[^}]*position: sticky;[^}]*bottom: 0;/);
   assert.match(css, /bottom: calc\(61px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(css, /min-height: 224px;\s*background-image: repeating-linear-gradient\(to bottom, transparent 0 29px, var\(--hairline\) 29px 30px\);\s*line-height: 30px;/);
+  assert.match(css, /min-height: 14rem;\s*background-image: repeating-linear-gradient\(to bottom, transparent 0 calc\(1\.875rem - 1px\), var\(--hairline\) calc\(1\.875rem - 1px\) 1\.875rem\);\s*line-height: 1\.875rem;/);
 });
 
 test("restore previews in the dialog, keeps the confirm and offers Undo with the replaced text", () => {
@@ -249,7 +249,7 @@ test("restore previews in the dialog, keeps the confirm and offers Undo with the
   assert.match(restore, /setUndo\(\{ date, text: before \}\)/);
   assert.match(editor, /const text = undo\.text;\s*setUndo\(null\);\s*await restoreText\(text\);/);
   const dialog = readFileSync(new URL("../features/journal/version-history-dialog.tsx", import.meta.url), "utf8");
-  assert.match(dialog, /<ConfirmDialog title="Please confirm"[^>]*confirmLabel="Restore"/);
+  assert.match(dialog, /<ConfirmDialog title="Go back to this version\?"[^>]*confirmLabel="Restore"/);
   assert.match(dialog, /data-version-id=\{version\.id\}/);
   assert.match(dialog, /disabled=\{!canRestore \|\| shown === null\} onClick=\{\(\) => setRestoring\(shown\)\}/);
 });

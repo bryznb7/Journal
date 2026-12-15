@@ -11,7 +11,7 @@ test("sign-up form requires the age confirmation checkbox before Create account"
   const html = renderToStaticMarkup(createElement(SignUpForm));
   const box = html.search(/<input[^>]*type="checkbox"[^>]*required|<input[^>]*required[^>]*type="checkbox"/);
   assert.ok(box >= 0, "required checkbox");
-  assert.ok(html.includes("I&#x27;m 13 or older, and if I&#x27;m under the age of digital consent in my country, my parent or guardian agrees."));
+  assert.ok(html.includes("I&#x27;m 13 or older. If my country asks for a parent&#x27;s OK at my age, I have it."));
   assert.ok(box < html.indexOf(">Create account</button>"));
 });
 

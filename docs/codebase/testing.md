@@ -52,7 +52,7 @@ Go modules download first on Docker's default network; `go vet` and the tests th
 The photo and audio tests write to temporary directories: `internal/media/media_test.go` checks the validators and `media.Files`, `httpapi/media_routes_test.go` the routes against a fake store (upload, refusals, the size limit before reading, `media_full`, no overwrite, the encryption gate, filters and delete, and 503 without a directory), and `postgres/media_test.go` the counter, the cap, tenant scoping, the thought cascade, the lists and the sweep against the test database.
 The place tests are `httpapi/place_routes_test.go` (both routes against fake stores: set, clear, the `invalid_place` bodies, an invalid date, a missing thought and the Origin check) and `postgres/place_test.go` (a place on an empty day that does not count as written, text saves and thought edits keeping the place, `updated_at` unchanged, the storage counter and tenant scoping); `TestProductWritesNeedEncryption` includes both routes.
 `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff` checks generated code.
-Build with `go build ./cmd/api` and Go 1.27.4.
+Build with `go build ./cmd/api` and Go 1.27.5.
 
 ## Web unit and end-to-end tests
 

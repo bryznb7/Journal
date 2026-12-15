@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useDaybook, useLocalToday } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
+import { FormatGuide } from "../../components/format-guide";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
 import { MediaStrip } from "../../components/media-strip";
@@ -70,17 +71,6 @@ export type DayHistory = {
 
 export type DayDetails = { tags: string[]; history: DayHistory };
 
-const formatMarks: [string, ReactNode][] = [
-  ["**word**", <strong key="b">Bold</strong>],
-  ["*word*", <em key="i">Italic</em>],
-  ["~~word~~", <s key="s">Strike</s>],
-  ["# Heading", "Heading"],
-  ["- item", "List"],
-  ["- [ ] item", "To do"],
-  ["> line", "Quote"],
-  ["[words](https://…)", "Link"],
-  ["#walks", "Tag"]
-];
 
 function FormatHelp() {
   const details = useRef<HTMLDetailsElement>(null);
@@ -93,11 +83,7 @@ function FormatHelp() {
       <span className={styles.chevron}>{leafIcons.chevronDown}</span>
     </summary>
     <div className={styles.popPanel}>
-      <p className={styles.popNote}>Write in plain text. These marks format the Read view.</p>
-      <dl className={styles.formatList}>
-        {formatMarks.map(([mark, meaning]) => <div key={mark}><dt><code>{mark}</code></dt><dd>{meaning}</dd></div>)}
-      </dl>
-      <p className={styles.popNote}>Leave an empty line between paragraphs.</p>
+      <FormatGuide />
     </div>
   </details>;
 }
@@ -374,8 +360,10 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
         <button type="button" className="plain" onClick={() => setOtherDevice(null)}>Dismiss</button>
       </div>}
       {home && ready && parseTags(content).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={content} /></p>}
-      {!home && ready && <PlaceControl key={date} path={`/api/journal/${date}/place`} initial={place} subject={fullDate} />}
-      {!home && ready && <MediaStrip owner={{ date }} subject={fullDate} />}
+      {!home && ready && <div className={styles.attach}>
+        <PlaceControl key={date} path={`/api/journal/${date}/place`} initial={place} subject={fullDate} compact />
+        <MediaStrip owner={{ date }} subject={fullDate} compact />
+      </div>}
       </>}
     </article>
     {shown && !home && margin?.({

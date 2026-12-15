@@ -6,16 +6,16 @@ import { useDaybook } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { icons } from "../../components/icons";
-import { dayRange, localDateString, longDay, monthName, shortDay } from "../../lib/dates";
+import { dayMonth, dayRange, localDateString, longDay, monthName, shortDay } from "../../lib/dates";
 import { printHref, yearRange } from "../../lib/print";
 import { goalsCompletedIn, weekdayName } from "../../lib/review";
 import { yearMonths, type CalendarMonth } from "../../lib/review-calendar";
-import type { WishlistItem, YearReview } from "../../lib/types";
+import type { WishlistItem, WrittenDays, YearReview } from "../../lib/types";
 import { Proof, ReviewError, ReviewLoading, ReviewNav } from "./review-nav";
 import shared from "./review.module.css";
 import styles from "./year-page.module.css";
 
-export type YearModel = { year: number; today: string; review: YearReview; goals: WishlistItem[] };
+export type YearModel = { year: number; today: string; review: YearReview; goals: WishlistItem[]; first?: string | null };
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
@@ -25,7 +25,7 @@ const dayOfYear = (date: string) => Math.round((Date.parse(`${date}T00:00:00Z`) 
 
 export function YearPage({ year }: { year: number }) {
   const { api, today } = useDaybook();
-  const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[] } | null>(null);
+  const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[]; first: string | null } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -36,8 +36,9 @@ export function YearPage({ year }: { year: number }) {
     Promise.all([
       api<YearReview>(`/api/review/year/${year}`, { signal }),
       api<WishlistItem[]>("/api/wishlist", { signal }),
+      api<WrittenDays>("/api/review/written-days", { signal }).then((written) => written.dates[0] ?? null, () => null),
     ])
-      .then(([review, goals]) => { if (!signal.aborted) setData({ review, goals }); })
+      .then(([review, goals, first]) => { if (!signal.aborted) setData({ review, goals, first }); })
       .catch((cause: Error) => { if (!signal.aborted && cause.name !== "AbortError") setError(true); });
     return () => controller.abort();
   }, [api, year, attempt]);
@@ -51,7 +52,7 @@ export function YearPage({ year }: { year: number }) {
   );
   if (error) return <>{head}<ReviewError message="Unable to load this year." retry={() => setAttempt((value) => value + 1)} /></>;
   if (!data) return <>{head}<ReviewLoading>Loading {year}…</ReviewLoading></>;
-  return <>{head}<YearView m={{ year, today, review: data.review, goals: data.goals }} /></>;
+  return <>{head}<YearView m={{ year, today, review: data.review, goals: data.goals, first: data.first }} /></>;
 }
 
 export function YearView({ m }: { m: YearModel }) {
@@ -61,6 +62,7 @@ export function YearView({ m }: { m: YearModel }) {
   const finished = m.goals.filter((item) => item.completedAt && new Date(item.completedAt).getFullYear() === year);
   const average = review.daysWritten ? Math.round(review.totalWords / review.daysWritten) : 0;
   const streak = review.longestStreak;
+  const since = m.first && m.first.slice(0, 4) === String(year) && m.first.slice(5) !== "01-01" ? m.first : null;
 
   return (
     <div className={shared.page}>
@@ -69,7 +71,7 @@ export function YearView({ m }: { m: YearModel }) {
           <>
             <h2 className="visually-hidden">Totals</h2>
             <ul className={styles.totals}>
-              <li><p className={styles.total}>{plural(review.daysWritten, "day", "days")} written</p><p className={styles.totalNote}>{year === currentYear ? `of ${dayOfYear(m.today)} so far` : `in ${year}`}</p></li>
+              <li><p className={styles.total}>{plural(review.daysWritten, "day", "days")} written</p><p className={styles.totalNote}>{since ? `since ${dayMonth(since, `${year}-01-01`)}` : year === currentYear ? `of ${dayOfYear(m.today)} so far` : `in ${year}`}</p></li>
               <li><p className={styles.total}>{plural(review.totalWords, "word", "words")}</p><p className={styles.totalNote}>about {average.toLocaleString()} on a day you wrote</p></li>
               {review.busiestWeekday && <li><p className={styles.total}>Most on {weekdayName(review.busiestWeekday.weekday)}s</p><p className={styles.totalNote}>{review.busiestWeekday.days} of them</p></li>}
               <li><p className={styles.total}>{done ? `${plural(done, "goal", "goals")} finished` : year < currentYear ? "No goals finished" : "No goals finished yet"}</p><p className={styles.totalNote}>in {year}</p></li>
@@ -77,7 +79,7 @@ export function YearView({ m }: { m: YearModel }) {
           </>
         )}
 
-        {Array.isArray(review.days) && review.daysWritten > 0 && <Months months={yearMonths(review.days, year, m.today)} today={m.today} />}
+        {Array.isArray(review.days) && review.daysWritten > 0 && <Months months={yearMonths(review.days, year, m.today, m.first ?? null)} today={m.today} />}
 
         {(review.longestEntry || streak) && (
           <section className={shared.section} aria-labelledby="year-lines">
@@ -93,7 +95,7 @@ export function YearView({ m }: { m: YearModel }) {
           <section className={shared.section} data-section="wishlist" aria-labelledby="year-goals">
             <div className={shared.sectionHead}>
               <h2 id="year-goals" className={cx(shared.sectionTitle, shared.markWishlist)}>Goals finished</h2>
-              <Link className={`plain ${shared.action}`} href="/wishlist">Open wishlist{icons.right}</Link>
+              <Link className={`plain ${shared.action}`} href="/wishlist">All goals{icons.right}</Link>
             </div>
             <ul className={styles.finished}>
               {finished.map((item) => (

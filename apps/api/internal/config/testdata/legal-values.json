@@ -114,35 +114,5 @@
       "value": "9999-99-99",
       "valid": false
     }
-  ],
-  "statuses": [
-    {
-      "value": "final",
-      "final": true
-    },
-    {
-      "value": " final ",
-      "final": true
-    },
-    {
-      "value": "\u0085final\u00a0",
-      "final": true
-    },
-    {
-      "value": "Final",
-      "final": false
-    },
-    {
-      "value": "final\ufeff",
-      "final": false
-    },
-    {
-      "value": "draft",
-      "final": false
-    },
-    {
-      "value": "",
-      "final": false
-    }
   ]
 }

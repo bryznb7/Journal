@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backupPreview, loadMarkdownDocument, MAX_DAY_BYTES, readPlainBackup, sealBackup } from "../lib/backup";
+import { backupFileError, backupPreview, loadMarkdownDocument, MAX_DAY_BYTES, NOT_A_BACKUP, readPlainBackup, sealBackup } from "../lib/backup";
 import { aad, importJournalKey, open } from "../lib/crypto";
 import { openBackup } from "../lib/snapshot";
 import { createVault } from "../lib/vault";
@@ -89,7 +89,7 @@ test("a backup Dearo cannot restore is refused with the reason", () => {
   refuse({ ...v4(), extra: 1 }, /Unsupported backup schema/);
   refuse({ ...v4(), thoughtTypes: [{ id: 1, name: "Idea" }, { id: 2, name: "IDEA" }] }, /duplicate or invalid thought types/);
   refuse({ ...v4(), thoughtTypes: [{ id: 1, name: " Idea" }] }, /duplicate or invalid thought types/);
-  refuse({ ...v4(), wishlistItems: [{ ...v4().wishlistItems[0], timeframe: "week" }] }, /invalid wishlist item/);
+  refuse({ ...v4(), wishlistItems: [{ ...v4().wishlistItems[0], timeframe: "week" }] }, /invalid goal/);
   refuse({ ...v4(), dailyEntries: [{ ...v4().dailyEntries[0], content: "x".repeat(MAX_DAY_BYTES + 1) }] }, /too long or invalid/);
   refuse({ ...v4(), thoughts: [{ ...v4().thoughts[0], title: "t".repeat(201) }] }, /invalid thought title/);
 });
@@ -125,4 +125,12 @@ test("sealing a backup encrypts every text field and counts words", async () => 
   assert.equal(sealed.wishlistItems[0].notes, "");
   const plain = await openBackup(vault, sealed);
   assert.deepEqual(plain.dailyEntries, readPlainBackup(v4()).dailyEntries);
+});
+
+test("a file that is not a Dearo backup gets one plain message", () => {
+  assert.equal(backupFileError(new SyntaxError("Unexpected token")), NOT_A_BACKUP);
+  assert.equal(backupFileError(new Error("Unsupported backup schema.")), NOT_A_BACKUP);
+  assert.equal(backupFileError("nope"), NOT_A_BACKUP);
+  assert.equal(backupFileError(new Error("Backup contains an invalid goal.")), "Backup contains an invalid goal.");
+  assert.equal(NOT_A_BACKUP, "This file isn't a Dearo backup. Choose the file you downloaded from Dearo's Backup and restore.");
 });

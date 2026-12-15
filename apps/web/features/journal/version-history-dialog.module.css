@@ -19,16 +19,16 @@
 .head h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
-  line-height: 24px;
+  line-height: 1.5rem;
 }
 
 .note {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .note:empty {
@@ -102,7 +102,7 @@
 .meta {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -112,8 +112,8 @@
   overflow: hidden;
   color: var(--ink-2);
   font-family: var(--reading);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -142,8 +142,8 @@
   border: 1px solid var(--hairline);
   border-radius: var(--radius-sm);
   font-family: var(--reading);
-  font-size: 15px;
-  line-height: 24px;
+  font-size: .9375rem;
+  line-height: 1.5rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

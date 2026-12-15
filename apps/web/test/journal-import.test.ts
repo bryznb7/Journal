@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { categoryFromHash, categoryHref } from "../features/settings/settings-model";
+import { categoryFromHash } from "../features/settings/settings-model";
 import { dayInZone } from "../lib/dates";
 import {
   combineDays, conflictLine, foundText, importQuestion, importResultText, leftOutLines, MAX_DAY_BYTES, planLines,
@@ -227,8 +227,7 @@ test("the plan, question and result follow the counts", () => {
 
 test("Settings opens the Import pane at #import, after Backup and restore", () => {
   const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  assert.equal(categoryFromHash("settings", "#import"), "import");
-  assert.equal(categoryHref("import"), "/settings#import");
+  assert.equal(categoryFromHash("#import"), "import");
   const frame = source("features/settings/settings-frame.tsx");
   assert.ok(frame.indexOf('{ key: "import", label: "Import" }') > frame.indexOf('{ key: "backup", label: "Backup and restore" }'));
   assert.match(source("features/settings/settings-page.tsx"), /\{open === "import" && <ImportPane restoring=\{restoring\} \/>\}/);

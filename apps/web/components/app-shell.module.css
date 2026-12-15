@@ -45,7 +45,7 @@
 }
 
 .brandName {
-  font: 800 18px/1 var(--ui);
+  font: 800 1.125rem/1 var(--ui);
   letter-spacing: -.02em;
 }
 
@@ -75,6 +75,7 @@
   min-height: 44px;
   padding: 0 8px 0 12px;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 10px;
   color: var(--muted);
@@ -111,7 +112,7 @@
   background: var(--ground);
   border: 1px solid var(--rule);
   border-radius: 8px;
-  font: 600 13px/20px var(--ui);
+  font: 600 .875rem/1.25rem var(--ui);
   white-space: nowrap;
 }
 
@@ -189,9 +190,9 @@
   margin: 0;
   padding: 0 12px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
 }
 
 .foot {
@@ -208,6 +209,7 @@
   min-height: 48px;
   padding: 0 8px;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 10px;
   color: var(--ink);
@@ -230,7 +232,7 @@
   color: var(--on-ink);
   background: var(--ink);
   border-radius: 50%;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 700;
 }
 
@@ -252,13 +254,13 @@
 }
 
 .accountName strong {
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
 }
 
 .accountName small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 500;
 }
 
@@ -375,13 +377,14 @@
   min-height: 44px;
   padding: 0 10px;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 10px;
   color: var(--ink);
   background: transparent;
   border: 0;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 500;
   text-align: left;
   text-decoration: none;
@@ -409,7 +412,7 @@
   margin: 0;
   padding: 0 10px 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .menu .navLink[aria-current="page"] {
@@ -432,7 +435,7 @@
 
 .menuHead small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .menuTitle {
@@ -491,8 +494,8 @@
     justify-items: center;
     align-content: center;
     row-gap: 3px;
-    font-size: 13px;
-    line-height: 16px;
+    font-size: .875rem;
+    line-height: 1.25rem;
     text-align: center;
   }
 
@@ -519,7 +522,7 @@
   }
 
   :global(html[data-sidebar="collapsed"]) .shell .accountName strong {
-    font-size: 13px;
+    font-size: .875rem;
   }
 
   :global(html[data-sidebar="collapsed"]) .shell .dot {
@@ -581,8 +584,8 @@
     justify-items: center;
     align-content: center;
     row-gap: 3px;
-    font-size: 13px;
-    line-height: 16px;
+    font-size: .875rem;
+    line-height: 1.25rem;
     text-align: center;
   }
 
@@ -614,7 +617,7 @@
   }
 
   .accountName strong {
-    font-size: 13px;
+    font-size: .875rem;
   }
 
   .dot {
@@ -716,9 +719,9 @@
     justify-content: center;
     gap: 3px;
     color: var(--muted);
-    font-size: 13px;
+    font-size: min(.875rem, 4vw);
     font-weight: 500;
-    line-height: 16px;
+    line-height: 1.25rem;
     text-decoration: none;
   }
 

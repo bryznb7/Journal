@@ -61,8 +61,9 @@ test("Life in weeks draws the weeks from the birth date and counts the weeks wri
   await expect(leaf.getByText(lifeSummary(weeks), { exact: true })).toBeVisible();
   for (const label of ["Weeks lived", "Weeks you wrote in", "This week", "Weeks to come"]) await expect(leaf.getByRole("listitem").filter({ hasText: label })).toBeVisible();
   const rows = leaf.getByRole("list", { name: "Years of your life" });
-  await expect(rows.getByRole("listitem")).toHaveCount(weeks.rows);
-  await expect(rows.locator("svg[aria-hidden='true']")).toHaveCount(weeks.rows);
+  const shown = Math.min(weeks.rows, weeks.current.age + 11);
+  await expect(rows.getByRole("listitem")).toHaveCount(shown);
+  await expect(rows.locator("svg[aria-hidden='true']")).toHaveCount(shown);
   await expect(rows.locator("[tabindex='0']")).toHaveCount(1);
   await fits(page, "life with a birth date");
 
@@ -83,7 +84,16 @@ test("Life in weeks draws the weeks from the birth date and counts the weeks wri
   await page.keyboard.press("PageDown");
   await expect(row(10)).toBeFocused();
   await page.keyboard.press("End");
-  await expect(row(weeks.rows - 1)).toBeFocused();
+  await expect(row(shown - 1)).toBeFocused();
+  if (shown < weeks.rows) {
+    await page.keyboard.press("Tab");
+    const more = leaf.getByRole("button", { name: `Show the years to ${weeks.rows}` });
+    await expect(more).toBeFocused();
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    await expect(leaf.getByRole("button", { name: "Show fewer years" })).toHaveAttribute("aria-expanded", "true");
+    await expect(rows.getByRole("listitem")).toHaveCount(weeks.rows);
+  }
   await expect(row(weeks.rows - 1)).toHaveAccessibleName(/weeks to come\.$/);
   await page.keyboard.press("Tab");
   const byYear = leaf.locator("summary", { hasText: "Weeks written by year" });

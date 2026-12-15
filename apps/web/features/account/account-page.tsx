@@ -8,7 +8,8 @@ import { forgetDeviceKey } from "../../lib/device-key";
 import { fullPageLoad } from "../../lib/full-page-load";
 import { emailChange, passwordChange, passwordSecret } from "../../lib/journal-keys";
 import { RecoveryKeySetup } from "./journal-lock";
-import { Pane, Row, SaveNote, SettingsFrame, frameStyles, glyphs, type SaveState } from "../settings/settings-frame";
+import { Pane, Row, SaveNote, frameStyles, glyphs, type SaveState } from "../settings/settings-frame";
+import type { CategoryKey } from "../settings/settings-model";
 import { PasskeysCard } from "./passkeys-card";
 import { SessionsCard } from "./sessions-card";
 import { TwoFactorCard } from "./two-factor-card";
@@ -86,7 +87,7 @@ function ProfilePane() {
       <div className={styles.dangerHead}>
         <div>
           <h3 id="account-delete-heading" className={styles.blockTitle}>Delete account</h3>
-          <p className={frameStyles.settingHelp}>Permanently deletes your journal, thoughts, wishlist and settings. It cannot be undone.</p>
+          <p className={frameStyles.settingHelp}>Permanently deletes your journal, thoughts, goals and settings. It cannot be undone.</p>
         </div>
         <button type="button" className="danger" aria-expanded={open === "delete"} aria-controls="account-delete" disabled={pending} onClick={() => toggle("delete")}>{open === "delete" ? "Cancel" : "Delete account"}</button>
       </div>
@@ -154,8 +155,8 @@ function RecoveryBlock() {
   </section>;
 }
 
-export function AccountPage() {
-  return <SettingsFrame page="account">{(open) => <>
+export function AccountPanes({ open }: { open: CategoryKey }) {
+  return <>
     {open === "profile" && <ProfilePane />}
     {open === "security" && <Pane id="account-security-heading" title="Security" text="How you sign in to your journal.">
       <TwoFactorCard />
@@ -164,5 +165,5 @@ export function AccountPage() {
       <RecoveryBlock />
     </Pane>}
     {open === "devices" && <SessionsCard />}
-  </>}</SettingsFrame>;
+  </>;
 }

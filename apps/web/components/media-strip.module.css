@@ -8,9 +8,9 @@
   margin: 0 0 10px;
   color: var(--muted);
   font-family: var(--ui);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
   letter-spacing: normal;
 }
 
@@ -66,13 +66,13 @@
 .thumbMissing,
 .broken {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .caption {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   overflow-wrap: anywhere;
 }
 
@@ -83,7 +83,7 @@
 
 .delete {
   align-self: flex-start;
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .actions {
@@ -105,8 +105,8 @@
 .undo,
 .error {
   margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .note,
@@ -156,4 +156,38 @@
 .full {
   width: auto;
   height: auto;
+}
+
+.compact {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-top: 0;
+}
+
+.compact .items {
+  margin: 0;
+  gap: 8px;
+}
+
+.compact .photo {
+  width: 88px;
+}
+
+.compact .thumbButton {
+  width: 88px;
+  height: 66px;
+}
+
+.compact > :is(p, .draft) {
+  flex-basis: 100%;
+}
+
+.compact :global(.pop) > button svg {
+  width: 16px;
+  height: 16px;
 }

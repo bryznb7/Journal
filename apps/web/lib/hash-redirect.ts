@@ -6,7 +6,7 @@ const fixedRoutes: Record<string, string> = {
   "#/thoughts/new": "/thoughts/new",
   "#/wishlist": "/wishlist",
   "#/settings": "/settings",
-  "#/account": "/account"
+  "#/account": "/settings"
 };
 
 export function mapLegacyHash(hash: string): string | null {

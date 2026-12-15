@@ -88,9 +88,9 @@
 .rules {
   align-self: stretch;
   flex: 1;
-  min-height: 216px;
+  min-height: 13.5rem;
   margin-top: 28px;
-  background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--hairline) 35px 36px);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(2.25rem - 1px), var(--hairline) calc(2.25rem - 1px) 2.25rem);
 }
 
 .nav {
@@ -152,8 +152,8 @@
   }
 
   .rules {
-    min-height: 192px;
-    background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--hairline) 29px 30px);
+    min-height: 12rem;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1.875rem - 1px), var(--hairline) calc(1.875rem - 1px) 1.875rem);
   }
 
   .title {

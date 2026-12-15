@@ -9,11 +9,11 @@ Each sentence in these files sits on its own line, which `apps/web/test/docs.tes
 
 Dearo is a self-hosted multi-user journal application.
 The product name is Dearo (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), but internal names keep `daybook` on purpose: the `daybook_session` cookie (renaming signs every user out), the `daybook:*` `localStorage` keys (renaming drops unsent drafts), the `daybook-` service worker cache prefix (renaming strands old caches), the `daybook-keys` IndexedDB database (renaming locks every device until the password is typed again), the Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext`.
-Users can write daily entries, thoughts, and wishlist items; browse dashboard, calendar, memories, and search; choose appearance and a birth date, from which Life in weeks draws their weeks; export or restore their own content; and import past writing from Day One, Journey, Markdown or text files, or a Dearo backup.
+Users can write daily entries, thoughts, and goals (the `wishlist` in code and routes); browse dashboard, calendar, memories, and search; choose appearance, a per-device text size and a birth date, from which Life in weeks draws their weeks; export or restore their own content; and import past writing from Day One, Journey, Markdown or text files, or a Dearo backup.
 Users can also set a daily reminder: an opt-in push notification, one per account, sent when the day has no entry yet.
 Users can add photos and audio clips to a day or a thought, up to 1 GiB per account, and download them all as a zip.
 Users can also give a day or a thought one place: a typed name, a position the browser finds once on request, or both, with a link to OpenStreetMap and no map or geocoder in the app.
-The journal is end-to-end encrypted: the browser seals every entry, version, thought, thought type, wishlist text and place with a journal key that only the password or the recovery key unlocks, so the server stores and backs up only envelopes, and search runs in the browser.
+The journal is end-to-end encrypted: the browser seals every entry, version, thought, thought type, goal text and place with a journal key that only the password or the recovery key unlocks, so the server stores and backs up only envelopes, and search runs in the browser.
 Photos and audio are sealed with the same key, kept as files on the `daybook-media` volume with one database row each, and backed up as ciphertext.
 
 ## Where the facts live

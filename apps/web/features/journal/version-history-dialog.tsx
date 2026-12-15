@@ -114,9 +114,9 @@ export function VersionHistoryDialog({ api, date, initial = null, canRestore, on
         </>}
       <p role="status" className={styles.note}>{copyStatus}</p>
     </dialog>, document.body)}
-    {restoring !== null && <ConfirmDialog title="Please confirm" description="Replace this day's text with this version? The current text is kept in version history, and you can undo it right after." confirmLabel="Restore" tone="neutral"
+    {restoring !== null && <ConfirmDialog title="Go back to this version?" description="This version replaces the day's text. The current text is kept in version history, and you can undo it right after." confirmLabel="Restore" tone="neutral"
       onClose={() => setRestoring(null)} onConfirm={() => onRestore(restoring)} />}
-    {deleting && <ConfirmDialog title="Please confirm" description="Delete all earlier versions of this day? This cannot be undone. The current text stays." confirmLabel="Delete history"
+    {deleting && <ConfirmDialog title="Delete earlier versions?" description="Every earlier version of this day is deleted. The current text stays. This cannot be undone." confirmLabel="Delete history"
       onClose={() => setDeleting(false)} onConfirm={async () => {
         setDeleteError(false);
         try { await deleteVersionHistory(api, date); setVersions([]); }

@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Dearo",
     short_name: "Dearo",
-    description: "A private journal for daily entries, thoughts and a wishlist.",
+    description: "A private journal for daily entries, thoughts and goals.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

@@ -69,7 +69,7 @@
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  font-size: 15px;
+  font-size: .9375rem;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -89,7 +89,7 @@
 
 .tabCount {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -120,8 +120,8 @@
 .count {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .saved {
@@ -130,8 +130,8 @@
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .saved svg {
@@ -161,8 +161,8 @@
 .footnote {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -176,7 +176,7 @@
 
 .welcomeTitle {
   margin: 0;
-  font: 700 20px/28px var(--ui);
+  font: 700 1.25rem/1.75rem var(--ui);
   letter-spacing: -.01em;
   text-wrap: pretty;
 }
@@ -201,7 +201,7 @@
 .startersLabel {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
 }
 
@@ -263,8 +263,8 @@
     padding: 4px;
     flex-direction: column;
     gap: 0;
-    font-size: 13px;
-    line-height: 18px;
+    font-size: .875rem;
+    line-height: 1.25rem;
   }
 
   .listTop {
