@@ -744,7 +744,7 @@ test("a captured thought is deleted with Undo from its page", async ({ page }) =
   await expect(page).toHaveURL(/\/thoughts\/\d+\?q=Synthetic\+captured$/);
   const id = new URL(page.url()).pathname.split("/").pop();
   await expect(page.getByRole("link", { name: "New thought" })).toBeVisible();
-  const more = page.getByRole("button", { name: "More actions" });
+  const more = page.getByRole("button", { name: "More", exact: true });
   await more.click();
   await expect(page.locator("#thought-more")).toContainText("Created");
   await page.keyboard.press("Escape");
@@ -962,9 +962,15 @@ test("year in review", async ({ page }) => {
   expect(saved.ok(), `Past-year save failed with HTTP ${saved.status()}`).toBeTruthy();
   await page.getByRole("link", { name: "Previous year" }).click();
   await expect(page).toHaveURL(new RegExp(`/year/${year - 1}$`));
+  const written = await page.request.get("/api/review/written-days");
+  expect(written.ok()).toBeTruthy();
+  const first: string = (await written.json()).dates[0];
+  const startMonth = first.startsWith(`${year - 1}-`) ? Number(first.slice(5, 7)) : 1;
   const months = page.getByRole("region", { name: "Month by month" });
-  await expect(months.getByRole("heading", { level: 3 })).toHaveCount(12);
-  await expect(months.getByRole("link", { name: "January", exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-01-01`);
+  await expect(months.getByRole("heading", { level: 3 })).toHaveCount(13 - startMonth);
+  const startName = new Date(year - 1, startMonth - 1, 1).toLocaleString("en-GB", { month: "long" });
+  await expect(months.getByRole("link", { name: startName, exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-${String(startMonth).padStart(2, "0")}-01`);
+  if (startMonth > 1) await expect(page.getByText(new RegExp(`^since ${Number(first.slice(8))} ${startName}$`))).toBeVisible();
   await expect(months.getByRole("link", { name: "December", exact: false }).first()).toHaveAttribute("href", `/journal/${year - 1}-12-01`);
   await expect(months.locator(`a[href="/journal/${pastDay}"]`)).toHaveAttribute("aria-label", /, 4 words$/);
   await page.goto("/year/abc");
@@ -1081,13 +1087,22 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.continue());
 
   await page.goto("/dashboard");
+  const guide = page.getByRole("region", { name: "What’s in Dearo" });
+  await expect(guide).toBeVisible();
+  for (const [name, href] of [["Journal", "/journal"], ["Thoughts", "/thoughts"], ["Memories", "/memories"], ["Goals", "/wishlist"]]) await expect(guide.getByRole("link", { name: new RegExp(`^${name} `) })).toHaveAttribute("href", href);
+  await expect(page.getByRole("region", { name: "Last 7 days", exact: true })).toHaveCount(0);
+
+  const quiet = { ...empty, wishlist: { active: 0, completed: 1, dropped: 0 } };
+  answer = { status: 200, json: quiet };
+  await page.reload();
   await expect(page.getByText("Your earlier pages gather here once you have written a few.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a goal" })).toHaveAttribute("href", "/wishlist");
+  await expect(guide).toHaveCount(0);
 
   answer = { status: 500, json: { error: { code: "x", message: "Synthetic failure" } } };
   await page.reload();
   await expect(page.getByRole("alert").filter({ has: page.getByRole("button", { name: "Retry", exact: true }) })).toBeVisible();
-  answer = { status: 200, json: empty };
+  answer = { status: 200, json: quiet };
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByRole("region", { name: "Last 7 days", exact: true })).toBeVisible();
 
