@@ -115,15 +115,20 @@ test("the journal and thought editors offer Write and Read, and previews use the
   assert.match(read("features/dashboard/home-view.tsx"), /markdownToPlain\(first\.excerpt\)/);
 });
 
-test("the journal draws its own formatting popover and the thought editor keeps the built-in help button", () => {
+test("the journal and the thought editor show the same Formatting button and marks", () => {
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const mode = (formatting?: boolean) => renderToStaticMarkup(createElement(EditorMode, { view: "write", onChange: () => {}, formatting }));
-  assert.match(mode(), /<button type="button" class="format-help-button" aria-label="Formatting help" aria-expanded="false" aria-controls="format-help">/);
-  assert.match(mode(), /<div id="format-help" class="format-help-pop" role="region" aria-label="Formatting help" hidden="">/);
+  assert.match(mode(), /<button type="button" class="format-help-button" aria-expanded="false" aria-controls="format-help"><svg[^>]*>.*?<\/svg>Formatting<\/button>/);
+  assert.match(mode(), /<div id="format-help" class="format-help-pop" role="region" aria-label="Formatting help" hidden=""><div class="format-guide">/);
   assert.ok(!mode().includes("<details"));
   assert.ok(!mode(false).includes("Formatting"));
   assert.match(mode(false), /aria-label="Editor view"/);
   assert.match(read("features/journal/day-editor.tsx"), /<EditorMode [^>]*formatting=\{false\}/);
   assert.ok(!read("features/thoughts/thought-editor-page.tsx").includes("formatting={false}"));
   assert.ok(!/\.modes details/.test(read("features/journal/day-editor.module.css")));
+  const journal = read("features/journal/day-editor.tsx");
+  assert.match(journal, /\{leafIcons\.format\}|\{formatIcon\}/);
+  assert.match(journal, /<FormatGuide \/>/);
+  assert.match(journal, /<PlaceControl [^>]*compact \/>/);
+  assert.match(journal, /<MediaStrip [^>]*compact \/>/);
 });

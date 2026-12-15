@@ -14,7 +14,7 @@ const notes = [
   markdown("2026-08-31.md", "---\ndate: 2026-08-31\n---\nSynthetic imported day two."),
   markdown("2026-09-02.md", IMPORTED)
 ];
-const confirmDialog = (page: Page) => page.getByRole("dialog", { name: "Please confirm" });
+const confirmDialog = (page: Page) => page.getByRole("dialog", { name: "Import these days?" });
 const pane = (page: Page) => page.getByRole("region", { name: "Import" });
 
 async function choose(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]) {

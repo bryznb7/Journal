@@ -186,3 +186,63 @@ test("Home markup carries no s-* class", async () => {
   const m = { today: "2027-01-05", name: "Sam", greeting: "Good morning", prompt: "p", startedToday: false, onNewPrompt: () => {}, memories: null, goals: [], dashboard };
   assert.ok(!renderToStaticMarkup(createElement(HomeView, { m })).includes(" s-"));
 });
+
+test("left-aligned flex buttons set their own alignment, so the shared icon rule cannot centre them", () => {
+  const roots = ["../app", "../components", "../features"].map((dir) => fileURLToPath(new URL(dir, import.meta.url)));
+  const hits: string[] = [];
+  const visit = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else if (entry.name.endsWith(".css")) {
+        for (const rule of readFileSync(path, "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+          const body = rule[2];
+          if (/display:\s*flex/.test(body) && /text-align:\s*left/.test(body) && !/justify-content:/.test(body)) hits.push(`${path}: ${rule[1].trim()}`);
+        }
+      }
+    }
+  };
+  roots.forEach(visit);
+  assert.deepEqual(hits, []);
+});
+
+test("a link-styled button spaces its icon like a button", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(block(css, ".button-link"), /gap:\s*6px/);
+});
+
+test("on a phone, an open thought keeps the New thought action and hides only the page title", () => {
+  const css = readFileSync(new URL("../features/thoughts/thought-list.module.css", import.meta.url), "utf8");
+  const phone = css.slice(css.indexOf("@media (max-width: 767px)"));
+  assert.doesNotMatch(phone, /\.hasEditor \.head\s*\{/);
+  assert.match(phone, /\.hasEditor \.head :global\(\.page-title\)\s*\{[^}]*clip-path:\s*inset\(50%\)/);
+});
+
+test("app text is at least 14px outside the calendar and week grids, and scales with the root text size", () => {
+  const grids: Record<string, string[]> = { "year-page.module.css": [".initials", ".dayNum"], "journal-margin.module.css": [".initials"], "week-page.module.css": [".cellTop", ".todayMark"], "home-view.module.css": [".dayName", ".dayWords"], "life-page.module.css": [".axis", ".age"] };
+  const small: string[] = [];
+  const fixed: string[] = [];
+  const visit = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) { if (!/features\/(landing|print)$/.test(path)) visit(path); }
+      else if (entry.name.endsWith(".css")) {
+        for (const rule of readFileSync(path, "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+          const selectors = rule[1].trim().split(",").map((s) => s.trim());
+          const where = `${entry.name}: ${rule[1].trim()}`;
+          if (/(?:font-size|line-height):\s*[\d.]+px|font:\s*\d+ [\d.]+px/.test(rule[2]) && !/\.sizeSample/.test(rule[1])) fixed.push(where);
+          const size = /font-size:\s*([\d.]+)rem|font:\s*\d+ ([\d.]+)rem/.exec(rule[2]);
+          if (!size || Number(size[1] ?? size[2]) * 16 >= 14) continue;
+          if ((grids[entry.name] ?? []).some((g) => selectors.some((s) => s === g || s.endsWith(` ${g}`)))) continue;
+          small.push(where);
+        }
+      }
+    }
+  };
+  ["../app", "../components", "../features"].forEach((dir) => visit(fileURLToPath(new URL(dir, import.meta.url))));
+  assert.deepEqual(small, []);
+  assert.deepEqual(fixed, []);
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /html\[data-text-size="large"\] \{ font-size: 115%; \}/);
+  assert.match(css, /html\[data-text-size="largest"\] \{ font-size: 130%; \}/);
+});

@@ -1,7 +1,7 @@
 # Plain and easy for everyone
 
 Date: 2026-12-15.
-Status: proposed, waiting for the owner's answers to the open questions.
+Status: accepted on 2026-12-15; the owner took every proposed answer ("Build as proposed").
 
 Problem: the owner wants anyone, of any age or background, to use Dearo on the first try without help.
 A read of every string the signed-in app shows (2026-12-15) found the words already kind and free of gendered language, but five kinds of friction:
@@ -40,7 +40,7 @@ The journey works end to end with no errors, but:
 - URLs, `localStorage` keys and API fields keep their names (AGENTS.md).
 - Other languages: Dearo stays English-only in this round; translation is a separate project.
 
-## Decisions (proposed)
+## Decisions
 
 ### 1. Words on every button
 
@@ -105,10 +105,24 @@ The descriptions stay; the restore one is split into short sentences.
 
 ## Open questions
 
-1. Rename "Wishlist" to "Goals" everywhere a person reads it, including the landing page, Help, Privacy and Terms? Proposed: yes.
-2. Rename "Set aside" to "Paused" (and "Bring back" to "Resume")? Proposed: yes.
-3. Add a per-device "Text size" setting (Standard, Large, Largest)? Proposed: yes, per device.
-4. Show a brand-new Home a "What's in Dearo" panel instead of six empty sections until the first page is saved? Proposed: yes.
+None left.
+The owner accepted the proposed answers on 2026-12-15:
+
+1. "Wishlist" becomes "Goals" everywhere a person reads it, including the landing page, Help, Privacy and Terms.
+2. "Set aside" becomes "Paused", its button "Pause", and "Bring back" becomes "Resume".
+3. A per-device "Text size" setting offers Standard, Large and Largest.
+4. A brand-new Home shows a "What's in Dearo" panel until the first page is saved.
+
+## As built
+
+Built on 2026-12-15 as decided, with these details settled in the build:
+
+- The journal keeps its own Formatting popover beside History, and both popovers show one `FormatGuide` with the same icon and word.
+- The plain backup message is for a file that is not JSON or not a Dearo backup schema; a Dearo backup that fails a later check still names that check.
+- The Terms and the Privacy Policy quote the shorter age box and then state the full rule ("This means: …"), so the legal rule is unchanged.
+- Text size works by writing every app font size and line height in `rem` and raising the root size (ADR 0080); the Settings list and the phone year calendars widen with it.
+- The account menu, the thought filter and type menus, the place and media menus and the Settings rows were the menus the shared icon rule centred.
+- The newcomer test is "no written day in the last 370 days, no thoughts and no goals", from the dashboard Home already reads.
 
 ## Acceptance
 

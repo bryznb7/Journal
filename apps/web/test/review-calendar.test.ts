@@ -59,3 +59,10 @@ test("firstLine and excerpt read plain text", () => {
   const long = excerpt("word ".repeat(100), 40);
   assert.ok(long.endsWith("…") && long.length <= 41);
 });
+
+test("yearMonths starts at the month of the first page ever when it falls in the year shown", () => {
+  assert.deepEqual(yearMonths([{ date: "2026-10-04", words: 12 }], 2026, "2026-12-15", "2026-10-04").map((m) => m.month), ["2026-10", "2026-11", "2026-12"]);
+  assert.equal(yearMonths([], 2026, "2026-12-15", "2024-03-01").length, 12);
+  assert.equal(yearMonths([], 2025, "2026-12-15", "2025-06-30")[0].month, "2025-06");
+  assert.equal(yearMonths([], 2025, "2026-12-15", "2025-06-30").length, 7);
+});

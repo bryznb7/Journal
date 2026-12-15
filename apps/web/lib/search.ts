@@ -17,7 +17,7 @@ export function searchResultHref(group: "journal" | "thoughts" | "wishlist", ite
 
 export type PaletteItem = {
   id: string;
-  group: "Actions" | "Recent entries" | "Journal entries" | "Thoughts" | "Wishlist" | "Go to";
+  group: "Actions" | "Recent entries" | "Journal entries" | "Thoughts" | "Goals" | "Go to";
   title: string;
   detail?: string;
   href?: string;
@@ -31,7 +31,7 @@ const sections: [string, string, PaletteItem["section"]][] = [
   ["Journal", "/journal", "journal"],
   ["Memories", "/memories", "memories"],
   ["Thoughts", "/thoughts", "thoughts"],
-  ["Wishlist", "/wishlist", "wishlist"]
+  ["Goals", "/wishlist", "wishlist"]
 ];
 
 const SNIPPET_LEAD = 30;
@@ -98,8 +98,8 @@ export function searchPaletteGroups(
     ...showAll("Journal entries", "journal", journal.length),
     ...(section && section !== "thoughts" ? [] : thoughts.slice(0, caps.thoughts).map((item): PaletteItem => ({ id: `t-${item.id}`, group: "Thoughts", title: thoughtLabel(item), detail: item.typeName, href: searchResultHref("thoughts", item), section: "thoughts" }))),
     ...showAll("Thoughts", "thoughts", thoughts.length),
-    ...(section && section !== "wishlist" ? [] : wishlist.slice(0, caps.wishlist).map((item): PaletteItem => ({ id: `w-${item.id}`, group: "Wishlist", title: item.title, detail: `${item.progress}% done`, href: searchResultHref("wishlist", item), section: "wishlist" }))),
-    ...showAll("Wishlist", "wishlist", wishlist.length)
+    ...(section && section !== "wishlist" ? [] : wishlist.slice(0, caps.wishlist).map((item): PaletteItem => ({ id: `w-${item.id}`, group: "Goals", title: item.title, detail: `${item.progress}% done`, href: searchResultHref("wishlist", item), section: "wishlist" }))),
+    ...showAll("Goals", "wishlist", wishlist.length)
   ];
   return [...matches, ...[...actions, ...goTo].filter((item) => item.title.toLowerCase().includes(needle))];
 }

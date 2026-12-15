@@ -46,7 +46,7 @@ test("AC-23 help numbers come from the code", () => {
 });
 
 test("AC-27 export list matches backup.Parse", () => {
-  const labels: Record<string, string> = { dailyEntries: "entries", thoughtTypes: "thought types", thoughts: "thoughts", wishlistItems: "wishlist", settings: "settings" };
+  const labels: Record<string, string> = { dailyEntries: "entries", thoughtTypes: "thought types", thoughts: "thoughts", wishlistItems: "goals", settings: "settings" };
   const src = root("apps/api/internal/backup/backup.go");
   const base = src.match(/topKeys := \[\]string\{([^}]*)\}/)?.[1].match(/"(\w+)"/g)?.map((k) => k.slice(1, -1)) ?? [];
   const added = [...src.matchAll(/append\(topKeys, "(\w+)"\)/g)].map((m) => m[1]);

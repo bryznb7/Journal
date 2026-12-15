@@ -93,3 +93,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0077](0077-photos-and-audio.md) | API | Photos and audio are encrypted files on a disk volume, with their own 1 GiB cap |
 | [0078](0078-places.md) | API | A day or a thought can hold one encrypted place, found once on request and never looked up |
 | [0079](0079-home-deploy-pulls.md) | Operations | The home server pulls its releases from a branch that only passing CI moves |
+| [0080](0080-text-size-in-rem.md) | Web | App text is sized in rem so one per-device Text size scales it |

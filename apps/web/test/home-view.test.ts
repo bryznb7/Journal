@@ -114,7 +114,7 @@ test("goals show progress and the end date, never a status word", () => {
   assert.ok(goals.includes("Ended "));
   assert.ok(goals.includes("2028"));
   assert.doesNotMatch(goals, /On track|Behind|Overdue|Starts|Completed/);
-  assert.match(goals, /href="\/wishlist"[^>]*>Open wishlist/);
+  assert.match(goals, /href="\/wishlist"[^>]*>All goals/);
 });
 
 test("latest thoughts: three, each a link with its type and day", () => {
@@ -148,7 +148,7 @@ test("empty account", () => {
 test("optional loads", () => {
   assert.ok(!render({ memories: null }).includes('id="home-memory"'));
   const goalsNull = render({ goals: null });
-  assert.ok(goalsNull.includes(">Goals</h2>") && goalsNull.includes("Open wishlist"));
+  assert.ok(goalsNull.includes(">Goals</h2>") && goalsNull.includes("All goals"));
   assert.ok(!goalsNull.includes("Add a goal"));
 });
 
@@ -161,4 +161,18 @@ test("day marks announce localised, pluralised word counts", () => {
   const html = render({ dashboard: dashboard({ activity: [row("2027-01-04", 1), row("2027-01-05", 1234)] }) });
   assert.ok(html.includes(", 1 word</span>"));
   assert.ok(html.includes(", 1,234 words</span>"));
+});
+
+test("a brand-new account sees What's in Dearo until its first page is saved", () => {
+  const fresh = dashboard({ ...empty, wishlist: { active: 0, completed: 0, dropped: 0 } });
+  const html = render({ dashboard: fresh, memories: [], goals: [] });
+  assert.ok(html.includes(">What’s in Dearo</h2>"));
+  for (const [href, name, text] of [["/journal", "Journal", "A page for every day"], ["/thoughts", "Thoughts", "Small ideas, any time"], ["/memories", "Memories", "Your pages come back a year later"], ["/wishlist", "Goals", "Things you want to do"]]) {
+    assert.match(html, new RegExp(`href="${href}"[^>]*>.*?<strong>${name}</strong><span>${text}</span>`));
+  }
+  assert.ok(html.includes("EDITOR"));
+  for (const id of ["home-week", "home-memory", "home-earlier", "home-goals", "home-thoughts", "home-year"]) assert.ok(!html.includes(`id="${id}"`), id);
+  assert.ok(!render({ dashboard: { ...fresh, activity: [row(today, 12)] }, memories: [], goals: [] }).includes("What’s in Dearo"));
+  assert.ok(!render({ dashboard: { ...fresh, recentThoughts: [thought(1)] }, memories: [], goals: [] }).includes("What’s in Dearo"));
+  assert.ok(!render({ dashboard: { ...fresh, wishlist: { active: 0, completed: 0, dropped: 1 } }, memories: [], goals: [] }).includes("What’s in Dearo"));
 });

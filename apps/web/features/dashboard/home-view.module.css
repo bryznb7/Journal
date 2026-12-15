@@ -98,7 +98,7 @@
   align-items: center;
   gap: 8px;
   color: var(--ink);
-  font: 700 15px/22px var(--ui);
+  font: 700 .9375rem/1.375rem var(--ui);
   letter-spacing: -0.005em;
 }
 
@@ -114,8 +114,8 @@
 .headNote {
   margin-left: auto;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .headAction {
@@ -129,8 +129,8 @@
 .action {
   padding: 0 10px;
   color: var(--ink-2);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-decoration: none;
 }
 
@@ -158,8 +158,8 @@
 .note {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -202,15 +202,15 @@
 
 .dayName {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .8125rem;
   font-weight: 500;
-  line-height: 18px;
+  line-height: 1.125rem;
 }
 
 .dayNum {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
-  line-height: 26px;
+  line-height: 1.625rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -227,9 +227,9 @@
 .dayWords {
   margin-top: 4px;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .8125rem;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 1rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -256,15 +256,15 @@
 .weekUnit {
   margin: 4px 0 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .summary {
   margin: 8px 0 0;
   color: var(--ink-2);
-  font-size: 15px;
-  line-height: 22px;
+  font-size: .9375rem;
+  line-height: 1.375rem;
   text-wrap: pretty;
 }
 
@@ -273,7 +273,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink);
-  font: 400 15px/24px var(--reading);
+  font: 400 .9375rem/1.5rem var(--reading);
   text-wrap: pretty;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
@@ -315,7 +315,7 @@
 }
 
 .pastNumeral {
-  font: 800 26px/30px var(--ui);
+  font: 800 1.625rem/1.875rem var(--ui);
   letter-spacing: -0.03em;
   text-align: center;
   font-variant-numeric: lining-nums;
@@ -334,7 +334,7 @@
 
 .pastWords {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -358,7 +358,7 @@
 
 .openDate {
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   text-align: center;
   white-space: nowrap;
@@ -409,7 +409,7 @@
 .percent {
   flex: none;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -432,8 +432,8 @@
 
 .goalEnd {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .thought {
@@ -464,8 +464,8 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .when {
@@ -497,4 +497,73 @@
   .year {
     grid-column: 1 / -1;
   }
+}
+
+.guide {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide li + li {
+  border-top: 1px solid var(--hairline);
+}
+
+.guideRow {
+  min-height: 60px;
+  margin: 0 -8px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.guideRow:hover {
+  color: var(--ink);
+  background: var(--ground);
+}
+
+.guideIcon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--tab);
+  background: color-mix(in srgb, var(--tab) 12%, transparent);
+  border-radius: 50%;
+}
+
+.guideIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.guideText {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.guideText strong {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+}
+
+.guideText span {
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.25rem;
+}
+
+.guideRow > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted);
 }

@@ -65,7 +65,7 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   const search = page.getByRole("combobox", { name: "Search your journal" });
   const results = page.getByRole("dialog", { name: "Search" });
   await search.fill("Synthetic");
-  for (const group of ["Journal entries", "Thoughts", "Wishlist"]) await expect(results.getByRole("listbox", { name: "Results" }).getByText(group, { exact: true })).toBeVisible();
+  for (const group of ["Journal entries", "Thoughts", "Goals"]) await expect(results.getByRole("listbox", { name: "Results" }).getByText(group, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(results).toBeHidden();
   await expect(trigger).toBeFocused();
@@ -258,7 +258,7 @@ test("version history lists previews, opens one full text at a time, restores an
   await dialog.getByRole("button", { name: /^Show version 1 of 2/ }).click();
   await expect(dialog.locator("pre")).toHaveText("Synthetic other device");
   await dialog.getByRole("listitem").filter({ hasText: "Synthetic other device" }).getByRole("button", { name: /^Restore version/ }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore", exact: true }).click();
+  await page.getByRole("dialog", { name: "Go back to this version?" }).getByRole("button", { name: "Restore", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(editor).toHaveValue("Synthetic other device");
   await expect(savedStatus(page)).toBeVisible();
@@ -275,7 +275,7 @@ test("load the other text and dismiss", async ({ page }) => {
   await otherDeviceNote(page).getByRole("button", { name: "Load the other text" }).click();
   await expect(editor).toHaveValue("Synthetic other device");
   await expect(otherDeviceNote(page)).toBeHidden();
-  await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Go back to this version?" })).toHaveCount(0);
 
   await otherDevice(page, "2026-09-07");
   await otherDeviceNote(page).getByRole("button", { name: "Dismiss" }).click();
@@ -345,7 +345,7 @@ test("copy and delete history", async ({ context, page }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Synthetic other device");
 
   await dialog.getByRole("button", { name: "Delete history for this day" }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete history", exact: true }).click();
+  await page.getByRole("dialog", { name: "Delete earlier versions?" }).getByRole("button", { name: "Delete history", exact: true }).click();
   await expect(empty).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
@@ -450,7 +450,7 @@ test("hashtags open search", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Search" });
   await expect(dialog.getByRole("combobox", { name: "Search your journal" })).toHaveValue("#work");
   await expect(dialog.getByRole("option", { name: /Hashtag synthetic thought/ })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Wishlist" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Goals" })).toBeDisabled();
   await dialog.getByRole("combobox", { name: "Search your journal" }).focus();
   const count = await dialog.locator("input, button:not([disabled])").filter({ visible: true }).count();
   for (let index = 0; index < count; index += 1) await page.keyboard.press("Tab");
@@ -482,7 +482,7 @@ test("search filters", async ({ page }) => {
   await expect(results("Synthetic old walk")).toHaveCount(0);
   await expect(results("Synthetic walk")).toHaveCount(0);
   await dialog.getByRole("button", { name: "All", exact: true }).click();
-  await expect(dialog.getByText("Date and tag filters don’t apply to the wishlist.")).toBeVisible();
+  await expect(dialog.getByText("Date and tag filters don’t apply to goals.")).toBeVisible();
   await dialog.getByRole("button", { name: "Any time" }).click();
   await dialog.getByRole("option", { name: /Show all journal results/ }).click();
   await expect(dialog).toBeVisible();
@@ -541,8 +541,8 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await expect(working).toHaveAttribute("aria-selected", "true");
   await working.focus();
   await working.press("End");
-  await expect(page.getByRole("tab", { name: /^Set aside/ })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: /^Set aside/ }).press("Home");
+  await expect(page.getByRole("tab", { name: /^Paused/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /^Paused/ }).press("Home");
   await expect(all).toHaveAttribute("aria-selected", "true");
   await all.press("ArrowRight");
   await expect(working).toHaveAttribute("aria-selected", "true");
@@ -578,7 +578,7 @@ test("wishlist dialog, tabs, and quick actions", async ({ page }) => {
   await active.getByRole("button", { name: /^Edit / }).click();
   await editDialog.getByLabel("Status").selectOption("dropped");
   await editDialog.getByRole("button", { name: "Save changes" }).click();
-  await expect(active).toContainText(/Set aside at \d+%/);
+  await expect(active).toContainText(/Paused at \d+%/);
   await openRow(page, "Synthetic wish search marker");
   await active.getByRole("button", { name: /^Edit / }).click();
   await editDialog.getByLabel("Status").selectOption("active");
@@ -752,7 +752,7 @@ test("a captured thought is deleted with Undo from its page", async ({ page }) =
   await expect(more).toBeFocused();
   await more.click();
   await page.getByRole("button", { name: "Delete thought" }).click();
-  await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/thoughts\?q=Synthetic\+captured$/);
   const toast = page.getByRole("status").filter({ hasText: "Thought deleted." });
   await expect(toast).toBeVisible();
@@ -798,7 +798,7 @@ test("thought types are managed from the thoughts page", async ({ page }) => {
   await expect(dialog.getByRole("textbox", { name: "Thought type Renamed sample" })).toBeVisible();
   const renamed = dialog.getByRole("listitem").filter({ has: page.getByRole("textbox", { name: "Thought type Renamed sample" }) });
   await renamed.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Delete type" }).click();
+  await page.getByRole("dialog", { name: "Delete this type?" }).getByRole("button", { name: "Delete type" }).click();
   await expect(dialog.getByRole("textbox", { name: "Thought type Renamed sample" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
@@ -844,11 +844,11 @@ test("settings rollback, backup, and confirmed restore", async ({ page }) => {
   await page.getByLabel("Restore backup file").setInputFiles({ name: "synthetic.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(backup)) });
   await expect(page.getByText("This file holds 1 daily entries, 1 thought types, 2 thoughts, 3 goals.")).toBeVisible();
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("dialog", { name: "Please confirm" })).toHaveCount(0);
+  await page.getByRole("dialog", { name: "Replace everything with this backup?" }).getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("dialog", { name: "Replace everything with this backup?" })).toHaveCount(0);
   expect(restorePosts).toBe(0);
   await page.getByRole("button", { name: "Restore backup", exact: true }).click();
-  await page.getByRole("dialog", { name: "Please confirm" }).getByRole("button", { name: "Restore backup" }).click();
+  await page.getByRole("dialog", { name: "Replace everything with this backup?" }).getByRole("button", { name: "Restore backup" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Restored 1 daily entries" }).first()).toBeVisible();
   expect(restorePosts).toBe(1);
   await showPane(page, "appearance");
@@ -860,7 +860,7 @@ test("markdown export downloads the whole journal", async ({ page }) => {
   await page.getByRole("button", { name: "Load entries" }).click();
   await expect(page.getByLabel("Year")).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Download Markdown" }).click();
+  await page.getByRole("button", { name: "Download as text" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("dearo-journal-all.md");
   expect((await readFile(await download.path(), "utf8")).startsWith("# Dearo journal")).toBe(true);
@@ -995,7 +995,7 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
     ["journal", "/journal/2026-09-02", year === 2026 ? "Wednesday 2 September" : "Wednesday 2 September 2026"],
     ["thoughts", "/thoughts", "Thoughts"],
     ["thought-editor", "/thoughts/new", "Thoughts"],
-    ["wishlist", "/wishlist", "Wishlist"],
+    ["wishlist", "/wishlist", "Goals"],
     ["memories", "/memories", "Memories"],
     ["settings", "/settings", "Settings"],
     ["week", "/week", "Your week"],
@@ -1025,7 +1025,7 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
   const h1 = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
   await page.goto("/dashboard");
   await expect(h1("Home")).toBeVisible();
-  for (const title of ["Memories", "Thoughts", "Wishlist", "Home"]) {
+  for (const title of ["Memories", "Thoughts", "Goals", "Home"]) {
     await nav.getByRole("link", { name: title, exact: true }).click();
     await expect(h1(title)).toBeFocused();
   }
@@ -1117,7 +1117,7 @@ test("wishlist rows in every tab", async ({ page }) => {
   ]);
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: items }) : route.continue());
   await page.goto("/wishlist");
-  const tabs = page.getByRole("tablist", { name: "Wishlist status" }).getByRole("tab");
+  const tabs = page.getByRole("tablist", { name: "Goal status" }).getByRole("tab");
   await expect(tabs.first()).toBeVisible();
   const count = await tabs.count();
   expect(count).toBeGreaterThan(1);
@@ -1128,11 +1128,11 @@ test("wishlist rows in every tab", async ({ page }) => {
     const total = await articles.count();
     expect(total, `tab ${i} rows`).toBeGreaterThan(0);
     await expect(page.getByRole("tabpanel").locator("article input[type=checkbox]")).toHaveCount(0);
-    for (const article of await articles.all()) await expect(article).toContainText(/Ends |Ended |Finished|Set aside at /);
+    for (const article of await articles.all()) await expect(article).toContainText(/Ends |Ended |Finished|Paused at /);
     for (const title of await page.getByRole("tabpanel").locator("article h2").allTextContents()) seen.add(title.trim());
   }
   for (const title of ["Stub complete", "Stub dropped", "Stub upcoming", "Stub active", "Stub overdue"]) expect(seen.has(title), `${title} appears in a tab`).toBe(true);
-  await page.getByRole("tab", { name: /^Set aside/ }).click();
+  await page.getByRole("tab", { name: /^Paused/ }).click();
   await expect(page.getByRole("article", { name: "Stub dropped" })).toBeVisible();
   await page.getByRole("tab", { name: /^Working on/ }).click();
   await expect(page.getByRole("article", { name: "Stub upcoming" })).toBeVisible();
@@ -1261,7 +1261,7 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
       await page.getByRole("button", { name: /^Account menu for / }).click();
       await page.getByRole("button", { name: "Sign out" }).click();
     };
-    const dialog = page.getByRole("dialog", { name: "Please confirm" });
+    const dialog = page.getByRole("dialog", { name: "Sign out and lose unsaved writing?" });
 
     await signOut();
     await expect(dialog).toContainText("This device has unsaved writing. Signing out deletes it from this device.");

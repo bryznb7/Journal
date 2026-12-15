@@ -47,7 +47,7 @@ const SAMPLE_NAV = [
   { key: "journal", label: "Journal", current: false },
   { key: "thoughts", label: "Thoughts", current: false },
   { key: "memories", label: "Memories", current: false },
-  { key: "wishlist", label: "Wishlist", current: false }
+  { key: "wishlist", label: "Goals", current: false }
 ] as const;
 
 function wordCount(lines: string[]) {

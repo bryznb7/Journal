@@ -62,7 +62,7 @@ export function WishlistPage() {
     api<WishlistItem[]>("/api/wishlist", { signal: controller.signal }).then((loaded) => {
       if (!controller.signal.aborted && version === refreshVersion.current) setItems(loaded);
     }).catch((cause: Error) => {
-      if (!controller.signal.aborted && version === refreshVersion.current && cause.name !== "AbortError") setError(cause.message || "Unable to load wishlist.");
+      if (!controller.signal.aborted && version === refreshVersion.current && cause.name !== "AbortError") setError(cause.message || "Unable to load goals.");
     });
     return () => controller.abort();
   }, [api, revision]);
@@ -139,7 +139,7 @@ export function WishlistPage() {
       setItems(loaded);
       setError("");
     } catch (cause) {
-      if (version === refreshVersion.current) setError(cause instanceof Error ? cause.message : "Unable to load wishlist.");
+      if (version === refreshVersion.current) setError(cause instanceof Error ? cause.message : "Unable to load goals.");
     }
   };
 
@@ -232,11 +232,11 @@ export function WishlistPage() {
   const addButton = <button ref={add} id="wishlist-add" type="button" className="primary" onClick={() => startNew("")}>{icons.plus}Add a goal</button>;
   const shown = items ? wishlistOrder(items, filter) : [];
   return <div className={styles.screen}>
-    <PageHead section="wishlist" title="Wishlist" sub="The things you would like to do, and how far along each one is.">
+    <PageHead section="wishlist" title="Goals" sub="The things you would like to do, and how far along each one is.">
       {!empty && addButton}
     </PageHead>
-    {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>Retry wishlist</button></div>}
-    {!items && !error && <p role="status" className={styles.loading}>Loading wishlist…</p>}
+    {error && <div role="alert" className={styles.error}><p>{error}</p><button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>Retry goals</button></div>}
+    {!items && !error && <p role="status" className={styles.loading}>Loading goals…</p>}
     {empty && <section className={`leaf ${styles.welcome}`} aria-labelledby="wishlist-welcome">
       <h2 id="wishlist-welcome" className={styles.welcomeTitle}>Start with one thing you would like to do</h2>
       <p className={styles.welcomeText}>Give it a start and an end date, then move its progress along whenever you feel like it. There is no schedule to keep up with.</p>
@@ -249,7 +249,7 @@ export function WishlistPage() {
       </div>
     </section>}
     {items && !empty && <>
-      <div className={styles.tabs} role="tablist" aria-label="Wishlist status">
+      <div className={styles.tabs} role="tablist" aria-label="Goal status">
         {wishlistFilters.map(({ filter: tab, label }, index) => <button key={tab} id={`wishlist-filter-${tab}`} type="button" role="tab" className={styles.tab} aria-selected={filter === tab} aria-controls="wishlist-panel" tabIndex={filter === tab ? 0 : -1} onClick={() => selectTab(tab)} onKeyDown={(event) => tabKeyDown(event, index)}>
           <span>{label}</span> <span className={styles.tabCount}>{items.filter((item) => wishlistMatchesFilter(item, tab)).length}</span>
         </button>)}
@@ -266,7 +266,7 @@ export function WishlistPage() {
               onProgress: (value) => changeProgress(item, value),
               onOpenExact: () => { focusAfterRender.current = `wishlist-exact-${item.id}`; setOpenId(item.id); },
               onComplete: () => void changeState(item, { completedAt: new Date().toISOString(), droppedAt: null }, "Moved to Done"),
-              onSetAside: () => void changeState(item, { completedAt: null, droppedAt: new Date().toISOString() }, "Set aside"),
+              onSetAside: () => void changeState(item, { completedAt: null, droppedAt: new Date().toISOString() }, "Paused"),
               onBringBack: () => void changeState(item, { completedAt: null, droppedAt: null }, "Back in Working on"),
               onEdit: () => openEditor(item),
               onExtend: () => openEditor(item, "endsOn")
@@ -274,7 +274,7 @@ export function WishlistPage() {
           </li>)}
         </ul> : <p className={styles.empty}>{wishlistEmptyText(filter)}</p>}
       </section>
-      {filter === "active" && <p className={styles.footnote}>Done and set-aside goals are under their own tabs, ready to bring back.</p>}
+      {filter === "active" && <p className={styles.footnote}>Done and paused goals are under their own tabs, ready to resume.</p>}
     </>}
     <div role="status" aria-live="polite">
       {undo && <div className={`toast ${styles.toast}`} onFocus={() => setUndoHeld(true)} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setUndoHeld(false); }} onMouseEnter={() => setUndoHeld(true)} onMouseLeave={() => setUndoHeld(false)} onKeyDown={(event) => { if (event.key === "Escape") { setUndo(null); setUndoHeld(false); } }}>
@@ -288,7 +288,7 @@ export function WishlistPage() {
       setItems((current) => wishlistUpsert(current ?? [], saved));
       void refresh(`wishlist-item-${saved.id}`);
     }} onDelete={(item) => { setEditing(null); setDeleting(item); }} />}
-    {deleting && <ConfirmDialog title="Please confirm" description={`Delete ${deleting.title}? This cannot be undone.`} confirmLabel="Delete goal" onClose={() => setDeleting(null)} onConfirm={async () => {
+    {deleting && <ConfirmDialog title="Delete this goal?" description={`${deleting.title} is deleted. This cannot be undone.`} confirmLabel="Delete goal" onClose={() => setDeleting(null)} onConfirm={async () => {
       await api<null>(`/api/wishlist/${deleting.id}`, { method: "DELETE" });
       focusAfterRender.current = `wishlist-filter-${filter}`;
       setItems((current) => current ? wishlistRemove(current, deleting.id) : []);

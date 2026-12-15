@@ -72,7 +72,7 @@ export const wishlistFilters: { filter: WishlistFilter; label: string }[] = [
   { filter: "all", label: "All" },
   { filter: "active", label: "Working on" },
   { filter: "complete", label: "Done" },
-  { filter: "dropped", label: "Set aside" }
+  { filter: "dropped", label: "Paused" }
 ];
 
 export const wishlistStarters = ["Read more books", "Learn a skill", "Plan a trip"];
@@ -83,13 +83,13 @@ export function wishlistGroup(item: WishlistItem): WishlistGroup {
   return item.state === "complete" ? "complete" : item.state === "dropped" ? "dropped" : "active";
 }
 
-export const wishlistGroupLabel: Record<WishlistGroup, string> = { active: "Working on", complete: "Done", dropped: "Set aside" };
+export const wishlistGroupLabel: Record<WishlistGroup, string> = { active: "Working on", complete: "Done", dropped: "Paused" };
 
 export function wishlistEmptyText(filter: WishlistFilter): string {
   switch (filter) {
-    case "active": return "Nothing on the go right now. Add a goal, or bring one back from Set aside.";
+    case "active": return "Nothing on the go right now. Add a goal, or resume one from Paused.";
     case "complete": return "Nothing finished yet. Goals you mark complete land here.";
-    case "dropped": return "Nothing set aside. Goals you set aside wait here until you bring them back.";
+    case "dropped": return "Nothing paused. Goals you pause wait here until you resume them.";
     default: return "No goals yet.";
   }
 }
@@ -99,7 +99,7 @@ export function wishlistCountLine(filter: WishlistFilter, count: number, late = 
   switch (filter) {
     case "active": return late ? `${goals}, ${late} past ${late === 1 ? "its" : "their"} end date` : `${goals}, soonest end first`;
     case "complete": return `${goals} finished, latest first`;
-    case "dropped": return `${goals} set aside`;
+    case "dropped": return `${goals} paused`;
     default: return goals;
   }
 }
@@ -164,7 +164,7 @@ export function wishlistFinishedText(completedAt: string | null): string {
 }
 
 export function wishlistSetAsideText(progress: number): string {
-  return `Set aside at ${progress}%`;
+  return `Paused at ${progress}%`;
 }
 
 export function wishlistMeta(item: WishlistItem, today: string): string {

@@ -86,7 +86,7 @@ export function WishlistDialog({ item, initialTitle = "", focusField = "title", 
       <div className="field">
         <label htmlFor="wishlist-status">Status</label>
         <select id="wishlist-status" value={status} onChange={(event) => { setStatus(event.target.value); setStatusChanged(true); }}>
-          <option value="active">Working on</option><option value="completed">Done</option><option value="dropped">Set aside</option>
+          <option value="active">Working on</option><option value="completed">Done</option><option value="dropped">Paused</option>
         </select>
       </div>
       <div className={styles.dates}>

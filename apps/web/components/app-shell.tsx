@@ -73,7 +73,7 @@ const navigation: [string, string, Section][] = [
   ["Journal", "/journal", "journal"],
   ["Thoughts", "/thoughts", "thoughts"],
   ["Memories", "/memories", "memories"],
-  ["Wishlist", "/wishlist", "wishlist"]
+  ["Goals", "/wishlist", "wishlist"]
 ];
 const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "System", "system"]];
 
@@ -493,7 +493,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
           <button type="button" onClick={signOut}>Sign out</button>
         </div>
       )}
-      {signedIn && confirmSignOut && <ConfirmDialog title="Please confirm" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
+      {signedIn && confirmSignOut && <ConfirmDialog title="Sign out and lose unsaved writing?" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
       {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>

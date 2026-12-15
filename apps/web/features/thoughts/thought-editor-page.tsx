@@ -226,7 +226,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
         <p className={styles.saveState} role="status">{saveStatus === "Saved securely" && icons.check}{saveText}</p>
         {saveStatus === "Save failed" && corruptDraft === null && <button type="button" className="secondary" disabled={!ready} onClick={() => { if (id === null) forgetThoughtCreate(draftKey); void saver?.flush(); }}>Retry save</button>}
         {id !== null && <div className={styles.more} ref={moreRoot}>
-          <button ref={moreButton} type="button" className={styles.moreToggle} aria-label="More actions" aria-expanded={moreOpen} aria-controls="thought-more" disabled={!ready} onClick={toggleMore}>{dots}</button>
+          <button ref={moreButton} type="button" className={styles.moreToggle} aria-expanded={moreOpen} aria-controls="thought-more" disabled={!ready} onClick={toggleMore}>{dots}More</button>
           <div id="thought-more" className={styles.menu} hidden={!moreOpen}>
             {createdAt && <p className={styles.menuNote}>{createdLabel(createdAt, today)}</p>}
             <button type="button" className={styles.menuItem} aria-describedby="thought-undo-note" onClick={deleteThought}>Delete thought</button>
@@ -250,7 +250,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     <label htmlFor="thought-title" className="visually-hidden">Title (optional)</label>
     <input id="thought-title" className={styles.title} maxLength={200} placeholder="Title" disabled={!ready} value={ready ? value.title ?? "" : ""} onChange={(event) => change({ ...value, title: event.target.value || null })} />
     <label htmlFor="thought-content" className="visually-hidden">Thought</label>
-    <textarea id="thought-content" className={styles.body} aria-describedby="thought-content-hint" hidden={view === "read"} disabled={!ready} value={ready ? parts.body : ""} onChange={(event) => changeBody(event.target.value)} />
+    <textarea id="thought-content" className={styles.body} aria-describedby="thought-content-hint" placeholder="Write more here (optional)" hidden={view === "read"} disabled={!ready} value={ready ? parts.body : ""} onChange={(event) => changeBody(event.target.value)} />
     <p id="thought-content-hint" className="visually-hidden">A #word you type becomes a tag.</p>
     {view === "read" && (ready && parts.body.trim() ? <Markdown className={styles.read} text={parts.body} /> : <p className={styles.nothing}>Nothing written yet.</p>)}
     <div className={styles.foot}>

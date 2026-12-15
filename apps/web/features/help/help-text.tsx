@@ -40,11 +40,11 @@ export function HelpText({ email }: { email: string | null }) {
     </section>
     <section aria-labelledby="export">
       <h2 id="export">How do I export my journal?</h2>
-      <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, wishlist and settings. It does not include version history, reminders, your account or your password. The file is unlocked on your device and holds your writing as plain text, so keep it somewhere safe.</p>
+      <p>Settings &gt; Backup and restore &gt; Download a backup gives a JSON file with your entries, thought types, thoughts, goals and settings. It does not include version history, reminders, your account or your password. The file is unlocked on your device and holds your writing as plain text, so keep it somewhere safe.</p>
       <p>Restoring replaces everything currently in your journal and clears version history.</p>
       <p>Photos and audio are not in that file. Settings &gt; Backup and restore &gt; Download photos and audio gives a zip of them, unlocked on your device and named by day; it cannot be restored. Restoring a backup keeps the photos and audio on your days and deletes those on thoughts. Photos and audio have their own space of 1 GiB, and each file can be up to 25 MiB.</p>
       <p>The place you add to a day or a thought is in the backup file, and a day&apos;s place is also in the Markdown export and on printed pages.</p>
-      <p>Settings &gt; Export as Markdown is for reading only and cannot be restored.</p>
+      <p>Settings &gt; Download as text gives a Markdown file that is for reading only and cannot be restored.</p>
       <p>Settings &gt; Print or save as PDF lays out the days you choose for paper. Your browser&apos;s Print can also save them as a PDF.</p>
       <p>Each account holds up to 56 MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day&apos;s version history and choose Delete history for this day.</p>
     </section>

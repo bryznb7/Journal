@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { createSettingsSaver, createTypeRenamer, restoreAndReload } from "../lib/settings";
 import type { Settings, ThoughtType } from "../lib/types";
-import { appearanceValue, categoryFromHash, dateParts, defaultCategory, devicesValue, longDate, partsDate, parseTime, reminderValue, twoFactorValue } from "../features/settings/settings-model";
+import { appearanceValue, categoryFromHash, dateParts, defaultCategory, devicesValue, longDate, partsDate, parseTime, reminderValue, showTime, twoFactorValue } from "../features/settings/settings-model";
 
 const initial: Settings = { appearanceMode: "system", accentColor: "green", birthDate: null };
 
@@ -236,7 +236,7 @@ test("the print pane sits after the Markdown export and offers one primary that 
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const frame = read("features/settings/settings-frame.tsx");
   const pane = read("features/settings/print-pane.tsx");
-  assert.ok(frame.indexOf('{ key: "markdown", label: "Export as Markdown" }') < frame.indexOf('{ key: "print", label: "Print or save as PDF" }'));
+  assert.ok(frame.indexOf('{ key: "markdown", label: "Download as text" }') < frame.indexOf('{ key: "print", label: "Print or save as PDF" }'));
   assert.match(read("features/settings/settings-page.tsx"), /\{open === "print" && <PrintPane \/>\}/);
   assert.equal(pane.match(/className="primary"/g)?.length, 1);
   assert.match(pane, /<button className="primary" type="submit">Open print view<\/button>/);
@@ -259,13 +259,22 @@ test("category rows show live values only when they are known", () => {
   assert.equal(devicesValue(null), null);
 });
 
-test("reminder times are read as 24-hour times", () => {
+test("reminder times are read as 24-hour or 12-hour times and echoed the way they were typed", () => {
   assert.equal(parseTime("21:30"), "21:30");
   assert.equal(parseTime("9:05"), "09:05");
   assert.equal(parseTime("2130"), "21:30");
   assert.equal(parseTime("21.30"), "21:30");
-  assert.equal(parseTime("24:00"), null);
-  assert.equal(parseTime("9pm"), null);
+  for (const typed of ["9:30 pm", "9.30pm", "9:30PM", "9:30 p.m."]) assert.equal(parseTime(typed), "21:30", typed);
+  assert.equal(parseTime("9 pm"), "21:00");
+  assert.equal(parseTime("9pm"), "21:00");
+  assert.equal(parseTime("12am"), "00:00");
+  assert.equal(parseTime("12:15 pm"), "12:15");
+  assert.equal(parseTime("7 am"), "07:00");
+  for (const typed of ["24:00", "9:75", "9", "13pm", "0am", "21:30 pm", "nine"]) assert.equal(parseTime(typed), null, typed);
+  assert.equal(showTime("21:30", "9.30pm"), "9:30 pm");
+  assert.equal(showTime("00:05", "12:05 am"), "12:05 am");
+  assert.equal(showTime("12:00", "12 pm"), "12:00 pm");
+  assert.equal(showTime("21:30", "2130"), "21:30");
 });
 
 test("the birth date is entered as day, month and year and never after today", () => {

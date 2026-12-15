@@ -488,7 +488,8 @@ test("the thought editor folds its type, created date, formatting help, place an
   assert.match(editor, /className=\{`leaf leaf-perforated \$\{styles\.leaf\}`\}/);
   assert.match(editor, /aria-controls="thought-type-menu"/);
   assert.match(editor, /\{ id: null, name: "No type" \}/);
-  assert.match(editor, /aria-label="More actions"/);
+  assert.match(editor, /aria-controls="thought-more"[^>]*>\{dots\}More<\/button>/);
+  assert.match(editor, /placeholder="Write more here \(optional\)"/);
   assert.match(editor, /<div id="thought-more"[^>]*>\s*\{createdAt && <p className=\{styles\.menuNote\}>\{createdLabel\(createdAt, today\)\}<\/p>\}/);
   assert.ok(!editor.includes("styles.created"), "the created date lives in More");
   assert.match(editor, /<PlaceControl [^>]*compact \/>/);

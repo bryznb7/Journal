@@ -102,12 +102,12 @@ test("week strip: seven leaves, today marked once, word counts only in the ledge
   assert.equal(count(html, "64 words"), 1);
 });
 
-test("week ledger: written days show their first line, open days invite, one write link per layout", () => {
+test("week ledger: only written days are listed, with today's write link; the strip keeps the invites", () => {
   const html = renderWeek();
   const ledger = html.slice(html.indexOf('id="week-journal"'), html.indexOf('id="week-thoughts"'));
   assert.ok(ledger.includes("Rain all afternoon") && !ledger.includes("more"));
-  assert.equal(count(ledger, "Add a few lines"), 3);
-  assert.equal(count(ledger, 'href="/journal/'), 7);
+  assert.equal(count(ledger, "Add a few lines"), 0);
+  assert.equal(count(ledger, 'href="/journal/'), 4);
   assert.equal(count(ledger, "Write today’s page"), 1);
   assert.equal(count(html, "button-link primary"), 2);
 });
@@ -209,4 +209,11 @@ test("review navigation: Week and Year switch, Previous year always, Next year o
   const weekNav = renderToStaticMarkup(createElement(ReviewNav, { period: "week", year: 2026, currentYear: 2026 }));
   assert.match(weekNav, /aria-current="page" href="\/week">Week/);
   assert.ok(!weekNav.includes("Previous year"));
+});
+
+test("a year that holds the first page ever starts there and counts days since it", () => {
+  const html = renderYear({ first: "2026-10-04", review: { ...review, daysWritten: 3, days: [{ date: "2026-10-04", words: 20 }, { date: "2026-11-30", words: 64 }, { date: "2026-12-02", words: 30 }] } });
+  assert.ok(html.includes("3 days written") && html.includes("since 4 October") && !html.includes("so far"));
+  assert.ok(!html.includes("January") && html.includes("October"));
+  assert.ok(renderYear({ first: "2024-01-05" }).includes("of 336 so far"));
 });

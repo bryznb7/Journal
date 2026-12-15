@@ -11,21 +11,21 @@
 
 .title {
   margin: 0;
-  font: 700 20px/28px var(--ui);
+  font: 700 1.25rem/1.75rem var(--ui);
   letter-spacing: -.01em;
 }
 
 .description {
   margin: -8px 0 0;
   color: var(--muted);
-  font-size: 15px;
+  font-size: .9375rem;
   text-wrap: pretty;
 }
 
 .form .notes {
   font-family: var(--reading);
-  font-size: 15px;
-  line-height: 26px;
+  font-size: .9375rem;
+  line-height: 1.625rem;
 }
 
 .dates {

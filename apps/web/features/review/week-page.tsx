@@ -117,7 +117,7 @@ export function WeekView({ m }: { m: WeekModel }) {
         <section className={shared.section} data-section="journal" aria-labelledby="week-journal">
           <div className={shared.sectionHead}><h2 id="week-journal" className={cx(shared.sectionTitle, shared.markJournal)}>Journal</h2></div>
           <ol className={styles.ledger}>
-            {days.map((day) => {
+            {days.filter((day) => day.words || day.date === m.today).map((day) => {
               const isToday = day.date === m.today;
               const when = <span className={styles.when}><span className={styles.whenDay}>{weekdayOf(day.date)}</span><span className={styles.whenDate}>{shortDay(day.date, m.today)}</span></span>;
               if (isToday && !day.words) return (
@@ -131,10 +131,8 @@ export function WeekView({ m }: { m: WeekModel }) {
                 <li key={day.date}>
                   <Link className={styles.row} href={`/journal/${day.date}`}>
                     {when}
-                    {day.words
-                      ? <span className={styles.line}>{text ? firstLine(text) : ""}</span>
-                      : <span className={styles.open}>Add a few lines</span>}
-                    <span className={styles.words}>{day.words ? plural(day.words, "word", "words") : ""}</span>
+                    <span className={styles.line}>{text ? firstLine(text) : ""}</span>
+                    <span className={styles.words}>{plural(day.words, "word", "words")}</span>
                     <span className={styles.chevron} aria-hidden="true">{icons.right}</span>
                   </Link>
                 </li>
@@ -164,7 +162,7 @@ export function WeekView({ m }: { m: WeekModel }) {
           <section className={styles.part} data-section="wishlist" aria-labelledby="week-goals">
             <div className={shared.sectionHead}>
               <h2 id="week-goals" className={cx(shared.sectionTitle, shared.markWishlist)}>Goals due or overdue</h2>
-              <Link className={`plain ${shared.action}`} href="/wishlist">Open wishlist{icons.right}</Link>
+              <Link className={`plain ${shared.action}`} href="/wishlist">All goals{icons.right}</Link>
             </div>
             {due.length ? (
               <ul className={styles.list}>

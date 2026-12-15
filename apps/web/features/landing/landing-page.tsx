@@ -12,7 +12,7 @@ const TRUST = ["Free to use", "No ads or tracking", "On your phone and computer"
 const FEATURES = [
   { title: "One page a day", body: "Answer the day’s question or write freely. Every page saves as you type, and today’s page works offline.", icon: icons.journal },
   { title: "On this day", body: "Read what you wrote on the same date in earlier years.", icon: icons.memories },
-  { title: "Thoughts and wishlist", body: "Keep ideas and goals beside your days, with your own types and tags.", icon: icons.thoughts },
+  { title: "Thoughts and goals", body: "Keep ideas and goals beside your days, with your own types and tags.", icon: icons.thoughts },
   { title: "Photos, audio and places", body: "Add a picture, an audio clip or where you were to any day or thought.", icon: icons.photo },
   { title: "Your week and year", body: "See which days you wrote and how much, as totals. No streaks to keep.", icon: icons.year },
   { title: "Bring your old journal", body: "Import past writing from Day One, Journey, Markdown or text files.", icon: icons.upload }

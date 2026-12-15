@@ -1,4 +1,4 @@
-import { AGE_RULE, PRODUCT_NAME } from "../../lib/brand";
+import { AGE_RULE, AGE_RULE_IN_FULL, PRODUCT_NAME } from "../../lib/brand";
 import { contactEmail } from "../../lib/contact";
 import { legalValues } from "../../lib/legal";
 import { LegalPage } from "./legal-page";
@@ -10,7 +10,7 @@ export function TermsText({ env }: { env: { [name: string]: string | undefined }
     <p>{PRODUCT_NAME} is a free personal journal run by {legal.operator}, an individual. By using it you agree to these terms. If you do not agree, do not use the service. In these terms “the operator”, “we” and “us” mean {legal.operator}.</p>
     <p>How your data is handled is explained in the <a href="/privacy">Privacy Policy</a>, which forms part of these terms.</p>
     <h2>2. Age</h2>
-    <p>To create an account you confirm: “{AGE_RULE}”</p>
+    <p>To create an account you confirm: “{AGE_RULE}” This means: {AGE_RULE_IN_FULL}</p>
     <h2>3. Your account</h2>
     <p>Give an accurate email address and keep your password safe. You are responsible for what happens on your account.</p>
     <p>Tell us at the contact address below if you believe someone else has used your account.</p>

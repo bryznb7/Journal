@@ -87,7 +87,7 @@ function ProfilePane() {
       <div className={styles.dangerHead}>
         <div>
           <h3 id="account-delete-heading" className={styles.blockTitle}>Delete account</h3>
-          <p className={frameStyles.settingHelp}>Permanently deletes your journal, thoughts, wishlist and settings. It cannot be undone.</p>
+          <p className={frameStyles.settingHelp}>Permanently deletes your journal, thoughts, goals and settings. It cannot be undone.</p>
         </div>
         <button type="button" className="danger" aria-expanded={open === "delete"} aria-controls="account-delete" disabled={pending} onClick={() => toggle("delete")}>{open === "delete" ? "Cancel" : "Delete account"}</button>
       </div>

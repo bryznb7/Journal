@@ -33,7 +33,7 @@ test("empty query lists actions, at most three recent entries, then sections", (
   assert.equal(items[0].title, "Write today's entry");
   assert.equal(items[0].href, "/journal/2026-10-23");
   assert.equal(items.find((item) => item.action === "theme")?.title, "Switch to dark mode");
-  assert.deepEqual(items.filter((item) => item.group === "Go to").map((item) => item.title), ["Home", "Journal", "Memories", "Thoughts", "Wishlist"]);
+  assert.deepEqual(items.filter((item) => item.group === "Go to").map((item) => item.title), ["Home", "Journal", "Memories", "Thoughts", "Goals"]);
 });
 
 test("action titles follow today's entry and the current theme", () => {
@@ -86,10 +86,10 @@ test("All mode keeps 5/4/3 caps and ends a group with a Show all item when more 
 test("section mode lists up to 50 rows of that group only", () => {
   const items = searchPaletteGroups("park", { ...hits, journal: rows(30).concat(rows(30).map((row) => ({ ...row, date: row.date.replace("-09-", "-10-") }))) }, [], { ...ctx, section: "journal" });
   assert.equal(journalOf(items).length, 50);
-  assert.ok(!items.some((item) => item.group === "Thoughts" || item.group === "Wishlist" || item.action === "section"));
+  assert.ok(!items.some((item) => item.group === "Thoughts" || item.group === "Goals" || item.action === "section"));
 });
 
-test("a hashtag search ignores a chosen Wishlist section, which has no tags", () => {
+test("a hashtag search ignores a chosen Goals section, which has no tags", () => {
   assert.equal(searchSection("#travel", "wishlist"), null);
   assert.equal(searchSection("#travel", "thoughts"), "thoughts");
   assert.equal(searchSection("travel", "wishlist"), "wishlist");

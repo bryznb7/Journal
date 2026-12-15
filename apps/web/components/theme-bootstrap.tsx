@@ -17,6 +17,10 @@ export const themeBootstrap = `(() => {
   try {
     if (localStorage.getItem("daybook:sidebar-collapsed") === "1") document.documentElement.dataset.sidebar = "collapsed";
   } catch {}
+  try {
+    const size = localStorage.getItem("daybook:text-size");
+    if (size === "large" || size === "largest") document.documentElement.dataset.textSize = size;
+  } catch {}
 })();`;
 
 export function ThemeBootstrap({ nonce }: { nonce?: string }) {

@@ -11,9 +11,9 @@
 .corner {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 500;
-  line-height: 18px;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -31,7 +31,7 @@
   margin-left: -8px;
   color: var(--ink);
   font-family: var(--ui);
-  font-size: 140px;
+  font-size: 8.75rem;
   font-weight: 800;
   font-style: normal;
   line-height: 0.78;
@@ -40,7 +40,7 @@
 }
 
 .home .numeral {
-  font-size: 128px;
+  font-size: 8rem;
 }
 
 .dateMeta {
@@ -61,9 +61,9 @@
 
 .weekday {
   color: var(--ink);
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
-  line-height: 30px;
+  line-height: 1.875rem;
   letter-spacing: -0.015em;
   white-space: nowrap;
 }
@@ -73,9 +73,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 700;
-  line-height: 18px;
+  line-height: 1.25rem;
 }
 
 .todayMark {
@@ -96,9 +96,9 @@
 
 .monthYear {
   color: var(--muted);
-  font-size: 15px;
+  font-size: .9375rem;
   font-weight: 500;
-  line-height: 22px;
+  line-height: 1.375rem;
   white-space: nowrap;
 }
 
@@ -116,8 +116,8 @@
 .pendingText {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
 }
 
 .onboarding {
@@ -137,16 +137,16 @@
 
 .onboarding h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: .9375rem;
   font-weight: 700;
-  line-height: 22px;
+  line-height: 1.375rem;
 }
 
 .onboarding p {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -163,9 +163,9 @@
 .questionLabel {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
 }
 
 .questionRow {
@@ -179,9 +179,9 @@
 .questionText {
   margin: 0;
   color: var(--ink);
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
-  line-height: 30px;
+  line-height: 1.875rem;
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
@@ -189,7 +189,7 @@
 .another {
   margin: -7px -10px 0 0;
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .another svg {
@@ -272,7 +272,7 @@
 
 .tool {
   color: var(--ink-2);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .tool svg {
@@ -331,71 +331,34 @@
   box-shadow: 0 1px 2px var(--shadow-near), 0 18px 36px -22px var(--shadow-far);
 }
 
-.popNote {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
-  text-wrap: pretty;
-}
-
-.formatList {
-  margin: 0;
+.attach {
+  margin-top: 16px;
+  padding-top: 12px;
   display: flex;
-  flex-direction: column;
-}
-
-.formatList > div {
-  min-height: 32px;
-  display: grid;
-  grid-template-columns: 136px minmax(0, 1fr);
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   border-top: 1px solid var(--hairline);
-}
-
-.formatList > div:last-child {
-  border-bottom: 1px solid var(--hairline);
-}
-
-.formatList dt,
-.formatList dd {
-  margin: 0;
-}
-
-.formatList code {
-  padding: 1px 6px;
-  color: var(--ink);
-  background: var(--ground);
-  border-radius: 4px;
-  font-family: var(--ui);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.formatList dd {
-  color: var(--ink-2);
 }
 
 .writing {
   display: block;
   width: 100%;
-  min-height: 288px;
+  min-height: 18rem;
   margin: 8px 0 0;
   padding: 0;
   color: var(--ink);
   background-color: transparent;
-  background-image: repeating-linear-gradient(to bottom, transparent 0 35px, var(--hairline) 35px 36px);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(2.25rem - 1px), var(--hairline) calc(2.25rem - 1px) 2.25rem);
   background-size: 100% calc(100% - 1px);
   background-repeat: no-repeat;
   background-attachment: local;
   border: 0;
   border-radius: 0;
   font-family: var(--reading);
-  font-size: 18px;
+  font-size: 1.125rem;
   font-style: normal;
-  line-height: 36px;
+  line-height: 2.25rem;
   resize: none;
   overflow: hidden;
   field-sizing: content;
@@ -448,8 +411,8 @@
   margin: 0;
   padding: 16px 0 12px;
   font-family: var(--reading);
-  font-size: 18px;
-  line-height: 30px;
+  font-size: 1.125rem;
+  line-height: 1.875rem;
   text-wrap: pretty;
 }
 
@@ -483,8 +446,8 @@
   align-items: center;
   gap: 4px 8px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -524,13 +487,13 @@
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .open {
   margin-left: auto;
   gap: 6px;
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .notice {
@@ -558,7 +521,7 @@
   align-items: center;
   gap: 0 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 @media (max-width: 767px) {
@@ -575,17 +538,17 @@
   .numeral,
   .home .numeral {
     margin-left: -4px;
-    font-size: 88px;
+    font-size: 5.5rem;
   }
 
   .weekday {
-    font-size: 18px;
-    line-height: 26px;
+    font-size: 1.125rem;
+    line-height: 1.625rem;
   }
 
   .monthYear {
-    font-size: 13px;
-    line-height: 18px;
+    font-size: .875rem;
+    line-height: 1.25rem;
   }
 
   .question {
@@ -599,7 +562,7 @@
   }
 
   .onboarding p {
-    line-height: 17px;
+    line-height: 1.0625rem;
   }
 
   .onboarding + .question {
@@ -623,8 +586,8 @@
   }
 
   .questionText {
-    font-size: 18px;
-    line-height: 26px;
+    font-size: 1.125rem;
+    line-height: 1.625rem;
   }
 
   .another {
@@ -679,9 +642,9 @@
   }
 
   .writing {
-    min-height: 224px;
-    background-image: repeating-linear-gradient(to bottom, transparent 0 29px, var(--hairline) 29px 30px);
-    line-height: 30px;
+    min-height: 14rem;
+    background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1.875rem - 1px), var(--hairline) calc(1.875rem - 1px) 1.875rem);
+    line-height: 1.875rem;
   }
 
   .home .writing {
@@ -701,7 +664,7 @@
   .reading,
   .readEmpty {
     min-height: 232px;
-    line-height: 28px;
+    line-height: 1.75rem;
   }
 
   .foot {

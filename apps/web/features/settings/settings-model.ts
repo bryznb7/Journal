@@ -34,12 +34,22 @@ export function devicesValue(count: number | null): string | null {
 }
 
 export function parseTime(input: string): string | null {
-  const match = /^\s*(\d{1,2})\s*[:.h]?\s*(\d{2})\s*$/.exec(input);
-  if (!match) return null;
-  const hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  if (hours > 23 || minutes > 59) return null;
+  const match = /^\s*(\d{1,2})(?:\s*[:.h]?\s*(\d{2}))?\s*(?:([ap])\.?\s*m?\.?)?\s*$/i.exec(input);
+  if (!match || (match[2] === undefined && match[3] === undefined)) return null;
+  let hours = Number(match[1]);
+  const minutes = Number(match[2] ?? 0);
+  if (minutes > 59) return null;
+  if (match[3]) {
+    if (hours < 1 || hours > 12) return null;
+    hours = (hours % 12) + (match[3].toLowerCase() === "p" ? 12 : 0);
+  } else if (hours > 23) return null;
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+export function showTime(value: string, typed: string): string {
+  if (!/[ap]/i.test(typed)) return value;
+  const [hours, minutes] = value.split(":").map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "am" : "pm"}`;
 }
 
 export type DateParts = { day: string; month: string; year: string };

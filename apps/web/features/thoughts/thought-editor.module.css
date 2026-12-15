@@ -41,9 +41,9 @@ section.leaf {
   background: var(--leaf);
   border: 1px solid var(--rule);
   border-radius: 999px;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
 }
 
 .typeButton:hover,
@@ -73,13 +73,14 @@ section.leaf {
   min-height: 44px;
   padding: 0 10px;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 8px;
   color: var(--ink);
   background: transparent;
   border: 0;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: .9375rem;
   font-weight: 500;
   text-align: left;
 }
@@ -118,8 +119,8 @@ section.leaf {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -136,16 +137,20 @@ section.leaf {
 }
 
 .moreToggle {
-  width: 44px;
+  flex: none;
   min-height: 44px;
+  white-space: nowrap;
   margin-right: -10px;
-  padding: 0;
-  display: inline-grid;
-  place-items: center;
+  padding: 0 12px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--ink-2);
   background: transparent;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
+  font-size: .9375rem;
+  font-weight: 600;
 }
 
 .moreToggle:hover,
@@ -182,12 +187,13 @@ section.leaf {
   width: 100%;
   padding: 0 10px;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   color: var(--red-text);
   background: transparent;
   border: 0;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: .9375rem;
   text-align: left;
 }
 
@@ -200,8 +206,8 @@ section.leaf {
   margin: 0;
   padding: 2px 10px 6px;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: .875rem;
+  line-height: 1.25rem;
   text-wrap: pretty;
 }
 
@@ -246,7 +252,7 @@ section.leaf {
 
 .missingTitle {
   margin: 0;
-  font: 700 22px/30px var(--ui);
+  font: 700 1.375rem/1.875rem var(--ui);
   letter-spacing: -.01em;
 }
 
@@ -274,7 +280,7 @@ section.leaf {
   background: transparent;
   border: 0;
   border-radius: 2px;
-  font: 700 28px/36px var(--ui);
+  font: 700 1.75rem/2.25rem var(--ui);
   letter-spacing: -.02em;
 }
 
@@ -294,12 +300,12 @@ section.leaf {
 
 .body {
   width: 100%;
-  min-height: 216px;
+  min-height: 13.5rem;
   margin: 12px 0 0;
   padding: 0;
   display: block;
   color: var(--ink);
-  background: repeating-linear-gradient(to bottom, transparent 0 35px, var(--hairline) 35px 36px);
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(2.25rem - 1px), var(--hairline) calc(2.25rem - 1px) 2.25rem);
   background-attachment: local;
   border: 0;
   border-radius: 0;
@@ -307,7 +313,7 @@ section.leaf {
   resize: none;
   overflow: hidden;
   field-sizing: content;
-  font: 400 18px/36px var(--reading);
+  font: 400 1.125rem/2.25rem var(--reading);
   text-wrap: pretty;
 }
 
@@ -359,9 +365,9 @@ section.leaf {
   background: var(--ground);
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--hairline);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
-  line-height: 18px;
+  line-height: 1.25rem;
 }
 
 .chipLink {
@@ -421,7 +427,7 @@ section.leaf {
   position: absolute;
   left: 15px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
   pointer-events: none;
 }
@@ -434,7 +440,7 @@ section.leaf {
   background: transparent;
   border: 1px dashed var(--control);
   border-radius: 999px;
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 600;
 }
 
@@ -517,7 +523,7 @@ section.leaf {
     gap: 4px;
     color: var(--ink);
     border-radius: var(--radius-sm);
-    font-size: 15px;
+    font-size: .9375rem;
     font-weight: 600;
     text-decoration: none;
   }
@@ -552,8 +558,8 @@ section.leaf {
 
   .title {
     margin-top: 10px;
-    font-size: 24px;
-    line-height: 30px;
+    font-size: 1.5rem;
+    line-height: 1.875rem;
   }
 
   .foot {

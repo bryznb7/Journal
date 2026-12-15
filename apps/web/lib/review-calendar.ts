@@ -22,11 +22,13 @@ function daysInMonth(year: number, month: number): number {
   return [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
 }
 
-export function yearMonths(activity: Activity, year: number, today: string): CalendarMonth[] {
+export function yearMonths(activity: Activity, year: number, today: string, first: string | null = null): CalendarMonth[] {
   const words = wordsByDate(activity);
   const currentYear = Number(today.slice(0, 4));
   const count = year < currentYear ? 12 : year === currentYear ? Number(today.slice(5, 7)) : 0;
-  const months = Array.from({ length: count }, (_, index) => {
+  const start = first && Number(first.slice(0, 4)) === year ? Math.min(Number(first.slice(5, 7)) - 1, count) : 0;
+  const months = Array.from({ length: count - start }, (_, offset) => {
+    const index = start + offset;
     const key = `${String(year).padStart(4, "0")}-${String(index + 1).padStart(2, "0")}`;
     const days = Array.from({ length: daysInMonth(year, index + 1) }, (_, offset) => {
       const date = `${key}-${String(offset + 1).padStart(2, "0")}`;

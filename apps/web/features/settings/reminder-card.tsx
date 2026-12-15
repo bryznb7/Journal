@@ -7,7 +7,7 @@ import { isIosDevice, isStandaloneApp } from "../../lib/install";
 import { localSubscription, reminderCardState, reminderMode, saveReminder, turnOffReminder } from "../../lib/push";
 import type { Reminder } from "../../lib/types";
 import { Row, SaveNote, frameStyles, useSettingsSummary, type SaveState } from "./settings-frame";
-import { parseTime } from "./settings-model";
+import { parseTime, showTime } from "./settings-model";
 import styles from "./reminder-card.module.css";
 
 const never = () => () => {};
@@ -116,7 +116,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     setTestNote("");
     if (checked) {
       const parsed = parseTime(time);
-      if (!parsed) { setTimeError("Enter a time like 21:30."); return; }
+      if (!parsed) { setTimeError("Enter a time like 9:30 pm or 21:30."); return; }
       setTicked(true);
       void save(parsed);
     } else {
@@ -128,9 +128,9 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
 
   const commitTime = () => {
     const parsed = parseTime(time);
-    if (!parsed) { setTimeError("Enter a time like 21:30, from 00:00 to 23:59."); return; }
+    if (!parsed) { setTimeError("Enter a time like 9:30 pm or 21:30."); return; }
     setTimeError("");
-    setTime(parsed);
+    setTime(showTime(parsed, time));
     if (startTicked && parsed !== data?.reminder.time) void save(parsed);
   };
 
@@ -186,9 +186,9 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
           <span className={styles.switchState} aria-hidden="true">{ticked ? "On" : "Off"}</span>
         </span>
       </Row>
-      <Row label="Reminder time" htmlFor="reminder-time" help={<>24-hour time, sent at this time in {env.deviceZone}. It never includes what you wrote.</>}>
+      <Row label="Reminder time" htmlFor="reminder-time" help={<>Like 9:30 pm or 21:30. Sent at this time in {env.deviceZone}. It never includes what you wrote.</>}>
         <div className={styles.timeField}>
-          <input id="reminder-time" className={styles.time} inputMode="numeric" autoComplete="off" maxLength={5} value={time} aria-invalid={timeError ? true : undefined} aria-describedby={timeError ? "reminder-time-error" : undefined} disabled={busy} onChange={(event) => { setTime(event.currentTarget.value); setTimeError(""); }} onBlur={commitTime} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitTime(); } }} />
+          <input id="reminder-time" className={styles.time} inputMode="numeric" autoComplete="off" maxLength={10} value={time} aria-invalid={timeError ? true : undefined} aria-describedby={timeError ? "reminder-time-error" : undefined} disabled={busy} onChange={(event) => { setTime(event.currentTarget.value); setTimeError(""); }} onBlur={commitTime} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitTime(); } }} />
           {timeError && <p id="reminder-time-error" className="field-error" role="alert">{timeError}</p>}
         </div>
       </Row>

@@ -124,14 +124,14 @@ const row = (over: Partial<WishlistItem> = {}, props: { progress?: number; showG
 test("filters are four segments mapping to the existing statuses", () => {
   assert.deepEqual(wishlistFilters, [
     { filter: "all", label: "All" }, { filter: "active", label: "Working on" },
-    { filter: "complete", label: "Done" }, { filter: "dropped", label: "Set aside" }
+    { filter: "complete", label: "Done" }, { filter: "dropped", label: "Paused" }
   ]);
 });
 
 test("filtered empty text is friendly per tab and the count line names the order", () => {
   assert.match(wishlistEmptyText("active"), /^Nothing on the go right now\./);
   assert.match(wishlistEmptyText("complete"), /^Nothing finished yet\./);
-  assert.match(wishlistEmptyText("dropped"), /bring them back/);
+  assert.match(wishlistEmptyText("dropped"), /resume them/);
   assert.equal(wishlistCountLine("active", 4), "4 goals, soonest end first");
   assert.equal(wishlistCountLine("active", 1), "1 goal, soonest end first");
   assert.equal(wishlistCountLine("active", 5, 1), "5 goals, 1 past its end date");
@@ -139,7 +139,7 @@ test("filtered empty text is friendly per tab and the count line names the order
   assert.equal(wishlistCountLine("all", 6, 1), "6 goals");
   assert.equal(wishlistCountLine("all", 6), "6 goals");
   assert.equal(wishlistCountLine("complete", 1), "1 goal finished, latest first");
-  assert.equal(wishlistCountLine("dropped", 2), "2 goals set aside");
+  assert.equal(wishlistCountLine("dropped", 2), "2 goals paused");
 });
 
 test("working goals sort soonest end first; All lists working, then done, then set aside", () => {
@@ -194,14 +194,14 @@ test("dates show the year only when it is not this year", () => {
   assert.equal(wishlistMeta({ ...item, category: "", startsOn: "2025-10-01" }, today), "From 1 Oct 2025");
 });
 
-test("the end column says Ends, Ended, Finished in or Set aside at", () => {
+test("the end column says Ends, Ended, Finished in or Paused at", () => {
   assert.equal(wishlistWhen({ ...item, state: "active", endsOn: "2026-12-20" }, today), "Ends 20 Dec");
   assert.equal(wishlistWhen({ ...item, state: "upcoming", endsOn: "2027-04-30" }, today), "Ends 30 Apr 2027");
   assert.equal(wishlistWhen({ ...item, state: "overdue", endsOn: "2026-11-01" }, today), "Ended 1 Nov");
   assert.equal(wishlistWhen({ ...item, state: "complete", completedAt: "2026-06-15T12:00:00" }, today), "Finished in June 2026");
-  assert.equal(wishlistWhen({ ...item, state: "dropped", progress: 20 }, today), "Set aside at 20%");
+  assert.equal(wishlistWhen({ ...item, state: "dropped", progress: 20 }, today), "Paused at 20%");
   assert.equal(wishlistFinishedText(null), "Finished");
-  assert.equal(wishlistSetAsideText(0), "Set aside at 0%");
+  assert.equal(wishlistSetAsideText(0), "Paused at 0%");
 });
 
 test("a working row has the bar, a 44px stepper, the percent and Ends, and no completion control", () => {
@@ -245,7 +245,7 @@ test("only the All tab shows a status glyph, with its label for screen readers a
   assert.match(html, /<span class="glyph"><svg[^>]*aria-hidden="true"[^]*?<span class="visually-hidden">Working on<\/span><\/span>/);
   assert.ok(!/<(?:button|input)[^>]*glyph/.test(html));
   assert.match(row({ state: "complete", completedAt: "2026-06-15T12:00:00" }, { showGlyph: true }), /visually-hidden">Done</);
-  assert.match(row({ state: "dropped", droppedAt: "2026-06-15T12:00:00" }, { showGlyph: true }), /visually-hidden">Set aside</);
+  assert.match(row({ state: "dropped", droppedAt: "2026-06-15T12:00:00" }, { showGlyph: true }), /visually-hidden">Paused</);
 });
 
 test("the open row holds the note, quick choices, the exact field and the actions", () => {
@@ -256,22 +256,22 @@ test("the open row holds the note, quick choices, the exact field and the action
   for (const value of [25, 50, 75, 100]) assert.match(html, new RegExp(`aria-pressed="false"[^>]*>${value}%</button>`));
   assert.match(html, /<label for="wishlist-exact-7" class="field-label">Set an exact percent<\/label>/);
   assert.match(html, /id="wishlist-exact-7" type="number"[^>]*min="0" max="100"/);
-  for (const label of ["Mark complete", "Set aside", "Edit"]) assert.ok(html.includes(`${label}<span class="visually-hidden"> Run 5 km</span>`), label);
-  assert.ok(!html.includes("Bring back"));
+  for (const label of ["Mark complete", "Pause", "Edit"]) assert.ok(html.includes(`${label}<span class="visually-hidden"> Run 5 km</span>`), label);
+  assert.ok(!html.includes("Resume"));
   assert.equal((row({}, { open: true, progress: 100 }).match(/Mark complete<span/g) ?? []).length, 1);
   assert.match(row({}, { open: true, progress: 50 }), /aria-pressed="true"[^>]*>50%<\/button>/);
 });
 
-test("done and set-aside rows read Finished in and Set aside at, with Bring back and Edit", () => {
+test("done and paused rows read Finished in and Paused at, with Resume and Edit", () => {
   const done = row({ state: "complete", progress: 100, completedAt: "2026-06-15T12:00:00" }, { open: true });
   assert.ok(done.includes("Finished in June 2026"));
   assert.ok(!done.includes('aria-label="Progress for'));
-  assert.ok(done.includes('Bring back<span class="visually-hidden"> Run 5 km</span>'));
+  assert.ok(done.includes('Resume<span class="visually-hidden"> Run 5 km</span>'));
   assert.ok(done.includes('Edit<span class="visually-hidden"> Run 5 km</span>'));
   assert.ok(!done.includes("Set an exact percent"));
   assert.ok(!done.includes("Mark complete"));
   const aside = row({ state: "dropped", progress: 20, droppedAt: "2026-06-15T12:00:00" });
-  assert.ok(aside.includes("Set aside at 20%"));
+  assert.ok(aside.includes("Paused at 20%"));
   assert.match(aside, /data-group="dropped"/);
 });
 
@@ -283,15 +283,15 @@ test("the page keeps its API calls, one ink primary, the welcome, the shared Sav
   assert.ok(page.includes("Add a goal</button>"));
   assert.ok(page.includes("Start with one thing you would like to do"));
   assert.ok(page.includes("wishlistStarters.map"));
-  assert.ok(page.includes("Done and set-aside goals are under their own tabs, ready to bring back."));
-  assert.ok(page.includes('role="tablist" aria-label="Wishlist status"'));
+  assert.ok(page.includes("Done and paused goals are under their own tabs, ready to resume."));
+  assert.ok(page.includes('role="tablist" aria-label="Goal status"'));
   assert.ok(page.includes("const saveDelay = 600;"));
   assert.equal(page.match(/role="status" className=\{styles\.saved\}/g)?.length, 1);
   assert.ok(page.includes('id="wishlist-undo"'));
   assert.ok(page.includes("wishlistEmptyText(filter)"));
   assert.ok(!page.includes("StatusPill"));
   const dialog = src("features/wishlist/wishlist-dialog.tsx");
-  for (const text of ["Edit goal", "New goal", "Save changes", "Add goal", "Delete goal", '<option value="dropped">Set aside</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
+  for (const text of ["Edit goal", "New goal", "Save changes", "Add goal", "Delete goal", '<option value="dropped">Paused</option>', '<option value="completed">Done</option>', '<option value="active">Working on</option>']) assert.ok(dialog.includes(text), text);
   assert.ok(dialog.includes('api<WishlistItem>("/api/wishlist", {'));
 });
 

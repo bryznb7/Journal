@@ -40,7 +40,7 @@ export function RecoveryKeySetup({ email, userId, password: knownPassword, renew
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (typed.trim().toUpperCase() !== groups.at(-1)) { setError("The last group doesn’t match. Check the key you saved."); return; }
+    if (typed.trim().toUpperCase() !== groups.at(-1)) { setError("Those 4 characters don’t match the end of your key. Check the key you saved."); return; }
     setPending(true); setError("");
     try {
       if (renew) { await renewRecoveryKey(email, password, recovery); onDone("on"); }
@@ -59,21 +59,21 @@ export function RecoveryKeySetup({ email, userId, password: knownPassword, renew
       <p className={styles.warning}>Once you continue, this key replaces your old one, and the old key stops working.</p>
     </> : <>
       <h1 id="recovery-title" ref={heading} tabIndex={-1}>Save your recovery key</h1>
-      <p className={styles.warning}>Dearo now encrypts your journal in your browser with your password. Nobody else can read it, including the person who runs Dearo, so nobody can reset it for you.</p>
-      <p className={styles.warning}>If you forget your password, this recovery key is the only way back to your writing. Without your password or this key, your journal is lost.</p>
+      <p className={styles.warning}>If you forget your password, this key is the only way back to your journal.</p>
     </>}
     <ol className={styles.key} aria-label="Recovery key">
       {groups.map((group, index) => <li key={index}>{group}</li>)}
     </ol>
     <div className={styles.actions}>
+      <button type="button" className="primary" onClick={download}>Download</button>
       <button type="button" className="secondary" onClick={copy}>Copy</button>
-      <button type="button" className="secondary" onClick={download}>Download</button>
     </div>
+    {!renew && <p className={styles.fine}>Dearo locks your journal in your browser with your password, so nobody else can read it, not even the people who run Dearo. That also means nobody can reset it for you: without your password or this key, your journal is lost.</p>}
     {notice && <p role="status" className={forms.notice}>{notice}</p>}
     <form className={forms.form} onSubmit={submit} aria-labelledby="recovery-title">
       {askPassword && <PasswordField id="recovery-password" autoComplete="current-password" value={password} onChange={setPassword} hint={renew ? "Enter your password to make the new key." : "Enter your password to protect your journal."} invalid={!!error && !password} errorId="recovery-error" />}
       <div className="field">
-        <label htmlFor="recovery-confirm">Type the last group of your recovery key</label>
+        <label htmlFor="recovery-confirm">Type the last 4 characters of your key</label>
         <input id="recovery-confirm" className={forms.input} autoComplete="off" autoCapitalize="characters" spellCheck={false} required maxLength={4} value={typed} onChange={(event) => setTyped(event.target.value)} />
       </div>
       {error && <FormError id="recovery-error">{error}</FormError>}

@@ -63,7 +63,7 @@
 
 .hint {
   color: var(--muted);
-  font-size: 13px;
+  font-size: .875rem;
 }
 
 .reveal {
@@ -75,6 +75,6 @@
 }
 
 .dates .legend {
-  font-size: 13px;
+  font-size: .875rem;
   font-weight: 700;
 }

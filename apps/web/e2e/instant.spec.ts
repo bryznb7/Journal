@@ -122,7 +122,7 @@ test("signed-in hard loads keep their layout still", async ({ page }) => {
     ["/week", (p) => expect(p.getByRole("region", { name: "Journal", exact: true })).toBeVisible()],
     [`/year/${today.slice(0, 4)}`, (p) => expect(p.getByRole("region", { name: /summary$/ })).toBeVisible()],
     ["/thoughts", (p) => expect(p.getByRole("heading", { level: 1, name: "Thoughts" })).toBeVisible()],
-    ["/wishlist", (p) => expect(p.getByRole("heading", { level: 1, name: "Wishlist" })).toBeVisible()],
+    ["/wishlist", (p) => expect(p.getByRole("heading", { level: 1, name: "Goals" })).toBeVisible()],
     ["/settings", (p) => expect(p.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible()]
   ];
   const shifts: Record<string, number> = {};

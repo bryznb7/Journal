@@ -80,7 +80,7 @@ const writingRows: { key: CategoryKey; label: string }[] = [
   { key: "life", label: "Life in weeks" },
   { key: "backup", label: "Backup and restore" },
   { key: "import", label: "Import" },
-  { key: "markdown", label: "Export as Markdown" },
+  { key: "markdown", label: "Download as text" },
   { key: "print", label: "Print or save as PDF" }
 ];
 const accountRows: { key: CategoryKey; label: string }[] = [

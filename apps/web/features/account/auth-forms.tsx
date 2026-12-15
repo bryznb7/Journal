@@ -397,7 +397,7 @@ export function VerifyEmailForm({ siteKey }: { siteKey?: string }) {
       {bot.widget}
       <button type="submit" className="primary" disabled={pending || !bot.ready}>Send a new link</button>
     </form>}
-    <SwitchLine href="/sign-in">Sign in</SwitchLine>
+    <SwitchLine lead="Already confirmed?" href="/sign-in">Sign in</SwitchLine>
   </>;
 }
 

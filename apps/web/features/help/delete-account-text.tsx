@@ -15,7 +15,7 @@ export function DeleteAccountText({ email }: { email: string | null }) {
     </section>
     <section aria-labelledby="deleted">
       <h2 id="deleted">What is deleted</h2>
-      <p>Straight away: your account, with its email address, name and password; your journal entries and their version history; your thoughts, thought types and wishlist; your settings and reminders, with the push addresses of your devices; your signed-in sessions; and your two-factor sign-in key and recovery codes.</p>
+      <p>Straight away: your account, with its email address, name and password; your journal entries and their version history; your thoughts, thought types and goals; your settings and reminders, with the push addresses of your devices; your signed-in sessions; and your two-factor sign-in key and recovery codes.</p>
     </section>
     <section aria-labelledby="kept">
       <h2 id="kept">What is kept, and for how long</h2>

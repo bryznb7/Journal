@@ -122,11 +122,11 @@ function WishlistRowPanel({ id, item, group, progress, busy, named, actions }: {
       <div className={styles.actions}>
         {item.state === "overdue" && <button type="button" className="secondary" onClick={actions.onExtend}>{icons.calendar}{named("Extend end date")}</button>}
         <button type="button" className="secondary" disabled={busy} onClick={actions.onComplete}>{icons.check}{named("Mark complete")}</button>
-        <button type="button" className="plain" disabled={busy} onClick={actions.onSetAside}>{named("Set aside")}</button>
+        <button type="button" className="plain" disabled={busy} onClick={actions.onSetAside}>{named("Pause")}</button>
         <button type="button" className="plain" onClick={actions.onEdit}>{named("Edit")}</button>
       </div>
     </> : <div className={styles.actions}>
-      <button type="button" className="secondary" disabled={busy} onClick={actions.onBringBack}>{named("Bring back")}</button>
+      <button type="button" className="secondary" disabled={busy} onClick={actions.onBringBack}>{named("Resume")}</button>
       <button type="button" className="plain" onClick={actions.onEdit}>{named("Edit")}</button>
     </div>}
   </div>;
