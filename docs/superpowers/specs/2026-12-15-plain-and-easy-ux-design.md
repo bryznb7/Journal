@@ -12,6 +12,20 @@ A read of every string the signed-in app shows (2026-12-15) found the words alre
 4. Jargon on the main path: "Wishlist" for goals (Home already calls them "Goals"), "Set aside" for a paused goal, "Export as Markdown", and "Backup file is not valid JSON."
 5. Times only in 24-hour form: the reminder time refuses "9:30 pm" and "9pm", which many people write.
 
+A walk-through of the newcomer journey on 2026-12-15 then found what reading the strings could not.
+It ran the production build in a browser against an in-memory stand-in for the API, at 390px (phone) and 1280px (computer): sign up, open the email link, save the recovery key, write a first page, then every page and menu.
+The journey works end to end with no errors, but:
+
+6. The sign-up age box reads like a contract: "I'm 13 or older, and if I'm under the age of digital consent in my country, my parent or guardian agrees."
+7. The recovery key screen, the one hard step, draws a box inside a box, explains encryption before saying what to do, and asks for "the last group" of the key.
+8. A brand-new Home shows six empty sections (Last 7 days, On this day, Earlier days, Goals, Latest thoughts, Your year), each saying there is nothing yet.
+9. The week review asks a person who joined today to "Add a few lines" on six earlier days, and the year review shows eleven empty months and "1 day written of 349 so far", which reads as falling behind.
+10. Bugs:
+    - in the account menu, Dark and System sit centred while Light sits left, because a shared rule centres every button that holds an icon (`:where(button):has(> svg)`); the same rule centres the ticked type in the thought editor's type picker;
+    - on a phone an open thought has no "New thought" button, because the page head that holds it is hidden there;
+    - the "New thought" link's plus sign touches its text.
+11. Inconsistency: a thought folds place and media into one small row, but a journal day still shows "Place" and "Photos and audio" sections with five buttons; a thought's body has no hint that you can write below the title.
+
 ## Goals
 
 1. Every word a person needs is visible: no action hides behind an unlabelled icon.
@@ -24,6 +38,7 @@ A read of every string the signed-in app shows (2026-12-15) found the words alre
 - No tour, checklist or streak: the calm design stays (DESIGN.md "no streaks").
 - Security names that people meet elsewhere stay: Passkeys, Two-factor sign-in and Recovery key keep their names, since help pages and other apps use them; their one-line explanations are already plain.
 - URLs, `localStorage` keys and API fields keep their names (AGENTS.md).
+- Other languages: Dearo stays English-only in this round; translation is a separate project.
 
 ## Decisions (proposed)
 
@@ -64,11 +79,36 @@ The descriptions stay; the restore one is split into short sentences.
 - The reminder time accepts "21:30", "9:30 pm", "9.30pm", "9 pm" and "9pm", and shows the time it saved in the same form the person typed (12-hour in, 12-hour out).
 - The hint reads "Like 9:30 pm or 21:30."
 
+### 6. The newcomer journey
+
+- The age box reads "I'm 13 or older. If my country asks for a parent's OK at my age, I have it." (`AGE_RULE` in `lib/brand.ts`; the Terms keep the full rule).
+- The recovery key screen is one box, in this order: "Save your recovery key", one line ("If you forget your password, this key is the only way back to your journal."), the key, Download and Copy, then "Type the last 4 characters of your key" and "I saved it, continue"; the encryption sentence moves under the key as smaller text.
+- The email-link page's lone "Sign in" reads "Already confirmed? Sign in", as on "Check your email".
+
+### 7. A first Home that is not empty
+
+- Until the first page is saved, Home shows today's page and one panel, "What's in Dearo", with four rows, each a link with one line: Journal ("A page for every day"), Thoughts ("Small ideas, any time"), Memories ("Your pages come back a year later"), Goals ("Things you want to do").
+- From the first saved page on, Home is as now.
+
+### 8. Reviews that do not scold
+
+- The week review lists only the days with a page; the strip above keeps the "+" invite on each empty day.
+- The year review starts at the month of the first page ever written when that is in the year shown, and the count reads "N days written since D Month"; earlier years are unchanged.
+
+### 9. Fixes and consistency
+
+- Menus and popovers set their own left alignment, so the shared icon rule cannot centre them; a test pins it.
+- On a phone, an open thought shows "New thought" in its top row.
+- A link-styled button with an icon gets the same gap as a button.
+- A journal day uses the compact place and media row a thought uses, and its Formatting button matches the thought's.
+- A thought's body shows "Write more here (optional)" while empty.
+
 ## Open questions
 
 1. Rename "Wishlist" to "Goals" everywhere a person reads it, including the landing page, Help, Privacy and Terms? Proposed: yes.
 2. Rename "Set aside" to "Paused" (and "Bring back" to "Resume")? Proposed: yes.
 3. Add a per-device "Text size" setting (Standard, Large, Largest)? Proposed: yes, per device.
+4. Show a brand-new Home a "What's in Dearo" panel instead of six empty sections until the first page is saved? Proposed: yes.
 
 ## Acceptance
 
@@ -77,5 +117,6 @@ The descriptions stay; the restore one is split into short sentences.
 - No CSS rule outside the calendar and week grids sets a font size under 14px.
 - The text size choice survives a reload and applies before first paint; at Largest, every page fits a 360px-wide phone without sideways scrolling (e2e).
 - `parseTime` accepts the 12-hour forms above and still refuses "24:00" and "9:75".
+- The newcomer walk-through, run again, shows: the plain age box, a one-box recovery key screen, "What's in Dearo" on a first Home, no "Add a few lines" for empty days in the week list, a year that starts at the first page, a left-aligned account menu, and "New thought" on a phone's open thought.
 - The docs (`docs/codebase/web.md`, `DESIGN.md`) and the public texts use the new names.
 - `bash scripts/ci.sh` passes, or `npm test` and the web build when Docker is not running.
