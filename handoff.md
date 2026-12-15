@@ -72,6 +72,6 @@ Research behind the feature choices: `docs/superpowers/reports/2026-12-07-compet
 ## How to verify
 
 With Docker (the owner's machine and CI): `bash scripts/ci.sh` runs `npm test`, the Go checks against PostgreSQL 18 in Docker, the sqlc drift check and the web build; `bash scripts/e2e-ci.sh` runs the Playwright suite against a throwaway Compose project on `http://localhost:4318`.
-Without Docker (cloud sessions): PostgreSQL 16 from the OS packages, Go via `GOTOOLCHAIN=go1.27.4`, sqlc 1.31.1 from `go install`, and golang-migrate through `go run`; the orchestrator's helper scripts for this live outside the repository (`/var/tmp/daybook-bin/` in its container, with a README) and mirror `scripts/test-api.sh` minus the Docker parts.
+Without Docker (cloud sessions): PostgreSQL 16 from the OS packages, Go via `GOTOOLCHAIN=go1.27.5`, sqlc 1.31.1 from `go install`, and golang-migrate through `go run`; the orchestrator's helper scripts for this live outside the repository (`/var/tmp/daybook-bin/` in its container, with a README) and mirror `scripts/test-api.sh` minus the Docker parts.
 Since the `\x0b` fix, the whole Go suite also passes on PostgreSQL 16.
 govulncheck cannot reach vuln.go.dev from the cloud container; the CI `security` job runs it.
