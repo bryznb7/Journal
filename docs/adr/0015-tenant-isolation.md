@@ -6,7 +6,7 @@ Related: [0011](0011-purge-unverified-and-expired.md), [0026](0026-reminder-clai
 
 ## Context
 
-Dearo keeps every account's journal in the same PostgreSQL tables, told apart by `user_id`.
+Nowment keeps every account's journal in the same PostgreSQL tables, told apart by `user_id`.
 `auth.Service.Middleware` attaches the session's internal numeric user ID, and a query that forgets it would read or change another person's journal.
 A few jobs have to look across accounts: the reminder scheduler finds who is due, and a push endpoint can move between accounts on one browser.
 

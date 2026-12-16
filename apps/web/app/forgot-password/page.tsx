@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { AuthPage } from "../../features/account/auth-page";
 import { ForgotPasswordForm } from "../../features/account/auth-forms";
 
-export const metadata = { title: "Reset password – Dearo" };
+export const metadata = { title: "Reset password – Nowment" };
 
 export default async function ForgotPasswordPage() {
   await connection();

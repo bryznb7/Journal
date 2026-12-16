@@ -163,16 +163,16 @@ test("day marks announce localised, pluralised word counts", () => {
   assert.ok(html.includes(", 1,234 words</span>"));
 });
 
-test("a brand-new account sees What's in Dearo until its first page is saved", () => {
+test("a brand-new account sees What's in Nowment until its first page is saved", () => {
   const fresh = dashboard({ ...empty, wishlist: { active: 0, completed: 0, dropped: 0 } });
   const html = render({ dashboard: fresh, memories: [], goals: [] });
-  assert.ok(html.includes(">What’s in Dearo</h2>"));
+  assert.ok(html.includes(">What’s in Nowment</h2>"));
   for (const [href, name, text] of [["/journal", "Journal", "A page for every day"], ["/thoughts", "Thoughts", "Small ideas, any time"], ["/memories", "Memories", "Your pages come back a year later"], ["/wishlist", "Goals", "Things you want to do"]]) {
     assert.match(html, new RegExp(`href="${href}"[^>]*>.*?<strong>${name}</strong><span>${text}</span>`));
   }
   assert.ok(html.includes("EDITOR"));
   for (const id of ["home-week", "home-memory", "home-earlier", "home-goals", "home-thoughts", "home-year"]) assert.ok(!html.includes(`id="${id}"`), id);
-  assert.ok(!render({ dashboard: { ...fresh, activity: [row(today, 12)] }, memories: [], goals: [] }).includes("What’s in Dearo"));
-  assert.ok(!render({ dashboard: { ...fresh, recentThoughts: [thought(1)] }, memories: [], goals: [] }).includes("What’s in Dearo"));
-  assert.ok(!render({ dashboard: { ...fresh, wishlist: { active: 0, completed: 0, dropped: 1 } }, memories: [], goals: [] }).includes("What’s in Dearo"));
+  assert.ok(!render({ dashboard: { ...fresh, activity: [row(today, 12)] }, memories: [], goals: [] }).includes("What’s in Nowment"));
+  assert.ok(!render({ dashboard: { ...fresh, recentThoughts: [thought(1)] }, memories: [], goals: [] }).includes("What’s in Nowment"));
+  assert.ok(!render({ dashboard: { ...fresh, wishlist: { active: 0, completed: 0, dropped: 1 } }, memories: [], goals: [] }).includes("What’s in Nowment"));
 });

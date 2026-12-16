@@ -138,7 +138,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     setTestNote("");
     try {
       const registration = await navigator.serviceWorker.ready;
-      await registration.showNotification("Dearo", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" });
+      await registration.showNotification("Nowment", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" });
       setTestNote("Test sent. It should appear in a moment.");
     } catch {
       setTestNote("This browser could not show the test.");
@@ -157,10 +157,10 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
   const blocked: Record<string, string> = {
     "not-configured": "Reminders aren't set up on this server yet.",
     unsupported: "This browser can't show reminders.",
-    denied: "Notifications are blocked for Dearo. Allow them in this browser's site settings, then reload this page."
+    denied: "Notifications are blocked for Nowment. Allow them in this browser's site settings, then reload this page."
   };
   const busy = pending || restoring;
-  const permissionText = env?.permission === "granted" ? "Allowed in this browser" : "Not asked yet. Dearo asks when you turn reminders on.";
+  const permissionText = env?.permission === "granted" ? "Allowed in this browser" : "Not asked yet. Nowment asks when you turn reminders on.";
 
   return <section className={`leaf ${frameStyles.pane}`} aria-labelledby="reminder-heading">
     <div className={frameStyles.paneHead}>
@@ -171,7 +171,7 @@ export function ReminderCard({ restoring }: { restoring: boolean }) {
     {!data && !failed && <p className={frameStyles.saveNote} role="status">Loading reminder…</p>}
     {mode && mode !== "ready" && <div className={styles.notice}>
       {mode === "ios-install"
-        ? <p>Add Dearo to your Home Screen (iOS 16.4 or later), open it from there and sign in, then turn reminders on.</p>
+        ? <p>Add Nowment to your Home Screen (iOS 16.4 or later), open it from there and sign in, then turn reminders on.</p>
         : <p>{blocked[mode]}</p>}
       {state?.summary && <>
         <p>{state.summary}</p>

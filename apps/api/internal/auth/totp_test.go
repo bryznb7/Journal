@@ -57,10 +57,10 @@ func TestTOTPURIAndKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parsed.Scheme != "otpauth" || parsed.Host != "totp" || parsed.Path != "/Dearo:me+x@example.test" {
+	if parsed.Scheme != "otpauth" || parsed.Host != "totp" || parsed.Path != "/Nowment:me+x@example.test" {
 		t.Fatalf("uri %s", parsed)
 	}
-	if q := parsed.Query(); q.Get("secret") != key || q.Get("issuer") != "Dearo" || q.Get("digits") != "6" || q.Get("period") != "30" {
+	if q := parsed.Query(); q.Get("secret") != key || q.Get("issuer") != "Nowment" || q.Get("digits") != "6" || q.Get("period") != "30" {
 		t.Fatalf("query %v", q)
 	}
 }

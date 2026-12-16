@@ -101,7 +101,7 @@ test("LegalPage renders the mailto link or the fallback", () => {
 });
 
 test("the product name lives in brand.ts", () => {
-  assert.equal(PRODUCT_NAME, "Dearo");
+  assert.equal(PRODUCT_NAME, "Nowment");
 });
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -156,7 +156,7 @@ test("AC-19 deploy passes the legal settings", () => {
     assert.match(example, new RegExp(`^${n}=\\r?$`, "m"), `.env.example ${n}`);
   }
   for (const n of names) assert.ok(block("api").includes(`${n}: \${${n}:-}`), `api ${n}`);
-  assert.match(example, /^SMTP_FROM_NAME=Dearo\r?$/m);
+  assert.match(example, /^SMTP_FROM_NAME=Nowment\r?$/m);
 });
 
 test("AC-20 privacy says what it must", () => {
@@ -227,6 +227,6 @@ test("privacy states the log rule", () => {
 });
 
 test("privacy says an import is read in the browser and sends only dated text, encrypted", () => {
-  const s = "Import past writing from Day One, Journey, Markdown or text files, or a Dearo backup. The files are read in your browser, and only the dated text is sent to Dearo, encrypted; photos, other media and the files themselves stay on your device.";
+  const s = "Import past writing from Day One, Journey, Markdown or text files, or a Nowment backup. The files are read in your browser, and only the dated text is sent to Nowment, encrypted; photos, other media and the files themselves stay on your device.";
   assert.ok(render(PrivacyText, FULL).includes(s));
 });

@@ -142,7 +142,7 @@ test("AC-17 a 426 POST rethrows client_outdated", async () => {
 
 test("AC-39 a busy 503 POST is retryable", async () => {
   const storage = mapStorage();
-  const busy = Object.assign(new Error("Dearo is busy. Try again in a moment."), { status: 503, code: "busy" });
+  const busy = Object.assign(new Error("Nowment is busy. Try again in a moment."), { status: 503, code: "busy" });
   const save = createThoughtSave(async () => { throw busy; }, null, draftKey, storage);
   await assert.rejects(save(draftValue), (error: unknown) => {
     assert.equal(error, busy);

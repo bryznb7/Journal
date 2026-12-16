@@ -6,7 +6,7 @@ Related: [0019](0019-blank-entry-charset.md), [0033](0033-full-page-load-at-acco
 
 ## Context
 
-Every hard load of a signed-in page showed a blank "Opening Dearo…" until `GET /api/auth/me` answered, then swapped in the whole shell, which moved the page by a layout shift score of 0.15 on a phone and 0.094 on a desktop.
+Every hard load of a signed-in page showed a blank "Opening Nowment…" until `GET /api/auth/me` answered, then swapped in the whole shell, which moved the page by a layout shift score of 0.15 on a phone and 0.094 on a desktop.
 Sections then pushed content down as their reads arrived: Home scored up to 0.30 and Memories 0.46, where the target is below 0.05.
 Cumulative Layout Shift counts elements that were already on screen and moved; an element that appears for the first time, or grows, does not count.
 Home read its dashboard only when the date changed, so after a save its footer said "Saved" while "Last 7 days" and "Your year" still counted no page for today.

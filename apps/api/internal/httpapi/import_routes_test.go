@@ -134,9 +134,9 @@ func TestImportRouteRefusesInvalidBodiesBeforeTheStore(t *testing.T) {
 		{importBody(true, `{"date":"2026-12-01","action":"create",`+sealedDay("a", 1)+`,"extra":1}`), 400, "invalid_import", "Import contains an invalid day."},
 		{importBody(true, `{"date":"2026-12-01",`+sealedDay("a", 1)+`}`), 400, "invalid_import", "Import contains an invalid day."},
 		{importBody(true, `"2026-12-01"`), 400, "invalid_import", "Import contains an invalid day."},
-		{importBody(true, `{"date":"2026-12-01","action":"create","content":"a","excerpt":"`+seal("a")+`","words":1}`), 400, "invalid_import", "Import contains a day Dearo cannot store."},
-		{importBody(true, `{"date":"2026-12-01","action":"create","content":"`+seal("a")+`","excerpt":"a","words":1}`), 400, "invalid_import", "Import contains a day Dearo cannot store."},
-		{importBody(true, importDay("2026-12-01", "create", "a", -1)), 400, "invalid_import", "Import contains a day Dearo cannot store."},
+		{importBody(true, `{"date":"2026-12-01","action":"create","content":"a","excerpt":"`+seal("a")+`","words":1}`), 400, "invalid_import", "Import contains a day Nowment cannot store."},
+		{importBody(true, `{"date":"2026-12-01","action":"create","content":"`+seal("a")+`","excerpt":"a","words":1}`), 400, "invalid_import", "Import contains a day Nowment cannot store."},
+		{importBody(true, importDay("2026-12-01", "create", "a", -1)), 400, "invalid_import", "Import contains a day Nowment cannot store."},
 		{importBody(true, importDay("2026-12-01", "create", "", 0)), 400, "invalid_import", "Import contains a day with no text."},
 		{importBody(false), 400, "invalid_import", "Import must have 1 to 5000 days."},
 		{`{"entries":[` + valid + `],"policy":"skip","dryRun":true}`, 400, "invalid_import", "Import must have entries and dryRun."},
@@ -173,7 +173,7 @@ func TestImportRouteAnswersStoreErrorsWithoutLoggingText(t *testing.T) {
 		body   string
 	}{
 		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"` + postgres.ErrStorageFull.Error() + `"}}` + "\n"},
-		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"},
+		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Nowment is busy. Try again in a moment."}}` + "\n"},
 		{errors.New("secret journal text"), 500, `{"error":{"code":"storage_error","message":"Unable to access local journal storage."}}` + "\n"},
 	} {
 		var logs bytes.Buffer

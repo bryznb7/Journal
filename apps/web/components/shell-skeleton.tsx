@@ -25,7 +25,7 @@ function Leaf({ day }: { day: boolean }) {
 export function ShellSkeleton({ pathname }: { pathname: string }) {
   const kind = skeletonKind(pathname);
   return <>
-    <p className="visually-hidden" role="status">Opening Dearo…</p>
+    <p className="visually-hidden" role="status">Opening Nowment…</p>
     <div className={styles.skeleton} data-kind={kind} aria-hidden="true">
       {kind === "home" && <div className={styles.home}><div className={styles.grid}><Leaf day /><div className={`leaf ${styles.rail}`} /></div></div>}
       {kind === "journal" && <><div className={styles.nav}><span className={styles.pill} /><span className={styles.pill} /></div><Leaf day /></>}

@@ -32,14 +32,14 @@ type Phase =
   | { step: "stopped"; part: number; message: string }
   | { step: "done"; result: ImportResult };
 
-const unreachable = "Dearo could not be reached. Check your connection and try again.";
+const unreachable = "Nowment could not be reached. Check your connection and try again.";
 
 function requestFailure(cause: unknown): string {
   return cause instanceof Error && "status" in cause && cause.message ? cause.message : unreachable;
 }
 
 function readFailure(cause: unknown): string {
-  return cause instanceof PickError ? cause.message : "Dearo could not read these files. Choose them again.";
+  return cause instanceof PickError ? cause.message : "Nowment could not read these files. Choose them again.";
 }
 
 const request = (body: string): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body });
@@ -166,8 +166,8 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
   const leftOut = reading ? leftOutLines(reading, today) : [];
   const settled = phase.step === "importing" || phase.step === "stopped" || phase.step === "done";
 
-  return <Pane id="import-heading" title="Import" text="Bring past writing into Dearo from Day One, Journey, Markdown or text files, or a Dearo backup. The files are read on this device, and only the dated text is sent.">
-    <Row label="Choose what to import" help="A Day One export (JSON or zip), a Journey export zip, Markdown or text files named by date such as 2024-01-05.md, a folder of them, or a Dearo backup. You see what Dearo found before anything changes." wide>
+  return <Pane id="import-heading" title="Import" text="Bring past writing into Nowment from Day One, Journey, Markdown or text files, or a Nowment backup. The files are read on this device, and only the dated text is sent.">
+    <Row label="Choose what to import" help="A Day One export (JSON or zip), a Journey export zip, Markdown or text files named by date such as 2024-01-05.md, a folder of them, or a Nowment backup. You see what Nowment found before anything changes." wide>
       <div className={styles.stack}>
         <div className={frameStyles.actions}>
           <button ref={chooseButton} className="secondary" type="button" disabled={working || restoring} onClick={() => filesInput.current?.click()}>Choose files</button>
@@ -184,7 +184,7 @@ export function ImportPane({ restoring }: { restoring: boolean }) {
       </div>
     </Row>
 
-    {reading && <Row label="What Dearo found" wide>
+    {reading && <Row label="What Nowment found" wide>
       <div className={styles.stack}>
         {sources.length > 0 && <ul className={styles.lines}>{sources.map((line) => <li key={line}>{line}</li>)}</ul>}
         <p className={styles.found} role="status">{foundText(reading)}</p>

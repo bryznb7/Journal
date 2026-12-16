@@ -48,7 +48,7 @@ test("unsafe names, nested zips, encrypted entries and unknown methods are liste
     { name: "export.zip/notes\\2024-01-04.md", reason: reasons.unsafe },
     { name: "export.zip/inner.zip", reason: "Archives inside archives are not read" },
     { name: "export.zip/2024-01-05.md", reason: "Encrypted" },
-    { name: "export.zip/2024-01-06.md", reason: "Compressed in a way Dearo cannot read" }
+    { name: "export.zip/2024-01-06.md", reason: "Compressed in a way Nowment cannot read" }
   ]);
   assert.equal(reasons.unsafe, "Unsafe file name");
   assert.equal(reading.otherFiles, 1);
@@ -110,7 +110,7 @@ test("a zip with more than 50,000 entries or no central directory is refused", a
   }
   const whole = zipBlob([{ name: "2024-01-01.md", data: "x" }]);
   await assert.rejects(read("cut.zip", whole.slice(40)), (error: unknown) => error instanceof PickError && error.message === zipMessages.unreadable);
-  assert.equal(zipMessages.unreadable, "This file is not a zip archive Dearo can read.");
+  assert.equal(zipMessages.unreadable, "This file is not a zip archive Nowment can read.");
 });
 
 test("a zip64 archive is read through its locator and extra fields", async () => {

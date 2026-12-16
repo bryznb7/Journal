@@ -1,5 +1,5 @@
 ---
-name: Dearo
+name: Nowment
 description: A self-hosted journal drawn as a tear-off desk day calendar, one white leaf per day.
 colors:
   ground: "#f3f4f6"
@@ -176,7 +176,7 @@ components:
     height: "44px"
 ---
 
-# Design System: Dearo
+# Design System: Nowment
 
 This file records the Day Leaf design as it ships.
 The tokens and shared primitives live in `app/globals.css`, screen styles in CSS modules beside their components (ADR 0061), and `styles.test.ts` checks the token values and their contrast.
@@ -356,7 +356,7 @@ The `#status` toast is an ink rectangle with `on-ink` text, bottom right on desk
 In order: a 14px muted line ("Week 49 · Day 336 of 365"), the numeral with the weekday and month and a red "Today" mark, the day's question with "Another question", on a journal page a row with Write and Read, Formatting and History, the ruled writing area, and a footer with the word count and save state (and on Home "Open full page").
 
 ### The offline page
-`public/offline.html` is a static page outside Next with its own copy of the tokens: the leaf mark and wordmark, one perforated leaf on a stack with "Can't reach Dearo" and Try again, and, for a remembered account, today's entry in Literata on ruled lines.
+`public/offline.html` is a static page outside Next with its own copy of the tokens: the leaf mark and wordmark, one perforated leaf on a stack with "Can't reach Nowment" and Try again, and, for a remembered account, today's entry in Literata on ruled lines.
 Its fonts and icon come from the service worker's cache (ADR 0036).
 
 ## Interaction

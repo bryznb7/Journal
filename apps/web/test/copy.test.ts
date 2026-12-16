@@ -24,11 +24,27 @@ test("AC-1: no Daybook in web sources", () => {
   }
 });
 
-test("AC-2: Go mail and README intro say Dearo", () => {
+test("AC-1: no Dearo in web sources or Go sources", () => {
+  for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
+    assert.doesNotMatch(text, /Dearo/, file);
+    if (!file.replaceAll("\\", "/").endsWith("lib/crypto.ts")) assert.doesNotMatch(text, /dearo-/, file);
+  }
+  const api = fileURLToPath(new URL("../../api", import.meta.url));
+  const goFiles = readdirSync(api, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".go") && !entry.name.endsWith("_test.go"));
+  assert.ok(goFiles.length > 50);
+  for (const entry of goFiles) {
+    const full = join(entry.parentPath, entry.name);
+    assert.doesNotMatch(readFileSync(full, "utf8"), /Dearo|dearo-/, full);
+  }
+});
+
+test("AC-2: Go mail and README intro say Nowment", () => {
   const routes = repo("apps/api/internal/auth/routes.go");
   assert.ok(!routes.includes("Daybook"));
   assert.ok(!repo("README.md").split("\n## ")[0].includes("Daybook"));
-  for (const text of [routes, read("public/offline.html"), read("public/sw.js")]) assert.ok(text.includes("Dearo"));
+  assert.ok(!repo("README.md").split("\n## ")[0].includes("Dearo"));
+  for (const text of [routes, read("public/offline.html"), read("public/sw.js")]) assert.ok(text.includes("Nowment"));
 });
 
 test("AC-5: internal names stay", () => {

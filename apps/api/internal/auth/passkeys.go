@@ -114,7 +114,7 @@ func relyingParty(origin string) (*webauthn.WebAuthn, error) {
 	timeout := webauthn.TimeoutConfig{Timeout: passkeyCeremonyLifetime, TimeoutUVD: passkeyCeremonyLifetime}
 	return webauthn.New(&webauthn.Config{
 		RPID:                   parsed.Hostname(),
-		RPDisplayName:          "Dearo",
+		RPDisplayName:          "Nowment",
 		RPOrigins:              []string{origin},
 		AuthenticatorSelection: protocol.AuthenticatorSelection{RequireResidentKey: &required, ResidentKey: protocol.ResidentKeyRequirementRequired, UserVerification: protocol.VerificationRequired},
 		Timeouts:               webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
@@ -129,7 +129,7 @@ func (s *Service) passkeysOff(w http.ResponseWriter) bool {
 	if s.passkeys != nil {
 		return false
 	}
-	writeAuthError(w, 404, "passkeys_unavailable", "Passkeys need Dearo on a domain name, such as localhost, not an IP address.")
+	writeAuthError(w, 404, "passkeys_unavailable", "Passkeys need Nowment on a domain name, such as localhost, not an IP address.")
 	return true
 }
 
@@ -314,7 +314,7 @@ func (s *Service) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(user.credentials) >= passkeyMax {
-		writeAuthError(w, 409, "passkey_limit", "You have 10 passkeys, the most Dearo keeps. Remove one to add another.")
+		writeAuthError(w, 409, "passkey_limit", "You have 10 passkeys, the most Nowment keeps. Remove one to add another.")
 		return
 	}
 	creation, session, err := s.passkeys.BeginRegistration(user, webauthn.WithExclusions(webauthn.Credentials(user.credentials).CredentialDescriptors()), webauthn.WithCredentialParameters(webauthn.CredentialParametersRecommendedL3()))
@@ -386,7 +386,7 @@ func (s *Service) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) 
 		writeAuthError(w, http.StatusUnauthorized, "UNAUTHENTICATED", "Sign in required.")
 		return
 	case errors.Is(err, errPasskeyLimit):
-		writeAuthError(w, 409, "passkey_limit", "You have 10 passkeys, the most Dearo keeps. Remove one to add another.")
+		writeAuthError(w, 409, "passkey_limit", "You have 10 passkeys, the most Nowment keeps. Remove one to add another.")
 		return
 	case duplicate(err):
 		writeAuthError(w, 409, "passkey_exists", "This passkey is already on your account.")

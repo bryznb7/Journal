@@ -26,7 +26,7 @@ func requireEncrypted(next http.Handler) http.Handler {
 			switch auth.Encryption(request.Context()) {
 			case "on":
 			case "migrating":
-				writeError(response, apiError{Status: http.StatusConflict, Code: "encryption_in_progress", Message: "Dearo is encrypting your journal. Wait until it finishes, then try again."})
+				writeError(response, apiError{Status: http.StatusConflict, Code: "encryption_in_progress", Message: "Nowment is encrypting your journal. Wait until it finishes, then try again."})
 				return
 			default:
 				writeError(response, apiError{Status: http.StatusConflict, Code: "encryption_required", Message: "Protect your journal with encryption before writing. Reload the page to start."})

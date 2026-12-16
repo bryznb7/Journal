@@ -357,7 +357,7 @@ func TestQuotaAndBusyErrors(t *testing.T) {
 		body   string
 	}{
 		{postgres.ErrStorageFull, 413, `{"error":{"code":"storage_full","message":"` + postgres.ErrStorageFull.Error() + `"}}` + "\n"},
-		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"},
+		{postgres.ErrBusy, 503, `{"error":{"code":"busy","message":"Nowment is busy. Try again in a moment."}}` + "\n"},
 	}
 	for _, route := range routes {
 		for _, c := range cases {
@@ -384,7 +384,7 @@ func TestQuotaAndBusyErrors(t *testing.T) {
 	}
 }
 
-const outdatedBody = "{\"error\":{\"code\":\"client_outdated\",\"message\":\"Dearo has been updated. Reload to continue.\"}}\n"
+const outdatedBody = "{\"error\":{\"code\":\"client_outdated\",\"message\":\"Nowment has been updated. Reload to continue.\"}}\n"
 
 func contractRequest(handler http.Handler, method, path, body, origin, contract string, set bool) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(method, path, strings.NewReader(body))

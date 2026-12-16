@@ -7,7 +7,7 @@ Spec: `docs/superpowers/specs/2026-12-15-plain-and-easy-ux-design.md`.
 
 ## Context
 
-The owner wants people of every age to read Dearo without help, and most help and meta text was 13px grey.
+The owner wants people of every age to read Nowment without help, and most help and meta text was 13px grey.
 The app set every font size and line height in px, so neither a browser's default font size nor an in-app choice could make the words bigger, and the editors draw ruled lines that must stay in step with the line height.
 Scaling the page with CSS `zoom` would also shrink the layout width, so a 360px phone would lay out as a 277px one.
 

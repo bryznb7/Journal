@@ -76,7 +76,7 @@ test("schema 1 and 2 backups get default settings, and schema 1 goals become cus
   assert.equal(year.wishlistItems[0].timeframe, "custom");
 });
 
-test("a backup Dearo cannot restore is refused with the reason", () => {
+test("a backup Nowment cannot restore is refused with the reason", () => {
   const refuse = (value: unknown, message: RegExp) => assert.throws(() => readPlainBackup(value), message);
   refuse({ ...v4(), schemaVersion: 6 }, /Unsupported backup schema/);
   refuse({ ...v5(), dailyEntries: [{ ...v5().dailyEntries[0], place: "Kew" }] }, /invalid place/);
@@ -127,10 +127,10 @@ test("sealing a backup encrypts every text field and counts words", async () => 
   assert.deepEqual(plain.dailyEntries, readPlainBackup(v4()).dailyEntries);
 });
 
-test("a file that is not a Dearo backup gets one plain message", () => {
+test("a file that is not a Nowment backup gets one plain message", () => {
   assert.equal(backupFileError(new SyntaxError("Unexpected token")), NOT_A_BACKUP);
   assert.equal(backupFileError(new Error("Unsupported backup schema.")), NOT_A_BACKUP);
   assert.equal(backupFileError("nope"), NOT_A_BACKUP);
   assert.equal(backupFileError(new Error("Backup contains an invalid goal.")), "Backup contains an invalid goal.");
-  assert.equal(NOT_A_BACKUP, "This file isn't a Dearo backup. Choose the file you downloaded from Dearo's Backup and restore.");
+  assert.equal(NOT_A_BACKUP, "This file isn't a Nowment backup. Choose the file you downloaded from Nowment's Backup and restore.");
 });

@@ -10,7 +10,7 @@ export const LOCATE_TIMEOUT_MS = 15_000;
 export const THOUGHT_PLACE_SCOPE = "thought";
 
 export const placeMessages = {
-  denied: "Dearo can't use your location. Allow location for this site in your browser, or type the place.",
+  denied: "Nowment can't use your location. Allow location for this site in your browser, or type the place.",
   unavailable: "Your device couldn't find where you are. Try again, or type the place.",
   timeout: "Finding your location took too long. Try again, or type the place.",
   unsupported: "This browser can't share your location. Type the place instead.",

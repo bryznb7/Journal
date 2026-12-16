@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-02T00:00:00Z",
-  "title": "Design System: Dearo",
+  "title": "Design System: Nowment",
   "extensions": {
     "colorMeta": {
       "red": { "role": "primary", "displayName": "Calendar Red", "canonical": "#d93a3f", "tonalRamp": ["#3d1012", "#6b1a1d", "#b42a30", "#d93a3f", "#e5686c", "#f09a9c", "#f8cbcc", "#fdeced"] },

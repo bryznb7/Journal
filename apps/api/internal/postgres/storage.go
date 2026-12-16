@@ -14,9 +14,9 @@ const maxUserStorageMiB = 56
 
 const maxUserStorageBytes int64 = maxUserStorageMiB << 20
 
-var ErrStorageFull = errors.New("Your Dearo storage is full (" + strconv.Itoa(maxUserStorageMiB) + " MiB). Delete or shorten something, or delete a day's version history, to keep saving.")
+var ErrStorageFull = errors.New("Your Nowment storage is full (" + strconv.Itoa(maxUserStorageMiB) + " MiB). Delete or shorten something, or delete a day's version history, to keep saving.")
 
-var ErrBusy = errors.New("Dearo is busy. Try again in a moment.")
+var ErrBusy = errors.New("Nowment is busy. Try again in a moment.")
 
 func busy(err error) error {
 	var pgErr *pgconn.PgError

@@ -13,15 +13,15 @@ const doc = {
 };
 
 test("toMarkdown sorts ascending, skips blank entries and ends with one newline", () => {
-  assert.equal(toMarkdown(doc, null), "# Dearo journal\n\n## Tuesday, 31 December 2024\n\nA\n\n## Thursday, 2 January 2025\n\nB\n");
+  assert.equal(toMarkdown(doc, null), "# Nowment journal\n\n## Tuesday, 31 December 2024\n\nA\n\n## Thursday, 2 January 2025\n\nB\n");
 });
 
 test("toMarkdown filters by year", () => {
-  assert.equal(toMarkdown(doc, "2025"), "# Dearo journal – 2025\n\n## Thursday, 2 January 2025\n\nB\n");
+  assert.equal(toMarkdown(doc, "2025"), "# Nowment journal – 2025\n\n## Thursday, 2 January 2025\n\nB\n");
 });
 
-test("AC-6: the download file name is dearo-journal-*", () => {
-  assert.ok(readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8").includes("dearo-journal-"));
+test("AC-6: the download file name is nowment-journal-*", () => {
+  assert.ok(readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8").includes("nowment-journal-"));
 });
 
 test("entryYears lists non-blank years descending", () => {
@@ -44,6 +44,6 @@ test("toMarkdown puts a day's place under its heading", () => {
   };
   assert.equal(
     toMarkdown(placed, null),
-    "# Dearo journal\n\n## Thursday, 2 January 2025\n\n*Kew Gardens (51.4787, -0.2956)*\n\nWalk\n\n## Friday, 3 January 2025\n\n*48.8566, 2.3522*\n\nTrain\n\n## Saturday, 4 January 2025\n\nHome\n"
+    "# Nowment journal\n\n## Thursday, 2 January 2025\n\n*Kew Gardens (51.4787, -0.2956)*\n\nWalk\n\n## Friday, 3 January 2025\n\n*48.8566, 2.3522*\n\nTrain\n\n## Saturday, 4 January 2025\n\nHome\n"
   );
 });

@@ -7,7 +7,7 @@ Related: [0030](0030-page-csp-proxy.md), [0044](0044-keyboard-focus.md).
 ## Context
 
 `/journal/{date}`, `/year/{year}` and `/thoughts/{id}` call `notFound()` for a malformed param, but they answered HTTP 200.
-Next sets the status from an error thrown while it renders the HTML shell, and the `(authenticated)` layout's `AppShell` renders only "Opening Dearo…" on the server, so the page's `notFound()` never runs before the 200 has been sent.
+Next sets the status from an error thrown while it renders the HTML shell, and the `(authenticated)` layout's `AppShell` renders only "Opening Nowment…" on the server, so the page's `notFound()` never runs before the 200 has been sent.
 The page's error then reached the browser in the RSC payload and showed the root `app/not-found.tsx`, the public header and footer included, inside the app shell's `main`, which gave the page two `main` landmarks.
 Crawlers and monitoring saw an invalid URL as a valid page.
 

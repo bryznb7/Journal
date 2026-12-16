@@ -92,7 +92,7 @@ export function LandingPage() {
 
       <section className={styles.closing} aria-labelledby="landing-close">
         <h2 id="landing-close" className={styles.h2}>Start your first page.</h2>
-        <p className={styles.body}>Dearo is by invitation. Ask the person who runs it to add your email address, then create your account with it.</p>
+        <p className={styles.body}>Nowment is by invitation. Ask the person who runs it to add your email address, then create your account with it.</p>
         <Actions />
         <InstallButton className="secondary" />
       </section>

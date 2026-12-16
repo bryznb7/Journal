@@ -205,7 +205,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   };
   if (missing) return <ThoughtMissing filters={filters} />;
 
-  const saveText = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? (savedFresh || !savedAt ? "Saved just now" : savedAtLabel(savedAt)) : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Dearo. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : "";
+  const saveText = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? (savedFresh || !savedAt ? "Saved just now" : savedAtLabel(savedAt)) : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Nowment. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : "";
 
   return <section className={`leaf leaf-perforated ${styles.leaf}`} aria-labelledby="thought-leaf-title">
     <h2 id="thought-leaf-title" className="visually-hidden">{id === null ? "New thought" : "Edit thought"}</h2>

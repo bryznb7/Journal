@@ -177,7 +177,7 @@ export function passkeyMessage(problem: unknown, action: "add" | "sign-in"): str
   const name = problem instanceof Error ? problem.name : "";
   if (name === "AbortError") return "";
   if (name === "NotAllowedError") return action === "add" ? "No passkey was added." : "No passkey was used. Try again, or sign in with your email and password.";
-  if (name === "InvalidStateError" && action === "add") return "This device already has a passkey for your Dearo account.";
+  if (name === "InvalidStateError" && action === "add") return "This device already has a passkey for your Nowment account.";
   if (name === "SecurityError" || name === "NotSupportedError") return action === "add"
     ? "This browser can’t add a passkey here. Try another browser or device."
     : "This browser can’t use a passkey here. Sign in with your email and password.";

@@ -9,14 +9,14 @@ const LOCAL = 0x04034b50;
 const SATURATED = 0xffffffff;
 
 export const zipMessages = {
-  unreadable: "This file is not a zip archive Dearo can read.",
+  unreadable: "This file is not a zip archive Nowment can read.",
   tooManyFiles: "This zip holds more than 50,000 files."
 };
 
 export const zipReasons = {
   unsafe: "Unsafe file name",
   nested: "Archives inside archives are not read",
-  method: "Compressed in a way Dearo cannot read",
+  method: "Compressed in a way Nowment cannot read",
   encrypted: "Encrypted",
   damaged: "Damaged"
 };

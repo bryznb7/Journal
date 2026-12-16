@@ -154,7 +154,7 @@ export function downloadJson(name: string, value: unknown) {
   URL.revokeObjectURL(url);
 }
 
-export const NOT_A_BACKUP = "This file isn't a Dearo backup. Choose the file you downloaded from Dearo's Backup and restore.";
+export const NOT_A_BACKUP = "This file isn't a Nowment backup. Choose the file you downloaded from Nowment's Backup and restore.";
 
 export function backupFileError(cause: unknown): string {
   if (cause instanceof SyntaxError || !(cause instanceof Error) || cause.message === "Unsupported backup schema.") return NOT_A_BACKUP;

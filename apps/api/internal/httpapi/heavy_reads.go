@@ -28,7 +28,7 @@ func (h *heavyReads) acquireRestore(response http.ResponseWriter, request *http.
 	case <-request.Context().Done():
 		return nil, false
 	case <-timer.C:
-		writeError(response, apiError{Status: http.StatusServiceUnavailable, Code: "busy", Message: "Dearo is busy. Try again in a moment."})
+		writeError(response, apiError{Status: http.StatusServiceUnavailable, Code: "busy", Message: "Nowment is busy. Try again in a moment."})
 		return nil, false
 	}
 }

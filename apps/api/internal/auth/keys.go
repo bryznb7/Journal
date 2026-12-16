@@ -104,7 +104,7 @@ func keysRequired(w http.ResponseWriter) {
 }
 
 func passwordUpgrade(w http.ResponseWriter) {
-	writeAuthError(w, 409, "password_upgrade", "Dearo needs your password once more to protect your journal.")
+	writeAuthError(w, 409, "password_upgrade", "Nowment needs your password once more to protect your journal.")
 }
 
 func eraseJournal(ctx context.Context, tx pgx.Tx, id int64) error {

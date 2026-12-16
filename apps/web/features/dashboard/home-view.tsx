@@ -173,7 +173,7 @@ function Guide() {
   return (
     <div className={`panel ${styles.rail}`}>
       <section className={styles.part} data-section="home" aria-labelledby="home-guide">
-        <div className={styles.head}><h2 id="home-guide" className={styles.title}>What’s in Dearo</h2></div>
+        <div className={styles.head}><h2 id="home-guide" className={styles.title}>What’s in Nowment</h2></div>
         <p className={styles.note}>Start with today’s page. These are the other places you can go.</p>
         <ul className={styles.guide}>
           {guide.map(([section, href, name, text]) => (

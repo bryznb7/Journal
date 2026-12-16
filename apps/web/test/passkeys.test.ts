@@ -29,7 +29,7 @@ test("base64url refuses standard base64 and impossible lengths", () => {
 });
 
 const creation: PublicKeyCredentialCreationOptionsJSON = {
-  rp: { id: "localhost", name: "Dearo" },
+  rp: { id: "localhost", name: "Nowment" },
   user: { id: "AQID", name: "me@example.test", displayName: "Me" },
   challenge: "BAUG",
   pubKeyCredParams: [{ type: "public-key", alg: -8 }, { type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
@@ -193,7 +193,7 @@ test("a refused passkey sign-in shows the server's words", async () => {
 test("browser errors read as plain words, and an abort says nothing", () => {
   assert.equal(passkeyMessage(new DOMException("x", "AbortError"), "sign-in"), "");
   assert.match(passkeyMessage(new DOMException("x", "NotAllowedError"), "sign-in"), /^No passkey was used/);
-  assert.equal(passkeyMessage(new DOMException("x", "InvalidStateError"), "add"), "This device already has a passkey for your Dearo account.");
+  assert.equal(passkeyMessage(new DOMException("x", "InvalidStateError"), "add"), "This device already has a passkey for your Nowment account.");
   assert.match(passkeyMessage(new DOMException("x", "SecurityError"), "add"), /can’t add a passkey here/);
   assert.match(passkeyMessage(new TypeError("Failed to fetch"), "sign-in"), /Check your connection/);
   for (const action of ["add", "sign-in"] as const) {
@@ -229,7 +229,7 @@ test("the web keeps the API's passkey limit and renews the autofill request insi
   assert.equal(PASSKEY_MAX, stated.passkeys);
   assert.ok(PASSKEY_RENEW_MS < stated.passkeyMinutes * 60 * 1000);
   const card = readFileSync(new URL("../features/account/passkeys-card.tsx", import.meta.url), "utf8");
-  assert.match(card, /You have 10 passkeys, the most Dearo keeps/);
+  assert.match(card, /You have 10 passkeys, the most Nowment keeps/);
   assert.match(card, /className="secondary" onClick=\{openAdd\}>Add a passkey/);
   assert.doesNotMatch(card, /className="primary"/);
 });

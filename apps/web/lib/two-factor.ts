@@ -14,7 +14,7 @@ export function cleanCode(input: string): string {
 
 export function recoveryCodesFile(codes: string[], email: string, created: Date): string {
   return [
-    "Dearo recovery codes",
+    "Nowment recovery codes",
     `Account: ${email}`,
     `Created: ${created.toISOString().slice(0, 10)}`,
     "",

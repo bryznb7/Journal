@@ -40,7 +40,7 @@ const SIGN_IN_WORDS: Record<string, string> = {
 };
 
 const SIGN_UP_WORDS: Record<string, string> = {
-  signup_closed: "This Dearo is invite-only and that address isn’t on its list. Ask the person who runs it to add you.",
+  signup_closed: "This Nowment is invite-only and that address isn’t on its list. Ask the person who runs it to add you.",
   email_in_use: "That email already has an account. Sign in, or reset your password if you’ve forgotten it.",
 };
 
@@ -272,8 +272,8 @@ export function SignUpForm({ siteKey }: { siteKey?: string }) {
     <SwitchLine lead="Already verified?" href="/sign-in">Sign in</SwitchLine>
   </>;
   return <>
-    <AuthHead title="Create your Dearo" lede="What you write stays private to you." />
-    {inviteOnly && <p className={styles.allowlist}>Sign up with the email address the person who runs this Dearo added for you.</p>}
+    <AuthHead title="Create your Nowment" lede="What you write stays private to you." />
+    {inviteOnly && <p className={styles.allowlist}>Sign up with the email address the person who runs this Nowment added for you.</p>}
     <form className={styles.form} onSubmit={submit} aria-labelledby="auth-title">
       <div className="field">
         <label htmlFor="sign-up-name">Display name</label>
@@ -466,7 +466,7 @@ export function ResetPasswordForm() {
         <input id="reset-recovery" autoComplete="off" spellCheck={false} value={recoveryText} onChange={(event) => setRecoveryText(event.currentTarget.value)} required />
       </div>}
       {protectedJournal && hasKey === false && !done && <div className="field">
-        <p role="alert" className={styles.formLede}>Without the recovery key nobody, including Dearo, can unlock what you wrote. A new password starts an empty journal and erases every entry, thought and goal now.</p>
+        <p role="alert" className={styles.formLede}>Without the recovery key nobody, including Nowment, can unlock what you wrote. A new password starts an empty journal and erases every entry, thought and goal now.</p>
         <label htmlFor="reset-erase">Type “{ERASE_PHRASE}” to continue</label>
         <input id="reset-erase" autoComplete="off" value={phrase} onChange={(event) => setPhrase(event.currentTarget.value)} required />
       </div>}

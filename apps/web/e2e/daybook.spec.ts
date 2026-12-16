@@ -12,7 +12,7 @@ import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, s
 import { daysDuring, oneOf, pathDay } from "./today";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
-const OFFLINE = "Can't reach Dearo. Kept on this device, will retry";
+const OFFLINE = "Can't reach Nowment. Kept on this device, will retry";
 const CONFLICT = "This device has unsaved text from before the latest saved version.";
 const STALE_BASE = "2000-01-01T00:00:00Z";
 const userIdOf = async (page: Page): Promise<string> => (await (await page.request.get("/api/auth/me")).json()).id;
@@ -862,8 +862,8 @@ test("markdown export downloads the whole journal", async ({ page }) => {
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download as text" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("dearo-journal-all.md");
-  expect((await readFile(await download.path(), "utf8")).startsWith("# Dearo journal")).toBe(true);
+  expect(download.suggestedFilename()).toBe("nowment-journal-all.md");
+  expect((await readFile(await download.path(), "utf8")).startsWith("# Nowment journal")).toBe(true);
 });
 
 test("print view opens from Settings with the title page and the chosen days", async ({ page }) => {
@@ -885,9 +885,9 @@ test("print view opens from Settings with the title page and the chosen days", a
   }
   await page.getByRole("button", { name: "Open print view" }).click();
   await expect(page).toHaveURL(/\/print\?from=2026-09-01&to=2026-09-30$/);
-  await expect(page).toHaveTitle("Dearo journal – 1 to 30 September 2026");
+  await expect(page).toHaveTitle("Nowment journal – 1 to 30 September 2026");
   const sheet = page.getByRole("article");
-  await expect(sheet.getByRole("heading", { level: 1, name: "Dearo journal" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { level: 1, name: "Nowment journal" })).toBeVisible();
   await expect(sheet.getByText("1 to 30 September 2026", { exact: true })).toBeVisible();
   await expect(sheet.getByText("1 day · 4 words", { exact: true })).toBeVisible();
   await expect(sheet.getByRole("heading", { level: 2 })).toHaveText(["Wednesday 2 September 2026"]);
@@ -1087,7 +1087,7 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
   await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.continue());
 
   await page.goto("/dashboard");
-  const guide = page.getByRole("region", { name: "What’s in Dearo" });
+  const guide = page.getByRole("region", { name: "What’s in Nowment" });
   await expect(guide).toBeVisible();
   for (const [name, href] of [["Journal", "/journal"], ["Thoughts", "/thoughts"], ["Memories", "/memories"], ["Goals", "/wishlist"]]) await expect(guide.getByRole("link", { name: new RegExp(`^${name} `) })).toHaveAttribute("href", href);
   await expect(page.getByRole("region", { name: "Last 7 days", exact: true })).toHaveCount(0);
@@ -1234,7 +1234,7 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
 
   await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied" }));
   await page.goto("/settings#reminder");
-  await expect(card(page).getByText("Notifications are blocked for Dearo.")).toBeVisible();
+  await expect(card(page).getByText("Notifications are blocked for Nowment.")).toBeVisible();
   await expect(card(page).getByText(summary)).toBeVisible();
   await card(page).getByRole("button", { name: "Turn off reminders" }).click();
   await expect(page.locator("#status")).toContainText("Reminder turned off.");
@@ -1252,7 +1252,7 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
   const iphone = await context.newPage();
   await iphone.addInitScript((ua) => Object.defineProperty(navigator, "userAgent", { get: () => ua }), IPHONE);
   await iphone.goto("/settings#reminder");
-  await expect(card(iphone).getByText("Add Dearo to your Home Screen (iOS 16.4 or later)")).toBeVisible();
+  await expect(card(iphone).getByText("Add Nowment to your Home Screen (iOS 16.4 or later)")).toBeVisible();
   await expect(card(iphone).getByRole("button", { name: "Turn off reminders" })).toBeVisible();
   expect(devices).toEqual([]);
 });
@@ -1296,7 +1296,7 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
 });
 
 const storageFullMessage = (): string => JSON.parse(readFileSync(join(test.info().project.testDir, "../../api/internal/postgres/testdata/storage-cap.json"), "utf8")).storageFullMessage;
-const OUTDATED = "Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device.";
+const OUTDATED = "Nowment has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device.";
 const refuse = (status: number, code: string, message: string) => (route: Route) =>
   route.request().method() === "PUT" || route.request().method() === "POST"
     ? route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message } }) })
@@ -1324,7 +1324,7 @@ test("a full account shows the server message and keeps the writing", async ({ p
 });
 
 test("an outdated page shows the reload banner, no Retry save, and Reload runs without a dialog", async ({ page }) => {
-  await page.route("**/api/journal/*", refuse(426, "client_outdated", "Dearo has been updated. Reload to continue."));
+  await page.route("**/api/journal/*", refuse(426, "client_outdated", "Nowment has been updated. Reload to continue."));
   await page.goto("/journal/2026-09-02");
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(editor).toBeEnabled();

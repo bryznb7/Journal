@@ -167,7 +167,7 @@ func requireContract(minimum int, next http.Handler) http.Handler {
 				value = 0
 			}
 			if value < minimum {
-				writeError(response, apiError{Status: http.StatusUpgradeRequired, Code: "client_outdated", Message: "Dearo has been updated. Reload to continue."})
+				writeError(response, apiError{Status: http.StatusUpgradeRequired, Code: "client_outdated", Message: "Nowment has been updated. Reload to continue."})
 				return
 			}
 		}

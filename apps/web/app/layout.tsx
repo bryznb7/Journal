@@ -18,7 +18,7 @@ const figtree = localFont({
   weight: "400 800"
 });
 
-export const metadata: Metadata = { title: "Dearo", appleWebApp: { capable: true, title: "Dearo" } };
+export const metadata: Metadata = { title: "Nowment", appleWebApp: { capable: true, title: "Nowment" } };
 export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
   themeColor: [

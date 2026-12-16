@@ -6,7 +6,7 @@ Related: [0007](0007-client-address.md), [0005](0005-sign-in-lockout.md), [0066]
 
 ## Context
 
-Sign-up, resend-verification, forgot-password and email change each send mail to an address the caller types, so without a per-address budget they turn Dearo into a way to flood a stranger's inbox and to burn the operator's daily sending quota.
+Sign-up, resend-verification, forgot-password and email change each send mail to an address the caller types, so without a per-address budget they turn Nowment into a way to flood a stranger's inbox and to burn the operator's daily sending quota.
 A budget is only useful if the requests it guards are the ones that spend it.
 When an unrelated failure spends it instead, an attacker can exhaust a victim's budget without sending anything, or a legitimate user is refused because of someone else's traffic.
 The `manage:<user id>` limiter on account changes is cleared by every successful change, so on its own it does not bound how much mail a signed-in user can send through email changes.

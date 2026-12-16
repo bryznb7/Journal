@@ -19,7 +19,7 @@ export const reasons = {
   noDate: "No date in the file name or front matter",
   notText: "Not a text file",
   notJson: "Not valid JSON",
-  unknownJson: "Not a Day One, Journey or Dearo file",
+  unknownJson: "Not a Day One, Journey or Nowment file",
   tooLargeText: "Larger than 8 MiB",
   tooLargeJson: "Larger than 200 MiB"
 };
@@ -324,7 +324,7 @@ export function sourceLines({ dayOne, journey, text, dearo }: ImportSources): st
   if (dayOne.files) lines.push(`Day One: ${count(dayOne.files, "file", "files")}, ${count(dayOne.entries, "entry", "entries")}`);
   if (journey.files) lines.push(`Journey: ${count(journey.files, "file", "files")}${journey.entries === journey.files ? "" : `, ${count(journey.entries, "entry", "entries")}`}`);
   if (text.files) lines.push(`Markdown or text: ${count(text.files, "file", "files")}`);
-  if (dearo.files) lines.push(`Dearo backup: ${count(dearo.files, "file", "files")}, ${count(dearo.days, "day", "days")}`);
+  if (dearo.files) lines.push(`Nowment backup: ${count(dearo.files, "file", "files")}, ${count(dearo.days, "day", "days")}`);
   return lines;
 }
 
@@ -336,8 +336,8 @@ export function leftOutLines(reading: ImportReading, today: string): string[] {
   const lines: string[] = [];
   if (reading.media) lines.push(`Photos and other media in ${count(reading.media, "entry", "entries")} were left out; only the text is imported.`);
   if (reading.otherFiles) lines.push(`${count(reading.otherFiles, "other file, such as a photo, was", "other files, such as photos, were")} not read.`);
-  if (reading.droppedTags.length) lines.push(`Tags Dearo cannot keep: ${reading.droppedTags.join(", ")}.`);
-  if (reading.backupOther) lines.push(`Only journal days are imported from a Dearo backup; ${count(reading.backupOther, "thought or goal was", "thoughts and goals were")} left out.`);
+  if (reading.droppedTags.length) lines.push(`Tags Nowment cannot keep: ${reading.droppedTags.join(", ")}.`);
+  if (reading.backupOther) lines.push(`Only journal days are imported from a Nowment backup; ${count(reading.backupOther, "thought or goal was", "thoughts and goals were")} left out.`);
   if (reading.future) lines.push(`${count(reading.future, "day dated in the future was", "days dated in the future were")} left out.`);
   if (reading.tooLong.length) lines.push(`Too long for one day: ${reading.tooLong.map((date) => shortDay(date, today)).join(", ")}.`);
   for (const { name, reason } of reading.notImported) lines.push(`${name}: ${reason}.`);
@@ -348,7 +348,7 @@ export function planLines(preview: ImportPreview, policy: ImportPolicy): string[
   const plan = preview[policy];
   const lines: string[] = [];
   if (plan.created) lines.push(`${count(plan.created, "new day", "new days")} to add.`);
-  if (plan.identical) lines.push(`${count(plan.identical, "day is", "days are")} already the same in Dearo.`);
+  if (plan.identical) lines.push(`${count(plan.identical, "day is", "days are")} already the same in Nowment.`);
   if (preview.conflicts.length) lines.push(`${count(preview.conflicts.length, "day you have already written has", "days you have already written have")} different text.`);
   if (plan.skipped) lines.push(`${count(plan.skipped, "day keeps", "days keep")} only your text.`);
   if (plan.merged) lines.push(`${count(plan.merged, "day gets", "days get")} the imported text below yours.`);
@@ -366,7 +366,7 @@ export function storageText(preview: ImportPreview, policy: ImportPolicy): strin
   if (bytes <= 0 || preview.used + bytes <= preview.cap) return null;
   const needed = (Math.ceil((bytes / MiB) * 10) / 10).toFixed(1);
   const free = (Math.floor((Math.max(0, preview.cap - preview.used) / MiB) * 10) / 10).toFixed(1);
-  return `This import needs about ${needed} MiB more and your Dearo has ${free} MiB free.`;
+  return `This import needs about ${needed} MiB more and your Nowment has ${free} MiB free.`;
 }
 
 export function importQuestion(plan: ImportResult): string {
@@ -387,14 +387,14 @@ export function importResultText(result: ImportResult): string {
   if (result.replaced) actions.push(`replaced ${count(result.replaced, "day", "days")}`);
   if (result.merged) actions.push(`added to ${count(result.merged, "day", "days")}`);
   const sentences = [actions.length ? `${capital(joinAnd(actions))}.` : "Nothing new to import."];
-  if (result.identical) sentences.push(`${count(result.identical, "day was", "days were")} already in Dearo.`);
+  if (result.identical) sentences.push(`${count(result.identical, "day was", "days were")} already in Nowment.`);
   if (result.skipped) sentences.push(`${count(result.skipped, "day you had already written was", "days you had already written were")} left as written.`);
   if (result.tooLong.length) sentences.push(`${count(result.tooLong.length, "day was", "days were")} left as written, because both texts together would be too long.`);
   return sentences.join(" ");
 }
 
 export function checkingText(part: number, parts: number): string {
-  return parts > 1 ? `Checking part ${part + 1} of ${parts}…` : "Checking what is already in Dearo…";
+  return parts > 1 ? `Checking part ${part + 1} of ${parts}…` : "Checking what is already in Nowment…";
 }
 
 export function progressText(part: number, batches: ImportEntry[][]): string {

@@ -8,7 +8,7 @@ Related: [0003](0003-session-start-rechecks-credentials.md), [0004](0004-credent
 
 A password plus a six-digit code is slow to type on a phone, and a password can be reused or phished.
 A WebAuthn discoverable credential (a passkey) signs in with the device's screen lock, is bound to one site, and leaves only a public key on the server.
-WebAuthn verification is easy to get subtly wrong (CBOR, COSE keys, the flags, the counter, the origin), and Dearo has no other dependency that does it.
+WebAuthn verification is easy to get subtly wrong (CBOR, COSE keys, the flags, the counter, the origin), and Nowment has no other dependency that does it.
 Browsers and `go-webauthn` both refuse an IP address as a relying party ID, and the local default origin is `http://127.0.0.1:4318`.
 The web app treats a 401 from an account route as a lost session (ADR 0040), and every failed sign-in answer must not reveal whether an account exists.
 
@@ -33,7 +33,7 @@ Removing a passkey ends no session and adding one ends none.
 A password change or reset removes every passkey and pending ceremony of the account (`removePasskeys`) in the transaction that revokes sessions (ADR 0004), because a passkey sign-in skips the two-factor code: a passkey added by someone who knew the password must not outlive the owner's recovery.
 An email change keeps passkeys, since it is not a recovery step and the passkeys give the owner a way back in if someone else changed the address.
 The Passkeys block, the Password block and Help say so, and the Passkeys block asks the person to remove passkeys they do not recognise.
-The web sends `clientExtensionResults: {}`, because Dearo asks for no extension and the library refuses outputs nobody asked for.
+The web sends `clientExtensionResults: {}`, because Nowment asks for no extension and the library refuses outputs nobody asked for.
 The sign-in page starts a conditional request on load when the browser offers one and renews it every four minutes, inside the five-minute ceremony, but only while the tab is visible: a hidden tab starts or renews when it is next seen, so background tabs on a shared address cannot spend its `passkey-begin:` limit; it starts again by itself only after the server refused a passkey the person chose or after an attempt from the "Sign in with a passkey" button ended, so a failing begin can never loop.
 
 ## Consequences

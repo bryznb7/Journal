@@ -28,7 +28,7 @@ Each of these is an identifier, not display text. Renaming it breaks existing us
 - **Every `daybook` name** that the Dearo rename already kept: the repo, the Compose project, `DAYBOOK_*` env vars, the Go module, `daybook-*` workflows, the `daybook_session` cookie, `daybook:*` storage keys, the `daybook-` cache prefix, `X-Daybook-*` headers, `useDaybook` and `DaybookContext`.
 - **The internal import source key** `sources.dearo` in `lib/journal-import.ts`. Only its label text changes.
 - **The owner's server files** named in the README runbook (`/etc/systemd/journald.conf.d/dearo.conf`, `/etc/sysctl.d/90-dearo.conf`, `/etc/systemd/logind.conf.d/dearo.conf`). They already exist on the server, and the runbook must keep matching them.
-- **Test fixtures** that use `dearo` only as a placeholder host or package (`dearo.example`, `dearo.test`, `dearo.invalid`, `app.dearo.twa` in `test/assetlinks.test.ts`). They may stay or change; the plan changes the visible ones for consistency.
+- **Test fixtures** that use `dearo` only as a placeholder host or package (`dearo.example`, `dearo.test`, `dearo.invalid`, `app.dearo.twa` in `test/assetlinks.test.ts`). They stay, and so do the `dearo-2026-12-01.json` import fixtures, which show that an old backup still imports.
 
 ## Current evidence
 
@@ -67,11 +67,11 @@ Each of these is an identifier, not display text. Renaming it breaks existing us
 - AC-9: internal names stay (the existing AC-5 pins in `copy.test.ts` still pass).
 - AC-10: `bash scripts/ci.sh` passes.
 
-## Open questions for the owner
+## Owner decisions
 
-1. **Spelling.** "Nowment", with a capital N and the rest lower case, everywhere, including the email sender name (`SMTP_FROM_NAME`). Is that right?
-2. **Legal text.** The privacy and terms pages show the product name through `PRODUCT_NAME`, and you approved that text on 2026-12-15. Does the name change need your lawyer to look again, or is it covered?
+1. **Spelling.** Answered 2026-12-16: "Nowment", with a capital N and the rest lower case, everywhere, including `SMTP_FROM_NAME`.
+2. **Legal text.** Answered 2026-12-16: covered. Only the product name changes on the approved pages; no promise changes.
 3. **Google Play.** Answered 2026-12-16: the app is not published yet, so the README package example becomes `app.nowment.twa`.
 4. **Domain.** Answered 2026-12-16: `nowment.app` is not registered yet. Production keeps its `*.ts.net` origin, and the origin move gets its own spec once the domain is registered.
-5. **Old backups.** Is one help sentence ("Backups made before the name changed, named dearo-…, still restore") enough, or should the import pane say "Nowment or Dearo backup"?
-6. **Trademark.** Do you want a trademark search (USPTO, EUIPO) before merging, or before the public launch?
+5. **Old backups.** Answered 2026-12-16: one help sentence saying that backups made before the name changed, named `dearo-…`, still restore.
+6. **Trademark.** Answered 2026-12-16: the owner runs the search before the public launch, not before merging.

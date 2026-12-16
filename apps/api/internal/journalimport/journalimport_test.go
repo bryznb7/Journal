@@ -65,9 +65,9 @@ func TestParseRefusesEachInvalidImportWithItsOwnMessage(t *testing.T) {
 		{body(`[` + day("2026-1-01", "create", sealed("a"), 1) + `]`), "Import contains an invalid date."},
 		{body(`[` + day("2026-12-09", "create", sealed("a"), 1) + `]`), "Import contains a date in the future."},
 		{body(`[` + good + `,` + day("2026-01-01", "merge", sealed("b"), 1) + `]`), "Import contains the same date twice."},
-		{body(`[` + day("2026-01-01", "create", "plain text", 2) + `]`), "Import contains a day Dearo cannot store."},
-		{body(`[` + day("2026-01-01", "create", sealed(strings.Repeat("a", daily.MaxDayBytes+1)), 1) + `]`), "Import contains a day Dearo cannot store."},
-		{body(`[` + day("2026-01-01", "create", sealed("a"), -1) + `]`), "Import contains a day Dearo cannot store."},
+		{body(`[` + day("2026-01-01", "create", "plain text", 2) + `]`), "Import contains a day Nowment cannot store."},
+		{body(`[` + day("2026-01-01", "create", sealed(strings.Repeat("a", daily.MaxDayBytes+1)), 1) + `]`), "Import contains a day Nowment cannot store."},
+		{body(`[` + day("2026-01-01", "create", sealed("a"), -1) + `]`), "Import contains a day Nowment cannot store."},
 		{body(`[` + day("2026-01-01", "create", sealed(""), 0) + `]`), "Import contains a day with no text."},
 	} {
 		_, err := Parse(object(t, test.body), today)

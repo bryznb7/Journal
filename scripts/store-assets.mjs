@@ -98,7 +98,7 @@ async function featureGraphic(browser) {
     document.documentElement.dataset.theme = "light";
     document.body.innerHTML = `<div style="width:1024px;height:500px;box-sizing:border-box;padding:0 88px;display:flex;align-items:center;gap:56px;background:var(--page);color:var(--text)">
       <div style="width:188px;height:188px;flex:none;border-radius:42px;overflow:hidden;box-shadow:0 24px 60px rgb(28 28 26 / .18)">${svg.replace("<svg ", '<svg style="display:block;width:188px;height:188px" ')}</div>
-      <div><p style="margin:0;font:600 92px/1 var(--reading);letter-spacing:-.02em">Dearo</p>
+      <div><p style="margin:0;font:600 92px/1 var(--reading);letter-spacing:-.02em">Nowment</p>
       <p style="margin:18px 0 0;font:500 34px/1.25 var(--reading)">Dear diary, just for you.</p>
       <p style="margin:22px 0 0;font:500 22px/1.4 var(--ui);color:var(--text-muted)">A private daily journal: write, look back, keep it yours.</p></div></div>`;
   }, icon);

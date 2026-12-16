@@ -19,7 +19,7 @@ test("the worker is registered in production only", () => {
 test("AC-17: both editors label Offline in the footer only, never in the toast", () => {
   for (const file of ["features/journal/day-editor.tsx", "features/thoughts/thought-editor-page.tsx"]) {
     const source = read(file);
-    assert.ok(source.includes("Can't reach Dearo. Kept on this device, will retry"), file);
+    assert.ok(source.includes("Can't reach Nowment. Kept on this device, will retry"), file);
     assert.doesNotMatch(source, /setStatus\([^\n]*Offline/, file);
   }
 });
@@ -139,7 +139,7 @@ test("AC-17 UpdateBanner", () => {
   const html = renderToStaticMarkup(createElement(UpdateBanner));
   assert.ok(html.includes('class="update-banner"'));
   assert.ok(html.includes('role="alert"'));
-  assert.ok(html.includes("Dearo has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device."));
+  assert.ok(html.includes("Nowment has been updated. Reload to continue. Unsaved journal and thought writing is kept on this device."));
   assert.ok(html.includes('<button type="button">Reload</button>'));
 });
 

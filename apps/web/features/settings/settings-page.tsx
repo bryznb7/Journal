@@ -235,9 +235,9 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
     setDownloadError("");
     try {
       const { doc } = await fetchSealedBackup(vault.userId);
-      downloadJson(`dearo-${today}.json`, await openBackup(vault, doc));
+      downloadJson(`nowment-${today}.json`, await openBackup(vault, doc));
     } catch (cause) {
-      setDownloadError(cause instanceof Error && cause.message ? cause.message : "Dearo could not prepare the backup. Try again.");
+      setDownloadError(cause instanceof Error && cause.message ? cause.message : "Nowment could not prepare the backup. Try again.");
     } finally { setDownloading(false); }
   };
   const [preview, setPreview] = useState(restorePrompt);
@@ -280,7 +280,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
       </form>
     </Row>
 
-    {confirmRestore && <ConfirmDialog title="Replace everything with this backup?" description="Everything in Dearo now is replaced by the backup. Version history is cleared, because backups do not hold it. Unsaved writing on this device is deleted. Photos and audio on days stay. Photos and audio on thoughts are deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
+    {confirmRestore && <ConfirmDialog title="Replace everything with this backup?" description="Everything in Nowment now is replaced by the backup. Version history is cleared, because backups do not hold it. Unsaved writing on this device is deleted. Photos and audio on days stay. Photos and audio on thoughts are deleted." confirmLabel="Restore backup" tone="neutral" onClose={() => setConfirmRestore(false)} onConfirm={async () => {
       lockSettings();
       setRestoring(true);
       try {
@@ -326,11 +326,11 @@ function MediaDownloadRow() {
     try {
       const { blob, count, skipped } = await mediaArchive(plainApi, vault, (done, total) => setProgress(total ? `Unlocking ${done} of ${total}…` : ""));
       if (count === 0 && skipped === 0) { setProgress("There are no photos or audio to download."); return; }
-      downloadBlob(`dearo-photos-and-audio-${today}.zip`, blob);
+      downloadBlob(`nowment-photos-and-audio-${today}.zip`, blob);
       setProgress(skipped ? `Downloaded ${count}. ${skipped} could not be opened and were left out.` : `Downloaded ${count}.`);
     } catch (cause) {
       setProgress("");
-      setError(cause instanceof Error && cause.message ? cause.message : "Dearo could not prepare the download. Try again.");
+      setError(cause instanceof Error && cause.message ? cause.message : "Nowment could not prepare the download. Try again.");
     } finally { setBusy(false); }
   };
 
@@ -365,7 +365,7 @@ function MarkdownPane() {
   const years = markdownDoc ? entryYears(markdownDoc) : [];
 
   return <Pane id="markdown-heading" title="Download as text" text="Your journal as a Markdown text file you can open and read anywhere. It cannot be restored, so keep a backup too.">
-    {!markdownDoc && <Row label="Your entries" help="Dearo gathers your journal first, then you choose a year.">
+    {!markdownDoc && <Row label="Your entries" help="Nowment gathers your journal first, then you choose a year.">
       {markdownState === "idle" && <button className="secondary" type="button" onClick={() => { void loadMarkdown(); }}>Load entries</button>}
       {markdownState === "loading" && <p className={frameStyles.saveNote} role="status">Loading entries…</p>}
       {markdownState === "error" && <div role="alert" className={frameStyles.actions}><p className={frameStyles.error}>{markdownError}</p><button className="secondary" type="button" onClick={() => { void loadMarkdown(); }}>Retry</button></div>}
@@ -376,7 +376,7 @@ function MarkdownPane() {
         <option value="">All entries</option>
         {years.map((year) => <option key={year} value={year}>{year}</option>)}
       </select>
-      <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`dearo-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download as text</button>
+      <button className="primary" type="button" onClick={() => { const year = markdownYear || null; downloadText(`nowment-journal-${year ?? "all"}.md`, toMarkdown(markdownDoc, year)); }}>Download as text</button>
     </Row>}
   </Pane>;
 }

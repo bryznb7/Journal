@@ -7,7 +7,7 @@ export const metadata = { description: "A private daily journal with memories, t
 
 export default async function Home() {
   if ((await cookies()).has("daybook_session")) {
-    return <><LegacyHashRedirect fallback="/dashboard" /><p className="opening-status" role="status">Opening Dearo…</p></>;
+    return <><LegacyHashRedirect fallback="/dashboard" /><p className="opening-status" role="status">Opening Nowment…</p></>;
   }
   return <><LegacyHashRedirect fallback={null} /><StandaloneRedirect /><LandingPage /></>;
 }

@@ -323,7 +323,7 @@ func TestSMTPFromNameConfig(t *testing.T) {
 		"SMTP_FROM":      "daybook@localhost",
 	}
 	get := func(key string) string { return values[key] }
-	for value, want := range map[string]string{"": "", " Dearo ": "Dearo", strings.Repeat("日", 64): strings.Repeat("日", 64)} {
+	for value, want := range map[string]string{"": "", " Nowment ": "Nowment", strings.Repeat("日", 64): strings.Repeat("日", 64)} {
 		values["SMTP_FROM_NAME"] = value
 		if config, err := Load(get); err != nil || config.SMTPFromName != want {
 			t.Fatalf("SMTP_FROM_NAME %q = %q, %v", value, config.SMTPFromName, err)

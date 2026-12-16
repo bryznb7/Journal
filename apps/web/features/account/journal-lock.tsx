@@ -33,7 +33,7 @@ export function RecoveryKeySetup({ email, userId, password: knownPassword, renew
   function download() {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([recoveryFile(formatted, email)], { type: "text/plain" }));
-    link.download = "dearo-recovery-key.txt";
+    link.download = "nowment-recovery-key.txt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     setNotice("Recovery key downloaded.");
@@ -68,7 +68,7 @@ export function RecoveryKeySetup({ email, userId, password: knownPassword, renew
       <button type="button" className="primary" onClick={download}>Download</button>
       <button type="button" className="secondary" onClick={copy}>Copy</button>
     </div>
-    {!renew && <p className={styles.fine}>Dearo locks your journal in your browser with your password, so nobody else can read it, not even the people who run Dearo. That also means nobody can reset it for you: without your password or this key, your journal is lost.</p>}
+    {!renew && <p className={styles.fine}>Nowment locks your journal in your browser with your password, so nobody else can read it, not even the people who run Nowment. That also means nobody can reset it for you: without your password or this key, your journal is lost.</p>}
     {notice && <p role="status" className={forms.notice}>{notice}</p>}
     <form className={forms.form} onSubmit={submit} aria-labelledby="recovery-title">
       {askPassword && <PasswordField id="recovery-password" autoComplete="current-password" value={password} onChange={setPassword} hint={renew ? "Enter your password to make the new key." : "Enter your password to protect your journal."} invalid={!!error && !password} errorId="recovery-error" />}
@@ -148,7 +148,7 @@ export function EncryptingJournal({ api, vault, onDone }: { api: ApiClient; vaul
   const count = new Intl.NumberFormat();
   return <section className={styles.panel} aria-labelledby="encrypting-title">
     <h1 id="encrypting-title">Encrypting your journal</h1>
-    <p className={styles.warning}>Keep this page open. If you close it, Dearo carries on the next time you sign in.</p>
+    <p className={styles.warning}>Keep this page open. If you close it, Nowment carries on the next time you sign in.</p>
     <div className={styles.bar} role="progressbar" aria-labelledby="encrypting-title" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
       <span className={styles.fill} style={{ width: `${percent}%` }} />
     </div>

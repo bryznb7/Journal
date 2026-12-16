@@ -149,12 +149,12 @@ func tokenLifetime(purpose string) time.Duration {
 }
 
 func (s *Service) sendLink(to, purpose, raw string) error {
-	path, subject, body := "/verify-email", "Verify your Dearo email", "Open this link to verify your Dearo email:\n"
+	path, subject, body := "/verify-email", "Verify your Nowment email", "Open this link to verify your Nowment email:\n"
 	if purpose == "reset" {
-		path, subject, body = "/reset-password", "Reset your Dearo password", "Open this link to reset your Dearo password:\n"
+		path, subject, body = "/reset-password", "Reset your Nowment password", "Open this link to reset your Nowment password:\n"
 	}
 	if purpose == "email" {
-		subject, body = "Confirm your new Dearo email", "Open this link to confirm your new Dearo email:\n"
+		subject, body = "Confirm your new Nowment email", "Open this link to confirm your new Nowment email:\n"
 	}
 	link := s.origin + path + "#token=" + url.QueryEscape(raw)
 	if purpose == "email" {
@@ -217,7 +217,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 				writeAuthError(w, 429, "rate_limited", "Try again later.")
 				return
 			}
-			writeAuthError(w, 403, "signup_closed", "Dearo is invite-only right now. Ask the person who runs it to add your email, then try again.")
+			writeAuthError(w, 403, "signup_closed", "Nowment is invite-only right now. Ask the person who runs it to add your email, then try again.")
 			return
 		}
 	}

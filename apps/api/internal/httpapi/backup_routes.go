@@ -73,7 +73,7 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		response.Header().Set("ETag", tag)
-		response.Header().Set("Content-Disposition", `attachment; filename="dearo-`+options.today(request)+`.json"`)
+		response.Header().Set("Content-Disposition", `attachment; filename="nowment-`+options.today(request)+`.json"`)
 		writeJSONBytes(response, http.StatusOK, append(body, '\n'))
 	})
 	mux.HandleFunc("POST /api/restore", func(response http.ResponseWriter, request *http.Request) {

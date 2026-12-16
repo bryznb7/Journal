@@ -189,7 +189,7 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 		return nil
 	}
 	const refused = `{"error":{"code":"rate_limited","message":"Another export, import, restore or version history request is still running. Try again in a moment."}}` + "\n"
-	const busy = `{"error":{"code":"busy","message":"Dearo is busy. Try again in a moment."}}` + "\n"
+	const busy = `{"error":{"code":"busy","message":"Nowment is busy. Try again in a moment."}}` + "\n"
 	defer func(old time.Duration) { heavyReadWait = old }(heavyReadWait)
 	heavyReadWait = 20 * time.Millisecond
 

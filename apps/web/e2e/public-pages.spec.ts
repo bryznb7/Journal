@@ -8,7 +8,7 @@ const HERO = "A private daily journal, one page a day.";
 const SIGN_IN = "Welcome back";
 const AUTH_PAGES = [
   ["/sign-in", SIGN_IN],
-  ["/sign-up", "Create your Dearo"],
+  ["/sign-up", "Create your Nowment"],
   ["/forgot-password", "Reset your password"],
   ["/reset-password", "Choose a new password"],
   ["/verify-email", "Confirm your email"],
@@ -36,13 +36,13 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   const signedOut = await getRoot(baseURL);
   expect(signedOut.status).toBe(200);
   expect(signedOut.body).toContain(HERO);
-  expect(signedOut.body).not.toContain("Opening Dearo");
+  expect(signedOut.body).not.toContain("Opening Nowment");
   expect(signedOut.body).not.toContain("[owner to set");
   expect(signedOut.cacheControl).toContain("no-store");
 
   const hinted = await getRoot(baseURL, { cookie: "daybook_session=x" });
   expect(hinted.status).toBe(200);
-  expect(hinted.body).toContain("Opening Dearo");
+  expect(hinted.body).toContain("Opening Nowment");
   expect(hinted.body).not.toContain(HERO);
   expect(hinted.cacheControl).toContain("no-store");
 });
@@ -126,7 +126,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await context.setOffline(true);
     await page.goto("/sign-in");
-    await expect(page.getByRole("heading", { level: 1, name: "Can't reach Dearo" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Can't reach Nowment" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
     expect(await page.evaluate(() => document.fonts.ready.then((fonts) => [...fonts].find((font) => font.family === "Figtree")?.status))).toBe("loaded");
     expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), "offline page CSP violations").toBe(0);
@@ -234,16 +234,16 @@ test("sign-up notes the terms; its only checkbox is the age confirmation", async
 });
 
 const PAGES = [
-  ["/", "Dearo", HERO],
-  ["/sign-in", "Sign in – Dearo", SIGN_IN],
-  ["/sign-up", "Create account – Dearo", "Create your Dearo"],
-  ["/forgot-password", "Reset password – Dearo", "Reset your password"],
-  ["/reset-password", "Choose a new password – Dearo", "Choose a new password"],
-  ["/verify-email", "Confirm your email – Dearo", "Confirm your email"],
-  ["/privacy", "Privacy Policy – Dearo", "Privacy Policy"],
-  ["/terms", "Terms of Service – Dearo", "Terms of Service"],
-  ["/help", "Help – Dearo", "Help"],
-  ["/delete-account", "Delete your account – Dearo", "Delete your Dearo account"]
+  ["/", "Nowment", HERO],
+  ["/sign-in", "Sign in – Nowment", SIGN_IN],
+  ["/sign-up", "Create account – Nowment", "Create your Nowment"],
+  ["/forgot-password", "Reset password – Nowment", "Reset your password"],
+  ["/reset-password", "Choose a new password – Nowment", "Choose a new password"],
+  ["/verify-email", "Confirm your email – Nowment", "Confirm your email"],
+  ["/privacy", "Privacy Policy – Nowment", "Privacy Policy"],
+  ["/terms", "Terms of Service – Nowment", "Terms of Service"],
+  ["/help", "Help – Nowment", "Help"],
+  ["/delete-account", "Delete your account – Nowment", "Delete your Nowment account"]
 ] as const;
 type Mode = "light" | "dark";
 const DESKTOP = { width: 1280, height: 900 };

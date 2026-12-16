@@ -60,7 +60,7 @@ function ProfilePane() {
     }
   };
 
-  return <Pane id="account-profile-heading" title="Profile" text="How Dearo greets you, and where it sends sign-in mail.">
+  return <Pane id="account-profile-heading" title="Profile" text="How Nowment greets you, and where it sends sign-in mail.">
     <Row label="Display name" htmlFor="account-name" help="Shown in the sidebar and on your account menu. Saved when you leave the field.">
       <div className={styles.inlineField}>
         <input id="account-name" className={styles.nameInput} value={name} maxLength={80} required autoComplete="nickname" aria-invalid={nameError ? true : undefined} aria-describedby="account-name-saved" onChange={(event) => { setName(event.target.value); setNameError(""); setNameState(null); }} onBlur={() => { void saveName(); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void saveName(); } }} />
@@ -92,7 +92,7 @@ function ProfilePane() {
         <button type="button" className="danger" aria-expanded={open === "delete"} aria-controls="account-delete" disabled={pending} onClick={() => toggle("delete")}>{open === "delete" ? "Cancel" : "Delete account"}</button>
       </div>
       {open === "delete" && <form id="account-delete" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
-        if (!confirm("Permanently delete your Dearo account and all its data?")) return;
+        if (!confirm("Permanently delete your Nowment account and all its data?")) return;
         await change("/api/account", "DELETE", { password: await passwordSecret(account.email, deletePassword) });
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
         await forgetDeviceKey(Number(userId)).catch(() => {});

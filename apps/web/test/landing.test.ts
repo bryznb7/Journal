@@ -75,11 +75,11 @@ test("mockup data lives only in SAMPLE_ constants", () => {
 const authFiles = [
   ["features/account/auth-page.tsx", ""],
   ["features/landing/public-shell.tsx", ""],
-  ["app/sign-in/[[...sign-in]]/page.tsx", "Sign in – Dearo"],
-  ["app/sign-up/[[...sign-up]]/page.tsx", "Create account – Dearo"],
-  ["app/forgot-password/page.tsx", "Reset password – Dearo"],
-  ["app/reset-password/page.tsx", "Choose a new password – Dearo"],
-  ["app/verify-email/page.tsx", "Confirm your email – Dearo"],
+  ["app/sign-in/[[...sign-in]]/page.tsx", "Sign in – Nowment"],
+  ["app/sign-up/[[...sign-up]]/page.tsx", "Create account – Nowment"],
+  ["app/forgot-password/page.tsx", "Reset password – Nowment"],
+  ["app/reset-password/page.tsx", "Choose a new password – Nowment"],
+  ["app/verify-email/page.tsx", "Confirm your email – Nowment"],
   ["app/privacy/page.tsx", "Privacy Policy – ${PRODUCT_NAME}"],
   ["app/terms/page.tsx", "Terms of Service – ${PRODUCT_NAME}"],
 ];
@@ -98,7 +98,7 @@ test("old auth layout rules are gone", () => {
 });
 
 const PAGE_COPY = [
-  "Dearo", "Sign in", "Create account", "A private daily journal.", "©", "Help",
+  "Nowment", "Sign in", "Create account", "A private daily journal.", "©", "Help",
   "Light", "Dark", "System",
   "End-to-end encrypted", "A private daily journal, one page a day.",
   "Write a few lines each day, add photos, audio and places, and read what you wrote on this date in earlier years.",
@@ -119,8 +119,8 @@ const PAGE_COPY = [
   "End-to-end encrypted", "Your writing, places, photos and audio are encrypted in your browser before they are sent, so the operator cannot read them. Dates and word counts are not encrypted.",
   "No tracking", "No analytics, ads or tracking. Nothing is sold or used for advertising.",
   "Yours to take or delete", "Export a backup or Markdown whenever you like. Deleting your account deletes your data, and backup copies expire within about 8 weeks.",
-  "Start your first page.", "Dearo is by invitation. Ask the person who runs it to add your email address, then create your account with it.",
-  "Page not found.", "Page not found – Dearo", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
+  "Start your first page.", "Nowment is by invitation. Ask the person who runs it to add your email address, then create your account with it.",
+  "Page not found.", "Page not found – Nowment", "This page doesn’t exist or has moved.", "Back to home", "Go to dashboard",
 ];
 
 const LEGAL_COPY = [
@@ -138,7 +138,7 @@ const LEGAL_COPY = [
   "Your password never reaches the server. Your browser turns it into two keys: a sign-in key, which the server stores only as an Argon2 hash, and a key that locks your journal.",
   "Your journal entries, thoughts, the thought types you create and your goals, encrypted in your browser before they are sent.",
   "Photos and audio you add to a day or a thought, with their captions and file names, encrypted in your browser before they are sent. Photos are made smaller and saved again in your browser first, which removes the location and camera details a phone stores in a picture. They are kept as files on the server’s disk, up to 1 GiB per account.",
-  "The place you add to a day or a thought: a name you type, the position your browser gives once when you choose Use my location, or both, encrypted in your browser before it is sent. The position is kept to about 11 m. Dearo never follows your location and loads no map; Open in OpenStreetMap opens openstreetmap.org in a new tab only when you choose it, and that site then sees the position.",
+  "The place you add to a day or a thought: a name you type, the position your browser gives once when you choose Use my location, or both, encrypted in your browser before it is sent. The position is kept to about 11 m. Nowment never follows your location and loads no map; Open in OpenStreetMap opens openstreetmap.org in a new tab only when you choose it, and that site then sees the position.",
   "Up to 20 earlier versions of each journal day. They have no expiry: they stay until newer versions replace them, you delete that day’s history, the day is restored from a backup, or the account is deleted.",
   "Your settings, including your appearance choice and, if you set them, your birth date, reminder time and time zone.",
   "Sign-in sessions, stored only as a hash and lasting 30 days. Each keeps when it started, when it was last used (to the hour) and a short label of the browser and system it was made from, such as “Firefox on Windows”, so you can see and sign out your devices on the Account page. The full browser identification string is not stored.",
@@ -329,7 +329,7 @@ test("not-found uses the public shell and the cookie hint", () => {
   const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
   const view = readFileSync(new URL("../features/not-found/not-found-view.tsx", import.meta.url), "utf8");
   assert.ok(!src.includes("use client") && !src.includes("redirect("));
-  for (const s of ['.has("daybook_session")', "<title>Page not found – Dearo</title>", "<LazyNotFound signedIn={signedIn} />"]) assert.ok(src.includes(s), s);
+  for (const s of ['.has("daybook_session")', "<title>Page not found – Nowment</title>", "<LazyNotFound signedIn={signedIn} />"]) assert.ok(src.includes(s), s);
   for (const s of ["import { PublicShell }", 'href="/dashboard"', 'href="/"']) assert.ok(view.includes(s), s);
 });
 
