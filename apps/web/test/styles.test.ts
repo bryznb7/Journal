@@ -167,7 +167,7 @@ test("journal footer sticks above the keyboard and the sign-up notice is styled"
 test("every daily question fits one line of a 390px phone leaf", () => {
   const editor = readFileSync(new URL("../features/journal/day-editor.module.css", import.meta.url), "utf8");
   const phone = editor.slice(editor.indexOf("@media (max-width: 767px) {"));
-  assert.match(phone, /\.questionText\s*\{\s*font-size:\s*1\.0625rem;\s*line-height:\s*1\.625rem;\s*\}/);
+  assert.match(phone, /\.questionText\s*\{\s*font-size:\s*\.96875rem;\s*line-height:\s*1\.625rem;\s*\}/);
 });
 
 test("no section colour remains in source", () => {

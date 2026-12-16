@@ -26,8 +26,8 @@
 
 **Files:** `apps/web/features/journal/day-editor.module.css`, `apps/web/test/styles.test.ts` (or the nearest test that pins day-editor CSS)
 
-- [x] Under `@media (max-width: 767px)`, set `.questionText` `font-size: 1.0625rem;` and keep `line-height: 1.625rem;`.
-- [x] Add a unit assertion that the phone block holds `.questionText` at `1.0625rem`.
+- [x] Under `@media (max-width: 767px)`, set `.questionText` `font-size: .96875rem;` (15.5px) and keep `line-height: 1.625rem;`.
+- [x] Add a unit assertion that the phone block holds `.questionText` at `.96875rem`.
 
 ### Task 3: Docs
 

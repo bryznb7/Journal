@@ -249,7 +249,7 @@ Section colour appears only as a 6 to 8px dot, and no surface carries a coloured
 ### Hierarchy
 - **Numeral** (800, line-height 0.78, -0.06em, lining figures): the day numeral; the same voice at 36px in the week cells, 46px for memory years and 26 to 30px for earlier days.
 - **Headline** (800, 28px/34px, -0.02em): every page head, 24px below 768px; the landing page has its own larger pair.
-- **Title** (700, 22px/30px): the weekday beside the numeral and the day's question. On a phone the day's question is 17px/26px, so every daily question fits one line of a 390px leaf.
+- **Title** (700, 22px/30px): the weekday beside the numeral and the day's question. On a phone the day's question is 15.5px/26px, so every daily question fits one line of a 390px leaf.
 - **Title small** (700, 20px/28px): dialog titles and section headings.
 - **Heading** (700, 15px/22px): rail and panel titles and row titles.
 - **Body** (15px/1.5): the interface default on `body`.
