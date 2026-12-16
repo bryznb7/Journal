@@ -20,7 +20,7 @@ Source and tests are authoritative when they disagree with documentation. `docs/
 - **Privacy**: treat every running stack as holding real journals. Journal text, email addresses and tokens stay unread, in logs as well as the database; test against the disposable databases and throwaway Compose projects the scripts create.
 - **Delegated agents**: Opus at high effort is the ceiling (never Fable); Sonnet or Haiku for mechanical, read-only work.
 
-`.claude/workflows/daybook-*.js` implement this process, and the `daybook-company` skill routes an owner request through them: `.claude/skills/daybook-company/planning.md` maps request types to workflows, and `rulebook.md` beside it lists who may do what.
+`.claude/workflows/daybook-*.js` implement this process; [`docs/codebase/workflows.md`](docs/codebase/workflows.md) describes each one.
 
 ## Verification gate
 

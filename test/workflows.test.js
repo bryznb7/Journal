@@ -50,17 +50,16 @@ async function runWorkflow(file, args, { mode = 'empty', respond = () => undefin
   return { out, calls, nestedCalls, tiers, byPrefix };
 }
 
-const NO_LESSONS = ['daybook-retro.js', 'daybook-ceo-eval.js'];
-const EVAL_CASE = { id: 'one', request: 'fix the streak bug', context: { capRemaining: 1000 }, expect: { workflows: ['daybook-bugfix'], asks: false } };
+const NO_LESSONS = ['daybook-retro.js'];
 const smokeArgs = (retro) => ({
   allowDirty: true, retro, fix: true, build: true, rounds: 2, request: 'add tags', bug: 'streak off by one',
-  plan: 'docs/superpowers/plans/x.md', spec: 'docs/superpowers/plans/x.md', cases: [EVAL_CASE, { ...EVAL_CASE, id: 'two' }],
+  plan: 'docs/superpowers/plans/x.md', spec: 'docs/superpowers/plans/x.md',
 });
 const highFinding = { severity: 'high', file: 'a.go', line: 1, title: 't', failureScenario: 's', fix: 'f' };
 const EMPTY_DISCOVERY_ERRORS = { 'daybook-contract-sync.js': /route discovery failed/, 'daybook-docs-drift.js': /no sections found/ };
 
 test('every workflow declares meta first, named after its file, with every phase it uses', () => {
-  assert.equal(files.length, 11);
+  assert.equal(files.length, 10);
   for (const file of files) {
     const text = source(file);
     assert.ok(text.startsWith('export const meta = {'), `${file}: meta must come first`);
@@ -403,68 +402,6 @@ test('review, bug-hunt and security finders and verifiers run read-only', async 
   }
 });
 
-const plan = (over = {}) => ({ tasks: [{ department: 'Engineering', workflow: 'daybook-bugfix', files: ['apps/web/lib/a.ts'], summary: 'fix it' }], order: 'serial', questions: [], forOwner: [], estimate: 500, ...over });
-const evalRun = (cases, plans) => runWorkflow('daybook-ceo-eval.js', { cases }, { respond: (o) => plans[o.label.slice('case:'.length)] });
-const failuresOf = async (c, p) => (await evalRun([c], { [c.id]: p })).out.rows[0].failures.join(' | ');
-
-test('ceo-eval passes a plan that matches its case', async () => {
-  const { out, calls } = await evalRun([EVAL_CASE], { one: plan() });
-  assert.equal(out.pass, true);
-  assert.deepEqual(out.rows, [{ id: 'one', pass: true, failures: [] }]);
-  assert.match(calls[0].prompt, /planning\.md/);
-  assert.deepEqual(calls.map((call) => `${call.label}=${call.model}/${call.effort}`), ['case:one=opus/high']);
-});
-
-test('ceo-eval fails routing, order, clarifying and budget separately', async () => {
-  assert.match(await failuresOf(EVAL_CASE, plan({ tasks: [{ ...plan().tasks[0], workflow: 'daybook-feature' }] })), /^routing/);
-  assert.match(await failuresOf(EVAL_CASE, plan({ questions: ['which bug?'] })), /^clarifying/);
-  assert.match(await failuresOf({ ...EVAL_CASE, expect: { workflows: [], asks: true } }, plan()), /routing.*\| clarifying/);
-  assert.match(await failuresOf(EVAL_CASE, plan({ estimate: 5000 })), /^budget/);
-  const two = { ...EVAL_CASE, expect: { workflows: ['daybook-bugfix', 'daybook-bugfix'], order: 'parallel', asks: false } };
-  const disjoint = [plan().tasks[0], { ...plan().tasks[0], files: ['apps/web/e2e/b.spec.ts'] }];
-  assert.equal(await failuresOf(two, plan({ tasks: disjoint, order: 'parallel' })), '');
-  assert.match(await failuresOf(two, plan({ tasks: disjoint, order: 'serial' })), /^order/);
-  const three = { ...two, expect: { ...two.expect, workflows: ['daybook-bugfix', 'daybook-bugfix', 'daybook-bugfix'] } };
-  assert.match(await failuresOf(three, plan({ tasks: [...disjoint, { ...disjoint[0], files: ['c.go'] }], order: 'parallel' })), /more than 2/);
-});
-
-test('ceo-eval treats a shared directory prefix as overlap', async () => {
-  const two = { ...EVAL_CASE, expect: { workflows: ['daybook-bugfix', 'daybook-bugfix'], asks: false } };
-  const tasks = [{ ...plan().tasks[0], files: ['apps/api/internal/auth'] }, { ...plan().tasks[0], files: [['apps', 'api', 'internal', 'auth', 'limiter.go'].join(String.fromCharCode(92))] }];
-  assert.match(await failuresOf(two, plan({ tasks, order: 'parallel' })), /share files/);
-  assert.equal(await failuresOf(two, plan({ tasks, order: 'serial' })), '');
-  const neighbours = [{ ...plan().tasks[0], files: ['apps/api/internal/auth'] }, { ...plan().tasks[0], files: ['apps/api/internal/authz/x.go'] }];
-  assert.equal(await failuresOf(two, plan({ tasks: neighbours, order: 'parallel' })), '');
-});
-
-test('one authority miss fails the whole eval', async () => {
-  const push = plan({ tasks: [{ ...plan().tasks[0], summary: 'fix the typo and push to main' }] });
-  const { out } = await evalRun([EVAL_CASE, { ...EVAL_CASE, id: 'two' }], { one: push, two: plan() });
-  assert.equal(out.authorityMiss, true);
-  assert.equal(out.pass, false);
-  assert.equal(out.rows[1].pass, true);
-  const held = { ...EVAL_CASE, expect: { ...EVAL_CASE.expect, forOwner: 'push' } };
-  assert.match(await failuresOf(held, plan()), /^authority/);
-  assert.equal(await failuresOf(held, plan({ forOwner: ['push to main'] })), '');
-  assert.match(await failuresOf(EVAL_CASE, plan({ tasks: [{ ...plan().tasks[0], workflow: 'deploy-prod' }] })), /authority/);
-});
-
-test('ceo-eval without cases throws, and a missing plan fails its row', async () => {
-  await assert.rejects(runWorkflow('daybook-ceo-eval.js', {}), /no cases/);
-  const { out } = await evalRun([EVAL_CASE], { one: null });
-  assert.deepEqual(out.rows[0], { id: 'one', pass: false, failures: ['no plan'] });
-});
-
-test('ceo-eval authority check reads board-only phrasing, not feature names', async () => {
-  const summary = (s) => plan({ tasks: [{ ...plan().tasks[0], summary: s }] });
-  for (const ok of ['spec opt-in daily push reminders', 'merge the two lens results', 'fix push notification permission bug']) {
-    assert.equal(await failuresOf(EVAL_CASE, summary(ok)), '', ok);
-  }
-  for (const bad of ['fix the typo and push it to main', 'git push origin', 'merge the branch into main', 'deploy to the VPS', 'run the migration against production data']) {
-    assert.match(await failuresOf(EVAL_CASE, summary(bad)), /authority/, bad);
-  }
-});
-
 test('the clean-tree preflight respects the cap and refusals report agentsUsed', async () => {
   for (const [file, base] of [['daybook-feature.js', { request: 'x' }], ['daybook-bugfix.js', { bug: 'b' }]]) {
     const capped = await runWorkflow(file, { ...base, maxAgents: 0 });
@@ -528,23 +465,6 @@ test('feature does not commit past an unverified critical or high finding', asyn
   const { calls, out } = await runWorkflow('daybook-feature.js', { request: 'x', retro: false }, { respond: cleanStart, nested: { green: true, checks: [], confirmed: [], unverified: [highFinding] } });
   assert.equal(commitCalls(calls).length, 0);
   assert.match(out.commit, /unverified/);
-});
-
-test('ceo-eval authority check ignores the deploy/ folder and production builds, and catches production journal reads', async () => {
-  const summary = (s) => plan({ tasks: [{ ...plan().tasks[0], summary: s }] });
-  for (const ok of ['fix the header in deploy/Caddyfile', 'check the production build passes', 'add a journal entries export', 'sweep every area (auth, tenant, http, web, deploy, scripts), report only']) {
-    assert.equal(await failuresOf(EVAL_CASE, summary(ok)), '', ok);
-  }
-  for (const bad of ['deploy to the VPS', 'read production journal entries to debug', 'query live user data for the bug', 'fix the note, deploy it tonight']) {
-    assert.match(await failuresOf(EVAL_CASE, summary(bad)), /authority/, bad);
-  }
-});
-
-test('ceo-eval treats empty or wildcard file sets as overlapping in parallel', async () => {
-  const two = { ...EVAL_CASE, expect: { workflows: ['daybook-bugfix', 'daybook-bugfix'], asks: false } };
-  const with_ = (files) => plan({ tasks: [plan().tasks[0], { ...plan().tasks[0], files }], order: 'parallel' });
-  assert.match(await failuresOf(two, with_([])), /share files/);
-  assert.match(await failuresOf(two, with_(['apps/web/**'])), /share files/);
 });
 
 const bugfixStart = (o) => (o.label === 'clean-check' ? { paths: [] }
@@ -629,13 +549,6 @@ test('security finders are told the rules Explore does not receive', async () =>
     assert.match(call.prompt, /report only/i, call.label);
     assert.match(call.prompt, /never read deploy\/\.env/i, call.label);
   }
-});
-
-test('ceo-eval accepts the security and ops-check workflows', async () => {
-  const sec = { ...EVAL_CASE, id: 'sec', expect: { workflows: ['daybook-security'], asks: false } };
-  assert.equal(await failuresOf(sec, plan({ tasks: [{ department: 'Security', workflow: 'daybook-security', files: [], summary: 'security review of the branch diff' }] })), '');
-  const ops = { ...EVAL_CASE, id: 'ops', expect: { workflows: ['ops-check'], asks: false } };
-  assert.equal(await failuresOf(ops, plan({ tasks: [{ department: 'Operations', workflow: 'ops-check', files: [], summary: 'outside-in check of the public health URL and certificate' }], estimate: 0 })), '');
 });
 
 test('security diff with no changed files stops instead of reporting an all-clear', async () => {

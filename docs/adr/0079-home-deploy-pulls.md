@@ -1,9 +1,8 @@
 # 0079. The home server pulls its releases from a branch that only passing CI moves
 
-Status: Accepted.
+Status: Retired 2026-12-17: the home-server setup and its deploys were removed, so the files and README sections named below no longer exist.
 Recorded: 2026-12-09.
 Related: [0060](0060-home-overlay-tailscale-socket-directory.md), [0068](0068-postgres-major-upgrades-by-hand.md).
-Spec: `docs/superpowers/specs/2026-12-09-home-continuous-deploy-design.md`.
 
 ## Context
 

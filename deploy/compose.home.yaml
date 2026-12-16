@@ -1,8 +1,0 @@
-services:
-  proxy:
-    ports: !override
-      - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:80:80"
-      - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443"
-      - "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}:443:443/udp"
-    volumes:
-      - /var/run/tailscale:/var/run/tailscale:ro

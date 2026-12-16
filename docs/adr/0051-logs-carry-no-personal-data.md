@@ -11,7 +11,7 @@ The stack's parts break that promise with their default settings.
 Caddy's reverse-proxy error lines carry the request URI, the headers and the client IP.
 A PostgreSQL constraint error carries a `DETAIL` line such as `Key (email)=(...)`, and by default the failing statement, which can hold journal text.
 Docker's default `json-file` log driver keeps logs with no time limit.
-The operator, and the company agents that read what the operator pastes, need numbers to run the service (errors, restarts, disk, certificate days, sign-ups, storage), not the rows behind them.
+The operator, and any agent that reads what the operator pastes, need numbers to run the service (errors, restarts, disk, certificate days, sign-ups, storage), not the rows behind them.
 
 ## Decision
 

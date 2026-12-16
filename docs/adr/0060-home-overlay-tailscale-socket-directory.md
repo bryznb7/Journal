@@ -1,6 +1,6 @@
 # 0060. The home overlay mounts tailscaled's runtime directory read-only, not its socket file
 
-Status: Accepted.
+Status: Retired 2026-12-17: the home-server setup and its deploys were removed, so the files and README sections named below no longer exist.
 Recorded: 2026-12-02, from code comments.
 
 ## Context
