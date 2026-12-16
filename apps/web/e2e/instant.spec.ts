@@ -174,7 +174,9 @@ test("the first-run welcome leaves six ruled lines and Start writing hands the l
     const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
     const above = [...leaf.children].filter((child) => child.getBoundingClientRect().bottom <= box.top + 1)
       .map((child) => `${child.tagName.toLowerCase()}.${String(child.className).split(" ")[0]}:${Math.round(child.getBoundingClientRect().height)}`);
-    return { lines: Math.floor((Math.min(foot.top, innerHeight) - box.top) / lineHeight), editorTop: Math.round(box.top), footTop: Math.round(foot.top), innerHeight, lineHeight, leafTop: Math.round(leaf.getBoundingClientRect().top), above };
+    const question = leaf.querySelector<HTMLElement>("p[aria-live]");
+    return { lines: Math.floor((Math.min(foot.top, innerHeight) - box.top) / lineHeight), editorTop: Math.round(box.top), footTop: Math.round(foot.top), innerHeight, lineHeight, leafTop: Math.round(leaf.getBoundingClientRect().top), above,
+      innerWidth, clientWidth: document.documentElement.clientWidth, questionWidth: question?.clientWidth, questionHeight: question?.clientHeight, questionFont: question ? getComputedStyle(question).font : "" };
   });
   expect(layout.lines, `ruled lines visible above the leaf foot ${JSON.stringify(layout)}`).toBeGreaterThanOrEqual(6);
   await expect(welcome.getByRole("button")).toHaveCount(1);
