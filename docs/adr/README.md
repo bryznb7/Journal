@@ -70,7 +70,7 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0053](0053-commit-only-own-work.md) | Workflows | Code-changing workflows commit only verified work they can prove is their own |
 | [0054](0054-no-silent-all-clear.md) | Workflows | Audit workflows report what they could not check, never a silent all-clear |
 | [0055](0055-spec-review-depth.md) | Workflows | daybook-spec scales its review to difficulty and repeats a fresh gap check until one finds nothing |
-| [0056](0056-ceo-eval-plain-code-grading.md) | Workflows | daybook-ceo-eval grades plans in plain code and reads authority from board-only phrasing |
+| [0056](0056-ceo-eval-plain-code-grading.md) | Workflows | Retired: daybook-ceo-eval grades plans in plain code and reads authority from board-only phrasing |
 | [0057](0057-root-tests-cross-platform.md) | Workflows | Root tests run on the owner's Windows checkout as well as on Linux CI |
 | [0058](0058-root-cli-tests.md) | Workflows | Root script tests run the real CLI asynchronously against in-process fake servers |
 | [0059](0059-database-errors-keep-sessions.md) | Accounts | A database error never ends a session in the browser |

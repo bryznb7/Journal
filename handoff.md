@@ -58,7 +58,6 @@ Research behind the feature choices: `docs/superpowers/reports/2026-12-07-compet
 - The year review's day squares are 22 px, under axe's 24 px touch-target size on phones; larger squares would break the two-months-per-row layout, and every day is also reachable from the journal's calendar and Previous/Next day.
 - Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
 - Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
-- `company/board.md` (the agent company notebook snapshot) is stale since 2026-11-14.
 
 ## Waiting for the owner
 

@@ -1,6 +1,6 @@
 # 0056. daybook-ceo-eval grades plans in plain code and reads authority from board-only phrasing
 
-Status: Accepted.
+Status: Retired 2026-12-17: the `daybook-company` skill and `daybook-ceo-eval` were removed, so the code named below no longer exists.
 Recorded: 2026-12-01, from code comments.
 
 ## Context

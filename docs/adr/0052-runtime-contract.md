@@ -15,7 +15,7 @@ The scripts import nothing: each carries its own copy of the shared helpers.
 
 A script that needs its own name repeats it as `const WORKFLOW = '<name>'`, equal to `meta.name`, and the body never references `meta`.
 Every script carries the same tier helper block (`tier`, `MAX_AGENTS`, `tiered`, `nestedCap`, `counted`, `plain`), and every script that uses lessons carries the same lessons and retro block (`LESSONS`, `ask`, `retro`), byte for byte.
-`daybook-retro` and `daybook-ceo-eval` carry no lessons or retro block: retro consolidates the lessons file itself, and the CEO eval tests the planning step only, so neither reads lessons nor runs a retro step.
+`daybook-retro` carries no lessons or retro block, because it consolidates the lessons file itself.
 `test/workflows.test.js` runs every script against stub agents that mirror the runtime:
 `runWorkflow` renames `export const meta` so a stray `meta.` reference throws there too, and its `parallel` and `pipeline` stubs resolve a throwing thunk or stage to `null`.
 The test `the helper blocks copied into each workflow stay identical` compares the copied blocks, starting at the code tokens `const tier = label` and `const LESSONS = `, and fails when a marker is missing, so the comparison never collapses to empty strings.

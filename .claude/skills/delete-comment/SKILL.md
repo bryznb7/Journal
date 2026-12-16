@@ -57,7 +57,7 @@ Files with side effects when their bytes change:
 
 - `apps/web/public/` files listed in `PRECACHE` in `apps/web/public/sw.js` are hashed into its `// precache-hash:` line.
   After editing one, recompute the hash as `apps/web/test/service-worker.test.ts` does, bump `CACHE`, and update the cache-name pins in that test, in `apps/web/test/docs.test.ts` and in `docs/codebase/web.md`.
-- Comments inside template strings that hold another language (the HTML page `scripts/company-dashboard.mjs` serves) are invisible to the scanner but are still comments: delete them too.
+- Comments inside template strings that hold another language (such as an HTML page that a script serves) are invisible to the scanner but are still comments: delete them too.
 
 ## 3. Decision records become ADRs
 

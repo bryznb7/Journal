@@ -12,7 +12,7 @@ Linux runs a stub command from `PATH` only when it has the executable bit, which
 
 ## Decision
 
-Root tests that read checked-in text replace CRLF with LF before matching: `source` in `test/workflows.test.js` and `read` in `test/company.test.js`.
+Root tests that read checked-in text replace CRLF with LF before matching, as `source` in `test/workflows.test.js` does.
 `test/ops-alert.test.js` and `test/backup-postgres.test.js` look for Git Bash explicitly on Windows (`C:\Program Files\Git\bin\bash.exe`, or `bin/bash.exe` three levels above `git --exec-path`), use `bash` from `PATH` elsewhere, and skip when neither is found.
 Their stub commands are written with mode `0o755`.
 
@@ -24,6 +24,5 @@ Removing the normalisation, the Git Bash lookup or the file mode passes on one p
 ## Code
 
 - `test/workflows.test.js`: `source`
-- `test/company.test.js`: `read`
 - `test/ops-alert.test.js`: `findBash`, `run`
 - `test/backup-postgres.test.js`: `findBash`, `run`
