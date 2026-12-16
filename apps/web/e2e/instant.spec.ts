@@ -152,7 +152,7 @@ test("signed-in pages preload no stylesheet they do not use", async ({ page }) =
 test("the first-run welcome leaves six ruled lines and Start writing hands the leaf the caret", async ({ page }) => {
   await page.route("**/api/journal/status", (route) => route.fulfill({ json: { hasEntries: false } }));
   await page.goto(`/journal/${localDateString()}`);
-  const welcome = page.getByRole("region", { name: "Welcome to Nowment" });
+  const welcome = page.getByRole("region", { name: "Welcome", exact: true });
   await expect(welcome).toBeVisible();
   const editor = page.locator("#journal-content");
   await expect(editor).toBeEnabled();
@@ -169,6 +169,6 @@ test("the first-run welcome leaves six ruled lines and Start writing hands the l
   await page.reload();
   await expect(page.locator("#journal-content")).toBeEnabled();
   await expect(page.getByText("Today’s question")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Welcome to Nowment" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Welcome", exact: true })).toHaveCount(0);
   if (phoneWidth(page)) await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
 });

@@ -175,7 +175,7 @@ test("the version history dialog and the conflict notice carry the version histo
 
 test("AC-30 onboarding card copy", () => {
   const source = readFileSync(new URL("../features/journal/day-editor.tsx", import.meta.url), "utf8");
-  for (const s of ["Welcome to Nowment", "Your journal is private to your account. It saves as you type.", "journal-onboarding-dismissed", 'sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false);']) assert.ok(source.includes(s), s);
+  for (const s of ['<h2 id="journal-onboarding-heading">Welcome</h2>', "Your journal is private to your account. It saves as you type.", "journal-onboarding-dismissed", 'sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false);']) assert.ok(source.includes(s), s);
 });
 
 test("the leaf corner counts the ISO week and the day of the shown date", () => {
