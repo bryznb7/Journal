@@ -49,7 +49,7 @@
 - AC-4: `docs/codebase/web.md` and `apps/web/DESIGN.md` state the phone question size where they state type sizes; `docs/codebase/testing.md` says the test uses the longest question.
 - AC-5: `bash scripts/ci.sh` passes.
 
-## Open questions for the owner
+## Owner decisions
 
-1. **Option.** A (17px phone question text, recommended), B (tighter spacing), or C (test only)?
-2. **Future questions.** Should a unit test cap a new question's length (for example at 44 characters, the longest today) so a new one cannot bring the wrap back? Font width is not character count, so the e2e test remains the real check.
+1. **Option.** Answered 2026-12-16: A, a 17px phone question size.
+2. **Future questions.** Not answered, so no length cap for now; the e2e test, which always shows the longest question, is the check.
