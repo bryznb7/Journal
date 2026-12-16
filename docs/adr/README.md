@@ -74,7 +74,7 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0057](0057-root-tests-cross-platform.md) | Workflows | Root tests run on the owner's Windows checkout as well as on Linux CI |
 | [0058](0058-root-cli-tests.md) | Workflows | Root script tests run the real CLI asynchronously against in-process fake servers |
 | [0059](0059-database-errors-keep-sessions.md) | Accounts | A database error never ends a session in the browser |
-| [0060](0060-home-overlay-tailscale-socket-directory.md) | Operations | The home overlay mounts tailscaled's runtime directory read-only, not its socket file |
+| [0060](0060-home-overlay-tailscale-socket-directory.md) | Operations | Retired: the home overlay mounts tailscaled's runtime directory read-only, not its socket file |
 | [0061](0061-feature-css-modules.md) | Web | Feature styles live in CSS modules beside their components; globals.css keeps tokens and shared primitives |
 | [0062](0062-thought-delete-undo-and-flush.md) | Web | A thought delete waits behind Undo and is flushed when the page is left |
 | [0063](0063-search-and-on-this-day-indexes.md) | API | Search and On this day read indexes, not every row of the account |
@@ -92,6 +92,6 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0076](0076-end-to-end-encryption.md) | Accounts | Journals are encrypted in the browser, and the server keeps only envelopes, dates and word counts |
 | [0077](0077-photos-and-audio.md) | API | Photos and audio are encrypted files on a disk volume, with their own 1 GiB cap |
 | [0078](0078-places.md) | API | A day or a thought can hold one encrypted place, found once on request and never looked up |
-| [0079](0079-home-deploy-pulls.md) | Operations | The home server pulls its releases from a branch that only passing CI moves |
+| [0079](0079-home-deploy-pulls.md) | Operations | Retired: the home server pulls its releases from a branch that only passing CI moves |
 | [0080](0080-text-size-in-rem.md) | Web | App text is sized in rem so one per-device Text size scales it |
 | [0081](0081-product-name-is-display-text.md) | Web | The product name is display text; internal and encryption identifiers keep their old names |

@@ -60,33 +60,6 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   for (const name of ["proxy", "mailpit"]) assert.ok(/^\s*ports: !reset \[\]\s*$/m.test(block(load, name)), name);
 });
 
-test("home overlay publishes the proxy only on the Tailscale address", () => {
-  const home = root("deploy/compose.home.yaml");
-  assert.deepEqual([...home.matchAll(/^  (\w+):/gm)].map((m) => m[1]), ["proxy"]);
-  const proxy = block(home, "proxy");
-  assert.ok(/^\s*ports: !override\s*$/m.test(proxy));
-  const ip = "${DAYBOOK_TAILSCALE_IP:?set DAYBOOK_TAILSCALE_IP in deploy/.env}";
-  const ports = proxy.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.startsWith('- "${DAYBOOK_TAILSCALE_IP'));
-  assert.deepEqual(ports, [`- "${ip}:80:80"`, `- "${ip}:443:443"`, `- "${ip}:443:443/udp"`]);
-  assert.ok(/^\s*- \/var\/run\/tailscale:\/var\/run\/tailscale:ro\s*$/m.test(proxy));
-  assert.ok(!home.includes("0.0.0.0"));
-});
-
-test("only a passing CI push on main promotes release/home, and the home deploy runs all three Compose files", () => {
-  const flow = root(".github/workflows/promote-home.yml").replaceAll("\r\n", "\n");
-  assert.ok(flow.includes("on:\n  workflow_run:\n    workflows: [CI]\n    types: [completed]\n    branches: [main]\n"));
-  assert.ok(/^permissions: \{\}$/m.test(flow));
-  assert.ok(flow.includes("    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')\n"));
-  assert.ok(flow.includes("    permissions:\n      contents: write\n      actions: read\n"));
-  assert.ok(flow.includes('git merge-base --is-ancestor origin/release/home "$sha"'));
-  const script = flow.slice(flow.indexOf("        run: |"));
-  assert.ok(script.length > 20 && !script.includes("${{"), "expressions reach the script only through env");
-  const deploy = root("scripts/deploy-home.sh");
-  assert.ok(deploy.includes("dc() { docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml -f deploy/compose.home.yaml \"$@\"; }"));
-  assert.ok(!/\bdc config\b/.test(deploy));
-  assert.ok(/^main "\$@"; exit\r?$/m.test(deploy));
-});
-
 test("AC-9 web code has no console calls", () => {
   for (const dir of ["app", "components", "features", "lib"]) {
     const base = new URL(`../${dir}/`, import.meta.url);
