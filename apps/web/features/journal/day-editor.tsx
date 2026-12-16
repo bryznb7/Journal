@@ -287,7 +287,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
       {shown && <>
       {isToday && showOnboarding && !restorePending && <section className={styles.onboarding} aria-labelledby="journal-onboarding-heading">
         <div className={styles.welcome}>
-          <h2 id="journal-onboarding-heading">Welcome</h2>
+          <h2 id="journal-onboarding-heading">Welcome to Nowment</h2>
           <p>Your journal is private to your account. It saves as you type.</p>
         </div>
         <button type="button" className="primary" onClick={() => { sessionStorage.setItem(onboardingKey, "1"); setShowOnboarding(false); setView("write"); focusEditor(); }}>Start writing</button>
