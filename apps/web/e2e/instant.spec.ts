@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { localDateString } from "../lib/dates";
+import { dailyPrompt, localDateString } from "../lib/dates";
 import { expect, restoreBackup, test } from "./journal";
 
 const phoneWidth = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
@@ -151,17 +151,34 @@ test("signed-in pages preload no stylesheet they do not use", async ({ page }) =
 
 test("the first-run welcome leaves six ruled lines and Start writing hands the leaf the caret", async ({ page }) => {
   await page.route("**/api/journal/status", (route) => route.fulfill({ json: { hasEntries: false } }));
-  await page.goto(`/journal/${localDateString()}`);
+  const today = localDateString();
+  await page.goto(`/journal/${today}`);
   const welcome = page.getByRole("region", { name: "Welcome to Nowment" });
   await expect(welcome).toBeVisible();
+  const longest = [...new Set(Array.from({ length: 100 }, (_, offset) => dailyPrompt(today, offset)))].reduce((a, b) => (b.length > a.length ? b : a));
+  const question = page.getByRole("region", { name: "Today’s question" });
+  const prompt = question.locator("p[aria-live]");
+  for (let step = 0; step < 100; step++) {
+    const shown = (await prompt.textContent()) ?? "";
+    if (shown === longest) break;
+    await question.getByRole("button", { name: "Another question" }).click();
+    await expect(prompt).not.toHaveText(shown);
+  }
+  await expect(prompt).toHaveText(longest);
   const editor = page.locator("#journal-content");
   await expect(editor).toBeEnabled();
-  const lines = await editor.evaluate((field) => {
+  const layout = await editor.evaluate((field) => {
     const box = field.getBoundingClientRect();
-    const foot = field.closest("article")!.querySelector("footer")!.getBoundingClientRect();
-    return Math.floor((Math.min(foot.top, innerHeight) - box.top) / parseFloat(getComputedStyle(field).lineHeight));
+    const leaf = field.closest("article")!;
+    const foot = leaf.querySelector("footer")!.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+    const above = [...leaf.children].filter((child) => child.getBoundingClientRect().bottom <= box.top + 1)
+      .map((child) => `${child.tagName.toLowerCase()}.${String(child.className).split(" ")[0]}:${Math.round(child.getBoundingClientRect().height)}`);
+    const question = leaf.querySelector<HTMLElement>("p[aria-live]");
+    return { lines: Math.floor((Math.min(foot.top, innerHeight) - box.top) / lineHeight), editorTop: Math.round(box.top), footTop: Math.round(foot.top), innerHeight, lineHeight, leafTop: Math.round(leaf.getBoundingClientRect().top), above,
+      innerWidth, clientWidth: document.documentElement.clientWidth, questionWidth: question?.clientWidth, questionHeight: question?.clientHeight, questionFont: question ? getComputedStyle(question).font : "" };
   });
-  expect(lines, "ruled lines visible above the leaf foot").toBeGreaterThanOrEqual(6);
+  expect(layout.lines, `ruled lines visible above the leaf foot ${JSON.stringify(layout)}`).toBeGreaterThanOrEqual(6);
   await expect(welcome.getByRole("button")).toHaveCount(1);
   await welcome.getByRole("button", { name: "Start writing" }).click();
   await expect(welcome).toHaveCount(0);
