@@ -77,7 +77,7 @@
 **Files:** `AGENTS.md`, `README.md`, `apps/web/DESIGN.md`, `apps/web/.impeccable/design.json`, `.impeccable/surfaces/apps-web.md`, `docs/CODEBASE.md`, `docs/codebase/{web,api,accounts}.md`, `deploy/.env.example`, `scripts/store-assets.mjs`, `docs/adr/README.md`, the new ADR, and the ADRs that quote a current message (0006, 0008, 0015, 0069, 0071, 0073, 0074, 0078, 0080)
 
 - [ ] `AGENTS.md`: "User-facing text says Nowment", and add the encryption labels to the list of names that stay.
-- [ ] README: rename the product in user-facing text, and use `app.nowment.twa` as the package example if the owner confirms the app is not yet published (open question 3). Keep the `dearo.conf` server file names.
+- [ ] README: rename the product in user-facing text, and use `app.nowment.twa` as the package example (the app is not published yet). Keep the `dearo.conf` server file names.
 - [ ] `SMTP_FROM_NAME=Nowment` in `deploy/.env.example`; the owner changes the live `deploy/.env`.
 - [ ] Add ADR 0081, "The product name is display text; internal and encryption identifiers keep their old names", with a row in `docs/adr/README.md`.
 - [ ] Bring `docs/CODEBASE.md` and the area files in line: the product name, the download names and the cache version.
@@ -90,7 +90,7 @@
 
 ## Owner steps (not for agents)
 
-- Register `nowment.app`.
+- Register `nowment.app` (not registered yet; then write the origin-move spec).
 - Run a trademark search before the public launch.
 - Change `SMTP_FROM_NAME` in the live `deploy/.env`, and regenerate the store images with `scripts/store-assets.mjs`.
 - Deploy. Existing users stay signed in, and their passkeys and two-factor keep working. Authenticator apps keep showing "Dearo" until two-factor is set up again.

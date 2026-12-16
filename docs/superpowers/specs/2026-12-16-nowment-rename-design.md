@@ -71,7 +71,7 @@ Each of these is an identifier, not display text. Renaming it breaks existing us
 
 1. **Spelling.** "Nowment", with a capital N and the rest lower case, everywhere, including the email sender name (`SMTP_FROM_NAME`). Is that right?
 2. **Legal text.** The privacy and terms pages show the product name through `PRODUCT_NAME`, and you approved that text on 2026-12-15. Does the name change need your lawyer to look again, or is it covered?
-3. **Google Play.** Has the app been published under `app.dearo.twa`? If not, the README example becomes `app.nowment.twa`. If it has, the package id must stay, because Play does not allow changing it.
-4. **Domain.** Register `nowment.app` now and plan the origin move as a separate spec, or keep the `*.ts.net` origin for now?
+3. **Google Play.** Answered 2026-12-16: the app is not published yet, so the README package example becomes `app.nowment.twa`.
+4. **Domain.** Answered 2026-12-16: `nowment.app` is not registered yet. Production keeps its `*.ts.net` origin, and the origin move gets its own spec once the domain is registered.
 5. **Old backups.** Is one help sentence ("Backups made before the name changed, named dearo-…, still restore") enough, or should the import pane say "Nowment or Dearo backup"?
 6. **Trademark.** Do you want a trademark search (USPTO, EUIPO) before merging, or before the public launch?
