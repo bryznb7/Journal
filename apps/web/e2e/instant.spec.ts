@@ -167,12 +167,16 @@ test("the first-run welcome leaves six ruled lines and Start writing hands the l
   await expect(prompt).toHaveText(longest);
   const editor = page.locator("#journal-content");
   await expect(editor).toBeEnabled();
-  const lines = await editor.evaluate((field) => {
+  const layout = await editor.evaluate((field) => {
     const box = field.getBoundingClientRect();
-    const foot = field.closest("article")!.querySelector("footer")!.getBoundingClientRect();
-    return Math.floor((Math.min(foot.top, innerHeight) - box.top) / parseFloat(getComputedStyle(field).lineHeight));
+    const leaf = field.closest("article")!;
+    const foot = leaf.querySelector("footer")!.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+    const above = [...leaf.children].filter((child) => child.getBoundingClientRect().bottom <= box.top + 1)
+      .map((child) => `${child.tagName.toLowerCase()}.${String(child.className).split(" ")[0]}:${Math.round(child.getBoundingClientRect().height)}`);
+    return { lines: Math.floor((Math.min(foot.top, innerHeight) - box.top) / lineHeight), editorTop: Math.round(box.top), footTop: Math.round(foot.top), innerHeight, lineHeight, leafTop: Math.round(leaf.getBoundingClientRect().top), above };
   });
-  expect(lines, "ruled lines visible above the leaf foot").toBeGreaterThanOrEqual(6);
+  expect(layout.lines, `ruled lines visible above the leaf foot ${JSON.stringify(layout)}`).toBeGreaterThanOrEqual(6);
   await expect(welcome.getByRole("button")).toHaveCount(1);
   await welcome.getByRole("button", { name: "Start writing" }).click();
   await expect(welcome).toHaveCount(0);
