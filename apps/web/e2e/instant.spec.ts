@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { localDateString } from "../lib/dates";
+import { dailyPrompt, localDateString } from "../lib/dates";
 import { expect, restoreBackup, test } from "./journal";
 
 const phoneWidth = (page: Page) => (page.viewportSize()?.width ?? 0) < 768;
@@ -151,9 +151,20 @@ test("signed-in pages preload no stylesheet they do not use", async ({ page }) =
 
 test("the first-run welcome leaves six ruled lines and Start writing hands the leaf the caret", async ({ page }) => {
   await page.route("**/api/journal/status", (route) => route.fulfill({ json: { hasEntries: false } }));
-  await page.goto(`/journal/${localDateString()}`);
+  const today = localDateString();
+  await page.goto(`/journal/${today}`);
   const welcome = page.getByRole("region", { name: "Welcome to Dearo" });
   await expect(welcome).toBeVisible();
+  const longest = [...new Set(Array.from({ length: 100 }, (_, offset) => dailyPrompt(today, offset)))].reduce((a, b) => (b.length > a.length ? b : a));
+  const question = page.getByRole("region", { name: "Today’s question" });
+  const prompt = question.locator("p[aria-live]");
+  for (let step = 0; step < 100; step++) {
+    const shown = (await prompt.textContent()) ?? "";
+    if (shown === longest) break;
+    await question.getByRole("button", { name: "Another question" }).click();
+    await expect(prompt).not.toHaveText(shown);
+  }
+  await expect(prompt).toHaveText(longest);
   const editor = page.locator("#journal-content");
   await expect(editor).toBeEnabled();
   const lines = await editor.evaluate((field) => {
