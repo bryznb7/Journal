@@ -164,6 +164,12 @@ test("journal footer sticks above the keyboard and the sign-up notice is styled"
   assert.ok(readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8").includes('interactiveWidget: "resizes-content"'));
 });
 
+test("every daily question fits one line of a 390px phone leaf", () => {
+  const editor = readFileSync(new URL("../features/journal/day-editor.module.css", import.meta.url), "utf8");
+  const phone = editor.slice(editor.indexOf("@media (max-width: 767px) {"));
+  assert.match(phone, /\.questionText\s*\{\s*font-size:\s*\.96875rem;\s*line-height:\s*1\.625rem;\s*\}/);
+});
+
 test("no section colour remains in source", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const bad = /--c-(journal|memories|thoughts|wishlist)|--sec\b|--t-[123]\b|\bs-(journal|memories|thoughts|wishlist|home)\b|\bs-\$\{/;
