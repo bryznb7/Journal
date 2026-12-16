@@ -56,12 +56,12 @@ test("an import previews, skips written days, replaces into version history and 
 
   await page.getByRole("button", { name: "Import more" }).click();
   await choose(page, notes);
-  await expect(page.getByText("2 days are already the same in Dearo.")).toBeVisible();
+  await expect(page.getByText("2 days are already the same in Nowment.")).toBeVisible();
   await page.getByRole("radio", { name: "Replace" }).check();
   await page.getByRole("button", { name: "Import 1 day" }).click();
   await expect(confirmDialog(page)).toContainText("Replace 1 day you have already written? The text you replace stays in each day's version history.");
   await confirmDialog(page).getByRole("button", { name: "Import", exact: true }).click();
-  await expect(pane(page).getByText("Replaced 1 day. 2 days were already in Dearo.")).toBeFocused();
+  await expect(pane(page).getByText("Replaced 1 day. 2 days were already in Nowment.")).toBeFocused();
 
   await page.goto("/journal/2026-09-02");
   await expect(page.getByRole("textbox", { name: JOURNAL_PROMPT })).toHaveValue(IMPORTED);
@@ -92,7 +92,7 @@ test("a Day One zip shows its source and what was left out, and the pane fits th
   await expect(page.getByText("Found 3 days to import.")).toBeVisible();
   await page.locator("summary", { hasText: "What was left out" }).click();
   await expect(page.getByText("Photos and other media in 2 entries were left out; only the text is imported.")).toBeVisible();
-  await expect(page.getByText("Tags Dearo cannot keep: Work Life, 2024.")).toBeVisible();
+  await expect(page.getByText("Tags Nowment cannot keep: Work Life, 2024.")).toBeVisible();
   await expect(page.getByText("Day One export.zip/Journal.json: Entry 5: no valid date.")).toBeVisible();
   await fits(page, "import preview");
   await expect(page.getByRole("button", { name: "Import 3 days" })).toBeVisible();

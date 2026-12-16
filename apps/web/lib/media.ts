@@ -11,10 +11,10 @@ const SEAL_OVERHEAD = 28;
 
 export const mediaMessages = {
   undecodable: "This browser can't open that picture. Try a JPEG or PNG, or add it from the phone that took it.",
-  notAudio: "That file isn't an audio file Dearo can add.",
+  notAudio: "That file isn't an audio file Nowment can add.",
   tooLarge: "That file is too large. Photos and audio can be up to 25 MiB each.",
   noRecorder: "This browser can't record audio. Add an audio file instead.",
-  noMicrophone: "Dearo couldn't use the microphone. Allow it in the browser's site settings, then try again."
+  noMicrophone: "Nowment couldn't use the microphone. Allow it in the browser's site settings, then try again."
 };
 
 export class MediaError extends Error {}
@@ -167,7 +167,7 @@ export const fetchBytes: FetchBytes = async (path, signal) => {
   const zone = browserTimeZone();
   if (zone) headers.set("X-Daybook-Time-Zone", zone);
   const response = await fetch(path, { headers, signal, credentials: "same-origin" });
-  if (!response.ok) throw Object.assign(new MediaError(response.status === 404 ? "This attachment was deleted." : "Dearo couldn't load this attachment."), { status: response.status });
+  if (!response.ok) throw Object.assign(new MediaError(response.status === 404 ? "This attachment was deleted." : "Nowment couldn't load this attachment."), { status: response.status });
   return new Uint8Array(await response.arrayBuffer());
 };
 

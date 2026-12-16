@@ -78,7 +78,7 @@ export async function setUpKeys(options: { userId: number; email: string; passwo
 
 export function recoveryFile(formatted: string, email: string): string {
   return [
-    "Dearo recovery key",
+    "Nowment recovery key",
     "",
     `Account: ${email}`,
     `Recovery key: ${formatted}`,

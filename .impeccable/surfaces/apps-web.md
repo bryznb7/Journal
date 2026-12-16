@@ -5,7 +5,7 @@ primary_target: "apps/web"
 related_targets: ["apps/web/app/globals.css","apps/web/components/app-shell.tsx","apps/web/features/dashboard/home-view.tsx"]
 ---
 
-# Dearo signed-in app (apps/web)
+# Nowment signed-in app (apps/web)
 
 ## Scope and mode
 
@@ -35,7 +35,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Memorable moment
 
-Opening Dearo to today's torn-off leaf, the big date numeral in the corner and the cursor already on its ruled lines.
+Opening Nowment to today's torn-off leaf, the big date numeral in the corner and the cursor already on its ruled lines.
 
 ## Unresolved decisions
 

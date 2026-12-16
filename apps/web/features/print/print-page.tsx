@@ -166,7 +166,7 @@ export function PrintDocument({ from, to, book, shown, newPages, photos, sheetRe
   const days = book ? book.days.slice(0, shown) : [];
   return <article ref={sheetRef} className={`leaf ${styles.sheet} ${newPages ? styles.newPages : ""}`}>
     <header className={styles.titlePage}>
-      <PageHeading className={styles.title}>Dearo journal</PageHeading>
+      <PageHeading className={styles.title}>Nowment journal</PageHeading>
       <p className={styles.span}>{dateSpan(from, to)}</p>
       {book && book.days.length > 0 && <p className={styles.totals}>{counted(book.days.length, "day", "days")} · {counted(book.words, "word", "words")}</p>}
     </header>

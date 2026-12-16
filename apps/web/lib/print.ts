@@ -59,7 +59,7 @@ export function printChoiceRange(choice: PrintChoice, input: { year: string; fro
 
 export function printTitle(fromValue: string | string[] | undefined, toValue: string | string[] | undefined): string {
   const parsed = parsePrintRange(fromValue, toValue);
-  return "range" in parsed ? `Dearo journal – ${dateSpan(parsed.range.from, parsed.range.to)}` : "Print – Dearo";
+  return "range" in parsed ? `Nowment journal – ${dateSpan(parsed.range.from, parsed.range.to)}` : "Print – Nowment";
 }
 
 export function emptyRangeText(range: PrintRange): string {

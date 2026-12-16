@@ -18,7 +18,7 @@ export function toMarkdown(doc: BackupDocument, year: string | null): string {
       const place = entry.place ? `*${placeLine(entry.place).replace(/[*_\\]/g, "\\$&")}*\n\n` : "";
       return `## ${WEEKDAY_NAMES[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]} ${d.getUTCFullYear()}\n\n${place}${entry.content.trimEnd()}`;
     });
-  return [year === null ? "# Dearo journal" : `# Dearo journal – ${year}`, ...blocks].join("\n\n") + "\n";
+  return [year === null ? "# Nowment journal" : `# Nowment journal – ${year}`, ...blocks].join("\n\n") + "\n";
 }
 
 export function downloadText(name: string, text: string) {

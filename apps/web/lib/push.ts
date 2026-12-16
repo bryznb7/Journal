@@ -75,7 +75,7 @@ export async function saveReminder(
   let permission = notification.permission;
   if (permission === "default") permission = await notification.requestPermission();
   if (permission !== "granted") {
-    setStatus("Notifications are blocked for Dearo.", "error");
+    setStatus("Notifications are blocked for Nowment.", "error");
     return null;
   }
 

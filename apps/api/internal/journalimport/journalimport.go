@@ -113,7 +113,7 @@ func Parse(object map[string]json.RawMessage, today string) (Request, error) {
 		seen[date] = true
 		sealed, err := daily.SealedEntry(item)
 		if err != nil {
-			return Request{}, invalid("Import contains a day Dearo cannot store.")
+			return Request{}, invalid("Import contains a day Nowment cannot store.")
 		}
 		if sealed.Words == 0 {
 			return Request{}, invalid("Import contains a day with no text.")

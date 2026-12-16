@@ -8,7 +8,7 @@ import { invalidRouteParam, isYearParam } from "../lib/route-params";
 
 test("the signed-in not-found renders inside the app shell, with no landmark or public header of its own", () => {
   const boundary = readFileSync(new URL("../app/(authenticated)/not-found.tsx", import.meta.url), "utf8");
-  assert.ok(boundary.includes("<title>Page not found – Dearo</title>") && boundary.includes("<LazyAppNotFound />"));
+  assert.ok(boundary.includes("<title>Page not found – Nowment</title>") && boundary.includes("<LazyAppNotFound />"));
   assert.deepEqual([...boundary.matchAll(/from "([^"]+)"/g)].map((m) => m[1]), ["../../features/not-found/lazy-not-found"]);
   assert.ok(readFileSync(new URL("../features/not-found/lazy-not-found.tsx", import.meta.url), "utf8").includes('dynamic(() => import("./app-not-found-view")'));
   const html = renderToStaticMarkup(createElement(AppNotFoundView));

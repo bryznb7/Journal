@@ -38,10 +38,10 @@ test("a print URL without both real dates in order is refused", () => {
 });
 
 test("the print title names the range for the PDF file name", () => {
-  assert.equal(printTitle("2026-01-01", "2026-12-31"), "Dearo journal – 2026");
-  assert.equal(printTitle("2026-03-03", "2026-06-09"), "Dearo journal – 3 March to 9 June 2026");
-  assert.equal(printTitle("2026-06-09", "2026-03-03"), "Print – Dearo");
-  assert.equal(printTitle(undefined, undefined), "Print – Dearo");
+  assert.equal(printTitle("2026-01-01", "2026-12-31"), "Nowment journal – 2026");
+  assert.equal(printTitle("2026-03-03", "2026-06-09"), "Nowment journal – 3 March to 9 June 2026");
+  assert.equal(printTitle("2026-06-09", "2026-03-03"), "Print – Nowment");
+  assert.equal(printTitle(undefined, undefined), "Print – Nowment");
 });
 
 test("the Settings choices turn into ranges, and wrong input names its field", () => {
@@ -108,7 +108,7 @@ test("the print document opens with a title page, then each day under its full d
   const book = printBook(journal, { from: "2026-09-01", to: "2026-09-30" });
   const html = renderToStaticMarkup(createElement(PrintDocument, { from: "2026-09-01", to: "2026-09-30", book, shown: Infinity, newPages: false }));
   assert.match(html, /^<article class="leaf sheet ">/);
-  assert.match(html, /<header class="titlePage"><h1 class="title" tabindex="-1">Dearo journal<\/h1><p class="span">1 to 30 September 2026<\/p><p class="totals">2 days · 11 words<\/p><\/header>/);
+  assert.match(html, /<header class="titlePage"><h1 class="title" tabindex="-1">Nowment journal<\/h1><p class="span">1 to 30 September 2026<\/p><p class="totals">2 days · 11 words<\/p><\/header>/);
   assert.equal(html.match(/<h1/g)?.length, 1);
   assert.deepEqual([...html.matchAll(/<h2 class="dayTitle">([^<]*)<\/h2>/g)].map((match) => match[1]), ["Tuesday 1 September 2026", "Wednesday 2 September 2026"]);
   assert.ok(html.includes("<strong>Rain</strong> all afternoon."));

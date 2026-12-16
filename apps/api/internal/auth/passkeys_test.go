@@ -289,7 +289,7 @@ func TestPasskeyAddAndSignIn(t *testing.T) {
 		t.Fatalf("begin: %d %s", w.Code, w.Body.String())
 	}
 	options := begun.Options
-	if options.RP.ID != "localhost" || options.RP.Name != "Dearo" || options.User.Name != f.email || options.User.DisplayName != "S" {
+	if options.RP.ID != "localhost" || options.RP.Name != "Nowment" || options.User.Name != f.email || options.User.DisplayName != "S" {
 		t.Fatalf("relying party and user: %+v %+v", options.RP, options.User)
 	}
 	if options.AuthenticatorSelection.ResidentKey != "required" || options.AuthenticatorSelection.UserVerification != "required" {

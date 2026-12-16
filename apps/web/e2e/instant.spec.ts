@@ -78,7 +78,7 @@ test("a hard load paints the shell frame while the account check is pending", as
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
   await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
   await expect(nav.getByRole("link", { name: /^Journal/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Dearo home" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nowment home" }).first()).toBeVisible();
   await expect(page.locator(".opening-status")).toHaveCount(0);
   await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "true");
   expect(name).not.toBe("");
@@ -153,7 +153,7 @@ test("the first-run welcome leaves six ruled lines and Start writing hands the l
   await page.route("**/api/journal/status", (route) => route.fulfill({ json: { hasEntries: false } }));
   const today = localDateString();
   await page.goto(`/journal/${today}`);
-  const welcome = page.getByRole("region", { name: "Welcome to Dearo" });
+  const welcome = page.getByRole("region", { name: "Welcome to Nowment" });
   await expect(welcome).toBeVisible();
   const longest = [...new Set(Array.from({ length: 100 }, (_, offset) => dailyPrompt(today, offset)))].reduce((a, b) => (b.length > a.length ? b : a));
   const question = page.getByRole("region", { name: "Today’s question" });
@@ -186,6 +186,6 @@ test("the first-run welcome leaves six ruled lines and Start writing hands the l
   await page.reload();
   await expect(page.locator("#journal-content")).toBeEnabled();
   await expect(page.getByText("Today’s question")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Welcome to Dearo" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Welcome to Nowment" })).toHaveCount(0);
   if (phoneWidth(page)) await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
 });

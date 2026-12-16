@@ -84,8 +84,8 @@ func totpKey(secret []byte) string {
 }
 
 func totpURI(secret []byte, email string) string {
-	label := url.PathEscape("Dearo:" + email)
-	query := url.Values{"secret": {totpKey(secret)}, "issuer": {"Dearo"}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}
+	label := url.PathEscape("Nowment:" + email)
+	query := url.Values{"secret": {totpKey(secret)}, "issuer": {"Nowment"}, "algorithm": {"SHA1"}, "digits": {"6"}, "period": {"30"}}
 	return "otpauth://totp/" + label + "?" + query.Encode()
 }
 

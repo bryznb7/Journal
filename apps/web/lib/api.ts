@@ -17,7 +17,7 @@ export async function readWithLimit(request: typeof fetch, path: string, init: R
   try {
     return await request(path, { ...init, signal: limit.signal });
   } catch (cause) {
-    if (late && !caller?.aborted) throw fail("Dearo is taking too long to answer. Check your connection and try again.", 0, "timeout");
+    if (late && !caller?.aborted) throw fail("Nowment is taking too long to answer. Check your connection and try again.", 0, "timeout");
     throw cause;
   } finally {
     clearTimeout(timer);

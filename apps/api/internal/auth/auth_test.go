@@ -82,11 +82,11 @@ func TestSendLinkStatesLifetime(t *testing.T) {
 func TestSendLinkSubjects(t *testing.T) {
 	mail := &captureMail{}
 	svc := New(nil, "http://127.0.0.1:4318", mail, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), false, nil)
-	for purpose, want := range map[string]string{"verify": "Verify your Dearo email", "reset": "Reset your Dearo password", "email": "Confirm your new Dearo email"} {
+	for purpose, want := range map[string]string{"verify": "Verify your Nowment email", "reset": "Reset your Nowment password", "email": "Confirm your new Nowment email"} {
 		if err := svc.sendLink("a@example.test", purpose, "tok"); err != nil {
 			t.Fatal(err)
 		}
-		if mail.subject != want || !strings.Contains(mail.body, "Dearo") || strings.Contains(mail.body, "Daybook") {
+		if mail.subject != want || !strings.Contains(mail.body, "Nowment") || strings.Contains(mail.body, "Daybook") {
 			t.Fatalf("%s subject %q body %q", purpose, mail.subject, mail.body)
 		}
 	}
@@ -376,7 +376,7 @@ func TestForgotAndResendLimitedPerIP(t *testing.T) {
 	}
 }
 
-const signupClosedMessage = "Dearo is invite-only right now. Ask the person who runs it to add your email, then try again."
+const signupClosedMessage = "Nowment is invite-only right now. Ask the person who runs it to add your email, then try again."
 
 func inviteService(now time.Time) *Service {
 	return New(nil, "http://127.0.0.1:4318", nil, func() time.Time { return now }, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), true, []string{"ann@example.com"})

@@ -1,6 +1,6 @@
-# Dearo agent instructions
+# Nowment agent instructions
 
-Dearo is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js app (`apps/web`) on PostgreSQL, run behind Caddy by Docker Compose (`deploy/`). User-facing text says Dearo. The repository, the workflows and internal identifiers keep the older name `daybook`; leave them as they are, because renaming the session cookie, the `localStorage` keys or the cache prefix signs users out or drops their drafts.
+Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js app (`apps/web`) on PostgreSQL, run behind Caddy by Docker Compose (`deploy/`). User-facing text says Nowment. The repository, the workflows and internal identifiers keep the older name `daybook`; leave them as they are, because renaming the session cookie, the `localStorage` keys or the cache prefix signs users out or drops their drafts. The encryption labels in `apps/web/lib/crypto.ts` keep the name before that, Dearo (`dearo-kdf-v1`, `dearo-auth-v1`, `dearo-wrap-v1`, `dearo-recovery-v1`, `dearo/e1/...`), because changing one makes every journal unreadable ([ADR 0081](docs/adr/0081-product-name-is-display-text.md)).
 
 ## Context
 

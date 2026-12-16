@@ -85,7 +85,7 @@ test("sign-up keeps the API fields and the agreement, with the allowlist note on
   assert.match(html, /<input[^>]*id="sign-up-password"[^>]*minLength="12"[^>]*aria-describedby="sign-up-password-hint"/i);
   assert.ok(!html.includes("added for you"));
   const src = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
-  for (const s of ['if (problem.code === "signup_closed") setInviteOnly(true)', "This Dearo is invite-only and that address isn’t on its list. Ask the person who runs it to add you.", "Sign up with the email address the person who runs this Dearo added for you."]) assert.ok(src.includes(s), s);
+  for (const s of ['if (problem.code === "signup_closed") setInviteOnly(true)', "This Nowment is invite-only and that address isn’t on its list. Ask the person who runs it to add you.", "Sign up with the email address the person who runs this Nowment added for you."]) assert.ok(src.includes(s), s);
 });
 
 test("a failed sign-in keeps the email, clears and focuses the password and points both fields at the alert", () => {

@@ -77,7 +77,7 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	if download.Code != 200 || !strings.HasPrefix(download.Body.String(), "{\n  \"schemaVersion\": 6,") || !strings.HasSuffix(download.Body.String(), "\n") {
 		t.Fatalf("download = %d %q", download.Code, download.Body.String())
 	}
-	if got := download.Header().Get("Content-Disposition"); got != `attachment; filename="dearo-2026-09-22.json"` {
+	if got := download.Header().Get("Content-Disposition"); got != `attachment; filename="nowment-2026-09-22.json"` {
 		t.Fatalf("Content-Disposition = %q", got)
 	}
 	assertHeaders(t, download, "application/json; charset=utf-8")

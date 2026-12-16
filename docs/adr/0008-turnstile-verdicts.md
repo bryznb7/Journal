@@ -17,7 +17,7 @@ Siteverify also takes an optional `remoteip` and returns the `hostname` and `act
 Every other outcome is an error that means the check could not run: a transport error or timeout (5 seconds by default), a non-200 status, a body that does not decode, `success: false` with no codes, or any other code, even mixed with a visitor code.
 `botCheckPassed` answers those with 503 `bot_check_unavailable` and logs `bot check` at Error level, so the routes fail closed and the operator's alert fires.
 The request sends only `secret` and `response`: `remoteip` is optional, and `Service.clientIP` masks IPv6 to its /64, so the value would not be the visitor's address anyway.
-The answer's `hostname` and `action` are not checked; the hostname list of the widget in the Cloudflare dashboard binds the site key to Dearo's domain.
+The answer's `hostname` and `action` are not checked; the hostname list of the widget in the Cloudflare dashboard binds the site key to Nowment's domain.
 
 ## Consequences
 

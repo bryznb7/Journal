@@ -1,5 +1,5 @@
-// precache-hash: 7e3894ff15fe7d10827f636cd639df02af64c3d271bf5764b581bdb90c9732e9
-const CACHE = "daybook-static-v11";
+// precache-hash: 38ae665a3cf9e0c86fa8e6f8b3ce389aff8c7780b420bf2eded91018b965b3ef
+const CACHE = "daybook-static-v12";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 self.addEventListener("install", (event) => {
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
   }
 });
 self.addEventListener("push", (event) => {
-  event.waitUntil(self.registration.showNotification("Dearo", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }));
+  event.waitUntil(self.registration.showNotification("Nowment", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }));
 });
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();

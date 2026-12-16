@@ -347,7 +347,7 @@ test("an unreachable verify goes Offline and backs off; typing never verifies", 
 
 test("a verify that gets no answer in time goes Offline and backs off like an unreachable one", async () => {
   let saves = 0;
-  const timeout = () => Object.assign(new Error("Dearo is taking too long to answer. Check your connection and try again."), { status: 0, code: "timeout" });
+  const timeout = () => Object.assign(new Error("Nowment is taking too long to answer. Check your connection and try again."), { status: 0, code: "timeout" });
   const slow = setup(async () => { saves++; }, { verify: async () => { throw timeout(); } });
   slow.saver.input("x");
   await slow.saver.flush();
@@ -395,8 +395,8 @@ test("a full storage does not break typing, but an unreachable save is then a pl
   assert.equal(statuses.at(-1), "Save failed");
 });
 
-const storageFull = () => Object.assign(new Error("Your Dearo storage is full."), { status: 413, code: "storage_full" });
-const outdated = () => Object.assign(new Error("Dearo has been updated. Reload to continue."), { status: 426, code: "client_outdated" });
+const storageFull = () => Object.assign(new Error("Your Nowment storage is full."), { status: 413, code: "storage_full" });
+const outdated = () => Object.assign(new Error("Nowment has been updated. Reload to continue."), { status: 426, code: "client_outdated" });
 
 test("AC-8 storage_full is a plain failure that keeps the draft", async () => {
   const failure = storageFull();
@@ -467,7 +467,7 @@ test("AC-36 an outdated saver whose draft never reached storage still has someth
 test("AC-39 busy is retried", async () => {
   let saves = 0;
   const { saver, statuses, fire, scheduled } = setup(async () => {
-    if (++saves === 1) throw Object.assign(new Error("Dearo is busy. Try again in a moment."), { status: 503, code: "busy" });
+    if (++saves === 1) throw Object.assign(new Error("Nowment is busy. Try again in a moment."), { status: 503, code: "busy" });
   });
   saver.input("x");
   await saver.flush();

@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { AuthPage } from "../../features/account/auth-page";
 import { VerifyEmailForm } from "../../features/account/auth-forms";
 
-export const metadata = { title: "Confirm your email – Dearo" };
+export const metadata = { title: "Confirm your email – Nowment" };
 
 export default async function VerifyEmailPage() {
   await connection();

@@ -48,7 +48,7 @@ export function LifeScreen({ state }: { state: LifeState }) {
   if (state.kind === "ready") return <LifeView weeks={state.weeks} />;
   if (state.kind === "missing") return <LifeNote title="Add your birth date to begin" action="Add your birth date">
     <p>Life in weeks draws one row for each year of your life and one square for each week, up to the age of 90. The weeks you have lived are filled in, the weeks you wrote in carry a red dot, and the rest wait ahead.</p>
-    <p className={styles.quiet}>Dearo counts the weeks from the birth date in your settings.</p>
+    <p className={styles.quiet}>Nowment counts the weeks from the birth date in your settings.</p>
   </LifeNote>;
   const reason = state.kind === "future"
     ? "The birth date in your settings is after today, so there are no weeks to draw yet."

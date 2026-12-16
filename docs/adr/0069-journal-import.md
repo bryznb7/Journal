@@ -6,13 +6,13 @@ Related: [0015](0015-tenant-isolation.md), [0016](0016-request-resource-bounds.m
 
 ## Context
 
-People leaving Day One, Journey or a folder of dated Markdown notes need their past writing in Dearo, and an older Dearo backup should add its days without replacing the account the way restore does.
+People leaving Day One, Journey or a folder of dated Markdown notes need their past writing in Nowment, and an older Nowment backup should add its days without replacing the account the way restore does.
 Exports hold photos, videos, locations and HTML, can pass several gigabytes, and arrive as zips that could be crafted to inflate without bound or to name paths outside a folder.
 The API runs on one small server, every account is capped at 56 MiB, and the storage counter is kept by statement-level triggers.
 
 ## Decision
 
-The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Dearo backups, and `listZip` and `readZipItem` (`apps/web/lib/zip.ts`) read zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
+The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Nowment backups, and `listZip` and `readZipItem` (`apps/web/lib/zip.ts`) read zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
 Only `{date, content}` per day leaves the device; files, file names, media, locations and tags that do not fit the hashtag rule never do.
 The zip reader counts inflated bytes as they stream and never trusts a header: 8 MiB per text file, 200 MiB per JSON file, 200 MiB per pick and 50,000 entries per zip, and it lists unsafe names, nested zips, encrypted entries and unknown methods instead of reading them.
 It grows an entry's buffer as the inflated bytes arrive, from 64 KiB up to the declared size, because allocating a declared 200 MiB up front let a few kilobytes of zip with thousands of lying entries keep the tab busy for minutes.
@@ -30,12 +30,12 @@ The route counts 30 requests per account in 15 minutes in process memory before 
 
 ## Consequences
 
-Dearo never stores or scans an uploaded archive, and a crafted zip can cost the person's own tab at most 200 MiB of text.
+Nowment never stores or scans an uploaded archive, and a crafted zip can cost the person's own tab at most 200 MiB of text.
 The browser needs memory for the text it reads, which a small phone may not have for a very large export; the person can pick fewer files.
-A large import is several requests of several chunks each, so a failure can stop inside a batch and keep the chunks before it; the pane offers Continue import, and resending a batch is safe because its committed days come back identical, though the final sentence then counts those days as already in Dearo.
+A large import is several requests of several chunks each, so a failure can stop inside a batch and keep the chunks before it; the pane offers Continue import, and resending a batch is safe because its committed days come back identical, though the final sentence then counts those days as already in Nowment.
 A chunk whose text has many distinct trigrams, or that flushes the pending list of a GIN search index, can still hold the lock for a few seconds.
 The preview's growth ignores pruning, so it can say an import does not fit when pruning would have made room; the commit's check decides.
-The rate limit resets when the API restarts and a second API process would keep its own count; that is acceptable while Dearo runs one API process.
+The rate limit resets when the API restarts and a second API process would keep its own count; that is acceptable while Nowment runs one API process.
 A new source format is a parser in `lib/journal-import.ts` and needs no API change.
 
 ## Code

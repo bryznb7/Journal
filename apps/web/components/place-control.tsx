@@ -44,7 +44,7 @@ export function PlaceControl({ path, initial, subject, compact = false }: { path
       settle();
       return true;
     } catch (cause) {
-      setError(failure(cause, "Dearo couldn't save the place. Try again."));
+      setError(failure(cause, "Nowment couldn't save the place. Try again."));
       return false;
     } finally {
       setSaving(false);
@@ -107,7 +107,7 @@ export function PlaceControl({ path, initial, subject, compact = false }: { path
         {position && <button type="button" className="plain" onClick={() => setPosition(null)} disabled={saving}>Leave out the location</button>}
       </div>
       {position && <p className={styles.found} role="status">Location {found}, within about {position.accuracy < 1000 ? `${Math.round(position.accuracy)} m` : `${(position.accuracy / 1000).toFixed(1)} km`}.</p>}
-      <p className={styles.hint}>Dearo stores the location to about 11 m and encrypts it with your journal. It asks your device once and never tracks you.</p>
+      <p className={styles.hint}>Nowment stores the location to about 11 m and encrypts it with your journal. It asks your device once and never tracks you.</p>
       <div className={styles.actions}>
         <button type="submit" className="primary" disabled={saving || locating}>{saving ? "Saving…" : "Save place"}</button>
         <button type="button" onClick={() => { setEditing(false); setError(""); settle(); }} disabled={saving}>Cancel</button>

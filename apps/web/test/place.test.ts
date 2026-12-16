@@ -123,7 +123,7 @@ test("finding the device's position asks once, without high accuracy, and explai
   await assert.rejects(locate(undefined), new PlaceError(placeMessages.unsupported));
 });
 
-test("Dearo itself loads no map and calls no geocoder: the only map address is a link the person opens", () => {
+test("Nowment itself loads no map and calls no geocoder: the only map address is a link the person opens", () => {
   const sources = ["lib/place.ts", "components/place-control.tsx"].map((file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8"));
   const addresses = sources.flatMap((source) => source.match(/https?:\/\/[^\s"'`]+/g) ?? []);
   assert.deepEqual([...new Set(addresses.map((address) => new URL(address.replace(/\$\{.*$/, "")).host))], ["www.openstreetmap.org"]);

@@ -43,7 +43,7 @@ export async function fetchSealedBackup(userId: number, request: typeof fetch = 
   if (response.status === 304 && cached) return cached;
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    throw Object.assign(new Error(body?.error?.message ?? "Dearo could not load your journal. Try again."), { status: response.status, code: body?.error?.code ?? "" });
+    throw Object.assign(new Error(body?.error?.message ?? "Nowment could not load your journal. Try again."), { status: response.status, code: body?.error?.code ?? "" });
   }
   const etag = response.headers.get("ETag");
   if (etag) await saveDeviceSnapshot(userId, { etag, doc: body });

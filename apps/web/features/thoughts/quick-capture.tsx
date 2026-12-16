@@ -76,7 +76,7 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
       let sending = false;
       try { sending = localStorage.getItem(`${draftKey}:created`) === "sending"; } catch {}
       if (sending) setUncertain(true);
-      else setError(cause instanceof TypeError ? "Can't reach Dearo. Your thought is kept on this device; press Save again when you are back online." : saveFailureMessage(cause) === "Save failed" ? "Not saved. Your thought is kept on this device; try Save again." : saveFailureMessage(cause));
+      else setError(cause instanceof TypeError ? "Can't reach Nowment. Your thought is kept on this device; press Save again when you are back online." : saveFailureMessage(cause) === "Save failed" ? "Not saved. Your thought is kept on this device; try Save again." : saveFailureMessage(cause));
     } finally {
       setSaving(false);
     }

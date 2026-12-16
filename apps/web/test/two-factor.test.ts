@@ -4,7 +4,7 @@ import test from "node:test";
 import { qrMatrix, qrPath } from "../lib/qr";
 import { cleanCode, groupedKey, recoveryCodesFile } from "../lib/two-factor";
 
-const uri = "otpauth://totp/Dearo%3Ame%40example.test?algorithm=SHA1&digits=6&issuer=Dearo&period=30&secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+const uri = "otpauth://totp/Nowment%3Ame%40example.test?algorithm=SHA1&digits=6&issuer=Nowment&period=30&secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 test("the QR matrix is square with the three finder patterns in place", () => {
   const matrix = qrMatrix(uri);
@@ -39,7 +39,7 @@ test("keys and codes are shown and read the way people type them", () => {
 test("the recovery codes file lists every code once", () => {
   const codes = ["abcde-fghjk", "mnpqr-stuvw"];
   const file = recoveryCodesFile(codes, "me@example.test", new Date("2026-11-25T10:00:00Z"));
-  assert.match(file, /^Dearo recovery codes\nAccount: me@example\.test\nCreated: 2026-11-25\n/);
+  assert.match(file, /^Nowment recovery codes\nAccount: me@example\.test\nCreated: 2026-11-25\n/);
   for (const code of codes) assert.equal(file.split("\n").filter((line) => line === code).length, 1);
 });
 

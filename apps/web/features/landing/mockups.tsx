@@ -115,7 +115,7 @@ export function HomeMockup() {
     <figure className={styles.screenFigure}>
       <div className={styles.screen} aria-hidden="true">
         <span className={styles.sidebar}>
-          <span className={styles.screenBrand}>{leafMark}Dearo</span>
+          <span className={styles.screenBrand}>{leafMark}Nowment</span>
           <span className={styles.search}>{icons.search}<span className={styles.searchLabel}>Search</span><span className={styles.kbd}>Ctrl K</span></span>
           <span className={styles.navList}>
             {SAMPLE_NAV.map((item) => <span key={item.key} className={cx(styles.navItem, item.current && styles.navCurrent)}>{icons[item.key]}{item.label}</span>)}
@@ -131,7 +131,7 @@ export function HomeMockup() {
           </span>
         </span>
         <span className={styles.phoneBar}>
-          <span className={styles.screenBrand}>{leafMark}Dearo</span>
+          <span className={styles.screenBrand}>{leafMark}Nowment</span>
           <span className={styles.phoneActions}>{icons.search}<span className={styles.avatar}>{h.name[0]}</span></span>
         </span>
         <span className={styles.screenMain}>

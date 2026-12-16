@@ -21,8 +21,8 @@ import (
 
 func TestMessageHeaders(t *testing.T) {
 	date := time.Date(2026, 11, 17, 8, 30, 0, 0, time.UTC)
-	got := message(mail.Address{Name: "Dearo", Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc")
-	if !strings.HasPrefix(got, "From: \"Dearo\" <daybook@dearo.app>\r\n") {
+	got := message(mail.Address{Name: "Nowment", Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc")
+	if !strings.HasPrefix(got, "From: \"Nowment\" <daybook@dearo.app>\r\n") {
 		t.Fatalf("From line wrong in %q", got)
 	}
 	for _, want := range []string{"\r\nDate: Tue, 17 Nov 2026 08:30:00 +0000\r\n", "\r\nMessage-ID: <abc@dearo.app>\r\n", "\r\nMIME-Version: 1.0\r\n"} {

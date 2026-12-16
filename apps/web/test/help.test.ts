@@ -34,7 +34,7 @@ test("AC-26 help answers", () => {
     "The reply is the same whether or not an account exists.", "The verify page asks for the sign-up password.",
     "Only verified accounts get a link, and it lasts 1 hour.", "The deletion is immediate and permanent, and unsent drafts on this device are cleared.", "wait 15 minutes",
     "not Forgot password", "already has an account", 'href="/forgot-password"', "12 characters", "signs you out on every device",
-    "turns off reminders", "also removes your passkeys", "Download a backup gives", "replaces everything", "version history", "cannot be restored", "Download a backup first", "Print or save as PDF lays out the days you choose for paper.",
+    "turns off reminders", "also removes your passkeys", "Download a backup gives", "Backups made before the app was renamed still restore.", "replaces everything", "version history", "cannot be restored", "Download a backup first", "Print or save as PDF lays out the days you choose for paper.",
     'href="#export"', "Delete account", "current password", "other devices"]) assert.ok(html.includes(s), s);
 });
 
@@ -82,17 +82,17 @@ test("help explains invitations and how to ask for one", () => {
   assert.ok(render(null).indexOf('aria-labelledby="invitation"') < render(null).indexOf('aria-labelledby="email"'), "first section");
   assert.ok(none.includes('<h2 id="invitation">Ask for an invitation</h2>'));
   assert.ok(none.includes("add your exact email address to its list"));
-  assert.ok(none.includes("ask the person who runs this Dearo to add your email address"));
+  assert.ok(none.includes("ask the person who runs this Nowment to add your email address"));
   assert.ok(!none.includes("mailto:"));
   const withEmail = section(render("help@example.com"));
-  assert.ok(withEmail.includes('href="mailto:help@example.com?subject=Invitation%20to%20Dearo"'));
+  assert.ok(withEmail.includes('href="mailto:help@example.com?subject=Invitation%20to%20Nowment"'));
   assert.ok(!withEmail.includes("ask the person who runs this"));
 });
 
 test("AC-25 help has no Contact section and states the storage limit", () => {
   const { maxUserStorageMiB } = JSON.parse(root("apps/api/internal/postgres/testdata/storage-cap.json"));
   assert.ok(Number.isInteger(maxUserStorageMiB) && maxUserStorageMiB > 0);
-  const sentence = `Each account holds up to ${maxUserStorageMiB} MiB of writing, and version history counts toward it. If Dearo says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.`;
+  const sentence = `Each account holds up to ${maxUserStorageMiB} MiB of writing, and version history counts toward it. If Nowment says your storage is full, delete or shorten something, or open a day's version history and choose Delete history for this day.`;
   for (const html of [render(null), render("help@example.com")].map((h) => h.replaceAll("&#x27;", "'"))) {
     assert.ok(!html.includes('id="contact"'));
     assert.ok(!html.includes(">Contact</h2>"));

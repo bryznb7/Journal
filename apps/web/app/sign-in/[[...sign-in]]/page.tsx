@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { AuthPage } from "../../../features/account/auth-page";
 import { SignInForm } from "../../../features/account/auth-forms";
 
-export const metadata = { title: "Sign in – Dearo" };
+export const metadata = { title: "Sign in – Nowment" };
 
 export default async function SignInPage() {
   await connection();

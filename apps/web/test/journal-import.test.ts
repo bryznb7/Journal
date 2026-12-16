@@ -55,7 +55,7 @@ test("a Day One export joins a day's entries in creation order, cleans the text 
   assert.deepEqual(sourceLines(zipped.sources), ["Day One: 1 file, 6 entries"]);
   assert.ok(leftOutLines(zipped, today).includes("Photos and other media in 2 entries were left out; only the text is imported."));
   assert.ok(leftOutLines(zipped, today).includes("1 other file, such as a photo, was not read."));
-  assert.ok(leftOutLines(zipped, today).includes("Tags Dearo cannot keep: Work Life, 2024."));
+  assert.ok(leftOutLines(zipped, today).includes("Tags Nowment cannot keep: Work Life, 2024."));
 });
 
 test("a Journey export zip turns HTML into Markdown in each entry's zone", async () => {
@@ -133,7 +133,7 @@ test("a Markdown folder reads front matter and file-name dates and skips hidden 
   ]);
 });
 
-test("a Dearo backup adds its journal days and counts what it leaves out", async () => {
+test("a Nowment backup adds its journal days and counts what it leaves out", async () => {
   const reading = await read([file("dearo-2026-12-01.json", JSON.stringify({
     schemaVersion: 4, exportedAt: "2026-12-01T10:00:00.000Z", settings: { appearanceMode: "system", accentColor: "green", birthDate: null },
     dailyEntries: [{ date: "2026-11-30", content: "Backup day.\n" }, { date: "2026-11-31", content: "bad" }, { date: "2026-12-01", content: "   " }],
@@ -141,23 +141,23 @@ test("a Dearo backup adds its journal days and counts what it leaves out", async
   })), file("other.json", "{\"hello\":1}"), file("broken.json", "{")]);
   assert.deepEqual(reading.days, [{ date: "2026-11-30", content: "Backup day." }]);
   assert.equal(reading.backupOther, 3);
-  assert.deepEqual(sourceLines(reading.sources), ["Dearo backup: 1 file, 3 days"]);
+  assert.deepEqual(sourceLines(reading.sources), ["Nowment backup: 1 file, 3 days"]);
   assert.deepEqual(reading.notImported, [
     { name: "broken.json", reason: "Not valid JSON" },
     { name: "dearo-2026-12-01.json", reason: "Day 2: not a valid day" },
-    { name: "other.json", reason: "Not a Day One, Journey or Dearo file" }
+    { name: "other.json", reason: "Not a Day One, Journey or Nowment file" }
   ]);
-  assert.ok(leftOutLines(reading, today).includes("Only journal days are imported from a Dearo backup; 3 thoughts and goals were left out."));
+  assert.ok(leftOutLines(reading, today).includes("Only journal days are imported from a Nowment backup; 3 thoughts and goals were left out."));
 });
 
-test("a backup downloaded today, schema 5 with places, is read as a Dearo backup", async () => {
+test("a backup downloaded today, schema 5 with places, is read as a Nowment backup", async () => {
   const reading = await read([file("dearo-2026-12-09.json", JSON.stringify({
     schemaVersion: 5, exportedAt: "2026-12-09T10:00:00.000Z", settings: { appearanceMode: "system", accentColor: "green", birthDate: null },
     dailyEntries: [{ date: "2026-12-08", content: "Kew.\n", place: { lat: 51.4787, lon: -0.2956, accuracy: 35, label: "Kew Gardens" }, createdAt: "2026-12-08T10:00:00.000Z", updatedAt: "2026-12-08T10:00:00.000Z" }],
     thoughtTypes: [], thoughts: [], wishlistItems: []
   }))]);
   assert.deepEqual(reading.days, [{ date: "2026-12-08", content: "Kew." }]);
-  assert.deepEqual(sourceLines(reading.sources), ["Dearo backup: 1 file, 1 day"]);
+  assert.deepEqual(sourceLines(reading.sources), ["Nowment backup: 1 file, 1 day"]);
   assert.deepEqual(reading.notImported, []);
 });
 
@@ -207,7 +207,7 @@ test("the plan, question and result follow the counts", () => {
   assert.equal(writtenDays(sum.replace), 321);
   assert.equal(conflictLine(sum.conflicts[0], today), "5 Jan 2024: yours 120 words, imported 1 word");
 
-  assert.deepEqual(planLines(sum, "skip"), ["312 new days to add.", "4 days are already the same in Dearo.", "2 days you have already written have different text.", "9 days keep only your text."]);
+  assert.deepEqual(planLines(sum, "skip"), ["312 new days to add.", "4 days are already the same in Nowment.", "2 days you have already written have different text.", "9 days keep only your text."]);
   assert.deepEqual(planLines(sum, "replace").slice(-1), ["9 days get the imported text in place of yours, and yours stays in version history."]);
   assert.deepEqual(planLines({ ...sum, conflicts: sum.conflicts.slice(1), merge: plan({ merged: 1, tooLong: ["2024-01-05"] }) }, "merge"), [
     "1 day you have already written has different text.", "1 day gets the imported text below yours.",
@@ -219,9 +219,9 @@ test("the plan, question and result follow the counts", () => {
   assert.equal(importQuestion(plan({ created: 1, skipped: 1 })), "Import 1 new day? 1 day you have already written stays as it is.");
   assert.equal(importQuestion(plan({ merged: 2 })), "Add the imported text below 2 days you have already written? What you wrote stays first, and each day's earlier text stays in its version history.");
 
-  assert.equal(importResultText(result({ created: 312, replaced: 9, identical: 4 })), "Imported 312 new days and replaced 9 days. 4 days were already in Dearo.");
-  assert.equal(importResultText(result({ created: 1, merged: 1, replaced: 1, identical: 1 })), "Imported 1 new day, replaced 1 day and added to 1 day. 1 day was already in Dearo.");
-  assert.equal(importResultText(result({ identical: 2, skipped: 1 })), "Nothing new to import. 2 days were already in Dearo. 1 day you had already written was left as written.");
+  assert.equal(importResultText(result({ created: 312, replaced: 9, identical: 4 })), "Imported 312 new days and replaced 9 days. 4 days were already in Nowment.");
+  assert.equal(importResultText(result({ created: 1, merged: 1, replaced: 1, identical: 1 })), "Imported 1 new day, replaced 1 day and added to 1 day. 1 day was already in Nowment.");
+  assert.equal(importResultText(result({ identical: 2, skipped: 1 })), "Nothing new to import. 2 days were already in Nowment. 1 day you had already written was left as written.");
   assert.equal(importResultText(result({ merged: 2, tooLong: ["2024-01-05"] })), "Added to 2 days. 1 day was left as written, because both texts together would be too long.");
 });
 
@@ -250,7 +250,7 @@ test("storage, progress and stop messages name sizes and parts", () => {
   const preview: ImportPreview = { skip: plan({ bytes: 1000 }), merge: plan({ bytes: -5 }), replace: plan({ bytes: Math.round(12.25 * 1048576) }), conflicts: [], used: Math.round(35.9 * 1048576), cap: 40 * 1048576 };
   assert.equal(storageText(preview, "skip"), null);
   assert.equal(storageText(preview, "merge"), null);
-  assert.equal(storageText(preview, "replace"), "This import needs about 12.3 MiB more and your Dearo has 4.1 MiB free.");
+  assert.equal(storageText(preview, "replace"), "This import needs about 12.3 MiB more and your Nowment has 4.1 MiB free.");
   const days = [{ date: "2024-01-01", content: "a" }];
   assert.equal(progressText(0, [days]), "Importing 1 day…");
   assert.equal(progressText(1, [days, days, days]), "Importing part 2 of 3…");

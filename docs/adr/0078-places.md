@@ -16,7 +16,7 @@ A journal day and a thought each hold at most one place, the JSON `{lat, lon, ac
 The associated data is `dearo/e1/<userId>/place/<date>` for a day and `dearo/e1/<userId>/place/thought` for a thought, because a restore gives thoughts new ids and a place must still open afterwards.
 The place is written by its own route, `PUT /api/journal/{date}/place` or `PUT /api/thoughts/{id}/place`, with `{"place": envelope | null}`, instead of riding on the text save, so the editor's autosave, its conflict base and version history never race a place change; setting a day's place does not change its `updated_at`, and a place on an unwritten day creates an empty row that does not count as written.
 "Use my location" calls `getCurrentPosition` once, without high accuracy, with a 15 second timeout and a minute-old fix allowed, and never watches; the browser rounds coordinates to 4 decimals (about 11 m) and the accuracy to whole metres, and a place can also be only a typed name of up to 200 characters.
-Dearo loads no map and calls no geocoder; a place with coordinates shows an "Open in OpenStreetMap" link that opens in a new tab only when the person selects it.
+Nowment loads no map and calls no geocoder; a place with coordinates shows an "Open in OpenStreetMap" link that opens in a new tab only when the person selects it.
 The place counts toward the 56 MiB text cap like any other envelope, through `count_storage_bytes` and `UserStorageBytes`.
 Places travel with the journal: the server backup document is schema 6 and the plain backup file schema 5, each day and thought carrying `place`; browser search matches place names; the Markdown export puts a day's place in italics under its heading; and print shows it under the day's title.
 

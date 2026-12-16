@@ -31,7 +31,7 @@ var (
 	ErrRateLimited   = errors.New("Try again later.")
 	ErrWrongState    = errors.New("Your journal is not in the right state for this step. Reload the page.")
 	ErrNotEmpty      = errors.New("This journal already has writing in it.")
-	ErrPlainRowsLeft = errors.New("Some of your journal is not encrypted yet. Keep this page open while Dearo finishes.")
+	ErrPlainRowsLeft = errors.New("Some of your journal is not encrypted yet. Keep this page open while Nowment finishes.")
 )
 
 type Keys struct {

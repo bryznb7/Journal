@@ -123,19 +123,19 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11", "daybook-static-v12", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([PRECACHE]));
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of PRECACHE.map((entry) => entry.slice(1))) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("AC-4: cache name is daybook-static-v11 and PRECACHE is exact", () => {
+test("AC-4: cache name is daybook-static-v12 and PRECACHE is exact", () => {
   const source = read("sw.js").toString();
-  assert.match(source, /const CACHE = "daybook-static-v11"/);
+  assert.match(source, /const CACHE = "daybook-static-v12"/);
   assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/.exec(source)?.[1] ?? "null"), PRECACHE);
 });
 
@@ -146,7 +146,7 @@ test("AC-11 offline page has no inline script", () => {
   assert.ok(theme > -1 && theme < html.indexOf("</head>"));
   const script = html.indexOf('<script src="/offline.js"></script>');
   assert.ok(script > html.indexOf("Try again"));
-  for (const text of ["Can't reach Dearo", 'role="alert"', "Try again"]) assert.ok(html.includes(text), text);
+  for (const text of ["Can't reach Nowment", 'role="alert"', "Try again"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("/api/"));
   assert.ok(read("offline-theme.js").toString().includes("daybook:theme"));
   const js = read("offline.js").toString();
@@ -189,7 +189,7 @@ test("AC-19: push shows the fixed notification and ignores data", async () => {
   const worker = loadWorker({ fetch: async () => new Response("x") });
   const { waited } = await worker.notify("push", { data: { text: () => "secret entry" } });
   assert.deepEqual(waited, [worker.shownMarker]);
-  assert.equal(JSON.stringify(worker.log.shown), JSON.stringify([["Dearo", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }]]));
+  assert.equal(JSON.stringify(worker.log.shown), JSON.stringify([["Nowment", { body: "A moment to write today's entry.", icon: "/icon-192.png", tag: "daily-reminder" }]]));
   assert.equal(worker.log.fetch.length, 0);
 });
 

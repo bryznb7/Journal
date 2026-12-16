@@ -63,7 +63,7 @@ export function TwoFactorCard() {
   function downloadCodes() {
     const url = URL.createObjectURL(new Blob([recoveryCodesFile(codes, account.email, new Date())], { type: "text/plain" }));
     const link = document.createElement("a");
-    link.href = url; link.download = "dearo-recovery-codes.txt";
+    link.href = url; link.download = "nowment-recovery-codes.txt";
     document.body.append(link); link.click(); link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

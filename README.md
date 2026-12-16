@@ -1,6 +1,6 @@
-# Dearo
+# Nowment
 
-Dearo is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
+Nowment is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
 
 ## Start on Windows
 
@@ -8,7 +8,7 @@ Dearo is a local journal app. The browser uses Next.js, the API uses Go, and Pos
 2. Double-click `start.cmd` in this folder, or run `npm start` here.
 3. Open <http://127.0.0.1:4318/>. The script opens this address automatically.
 4. Choose **Create account**, enter a name, email address, and a password of at least 12 characters.
-5. Open the local inbox at <http://127.0.0.1:8025/>, open the Dearo verification message, and follow its link.
+5. Open the local inbox at <http://127.0.0.1:8025/>, open the Nowment verification message, and follow its link.
 6. Sign in at <http://127.0.0.1:4318/sign-in>.
 
 The same inbox receives password reset and email change links. Mailpit captures messages locally; they are not delivered to your real email address. You may use any valid email address for local testing.
@@ -16,10 +16,10 @@ The same inbox receives password reset and email change links. Mailpit captures 
 ### Send real verification email during local development
 
 1. Open the ignored `deploy/.env` file. Replace its five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`, the sender name inboxes show, at most 64 characters) with your email provider's SMTP hostname (`SMTP_HOST`), STARTTLS port (`SMTP_PORT`), a sender address the provider has authorized on its verified domain (`SMTP_FROM`), username (`SMTP_USERNAME`), and password or API key (`SMTP_PASSWORD`). For Resend: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend` and `SMTP_PASSWORD=<API key>`. For Postmark: `SMTP_HOST=smtp.postmarkapp.com`, `SMTP_PORT=587`, and the Server API token as both `SMTP_USERNAME` and `SMTP_PASSWORD`. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
-2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Dearo with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
+2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Nowment with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
 3. For an account already created, try signing in with its email and password, then select **Resend verification email** when the unverified message appears. Check the real inbox and spam folder. The resend endpoint gives the same success response even if delivery fails; if nothing arrives, check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100` and the provider's delivery logs.
 
-The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Dearo. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
+The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Nowment. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
 
 `start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. New accounts begin with an empty journal.
 
@@ -225,7 +225,7 @@ This reads the owner's live data, so ask before running it.
 7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page has no nonce policy, so roll back the release), sign in and save an entry (the save catches a wrong `DAYBOOK_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console. If the page policy fails (a CSP error in the console) or the bot check does not appear, roll back the release (Rollback), because the page policy now comes from the web image. Then watch the next `ops-alert.sh` ping turn green in Healthchecks.
 8. Run `docker builder prune -f` (dangling build cache only).
 
-What visitors see: for a few seconds the proxy answers 502 to 504, navigations show `offline.html` and journal saves show "Can't reach Dearo. Kept on this device, will retry". Open tabs keep their drafts, but the service worker gives them no new code. From a release that bumps the contract number, a tab that saves shows "Dearo has been updated. Reload to continue." with a Reload button and keeps the draft; a tab opened before the handshake existed sends no number and shows a generic "Not saved" and keeps the draft. Next may also force a reload when a tab asks for a chunk that no longer exists (untested here), which is why contract steps wait. A restart resets the in-memory rate limits; the day's email count is kept in the database.
+What visitors see: for a few seconds the proxy answers 502 to 504, navigations show `offline.html` and journal saves show "Can't reach Nowment. Kept on this device, will retry". Open tabs keep their drafts, but the service worker gives them no new code. From a release that bumps the contract number, a tab that saves shows "Nowment has been updated. Reload to continue." with a Reload button and keeps the draft; a tab opened before the handshake existed sends no number and shows a generic "Not saved" and keeps the draft. Next may also force a reload when a tab asks for a chunk that no longer exists (untested here), which is why contract steps wait. A restart resets the in-memory rate limits; the day's email count is kept in the database.
 
 ### Rollback
 
@@ -290,7 +290,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
   4. Run `govulncheck@v1.9.0 ./...` through Docker in `apps/api` and `npm audit --omit=dev` in `apps/web`, and fix what they report.
   5. Run `bash scripts/ci.sh`, then Deploy. Deploy step 5's `dc build --pull` also picks up base-image fixes; after a postgres bump, Deploy step 6 applies.
 
-  The routine ends with `curl -fsS <monthly-patch check url>`. An urgent advisory (a vulnerability in something Dearo runs) gets the same routine within the week, not at the next month.
+  The routine ends with `curl -fsS <monthly-patch check url>`. An urgent advisory (a vulnerability in something Nowment runs) gets the same routine within the week, not at the next month.
 - **Usage:** a daily line of sign-ups, verified accounts and people who wrote, in Asia/Taipei days, with counts only. The crontab line is `30 16 * * * cd ~/daybook && cat scripts/usage-counts.sql | docker exec -i daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' >> data/backups/usage.log`; it appends yesterday's numbers. Add `-v day=YYYY-MM-DD` to the `psql` command to count another day. Check the log with `node scripts/ops-check.mjs --usage <file>`. `usage.log` stays on the server.
 - **Storage:** before a release that changes the cap, and monthly, run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql`. It prints one line, `storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>`, with no ids. If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go`, delete `apps/api/internal/postgres/testdata/storage-cap.json` and run the API tests twice to write it again, then fix each copy `npm test` names (the Help storage sentence, `docs/codebase/api.md` and ADR 0020), and move the 42 MiB in this bullet, `scripts/storage-bytes.sql` and their tests by hand, all in one release.
 - **Load test:** in a quiet window, never against the live stack, and only as the throwaway project `daybook-1d-load`. Write `~/daybook-load.env` with `DAYBOOK_VERSION=<deployed sha12>` and Cloudflare's test key pair, `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, and nothing else; that secret accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX` the load test sends, and production keys reject it. Then run these three commands from `~/daybook` (`deploy/compose.load.yaml` runs the built images and publishes no ports; `down` needs the env file too, or the required `DAYBOOK_VERSION` fails):
@@ -339,12 +339,12 @@ The owner and the lawyer review this plan.
 
 ## Home server (Tailscale)
 
-This variant runs the production stack on your own Linux laptop when it sits on a network you do not control, such as a shared boarding-house router behind the ISP's shared addressing, where nothing can forward ports 80 and 443 to it. Dearo is then reachable only from your own devices on your Tailscale network (tailnet), under a `*.ts.net` HTTPS name with no domain to buy. The design is `docs/superpowers/specs/2026-11-27-home-server-tailscale-design.md`. Follow "Production server" above with the changes below.
+This variant runs the production stack on your own Linux laptop when it sits on a network you do not control, such as a shared boarding-house router behind the ISP's shared addressing, where nothing can forward ports 80 and 443 to it. Nowment is then reachable only from your own devices on your Tailscale network (tailnet), under a `*.ts.net` HTTPS name with no domain to buy. The design is `docs/superpowers/specs/2026-11-27-home-server-tailscale-design.md`. Follow "Production server" above with the changes below.
 
 ### Home setup
 
 1. **Tailscale account.** Create one, then turn on MagicDNS and HTTPS Certificates in the admin console. Choose the laptop's machine name and the tailnet name with care: both are published in public certificate-transparency logs when the certificate is issued, so neither should identify you. The origin is `https://<machine>.<tailnet>.ts.net`.
-2. **Install.** Use a server install with no desktop session, or disable the desktop's listeners such as CUPS and avahi. Encrypt the disk with LUKS at install time. Where the laptop has a TPM 2.0, add a TPM key so it boots unattended, and keep the passphrase as a fallback; `lsblk -f` shows the encrypted partition as `crypto_LUKS`. On Ubuntu, run `sudo apt install clevis clevis-luks clevis-tpm2 clevis-initramfs`, `sudo clevis luks bind -d /dev/<luks partition> tpm2 '{}'`, then `sudo update-initramfs -u`. On a distribution with a systemd-based initramfs (dracut, for example), run `sudo systemd-cryptenroll --tpm2-device=auto /dev/<luks partition>`, add `tpm2-device=auto` to that volume's options in `/etc/crypttab`, then rebuild the initramfs. Without a TPM you type the passphrase after every reboot, and Dearo stays down until you do. Then do O2 as written, except its firewall lines (step 5 here).
+2. **Install.** Use a server install with no desktop session, or disable the desktop's listeners such as CUPS and avahi. Encrypt the disk with LUKS at install time. Where the laptop has a TPM 2.0, add a TPM key so it boots unattended, and keep the passphrase as a fallback; `lsblk -f` shows the encrypted partition as `crypto_LUKS`. On Ubuntu, run `sudo apt install clevis clevis-luks clevis-tpm2 clevis-initramfs`, `sudo clevis luks bind -d /dev/<luks partition> tpm2 '{}'`, then `sudo update-initramfs -u`. On a distribution with a systemd-based initramfs (dracut, for example), run `sudo systemd-cryptenroll --tpm2-device=auto /dev/<luks partition>`, add `tpm2-device=auto` to that volume's options in `/etc/crypttab`, then rebuild the initramfs. Without a TPM you type the passphrase after every reboot, and Nowment stays down until you do. Then do O2 as written, except its firewall lines (step 5 here).
 3. **Tailscale and Docker at boot.** Install Tailscale from its Linux packages, run `sudo systemctl enable --now docker tailscaled`, then `sudo tailscale up --snat-subnet-routes=false`. Without that flag Tailscale rewrites the source address of the traffic it hands to Docker, so all your devices would share one rate-limit bucket. Keep tailscaled's socket directory across restarts, or the proxy is left holding a deleted copy of it after an upgrade: run `sudo systemctl edit tailscaled`, add `[Service]` and `RuntimeDirectoryPreserve=yes`, save, then `sudo systemctl restart tailscaled`. In the admin console, disable key expiry for this machine; otherwise it leaves the tailnet when its key expires (180 days by default) until someone signs in on it again. `tailscale ip -4` prints the address for `DAYBOOK_TAILSCALE_IP`.
 4. **Boot order.** Docker can start before Tailscale has its address, and a port bound to an address that does not exist yet fails. Let the bind succeed early: `echo 'net.ipv4.ip_nonlocal_bind=1' | sudo tee /etc/sysctl.d/90-dearo.conf`, then `sudo sysctl --system`.
 5. **Firewall.** Run `ufw default deny incoming`, `ufw allow in on tailscale0 to any port 22 proto tcp` and `ufw enable`. Add no rule for 22 on the LAN and none for 80 or 443: Docker bypasses ufw, and the home overlay binds the proxy to the Tailscale address only. SSH then works only over the tailnet; a lockout is fixed at the laptop's own keyboard. Tailscale's own `ts-input` firewall chain runs before ufw and accepts everything that arrives on `tailscale0`, so every service on the laptop is reachable from your tailnet devices, not just SSH; the ufw rule matters only if Tailscale's firewall rules are turned off. Tailscale needs no inbound rule. Docker's published ports would still answer a LAN host that deliberately routes the Tailscale address to the laptop, so drop that too: append these lines to the end of `/etc/ufw/after.rules`, with the address from step 3, then run `sudo ufw reload`.
@@ -424,7 +424,7 @@ Setup, once:
 
    ```ini
    [Unit]
-   Description=Dearo deploy from release/home
+   Description=Nowment deploy from release/home
    After=docker.service tailscaled.service network-online.target
    Wants=network-online.target
 
@@ -440,7 +440,7 @@ Setup, once:
 
    ```ini
    [Unit]
-   Description=Poll release/home for Dearo
+   Description=Poll release/home for Nowment
 
    [Timer]
    OnBootSec=5min
@@ -465,7 +465,7 @@ Gates, once after setup:
 
 ## Google Play
 
-Stage 2 of the launch roadmap ships Dearo on Google Play as a Trusted Web Activity: the Android app opens the live HTTPS site full screen. Every step here is the owner's (accounts, keys, store forms); the repository provides the pieces below.
+Stage 2 of the launch roadmap ships Nowment on Google Play as a Trusted Web Activity: the Android app opens the live HTTPS site full screen. Every step here is the owner's (accounts, keys, store forms); the repository provides the pieces below.
 
 **What the repository provides**
 
@@ -477,10 +477,10 @@ Stage 2 of the launch roadmap ships Dearo on Google Play as a Trusted Web Activi
 **Steps**
 
 1. Create the Play developer account (an organization account if the operator's name should stay off the listing; see the roadmap's owner identity section). A new personal account must run a closed test with about 12 testers for 14 days before production.
-2. Install Bubblewrap (`npm i -g @bubblewrap/cli`) and run `bubblewrap init --manifest https://<host>/manifest.webmanifest`. Choose the package id (for example `app.dearo.twa`), keep the generated signing key and its passwords in the password manager, then `bubblewrap build`.
+2. Install Bubblewrap (`npm i -g @bubblewrap/cli`) and run `bubblewrap init --manifest https://<host>/manifest.webmanifest`. Choose the package id (for example `app.nowment.twa`), keep the generated signing key and its passwords in the password manager, then `bubblewrap build`.
 3. Create the app in Play Console and upload the `.aab`. Opt in to Play App Signing.
 4. Copy the **app signing key** SHA-256 fingerprint from the App signing page in Play Console into `DAYBOOK_ANDROID_CERT_SHA256` (add the upload key's fingerprint after a comma to test a sideloaded build), set `DAYBOOK_ANDROID_PACKAGE`, restart the web container, and check `curl https://<host>/.well-known/assetlinks.json`.
-5. Store listing: title "Dearo: Private Journal", the images from `store/google-play/`, privacy policy `https://<host>/privacy`, and account deletion URL `https://<host>/delete-account`.
+5. Store listing: title "Nowment: Private Journal", the images from `store/google-play/`, privacy policy `https://<host>/privacy`, and account deletion URL `https://<host>/delete-account`.
 6. Data safety form, from what the code does: collected are the email address and name (account management), and the user's own journal content (app functionality), all required for the app to work, none shared with third parties for their own use, none used for ads or analytics; data is encrypted in transit (HTTPS), and the journal text, titles and notes are also end-to-end encrypted in the browser, so dates and word counts are the only journal data the server can read; users can request deletion (in the app and at `/delete-account`). Cloudflare Turnstile sees the IP address and browser signals on the sign-up, reset and resend forms; declare it as a security service if the form asks.
 7. Content rating questionnaire (no user-to-user content, no ads), target audience 13 and over, outside the Families program.
 8. Create the demo account the reviewers will use (verified, two-factor sign-in off) and give its sign-in in App access.

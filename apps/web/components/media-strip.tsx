@@ -89,7 +89,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     return () => controller.abort();
   }, [describe, ownerKey, plainApi]);
 
-  const fail = (error: unknown) => setMessage(error instanceof Error && error.message ? error.message : "Dearo couldn't save that. Try again.");
+  const fail = (error: unknown) => setMessage(error instanceof Error && error.message ? error.message : "Nowment couldn't save that. Try again.");
 
   const save = async (prepared: Prepared, label: string) => {
     setBusy(label);
@@ -190,7 +190,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     clearTimeout(due.timer);
     deleteMedia(plainApi, due.entry.item.id).catch(() => {
       setShown((current) => current.some((candidate) => candidate.item.id === due.entry.item.id) ? current : [...current.slice(0, due.index), due.entry, ...current.slice(due.index)]);
-      setMessage("Dearo couldn't delete that. Try again.");
+      setMessage("Nowment couldn't delete that. Try again.");
     });
     setUndo(null);
   }, [plainApi]);
@@ -256,7 +256,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   return <section className={compact ? `${styles.strip} ${styles.compact}` : styles.strip} aria-labelledby={`${ids}-heading`}>
     <h2 id={`${ids}-heading`} className={compact ? "visually-hidden" : styles.heading}>Photos and audio</h2>
     {state === "loading" && <p className={styles.note} role="status">Loading photos and audio…</p>}
-    {state === "error" && <p className={styles.note} role="alert">{"Dearo couldn't load the photos and audio. Reload to try again."}</p>}
+    {state === "error" && <p className={styles.note} role="alert">{"Nowment couldn't load the photos and audio. Reload to try again."}</p>}
     {shown.length > 0 && <ul className={styles.items}>
       {shown.map((entry) => <li key={entry.item.id} className={entry.item.kind === "photo" ? styles.photo : styles.audio}>
         {!entry.meta ? <span className={styles.broken}>{"This attachment can't be opened."}</span>

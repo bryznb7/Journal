@@ -227,7 +227,7 @@ func TestProductWritesNeedEncryption(t *testing.T) {
 		{http.MethodPost, "/api/import", importBody(true, importDay("2026-09-01", "create", "a", 1)), 200},
 	}
 	required := errorBody("encryption_required", "Protect your journal with encryption before writing. Reload the page to start.")
-	migrating := errorBody("encryption_in_progress", "Dearo is encrypting your journal. Wait until it finishes, then try again.")
+	migrating := errorBody("encryption_in_progress", "Nowment is encrypting your journal. Wait until it finishes, then try again.")
 	for _, state := range []struct{ name, want string }{{"none", required}, {"", required}, {"migrating", migrating}} {
 		store := gateStore()
 		handler := encryptionHandler(store, state.name, &passwordCheck{})
@@ -616,7 +616,7 @@ func TestEncryptionFinishRoute(t *testing.T) {
 		status int
 		want   string
 	}{
-		{encryption.ErrPlainRowsLeft, 409, errorBody("plain_rows_left", "Some of your journal is not encrypted yet. Keep this page open while Dearo finishes.")},
+		{encryption.ErrPlainRowsLeft, 409, errorBody("plain_rows_left", "Some of your journal is not encrypted yet. Keep this page open while Nowment finishes.")},
 		{encryption.ErrWrongState, 409, errorBody("encryption_state", "Your journal is not in the right state for this step. Reload the page.")},
 		{errors.New("database details"), 500, errorBody("storage_error", "Unable to access local journal storage.")},
 	} {
