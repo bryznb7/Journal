@@ -78,7 +78,7 @@ The owner picked A because a skill can already fan out parallel subagents with t
 | deps | dependency upkeep | update → verify → review the changelog risks → commit |
 | incident | the live site is broken now | rollback or smallest fix from the deployed tag → verify → owner deploys → postmortem (see Incidents) |
 
-What runs at every size: a test for any behaviour change, the verify stage, a review (except tiny), a PR to `main` that the owner merges on green required checks, and the owner's yes before any release and deploy. A fix of any length that changes behaviour is a bug, never tiny, so it always starts with a failing test.
+What runs at every size: a test for any behaviour change, the verify stage, a review (except tiny), a PR to `main` that the owner merges only when every check is green, and the owner's yes before any release and deploy. A fix of any length that changes behaviour is a bug, never tiny, so it always starts with a failing test.
 
 ### The full cycle (large)
 
@@ -93,7 +93,7 @@ Each stage names the Matt skill it follows, what it produces, and whether it sto
 7. **Verify** (see Verify stage).
 8. **Review**: `code-review` (Standards axis and Spec axis in parallel subagents), plus the security review when triggered (item 1 below). This is the only place the security review runs. Confirmed findings above low are fixed, then verify runs again.
 9. **Commit**: each a Conventional Commits message with what changed, why, and the verification evidence; review fixes are committed the same way once verify is green again.
-10. **PR**: `/sdlc` pushes the ticket's branch and opens its PR without asking (pre-approved by the owner for any branch except `main`), with a body shaped by `pr` (smallest visual of the change, before/after evidence, one-way or two-way door, blast radius) plus the rollback line (see item 2). When the security trigger list fires, the PR body says "owner reads this diff" and lists the high-risk files (see item 1). **Gate: owner merges, on green required checks.**
+10. **PR**: `/sdlc` pushes the ticket's branch and opens its PR without asking (pre-approved by the owner for any branch except `main`), with a body shaped by `pr` (smallest visual of the change, before/after evidence, one-way or two-way door, blast radius) plus the rollback line (see item 2). When the security trigger list fires, the PR body says "owner reads this diff" and lists the high-risk files (see item 1). **Gate: owner merges, once `/sdlc` reports every check green** (see Merge protection).
 11. **Release** (see Releases): each merge updates release-please's release PR. **Gate: owner merges the release PR**, which tags the version, and GitHub Actions builds the release images. **Gate: owner deploys that tag.** `wizard` produces a guided script for any step only the owner can perform. Once the owner confirms the deploy, `/sdlc` records it, runs `ops-check.mjs` and flags any Google Play follow-up.
 12. **Retro**: follows `retro`, after the change's last ticket; each suggestion becomes either a deterministic check or a written standard, proposed as its own tiny change. **Gate: owner approves each.**
 
@@ -257,7 +257,12 @@ The numbers go in a monthly comment on a pinned issue, so the owner can see whet
 
 ### Merge protection
 
-The owner moves the account to GitHub Pro (USD 4 a month; owner's decision, 2026-12-21), which allows branch protection on a private repo. `main` is then protected: changes arrive only through a PR, the `ci`, `security`, `e2e`, gitleaks and N-1 compatibility checks are required, force pushes and deletion are blocked, and the rules apply to the owner too, so a red PR cannot be merged at all. `/sdlc` still reads the checks with `gh pr checks` before telling the owner a PR is ready. Until the upgrade is done, the same rule is held by discipline.
+The repo stays on the GitHub Free plan (owner's decision, 2026-12-21, after first choosing Pro), which offers no branch protection or rulesets for a private repo, so GitHub cannot block a red PR from merging. Professional teams enforce this with required checks; here it is held by two rules instead:
+
+- `/sdlc` reads the PR's real check results with `gh pr checks` and tells the owner a PR is ready only when every check (`ci`, `security`, `e2e`, gitleaks, the N-1 compatibility job) has passed. A failed or pending check is reported by name.
+- The owner merges only a PR `/sdlc` has called ready, and never pushes to `main` directly.
+
+This is a known gap against professional practice, recorded so it is not mistaken for enforcement. Upgrading to GitHub Pro later closes it without other changes to the lifecycle.
 
 ### Documentation
 
@@ -323,7 +328,6 @@ Reference is generated from the code where a tool can do it (the HTTP API as an 
 - The README monthly routine, with its manual dependency steps removed.
 - A release workflow under `.github/workflows/` that builds and pushes the images to GitHub Container Registry on each version tag; `deploy/compose.prod.yaml` and the README Deploy and Rollback steps changed to pull and run those images by digest.
 - Feature flags as named booleans in the runtime settings, and the landing-page incident notice as a runtime setting.
-- Branch protection on `main` (required checks, no force push, applies to the owner), set once GitHub Pro is active.
 - The documentation checks in `npm test`.
 - One ADR recording this lifecycle decision and why approach A over B, and one recording the documentation structure.
 
@@ -357,7 +361,7 @@ An independent professional-practice review on 2026-12-21 raised six choices tha
 3. The owner reads high-risk diffs before merging (item 1).
 4. SLO: 99.5% over a rolling 30 days (Measuring the lifecycle).
 5. Outages are announced with a landing-page notice; breaches by email under the Breach plan (Incidents).
-6. GitHub Pro, with `main` protected by required checks (Merge protection).
+6. GitHub Pro was chosen, then cancelled: the repo stays on Free, and merge-on-green is held by `/sdlc` and the owner's discipline (Merge protection).
 
 ## Left to the builder
 
@@ -372,9 +376,9 @@ An independent professional-practice review on 2026-12-21 raised six choices tha
 
 ## Order of work
 
-1. Owner runs `/setup-matt-pocock-skills` (GitHub Issues, default triage labels, single-context domain docs), and upgrades the account to GitHub Pro.
+1. Owner runs `/setup-matt-pocock-skills` (GitHub Issues, default triage labels, single-context domain docs).
 2. Rewrite `AGENTS.md`, write `CODING_STANDARDS.md`, add the ADRs, create the labels.
 3. Build `/sdlc` with the tiny, small and bug paths, the verify stage and the release stage.
 4. Pilot on one tiny and one small real change; retro; fix.
-5. Add the large path with per-ticket PRs and feature flags, the incident path with the landing-page notice, branch protection, release-please and `v1.0.0`, the build-once image workflow and the new deploy steps, the deploy log and SLO, the privacy-impact check, the decrypt-fixture test, gitleaks, the N-1 compatibility job, `security.txt`, `bug-hunt`, `docs-drift`, coverage, the accessibility scan, the documentation folders and checks, `CHANGELOG.md`, `SECURITY.md`, `/sdlc deps` and the DORA report.
+5. Add the large path with per-ticket PRs and feature flags, the incident path with the landing-page notice, release-please and `v1.0.0`, the build-once image workflow and the new deploy steps, the deploy log and SLO, the privacy-impact check, the decrypt-fixture test, gitleaks, the N-1 compatibility job, `security.txt`, `bug-hunt`, `docs-drift`, coverage, the accessibility scan, the documentation folders and checks, `CHANGELOG.md`, `SECURITY.md`, `/sdlc deps` and the DORA report.
 6. Begin the improvement pass with `/sdlc improve`; its first item is the documentation move.
