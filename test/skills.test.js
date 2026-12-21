@@ -83,3 +83,12 @@ test('the hotfix route merges back through its own branch and releases through r
   const r = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'release.md'), 'utf8');
   assert.match(r, /scripts\/sdlc-release\.mjs record/);
 });
+
+test('an issue closes only through a PR whose own Refs line or branch names it', () => {
+  const r = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'release.md'), 'utf8');
+  const p = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'pr.md'), 'utf8');
+  assert.doesNotMatch(r, /--search "#/);
+  assert.ok(r.includes('test("(?m)^Refs #<n>\\\\b")'));
+  assert.ok(r.includes('startswith("bryznb7/<n>-")'));
+  assert.match(p, /`Refs #<n>` on a line of its own/);
+});

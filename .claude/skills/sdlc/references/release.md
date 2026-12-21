@@ -72,7 +72,7 @@ Then close the shipped issues.
 Run `git fetch origin --tags` first, so the new tag exists locally.
 For each issue in `gh issue list --label stage:release --state open --json number`:
 
-1. Find its merged PRs: every PR that `gh pr list --state merged --search "#<n>" --json number,headRefName,mergeCommit` lists, and every PR in `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit` whose `headRefName` starts with `bryznb7/<n>-`.
+1. Find the merged PRs that ship it: `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit,body --jq '.[] | select(((.body // "") | test("(?m)^Refs #<n>\\b")) or (.headRefName | startswith("bryznb7/<n>-"))) | {number, oid: .mergeCommit.oid}'`. A PR ships the issue only when its body has a line that is exactly `Refs #<n>`, which [pr.md](pr.md) writes, or its branch is named for the issue; a PR that only mentions `#<n>` in its text does not count, and `gh pr list --search` is never used here, because it matches any text.
 2. When none is found, never close the issue: leave it at `stage:release`, and ask the owner which PR shipped it.
 3. Run `git merge-base --is-ancestor <mergeCommit oid> <tag>` for each.
 4. When every one exits 0, the issue shipped: `gh issue edit <n> --add-label stage:done --remove-label stage:release`, then `gh issue close <n>`.
@@ -82,7 +82,7 @@ For each issue in `gh issue list --label stage:release --state open --json numbe
 ## 5. Rollback
 
 A rollback follows the README Rollback steps, which are the owner's.
-Suggest as its target the release production ran before the current one, which `node scripts/sdlc-release.mjs previous` prints from the deploy log; when it exits 1, ask the owner which tag to roll back to.
+Suggest as its target the newest release production ran that is older than the current one, which `node scripts/sdlc-release.mjs previous` prints from the deploy log; when it exits 1, ask the owner which tag to roll back to.
 The target must have a `release.env` asset (`gh release view <tag> --json assets`): a release without one cannot be pulled by digest, so tell the owner instead of suggesting it, apart from the README Rollback exception for the version deployed before the registry.
 The owner chooses the target.
 Once the owner confirms the rollback ran, record the tag the owner says production now runs, the same way as a deploy: `node scripts/sdlc-release.mjs record rollback <tag>`, with `--at` when it was not just now.
