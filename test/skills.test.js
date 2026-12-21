@@ -59,6 +59,15 @@ test('sdlc is user-invoked only', () => {
   assert.match(frontmatter('sdlc'), /^disable-model-invocation: true$/m);
 });
 
+test('on the sdlc paths with a review, work is committed before it is reviewed', () => {
+  for (const file of ['small.md', 'bug.md']) {
+    const steps = readFileSync(path.join(SKILLS, 'sdlc', 'references', file), 'utf8').split(/\r?\n/).filter((line) => /^\d+\. \*\*/.test(line));
+    const first = (word) => steps.findIndex((line) => line.includes(`**${word}`));
+    assert.ok(first('Commit') >= 0 && first('Review') >= 0, `${file} has a Commit step and a Review step`);
+    assert.ok(first('Commit') < first('Review'), `${file} commits before it reviews: code-review and the security scan read committed changes only`);
+  }
+});
+
 test('the sdlc skill names only labels that exist, and every size label', () => {
   const named = new Set(allMarkdown('sdlc').match(/\b(?:stage|size):[a-z]+\b/g));
   const known = new Set(LABELS.map((l) => l.name));

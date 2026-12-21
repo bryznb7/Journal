@@ -7,9 +7,9 @@ A check that fails stops the run: report which one and what the owner can do, an
 
 The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
 
-1. Glob `~/.claude/plugins/cache/*/mattpocock-skills/*/` and take the highest version folder.
-2. If it is not `1.3.1`, stop: name the pinned and the installed version, and say that accepting a new version is a `/sdlc deps` step, which Plan 4 adds. Run nothing else.
-3. Confirm that each skill the chosen path uses exists under that version's `skills/` folder. Stop and name any that is missing.
+1. Read `$USERPROFILE/.claude/plugins/installed_plugins.json` (or `$HOME/.claude/...` where `USERPROFILE` is unset). Under `plugins`, the `mattpocock-skills@claude-plugins-official` entry gives the installed `version` and `installPath`. The cache folders are not a source of truth: old versions stay there.
+2. If `version` is not `1.3.1`, stop and name both versions. To accept the new one, the owner reads the plugin's `CHANGELOG.md` for changes to the skills below, then moves the pin to the new version in this file, in `docs/codebase/workflows.md` and in ADR 0082, as a tiny change.
+3. Confirm each skill below exists as `<installPath>/skills/*/<name>/SKILL.md` (the skills sit in category folders such as `engineering/` and `productivity/`). Stop and name any that is missing.
 
 | Path | Matt skills it uses |
 |---|---|
@@ -18,6 +18,7 @@ The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
 | bug | `diagnosing-bugs`, `tdd`, `code-review`, `pr` |
 
 Size is decided after preflight, so check the union of all three rows here.
+Also confirm that `installed_plugins.json` lists a `claude-security@...` entry, which the review stage uses; when it is missing, say so: the security review will be reported as not run.
 
 ## 2. Repository setup
 
@@ -36,5 +37,9 @@ When it fails, stop and say so: the issue's state cannot be kept without it.
 
 ## 5. Branch
 
-On `main`, create the work branch before the first change: `bryznb7/<issue>-<slug>`, or `bryznb7/<slug>` when the change has no issue.
-On any other branch, work on the current branch.
+One branch carries one change and one pull request.
+
+1. `git fetch origin`.
+2. Resuming an issue: switch to that issue's branch, `bryznb7/<issue>-<slug>`.
+3. A new change, when the current branch is `main`, or has commits ahead of `origin/main`, or has an open pull request (`gh pr list --head <branch> --state open`): create `bryznb7/<issue>-<slug>` (or `bryznb7/<slug>` with no issue) from `origin/main` with `git switch -c <branch> origin/main`.
+4. A new change on a branch with nothing ahead of `origin/main` and no pull request (a fresh Orca worktree): work on it.

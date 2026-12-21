@@ -4,7 +4,7 @@ Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js
 
 ## How work happens
 
-- **Every change goes through `/sdlc`** ([`.claude/skills/sdlc/SKILL.md`](.claude/skills/sdlc/SKILL.md)): it sizes the change and runs the matching path, from a one-line wording fix to a multi-session feature. Specs and tickets live in GitHub issues ([ADR 0082](docs/adr/0082-changes-go-through-sdlc.md)); `docs/superpowers/` holds earlier specs and plans, read as history.
+- **Every change goes through `/sdlc`** ([`.claude/skills/sdlc/SKILL.md`](.claude/skills/sdlc/SKILL.md)): it sizes the change and runs the matching path. Only the owner can start it, so when asked for a change directly, ask the owner to run `/sdlc <the request>`. Specs and tickets live in GitHub issues ([ADR 0082](docs/adr/0082-changes-go-through-sdlc.md)); `docs/superpowers/` holds earlier specs and plans, read as history.
 - **Code carries no comments** ([ADR 0001](docs/adr/0001-code-carries-no-comments.md)): a decision goes into an ADR, a shortcut into a GitHub issue. `npm test` enforces it with a ratchet; `/delete-comment` clears what is left.
 - **Commit verified work** without being asked, once the verification gate is green, with a Conventional Commits message whose body gives what changed, why, and the verification evidence.
 
