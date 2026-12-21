@@ -97,3 +97,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0081](0081-product-name-is-display-text.md) | Web | The product name is display text; internal and encryption identifiers keep their old names |
 | [0082](0082-changes-go-through-sdlc.md) | Repository | Every change goes through /sdlc, built on Matt Pocock's skills, with the owner at the gates |
 | [0083](0083-documentation-is-code-in-four-kinds.md) | Repository | Documentation is code, each page one Diátaxis kind, reference generated where possible |
+| [0084](0084-releases-are-semver-images-deployed-by-digest.md) | Operations | Releases are SemVer tags from release-please, deployed as registry images by digest |
