@@ -1,7 +1,7 @@
 # Nowment SDLC: design
 
 Date: 2026-12-21
-Status: complete, awaiting the owner's final approval
+Status: approved by the owner on 2026-12-21
 
 ## Intent
 
