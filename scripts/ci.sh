@@ -29,6 +29,9 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
+step "workflow lint (actionlint)"
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo rhysd/actionlint:1.7.12
+
 step "staticcheck + go vet + go test (scripts/test-api.sh)"
 bash scripts/test-api.sh
 
