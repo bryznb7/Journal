@@ -1,0 +1,17 @@
+# Review
+
+Review reads committed work: commit before this stage.
+When the change has an issue, set it to `stage:review` (`gh issue edit <n> --add-label stage:review --remove-label stage:build`).
+
+1. **Code review**: invoke `mattpocock-skills:code-review` with the fixed point `$(git merge-base origin/main HEAD)` and, as the spec, the path of the plan or diagnosis the path saved. Its Standards axis reads `CODING_STANDARDS.md`.
+2. **Security review**, when the diff touches sign-in, two-factor, passkeys, sessions, encryption, storage, HTTP routes, migrations or `deploy/`: invoke `claude-security:claude-security` to scan this branch's changes. It asks the owner to confirm its cost first; that answer is a gate. When the scan cannot run (the plugin is missing, the owner declines, or the Workflow tool is unavailable), report **security review not run** with the reason, and mark the pull request "Owner reads this diff".
+3. **Fix** every confirmed finding above low, commit, then run [verify.md](verify.md) again. List the low findings in the pull request body.
+4. **Owner reads the diff** when it touches encryption, sign-in, sessions, migrations or `deploy/`: mark the pull request "Owner reads this diff" and list those files, because every other review here is an agent reviewing code an agent wrote.
+
+## Where those areas live
+
+Find the files by reading `docs/CODEBASE.md` and the area file it names, then matching the diff (`git diff --name-only $(git merge-base origin/main HEAD)`):
+
+- sign-in, two-factor, passkeys, sessions: `docs/codebase/accounts.md`
+- encryption in the browser: `docs/codebase/web.md`; encryption routes and envelopes, storage, HTTP routes, migrations: `docs/codebase/api.md`
+- `deploy/`: the folder itself, and `docs/codebase/operations.md`

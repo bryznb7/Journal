@@ -1,0 +1,45 @@
+# Preflight
+
+Run every check, in order, before sizing or any change.
+A check that fails stops the run: report which one and what the owner can do, and wait.
+
+## 1. Matt Pocock's plugin
+
+The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
+
+1. Read `$USERPROFILE/.claude/plugins/installed_plugins.json` (or `$HOME/.claude/...` where `USERPROFILE` is unset). Under `plugins`, the `mattpocock-skills@claude-plugins-official` entry gives the installed `version` and `installPath`. The cache folders are not a source of truth: old versions stay there.
+2. If `version` is not `1.3.1`, stop and name both versions. To accept the new one, the owner reads the plugin's `CHANGELOG.md` for changes to the skills below, then moves the pin to the new version in this file, in `docs/codebase/workflows.md` and in ADR 0082, as a tiny change.
+3. Confirm each skill below exists as `<installPath>/skills/*/<name>/SKILL.md` (the skills sit in category folders such as `engineering/` and `productivity/`). Stop and name any that is missing.
+
+| Path | Matt skills it uses |
+|---|---|
+| tiny | `pr` |
+| small | `grilling`, `tdd`, `code-review`, `pr` |
+| bug | `diagnosing-bugs`, `tdd`, `code-review`, `pr` |
+
+Size is decided after preflight, so check the union of all three rows here.
+Also confirm that `installed_plugins.json` lists a `claude-security@...` entry, which the review stage uses; when it is missing, say so: the security review will be reported as not run.
+
+## 2. Repository setup
+
+`docs/agents/issue-tracker.md` exists.
+When it is missing, tell the owner to run `/setup-matt-pocock-skills`, and stop.
+
+## 3. Clean working tree
+
+For any change to files, `git status --porcelain --untracked-files=all` prints nothing.
+When it prints paths, stop and list them; the owner commits, stashes or removes them, then runs `/sdlc` again.
+
+## 4. GitHub
+
+`gh auth status` succeeds before any step that reads or writes issues, labels or pull requests.
+When it fails, stop and say so: the issue's state cannot be kept without it.
+
+## 5. Branch
+
+One branch carries one change and one pull request.
+
+1. `git fetch origin`.
+2. Resuming an issue: switch to that issue's branch, `bryznb7/<issue>-<slug>`.
+3. A new change, when the current branch is `main`, or has commits ahead of `origin/main`, or has an open pull request (`gh pr list --head <branch> --state open`): create `bryznb7/<issue>-<slug>` (or `bryznb7/<slug>` with no issue) from `origin/main` with `git switch -c <branch> origin/main`.
+4. A new change on a branch with nothing ahead of `origin/main` and no pull request (a fresh Orca worktree): work on it.
