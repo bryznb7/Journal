@@ -33,7 +33,10 @@ Once the hotfix is deployed and recorded, bring it to `main` through a merge-bac
    - `.release-please-manifest.json` and `version.txt` keep the higher version;
    - `CHANGELOG.md` keeps every version's section, newest first.
 3. Run [verify.md](verify.md), then commit the merge with a `chore:` message.
-4. Open the PR to `main` by [pr.md](pr.md), with a `chore:` title so it releases nothing on its own.
+4. Open the PR to `main` by [pr.md](pr.md), with a `chore:` title, and a body that tells the owner to merge it with **Create a merge commit**, never squash.
+
+The owner merges the merge-back PR with a merge commit, so the hotfix tag becomes an ancestor of `main`: `route`'s `<deployed tag>..origin/main` range and release-please's history both rely on it.
+That merge commit's message is not a Conventional Commits message, so it releases nothing by itself; the hotfix's `fix:` may appear again in `main`'s next changelog.
 
 The merge always runs this way, from `main` into the merge-back branch.
 Never merge `main` into the hotfix branch: release-please would then release `main`'s unreleased work from it as a PATCH.

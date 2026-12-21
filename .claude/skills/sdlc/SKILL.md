@@ -14,7 +14,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 
 - **A request in words** starts intake.
 - **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below).
-- **`release`** runs the release stage: [references/release.md](references/release.md).
+- **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
 - **Nothing** lists the open issues and stops: `gh issue list --state open --limit 200 --json number,title,labels`, ordered `p1`, `p2`, `p3`, then unlabelled, each with its stage and what waits on the owner. Only the `gh` check of preflight runs first.
 
 ## Run
@@ -42,7 +42,7 @@ Read the issue with `gh issue view <n> --json number,title,body,labels,comments`
 | no `stage:*` label | Sizing |
 | `stage:build` | The path's build step, on the issue's branch |
 | `stage:review` | [references/review.md](references/review.md), on the issue's branch |
-| `stage:release` | [references/release.md](references/release.md) |
+| `stage:release` | [references/release.md](references/release.md), from its "Where to start" rule |
 
 ## Gates
 
