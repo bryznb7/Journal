@@ -29,11 +29,14 @@ test('nextPatch and deployedTag', () => {
   assert.equal(deployedTag([]), null);
 });
 
-test('previousTag names what production ran before the current deploy', () => {
+test('previousTag names the newest older release production ran, never one a rollback left', () => {
   const ok = (ref) => ({ ref, state: 'success' });
   assert.equal(previousTag([ok('v1.2.0'), ok('v1.1.0'), ok('v1.0.0')]), 'v1.1.0');
   assert.equal(previousTag([{ ref: 'v1.3.0', state: 'failure' }, ok('v1.2.0'), ok('v1.2.0'), { ref: 'v1.1.5', state: 'error' }, ok('v1.1.0')]), 'v1.1.0');
-  assert.equal(previousTag([ok('v1.1.0'), ok('v1.2.0')]), 'v1.2.0');
+  assert.equal(previousTag([ok('v1.1.0'), ok('v1.2.0')]), null);
+  assert.equal(previousTag([ok('v1.1.0'), ok('v1.2.0'), ok('v1.1.0')]), null);
+  assert.equal(previousTag([ok('v1.1.0'), ok('v1.2.0'), ok('v1.1.0'), ok('v1.0.0')]), 'v1.0.0');
+  assert.equal(previousTag([ok('v1.2.1'), ok('v1.10.0'), ok('v1.2.0')]), 'v1.2.0');
   assert.equal(previousTag([ok('v1.2.0'), ok('v1.2.0'), { ref: 'v1.1.0', state: 'failure' }]), null);
   assert.equal(previousTag([{ ref: 'v1.1.0', state: 'none' }]), null);
   assert.equal(previousTag([]), null);
