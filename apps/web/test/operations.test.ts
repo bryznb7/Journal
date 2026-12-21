@@ -87,6 +87,12 @@ test("Dependabot and the node image are pinned", () => {
   const compose = dependabot.slice(dependabot.search(/package-ecosystem: "?docker-compose"?/)).split(/\n  - package-ecosystem:/)[0];
   assert.match(compose, /dependency-name: "?postgres"?\s+update-types: \["version-update:semver-major"\]/);
   assert.ok(/^FROM node:24\.\d+\.\d+-alpine/m.test(root("apps/web/Dockerfile")));
+  const entries = dependabot.split(/\n  - package-ecosystem:/).slice(1);
+  const prefix = (eco: string) => entries.find((e) => e.startsWith(` "${eco}"`) || e.startsWith(` ${eco}`))?.match(/prefix: "?([a-z]+)"?/)?.[1];
+  for (const eco of ["docker", "docker-compose", "gomod", "npm"]) assert.equal(prefix(eco), "fix", eco);
+  assert.equal(prefix("github-actions"), "ci");
+  assert.match(entries.find((e) => e.includes("npm"))!, /prefix-development: "?build"?/);
+  for (const e of entries) assert.match(e, /include: "?scope"?/);
 });
 
 test("AC-27 storage-bytes.sql matches the quota query", () => {
