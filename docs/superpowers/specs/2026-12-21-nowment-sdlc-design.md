@@ -24,7 +24,7 @@ What "improved" means, in the owner's words: cleaner architecture, fewer bugs, b
 
 - Running unattended from request to production. `/sdlc` stops at the owner's gates and never merges or deploys.
 - Replacing or forking Matt's skills. `/sdlc` reads and follows them as installed, so plugin updates flow through.
-- Accessibility checks, performance checks and user-facing release notes. Left out on purpose; they can be added later as stages or checks.
+- New performance checks and user-facing release notes. Left out on purpose; performance is partly covered by `apps/web/e2e/instant.spec.ts` (layout shift, request counts) and `scripts/load-test.mjs`.
 - Rewriting the 30+ existing specs and plans in `docs/superpowers/`. They stay as history.
 
 ## Anti-goals
@@ -73,6 +73,7 @@ The owner picked A because a skill can already fan out parallel subagents with t
 | bug | something is broken | failing test that reproduces it → root-cause fix → review → verify → commit |
 | improve | upkeep | architecture survey or a sweep → owner picks one item → that item continues at its own size |
 | deps | dependency upkeep | update → verify → review the changelog risks → commit |
+| incident | the live site is broken now | rollback or smallest fix from the deployed tag → verify → owner deploys → postmortem (see Incidents) |
 
 What runs at every size: a test for any behaviour change, the verify stage, a review (except tiny), and the owner's yes before push and deploy.
 
@@ -89,7 +90,7 @@ Each stage names the Matt skill it follows, what it produces, and whether it sto
 7. **Verify** (see Verify stage).
 8. **Review**: `code-review` (Standards axis and Spec axis in parallel subagents). Plus the security review when the change touches the security-relevant paths (see item 1 below). Confirmed findings above low are fixed, then verify runs again.
 9. **Commit**: automatic once verify and review are green, Conventional Commits message with what changed, why, and the verification evidence.
-10. **Release**. **Gate: owner says push.** `/sdlc` pushes the branch and opens the PR with a body shaped by `pr` (smallest visual of the change, before/after evidence, one-way or two-way door, blast radius) plus the rollback line (see item 2). **Gate: owner merges and deploys.** `wizard` produces a guided script for any step only the owner can perform.
+10. **Release**. **Gate: owner says push.** `/sdlc` pushes the branch and opens the PR with a body shaped by `pr` (smallest visual of the change, before/after evidence, one-way or two-way door, blast radius) plus the rollback line (see item 2). **Gate: owner merges and deploys.** `wizard` produces a guided script for any step only the owner can perform. Once the owner confirms the deploy, `/sdlc` runs `ops-check.mjs`, creates the release tag, adds the `CHANGELOG.md` section, and flags any Google Play follow-up (see Releases).
 11. **Retro**: follows `retro`; each suggestion becomes either a deterministic check or a written standard, proposed as its own tiny change. **Gate: owner approves each.**
 
 Matt's context rule applies: stages 2 to 5 run in one unbroken context; each build session starts fresh from the tickets; retro runs in the session it looks back on.
@@ -97,7 +98,9 @@ Matt's context rule applies: stages 2 to 5 run in one unbroken context; each bui
 ### State and resumption
 
 The stage lives on GitHub, not in a local file: one `stage:*` label per issue (`requirements`, `design`, `spec`, `tickets`, `build`, `review`, `release`, `retro`, `done`) and one `size:*` label.
-`/sdlc #120` reads the issue's labels and continues at that stage. `/sdlc` with no argument lists open issues with their stage and what is waiting on the owner.
+`/sdlc #120` reads the issue's labels and continues at that stage. `/sdlc` with no argument lists open issues ordered by priority, with their stage and what is waiting on the owner.
+
+Every issue also carries one priority label, set at triage or intake and changeable by the owner: `p1` (do next: broken for users, security, data at risk), `p2` (planned: this month's work), `p3` (someday). Incidents are always `p1`.
 Tiny and small changes need no issue unless the owner wants one; they finish in one session.
 
 Every gate leaves something durable on the issue, so a lost or cleared session can resume at any stage (builder's call, 2026-12-21):
@@ -125,8 +128,9 @@ Runs, in order, and reports each line as passed, failed or unverified:
 
 1. `bash scripts/ci.sh`
 2. `bash scripts/e2e-ci.sh` when the change is something a person can see or touches a browser flow, plus a screenshot of the changed screen from the same throwaway stack for the PR's "after" evidence (item 3). The script uses one fixed Compose project and fixed ports and refuses to run beside the owner's `daybook-self` stack, so only one run can use it at a time: when it cannot start, the line is reported unverified with the reason, and the run waits at the release gate until e2e has passed (builder's call; per-run projects and ports are a later change if this becomes a bottleneck)
-3. the security review, when triggered (item 1)
-4. the docs check (see Gap fillers)
+3. the accessibility scan, inside the same e2e run (see Accessibility)
+4. the security review, when triggered (item 1)
+5. the docs check (see Gap fillers)
 
 No check is ever reported as passed when it did not run.
 
@@ -150,6 +154,41 @@ No check is ever reported as passed when it did not run.
 | Docs match code | `grill-with-docs` keeps `GLOSSARY.md` and ADRs current | a deterministic check in `npm test` that every path and script named in `docs/CODEBASE.md` and `docs/codebase/*.md` exists; project skill `docs-drift` for the judgement part (does the described behaviour still match the code), same finder and verifier shape as `bug-hunt` |
 
 `bug-hunt` and `docs-drift` are model-invoked project skills under `.claude/skills/`, so `/sdlc improve` can call them and the owner can run them alone.
+
+### Incidents
+
+An incident is the live site broken or degraded for users now (down, failing saves, failing sign-in, a bad deploy). A suspected data leak is not handled here: it follows the README Breach plan, which stays as is.
+
+1. **Stabilise first.** `/sdlc incident` reads the deployed tag (see Releases), and proposes the faster of two ways back: roll back to the previous tag by the README Rollback section, or the smallest fix on a branch cut from the deployed tag, never from `main`. **Gate: owner chooses and deploys.**
+2. **Verify** runs as usual, but a fix may ship with `scripts/ci.sh` green and e2e reported unverified when waiting for it would prolong the outage; the owner decides, and the PR body says so.
+3. **Confirm recovery** with `node scripts/ops-check.mjs https://<host>`.
+4. **Postmortem**, blameless, as a comment on the incident issue within two days: what users saw, timeline, root cause, why no check caught it, and the follow-ups. Each follow-up becomes its own issue (a check, a test, a runbook change), so the same failure cannot pass silently twice.
+5. When the fix was cut from the deployed tag, it is merged back to `main` through a normal PR.
+
+### Releases
+
+A release is one deploy of one commit, named by date with an annotated git tag: `v2026.12.21`, with `.2`, `.3` for a second or third deploy the same day (`v2026.12.21.2`). The tag is created by `/sdlc` on the owner's "deployed" confirmation, and pushed with the owner's yes.
+
+- `CHANGELOG.md` gets one section per tag, built from the Conventional Commits messages between the previous tag and this one, in the Keep a Changelog groups (Added, Changed, Fixed, Security, Removed).
+- The rollback target in every PR body and incident is the previous tag, never a remembered commit.
+- **Google Play.** Nowment ships on Play as a Trusted Web Activity that opens the live site, so a deploy updates the app's content. A release with a visible change is flagged as needing new store screenshots (`npm --prefix apps/web run build`, then `node scripts/store-assets.mjs`); regenerating and uploading them is the owner's call. A change to the manifest's name, icons, `start_url` or theme colours, or to `/.well-known/assetlinks.json` or `/delete-account`, is flagged as touching the Play listing.
+
+### Accessibility
+
+Nowment already holds accessibility decisions (ADR 0044 keyboard focus, 0045 colour never the only signal, 0075 accessible names from visible text, 0080 text size in rem), and app stores and accessibility laws expect them kept. An automated scan (axe, through Playwright) is added to the e2e run: every page the specs visit is scanned against WCAG 2.2 level AA, and a violation fails the run. Existing violations found on the first run are recorded in a baseline that only goes down, the same ratchet as the comment count, so the scan can start without first fixing everything. What a scanner cannot judge (focus order, screen reader wording) is an entry in `CODING_STANDARDS.md` that `code-review` checks for visible changes.
+
+### Measuring the lifecycle
+
+`/retro` reports the four DORA measures once a month, read from GitHub and git only (issues, PRs, labels, release tags), never from production data:
+
+- **Deployment frequency**: release tags per week.
+- **Lead time for changes**: first commit on a branch to the release tag that shipped it.
+- **Change failure rate**: share of releases followed by an incident or a rollback.
+- **Time to restore**: incident issue opened to recovery confirmed.
+
+The numbers go in a monthly comment on a pinned issue, so the owner can see whether the lifecycle is helping, and a worsening trend becomes a retro item.
+
+### Merge protection
 
 The GitHub free plan for a private repo cannot block a merge on a red CI run, which professional teams enforce with required checks. The substitute is that `/sdlc` runs `scripts/ci.sh` before every push and the PR body reports the result, and the owner merges only on green.
 
@@ -203,7 +242,9 @@ Reference is generated from the code where a tool can do it (the HTTP API as an 
 - `.claude/skills/bug-hunt/SKILL.md`, `.claude/skills/docs-drift/SKILL.md`.
 - `GLOSSARY.md` at the repo root, started by the first `grill-with-docs` run.
 - `docs/agents/issue-tracker.md`, `docs/agents/domain.md`, `docs/agents/triage-labels.md`: written by `/setup-matt-pocock-skills`, which the owner runs once (GitHub Issues, default triage labels, single-context domain docs).
-- GitHub labels: the `stage:*` and `size:*` sets, plus Matt's five triage labels.
+- GitHub labels: the `stage:*`, `size:*` and `p1`/`p2`/`p3` sets, plus Matt's five triage labels; a pinned issue for the monthly DORA numbers.
+- The accessibility scan in the e2e specs, with its baseline file.
+- Annotated release tags `vYYYY.MM.DD[.n]`.
 - `scripts/ci.sh` and `npm test`: coverage report and the docs path check.
 - `CODING_STANDARDS.md` at the repo root: the judgement-call standards `code-review` enforces (Matt's `code-review` requires it when it exists, and `retro` writes new judgement rules there); mechanical rules are checks, not entries (builder's call).
 - `AGENTS.md`: rewritten to the product rules and pointers to `/sdlc`, `CODING_STANDARDS.md`, `GLOSSARY.md`, `docs/CODEBASE.md` and `docs/adr/`.
@@ -251,5 +292,5 @@ Decided by the owner on 2026-12-21: every line as below. The rules take effect w
 2. Rewrite `AGENTS.md`, write `CODING_STANDARDS.md`, add the ADRs, create the labels.
 3. Build `/sdlc` with the tiny, small and bug paths, the verify stage and the release stage.
 4. Pilot on one tiny and one small real change; retro; fix.
-5. Add the large path, `bug-hunt`, `docs-drift`, coverage, the documentation folders and checks, `CHANGELOG.md`, `SECURITY.md` and `/sdlc deps`.
+5. Add the large path, the incident path, release tags, `bug-hunt`, `docs-drift`, coverage, the accessibility scan, the documentation folders and checks, `CHANGELOG.md`, `SECURITY.md`, `/sdlc deps` and the DORA report.
 6. Begin the improvement pass with `/sdlc improve`; its first item is the documentation move.
