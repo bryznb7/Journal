@@ -1,0 +1,59 @@
+# Coding standards
+
+The judgement calls a reviewer applies to every Nowment change.
+Each standard gives the rule, why it holds, and where it comes from.
+Rules a tool can enforce are checks instead; they are listed at the end so a reviewer knows they are already covered.
+
+## Standards
+
+1. **Docs move with the code.**
+   A change updates, in the same PR, every doc its diff makes untrue: today `docs/CODEBASE.md` and the area files under `docs/codebase/`, and the Diátaxis pages once they exist.
+   Why: docs that lag the code send the next agent or person down a wrong path.
+   Source: ADR 0083.
+
+2. **One kind per doc page.**
+   A new doc page is exactly one Diátaxis kind: tutorial, how-to, reference or explanation.
+   Why: a page that mixes kinds serves no reader well and goes stale fastest.
+   Source: ADR 0083.
+
+3. **Decisions get an ADR.**
+   A decision a careful engineer could undo is recorded in `docs/adr/`, with its row in `docs/adr/README.md`.
+   Why: code carries no comments, so the ADR is the only place the reason survives.
+   Source: ADR 0001.
+
+4. **Breaking changes are marked.**
+   A change that breaks Nowment's public API carries `!` after its Conventional Commits type.
+   The public API is the HTTP API with the web contract number, the backup format, and the encrypted data format.
+   Why: release-please derives the MAJOR version from that marker.
+   Source: the SDLC design, Releases.
+
+5. **Accessibility holds on every visible change.**
+   Keyboard focus stays visible (ADR 0044), colour is never the only signal (0045), accessible names come from visible text (0075), and text sizes are in rem (0080).
+   Read focus order and screen reader wording on the changed screen.
+   Why: Nowment also ships as an Android app, and these are what scanners cannot judge.
+
+6. **Logs carry codes, never personal data.**
+   Logs and error messages carry codes and types: never journal text, email addresses, tokens or row values.
+   Why: journals are private and end-to-end encrypted, and logs leave that protection.
+   Source: ADRs 0014, 0017, 0051.
+
+7. **Tests prove behaviour through the highest seam.**
+   A test exercises what a caller or a person observes, through the highest seam available, so a refactor that keeps the behaviour keeps the test green.
+   Source: Matt Pocock's `tdd` skill.
+
+8. **The product name is display text.**
+   User-facing text says Nowment; existing identifiers keep the name they were created with (`daybook` in infrastructure, `dearo` in encryption labels).
+   Why: renaming an identifier signs people out, drops drafts or makes journals unreadable.
+   Source: ADR 0081.
+
+9. **Docs read plainly.**
+   Docs follow the Google developer documentation style guide, in plain words.
+   Source: ADR 0083.
+
+## Enforced by checks
+
+- No comments in code: `scripts/comments.mjs`, run by `npm test` (ADR 0001).
+- ESLint with no suppressions: `apps/web/eslint.config.mjs`, run by `npm --prefix apps/web test`.
+- `staticcheck` and `go vet`: `scripts/test-api.sh`.
+- Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
+- One sentence per line in the codebase docs: `apps/web/test/docs.test.ts`.
