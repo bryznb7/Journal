@@ -33,3 +33,17 @@ GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run
 For every code or configuration change, compare the diff with the map and those area files before finishing. Update them in the same change when the diff changes any documented architecture, contract, invariant, workflow, file responsibility, verification command, or operational requirement, at every place the fact appears. Remove obsolete statements instead of preserving history there.
 
 Completion criterion: every changed fact is documented, every documented fact still matches the code, and the verification gate is green. Changes that do not alter a documented fact do not require a documentation-only edit.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `bryznb7/Journal`, used through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, each label named after its role (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repository root. See `docs/agents/domain.md`.
