@@ -1,0 +1,63 @@
+# Release
+
+Takes merged work from a release PR to production, and records each deploy and rollback.
+Run by `/sdlc release`, by `/sdlc #<n>` on an issue at `stage:release`, and by [hotfix.md](hotfix.md) for a hotfix branch's release PR.
+
+## 1. Release PR ready check
+
+Find the release PR with `gh pr list --label "autorelease: pending" --json number,title,baseRefName`; there is one per branch, `main` or a `hotfix/v*` branch, and `<base>` below is its base.
+Release PRs get no CI, because events made with `GITHUB_TOKEN` start no workflows, so this check stands in for it.
+Run `git fetch origin --tags`, and take the commits it releases from `git log --no-merges --format='%h %s' $(git describe --tags --abbrev=0 origin/<base>)..origin/<base>`.
+Before the first tag exists, that range starts at `bootstrap-sha` in `release-please-config.json`, and the version is `1.0.0`.
+
+The release PR is ready when every one of these holds:
+
+- **Only release files**: `gh pr diff <n> --name-only` prints only `CHANGELOG.md`, `.release-please-manifest.json` and `version.txt`.
+- **CI passed on the base**: `gh run list --workflow CI --branch <base> --limit 1 --json headSha,conclusion` shows `success` for a `headSha` equal to `git rev-parse origin/<base>`. A run for an older commit, or none, is not a pass.
+- **The version matches the commits**: the proposed version is the bump `CODING_STANDARDS.md` standard 4 gives the listed commits, the highest bump winning.
+- **Every break carries `!`**: read the diff of each listed commit that touches the public API, and confirm any change that breaks old clients or data is marked `!` or has a `BREAKING CHANGE:` footer. The public API lives in:
+  - `apps/api/internal/httpapi/handler.go` (`minWebContract`) and `apps/web/lib/api.ts` (`API_CONTRACT`), with the HTTP routes they guard;
+  - `apps/web/lib/backup.ts`, the backup format;
+  - `apps/web/lib/crypto.ts` (including the `dearo-*` encryption labels) and `apps/web/lib/vault.ts`, the encrypted data format.
+- **Google Play follow-ups are named**:
+  - a listed commit that changes what people see in the app needs new store screenshots (`npm --prefix apps/web run build`, then `node scripts/store-assets.mjs`), the owner's call;
+  - a change to the name, icons, `start_url` or theme colours in `apps/web/app/manifest.ts`, or to `apps/web/app/.well-known/assetlinks.json/` or `apps/web/app/delete-account/`, touches the Play listing.
+  Say "no Play follow-ups" when none applies.
+
+Report the release PR ready, or name each check that fails and why.
+**Gate: the owner merges the release PR.**
+
+## 2. Images
+
+The merge tags `vX.Y.Z` and starts the `Release` workflow on `<base>`.
+Find its run with `gh run list --workflow Release --branch <base> --limit 1 --json databaseId,headSha,status`, then `gh run watch <id> --exit-status`.
+Report the `checks` and `build` jobs by name with their results (`gh run view <id> --json jobs`).
+On success, confirm `gh release view <tag> --json assets` lists `release.env`, and report its three lines from `gh release download <tag> --pattern release.env --output -`: `DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST`.
+
+A failed run means this release cannot reach the server.
+Fix the cause on a branch with its own PR, and once the owner merges it, the owner reruns the images with `gh workflow run images.yml -f tag=<tag>`.
+That rerun works only while the release has no `release.env`; once one is uploaded, the digests are final.
+
+## 3. Deploy
+
+**Gate: the owner deploys** the tag by the README Deploy steps.
+When the owner asks for a guided script for those steps, invoke `mattpocock-skills:wizard`.
+
+## 4. Record
+
+Once the owner confirms the deploy, ask the time it happened unless it was just now, then record it:
+`node scripts/sdlc-release.mjs record deploy <tag> --at <YYYY-MM-DDTHH:MMZ>` (UTC; leave out `--at` for now).
+Ask the owner for the host, run `node scripts/ops-check.mjs https://<host>`, and report its result.
+
+Then close the shipped issues.
+For each issue in `gh issue list --label stage:release --state open --json number`:
+
+1. Find its merged PR: in `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit`, the one whose `headRefName` starts with `bryznb7/<n>-`.
+2. When `git merge-base --is-ancestor <mergeCommit oid> <tag>` exits 0, the issue shipped: `gh issue edit <n> --add-label stage:done --remove-label stage:release`, then `gh issue close <n>`.
+3. Otherwise it waits for a later release: leave it at `stage:release`.
+
+## 5. Rollback
+
+A rollback follows the README Rollback steps, which are the owner's.
+Its target is the previous tag: the newest release before the deployed one, from `node scripts/sdlc-release.mjs deployed` and `git tag --list 'v*' --sort=-v:refname`.
+Once the owner confirms the rollback ran, record it the same way as a deploy: `node scripts/sdlc-release.mjs record rollback <previous tag>`, with `--at` when it was not just now.

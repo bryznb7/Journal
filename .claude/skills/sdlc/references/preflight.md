@@ -16,8 +16,9 @@ The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
 | tiny | `pr` |
 | small | `grilling`, `tdd`, `code-review`, `pr` |
 | bug | `diagnosing-bugs`, `tdd`, `code-review`, `pr` |
+| release | `wizard` |
 
-Size is decided after preflight, so check the union of all three rows here.
+Size is decided after preflight, so check the union of all the rows here.
 Also confirm that `installed_plugins.json` lists a `claude-security@...` entry, which the review stage uses; when it is missing, say so: the security review will be reported as not run.
 
 ## 2. Repository setup
