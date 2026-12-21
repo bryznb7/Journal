@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync as readRaw } from "node:fs";
+const readFileSync = (path: Parameters<typeof readRaw>[0], encoding: "utf8") => readRaw(path, encoding).replace(/\r\n/g, "\n");
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -231,7 +232,7 @@ test("app text is at least 14px outside the calendar and week grids, and scales 
   const visit = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
-      if (entry.isDirectory()) { if (!/features\/(landing|print)$/.test(path)) visit(path); }
+      if (entry.isDirectory()) { if (!/features[\\/](landing|print)$/.test(path)) visit(path); }
       else if (entry.name.endsWith(".css")) {
         for (const rule of readFileSync(path, "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
           const selectors = rule[1].trim().split(",").map((s) => s.trim());
