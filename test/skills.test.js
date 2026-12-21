@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { LABELS } from '../scripts/sdlc-labels.mjs';
+
+const SKILLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.claude', 'skills');
+const skillNames = () => readdirSync(SKILLS).filter((name) => statSync(path.join(SKILLS, name)).isDirectory());
+
+function markdownFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return markdownFiles(full);
+    return name.endsWith('.md') ? [full] : [];
+  });
+}
+
+function frontmatter(skill) {
+  const text = readFileSync(path.join(SKILLS, skill, 'SKILL.md'), 'utf8');
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
+  assert.ok(match, `${skill}/SKILL.md starts with a frontmatter block`);
+  return match[1];
+}
+
+const allMarkdown = (skill) => markdownFiles(path.join(SKILLS, skill)).map((file) => readFileSync(file, 'utf8')).join('\n');
+
+function relativeLinks(file) {
+  const text = readFileSync(file, 'utf8');
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)]
+    .map((m) => m[1].split('#')[0])
+    .filter((target) => target && !/^[a-z][a-z0-9+.-]*:/i.test(target));
+}
+
+test('every project skill has frontmatter whose name matches its folder and a description', () => {
+  for (const skill of skillNames()) {
+    const fm = frontmatter(skill);
+    assert.match(fm, new RegExp(`^name: ${skill}$`, 'm'), skill);
+    assert.match(fm, /^description: \S/m, skill);
+  }
+});
+
+test('every relative link in a skill folder resolves, and every file under references/ is linked from its SKILL.md', () => {
+  for (const skill of skillNames()) {
+    const dir = path.join(SKILLS, skill);
+    for (const file of markdownFiles(dir)) {
+      for (const target of relativeLinks(file)) {
+        assert.ok(existsSync(path.resolve(path.dirname(file), target)), `${path.relative(SKILLS, file)} links to missing ${target}`);
+      }
+    }
+    const references = path.join(dir, 'references');
+    if (!existsSync(references)) continue;
+    const linked = new Set(relativeLinks(path.join(dir, 'SKILL.md')).map((target) => path.resolve(dir, target)));
+    for (const file of markdownFiles(references)) assert.ok(linked.has(file), `${skill}/SKILL.md does not link ${path.relative(dir, file)}`);
+  }
+});
+
+test('sdlc is user-invoked only', () => {
+  assert.match(frontmatter('sdlc'), /^disable-model-invocation: true$/m);
+});
+
+test('the sdlc skill names only labels that exist, and every size label', () => {
+  const named = new Set(allMarkdown('sdlc').match(/\b(?:stage|size):[a-z]+\b/g));
+  const known = new Set(LABELS.map((l) => l.name));
+  for (const name of named) assert.ok(known.has(name), name);
+  for (const label of LABELS.filter((l) => l.name.startsWith('size:'))) assert.ok(named.has(label.name), label.name);
+});
