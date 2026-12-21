@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deployedTag, deploymentInput, nextPatch, releasable, route } from '../scripts/sdlc-release.mjs';
+import { deployedTag, deploymentInput, nextPatch, postRecord, previousTag, recordedTag, releasable, route } from '../scripts/sdlc-release.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,6 +29,37 @@ test('nextPatch and deployedTag', () => {
   assert.equal(deployedTag([]), null);
 });
 
+test('previousTag names what production ran before the current deploy', () => {
+  const ok = (ref) => ({ ref, state: 'success' });
+  assert.equal(previousTag([ok('v1.2.0'), ok('v1.1.0'), ok('v1.0.0')]), 'v1.1.0');
+  assert.equal(previousTag([{ ref: 'v1.3.0', state: 'failure' }, ok('v1.2.0'), ok('v1.2.0'), { ref: 'v1.1.5', state: 'error' }, ok('v1.1.0')]), 'v1.1.0');
+  assert.equal(previousTag([ok('v1.1.0'), ok('v1.2.0')]), 'v1.2.0');
+  assert.equal(previousTag([ok('v1.2.0'), ok('v1.2.0'), { ref: 'v1.1.0', state: 'failure' }]), null);
+  assert.equal(previousTag([{ ref: 'v1.1.0', state: 'none' }]), null);
+  assert.equal(previousTag([]), null);
+});
+
+test('recordedTag accepts only a vX.Y.Z ref from the deploy log', () => {
+  assert.equal(recordedTag('v1.2.3'), 'v1.2.3');
+  for (const bad of ['main', '1.2.3', 'v1.2', 'v1.2.3; rm -rf /', '--output=x', 'abc123', '', undefined])
+    assert.throws(() => recordedTag(bad), /not a vX\.Y\.Z tag/);
+});
+
+test('postRecord sets a success status on the deployment it creates, and names it when the status fails', () => {
+  const calls = [];
+  const api = (fail) => (args, body) => {
+    calls.push({ path: args[args.length - 1], body });
+    if (args[args.length - 1].endsWith('/deployments')) return { id: 4242 };
+    if (fail) throw new Error('gh api failed with 1');
+    return {};
+  };
+  assert.equal(postRecord({ ref: 'v1.0.0' }, api(false)), 4242);
+  assert.deepEqual(calls.map((c) => c.path), ['repos/{owner}/{repo}/deployments', 'repos/{owner}/{repo}/deployments/4242/statuses']);
+  assert.deepEqual(calls[0].body, { ref: 'v1.0.0' });
+  assert.equal(calls[1].body.state, 'success');
+  assert.throws(() => postRecord({ ref: 'v1.0.0' }, api(true)), /deployment 4242[\s\S]*gh api failed with 1/);
+});
+
 test('a deploy record carries the tag, the kind and the time, and refuses bad input', () => {
   const now = new Date('2026-12-21T10:00:00Z');
   const input = deploymentInput({ tag: 'v1.0.0', kind: 'rollback', at: '2026-12-21T09:58Z', now });
@@ -46,11 +77,13 @@ test('a deploy record carries the tag, the kind and the time, and refuses bad in
 });
 
 test('the CLI fails loudly when gh is missing', () => {
-  const r = spawnSync(process.execPath, ['scripts/sdlc-release.mjs', 'deployed'], {
-    cwd: ROOT,
-    env: { PATH: mkdtempSync(path.join(tmpdir(), 'nogh-')) },
-    encoding: 'utf8',
-  });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /gh/);
+  for (const command of ['deployed', 'previous']) {
+    const r = spawnSync(process.execPath, ['scripts/sdlc-release.mjs', command], {
+      cwd: ROOT,
+      env: { PATH: mkdtempSync(path.join(tmpdir(), 'nogh-')) },
+      encoding: 'utf8',
+    });
+    assert.equal(r.status, 1, command);
+    assert.match(r.stderr, /gh/, command);
+  }
 });

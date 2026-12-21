@@ -9,7 +9,7 @@ Run `node scripts/sdlc-release.mjs route`.
 
 - **`main`**: `main` holds no unreleased production change, so the fix follows its path to `main` and ships through the next release PR ([release.md](release.md)). The rest of this file does not apply.
 - **`hotfix/vX.Y.Z`**: when `git ls-remote --exit-code --heads origin hotfix/vX.Y.Z` finds the branch, reuse it: `git fetch origin hotfix/vX.Y.Z`. Otherwise create and push it from the deployed tag (`node scripts/sdlc-release.mjs deployed`): `git push origin <deployed tag>:refs/heads/hotfix/vX.Y.Z`.
-- **No deploy recorded yet**: ask the owner which tag production runs and when it was deployed, record it with `node scripts/sdlc-release.mjs record deploy <tag> --at <YYYY-MM-DDTHH:MMZ>`, then run `route` again.
+- **No deploy recorded yet**: ask the owner which tag production runs and when it was deployed, record it with `node scripts/sdlc-release.mjs record deploy <tag> --at <YYYY-MM-DDTHH:MMZ>`, then run `route` again. Until the first release from the registry is deployed, production runs an untagged commit, so there is no tag to record or to cut a hotfix branch from: the fix follows its path to `main` and ships through the next release PR, as for **`main`** above.
 - **The next patch tag already exists**, or any other error: stop, show the message, and ask the owner.
 
 ## 2. Build the fix
@@ -41,4 +41,5 @@ That merge commit's message is not a Conventional Commits message, so it release
 The merge always runs this way, from `main` into the merge-back branch.
 Never merge `main` into the hotfix branch: release-please would then release `main`'s unreleased work from it as a PATCH.
 
+Until the merge-back PR merges, the next `main` release is blocked: [release.md](release.md)'s ready check finds `hotfix/vX.Y.Z` not merged into `main`, and holds back `main`'s release PR.
 After the owner merges the merge-back PR, propose deleting `hotfix/vX.Y.Z`; deleting it is the owner's call.

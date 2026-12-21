@@ -56,6 +56,28 @@ export function deployedTag(records) {
   return found ? found.ref : null;
 }
 
+export function previousTag(records) {
+  const current = deployedTag(records);
+  if (current === null) return null;
+  const found = records.find((record) => record.state === 'success' && record.ref !== current);
+  return found ? found.ref : null;
+}
+
+export function recordedTag(ref) {
+  if (typeof ref !== 'string' || !TAG.test(ref)) throw new Error(`the deploy log holds a ref that is not a vX.Y.Z tag: ${JSON.stringify(ref)}; ask the owner which tag production runs`);
+  return ref;
+}
+
+export function postRecord(input, api) {
+  const deployment = api(['--method', 'POST', 'repos/{owner}/{repo}/deployments'], input);
+  try {
+    api(['--method', 'POST', `repos/{owner}/{repo}/deployments/${deployment.id}/statuses`], { state: 'success', environment: 'production' });
+  } catch (error) {
+    throw new Error(`deployment ${deployment.id} was created, but setting its success status failed, so the deploy log does not count it: set the status on deployment ${deployment.id} or delete it, then record again\n${error.message}`);
+  }
+  return deployment.id;
+}
+
 function run(command, args, input) {
   const result = spawnSync(command, args, { encoding: 'utf8', input });
   const shown = [command, ...args].join(' ');
@@ -69,15 +91,16 @@ function gh(args, body) {
   return out.trim() === '' ? null : JSON.parse(out);
 }
 
-function deployedFromGitHub() {
+function fromGitHub(pick) {
   const deployments = gh(['repos/{owner}/{repo}/deployments?environment=production&per_page=30']) ?? [];
   const records = [];
   for (const deployment of deployments) {
     const statuses = gh([`repos/{owner}/{repo}/deployments/${deployment.id}/statuses?per_page=1`]) ?? [];
     records.push({ ref: deployment.ref, state: statuses[0]?.state ?? 'none' });
-    if (records[records.length - 1].state === 'success') break;
+    if (pick(records) !== null) break;
   }
-  return deployedTag(records);
+  const tag = pick(records);
+  return tag === null ? null : recordedTag(tag);
 }
 
 function record(args) {
@@ -85,20 +108,24 @@ function record(args) {
   let at = new Date().toISOString().slice(0, 16) + 'Z';
   if (rest.length === 2 && rest[0] === '--at') at = rest[1];
   else if (rest.length !== 0) throw new Error('usage: record <deploy|rollback> <vX.Y.Z> [--at <time>]');
-  const input = deploymentInput({ tag, kind, at });
-  const deployment = gh(['--method', 'POST', 'repos/{owner}/{repo}/deployments'], input);
-  gh(['--method', 'POST', `repos/{owner}/{repo}/deployments/${deployment.id}/statuses`], { state: 'success', environment: 'production' });
-  console.log(`recorded ${kind} ${tag} at ${at} (deployment ${deployment.id})`);
+  const id = postRecord(deploymentInput({ tag, kind, at }), gh);
+  console.log(`recorded ${kind} ${tag} at ${at} (deployment ${id})`);
 }
 
 function deployed() {
-  const tag = deployedFromGitHub();
+  const tag = fromGitHub(deployedTag);
   if (!tag) throw new Error('no deploy recorded yet: ask the owner which tag production runs');
   console.log(tag);
 }
 
+function previous() {
+  const tag = fromGitHub(previousTag);
+  if (!tag) throw new Error('no earlier deploy recorded than the current one: ask the owner which tag to roll back to');
+  console.log(tag);
+}
+
 function pickRoute() {
-  const tag = deployedFromGitHub();
+  const tag = fromGitHub(deployedTag);
   if (!tag) throw new Error('no deploy recorded yet: ask the owner which tag production runs');
   run('git', ['fetch', 'origin', 'main', '--tags']);
   const log = run('git', ['log', '--no-merges', '--format=%B%x00', `${tag}..origin/main`]);
@@ -107,13 +134,14 @@ function pickRoute() {
   console.log(route(tag, messages, tags));
 }
 
-const USAGE = 'usage: node scripts/sdlc-release.mjs record <deploy|rollback> <vX.Y.Z> [--at <time>] | deployed | route';
+const USAGE = 'usage: node scripts/sdlc-release.mjs record <deploy|rollback> <vX.Y.Z> [--at <time>] | deployed | previous | route';
 
 function main(args) {
   const [command, ...rest] = args;
   try {
     if (command === 'record') record(rest);
     else if (command === 'deployed' && rest.length === 0) deployed();
+    else if (command === 'previous' && rest.length === 0) previous();
     else if (command === 'route' && rest.length === 0) pickRoute();
     else {
       console.error(USAGE);

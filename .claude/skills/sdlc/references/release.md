@@ -8,7 +8,7 @@ Run by `/sdlc release`, by `/sdlc #<n>` on an issue at `stage:release`, and by [
 `/sdlc release` and hotfix.md start at step 1.
 `/sdlc #<n>` starts where the issue's change is:
 
-1. Run `git fetch origin --tags`, and find the issue's merged PRs as step 4 does.
+1. Run `git fetch origin --tags`, and find the issue's merged PRs as step 4 does; when none is found, ask the owner which PR shipped it, and stop.
 2. When no release tag holds their merge commits (`git tag --contains <oid> --list 'v*'` prints nothing), start at step 1.
 3. When `node scripts/sdlc-release.mjs deployed` prints a tag that holds them (`git merge-base --is-ancestor <oid> <deployed tag>` exits 0), the change is live: go to step 4's closing of shipped issues. When `deployed` exits 1 because no deploy is recorded, go on to the next rule.
 4. Otherwise start at step 2 for the oldest tag that holds them (`git tag --contains <oid> --list 'v*' --sort=v:refname`), or at step 3 when that release already has its `release.env`.
@@ -19,14 +19,15 @@ Find the release PRs with `gh pr list --label "autorelease: pending" --json numb
 When none is pending, report that nothing waits for release, and stop.
 When two are pending, check each and report both; the owner chooses which to merge.
 Release PRs get no CI, because events made with `GITHUB_TOKEN` start no workflows, so this check stands in for it.
-Run `git fetch origin --tags`, and take the commits it releases from `git log --no-merges --format='%h %s' $(git describe --tags --abbrev=0 origin/<base>)..origin/<base>`.
+Run `git fetch origin --tags`, and take the commits it releases from `git log --no-merges --format='%h %s' $(git describe --tags --abbrev=0 --match 'v*' origin/<base>)..origin/<base>`.
 Before the first tag exists, that range starts at `bootstrap-sha` in `release-please-config.json`, and the version is `1.0.0`.
 
 The release PR is ready when every one of these holds:
 
 - **Only release files**: `gh pr diff <n> --name-only` prints only `CHANGELOG.md`, `.release-please-manifest.json` and `version.txt`.
-- **CI passed on the base**: `gh run list --workflow CI --branch <base> --limit 1 --json headSha,conclusion` shows `success` for a `headSha` equal to `git rev-parse origin/<base>`. A run for an older commit, or none, is not a pass; a run still in progress (empty `conclusion`) is waited for with `gh run watch <id>`, then checked again.
-- **The version matches the commits**: the proposed version is the bump `CODING_STANDARDS.md` standard 4 gives the listed commits, the highest bump winning.
+- **CI passed on the base**: `gh run list --workflow CI --branch <base> --event push --limit 1 --json headSha,conclusion` shows `success` for a `headSha` equal to `git rev-parse origin/<base>`. A run for an older commit, or none, is not a pass; a run still in progress (empty `conclusion`) is waited for with `gh run watch <id>`, then checked again.
+- **The version matches the commits**: the proposed version is the bump `CODING_STANDARDS.md` standard 4 gives the listed commits, the highest bump winning, and a hotfix release PR proposes exactly its branch's version, `X.Y.Z` for `hotfix/vX.Y.Z`. When the version disagrees, the PR is not ready: stop, and report to the owner the proposed and the expected version with the commits involved.
+- **No merge-back is pending** (base `main` only): after `git fetch --prune origin`, `git branch -r --no-merged origin/main 'origin/hotfix/*'` prints nothing. A branch it prints is a hotfix whose merge-back PR has not merged ([hotfix.md](hotfix.md) step 4), so `main`'s release would leave that fix out: the PR is not ready, and the report names each such branch.
 - **Every break carries `!`**: read the diff of each listed commit that touches the public API, and confirm any change that breaks old clients or data is marked `!` or has a `BREAKING CHANGE:` footer. The public API lives in:
   - `apps/api/internal/httpapi/handler.go` (`minWebContract`) and `apps/web/lib/api.ts` (`API_CONTRACT`), with the HTTP routes they guard;
   - `apps/web/lib/backup.ts`, the backup format;
@@ -48,8 +49,13 @@ Report the `checks` and `build` jobs by name with their results (`gh run view <i
 On success, confirm `gh release view <tag> --json assets` lists `release.env`, and report its three lines from `gh release download <tag> --pattern release.env --output -`: `DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST`.
 
 A failed run means this release cannot reach the server.
-Fix the cause on a branch with its own PR, and once the owner merges it, the owner reruns the images with `gh workflow run images.yml -f tag=<tag>`.
-That rerun works only while the release has no `release.env`; once one is uploaded, the digests are final.
+Read the failed job's log (`gh run view <id> --log-failed`), and propose the way out that fits its cause:
+
+- **A flaky or infrastructure failure** (a timeout, a registry or runner error): the owner reruns the failed jobs with `gh run rerun <id> --failed`, or dispatches the images for the same tag with `gh workflow run images.yml -f tag=<tag>`.
+- **A fault in a workflow file**: fix it on a branch with its own PR; once the owner merges it, the owner dispatches the images for the same tag. A dispatch takes its workflow files from `main` but checks out the tag, so only a workflow fix reaches the tag this way.
+- **A fault in the tagged code** (a test, a Dockerfile, the app): fix it on a branch with its own PR, and ship the fix as the next PATCH release. The failed tag is never deployed.
+
+A rerun or a dispatch works only while the release has no `release.env`; once one is uploaded, the digests are final.
 
 ## 3. Deploy
 
@@ -66,14 +72,17 @@ Then close the shipped issues.
 Run `git fetch origin --tags` first, so the new tag exists locally.
 For each issue in `gh issue list --label stage:release --state open --json number`:
 
-1. Find its merged PRs: in `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit`, every PR whose `headRefName` starts with `bryznb7/<n>-`.
-2. Run `git merge-base --is-ancestor <mergeCommit oid> <tag>` for each.
-3. When every one exits 0, the issue shipped: `gh issue edit <n> --add-label stage:done --remove-label stage:release`, then `gh issue close <n>`.
-4. When one exits 1, the issue waits for a later release: leave it at `stage:release`.
-5. Any other exit is an error: stop, name the command and the issue, and wait.
+1. Find its merged PRs: every PR that `gh pr list --state merged --search "#<n>" --json number,headRefName,mergeCommit` lists, and every PR in `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit` whose `headRefName` starts with `bryznb7/<n>-`.
+2. When none is found, never close the issue: leave it at `stage:release`, and ask the owner which PR shipped it.
+3. Run `git merge-base --is-ancestor <mergeCommit oid> <tag>` for each.
+4. When every one exits 0, the issue shipped: `gh issue edit <n> --add-label stage:done --remove-label stage:release`, then `gh issue close <n>`.
+5. When one exits 1, the issue waits for a later release: leave it at `stage:release`.
+6. Any other exit is an error: stop, name the command and the issue, and wait.
 
 ## 5. Rollback
 
 A rollback follows the README Rollback steps, which are the owner's.
-Run `git fetch origin --tags`, then suggest the previous tag as its target: the newest release before the deployed one, from `node scripts/sdlc-release.mjs deployed` and `git tag --list 'v*' --sort=-v:refname`.
+Suggest as its target the release production ran before the current one, which `node scripts/sdlc-release.mjs previous` prints from the deploy log; when it exits 1, ask the owner which tag to roll back to.
+The target must have a `release.env` asset (`gh release view <tag> --json assets`): a release without one cannot be pulled by digest, so tell the owner instead of suggesting it, apart from the README Rollback exception for the version deployed before the registry.
+The owner chooses the target.
 Once the owner confirms the rollback ran, record the tag the owner says production now runs, the same way as a deploy: `node scripts/sdlc-release.mjs record rollback <tag>`, with `--at` when it was not just now.
