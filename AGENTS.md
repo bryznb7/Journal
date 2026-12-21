@@ -14,6 +14,8 @@ Pre-approved: pushing, and opening a pull request from, any branch other than `m
 
 The owner's alone, done only on their explicit request in the conversation: merging any pull request (including the release pull request), deploying, pushing to `main`, force-pushing, `start.cmd` or a migration against a stack with real data, and anything on the production server. Otherwise list it as waiting for approval.
 
+One exception ([ADR 0085](docs/adr/0085-sdlc-plans-run-as-a-session-chain.md)): a `/plan-chain` session may merge its own plan PR into `main` when the owner's `approved` label is on it, its head is the commit the session asked the owner to review, and every check passed. The chain never adds `plan-go` or `approved` itself.
+
 ## Privacy
 
 Treat every running stack as holding real journals. Journal text, email addresses and tokens stay unread, in logs as well as the database; test against the disposable databases and throwaway Compose projects the scripts create.

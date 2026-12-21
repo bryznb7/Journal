@@ -1,4 +1,4 @@
-# The development lifecycle, operations checks and comment removal
+# The development lifecycle, the plan chain, operations checks and comment removal
 
 ## The development lifecycle
 
@@ -11,8 +11,14 @@ The release stage, `references/release.md` (`/sdlc release`, or `/sdlc #<issue>`
 After the owner merges the release PR, it watches the `Release` run, reports its `checks` and `build` jobs and the three lines of the release's `release.env` asset, waits for the owner to deploy by the README Deploy steps (with Matt's `wizard` when the owner wants a guided script), then records the deploy, runs `scripts/ops-check.mjs`, and sets each shipped `stage:release` issue to `stage:done` and closes it.
 `node scripts/sdlc-release.mjs record <deploy|rollback> <vX.Y.Z> [--at <time>]` records a deploy or rollback as a GitHub Deployment to the `production` environment with a success status, refusing a malformed tag, kind or time and a time more than 5 minutes ahead; `deployed` prints the tag production runs, `previous` prints the tag it ran before that (the newest successful record with an older version than the current one, so never the release a rollback replaced; the rollback suggestion), and `route` prints `main` or `hotfix/vX.Y.Z`; each exits 1 and names the command when `gh` or `git` fails or the deploy log holds a ref that is not a `vX.Y.Z` tag, `deployed` and `route` also exit 1 when no deploy is recorded, `previous` when no older tag is recorded, and `route` when the next patch tag already exists; when the status of a new record fails, `record` names the deployment it created.
 The hotfix route, `references/hotfix.md`, is taken when the owner wants a fix in production ahead of `main`'s unreleased changes (the bug path asks when the bug is live): when `route` prints a hotfix branch, the branch is cut from the deployed tag, the fix's pull request targets it, release-please releases it as the next PATCH, and a `bryznb7/merge-back-vX.Y.Z` branch merges `origin/main` into a copy of it for a pull request to `main` that the owner merges with a merge commit, never a squash, so `main` is never merged into the hotfix branch.
-The state of issue-based work lives in GitHub labels: `node scripts/sdlc-labels.mjs` prints the `gh label create --force` command for each of the 27 labels (`stage:*`, `size:*`, `p1` to `p3`, `privacy-impact` and the seven triage roles), and `--apply` runs them.
+The state of issue-based work lives in GitHub labels: `node scripts/sdlc-labels.mjs` prints the `gh label create --force` command for each of the 29 labels (`stage:*`, `size:*`, `p1` to `p3`, the plan chain's `plan-go` and `approved`, `privacy-impact` and the seven triage roles), and `--apply` runs them.
 `docs/agents/` holds the settings Matt's skills read: the GitHub issue tracker, the triage label names and the single-context domain docs.
+
+## The plan chain
+
+The `plan-chain` skill (`.claude/skills/plan-chain/SKILL.md`, `/plan-chain #<chain issue>`, user-invoked only) builds the SDLC plans left after Plan 2 (3 `quality`, 4 `lifecycle`, 5 `docs`), one session each, which ADR 0085 records.
+A session reads the chain issue's body and newest handoff comment, checks Docker, that the previous plan's PR merged, the month's Actions minutes (`gh api users/bryznb7/settings/billing/usage`, under 75% of the allowance) and, before Plan 4, the owner's `pilots: done`; writes the plan to `docs/superpowers/plans/` in a draft PR and waits for the owner's `plan-go` label unless waived; builds it with subagents; runs up to 3 review and fix waves; passes `ci.sh` or `npm test` and the PR checks; asks for review at one commit and merges with a merge commit only when `approved` is on the PR, its head is that commit and every check passed.
+It then posts its handoff and starts the next plan's session with `orca worktree create ... --prompt "/plan-chain #<chain issue>"`; it stops, posts the handoff and sends a push notification when a check fails, a finding survives 3 waves, or only owner tasks remain.
 
 ## Operations checks
 

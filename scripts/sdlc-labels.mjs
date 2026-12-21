@@ -25,6 +25,8 @@ export const LABELS = [
   { name: 'p1', color: 'B60205', description: 'Do next: broken for users, security, or data at risk.' },
   { name: 'p2', color: 'FBCA04', description: 'Planned: this month’s work.' },
   { name: 'p3', color: 'C2E0C6', description: 'Someday.' },
+  { name: 'plan-go', color: '0E8A16', description: 'The owner approved this plan; the plan chain may build it.' },
+  { name: 'approved', color: '0E8A16', description: 'The owner reviewed this PR at its head; the plan chain may merge it.' },
   { name: 'privacy-impact', color: 'D93F0B', description: 'Collects, reuses, keeps or shares personal data in a new way.' },
   { name: 'bug', color: 'D73A4A', description: 'Something is not working.' },
   { name: 'enhancement', color: 'A2EEEF', description: 'A new feature or an improvement.' },
