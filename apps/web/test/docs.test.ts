@@ -81,9 +81,10 @@ test("README runbook covers release, rollback and patching", () => {
     const text = section(heading);
     for (const s of terms) assert.ok(text.includes(s), `${heading}: ${s}`);
   };
-  has("Deploy", ["two releases and 30 days", "dc build --pull", "ops-check.mjs", "--force-recreate proxy", "X-Daybook-Contract", "Reload", "--no-deps --force-recreate proxy", "roll back the release"]);
+  has("Deploy", ["two releases and 30 days", "dc pull api web", "release.env", "same release", "/sdlc", "ops-check.mjs", "--force-recreate proxy", "X-Daybook-Contract", "Reload", "--no-deps --force-recreate proxy", "roll back the release"]);
   assert.ok(!section("Deploy").includes("roll back the Caddyfile"));
-  has("Rollback", ["--no-build", "keep the new checkout"]);
+  for (const s of ["dc build", "builder prune"]) assert.ok(!readme.includes(s), s);
+  has("Rollback", ["--no-build", "keep the new checkout", "release.env", "/sdlc"]);
   const storageCommand = "dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql";
   has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml", storageCommand, "42 MiB"]);
   const proxy = "dc up -d --no-deps --force-recreate proxy";

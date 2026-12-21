@@ -1,11 +1,16 @@
 services:
   api:
-    image: "daybook-api:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in ~/daybook-load.env}"
-    pull_policy: never
+    image: "ghcr.io/bryznb7/daybook-api:${DAYBOOK_VERSION:?set it from the release's release.env in ~/daybook-load.env}@${DAYBOOK_API_DIGEST:?set it from the release's release.env in ~/daybook-load.env}"
+    build: !reset null
+    pull_policy: missing
+
   web:
-    image: "daybook-web:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in ~/daybook-load.env}"
-    pull_policy: never
+    image: "ghcr.io/bryznb7/daybook-web:${DAYBOOK_VERSION:?set it from the release's release.env in ~/daybook-load.env}@${DAYBOOK_WEB_DIGEST:?set it from the release's release.env in ~/daybook-load.env}"
+    build: !reset null
+    pull_policy: missing
+
   proxy:
     ports: !reset []
+
   mailpit:
     ports: !reset []

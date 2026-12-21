@@ -4,14 +4,23 @@ updates:
     directory: "/apps/api"
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
   - package-ecosystem: "docker"
     directory: "/apps/web"
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
   - package-ecosystem: "docker-compose"
     directory: "/deploy"
     schedule:
       interval: "weekly"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
     ignore:
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
@@ -19,6 +28,9 @@ updates:
     directory: "/apps/api"
     schedule:
       interval: "monthly"
+    commit-message:
+      prefix: "fix"
+      include: "scope"
     groups:
       go-modules:
         patterns: ["*"]
@@ -26,6 +38,10 @@ updates:
     directory: "/apps/web"
     schedule:
       interval: "monthly"
+    commit-message:
+      prefix: "fix"
+      prefix-development: "build"
+      include: "scope"
     groups:
       npm-packages:
         patterns: ["*"]
@@ -38,3 +54,6 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    commit-message:
+      prefix: "ci"
+      include: "scope"

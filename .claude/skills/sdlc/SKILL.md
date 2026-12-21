@@ -1,8 +1,8 @@
 ---
 name: sdlc
-description: Run a Nowment change through the development lifecycle at the depth its size needs, from intake to a pull request ready to merge.
+description: Run a Nowment change through the development lifecycle at the depth its size needs, from intake through its release and deploy.
 disable-model-invocation: true
-argument-hint: "<request> | #<issue>"
+argument-hint: "<request> | #<issue> | release"
 ---
 
 # /sdlc
@@ -14,6 +14,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 
 - **A request in words** starts intake.
 - **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below).
+- **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
 - **Nothing** lists the open issues and stops: `gh issue list --state open --limit 200 --json number,title,labels`, ordered `p1`, `p2`, `p3`, then unlabelled, each with its stage and what waits on the owner. Only the `gh` check of preflight runs first.
 
 ## Run
@@ -30,6 +31,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 | `size:large`, `size:incident`, `size:improve`, `size:deps` | Not built yet: say that Plan 4 of the lifecycle adds this path, and stop. |
 
 The paths share three stages: [references/verify.md](references/verify.md), [references/review.md](references/review.md) and [references/pr.md](references/pr.md).
+A fix that must reach production ahead of `main`'s unreleased changes takes the hotfix route: [references/hotfix.md](references/hotfix.md).
 
 ## Resuming an issue
 
@@ -40,7 +42,7 @@ Read the issue with `gh issue view <n> --json number,title,body,labels,comments`
 | no `stage:*` label | Sizing |
 | `stage:build` | The path's build step, on the issue's branch |
 | `stage:review` | [references/review.md](references/review.md), on the issue's branch |
-| `stage:release` | Nothing to run: it waits for the owner's release and deploy |
+| `stage:release` | [references/release.md](references/release.md), from its "Where to start" rule |
 
 ## Gates
 
@@ -49,8 +51,9 @@ A gate is a stop where the owner answers before the run moves on:
 - the size;
 - the tiny change as shown, and the plan of a small change;
 - the security scan's cost confirmation, when [references/review.md](references/review.md) runs it;
-- merging every pull request;
-- every release and deploy.
+- merging every pull request, including a release PR;
+- every release and deploy;
+- confirming a deploy or rollback before it is recorded.
 
 Pushing, and opening a pull request from, any branch other than `main` needs no gate.
 

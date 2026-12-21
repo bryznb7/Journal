@@ -12,7 +12,9 @@ services:
     logging: *logging
 
   api:
-    image: daybook-api:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in deploy/.env}
+    image: ghcr.io/bryznb7/daybook-api:${DAYBOOK_VERSION:?set it from the release's release.env in deploy/.env}@${DAYBOOK_API_DIGEST:?set it from the release's release.env in deploy/.env}
+    build: !reset null
+    pull_policy: missing
     restart: unless-stopped
     logging: *logging
     depends_on: !override
@@ -23,7 +25,9 @@ services:
       DAYBOOK_SIGNUP_ALLOWLIST: ${DAYBOOK_SIGNUP_ALLOWLIST:?set DAYBOOK_SIGNUP_ALLOWLIST in deploy/.env}
 
   web:
-    image: daybook-web:${DAYBOOK_VERSION:?set DAYBOOK_VERSION in deploy/.env}
+    image: ghcr.io/bryznb7/daybook-web:${DAYBOOK_VERSION:?set it from the release's release.env in deploy/.env}@${DAYBOOK_WEB_DIGEST:?set it from the release's release.env in deploy/.env}
+    build: !reset null
+    pull_policy: missing
     restart: unless-stopped
     logging: *logging
 

@@ -74,3 +74,12 @@ test('the sdlc skill names only labels that exist, and every size label', () => 
   for (const name of named) assert.ok(known.has(name), name);
   for (const label of LABELS.filter((l) => l.name.startsWith('size:'))) assert.ok(named.has(label.name), label.name);
 });
+
+test('the hotfix route merges back through its own branch and releases through release-please', () => {
+  const h = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'hotfix.md'), 'utf8');
+  assert.match(h, /scripts\/sdlc-release\.mjs route/);
+  assert.match(h, /never merge `main` into the hotfix branch/i);
+  assert.match(h, /--base hotfix\/v/);
+  const r = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'release.md'), 'utf8');
+  assert.match(r, /scripts\/sdlc-release\.mjs record/);
+});
