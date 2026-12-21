@@ -25,7 +25,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 | [`codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
 | [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |
-| [`codebase/workflows.md`](codebase/workflows.md) | the `delete-comment` skill, `scripts/ops-check.mjs` |
+| [`codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle and `scripts/sdlc-labels.mjs`, `docs/agents/`, the `delete-comment` skill, `scripts/ops-check.mjs` |
 
 How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `codebase/web.md`, before changing a screen's design.
 

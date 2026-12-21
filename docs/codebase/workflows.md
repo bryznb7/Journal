@@ -1,4 +1,14 @@
-# Operations checks and comment removal
+# The development lifecycle, operations checks and comment removal
+
+## The development lifecycle
+
+Every change goes through the `sdlc` skill (`.claude/skills/sdlc/SKILL.md`, `/sdlc <request>`, `/sdlc #<issue>` or `/sdlc` alone), which ADR 0082 records.
+It is user-invoked only, and it follows Matt Pocock's skills from the `mattpocock-skills` plugin, pinned at version 1.3.1: it reads the ones a person must start and invokes the others.
+A run starts with the checks in `references/preflight.md`: the plugin version and the skills the paths use, `docs/agents/issue-tracker.md` from `/setup-matt-pocock-skills`, a clean working tree, `gh auth status`, and a work branch when on `main`.
+`references/sizing.md` proposes one of seven sizes, and the owner approves it; the tiny, small and bug paths are built, and the large, incident, improve and deps paths say that Plan 4 adds them and stop.
+The paths share `references/verify.md` (`scripts/ci.sh`, and `scripts/e2e-ci.sh` with a screenshot for visible changes, each reported passed, failed or unverified), `references/review.md` (Matt's `code-review` against `CODING_STANDARDS.md`, the `claude-security` scan for security-relevant diffs, and an "Owner reads this diff" mark for encryption, sign-in, sessions, migrations and `deploy/`) and `references/pr.md` (push, a body from Matt's `pr` with a rollback line, and ready only when `gh pr checks` shows every check passed).
+The state of issue-based work lives in GitHub labels: `node scripts/sdlc-labels.mjs` prints the `gh label create --force` command for each of the 27 labels (`stage:*`, `size:*`, `p1` to `p3`, `privacy-impact` and the seven triage roles), and `--apply` runs them.
+`docs/agents/` holds the settings Matt's skills read: the GitHub issue tracker, the triage label names and the single-context domain docs.
 
 ## Operations checks
 
