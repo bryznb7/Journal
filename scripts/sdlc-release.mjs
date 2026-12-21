@@ -69,6 +69,7 @@ function olderThan(ref, current) {
 export function previousTag(records) {
   const current = deployedTag(records);
   if (current === null) return null;
+  recordedTag(current);
   const found = records.find((record) => record.state === 'success' && olderThan(record.ref, current));
   return found ? found.ref : null;
 }
@@ -130,7 +131,7 @@ function deployed() {
 
 function previous() {
   const tag = fromGitHub(previousTag);
-  if (!tag) throw new Error('no earlier deploy recorded than the current one: ask the owner which tag to roll back to');
+  if (!tag) throw new Error('no deploy of an older release recorded before the current one: ask the owner which tag to roll back to');
   console.log(tag);
 }
 

@@ -40,6 +40,7 @@ test('previousTag names the newest older release production ran, never one a rol
   assert.equal(previousTag([ok('v1.2.0'), ok('v1.2.0'), { ref: 'v1.1.0', state: 'failure' }]), null);
   assert.equal(previousTag([{ ref: 'v1.1.0', state: 'none' }]), null);
   assert.equal(previousTag([]), null);
+  assert.throws(() => previousTag([ok('main'), ok('v1.0.0')]), /not a vX\.Y\.Z tag/);
 });
 
 test('recordedTag accepts only a vX.Y.Z ref from the deploy log', () => {

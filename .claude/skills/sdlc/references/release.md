@@ -72,7 +72,7 @@ Then close the shipped issues.
 Run `git fetch origin --tags` first, so the new tag exists locally.
 For each issue in `gh issue list --label stage:release --state open --json number`:
 
-1. Find the merged PRs that ship it: `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit,body --jq '.[] | select(((.body // "") | test("(?m)^Refs #<n>\\b")) or (.headRefName | startswith("bryznb7/<n>-"))) | {number, oid: .mergeCommit.oid}'`. A PR ships the issue only when its body has a line that is exactly `Refs #<n>`, which [pr.md](pr.md) writes, or its branch is named for the issue; a PR that only mentions `#<n>` in its text does not count, and `gh pr list --search` is never used here, because it matches any text.
+1. Find the merged PRs that ship it: `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit,body --jq '.[] | select(((.body // "") | test("(?m)^Refs #<n>\\r?$")) or (.headRefName | startswith("bryznb7/<n>-"))) | {number, oid: .mergeCommit.oid}'`. A PR ships the issue only when its body has a line that is exactly `Refs #<n>`, which [pr.md](pr.md) writes, or its branch is named for the issue; a PR that only mentions `#<n>` in its text does not count, and `gh pr list --search` is never used here, because it matches any text. Run it in Git Bash: Windows PowerShell strips its inner quotes.
 2. When none is found, never close the issue: leave it at `stage:release`, and ask the owner which PR shipped it.
 3. Run `git merge-base --is-ancestor <mergeCommit oid> <tag>` for each.
 4. When every one exits 0, the issue shipped: `gh issue edit <n> --add-label stage:done --remove-label stage:release`, then `gh issue close <n>`.

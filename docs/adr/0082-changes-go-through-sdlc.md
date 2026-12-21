@@ -1,6 +1,6 @@
 # 0082. Changes go through /sdlc, built on Matt Pocock's skills
 
-Status: Accepted.
+Status: Accepted; amended by [0085](0085-sdlc-plans-run-as-a-session-chain.md) for the SDLC Plans 3 to 5.
 Recorded: 2026-12-21.
 Related: [0001](0001-code-carries-no-comments.md), [0083](0083-documentation-is-code-in-four-kinds.md); retires the process of [0052](0052-runtime-contract.md) to [0055](0055-spec-review-depth.md).
 Spec: `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.md`.

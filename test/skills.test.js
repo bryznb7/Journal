@@ -55,8 +55,8 @@ test('every relative link in a skill folder resolves, and every file under refer
   }
 });
 
-test('sdlc is user-invoked only', () => {
-  assert.match(frontmatter('sdlc'), /^disable-model-invocation: true$/m);
+test('sdlc and plan-chain are user-invoked only', () => {
+  for (const skill of ['sdlc', 'plan-chain']) assert.match(frontmatter(skill), /^disable-model-invocation: true$/m, skill);
 });
 
 test('on the sdlc paths with a review, work is committed before it is reviewed', () => {
@@ -88,7 +88,7 @@ test('an issue closes only through a PR whose own Refs line or branch names it',
   const r = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'release.md'), 'utf8');
   const p = readFileSync(path.join(SKILLS, 'sdlc', 'references', 'pr.md'), 'utf8');
   assert.doesNotMatch(r, /--search "#/);
-  assert.ok(r.includes('test("(?m)^Refs #<n>\\\\b")'));
+  assert.ok(r.includes('test("(?m)^Refs #<n>\\\\r?$")'));
   assert.ok(r.includes('startswith("bryznb7/<n>-")'));
   assert.match(p, /`Refs #<n>` on a line of its own/);
 });

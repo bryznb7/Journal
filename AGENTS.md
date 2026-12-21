@@ -4,7 +4,7 @@ Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js
 
 ## How work happens
 
-- **Every change goes through `/sdlc`** ([`.claude/skills/sdlc/SKILL.md`](.claude/skills/sdlc/SKILL.md)): it sizes the change and runs the matching path. Only the owner can start it, so when asked for a change directly, ask the owner to run `/sdlc <the request>`. Specs and tickets live in GitHub issues ([ADR 0082](docs/adr/0082-changes-go-through-sdlc.md)); `docs/superpowers/` holds earlier specs and plans, read as history.
+- **Every change goes through `/sdlc`** ([`.claude/skills/sdlc/SKILL.md`](.claude/skills/sdlc/SKILL.md)): it sizes the change and runs the matching path. Only the owner can start it, so when asked for a change directly, ask the owner to run `/sdlc <the request>`. The one exception is the SDLC Plans 3 to 5, which run through `/plan-chain` once the owner starts it ([ADR 0085](docs/adr/0085-sdlc-plans-run-as-a-session-chain.md)). Specs and tickets live in GitHub issues ([ADR 0082](docs/adr/0082-changes-go-through-sdlc.md)); `docs/superpowers/` holds earlier specs and plans, read as history.
 - **Code carries no comments** ([ADR 0001](docs/adr/0001-code-carries-no-comments.md)): a decision goes into an ADR, a shortcut into a GitHub issue. `npm test` enforces it with a ratchet; `/delete-comment` clears what is left.
 - **Commit verified work** without being asked, once the verification gate is green, with a Conventional Commits message whose body gives what changed, why, and the verification evidence.
 
@@ -14,7 +14,7 @@ Pre-approved: pushing, and opening a pull request from, any branch other than `m
 
 The owner's alone, done only on their explicit request in the conversation: merging any pull request (including the release pull request), deploying, pushing to `main`, force-pushing, `start.cmd` or a migration against a stack with real data, and anything on the production server. Otherwise list it as waiting for approval.
 
-One exception ([ADR 0085](docs/adr/0085-sdlc-plans-run-as-a-session-chain.md)): a `/plan-chain` session may merge its own plan PR into `main` when the owner's `approved` label is on it, its head is the commit the session asked the owner to review, and every check passed. The chain never adds `plan-go` or `approved` itself.
+One exception ([ADR 0085](docs/adr/0085-sdlc-plans-run-as-a-session-chain.md)): a `/plan-chain` session may merge its own plan PR into `main` when the owner added the `approved` label after the session asked for review at the PR's current head, every check passed, and the PR leaves `/plan-chain`'s own rules untouched. The chain never adds `plan-go` or `approved` itself.
 
 ## Privacy
 
