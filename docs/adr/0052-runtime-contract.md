@@ -1,6 +1,6 @@
 # 0052. Workflow scripts are self-contained and written to the Workflow runtime's contract
 
-Status: Accepted.
+Status: Retired 2026-12-21: the `.claude/workflows/` scripts and `test/workflows.test.js` were removed, so the code named below no longer exists.
 Recorded: 2026-12-01, from code comments.
 
 ## Context

@@ -1,6 +1,6 @@
 # 0053. Code-changing workflows commit only verified work they can prove is their own
 
-Status: Accepted.
+Status: Retired 2026-12-21: the `.claude/workflows/` scripts and `test/workflows.test.js` were removed, so the code named below no longer exists.
 Recorded: 2026-12-01, from code comments.
 
 ## Context

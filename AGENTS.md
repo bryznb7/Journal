@@ -1,6 +1,6 @@
 # Nowment agent instructions
 
-Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js app (`apps/web`) on PostgreSQL, run behind Caddy by Docker Compose (`deploy/`). User-facing text says Nowment. The repository, the workflows and internal identifiers keep the older name `daybook`; leave them as they are, because renaming the session cookie, the `localStorage` keys or the cache prefix signs users out or drops their drafts. The encryption labels in `apps/web/lib/crypto.ts` keep the name before that, Dearo (`dearo-kdf-v1`, `dearo-auth-v1`, `dearo-wrap-v1`, `dearo-recovery-v1`, `dearo/e1/...`), because changing one makes every journal unreadable ([ADR 0081](docs/adr/0081-product-name-is-display-text.md)).
+Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js app (`apps/web`) on PostgreSQL, run behind Caddy by Docker Compose (`deploy/`). User-facing text says Nowment. The repository and internal identifiers keep the older name `daybook`; leave them as they are, because renaming the session cookie, the `localStorage` keys or the cache prefix signs users out or drops their drafts. The encryption labels in `apps/web/lib/crypto.ts` keep the name before that, Dearo (`dearo-kdf-v1`, `dearo-auth-v1`, `dearo-wrap-v1`, `dearo-recovery-v1`, `dearo/e1/...`), because changing one makes every journal unreadable ([ADR 0081](docs/adr/0081-product-name-is-display-text.md)).
 
 ## Context
 
@@ -20,14 +20,13 @@ Source and tests are authoritative when they disagree with documentation. `docs/
 - **Privacy**: treat every running stack as holding real journals. Journal text, email addresses and tokens stay unread, in logs as well as the database; test against the disposable databases and throwaway Compose projects the scripts create.
 - **Delegated agents**: Opus at high effort is the ceiling (never Fable); Sonnet or Haiku for mechanical, read-only work.
 
-`.claude/workflows/daybook-*.js` implement this process; [`docs/codebase/workflows.md`](docs/codebase/workflows.md) describes each one.
 
 ## Verification gate
 
 - A change under `apps/`: `bash scripts/ci.sh` passes (`npm test`, the Go checks, sqlc drift, web production build).
 - Any other change: `npm test` passes (root tests, then the web type-check, ESLint and unit tests).
 
-GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run in Git Bash. A new worktree needs `npm --prefix apps/web ci` first. Go and sqlc run only in Docker: when `docker info` fails, report those checks as unverified and ask the owner to start Docker Desktop. `apps/api/internal/postgres/gen/` is sqlc output: change the SQL under `apps/api/db/`, then regenerate with the sqlc line in `scripts/ci.sh`, using `generate` in place of `diff`. Inside a `daybook-*` workflow run, its `daybook-verify` stage is this gate.
+GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run in Git Bash. A new worktree needs `npm --prefix apps/web ci` first. Go and sqlc run only in Docker: when `docker info` fails, report those checks as unverified and ask the owner to start Docker Desktop. `apps/api/internal/postgres/gen/` is sqlc output: change the SQL under `apps/api/db/`, then regenerate with the sqlc line in `scripts/ci.sh`, using `generate` in place of `diff`.
 
 ## Keep context current
 

@@ -286,7 +286,7 @@ Monthly drill from the off-server copy: `d=$(mktemp -d)`, `restic restore latest
 - **Monthly:** run these five steps, then ping the "monthly-patch" check:
   1. Run the restore drill.
   2. Update dependencies: `go get -u ./... && go mod tidy` in `apps/api` through the Docker Go image, and `npm update` in `apps/web` and the repository root.
-  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x` (minor versions only; a PostgreSQL major upgrade cannot start on the old data volume and is its own dump, new volume and restore, following Restore production), `caddy`, `migrate`, `mailpit`, `sqlc` (in `scripts/ci.sh`, `docs/codebase/testing.md` and the `.claude/workflows/` prompts, which Dependabot does not see) and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
+  3. Bump the pins in a normal commit: the `golang:` builder, the runtime `alpine:`, `postgres:18.x` (minor versions only; a PostgreSQL major upgrade cannot start on the old data volume and is its own dump, new volume and restore, following Restore production), `caddy`, `migrate`, `mailpit`, `sqlc` (in `scripts/ci.sh` and `docs/codebase/testing.md`, which Dependabot does not see) and the `node:24.x.y-alpine` tag in `apps/web/Dockerfile`.
   4. Run `govulncheck@v1.9.0 ./...` through Docker in `apps/api` and `npm audit --omit=dev` in `apps/web`, and fix what they report.
   5. Run `bash scripts/ci.sh`, then Deploy. Deploy step 5's `dc build --pull` also picks up base-image fixes; after a postgres bump, Deploy step 6 applies.
 
@@ -368,6 +368,6 @@ npm test
 npm --prefix apps/web run build
 ```
 
-The Go API uses Go 1.27.5. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the workflow script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
+The Go API uses Go 1.27.5. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the root script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
 
 Historical migration plans under `docs/superpowers/` and `docs/SAAS_MIGRATION_PLAN.md` describe the earlier transition and are not startup instructions.

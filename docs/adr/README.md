@@ -66,10 +66,10 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0049](0049-settings-write-keeps-accent-color.md) | Web tests | Every settings write still sends the legacy accentColor |
 | [0050](0050-db-counts-hash-pin.md) | Web tests | The web tests pin db-counts.sql by an LF-normalised hash |
 | [0051](0051-logs-carry-no-personal-data.md) | Operations | Server logs and operator output carry no personal data |
-| [0052](0052-runtime-contract.md) | Workflows | Workflow scripts are self-contained and written to the Workflow runtime's contract |
-| [0053](0053-commit-only-own-work.md) | Workflows | Code-changing workflows commit only verified work they can prove is their own |
-| [0054](0054-no-silent-all-clear.md) | Workflows | Audit workflows report what they could not check, never a silent all-clear |
-| [0055](0055-spec-review-depth.md) | Workflows | daybook-spec scales its review to difficulty and repeats a fresh gap check until one finds nothing |
+| [0052](0052-runtime-contract.md) | Workflows | Retired: Workflow scripts are self-contained and written to the Workflow runtime's contract |
+| [0053](0053-commit-only-own-work.md) | Workflows | Retired: Code-changing workflows commit only verified work they can prove is their own |
+| [0054](0054-no-silent-all-clear.md) | Workflows | Retired: Audit workflows report what they could not check, never a silent all-clear |
+| [0055](0055-spec-review-depth.md) | Workflows | Retired: daybook-spec scales its review to difficulty and repeats a fresh gap check until one finds nothing |
 | [0056](0056-ceo-eval-plain-code-grading.md) | Workflows | Retired: daybook-ceo-eval grades plans in plain code and reads authority from board-only phrasing |
 | [0057](0057-root-tests-cross-platform.md) | Workflows | Root tests run on the owner's Windows checkout as well as on Linux CI |
 | [0058](0058-root-cli-tests.md) | Workflows | Root script tests run the real CLI asynchronously against in-process fake servers |
