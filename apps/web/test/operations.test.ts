@@ -53,11 +53,26 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   const db = block(root("deploy/compose.yaml"), "db");
   for (const s of ["log_error_verbosity=terse", "log_min_error_statement=panic"]) assert.ok(db.includes(s), s);
   const load = root("deploy/compose.load.yaml");
-  for (const s of ["daybook-api:${DAYBOOK_VERSION:?", "daybook-web:${DAYBOOK_VERSION:?"]) assert.ok(load.includes(s), s);
-  assert.equal(load.split("pull_policy: never").length - 1, 2);
-  assert.ok(!/^\s*build:/m.test(load));
+  assert.ok(!/^\s*build:(?! !reset null)/m.test(load));
   assert.equal(load.split(/\r?\n/).filter((l) => /^\s*ports:/.test(l)).length, 2);
   for (const name of ["proxy", "mailpit"]) assert.ok(/^\s*ports: !reset \[\]\s*$/m.test(block(load, name)), name);
+});
+
+test("production runs the release images by digest and cannot build", () => {
+  for (const file of ["deploy/compose.prod.yaml", "deploy/compose.load.yaml"]) {
+    const f = root(file);
+    for (const app of ["api", "web"]) {
+      const b = block(f, app);
+      assert.ok(b.includes(`ghcr.io/bryznb7/daybook-${app}:\${DAYBOOK_VERSION:?`), `${file} ${app}`);
+      assert.ok(b.includes(`@\${DAYBOOK_${app.toUpperCase()}_DIGEST:?`), `${file} ${app}`);
+      assert.match(b, /build: !reset null/);
+      assert.match(b, /pull_policy: missing/);
+    }
+  }
+  const images = root(".github/workflows/images.yml");
+  for (const app of ["api", "web"]) assert.ok(images.includes(`ghcr.io/bryznb7/daybook-${app}`));
+  const example = root("deploy/.env.example");
+  for (const k of ["DAYBOOK_API_DIGEST=", "DAYBOOK_WEB_DIGEST="]) assert.ok(example.includes(k), k);
 });
 
 test("AC-9 web code has no console calls", () => {

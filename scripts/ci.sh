@@ -25,12 +25,42 @@ if $fast; then
 fi
 
 if ! docker info >/dev/null 2>&1; then
-  echo "Docker is not reachable; start Docker Desktop (the Go tests and sqlc drift check need it)." >&2
+  echo "Docker is not reachable; start Docker Desktop (workflow lint, the Go tests, sqlc drift and the production overlay check need it)." >&2
   exit 1
 fi
 
 step "workflow lint (actionlint)"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo rhysd/actionlint:1.7.12
+
+step "production overlay"
+overlay_env=$(mktemp)
+trap 'rm -f "$overlay_env"' EXIT
+api_digest="sha256:$(printf '%064d' 0 | tr 0 a)"
+web_digest="sha256:$(printf '%064d' 0 | tr 0 b)"
+write_overlay_env() {
+  printf '%s\n' POSTGRES_PASSWORD=x DAYBOOK_ORIGIN=https://nowment.example.test DAYBOOK_SIGNUP_ALLOWLIST=open \
+    DAYBOOK_VERSION=0123456789ab "DAYBOOK_API_DIGEST=$1" "DAYBOOK_WEB_DIGEST=$web_digest" > "$overlay_env"
+}
+overlay() { docker compose --env-file "$overlay_env" -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }
+write_overlay_env "$api_digest"
+images=$(overlay config --images | tr -d '\r')
+echo "$images"
+if ! grep -qxF "ghcr.io/bryznb7/daybook-api:0123456789ab@$api_digest" <<<"$images" \
+  || ! grep -qxF "ghcr.io/bryznb7/daybook-web:0123456789ab@$web_digest" <<<"$images" \
+  || [ "$(grep -c daybook <<<"$images")" != 2 ]; then
+  echo "the production overlay must run only the two ghcr.io release images, by digest" >&2
+  exit 1
+fi
+write_overlay_env ""
+if err=$(overlay config -q 2>&1); then
+  echo "the production overlay loaded with DAYBOOK_API_DIGEST empty" >&2
+  exit 1
+fi
+if ! grep -q DAYBOOK_API_DIGEST <<<"$err"; then
+  echo "$err" >&2
+  echo "config -q failed, but not because DAYBOOK_API_DIGEST is empty" >&2
+  exit 1
+fi
 
 step "staticcheck + go vet + go test (scripts/test-api.sh)"
 bash scripts/test-api.sh
