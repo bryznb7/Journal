@@ -27,7 +27,7 @@ Only the owner edits the body; a session reads it and never changes it.
 
 Each session keeps exactly one **handoff** comment on it, posted when the session starts and edited (`gh api --method PATCH repos/bryznb7/Journal/issues/comments/<id>`) at every step change, so a session that dies mid-plan still leaves its state:
 
-- the first line: `Plan <N> · step <step> · session <worktree name> · <UTC time>`, where step is one of `planning`, `waiting plan-go`, `building`, `fixing`, `waiting approved`, `merged`, `stopped`;
+- the first line: `Plan <N> · step <step> · session <worktree name> · <UTC time>`, where step is one of `planning`, `waiting plan-go`, `building`, `fixing`, `waiting approved`, `waiting owner merge`, `merged`, `stopped`;
 - the PR and branch;
 - the rulings made, the findings deferred and the checks not run, each with its reason;
 - the owner tasks skipped;
@@ -41,7 +41,7 @@ The chain issue and the PRs are the only memory between sessions: never read ano
 1. **Read** the chain issue and its newest handoff, `AGENTS.md`, the design spec `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.md`, Plan 1's "Scope of this plan", the earlier plans in `docs/superpowers/plans/` (newest first), and the ADRs for the areas the plan touches.
    - No handoff yet: start Plan 3 at step 2.
    - Newest handoff at `merged`: start the next plan at step 2.
-   - Newest handoff at `stopped`: resume that plan at the step it names.
+   - Newest handoff at `stopped`: run step 2, then resume that plan at the step it names.
    - Newest handoff at any other step: another session may still be working it. Resume only when the owner says in this session that the old one is closed; otherwise stop.
 2. **Preflight**: run `git fetch origin`, then stop (see Stopping) when any check fails.
    - `docker info` succeeds.
@@ -55,21 +55,21 @@ The chain issue and the PRs are the only memory between sessions: never read ano
 7. **Fix until clean**: run the final whole-branch review, fix every Critical and Important finding, and review again, up to 3 fix waves. A Minor finding is fixed when cheap, otherwise listed in the handoff. A finding still open after the third wave stops the chain.
 8. **Verify**: `bash scripts/ci.sh` when the branch changes `apps/` or `deploy/`, otherwise `npm test`; push, mark the PR ready (`gh pr ready <n>`), and wait for `gh pr checks <n>`. A failed check is a finding: fix it on the branch, counting toward the 3 waves.
 9. **Approval**: remove any `approved` label (`gh pr edit <n> --remove-label approved`), then comment on the PR `Ready to merge at <head sha>`, notify, and wait for the owner's `approved` label. Any later push starts this step again, because the label approves one commit.
-10. **Merge**, only when all of these hold:
+10. **Merge**. When `gh pr view <n> --json state` is already `MERGED`, go to step 11. Merge only when all of these hold:
     - the PR is this plan's and its base is `main`;
-    - its diff leaves `.claude/skills/plan-chain/`, `AGENTS.md` and ADR 0085 untouched; a plan that needs to change them stops here and asks the owner to merge it;
+    - its diff leaves `.claude/skills/plan-chain/`, `AGENTS.md` and ADR 0085 untouched; a plan that changes them sets the handoff to `waiting owner merge`, notifies, asks the owner to merge it, and waits (see Waiting) for the PR's state to be `MERGED`;
     - the newest `labeled` event for `approved` in `gh api repos/bryznb7/Journal/issues/<n>/timeline --paginate` is later than the newest `Ready to merge at <sha>` comment, and no `unlabeled` event for `approved` follows it;
     - `gh pr checks <n>` lists the `ci`, `e2e` and `security` checks and every check passed.
 
     Then `gh pr merge <n> --merge --match-head-commit <sha>`, which refuses when the head moved.
-11. **Check `main`**: run `git fetch origin`, then wait for the `CI` run of the merge commit (`gh run list --commit <merge oid> --workflow CI`). When it fails, stop: `main` is broken, and the owner decides the fix.
+11. **Check `main`**: run `git fetch origin`, then wait for the `CI` run of the merge commit (`gh run list --commit <merge oid> --workflow CI`). When it is `cancelled`, which a scheduled run or a later push to `main` can cause, rerun it once (`gh run rerun <id>`) and wait again. When it fails, or has not passed 3 hours after the merge, stop: `main` is broken or stuck, and the owner decides the fix.
 12. **Hand off**: set the handoff to `merged`. For Plans 3 and 4, start the next session, then end this one:
     `orca worktree create --name plan-<N+1> --base-branch origin/main --agent claude --model claude-opus-5-5 --effort high --surface terminal --prompt "/plan-chain #<chain issue>" --json`.
     After Plan 5, close the chain issue with a summary of the three PRs and everything still waiting for the owner, and notify.
 
 ## Waiting
 
-Wait with a background shell that checks every 5 minutes and exits when the label is there or after 2 hours, and start it again when it times out.
+Wait with a background shell that checks every 5 minutes and exits when the label or merged state is there or after 2 hours, and start it again when it times out.
 A label the owner removes before the merge means the approval is withdrawn: wait again.
 After 7 days of waiting on one step, stop.
 
