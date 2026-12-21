@@ -510,6 +510,8 @@ The bump table, the empty-release skip, the hotfix route and the deploy log depe
 | `feat: f` (leave its release PR open) | release PR `1.1.0`; `route` prints `hotfix/v1.0.2` |
 | branch `hotfix/v1.0.2` from `v1.0.1`; PR `fix: g` into it; merge | a release PR against `hotfix/v1.0.2` for `1.0.2`, listing only `g`. Merge it: tag `v1.0.2` |
 | merge back through `bryznb7/merge-back-v1.0.2`; merge | `main`'s release PR proposes `1.1.0`, and the manifest holds no lower version than `1.0.2`. Note whether `g` repeats |
+| every hotfix release PR, here and in any repeat | it proposes exactly its branch's version (`1.0.2` for `hotfix/v1.0.2`) |
+| branch `bryznb7/late` from `main`, commit `feat: i` on it; merge `main`'s open release PR; then merge `bryznb7/late` into `main` by a PR with **Create a merge commit** | the next release PR lists `i` under Features and proposes `1.2.0`, the next MINOR. Record what actually happens, including the version and whether `i` is missing or repeated. This row does not decide how normal PRs are merged |
 | `fix!: h` | the release PR proposes `2.0.0`, with `⚠ BREAKING CHANGES` first |
 
 - [ ] **Step 4: Fix and report.** A wrong result is fixed in this branch's config, workflow or script, with its test, then the run is repeated. Report every row as passed or failed, with links. The owner deletes the scratch repo afterwards.
@@ -530,8 +532,19 @@ The bump table, the empty-release skip, the hotfix route and the deploy log depe
 
 - [ ] **Step 4: Owner, on the server.**
   1. Create the classic `read:packages` token and run `docker login ghcr.io`.
-  2. Deploy `v1.0.0` by the new README Deploy steps.
-  3. Check AC-13's images line, then `curl -fsS https://<host>/api/health`.
+  2. Before production, pull and start the release in the throwaway load project, so the first pull of a `name:tag@digest` image happens off the live stack. Write `~/daybook-load.env` with the three lines of `v1.0.0`'s `release.env` and Cloudflare's test key pair, as the README Load test says. The live checkout still holds the old `deploy/`, so run from a separate checkout of the tag, which leaves the live stack's files alone:
+
+     ```sh
+     git -C ~/daybook fetch --tags && git -C ~/daybook worktree add ~/daybook-v1.0.0 v1.0.0 && cd ~/daybook-v1.0.0
+     docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build
+     docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env ps
+     docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env down -v
+     cd ~/daybook && git worktree remove ~/daybook-v1.0.0
+     ```
+
+     Go on only when both images pulled by digest and `ps` shows `api` and `web` running; otherwise stop and report, and production is not touched.
+  3. Deploy `v1.0.0` by the new README Deploy steps.
+  4. Check AC-13's images line, then `curl -fsS https://<host>/api/health`.
 
 - [ ] **Step 5: Agent**, once the owner confirms the deploy and its time:
   1. `node scripts/sdlc-release.mjs record deploy v1.0.0 --at <time>`;

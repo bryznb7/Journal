@@ -31,23 +31,28 @@ The digests are recorded once, in a `release.env` asset on the release holding `
 `images.yml` runs one build per tag at a time, and refuses to build when `gh release view` fails or the release already has `release.env`, because builds are not reproducible and a rebuild would change what a rollback to that version runs.
 `deploy/compose.prod.yaml` and `deploy/compose.load.yaml` name each app image as `ghcr.io/...:${DAYBOOK_VERSION}@${digest}`, with `build: !reset null`, `pull_policy: missing` and every variable required, so the server cannot build and will not start without the digests.
 The server pulls by digest only, never by tag, because a rerun of the build can move a tag before `release.env` exists.
-A rollback redeploys the previous release's `release.env` digests.
+A rollback redeploys the `release.env` digests of the release production ran before, which the deploy log names.
 Until a second registry release is deployed, the image built on the server before the registry is kept, because that version has no `release.env` to roll back to.
 When `main` holds unreleased releasable work, a hotfix branch `hotfix/vX.Y.Z` is cut from the deployed tag and released from there as the next PATCH.
 It returns to `main` through its own merge-back branch, which merges `main` into a copy of the hotfix, never `main` into `hotfix/*`, because release-please would then ship `main`'s unreleased work as a PATCH.
 The merge-back PR is merged with a merge commit, never squash, so the hotfix tag becomes an ancestor of `main`, which both the route's `<deployed tag>..origin/main` range and release-please's history rely on.
+Until it merges, the release ready check holds back `main`'s release PR, because a `hotfix/*` branch not merged into `main` would leave its fix out of `main`'s release.
 Deploys and rollbacks are recorded as GitHub Deployments in the environment `production`, with `kind` and `deployed_at` in the payload, so the log lives beside the tags and needs no store of its own.
-`scripts/sdlc-release.mjs` writes those records only from a valid tag, kind and past UTC time, and its `route` refuses to guess the deployed tag when no deploy is recorded.
+`scripts/sdlc-release.mjs` writes those records only from a valid tag, kind and past UTC time, reads back only `vX.Y.Z` refs, and its `route` refuses to guess the deployed tag when no deploy is recorded.
 `semantic-release` was rejected because it publishes on every push to `main`, which skips the owner's release gate.
 
 ## Consequences
 
-Each release runs CI twice on its commit, once for the push to `main` and once in the images workflow, and a hotfix PR runs it twice too (push and `pull_request`).
+Each release runs CI twice on its commit, once for the push to `main` and once in the images workflow.
+A fix PR into a hotfix branch runs CI on `pull_request`, and the merged commit runs it again on the push to the hotfix branch, as on `main`.
 Those runs spend Actions minutes: GitHub Free gives private repositories 2,000 Linux minutes a month, reported as a $12 pool from 2026-10-28, which GitHub's docs did not yet confirm on 2026-12-21.
 Container registry storage and bandwidth are free today, with at least a month's notice before that changes; if GitHub starts billing them, prune old versions with `actions/delete-package-versions`, keeping those a rollback may need.
 A hotfix's fix can appear again in `main`'s next changelog.
 The server needs a personal access token (classic) with `read:packages` to pull the private images.
-A failed images run can be repeated with `gh workflow run images.yml -f tag=<tag>` only while the release has no `release.env`; after that its digests are final.
+A failed images run can be repeated only while the release has no `release.env`; after that its digests are final.
+A flaky or infrastructure failure is repeated with `gh run rerun <id> --failed`, or by dispatching `images.yml` for the same tag.
+A dispatch takes its workflow files from `main` but checks out the tag, so a merged fix to a workflow file reaches the tag through a dispatch, and a merged fix to the tagged code never does.
+A failure in the tagged code (a test, a Dockerfile, the app) is fixed and shipped as the next PATCH release, and the failed tag is never deployed.
 Nothing on GitHub Free stops a release PR from being merged before its ready check, so the gate holds by the owner's discipline, as in ADR 0082.
 A wrong `bootstrap-sha` gives the first release a wrong changelog, so it must be confirmed before the first release PR is merged.
 The deploy log is only as complete as the deploys the owner confirms to `/sdlc`.
@@ -61,7 +66,7 @@ The deploy log is only as complete as the deploys the owner confirms to `/sdlc`.
 - `.github/dependabot.yml`: each ecosystem's `commit-message` prefix.
 - `deploy/compose.prod.yaml` and `deploy/compose.load.yaml`: the `api` and `web` services.
 - `scripts/ci.sh`: the "production overlay" step.
-- `scripts/sdlc-release.mjs`: `releasable`, `route`, `deploymentInput`, `deployedTag`.
+- `scripts/sdlc-release.mjs`: `releasable`, `route`, `deploymentInput`, `deployedTag`, `previousTag`, `recordedTag`, `postRecord`.
 - `.claude/skills/sdlc/references/release.md` and `.claude/skills/sdlc/references/hotfix.md`: the release stage and the hotfix route.
 - `README.md` "Production server": Deploy and Rollback.
 - `CODING_STANDARDS.md`: standard 4.
