@@ -21,11 +21,14 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
    Why: code carries no comments, so the ADR is the only place the reason survives.
    Source: ADR 0001.
 
-4. **Breaking changes are marked.**
-   A change that breaks Nowment's public API carries `!` after its Conventional Commits type.
+4. **The commit type decides the release.**
+   release-please ships only `feat` (MINOR), `fix` and `perf` (PATCH), and a breaking change (MAJOR).
+   A change to what runs in production uses one of them: the api and web images (including wording or a colour people see, which is `fix:`), `deploy/`, scripts the server runs, and migrations.
+   `docs`, `test`, `chore`, `refactor`, `build`, `ci`, `style` and `revert` never release; a revert that changes behaviour is a `fix:`.
+   A change that breaks the public API carries `!` after its type (`feat!:` or `fix!:`).
    The public API is the HTTP API with the web contract number, the backup format, and the encrypted data format.
-   Why: release-please derives the MAJOR version from that marker.
-   Source: the SDLC design, Releases.
+   Why: release-please derives the version and the changelog from these types alone.
+   Source: the SDLC design, Releases; ADR 0084.
 
 5. **Accessibility holds on every visible change.**
    Keyboard focus stays visible (ADR 0044), colour is never the only signal (0045), accessible names come from visible text (0075), and text sizes are in rem (0080).
