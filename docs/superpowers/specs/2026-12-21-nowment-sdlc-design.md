@@ -1,7 +1,7 @@
 # Nowment SDLC: design
 
 Date: 2026-12-21
-Status: draft, awaiting the owner's approval
+Status: complete, awaiting the owner's final approval
 
 ## Intent
 
@@ -78,7 +78,7 @@ The owner picked A because a skill can already fan out parallel subagents with t
 | deps | dependency upkeep | update → verify → review the changelog risks → commit |
 | incident | the live site is broken now | rollback or smallest fix from the deployed tag → verify → owner deploys → postmortem (see Incidents) |
 
-What runs at every size: a test for any behaviour change, the verify stage, a review (except tiny), and the owner's yes before push and deploy. A fix of any length that changes behaviour is a bug, never tiny, so it always starts with a failing test.
+What runs at every size: a test for any behaviour change, the verify stage, a review (except tiny), a PR to `main` that the owner merges on green required checks, and the owner's yes before any release and deploy. A fix of any length that changes behaviour is a bug, never tiny, so it always starts with a failing test.
 
 ### The full cycle (large)
 
@@ -89,14 +89,15 @@ Each stage names the Matt skill it follows, what it produces, and whether it sto
 3. **Design**: `prototype` when a question needs a runnable answer (state, logic, a UI to see); `codebase-design` to choose the test seams, as high and as few as possible. For a change that touches sign-in, encryption, storage, HTTP routes or migrations, a short threat check is written here (what could an attacker or a bug expose, and what stops it).
 4. **Spec**: follows `to-spec`; the spec is published as the issue body with Matt's template (problem, solution, user stories, implementation decisions, testing decisions, out of scope). **Gate: owner approves.**
 5. **Tickets**: follows `to-tickets`; tracer-bullet tickets as GitHub sub-issues with native blocking links.
-6. **Build**: follows `implement-spec` on one integration branch, each ticket driven by `tdd` (red, green, refactor, one vertical slice at a time), with implementer subagents across the ready frontier. Bugs found along the way go through `diagnosing-bugs`. Two of `implement-spec`'s steps are overridden (builder's call): it opens no draft PR, because pushing waits for the owner's gate in stage 10; and its closing `code-review` is stage 8, run once, not twice.
+6. **Build, one ticket at a time, each its own PR to `main`** (trunk-based, small batches; owner's decision, 2026-12-21). Each ticket follows Matt's `implement` in a fresh session on its own branch: `tdd` (red, green, refactor, one vertical slice at a time), then the steps below. Tickets whose blockers are merged can run in parallel, each in its own Orca worktree. A ticket whose behaviour is not ready for users ships hidden behind a feature flag (see Feature flags), and the last ticket of the change turns it on. Bugs found along the way go through `diagnosing-bugs`.
 7. **Verify** (see Verify stage).
 8. **Review**: `code-review` (Standards axis and Spec axis in parallel subagents), plus the security review when triggered (item 1 below). This is the only place the security review runs. Confirmed findings above low are fixed, then verify runs again.
-9. **Commit**: commits are made throughout build, one or more per ticket, each a Conventional Commits message with what changed, why, and the verification evidence; review fixes are committed the same way once verify is green again.
-10. **Release**. **Gate: owner says push.** `/sdlc` pushes the branch and opens the PR with a body shaped by `pr` (smallest visual of the change, before/after evidence, one-way or two-way door, blast radius) plus the rollback line (see item 2). **Gate: owner merges the PR.** The merge updates release-please's release PR; shipping it is a separate decision (see Releases). **Gate: owner merges the release PR and deploys its tag.** `wizard` produces a guided script for any step only the owner can perform. Once the owner confirms the deploy, `/sdlc` runs `ops-check.mjs` and flags any Google Play follow-up (see Releases).
-11. **Retro**: follows `retro`; each suggestion becomes either a deterministic check or a written standard, proposed as its own tiny change. **Gate: owner approves each.**
+9. **Commit**: each a Conventional Commits message with what changed, why, and the verification evidence; review fixes are committed the same way once verify is green again.
+10. **PR**: `/sdlc` pushes the ticket's branch and opens its PR without asking (pre-approved by the owner for any branch except `main`), with a body shaped by `pr` (smallest visual of the change, before/after evidence, one-way or two-way door, blast radius) plus the rollback line (see item 2). When the security trigger list fires, the PR body says "owner reads this diff" and lists the high-risk files (see item 1). **Gate: owner merges, on green required checks.**
+11. **Release** (see Releases): each merge updates release-please's release PR. **Gate: owner merges the release PR**, which tags the version, and GitHub Actions builds the release images. **Gate: owner deploys that tag.** `wizard` produces a guided script for any step only the owner can perform. Once the owner confirms the deploy, `/sdlc` records it, runs `ops-check.mjs` and flags any Google Play follow-up.
+12. **Retro**: follows `retro`, after the change's last ticket; each suggestion becomes either a deterministic check or a written standard, proposed as its own tiny change. **Gate: owner approves each.**
 
-Matt's context rule applies: stages 2 to 5 run in one unbroken context; each build session starts fresh from the tickets; retro runs in the session it looks back on.
+Matt's context rule applies: stages 2 to 5 run in one unbroken context; each ticket's build session starts fresh from its ticket; retro runs in the session it looks back on.
 
 ### State and resumption
 
@@ -119,11 +120,16 @@ Resuming at spec or tickets rebuilds context from those comments before followin
 
 ### Branches and parallel work
 
-Each issue gets its own branch named after the work item, not its size, because a size can step up mid-run: `bryznb7/<issue>-<slug>` (for example `bryznb7/120-weekly-reflection`), following Orca's `bryznb7/` prefix. The size stays on the issue's `size:*` label, where it can change.
+Each issue, and each ticket of a large change, gets its own short-lived branch named after the work item, not its size, because a size can step up mid-run: `bryznb7/<issue>-<slug>` (for example `bryznb7/121-reflection-prompt-model`), following Orca's `bryznb7/` prefix. The size stays on the issue's `size:*` label, where it can change. A branch lives for one PR, ideally under a day or two.
 
 A large change runs in its own Orca worktree, so two `/sdlc` runs never share a working tree. The owner creates that worktree in Orca and runs `/sdlc #<issue>` inside it (owner's decision, 2026-12-21), so every gate is answered in the terminal the owner is looking at. Tiny and small changes run in the current worktree.
 `/sdlc` refuses to start code-changing work on a dirty tree and lists the dirty paths (the rule from retired ADR 0053, kept).
-Pushes go to that branch; merging to `main` is always the owner's.
+
+The owner pre-approves pushing, and opening a PR from, any branch except `main` (owner's decision, 2026-12-21), so CI checks each ticket as it lands instead of once at the end. Pushing to `main`, merging and force-pushing are never pre-approved.
+
+### Feature flags
+
+A feature flag hides a merged but unfinished feature from users, so unfinished work can reach `main` in small pieces. Nowment keeps flags deliberately simple: a flag is a named boolean in the existing runtime settings (ADR 0029), off by default in production, on in the e2e stack so tests cover it. Each flag is created by the change's first ticket, turned on by its last, and removed in a follow-up ticket once the feature has shipped; `bug-hunt` reports any flag older than 60 days. A flag never guards security, encryption or data-format code: those changes ship complete or not at all.
 
 ### Verify stage
 
@@ -140,7 +146,7 @@ No check is ever reported as passed when it did not run.
 
 ### The seven additions
 
-1. **Security.** A change touching sign-in, two-factor, passkeys, encryption, sessions, storage, HTTP routes, migrations or `deploy/` gets a security review of its diff, using the installed `claude-security` plugin. Large changes also carry the threat check from the design stage. The trigger paths live in one list inside the skill.
+1. **Security.** A change touching sign-in, two-factor, passkeys, encryption, sessions, storage, HTTP routes, migrations or `deploy/` gets a security review of its diff, using the installed `claude-security` plugin. Large changes also carry the threat check from the design stage. The trigger paths live in one list inside the skill. When the list fires for encryption, sign-in, sessions, migrations or `deploy/`, the owner also reads the diff before merging (NIST SSDF PW.7: human review of high-risk code; owner's decision, 2026-12-21), because every other review is an agent reviewing code an agent wrote.
 2. **Release, monitoring and rollback.** Every PR body states the rollback path, taken from the README Rollback section: no migration, additive migration, or non-additive. Migrations roll forward, not back: the README already warns that many down migrations drop real data, so safety comes from expand-then-contract (README Deploy step 2) plus an N-1 compatibility job in CI that runs the previous release's API image and the e2e suite against the new schema, proving the previous release can still run if the app is rolled back while the schema stays. A non-additive migration needs the owner's explicit yes and a fresh backup. After the owner deploys, `/sdlc` runs `node scripts/ops-check.mjs https://<host>` and reports its result; it never reads production data.
 3. **Real-browser testing.** Visible changes run `scripts/e2e-ci.sh` and attach a screenshot taken against the throwaway stack. Never against a stack with real data. Once a quarter, the owner does a manual pass with the keyboard only and with TalkBack on the Play app, because automated scans catch only part of WCAG.
 4. **What happens to today's rules.** Decided line by line by the owner before `AGENTS.md` is rewritten (table under Transition).
@@ -180,7 +186,7 @@ An incident is anything that breaks the SLO (see Measuring the lifecycle) or put
 2. **Where a fix goes.** If `main` holds no unreleased changes, the fix goes to `main` as `fix:` and ships at once as a PATCH release through the release PR. If `main` holds unreleased changes, the fix goes on a `hotfix/vX.Y.Z` branch cut from the deployed tag, is released from there as the next PATCH tag, and is then merged back to `main`, so every deploy is still a tagged release. **Gate: owner deploys.**
 3. **Verify** runs as usual, but a fix may ship with `scripts/ci.sh` green and e2e reported unverified when waiting for it would prolong the outage; the owner decides, and the PR body says so.
 4. **Confirm recovery** with `node scripts/ops-check.mjs https://<host>`.
-5. **Tell users** what is happening and when it is fixed, through the channel in the incident runbook (see open questions).
+5. **Tell users** (owner's decision, 2026-12-21). For an outage: a short notice on the landing page while it lasts (what is affected, that drafts stay on the device and retry, when it is expected back), replaced by a short "resolved" note for a day afterwards. The notice is a runtime setting, so it needs no deploy, and it is the same notice the stack can show when the API is down. For a breach: email to affected users, by the Breach plan's rules and deadlines.
 6. **Postmortem**, blameless, as a comment on the incident issue within two days: what users saw, timeline, root cause, why no check caught it, and the follow-ups. Each follow-up becomes its own issue (a check, a test, a runbook change), so the same failure cannot pass silently twice.
 
 ### Releases
@@ -209,11 +215,13 @@ Nowment is live with real users, so the first release is `v1.0.0`.
 
 1. Each merge to `main` updates one open release PR holding the next version and the new `CHANGELOG.md` section, with links to each commit and PR. Breaking changes are listed first, then Features, Bug Fixes and Performance.
 2. The owner merges the release PR when they decide to ship. That merge is the release gate.
-3. The merge creates the tag `vX.Y.Z` (a lightweight tag, made through the GitHub Releases API) and a GitHub Release with the same notes. The owner deploys that tag by the README Deploy steps, and the deploy is recorded (see Measuring the lifecycle).
+3. The merge creates the tag `vX.Y.Z` (a lightweight tag, made through the GitHub Releases API) and a GitHub Release with the same notes.
+4. **Build once.** The new tag triggers a GitHub Actions workflow that builds the API and web images once and pushes them to GitHub Container Registry, tagged with the version and the commit, after the same CI checks pass on that commit (Google SRE release engineering; SLSA build provenance; owner's decision, 2026-12-21).
+5. **Deploy that artifact.** The owner deploys by pulling those images by digest and starting them with no build on the server. The README Deploy and Rollback steps change to match: `deploy/compose.prod.yaml` names registry images, the server needs read access to the registry, and a rollback redeploys the previous version's digest. The deploy is recorded (see Measuring the lifecycle).
 
 `semantic-release` was rejected because it publishes on every push to `main`, which bypasses the owner's release gate.
 
-- `DAYBOOK_VERSION` stays the short commit hash, so the running build is always identifiable; the version tag names the release.
+- `DAYBOOK_VERSION` stays the short commit hash, so the running build is always identifiable; the version tag names the release, and the image digest proves which artifact runs.
 - The rollback target in every PR body and incident is the previous version tag, never a remembered commit.
 - A change that breaks old clients or data must carry the `!` marker, because a breaking change labelled `feat:` gets the wrong version. This is an entry in `CODING_STANDARDS.md` that `code-review` checks, and the release PR is read for it before the owner merges.
 - **Google Play.** Nowment ships on Play as a Trusted Web Activity that opens the live site, so a deploy updates the app's content. A release with a visible change is flagged as needing new store screenshots (`npm --prefix apps/web run build`, then `node scripts/store-assets.mjs`); regenerating and uploading them is the owner's call. A change to the manifest's name, icons, `start_url` or theme colours, or to `/.well-known/assetlinks.json` or `/delete-account`, is flagged as touching the Play listing.
@@ -233,7 +241,7 @@ Nowment already holds accessibility decisions (ADR 0044 keyboard focus, 0045 col
 
 ### Measuring the lifecycle
 
-**Service level objective.** One SLO defines what "working" means for users: the share of successful checks from the existing UptimeRobot monitors over a rolling 30 days, against a target the owner sets (see open questions). Breaking it, or putting data at risk, is an incident; the SLO is also what makes "change failure" and "restore" measurable.
+**Service level objective.** One SLO defines what "working" means for users: 99.5% of the existing UptimeRobot checks succeed over a rolling 30 days (owner's decision, 2026-12-21), which allows about 3.6 hours of downtime a month. That allowance is the error budget: when a month has spent most of it, `/sdlc` says so and proposes reliability work before new features. Breaking it, or putting data at risk, is an incident; the SLO is also what makes "change failure" and "restore" measurable.
 
 **Deploy log.** A tag records a release, not a deploy: the owner deploys later, and a rollback deploys an older tag. So when the owner confirms a deploy, `/sdlc` records it as a GitHub Deployment (through `gh api`) with the tag and the time, and records rollbacks the same way.
 
@@ -249,7 +257,7 @@ The numbers go in a monthly comment on a pinned issue, so the owner can see whet
 
 ### Merge protection
 
-The GitHub free plan for a private repo cannot block a merge on a red CI run, which professional teams enforce with required checks (see open questions). Until then, `/sdlc` reads the PR's real check results with `gh pr checks` before telling the owner a PR is ready, and the owner merges only on green.
+The owner moves the account to GitHub Pro (USD 4 a month; owner's decision, 2026-12-21), which allows branch protection on a private repo. `main` is then protected: changes arrive only through a PR, the `ci`, `security`, `e2e`, gitleaks and N-1 compatibility checks are required, force pushes and deletion are blocked, and the rules apply to the owner too, so a red PR cannot be merged at all. `/sdlc` still reads the checks with `gh pr checks` before telling the owner a PR is ready. Until the upgrade is done, the same rule is held by discipline.
 
 ### Documentation
 
@@ -313,6 +321,9 @@ Reference is generated from the code where a tool can do it (the HTTP API as an 
 - `CHANGELOG.md`, `SECURITY.md`, `/.well-known/security.txt`.
 - The decrypt-fixture test, gitleaks in CI, and the N-1 compatibility job in CI.
 - The README monthly routine, with its manual dependency steps removed.
+- A release workflow under `.github/workflows/` that builds and pushes the images to GitHub Container Registry on each version tag; `deploy/compose.prod.yaml` and the README Deploy and Rollback steps changed to pull and run those images by digest.
+- Feature flags as named booleans in the runtime settings, and the landing-page incident notice as a runtime setting.
+- Branch protection on `main` (required checks, no force push, applies to the owner), set once GitHub Pro is active.
 - The documentation checks in `npm test`.
 - One ADR recording this lifecycle decision and why approach A over B, and one recording the documentation structure.
 
@@ -330,23 +341,23 @@ Decided by the owner on 2026-12-21: every line as below. The rules take effect w
 | Branch `feature/<slug>` or `fix/<slug>` | replace with `bryznb7/<issue>-<slug>`; tiny and small changes without an issue use `bryznb7/<slug>` |
 | No comments in code (a house style, not an industry norm: the "why" lives in ADRs instead) | keep, knowingly |
 | Commit verified work without asking | keep |
-| Owner's call: push, PR, merge, deploy, `start.cmd`, migrations on real data, production server | keep |
+| Owner's call: push, PR, merge, deploy, `start.cmd`, migrations on real data, production server | keep, except that pushing and opening a PR from any branch other than `main` is now pre-approved (see Branches) |
 | Privacy rules | keep, unchanged |
 | Encryption label rule (ADR 0081) | keep, unchanged |
 | Delegated agents: Opus high ceiling, never Fable | keep |
 | Verification gate (`scripts/ci.sh` for `apps/`, `npm test` otherwise) | keep, as the first step of Verify |
 | `/delete-comment` skill | keep |
 
-## Open questions for the owner
+## Owner's decisions from the practice review
 
-Raised by the professional-practice review on 2026-12-21. Each changes the owner's workload or costs money, so each is the owner's call; the design is not final until they are answered.
+An independent professional-practice review on 2026-12-21 raised six choices that change the owner's workload or cost. The owner took the recommended option for all six; each is written into the sections above:
 
-1. **Build once, deploy the same artifact.** Today the server rebuilds images from source at deploy (README Deploy step 5), so the deployed build is not the build CI tested. Professional release engineering (Google SRE; SLSA) builds once and deploys that artifact. Proposal: on each version tag, GitHub Actions builds both images, pushes them to GitHub Container Registry, and the server deploys them by digest with no build; rollback redeploys the previous digest. Changes the README Deploy and Rollback steps, and uses the registry's storage allowance.
-2. **Small batches to `main`.** As designed, a large change lives on one branch, unpushed, for several sessions, and CI sees it only at the end. Trunk-based development (DORA) merges small pieces often. Proposal: the owner pre-approves pushing any non-`main` branch, and each ticket of a large change is its own PR to `main`; a piece that is not ready for users is hidden behind a simple feature flag until the last ticket turns it on. Merging to `main` stays the owner's.
-3. **A human reads high-risk diffs.** As designed, every review is by an agent, of code an agent wrote. NIST SSDF (PW.7) expects human review of high-risk code. Proposal: when the security trigger list fires (encryption, sign-in, sessions, migrations, `deploy/`), the owner reads the diff before merging, and the PR body says so.
-4. **The SLO target.** The share of successful uptime checks over 30 days that counts as working, for example 99.5% (about 3.6 hours of downtime a month).
-5. **How users hear about an outage.** For example: a notice on the landing page, an email to all users, or a status page.
-6. **Real required checks.** GitHub Pro (USD 4 a month) adds branch protection with required checks to a private repo, so a red PR cannot be merged at all. Without it, the rule stays a discipline.
+1. Build images once per release in GitHub Actions and deploy that artifact by digest (Releases).
+2. Small batches: each ticket its own PR to `main`, pushes of non-`main` branches pre-approved, feature flags for unfinished work (stage 6, Branches, Feature flags).
+3. The owner reads high-risk diffs before merging (item 1).
+4. SLO: 99.5% over a rolling 30 days (Measuring the lifecycle).
+5. Outages are announced with a landing-page notice; breaches by email under the Breach plan (Incidents).
+6. GitHub Pro, with `main` protected by required checks (Merge protection).
 
 ## Left to the builder
 
@@ -361,9 +372,9 @@ Raised by the professional-practice review on 2026-12-21. Each changes the owner
 
 ## Order of work
 
-1. Owner runs `/setup-matt-pocock-skills` (GitHub Issues, default triage labels, single-context domain docs).
+1. Owner runs `/setup-matt-pocock-skills` (GitHub Issues, default triage labels, single-context domain docs), and upgrades the account to GitHub Pro.
 2. Rewrite `AGENTS.md`, write `CODING_STANDARDS.md`, add the ADRs, create the labels.
 3. Build `/sdlc` with the tiny, small and bug paths, the verify stage and the release stage.
 4. Pilot on one tiny and one small real change; retro; fix.
-5. Add the large path, the incident path, release-please and `v1.0.0`, the deploy log and SLO, the privacy-impact check, the decrypt-fixture test, gitleaks, the N-1 compatibility job, `security.txt`, `bug-hunt`, `docs-drift`, coverage, the accessibility scan, the documentation folders and checks, `CHANGELOG.md`, `SECURITY.md`, `/sdlc deps` and the DORA report.
+5. Add the large path with per-ticket PRs and feature flags, the incident path with the landing-page notice, branch protection, release-please and `v1.0.0`, the build-once image workflow and the new deploy steps, the deploy log and SLO, the privacy-impact check, the decrypt-fixture test, gitleaks, the N-1 compatibility job, `security.txt`, `bug-hunt`, `docs-drift`, coverage, the accessibility scan, the documentation folders and checks, `CHANGELOG.md`, `SECURITY.md`, `/sdlc deps` and the DORA report.
 6. Begin the improvement pass with `/sdlc improve`; its first item is the documentation move.
