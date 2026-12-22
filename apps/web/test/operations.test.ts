@@ -75,6 +75,22 @@ test("production runs the release images by digest and cannot build", () => {
   for (const k of ["DAYBOOK_API_DIGEST=", "DAYBOOK_WEB_DIGEST="]) assert.ok(example.includes(k), k);
 });
 
+test("the e2e release overlay runs only the release images by digest", () => {
+  const f = root("deploy/compose.release.yaml");
+  for (const app of ["api", "web"]) {
+    const b = block(f, app);
+    assert.ok(b.includes(`ghcr.io/bryznb7/daybook-${app}:\${DAYBOOK_VERSION:?`), app);
+    assert.ok(b.includes(`@\${DAYBOOK_${app.toUpperCase()}_DIGEST:?`), app);
+    assert.match(b, /build: !reset null/);
+    assert.match(b, /pull_policy: missing/);
+  }
+  const services = f.split(/\r?\n/).filter((l) => /^  \S/.test(l)).map((l) => l.trim());
+  assert.deepEqual(services, ["api:", "web:"]);
+  const e2e = root("scripts/e2e-ci.sh");
+  assert.ok(e2e.includes("DAYBOOK_E2E_RELEASE_ENV"));
+  assert.ok(e2e.includes("compose.release.yaml"));
+});
+
 test("AC-9 web code has no console calls", () => {
   for (const dir of ["app", "components", "features", "lib"]) {
     const base = new URL(`../${dir}/`, import.meta.url);

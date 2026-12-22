@@ -25,6 +25,7 @@ jobs:
       ref: ${{ inputs.tag }}
     permissions:
       contents: read
+      packages: read
 
   build:
     needs: checks
