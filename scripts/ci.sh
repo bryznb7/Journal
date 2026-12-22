@@ -33,9 +33,13 @@ step "workflow lint (actionlint)"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo rhysd/actionlint:1.7.12
 
 step "secret scan (gitleaks)"
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  echo "this clone is shallow, so the secret scan would miss history; run: git fetch --unshallow" >&2
+  exit 1
+fi
 repo_dir=$(pwd -W 2>/dev/null || pwd)
 git_dir=$(cd "$(git rev-parse --git-common-dir)" && (pwd -W 2>/dev/null || pwd))
-gitleaks_args=(git /gitdir --log-opts=--all --redact --no-banner --no-color --verbose --exit-code 1)
+gitleaks_args=(git /gitdir '--log-opts=--branches --tags --remotes' --redact --no-banner --no-color --verbose --exit-code 1)
 if [ -f .gitleaks.toml ]; then gitleaks_args+=(--config /repo/.gitleaks.toml); fi
 if [ -f .gitleaksignore ]; then gitleaks_args+=(--gitleaks-ignore-path /repo/.gitleaksignore); fi
 scan_status=0
