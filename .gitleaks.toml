@@ -1,0 +1,24 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "invented e1 decrypt fixture and the self-signed localhost key of the ops-check tests"
+paths = [
+  '''^apps/web/test/fixtures/crypto/e1\.json$''',
+  '''^test/fixtures/ops-check/key\.pem$''',
+]
+
+[[allowlists]]
+description = "an empty VAPID_PRIVATE_KEY followed by the next variable"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^deploy/\.env\.example$''']
+regexTarget = "match"
+regexes = ['''PRIVATE_KEY=\s+VAPID_SUBJECT=''']
+
+[[allowlists]]
+description = "the 87-character VAPID public key constant of the push tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^apps/web/test/push\.test\.ts$''']
+regexes = ['''^[A-Za-z0-9_-]{87}$''']

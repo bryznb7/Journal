@@ -128,3 +128,12 @@ test("AC-27 storage-bytes.sql matches the quota query", () => {
   const counts = createHash("sha256").update(root("scripts/db-counts.sql").replaceAll("\r\n", "\n")).digest("hex");
   assert.equal(counts, "88b1a36bec6733f81b1d6a410afb2f9d1c5123f085697410232c0995b6565a2a");
 });
+
+test("ci.sh scans the whole git history for secrets, redacted", () => {
+  const ci = root("scripts/ci.sh");
+  assert.match(ci, /step "secret scan \(gitleaks\)"/);
+  assert.match(ci, /ghcr\.io\/gitleaks\/gitleaks:v\d+\.\d+\.\d+/);
+  for (const s of ["--redact", "--log-opts=--all", "git rev-parse --git-common-dir"]) assert.ok(ci.includes(s), s);
+  assert.ok(ci.includes("[1-9][0-9]* commits scanned"), "a scan that read nothing must fail");
+  assert.match(root(".github/workflows/ci.yml"), /fetch-depth: 0/);
+});
