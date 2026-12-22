@@ -2,6 +2,7 @@
   "format": "e1",
   "email": "fixture@example.test",
   "password": "invented fixture password ü 7x",
+  "authSecret": "8ORwzV5hedXpLbel_VvwZzX9C9wCJe_UHErmmaDrnB8",
   "userId": 4242,
   "recoveryKey": "7EV4-5CTT-YEAE-9E0G-5ZVR-Y0FF-2M4T-FH5D",
   "wrapped": {

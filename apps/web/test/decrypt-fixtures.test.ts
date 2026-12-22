@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { aad, deriveSecrets, importJournalKey, open, openFile, parseRecoveryKey, recoveryWrapKey, unwrapJournalKey, type Field } from "../lib/crypto";
-import { openPlace } from "../lib/place";
+import { openPlace, THOUGHT_PLACE_SCOPE } from "../lib/place";
 import { fromBase64url } from "../lib/passkeys";
 import { createVault } from "../lib/vault";
 
@@ -12,6 +12,7 @@ type Fixture = {
   format: string;
   email: string;
   password: string;
+  authSecret: string;
   userId: number;
   recoveryKey: string;
   wrapped: { password: string; recovery: string };
@@ -36,12 +37,17 @@ const recoveryKey = async () => importJournalKey(await unwrapJournalKey(f.wrappe
 
 async function opensEverything(key: CryptoKey) {
   for (const [field, v] of Object.entries(f.fields)) assert.equal(await open(key, aad(f.userId, field as Field, v.scope ?? undefined), v.sealed), v.plain, field);
+  assert.equal(f.thoughtPlace.scope, THOUGHT_PLACE_SCOPE);
   const vault = createVault(key, f.userId);
   for (const v of [f.fields.place, f.thoughtPlace]) assert.deepEqual(await openPlace(vault, v.sealed, v.scope!), JSON.parse(v.plain), `place ${v.scope}`);
 }
 
 test("the e1 fixture is the one committed, never regenerated", () => {
-  assert.equal(sha256(readFileSync(FIXTURE)), "faf03f065a637ccfb623dc92d211c152620b0ee654af3ed70d7ff09f76917a0b");
+  assert.equal(sha256(readFileSync(FIXTURE)), "cddaf606d0040d112e1d50e9fc19b5ed7769d3319b0f4c3e0c5a54ed297d19ca");
+});
+
+test("an e1 password still derives the same sign-in secret", async () => {
+  assert.equal((await deriveSecrets(f.email, f.password)).authSecret, f.authSecret);
 });
 
 test("an e1 journal still opens with the password", async () => {
