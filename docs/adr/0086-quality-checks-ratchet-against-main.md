@@ -20,7 +20,7 @@ The e2e run scans pages with axe against WCAG 2.0 to 2.2 levels A and AA.
 On pull requests, the `n-1 compatibility` job runs the previous release against this branch's migrations.
 The two ratchet files, `coverage-floor.json` and `apps/web/e2e/a11y-baseline.json`, are compared with their copy at `git merge-base HEAD origin/main`, not at the tip of `main`, so a branch that is behind is not failed for a ratchet `main` tightened since.
 When that copy cannot be read, the check prints `not compared:` with the reason instead of passing silently.
-The Go floor is the measured total rounded down to a whole percent, and the web floor is that number less one point, because Windows measures about 1.3 points below Linux.
+Each floor starts from that suite's measured total rounded down to a whole percent; the web floor is then one point lower, because Windows measures about 1.3 points below Linux.
 The decrypt fixture is pinned by its SHA-256 and never regenerated, because a fixture sealed again by today's code proves nothing about old journals.
 It also pins the sign-in secret derived from the password, and `.gitattributes` marks it `-text` so its hash is the same on every operating system.
 A new encryption format adds its own fixture.
@@ -32,7 +32,8 @@ The N-1 job picks, among the published `vX.Y.Z` releases that have a `release.en
 It runs only when the migrations differ from that release's, and it is skipped, never passed, when they do not or before the first release.
 It runs that release's own e2e suite on its api and web images, and builds the release from source when its scripts predate the release overlay.
 A failed e2e run uploads its traces as `e2e-traces`, and a failed N-1 run as `n1-traces`, both kept 3 days.
-The checks' own scripts and tests that run git strip every `GIT_*` variable and set the working directory, and `.githooks/pre-push` unsets git's local variables, because a test run from the hook inherited `GIT_DIR` and could rewrite the real repository.
+A test run from the pre-push hook inherited `GIT_DIR` and could rewrite the real repository, so `scripts/coverage.mjs`, `scripts/n1.mjs`, `test/coverage.test.js`, `test/n1.test.js` and `apps/web/test/a11y-routes.test.ts` run git with every `GIT_*` variable stripped and the working directory set.
+`scripts/n1-compat.sh` and `.githooks/pre-push` unset git's local environment variables, those `git rev-parse --local-env-vars` lists.
 The Markdown linter the design lists waits for the move to Diátaxis pages, which rewrites most of the docs it would reformat.
 
 ## Consequences
