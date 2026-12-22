@@ -50,7 +50,9 @@ export function plan(run) {
   const { tag, skipped } = pickPrevious(seen);
   for (const s of skipped) notes.push(`skipped ${s}: it has no release.env`);
   if (!tag) {
-    notes.push(releases.length ? 'no release has release.env, so there are no images to run' : 'no release yet, so there is nothing to run');
+    if (!releases.length) notes.push('no release yet, so there is nothing to run');
+    else if (!seen.length) notes.push('no published vX.Y.Z release yet (only drafts, prereleases or other tags), so there is nothing to run');
+    else notes.push(`no release has release.env (skipped: ${skipped.join(', ')}), so there are no images to run`);
     return { tag: '', run: false, notes };
   }
   check(run, 'git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`]);

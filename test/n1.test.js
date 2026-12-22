@@ -111,6 +111,29 @@ test('plan runs only when migrations changed since the previous release', (t) =>
   assert.deepEqual([result.tag, result.run], ['v1.0.0', true]);
 });
 
+test('plan runs when a migration was deleted or renamed since the previous release', (t) => {
+  const releases = [release('v1.0.0', '2027-01-01T00:00:00Z')];
+  const assets = { 'v1.0.0': ['release.env'] };
+  const deleted = repo(t);
+  deleted.git('rm', '-q', 'apps/api/db/migrations/0001_a.up.sql');
+  deleted.git('commit', '-qm', 'delete');
+  assert.equal(plan(fakeRunner(deleted.dir, releases, assets).run).run, true);
+  const renamed = repo(t);
+  renamed.git('mv', 'apps/api/db/migrations/0001_a.up.sql', 'apps/api/db/migrations/0001_b.up.sql');
+  renamed.git('commit', '-qm', 'rename');
+  assert.equal(plan(fakeRunner(renamed.dir, releases, assets).run).run, true);
+});
+
+test('plan says why no release was picked', (t) => {
+  const { dir } = repo(t);
+  const only = (releases, assets = {}) => plan(fakeRunner(dir, releases, assets).run).notes.join('\n');
+  const notPublished = only([release('v1.0.0', '2027-01-01T00:00:00Z', { isDraft: true }), release('v1.1.0', '2027-01-02T00:00:00Z', { isPrerelease: true }), release('nightly', '2027-01-03T00:00:00Z')]);
+  assert.match(notPublished, /no published vX\.Y\.Z release yet/);
+  assert.ok(!/release\.env/.test(notPublished), notPublished);
+  const withoutEnv = only([release('v1.1.0', '2027-01-02T00:00:00Z'), release('v1.0.0', '2027-01-01T00:00:00Z')], { 'v1.1.0': [], 'v1.0.0': ['notes.txt'] });
+  assert.match(withoutEnv, /no release has release\.env \(skipped: v1\.1\.0, v1\.0\.0\)/);
+});
+
 test('plan skips a newer release without release.env and names it', (t) => {
   const { dir, git } = repo(t);
   git('tag', 'v1.1.0');
@@ -156,6 +179,7 @@ test('the n-1 jobs keep their permissions narrow and pass inputs through env', (
   assert.match(n1, /registry: ghcr\.io/);
   assert.match(n1, /gh release download "\$TAG" -p release\.env/);
   assert.match(n1, /--release-env release\.env/);
+  assert.match(n1, /- uses: actions\/upload-artifact@v7\n        if: failure\(\)\n        with:\n          name: n1-traces\n          path: apps\/web\/test-results\/\n          retention-days: 3\n          if-no-files-found: ignore\n/);
   const bodies = runBodies(n1 + previous);
   assert.ok(bodies.some((b) => b.includes('n1-compat.sh')) && bodies.some((b) => b.includes('n1.mjs plan')));
   for (const body of bodies) assert.ok(!body.includes('${{'), body);
@@ -172,6 +196,8 @@ test('n1-compat runs the previous code from a removed temporary worktree', () =>
   assert.match(sh, /apps\/api\/db\/migrations/);
   assert.match(sh, /building \$previous from source: it predates release overlays/);
   assert.match(sh, /DAYBOOK_E2E_RELEASE_ENV=/);
+  assert.match(sh, /cp -R "\$tree\/apps\/web\/test-results\/\." apps\/web\/test-results\//);
+  assert.match(sh, /exit "\$e2e_status"/);
 });
 
 const fwd = (p) => p.replaceAll('\\', '/');
@@ -187,7 +213,7 @@ const skip = bash ? false : 'bash not found';
 
 const goodReleaseEnv = `DAYBOOK_VERSION=0123456789ab\nDAYBOOK_API_DIGEST=sha256:${'a'.repeat(64)}\nDAYBOOK_WEB_DIGEST=sha256:${'b'.repeat(64)}\n`;
 
-function e2e(t, releaseEnv) {
+function e2e(t, releaseEnv, releaseEnvPath) {
   const dir = mkdtempSync(path.join(tmpdir(), 'n1-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['scripts', 'deploy', 'stubs']) mkdirSync(path.join(dir, sub));
@@ -199,6 +225,7 @@ function e2e(t, releaseEnv) {
     writeFileSync(path.join(dir, 'release.env'), releaseEnv);
     env.DAYBOOK_E2E_RELEASE_ENV = `${fwd(dir)}/release.env`;
   }
+  if (releaseEnvPath) env.DAYBOOK_E2E_RELEASE_ENV = releaseEnvPath;
   const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${fwd(dir)}/scripts/e2e-ci.sh`], { cwd: dir, encoding: 'utf8', env });
   const log = existsSync(path.join(dir, 'docker.log')) ? readFileSync(path.join(dir, 'docker.log'), 'utf8') : '';
   return { status: r.status, out: r.stdout + r.stderr, log };
@@ -240,7 +267,8 @@ test('e2e-ci refuses a malformed release.env, naming the line and not the value'
   const missing = e2e(t, goodReleaseEnv.split('\n').slice(0, 2).join('\n'));
   assert.equal(missing.status, 1, missing.out);
   assert.match(missing.out, /release\.env lacks DAYBOOK_WEB_DIGEST/);
-  const r = spawnSync(bash, ['-c', `${'DAYBOOK_E2E_RELEASE_ENV'}=/nonexistent/release.env bash "$0"`, fwd(fileURLToPath(new URL('../scripts/e2e-ci.sh', import.meta.url)))], { encoding: 'utf8', env: cleanEnv() });
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /DAYBOOK_E2E_RELEASE_ENV does not name a file/);
+  const absent = e2e(t, undefined, '/nonexistent/release.env');
+  assert.equal(absent.status, 1, absent.out);
+  assert.match(absent.out, /DAYBOOK_E2E_RELEASE_ENV does not name a file/);
+  assert.equal(absent.log, '');
 });

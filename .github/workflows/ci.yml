@@ -127,3 +127,10 @@ jobs:
         run: |
           gh release download "$TAG" -p release.env
           bash scripts/n1-compat.sh --previous "$TAG" --release-env release.env
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: n1-traces
+          path: apps/web/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
