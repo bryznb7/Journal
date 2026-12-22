@@ -37,27 +37,33 @@ export function lcovPercent(lcov) {
 export function compareFloor(floor, mainFloor) {
   return Object.entries(mainFloor ?? {})
     .filter(([suite, lowest]) => !(floor[suite] >= lowest))
-    .map(([suite, lowest]) => `${suite} floor ${floor[suite] ?? 'missing'} is below main's ${lowest}`);
+    .map(([suite, lowest]) => `${suite} floor ${floor[suite] ?? 'missing'} is below the base's ${lowest}`);
 }
 
-const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+function git(...args) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+  return spawnSync('git', args, { cwd: root, env, encoding: 'utf8' });
+}
 
-function mainFloor() {
+function baseFloor() {
   if (git('rev-parse', '--verify', '--quiet', 'origin/main').status !== 0) return { reason: 'origin/main is missing' };
-  const shown = git('show', `origin/main:${floorFile}`);
-  if (shown.status !== 0) return { reason: `origin/main has no ${floorFile}` };
+  const base = git('merge-base', 'HEAD', 'origin/main');
+  if (base.status !== 0) return { reason: 'HEAD has no merge base with origin/main' };
+  const shown = git('show', `${base.stdout.trim()}:${floorFile}`);
+  if (shown.status !== 0) return { reason: `the merge base with origin/main has no ${floorFile}` };
   return { floor: JSON.parse(shown.stdout) };
 }
 
 function measure(suite, floor, since) {
   const { file, percent } = reports[suite];
   const full = path.join(root, file);
+  const summary = (result) => `${suite} ${result} (floor ${floor ?? 'missing'})`;
   const stats = statSync(full, { throwIfNoEntry: false });
-  if (!stats) return { problem: `${file} is missing` };
-  if (since && !(stats.mtimeMs / 1000 >= Number(since))) return { problem: `${file} is older than this run` };
+  if (!stats) return { text: summary('missing'), problem: `${file} is missing` };
+  if (since && !(stats.mtimeMs / 1000 >= Number(since))) return { text: summary('stale'), problem: `${file} is older than this run` };
   const value = percent(readFileSync(full, 'utf8'));
   const shown = `${(Math.floor(value * 10) / 10).toFixed(1)}%`;
-  const text = `${suite} ${shown} (floor ${floor ?? 'missing'})`;
+  const text = summary(shown);
   if (typeof floor !== 'number') return { text, problem: `${suite} floor is missing from ${floorFile}` };
   if (value < floor) return { text, problem: `${suite} coverage ${shown} is below the floor ${floor}` };
   return { text };
@@ -72,9 +78,8 @@ function main(args) {
   const floor = statSync(floorPath, { throwIfNoEntry: false }) ? JSON.parse(readFileSync(floorPath, 'utf8')) : {};
   const suites = args[0] === '--web-only' ? ['web'] : ['go', 'web'];
   const measured = suites.map((suite) => measure(suite, floor[suite], process.env.COVERAGE_SINCE));
-  const texts = measured.flatMap((m) => m.text ?? []);
-  if (texts.length) console.log(`coverage: ${texts.join(', ')}`);
-  const base = mainFloor();
+  console.log(`coverage: ${measured.map((m) => m.text).join(', ')}`);
+  const base = baseFloor();
   if (base.reason) console.log(`not compared: ${base.reason}`);
   const problems = [...measured.flatMap((m) => m.problem ?? []), ...compareFloor(floor, base.floor)];
   for (const problem of problems) console.error(problem);

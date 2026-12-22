@@ -5,7 +5,7 @@
     "dev": "next dev",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "test": "npm run typecheck && npm run lint && node -e \"fs.mkdirSync('coverage',{recursive:true})\" && tsx --import ./test/css-modules.mjs --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"**/*.css\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.test.ts",
+    "test": "npm run typecheck && npm run lint && node -e \"fs.mkdirSync('coverage',{recursive:true})\" && tsx --import ./test/css-modules.mjs --test --experimental-test-coverage --test-coverage-exclude=\"test/**\" --test-coverage-exclude=\"**/*.css\" --test-coverage-exclude=\"e2e/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.test.ts",
     "test:e2e": "playwright test",
     "build": "next build",
     "start": "next start"
