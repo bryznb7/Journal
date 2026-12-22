@@ -31,7 +31,7 @@ The digests are recorded once, in a `release.env` asset on the release holding `
 `images.yml` runs one build per tag at a time, and refuses to build when `gh release view` fails or the release already has `release.env`, because builds are not reproducible and a rebuild would change what a rollback to that version runs.
 `deploy/compose.prod.yaml` and `deploy/compose.load.yaml` name each app image as `ghcr.io/...:${DAYBOOK_VERSION}@${digest}`, with `build: !reset null`, `pull_policy: missing` and every variable required, so the server cannot build and will not start without the digests.
 The server pulls by digest only, never by tag, because a rerun of the build can move a tag before `release.env` exists.
-A rollback redeploys the `release.env` digests of the release production ran before, which the deploy log names.
+A rollback redeploys the `release.env` digests of the newest release production ran that is older than the current one, which the deploy log names.
 Until a second registry release is deployed, the image built on the server before the registry is kept, because that version has no `release.env` to roll back to.
 When `main` holds unreleased releasable work, a hotfix branch `hotfix/vX.Y.Z` is cut from the deployed tag and released from there as the next PATCH.
 It returns to `main` through its own merge-back branch, which merges `main` into a copy of the hotfix, never `main` into `hotfix/*`, because release-please would then ship `main`'s unreleased work as a PATCH.

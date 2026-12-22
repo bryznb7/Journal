@@ -56,10 +56,21 @@ export function deployedTag(records) {
   return found ? found.ref : null;
 }
 
+function olderThan(ref, current) {
+  const a = TAG.exec(ref);
+  const b = TAG.exec(current);
+  if (!a || !b) return false;
+  for (let i = 1; i <= 3; i += 1) {
+    if (Number(a[i]) !== Number(b[i])) return Number(a[i]) < Number(b[i]);
+  }
+  return false;
+}
+
 export function previousTag(records) {
   const current = deployedTag(records);
   if (current === null) return null;
-  const found = records.find((record) => record.state === 'success' && record.ref !== current);
+  recordedTag(current);
+  const found = records.find((record) => record.state === 'success' && olderThan(record.ref, current));
   return found ? found.ref : null;
 }
 
@@ -120,7 +131,7 @@ function deployed() {
 
 function previous() {
   const tag = fromGitHub(previousTag);
-  if (!tag) throw new Error('no earlier deploy recorded than the current one: ask the owner which tag to roll back to');
+  if (!tag) throw new Error('no deploy of an older release recorded before the current one: ask the owner which tag to roll back to');
   console.log(tag);
 }
 
