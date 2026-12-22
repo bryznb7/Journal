@@ -364,7 +364,7 @@ test("the word count and save status stay in view while writing on a phone", asy
   await expect(page.getByText(/^\d+ words?$/)).toBeInViewport();
 });
 
-test("offline, conflict and unsaved writing notices fit the phone width", async ({ context, page }, testInfo) => {
+test("offline, conflict and unsaved writing notices fit the phone width on a journal day", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
   await page.goto("/dashboard");
   const prefix = `daybook:${await userIdOf(page)}:journal:`;
@@ -386,12 +386,22 @@ test("offline, conflict and unsaved writing notices fit the phone width", async 
   await fits(page, "journal offline");
   await context.setOffline(false);
   await expect(savedStatus(page)).toBeVisible();
+});
+
+test("offline and unsaved writing notices fit the phone width on a new thought", async ({ context, page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
+  await page.goto("/dashboard");
+  await seed(page, { [`daybook:${await userIdOf(page)}:journal:2026-09-01`]: "Synthetic earlier draft" });
+  const shellNotice = page.getByRole("status").filter({ hasText: "Unsaved writing on this device:" });
+  const offlineLabel = page.getByRole("status").filter({ hasText: OFFLINE });
+  const thought = page.getByRole("textbox", { name: "Thought", exact: true });
 
   await page.goto("/thoughts/new");
+  await expect(thought).toBeEnabled();
   await expect(shellNotice).toBeVisible();
   await fits(page, "new thought");
   await context.setOffline(true);
-  await page.getByRole("textbox", { name: "Thought", exact: true }).fill("Synthetic offline phone thought");
+  await thought.fill("Synthetic offline phone thought");
   await expect(offlineLabel).toBeVisible();
   await expect(shellNotice).toBeVisible();
   await fits(page, "new thought offline");

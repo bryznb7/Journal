@@ -31,4 +31,4 @@ set -a; . "$env_file"; set +a
 
 cd apps/web
 DAYBOOK_E2E_ALLOW_RESTORE=1 DAYBOOK_E2E_BASE_URL="$origin" DAYBOOK_E2E_STORAGE_STATE=.auth/e2e.json DAYBOOK_E2E_EXPECT_CONTACT=$contact \
-  npx playwright test --trace off "$@"
+  npx playwright test "$@"

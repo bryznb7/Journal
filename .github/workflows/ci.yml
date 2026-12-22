@@ -66,3 +66,10 @@ jobs:
       - run: npm --prefix apps/web ci
       - run: npx --prefix apps/web playwright install --with-deps chromium
       - run: bash scripts/e2e-ci.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-traces
+          path: apps/web/test-results/
+          retention-days: 3
+          if-no-files-found: ignore
