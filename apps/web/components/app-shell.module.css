@@ -45,8 +45,8 @@
 }
 
 .brandName {
-  font: 800 1.125rem/1 var(--ui);
-  letter-spacing: -.02em;
+  font: 600 1.125rem/1 var(--ui);
+  letter-spacing: -.015em;
 }
 
 .collapse {
