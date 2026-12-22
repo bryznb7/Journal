@@ -60,3 +60,4 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - `staticcheck` and `go vet`: `scripts/test-api.sh`.
 - Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
 - One sentence per line in the codebase docs: `apps/web/test/docs.test.ts`.
+- Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
