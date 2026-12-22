@@ -18,6 +18,7 @@ export const SIGNED_IN_ROUTES: string[] = [
   "/journal/2026-09-02",
   "/thoughts",
   "/thoughts/new",
+  "/thoughts/:id",
   "/thoughts/999999999",
   "/wishlist",
   "/memories",
@@ -38,6 +39,8 @@ export const SIGNED_IN_ROUTES: string[] = [
   "/settings#security",
   "/settings#devices"
 ];
+
+export const baselineRoute = (route: string): string => (route === "/thoughts/999999999" ? "/thoughts/missing" : route);
 
 export function routePattern(path: string): string {
   return path

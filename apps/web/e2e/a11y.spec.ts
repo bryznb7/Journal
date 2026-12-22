@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test as anonymous, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "./a11y-routes";
+import { baselineRoute, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "./a11y-routes";
 import backup from "./fixtures/daybook-backup.json";
 import { expect, restoreBackup, test as signedIn } from "./journal";
 
@@ -24,10 +24,11 @@ const HEADINGS: Record<string, string | RegExp> = {
   "/delete-account": "Delete your Nowment account",
   "/no-such-page": "Page not found.",
   "/dashboard": "Home",
-  "/journal": /\S/,
+  "/journal": /^(Today, |Yesterday, )?(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d{1,2} [A-Z][a-z]+$/,
   "/journal/2026-09-02": /^Wednesday 2 September/,
   "/thoughts": "Thoughts",
   "/thoughts/new": "Thoughts",
+  "/thoughts/:id": "Thoughts",
   "/thoughts/999999999": "Thought not found.",
   "/wishlist": "Goals",
   "/memories": "Memories",
@@ -49,6 +50,11 @@ const HEADINGS: Record<string, string | RegExp> = {
   "/settings#devices": "Signed-in devices"
 };
 
+const REDIRECTS: Record<string, RegExp> = {
+  "/journal": /^\/journal\/\d{4}-\d{2}-\d{2}$/,
+  "/account": /^\/settings$/
+};
+
 const readBaseline = (): Baseline => {
   try {
     return JSON.parse(readFileSync(BASELINE, "utf8"));
@@ -67,15 +73,19 @@ function record(key: string, counts: Counts) {
   writeFileSync(BASELINE, `${JSON.stringify(sorted(baseline), null, 2)}\n`);
 }
 
-async function scan(page: Page, route: string, project: string) {
-  await page.goto(route);
+async function scan(page: Page, route: string, project: string, url = route) {
+  await page.goto(url);
   await expect(page.getByRole("heading", { name: HEADINGS[route], exact: true }).first()).toBeAttached();
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText(/^Loading\b/)).toHaveCount(0);
+  await expect(page.getByText(/^(Loading|Opening)\b.*…$/)).toHaveCount(0);
+  const { pathname } = new URL(page.url());
+  if (REDIRECTS[route]) expect(pathname).toMatch(REDIRECTS[route]);
+  else expect(pathname).toBe(new URL(url, page.url()).pathname);
+  if (route === "/thoughts/:id") await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveValue(new RegExp(`^(${backup.thoughts.map((thought) => thought.title).join("|")})$`));
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
 
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  const key = `${project} ${route}`;
+  const key = `${project} ${baselineRoute(route)}`;
   const counts: Counts = Object.fromEntries(violations.map((violation) => [violation.id, violation.nodes.length]));
   if (process.env.DAYBOOK_A11Y_WRITE_BASELINE === "1") return record(key, counts);
 
@@ -94,21 +104,27 @@ async function scan(page: Page, route: string, project: string) {
 
 anonymous.describe("signed out", () => {
   anonymous.use({ storageState: { cookies: [], origins: [] } });
+  anonymous.beforeEach(({ context }) => context.addInitScript(() => {
+    if (window.PublicKeyCredential) Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", { value: async () => false });
+  }));
   for (const route of PUBLIC_ROUTES) {
     anonymous(`axe ${route}`, async ({ page }, testInfo) => scan(page, route, testInfo.project.name));
   }
 });
 
 signedIn.describe("signed in", () => {
+  let thoughtPath = "";
   signedIn.beforeAll(async ({ playwright, baseURL }) => {
     const request = await playwright.request.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
     try {
       await restoreBackup(request, { ...backup, settings: { ...backup.settings, appearanceMode: "light" } });
+      const [thought] = await (await request.get("/api/thoughts")).json();
+      thoughtPath = `/thoughts/${thought.id}`;
     } finally {
       await request.dispose();
     }
   });
   for (const route of SIGNED_IN_ROUTES) {
-    signedIn(`axe ${route}`, async ({ page }, testInfo) => scan(page, route, testInfo.project.name));
+    signedIn(`axe ${route}`, async ({ page }, testInfo) => scan(page, route, testInfo.project.name, route === "/thoughts/:id" ? thoughtPath : route));
   }
 });

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { PUBLIC_ROUTES, routePattern, SIGNED_IN_ROUTES } from "../e2e/a11y-routes";
+import { baselineRoute, PUBLIC_ROUTES, routePattern, SIGNED_IN_ROUTES } from "../e2e/a11y-routes";
 
 type Baseline = Record<string, Record<string, number>>;
 
@@ -34,11 +34,13 @@ const loosened = (current: Baseline, base: Baseline) =>
       .filter(([rule, count]) => count > (base[key]?.[rule] ?? 0))
       .map(([rule, count]) => `${key} ${rule}: ${count} is above the base's ${base[key]?.[rule] ?? 0}`));
 
+const specSources = (): [string, string][] => readdirSync(resolve(web, "e2e"))
+  .filter((file) => file.endsWith(".spec.ts") && file !== "a11y.spec.ts")
+  .map((file) => [file, readFileSync(resolve(web, "e2e", file), "utf8")]);
+
 function gotoPaths(): [string, string][] {
-  const dir = resolve(web, "e2e");
-  return readdirSync(dir)
-    .filter((file) => file.endsWith(".spec.ts") && file !== "a11y.spec.ts")
-    .flatMap((file) => [...readFileSync(resolve(dir, file), "utf8").matchAll(/\.goto\(\s*(["'`])(\/(?:(?!\1).)*)\1/g)]
+  return specSources()
+    .flatMap(([file, source]) => [...source.matchAll(/\.goto\(\s*(["'`])(\/(?:(?!\1).)*)\1/g)]
       .map((match): [string, string] => [file, match[2]]));
 }
 
@@ -71,12 +73,14 @@ test("covers matches a template segment only against a date or an id", () => {
 test("the scan visits every page the e2e specs visit", () => {
   const scanned = new Set([...PUBLIC_ROUTES, ...SIGNED_IN_ROUTES].map(routePattern));
   const paths = gotoPaths();
-  assert.ok(paths.length > 100, `only ${paths.length} goto paths found`);
+  for (const [file, source] of specSources()) {
+    if (source.includes("page.goto(")) assert.ok(paths.some(([from]) => from === file), `${file}: no goto path read`);
+  }
   for (const [file, path] of paths) assert.ok(covers(scanned, routePattern(path)), `${file}: ${path}`);
 });
 
 test("the baseline names only scanned pages and only counts above zero", () => {
-  const keys = new Set(PROJECTS.flatMap((project) => [...PUBLIC_ROUTES, ...SIGNED_IN_ROUTES].map((route) => `${project} ${route}`)));
+  const keys = new Set(PROJECTS.flatMap((project) => [...PUBLIC_ROUTES, ...SIGNED_IN_ROUTES].map((route) => `${project} ${baselineRoute(route)}`)));
   for (const [key, rules] of Object.entries(readBaseline())) {
     assert.ok(keys.has(key), `stale baseline key: ${key}`);
     for (const [rule, count] of Object.entries(rules)) assert.ok(count > 0, `${key} ${rule}`);

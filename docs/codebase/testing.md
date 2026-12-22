@@ -88,10 +88,13 @@ They run through Caddy on a throwaway stack with the production build: in CI thr
 A spec that compares a date with what the app shows reads the day around the navigation that shows it, never once at the start of the test, so a run across midnight cannot fail: `daysDuring` in `apps/web/e2e/today.ts` returns the day before and after an action (one or two days) and `oneOf` matches either, or the spec reads the app's own day from a link it renders (`pathDay`), as the Life in weeks test does with "Open today’s page"; `apps/web/test/e2e-today.test.ts` pins the helpers and the specs that use them.
 `apps/web/e2e/a11y.spec.ts` runs axe with the WCAG 2.0 to 2.2 A and AA rules over the pages listed in `apps/web/e2e/a11y-routes.ts`, signed out and signed in, in both projects and the light theme.
 It first restores the synthetic backup, so the pages hold the same content whatever ran before it.
+Each scan first checks the page's heading and final path, so a redirect to sign-in or a lock screen fails instead of being scanned.
+The signed-out scans turn conditional passkey mediation off, because every `/sign-in` load would otherwise spend the sign-in begin limit that `passkeys.spec.ts` needs.
+An existing thought is scanned under the key `/thoughts/:id` and the missing-thought page under `/thoughts/missing`.
 `apps/web/e2e/a11y-baseline.json` holds the violating node count per project, page and rule, and is empty when no page has a violation.
 A higher or new count fails with the rule, its help text and up to three selectors, and a lower count fails until the baseline is lowered.
 `DAYBOOK_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing.
-`apps/web/test/a11y-routes.test.ts` fails when a spec opens a page the scan does not list, and when a count is higher than at the merge base of `HEAD` and `origin/main`; when it cannot read that copy it prints `not compared:` with the reason.
+`apps/web/test/a11y-routes.test.ts` fails when a `page.goto` call with a literal or template path in a spec opens a page the scan does not list (paths held in variables, as in loops, are not checked), and when a count is higher than at the merge base of `HEAD` and `origin/main`; when it cannot read that copy it prints `not compared:` with the reason.
 The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
 With that flag `public-pages.spec.ts` waits for the widget's token instead of network idle on `/sign-up`, `/forgot-password` and `/verify-email`, because Turnstile's iframe keeps a request open, and expects the test key's fixed token in the resend body.
 The sign-out e2e test runs only when `DAYBOOK_E2E_EMAIL` and `DAYBOOK_E2E_PASSWORD` are set.
