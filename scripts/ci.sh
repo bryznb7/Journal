@@ -17,9 +17,13 @@ if [ ! -d apps/web/node_modules ]; then
 fi
 
 step "npm test (root + web unit tests)"
+COVERAGE_SINCE=$(date +%s)
+export COVERAGE_SINCE
 npm test
 
 if $fast; then
+  step "coverage"
+  node scripts/coverage.mjs --web-only
   printf '\nci (fast): passed\n'
   exit 0
 fi
@@ -85,6 +89,9 @@ fi
 
 step "staticcheck + go vet + go test (scripts/test-api.sh)"
 bash scripts/test-api.sh
+
+step "coverage"
+node scripts/coverage.mjs
 
 step "sqlc drift"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff
