@@ -1,0 +1,114 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test as anonymous, type Page } from "@playwright/test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "./a11y-routes";
+import backup from "./fixtures/daybook-backup.json";
+import { expect, restoreBackup, test as signedIn } from "./journal";
+
+type Counts = Record<string, number>;
+type Baseline = Record<string, Counts>;
+
+const BASELINE = join(__dirname, "a11y-baseline.json");
+const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+const HEADINGS: Record<string, string | RegExp> = {
+  "/": "A private daily journal, one page a day.",
+  "/sign-in": "Welcome back",
+  "/sign-up": "Create your Nowment",
+  "/forgot-password": "Reset your password",
+  "/reset-password": "Choose a new password",
+  "/verify-email": "Confirm your email",
+  "/privacy": "Privacy Policy",
+  "/terms": "Terms of Service",
+  "/help": "Help",
+  "/delete-account": "Delete your Nowment account",
+  "/no-such-page": "Page not found.",
+  "/dashboard": "Home",
+  "/journal": /\S/,
+  "/journal/2026-09-02": /^Wednesday 2 September/,
+  "/thoughts": "Thoughts",
+  "/thoughts/new": "Thoughts",
+  "/thoughts/999999999": "Thought not found.",
+  "/wishlist": "Goals",
+  "/memories": "Memories",
+  "/week": "Your week",
+  "/year/2026": "2026 in review",
+  "/year/abc": "Page not found.",
+  "/life": "Life in weeks",
+  "/print?from=2026-09-01&to=2026-09-30": "Nowment journal",
+  "/account": "Settings",
+  "/settings": "Settings",
+  "/settings#appearance": "Appearance",
+  "/settings#reminder": "Daily reminder",
+  "/settings#life": "Life in weeks",
+  "/settings#backup": "Backup and restore",
+  "/settings#import": "Import",
+  "/settings#markdown": "Download as text",
+  "/settings#print": "Print or save as PDF",
+  "/settings#security": "Security",
+  "/settings#devices": "Signed-in devices"
+};
+
+const readBaseline = (): Baseline => {
+  try {
+    return JSON.parse(readFileSync(BASELINE, "utf8"));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw error;
+  }
+};
+
+const sorted = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)));
+
+function record(key: string, counts: Counts) {
+  const baseline = readBaseline();
+  if (Object.keys(counts).length) baseline[key] = sorted(counts);
+  else delete baseline[key];
+  writeFileSync(BASELINE, `${JSON.stringify(sorted(baseline), null, 2)}\n`);
+}
+
+async function scan(page: Page, route: string, project: string) {
+  await page.goto(route);
+  await expect(page.getByRole("heading", { name: HEADINGS[route], exact: true }).first()).toBeAttached();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText(/^Loading\b/)).toHaveCount(0);
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+
+  const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const key = `${project} ${route}`;
+  const counts: Counts = Object.fromEntries(violations.map((violation) => [violation.id, violation.nodes.length]));
+  if (process.env.DAYBOOK_A11Y_WRITE_BASELINE === "1") return record(key, counts);
+
+  const expected = readBaseline()[key] ?? {};
+  const failures = violations
+    .filter((violation) => violation.nodes.length > (expected[violation.id] ?? 0))
+    .map((violation) => [
+      `${violation.id}: ${violation.nodes.length} nodes, baseline ${expected[violation.id] ?? 0}. ${violation.help}`,
+      ...violation.nodes.slice(0, 3).map((node) => `  ${node.target.join(" ")}`)
+    ].join("\n"));
+  for (const [rule, count] of Object.entries(expected)) {
+    if ((counts[rule] ?? 0) < count) failures.push(`${rule}: lower the baseline to ${counts[rule] ?? 0}`);
+  }
+  expect(failures.join("\n"), `axe on ${key}`).toBe("");
+}
+
+anonymous.describe("signed out", () => {
+  anonymous.use({ storageState: { cookies: [], origins: [] } });
+  for (const route of PUBLIC_ROUTES) {
+    anonymous(`axe ${route}`, async ({ page }, testInfo) => scan(page, route, testInfo.project.name));
+  }
+});
+
+signedIn.describe("signed in", () => {
+  signedIn.beforeAll(async ({ playwright, baseURL }) => {
+    const request = await playwright.request.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+    try {
+      await restoreBackup(request, { ...backup, settings: { ...backup.settings, appearanceMode: "light" } });
+    } finally {
+      await request.dispose();
+    }
+  });
+  for (const route of SIGNED_IN_ROUTES) {
+    signedIn(`axe ${route}`, async ({ page }, testInfo) => scan(page, route, testInfo.project.name));
+  }
+});
