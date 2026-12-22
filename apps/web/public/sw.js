@@ -1,4 +1,4 @@
-// precache-hash: 41143d0cfc233cd1abc4ae3c46e6280185779a3269b4ede9284a7fa9279850d4
+// precache-hash: 8cb5513d3c885eb437288df20f2dc08e17a0ea01100637fc7a53df0e7b8ce530
 const CACHE = "daybook-static-v13";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];

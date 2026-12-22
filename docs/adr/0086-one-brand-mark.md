@@ -17,10 +17,20 @@ One mark is used everywhere: a geometric N whose right stem stops short, with a 
 `brandMark` in `apps/web/components/icons.tsx` draws it in the app, the N in `currentColor` (so `--ink`) and the dot in `var(--red)`, beside "Nowment" in Figtree 600 at -0.015em.
 `apps/web/app/icon.svg` draws the same two paths at 70% on a rounded `#1c1c1e` tile, the N white and the dot `#d93a3f`, the light-theme `--ink` and `--red`.
 `app/apple-icon.png` (180), `public/icon-192.png` and `public/icon-512.png` are full-bleed renders of `icon.svg`, made by hand with Playwright's Chromium; the mark stays inside the central 80% circle, so the 512 is safe as a maskable icon.
-`apps/web/test/brand-mark.test.ts` pins the paths in both places and samples the tile, the N and the dot in each PNG.
+The offline page, `public/offline.html`, draws the same paths inline, because it loads no app code.
 
 ## Consequences
 
 The header and every icon now show the same mark, and only existing colour tokens.
-Changing the mark means changing `brandMark` and `icon.svg` together, re-rendering the three PNGs, and moving the service worker cache name, because `icon-192.png` is precached.
+Changing the mark means changing `brandMark`, `icon.svg` and `offline.html` together, re-rendering the three PNGs, and moving the service worker cache name, because `icon-192.png` is precached.
 Nothing regenerates the PNGs automatically; a stale PNG fails the sampling test.
+
+## Code
+
+- `apps/web/components/icons.tsx`: `brandMark`
+- `apps/web/app/globals.css`: `.logo-mark`, `.logo-mark-dot`
+- `apps/web/app/icon.svg`, `apps/web/app/apple-icon.png`, `apps/web/public/icon-192.png`, `apps/web/public/icon-512.png`
+- `apps/web/public/offline.html`: the header `svg` and `.dot`
+- `apps/web/public/sw.js`: `CACHE` and the `precache-hash` line
+- `apps/web/test/brand-mark.test.ts`: "the app icon draws the same N and dot as the header mark", "the offline page draws the same N and dot in its header", and the PNG sampling tests
+- `apps/web/e2e/public-pages.spec.ts`: "the landing header shows the N mark with its dot in each theme's red"

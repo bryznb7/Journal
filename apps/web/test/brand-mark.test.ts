@@ -24,6 +24,13 @@ test("the app icon draws the same N and dot as the header mark", () => {
   assert.ok(paths(icon).includes(DOT), "icon.svg is missing the dot");
 });
 
+test("the offline page draws the same N and dot in its header", () => {
+  const html = readFileSync(join(__dirname, "..", "public", "offline.html"), "utf8");
+  const header = /<header[\s\S]*?<\/header>/.exec(html)?.[0] ?? "";
+  assert.deepEqual(paths(header), [N, DOT]);
+  assert.match(header, /viewBox="0 0 48 48"/);
+});
+
 function decodePng(file: Buffer) {
   let at = 8;
   let width = 0, height = 0, channels = 0;
