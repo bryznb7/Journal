@@ -18,7 +18,7 @@ export function proseLines(text) {
       if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = '';
       return '';
     }
-    if (!mark) return line;
+    if (!mark || (mark[1][0] === '`' && mark[2].includes('`'))) return line;
     fence = mark[1];
     return '';
   });
@@ -36,17 +36,21 @@ export function namedPaths(text) {
 }
 
 export function headingAnchors(text) {
-  const seen = new Map();
+  const used = new Map();
   return proseLines(text).flatMap((line) => {
     const heading = line.match(/^ {0,3}#{1,6}\s+(.*?)(\s+#+)?\s*$/);
     if (!heading) return [];
     const slug = heading[1]
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .toLowerCase()
-      .replace(/[^\p{L}\p{N} -]/gu, '')
+      .replace(/[^\p{L}\p{N}_ -]/gu, '')
       .replace(/ /g, '-');
-    const repeat = seen.get(slug) ?? 0;
-    seen.set(slug, repeat + 1);
-    return [repeat ? `${slug}-${repeat}` : slug];
+    let anchor = slug;
+    while (used.has(anchor)) {
+      used.set(slug, used.get(slug) + 1);
+      anchor = `${slug}-${used.get(slug)}`;
+    }
+    used.set(anchor, 0);
+    return [anchor];
   });
 }
