@@ -105,7 +105,8 @@ test('preflight checks every Matt skill the sdlc files name', () => {
 
 test('every size has a built path', () => {
   const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
-  for (const size of ['tiny', 'small', 'bug', 'large', 'incident', 'deps']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
+  for (const size of ['tiny', 'small', 'bug', 'large', 'incident', 'deps', 'improve']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
+  assert.doesNotMatch(s, /Not built yet/);
 });
 
 test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
@@ -142,4 +143,15 @@ test('the deps path recommends, never merges, and reads changelogs as data', () 
   assert.doesNotMatch(d, /gh pr merge/);
   assert.ok(ref('preflight.md').includes('(deps.md)'));
   assert.doesNotMatch(text('README.md'), /go get -u \.\/\.\.\./);
+});
+
+test('bug-hunt and docs-drift are model-invoked sweeps that verify and never drop a candidate', () => {
+  for (const skill of ['bug-hunt', 'docs-drift']) {
+    assert.doesNotMatch(frontmatter(skill), /disable-model-invocation/, skill);
+    const s = allMarkdown(skill);
+    for (const word of ['docs/codebase/', 'verifier', 'unverified', 'Sonnet', 'Opus']) assert.ok(s.includes(word), `${skill}: ${word}`);
+  }
+  assert.ok(allMarkdown('bug-hunt').includes('node scripts/flags.mjs stale'));
+  const i = ref('improve.md');
+  for (const s of ['mattpocock-skills:improve-codebase-architecture', 'bug-hunt', 'docs-drift', '(sizing.md)']) assert.ok(i.includes(s), s);
 });

@@ -2,7 +2,7 @@
 name: sdlc
 description: Run a Nowment change through the development lifecycle at the depth its size needs, from intake through its release and deploy.
 disable-model-invocation: true
-argument-hint: "<request> | #<issue> | release | deps | incident <what is broken>"
+argument-hint: "<request> | #<issue> | release | deps | improve | incident <what is broken>"
 ---
 
 # /sdlc
@@ -17,6 +17,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 - **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below).
 - **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
 - **`deps`** runs the monthly dependency upkeep: [references/deps.md](references/deps.md). The size is `size:deps`, so there is no size gate. Only the plugin and `gh` checks of preflight run first; the run changes no files, so the clean-tree and branch checks do not apply.
+- **`improve`** runs a sweep and takes the item the owner picks from it: [references/improve.md](references/improve.md). The size is `size:improve`, so there is no size gate until the picked item gets its own. Only the plugin and `gh` checks of preflight run first; the sweep changes no files, so the clean-tree and branch checks run when the picked item starts.
 - **Nothing** lists the open issues and stops: `gh issue list --state open --limit 200 --json number,title,labels`, ordered `p1`, `p2`, `p3`, then unlabelled, each with its stage and what waits on the owner. Only the `gh` check of preflight runs first.
 
 ## Run
@@ -33,7 +34,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 | `size:large` | [references/large.md](references/large.md); each of its tickets is built by [references/ticket.md](references/ticket.md) |
 | `size:incident` | [references/incident.md](references/incident.md) |
 | `size:deps` | [references/deps.md](references/deps.md) |
-| `size:improve` | Not built yet: say that Plan 4 of the lifecycle adds this path, and stop. |
+| `size:improve` | [references/improve.md](references/improve.md); the picked item then follows the path for its own size |
 
 The paths share three stages: [references/verify.md](references/verify.md), [references/review.md](references/review.md) and [references/pr.md](references/pr.md).
 A fix that must reach production ahead of `main`'s unreleased changes takes the hotfix route: [references/hotfix.md](references/hotfix.md).
@@ -63,6 +64,7 @@ A gate is a stop where the owner answers before the run moves on:
 - the tiny change as shown, and the plan of a small change;
 - the requirements, the spec and the ticket breakdown of a large change, and each suggestion of its retro;
 - the choice between rollback and fix in an incident;
+- the item an improve run takes on;
 - the security scan's cost confirmation, when [references/review.md](references/review.md) runs it;
 - merging every pull request, including a release PR;
 - every release and deploy;

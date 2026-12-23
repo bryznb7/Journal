@@ -19,6 +19,7 @@ A skill whose frontmatter says `disable-model-invocation: true` cannot be invoke
 | small | `grilling`, `tdd`, `code-review`, `pr` |
 | bug | `diagnosing-bugs`, `tdd`, `code-review`, `pr` |
 | large | `triage`, `grill-with-docs`, `grilling`, `domain-modeling`, `prototype`, `codebase-design`, `to-spec`, `to-tickets`, `implement`, `tdd`, `diagnosing-bugs`, `code-review`, `pr`, `retro`, `writing-for-agents` |
+| improve | `improve-codebase-architecture`, `codebase-design` |
 | release | `wizard` |
 
 Size is decided after preflight, so check the union of all the rows here.
