@@ -36,7 +36,7 @@ Provisional decisions the owner can overturn at the plan gate; each says what a 
 
 - Code carries no comments: `scripts/comments.mjs` counts them in `.mjs`, `.js`, shell and YAML, and new files are allowed none (ADR 0001). TOML (`.gitleaks.toml`) is not counted; keep it free of comments anyway.
 - Every sentence in `docs/CODEBASE.md` and `docs/codebase/*.md` sits on its own line (`apps/web/test/docs.test.ts`).
-- ADRs use the sections Context, Decision, Consequences and Code, one sentence per line, and get a row in `docs/adr/README.md`; the next number is `0086`.
+- ADRs use the sections Context, Decision, Consequences and Code, one sentence per line, and get a row in `docs/adr/README.md`; the next number was `0086`; this plan's ADR became `0087` because PR #123 took `0086` first.
 - The encryption labels in `apps/web/lib/crypto.ts` never change (ADR 0081); this plan reads them and never edits `crypto.ts`.
 - Privacy: fixtures use an invented key, invented email (`fixture@example.test`) and invented text. gitleaks always runs with `--redact`; when it finds something, read only the rule, file and commit, never the matched value. Nothing reads `deploy/.env`.
 - Never edit `.claude/skills/plan-chain/`, `AGENTS.md` or `docs/adr/0085-*` in this plan.
@@ -319,13 +319,13 @@ test('the n-1 job runs the previous release only when migrations changed', () =>
 
 ---
 
-### Task 8: Docs, ADR 0086 and the skill's check list
+### Task 8: Docs, ADR 0087 and the skill's check list
 
 **Files:**
-- Create: `docs/adr/0086-quality-checks-ratchet-against-main.md`
+- Create: `docs/adr/0087-quality-checks-ratchet-against-main.md`
 - Modify: `docs/adr/README.md`, `docs/codebase/testing.md`, `docs/CODEBASE.md` (the `testing.md` row, if it lists checks), `CODING_STANDARDS.md` ("Enforced by checks, not by review"), `.claude/skills/sdlc/references/verify.md`, `.claude/skills/sdlc/references/pr.md`
 
-- [ ] **Step 1: ADR 0086** "Quality checks run on every change and ratchet against main". Link the design spec and ADR 0085.
+- [ ] **Step 1: ADR 0087** "Quality checks run on every change and ratchet against main". Link the design spec and ADR 0085.
   - **Context:** the design's Gap fillers and Accessibility sections; GitHub Free has no secret scanning on a private repo; agents write the commits.
   - **Decision:** each check and where it runs (`npm test`, `ci.sh`, e2e, the `n-1 compatibility` job); ratchet files compared with `origin/main`; the decrypt fixture pinned by hash and never regenerated, a new format adding its own fixture; gitleaks over all history with redaction, as a `ci.sh` step (R3); N-1 only when migrations changed, skipped before the first release (R2); traces of failed e2e runs kept 3 days (R1); the Markdown linter deferred to the Diátaxis move (R4).
   - **Consequences:** about 10 Actions minutes for each PR that changes a migration; web coverage counts only loaded files (R5); the N-1 release path is unverified until `v1.0.0`; a scanner catches only part of WCAG, so the design's quarterly manual pass stays.

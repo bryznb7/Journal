@@ -61,7 +61,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
 - One sentence per line in the codebase docs: `apps/web/test/docs.test.ts`.
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
-- Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0086).
+- Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0087).
 - No secrets in git history: the gitleaks step in `scripts/ci.sh`.
 - Coverage stays at or above its floor, and a floor only goes up: `scripts/coverage.mjs`, run by `scripts/ci.sh`.
 - No new accessibility violations, and the baseline only goes down: `apps/web/e2e/a11y.spec.ts` in the e2e run, and `apps/web/test/a11y-routes.test.ts`.

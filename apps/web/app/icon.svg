@@ -1,14 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#1c1c1a"/>
-  <g fill="#5b5b56">
-    <rect x="120" y="120" width="80" height="80" rx="14"/>
-    <rect x="216" y="120" width="80" height="80" rx="14"/>
-    <rect x="312" y="120" width="80" height="80" rx="14"/>
-    <rect x="120" y="216" width="80" height="80" rx="14"/>
-    <rect x="216" y="216" width="80" height="80" rx="14"/>
-    <rect x="312" y="216" width="80" height="80" rx="14"/>
-    <rect x="120" y="312" width="80" height="80" rx="14"/>
-    <rect x="216" y="312" width="80" height="80" rx="14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <rect width="48" height="48" rx="10.5" fill="#1c1c1e"/>
+  <g transform="translate(7.2 7.2) scale(.7)">
+    <path fill="#ffffff" d="M9 10A2 2 0 0 1 11 8H15.5A2 2 0 0 1 17.2 9L31 30.5V22A2 2 0 0 1 33 20H37A2 2 0 0 1 39 22V38A2 2 0 0 1 37 40H32.5A2 2 0 0 1 30.8 39L17 17.5V38A2 2 0 0 1 15 40H11A2 2 0 0 1 9 38Z"/>
+    <path fill="#d93a3f" d="M30.5 11.5A4.5 4.5 0 1 0 39.5 11.5A4.5 4.5 0 1 0 30.5 11.5Z"/>
   </g>
-  <rect x="312" y="312" width="80" height="80" rx="14" fill="#2799ad"/>
 </svg>

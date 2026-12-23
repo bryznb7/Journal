@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { leafMark } from "../../components/icons";
+import { brandMark } from "../../components/icons";
 import styles from "./public-shell.module.css";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -8,7 +8,7 @@ export function PublicShell({ children, accountLinks = true }: { children: React
   return <div className={styles.page}>
     <header className={styles.bar}>
       <div className={`${styles.wrap} ${styles.barInner}`}>
-        <Link className={styles.brand} href="/"><span aria-hidden="true">{leafMark}</span><span>Nowment</span></Link>
+        <Link className={styles.brand} href="/"><span aria-hidden="true">{brandMark}</span><span>Nowment</span></Link>
         {accountLinks && <nav aria-label="Account" className={styles.nav}>
           <Link className={`plain ${styles.signIn}`} href="/sign-in">Sign in</Link>
           <Link className={`button-link secondary ${styles.create}`} href="/sign-up">Create account</Link>
@@ -18,7 +18,7 @@ export function PublicShell({ children, accountLinks = true }: { children: React
     <main className={`${styles.wrap} ${styles.main}`}>{children}</main>
     <footer className={styles.footer}>
       <div className={`${styles.wrap} ${styles.footerInner}`}>
-        <div className={styles.footerBrand}><span aria-hidden="true">{leafMark}</span><span>Nowment</span></div>
+        <div className={styles.footerBrand}><span aria-hidden="true">{brandMark}</span><span>Nowment</span></div>
         <p className={styles.note}>A private daily journal.</p>
         <nav aria-label="Legal" className={styles.links}><a className={styles.link} href="/help">Help</a><a className={styles.link} href="/privacy">Privacy</a><a className={styles.link} href="/terms">Terms</a></nav>
         <ThemeToggle />
