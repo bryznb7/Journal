@@ -97,7 +97,7 @@ The password itself stays on the device, except for an account made before encry
 The server cannot unwrap the journal key.
 The browser seals each entry, earlier version, thought, thought type name, goal text and place before it sends it.
 Photos, audio and their captions and file names are sealed the same way ([ADR 0077](../adr/0077-photos-and-audio.md)).
-So the journal text of an encrypted account is readable only inside the boundary.
+So the journal text of an encrypted account is readable only inside the boundary, apart from old copies of writing saved before it turned on encryption (see [What the server can read](#what-the-server-can-read)).
 Search, import, export and print therefore run in the browser too, because the server has no words to work on.
 The service worker is inside the boundary because it is code on the writer's device, although it handles no journal data.
 
@@ -105,6 +105,7 @@ The boundary has limits.
 An export or a printout is plain text, and it goes wherever the writer saves it.
 An account that has not turned on encryption yet still has plain text on the server until its owner signs in and seals it.
 The web server serves the code that does the sealing, so encryption protects stored data and does not protect against an operator who changes that code.
+The account forms that run the bot check, sign-in and sign-up among them, load Cloudflare's Turnstile script into the browser app's page, so the trust that page gets extends to that script there.
 
 ## What the server can read
 
@@ -139,7 +140,7 @@ An app that was already open keeps drafts the same way and retries the save ([AD
 
 Merging the release pull request tags a version, and CI then tests that tag, builds the web and API images and publishes their digests in `release.env` ([ADR 0084](../adr/0084-releases-are-semver-images-deployed-by-digest.md)).
 The operator backs up, checks out the tag, puts the digests in `deploy/.env`, pulls the images and brings the stack up.
-The server builds nothing, so it runs exactly what CI tested and can roll back by digest.
+The server builds nothing, so it runs exactly the images CI built from the tested tag and can roll back by digest.
 A one-shot migration container applies the schema changes before the new API starts.
 Old browser tabs keep running old code, so the API must accept the previous web build's requests, and a column or route is removed only in a later release.
 The production settings are in `deploy/compose.prod.yaml` on top of `deploy/compose.yaml`.

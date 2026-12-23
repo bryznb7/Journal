@@ -239,6 +239,7 @@ test("security.txt is served without a session and with a stale one", async ({ c
   for (const api of [request, context.request]) {
     const response = await api.get("/.well-known/security.txt", { maxRedirects: 0 });
     expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("text/plain");
     expect(await response.text()).toContain(`Contact: mailto:${email}\n`);
   }
 });

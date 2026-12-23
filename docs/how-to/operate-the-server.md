@@ -49,7 +49,7 @@ Dependabot proposes the Go, npm, GitHub Actions and Docker updates (the `golang:
 Run these three steps, then ping the "monthly-patch" check:
 
 1. Run the [restore drill](run-the-restore-drill.md).
-2. Bump the pins Dependabot cannot see, in a normal commit: `sqlc` (in `scripts/ci.sh` and `docs/codebase/testing.md`), the `ghcr.io/gitleaks/gitleaks` and `docker.io/rhysd/actionlint` images (in `scripts/ci.sh`) and `govulncheck` (in `.github/workflows/ci.yml`).
+2. Bump the pins Dependabot cannot see, in a normal commit: `sqlc` (in `scripts/ci.sh` and `docs/codebase/testing.md`), the gitleaks and actionlint images pinned in `scripts/ci.sh` and `govulncheck` (in `.github/workflows/ci.yml`).
 3. Run `/sdlc deps` in Claude Code, merge the pull requests you accept, then [Deploy](deploy-a-release.md) the release that ships them.
    A PostgreSQL major upgrade is never one of them: it cannot start on the old data volume and is its own dump, new volume and restore, following [Restore production](restore-production.md).
    After a postgres bump, [Deploy step 6](deploy-a-release.md#steps) applies.

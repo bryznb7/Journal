@@ -1,6 +1,6 @@
 # Launch the production server
 
-Use this page to set up Nowment on a new production server and check it before the PC data moves in.
+Use this page to set up Nowment on a new production server, check it, move the PC data in and check it again.
 This runbook moves Daybook to one small Linux VPS on a real HTTPS domain, with invite-only sign-up and a nightly off-server backup.
 The design is `docs/superpowers/specs/2026-11-06-private-production-launch-design.md`.
 The Windows sections of the [README](../../README.md) and [Back up the local database](back-up-the-local-database.md) are for your own PC.

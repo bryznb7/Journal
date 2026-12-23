@@ -5,6 +5,7 @@
 Report a vulnerability in Nowment by email, privately.
 Send it to the `Contact` address in `https://<host>/.well-known/security.txt`, where `<host>` is the address of the Nowment site.
 The same address is on the site's `/help` page.
+If `security.txt` answers 404, the site has no contact set, so tell the person who gave you access to the site, privately.
 
 In your report, include:
 
@@ -39,7 +40,7 @@ In scope:
 Out of scope:
 
 - Denial of service.
-- Missing headers that `node scripts/ops-check.mjs` already reports.
+- A missing `Content-Security-Policy` header, which `node scripts/ops-check.mjs` already reports.
 
 ## Data breaches
 
