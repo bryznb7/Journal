@@ -46,7 +46,7 @@ It logs `email sending near daily limit` at Warn when a send crosses 80% and `em
 When the upsert fails, the api logs `count sent mail` at Error and counts that message in memory only; when the daily read fails, it logs `read mail count` at Error and starts the day's copy at 0.
 The hourly purge deletes the counts of days before yesterday.
 Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
-The README "Production server" section is the VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation).
+The VPS runbook (launch, go/no-go gates, deploy, rollback, restore, backup, rotation) is the how-to pages under [`docs/how-to/`](../how-to/README.md), listed in the README "Production server" section.
 The active PostgreSQL data (`daybook-postgres`), the photo and audio files (`daybook-media`) and the Mailpit data (`daybook-mail`) have separate named volumes.
 `deploy/.env.example` lists every setting with its local default, including the three `VAPID_*` values for reminders (all empty to disable them); the README says how to fill them in for real email, and [Launch the production server](../how-to/launch-the-production-server.md) for production.
 Its `POSTGRES_PASSWORD` is empty, so the base file's `daybook-local` default applies locally and the production overlay refuses to load until it is set: its guard sits on the `db` service, and a failed guard stops the whole project loading, so `migrate` and `api` cannot start with the local default either.
