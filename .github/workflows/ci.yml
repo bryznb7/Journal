@@ -135,7 +135,7 @@ jobs:
           docker logout ghcr.io
       - env:
           TAG: ${{ needs.previous-release.outputs.tag }}
-        run: bash scripts/n1-compat.sh --previous "$TAG" --release-env release.env
+        run: exec bash scripts/n1-compat.sh --previous "$TAG" --release-env release.env
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:

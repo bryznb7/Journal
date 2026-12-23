@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -212,6 +212,10 @@ test('n1-compat runs the previous code from a removed temporary worktree', () =>
   const sh = text('scripts/n1-compat.sh');
   assert.match(sh, /worktree add --detach/);
   assert.match(sh, /trap cleanup EXIT/);
+  assert.match(sh, /trap 'interrupted 130' INT/);
+  assert.match(sh, /trap 'interrupted 143' TERM/);
+  assert.ok(sh.indexOf('cp -R "$tree/apps/web/test-results/."') < sh.indexOf('worktree remove --force'));
+  assert.match(text('.github/workflows/ci.yml'), /run: exec bash scripts\/n1-compat\.sh /);
   assert.match(sh, /worktree remove --force/);
   assert.match(sh, /worktree prune/);
   assert.match(sh, /apps\/api\/db\/migrations/);
@@ -231,6 +235,39 @@ const findBash = () => {
 };
 const bash = findBash();
 const skip = bash ? false : 'bash not found';
+
+function compatRun(t, e2eScript, drive) {
+  const { dir, git, write } = repo(t);
+  write('scripts/n1-compat.sh', text('scripts/n1-compat.sh'));
+  write('scripts/e2e-ci.sh', e2eScript);
+  write('apps/web/package.json', '{}\n');
+  write('stubs/npm', '#!/usr/bin/env bash\nexit 0\n');
+  write('stubs/npx', '#!/usr/bin/env bash\nexit 0\n');
+  chmodSync(path.join(dir, 'stubs', 'npm'), 0o755);
+  chmodSync(path.join(dir, 'stubs', 'npx'), 0o755);
+  git('add', '-A');
+  git('commit', '-qm', 'compat');
+  const r = spawnSync(bash, ['-c', `export PATH="$PWD/stubs:$PATH"; ${drive}`], { cwd: dir, encoding: 'utf8', env: cleanEnv(), timeout: 60000 });
+  const trace = path.join(dir, 'apps/web/test-results/trace.txt');
+  return { status: r.status, out: r.stdout + r.stderr, copied: existsSync(trace), worktrees: git('worktree', 'list').trim().split('\n').length };
+}
+
+const leaveTrace = 'mkdir -p "$(dirname "$0")/../apps/web/test-results"\necho t > "$(dirname "$0")/../apps/web/test-results/trace.txt"\n';
+
+test('n1-compat keeps the traces of a failed run and none of a passed one', { skip }, (t) => {
+  const failed = compatRun(t, `${leaveTrace}exit 7\n`, 'bash scripts/n1-compat.sh --previous HEAD');
+  assert.deepEqual([failed.status, failed.copied, failed.worktrees], [7, true, 1], failed.out);
+  const passed = compatRun(t, `${leaveTrace}exit 0\n`, 'bash scripts/n1-compat.sh --previous HEAD');
+  assert.deepEqual([passed.status, passed.copied, passed.worktrees], [0, false, 1], passed.out);
+});
+
+test('n1-compat keeps the traces when it is interrupted or terminated', { skip }, (t) => {
+  for (const [signal, status] of [['INT', 130], ['TERM', 143]]) {
+    const drive = `set -m; bash scripts/n1-compat.sh --previous HEAD & pid=$!; for i in $(seq 200); do [ -f started ] && break; sleep 0.1; done; kill -${signal} $pid; wait $pid`;
+    const r = compatRun(t, `${leaveTrace}touch "$STARTED"\nsleep 30\n`, `export STARTED="$PWD/started"; ${drive}`);
+    assert.deepEqual([r.status, r.copied, r.worktrees], [status, true, 1], `${signal}\n${r.out}`);
+  }
+});
 
 const goodReleaseEnv = `DAYBOOK_VERSION=0123456789ab\nDAYBOOK_API_DIGEST=sha256:${'a'.repeat(64)}\nDAYBOOK_WEB_DIGEST=sha256:${'b'.repeat(64)}\n`;
 

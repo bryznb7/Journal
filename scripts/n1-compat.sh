@@ -43,14 +43,42 @@ fi
 
 tmp=$(mktemp -d)
 tree="$tmp/previous"
+passed=false
+child=
 cleanup() {
   status=$?
+  trap '' INT TERM
+  if ! $passed && [ -d "$tree/apps/web/test-results" ]; then
+    if mkdir -p apps/web/test-results && cp -R "$tree/apps/web/test-results/." apps/web/test-results/; then
+      echo "n1-compat: copied $previous's failure traces to apps/web/test-results/" >&2
+    fi
+  fi
   git -C "$root" worktree remove --force "$tree" >/dev/null 2>&1 || true
   rm -rf "$tmp"
   git -C "$root" worktree prune || true
   exit "$status"
 }
+interrupted() {
+  trap '' INT TERM
+  if [ -n "$child" ]; then
+    kill -INT -- "-$child" 2>/dev/null || true
+    for _ in $(seq 50); do
+      kill -0 "$child" 2>/dev/null || break
+      sleep 0.1
+    done
+  fi
+  exit "$1"
+}
+run_e2e() {
+  set -m
+  "$@" </dev/null &
+  child=$!
+  set +m
+  wait "$child"
+}
 trap cleanup EXIT
+trap 'interrupted 130' INT
+trap 'interrupted 143' TERM
 
 git worktree add --detach "$tree" "$commit"
 rm -rf "$tree/apps/api/db/migrations"
@@ -63,17 +91,15 @@ npx --prefix "$tree/apps/web" playwright install chromium
 e2e_status=0
 if [ -z "$release_env" ]; then
   echo "building $previous from source: no release.env was given"
-  bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
+  run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
 elif ! grep -q DAYBOOK_E2E_RELEASE_ENV "$tree/scripts/e2e-ci.sh"; then
   echo "building $previous from source: it predates release overlays"
-  bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
+  run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
 else
-  DAYBOOK_E2E_RELEASE_ENV=$release_env bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
+  DAYBOOK_E2E_RELEASE_ENV=$release_env run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
 fi
 
-if [ "$e2e_status" -ne 0 ] && [ -d "$tree/apps/web/test-results" ]; then
-  mkdir -p apps/web/test-results
-  cp -R "$tree/apps/web/test-results/." apps/web/test-results/
-  echo "n1-compat: copied $previous's failure traces to apps/web/test-results/" >&2
+if [ "$e2e_status" -eq 0 ]; then
+  passed=true
 fi
 exit "$e2e_status"
