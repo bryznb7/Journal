@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -21,8 +22,16 @@ function markdownUnder(dir) {
 
 const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', ...markdownUnder('docs')];
 const codebaseDocs = () => ['docs/CODEBASE.md', ...markdownUnder('docs/codebase')];
-const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//];
-const pathExists = (named) => RUNTIME_PATHS.some((pattern) => pattern.test(named)) || PATH_ROOTS.some((root) => existsSync(path.join(ROOT, root + named)));
+const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//, /^apps\/web\/test-results\//];
+const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+const TRACKED = new Set(
+  execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, env: gitEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\0')
+    .filter(Boolean)
+    .flatMap((file) => file.split('/').map((_, i, parts) => (i === parts.length - 1 ? file : [parts.slice(0, i + 1).join('/'), `${parts.slice(0, i + 1).join('/')}/`])).flat()),
+);
+const tracked = (relative) => TRACKED.has(relative.split(path.sep).join('/'));
+const pathExists = (named) => RUNTIME_PATHS.some((pattern) => pattern.test(named)) || PATH_ROOTS.some((root) => tracked(root + named));
 
 test('markdownLinks finds relative links and skips code, URLs and mail', () => {
   const md = '[a](docs/x.md) [b](../y.md#part) [c](https://e.test) [d](mailto:a@e.test) `[e](z.md)`\n```\n[f](w.md)\n```';
@@ -53,6 +62,11 @@ test('a missing path passes only when it is a listed runtime path', () => {
   for (const named of ['apps/web/data/gone.ts', 'internal/data/gone.go', 'deploy/gone/.env']) assert.ok(!pathExists(named), named);
 });
 
+test('a path counts only when git tracks it, so an ignored file on disk does not', () => {
+  for (const named of ['scripts/ci.sh', 'scripts/', 'apps/web/e2e', 'lib/crypto.ts']) assert.ok(pathExists(named), named);
+  for (const named of ['node_modules/', 'apps/web/node_modules/', 'apps/web/.next/']) assert.ok(!pathExists(named), named);
+});
+
 test('headingAnchors slugs headings the way GitHub does, numbering repeats and skipping code', () => {
   assert.deepEqual(headingAnchors('# The `dc` [command](x.md), again\n## Deploy\n### Deploy\n```\n# not a heading\n```'), ['the-dc-command-again', 'deploy', 'deploy-1']);
 });
@@ -63,7 +77,7 @@ test('every relative link in the maintained docs resolves, anchors included', ()
     for (const link of markdownLinks(read(doc))) {
       const [target, fragment] = link.split('#');
       const file = target ? path.resolve(ROOT, path.dirname(doc), decodeURIComponent(target)) : path.join(ROOT, doc);
-      if (!existsSync(file)) broken.push(`${doc} links to missing ${link}`);
+      if (!tracked(path.relative(ROOT, file))) broken.push(`${doc} links to missing ${link}`);
       else if (fragment && file.endsWith('.md') && !headingAnchors(readFileSync(file, 'utf8')).includes(fragment)) broken.push(`${doc} links to missing anchor ${link}`);
     }
   }
