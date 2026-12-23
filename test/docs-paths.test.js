@@ -20,7 +20,7 @@ function markdownUnder(dir) {
   });
 }
 
-const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', ...markdownUnder('docs')];
+const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', 'SECURITY.md', ...markdownUnder('docs')];
 const codebaseDocs = () => ['docs/CODEBASE.md', ...markdownUnder('docs/codebase')];
 const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//, /^apps\/web\/test-results\//];
 const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));

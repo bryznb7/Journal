@@ -98,3 +98,9 @@ test("README runbook covers release, rollback and patching", () => {
   assert.ok(section("Breach plan").includes("72 hours"));
   for (const s of ["never touches the database", "### Release checklist", "### Monthly patching", "DAYBOOK_EMAIL_DAILY_LIMIT=0"]) assert.ok(!readme.includes(s), s);
 });
+
+test("SECURITY.md says where to report and what comes back, and names no address", () => {
+  const s = readFileSync(new URL("../../../SECURITY.md", import.meta.url), "utf8");
+  for (const t of ["/.well-known/security.txt", "7 days", "Supported versions", "breach"]) assert.ok(s.includes(t), t);
+  assert.doesNotMatch(s, /[\w.+-]+@[\w-]+\.[\w.]+/);
+});
