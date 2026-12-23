@@ -11,11 +11,14 @@ The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
 2. If `version` is not `1.3.1`, stop and name both versions. To accept the new one, the owner reads the plugin's `CHANGELOG.md` for changes to the skills below, then moves the pin to the new version in this file, in `docs/codebase/workflows.md` and in ADR 0082, as a tiny change.
 3. Confirm each skill below exists as `<installPath>/skills/*/<name>/SKILL.md` (the skills sit in category folders such as `engineering/` and `productivity/`). Stop and name any that is missing.
 
+A skill whose frontmatter says `disable-model-invocation: true` cannot be invoked through the Skill tool: to follow it, read its `SKILL.md` at that path and carry out its steps.
+
 | Path | Matt skills it uses |
 |---|---|
 | tiny | `pr` |
 | small | `grilling`, `tdd`, `code-review`, `pr` |
 | bug | `diagnosing-bugs`, `tdd`, `code-review`, `pr` |
+| large | `triage`, `grill-with-docs`, `grilling`, `domain-modeling`, `prototype`, `codebase-design`, `to-spec`, `to-tickets`, `implement`, `tdd`, `diagnosing-bugs`, `code-review`, `pr`, `retro`, `writing-for-agents` |
 | release | `wizard` |
 
 Size is decided after preflight, so check the union of all the rows here.

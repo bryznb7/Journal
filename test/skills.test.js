@@ -60,7 +60,7 @@ test('sdlc and plan-chain are user-invoked only', () => {
 });
 
 test('on the sdlc paths with a review, work is committed before it is reviewed', () => {
-  for (const file of ['small.md', 'bug.md']) {
+  for (const file of ['small.md', 'bug.md', 'ticket.md']) {
     const steps = readFileSync(path.join(SKILLS, 'sdlc', 'references', file), 'utf8').split(/\r?\n/).filter((line) => /^\d+\. \*\*/.test(line));
     const first = (word) => steps.findIndex((line) => line.includes(`**${word}`));
     assert.ok(first('Commit') >= 0 && first('Review') >= 0, `${file} has a Commit step and a Review step`);
@@ -91,4 +91,31 @@ test('an issue closes only through a PR whose own Refs line or branch names it',
   assert.ok(r.includes('test("(?m)^Refs #<n>\\\\r?$")'));
   assert.ok(r.includes('startswith("bryznb7/<n>-")'));
   assert.match(p, /`Refs #<n>` on a line of its own/);
+});
+
+const ref = (name) => readFileSync(path.join(SKILLS, 'sdlc', 'references', name), 'utf8');
+
+test('preflight checks every Matt skill the sdlc files name', () => {
+  const named = new Set(allMarkdown('sdlc').match(/mattpocock-skills:[a-z-]+/g).map((s) => s.split(':')[1]));
+  const table = ref('preflight.md');
+  for (const name of named) assert.ok(table.includes(`\`${name}\``), name);
+});
+
+test('every size has a built path', () => {
+  const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
+  for (const size of ['tiny', 'small', 'bug', 'large']) assert.match(s, new RegExp(`\`size:${size}\`[^\\n]*\\(references/[a-z]+\\.md\\)`), size);
+});
+
+test('the large path gates requirements and spec, and ships each ticket as its own PR', () => {
+  const l = ref('large.md');
+  for (const stage of ['Requirements', 'Spec']) assert.match(l, new RegExp(`\\*\\*${stage}[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\\*\\*Gate`), stage);
+  assert.match(l, /migration[^.]*block/i);
+  assert.match(l, /orchestration/);
+  const t = ref('ticket.md');
+  for (const link of ['verify.md', 'review.md', 'pr.md']) assert.ok(t.includes(`(${link})`), link);
+});
+
+test('privacy impact is asked at sizing and the spec, and holds the release', () => {
+  for (const file of ['sizing.md', 'large.md']) assert.ok(ref(file).includes('(privacy.md)'), file);
+  assert.match(ref('release.md'), /privacy-impact/);
 });
