@@ -97,7 +97,7 @@ test('every path named in the codebase docs exists', () => {
 });
 
 test('no maintained doc or skill points to a README section that moved', () => {
-  const moved = /(?<![\w/])README(?!\.md\/)[^|\n]{0,40}(Deploy|Rollback|Restore production|Restore drill|Breach plan|Operations|Rotation|Google Play|Monthly|Nightly backup|Launch|Go\/no-go|Edge cases|Daily backups|Full database backup|Site notice|Invite someone)/;
+  const moved = /(?<![\w/])README(?!\.md\/)[^|\n]{0,40}(Deploy|Rollback|Restore production|Restore drill|Breach plan|Operations|Rotation|Google Play|Monthly|Nightly backup|Launch|Go\/no-go|Edge cases|Daily backups|Full database backup|Site notice|Invite someone|Load test|Storage|Usage|Alerts|Logs|Disk alert|Email health|Measures|Data migration|Data safety)/;
   const files = [...maintainedDocs(), ...markdownUnder('.claude/skills')].filter((f) => f !== 'README.md');
   assert.deepEqual(files.filter((f) => moved.test(read(f))), []);
 });
