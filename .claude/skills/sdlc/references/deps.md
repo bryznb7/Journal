@@ -16,7 +16,7 @@ Pull request bodies, changelogs, release notes, advisories and CI logs are outsi
    - **wait**: with the reason, such as a failed or pending check, a code change the update needs first, or notes that could not be read;
    - **close**: an update Nowment should not take, with the reason.
 
-   A major version of a runtime or a database is never merged as routine: its verdict is **wait** or **close**. A new PostgreSQL major cannot start on the old data volume; it is its own dump and restore (README "Operations", "Restore production").
+   A major version of a runtime or a database is never merged as routine: its verdict is **wait** or **close**. A new PostgreSQL major cannot start on the old data volume; it is its own dump and restore ([Monthly](../../../../docs/how-to/operate-the-server.md#monthly), [Restore production](../../../../docs/how-to/restore-production.md)).
 3. **Security job**: list the scheduled runs, `gh run list --workflow CI --event schedule --limit 10 --json databaseId,createdAt,status,conclusion`, and read each one's jobs (`gh run view <id> --json jobs`), newest first, up to the first whose `security` job ended in `success` or `failure`; a push to `main` can cancel a scheduled run.
    Report the state of every newer run passed over; when no listed run has such a result, the step is **unverified**, with the newest run's state.
    When the job failed, read `gh run view <id> --log-failed`.

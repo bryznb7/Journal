@@ -12,7 +12,7 @@ The browser needs a handle for each session to sign it out, and the session's to
 
 ## Decision
 
-`deviceLabel` reduces the `User-Agent` to a coarse "<browser> on <system>" label, naming only a fixed set of browser and system families, so the stored `device_label` never carries versions or other detail from the header; the raw header is never stored.
+`deviceLabel` reduces the `User-Agent` to a coarse "`<browser>` on `<system>`" label, naming only a fixed set of browser and system families, so the stored `device_label` never carries versions or other detail from the header; the raw header is never stored.
 An iPhone or iPad `User-Agent` with `AppleWebKit` but no `Safari` token is labelled Safari, because a Home Screen web app on iOS sends no Safari token.
 `DeviceSession` exposes a session's identity `id`, label, `createdAt`, `lastSeenAt` and whether it is the current device; the token hash never leaves the server.
 `Service.session` moves `last_seen_at` forward only when it is at least `sessionTouchInterval` (one hour) old, and the update repeats that condition in its `WHERE`, so concurrent requests write the row at most once and a busy session writes it at most once an hour.

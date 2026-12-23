@@ -15,7 +15,7 @@ Agents write most of the code here, and they copy what they read, so each kind o
 Code carries no comments.
 A decision and its reasons go into an ADR in this folder, named by path and symbol, never by line.
 A shortcut, workaround or lint suppression is a GitHub issue that says what is hacky and when it is fixed.
-Operator how-to goes into the README "Production server" runbook or the area file under `docs/codebase/`.
+Operator how-to goes into a page under `docs/how-to/` (listed in the README "Production server" section) or the area file under `docs/codebase/`.
 Anything else is deleted.
 
 `scripts/comments.mjs` finds comments in every tracked code file, and `test/comments.test.js`, run by `npm test`, compares the counts per file with `scripts/comments-baseline.json`.

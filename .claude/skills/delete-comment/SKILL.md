@@ -35,7 +35,7 @@ Read each file around every comment before you judge it.
 | **Decision record** | It records an important, non-obvious choice and why: a security, privacy or tenancy rule, a compatibility constraint, a format or protocol fixed by something outside the repository, a performance trade-off, an invariant another file relies on. The test: without it, a careful engineer could reasonably "fix" the code into a bug. | Move it into an ADR (section 3), then delete it. |
 
 Operator or developer how-to (usage headers, cron lines, the variable notes in `deploy/.env.example`) is not commentary on code.
-If the README "Production server" runbook or the area file under `docs/codebase/` already says it, it is a tautology; otherwise move it there, one sentence per line, then delete it.
+If a page under `docs/how-to/` (listed in the README "Production server" section) or the area file under `docs/codebase/` already says it, it is a tautology; otherwise move it to the matching how-to page, or a new one listed there, or to the area file, one sentence per line, then delete it.
 
 When in doubt between tautology and decision record, ask whether the reason would survive a refactor by someone who never saw the comment.
 If it would not, it is a decision record.

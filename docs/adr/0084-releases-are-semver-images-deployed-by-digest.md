@@ -68,6 +68,6 @@ The deploy log is only as complete as the deploys the owner confirms to `/sdlc`.
 - `scripts/ci.sh`: the "production overlay" step.
 - `scripts/sdlc-release.mjs`: `releasable`, `route`, `deploymentInput`, `deployedTag`, `previousTag`, `recordedTag`, `postRecord`.
 - `.claude/skills/sdlc/references/release.md` and `.claude/skills/sdlc/references/hotfix.md`: the release stage and the hotfix route.
-- `README.md` "Production server": Deploy and Rollback.
+- `docs/how-to/deploy-a-release.md` and `docs/how-to/roll-back-a-release.md`.
 - `CODING_STANDARDS.md`: standard 4.
 - `test/release.test.js`, `test/sdlc-release.test.js`, and `apps/web/test/operations.test.ts`: "production runs the release images by digest and cannot build".

@@ -20,8 +20,8 @@ function markdownUnder(dir) {
   });
 }
 
-const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', ...markdownUnder('docs')];
-const codebaseDocs = () => ['docs/CODEBASE.md', ...markdownUnder('docs/codebase')];
+const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', 'SECURITY.md', ...markdownUnder('docs')];
+const codebaseDocs = () => ['docs/CODEBASE.md', ...['codebase', 'how-to', 'reference', 'explanation'].flatMap((dir) => markdownUnder(`docs/${dir}`))];
 const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//, /^apps\/web\/test-results\//];
 const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 const TRACKED = new Set(
@@ -94,4 +94,10 @@ test('every path named in the codebase docs exists', () => {
     });
   }
   assert.deepEqual(missing, []);
+});
+
+test('no maintained doc or skill points to a README section that moved', () => {
+  const moved = /(?<![\w/])README(?!\.md\/)[^|\n[]{0,80}(Deploy|Rollback|Restore production|Restore drill|Breach plan|Operations|Rotation|Google Play|Monthly|Nightly backup|Launch|Go\/no-go|Edge cases|Daily backups|Full database backup|Site notice|Invite someone|Load test|Storage|Usage|Alerts|Logs|Disk alert|Email health|Measures|Data migration|Data safety)(?!\/)/i;
+  const files = [...maintainedDocs(), ...markdownUnder('.claude/skills')].filter((f) => f !== 'README.md');
+  assert.deepEqual(files.filter((f) => moved.test(read(f))), []);
 });

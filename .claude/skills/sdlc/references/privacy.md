@@ -24,10 +24,10 @@ Any yes makes it a `privacy-impact` change:
 
 A `privacy-impact` change is ready for release only when its own pull request brings each of these in line with the data note:
 
-- the register, `docs/reference/personal-data.md`: not written yet, Plan 5 adds it. Until it exists, the pull request body says "register not written yet, Plan 5";
+- the personal data register, `docs/reference/personal-data.md`: each row the change touches, in the register's shape, and its Known differences when a public text and the code disagree;
 - the `/privacy` page, `apps/web/app/privacy/`;
 - the `/delete-account` page, `apps/web/app/delete-account/`;
-- the Data safety answers in the README Google Play section.
+- the Data safety answers in [Publish on Google Play](../../../../docs/how-to/publish-on-google-play.md).
 
 The security review in [review.md](review.md) always runs on a `privacy-impact` change.
 [release.md](release.md)'s ready check holds back a release that would ship one without them.

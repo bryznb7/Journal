@@ -60,7 +60,7 @@ A rerun or a dispatch works only while the release has no `release.env`; once on
 
 ## 3. Deploy
 
-**Gate: the owner deploys** the tag by the README Deploy steps.
+**Gate: the owner deploys** the tag by the [Deploy](../../../../docs/how-to/deploy-a-release.md) steps.
 When the owner asks for a guided script for those steps, invoke `mattpocock-skills:wizard`.
 
 ## 4. Record
@@ -83,8 +83,8 @@ For each of the others:
 
 ## 5. Rollback
 
-A rollback follows the README Rollback steps, which are the owner's.
+A rollback follows the [Rollback](../../../../docs/how-to/roll-back-a-release.md) steps, which are the owner's.
 Suggest as its target the newest release production ran that is older than the current one, which `node scripts/sdlc-release.mjs previous` prints from the deploy log; when it exits 1, ask the owner which tag to roll back to.
-The target must have a `release.env` asset (`gh release view <tag> --json assets`): a release without one cannot be pulled by digest, so tell the owner instead of suggesting it, apart from the README Rollback exception for the version deployed before the registry.
+The target must have a `release.env` asset (`gh release view <tag> --json assets`): a release without one cannot be pulled by digest, so tell the owner instead of suggesting it, apart from the [Rollback](../../../../docs/how-to/roll-back-a-release.md#choose-the-previous-version) exception for the version deployed before the registry.
 The owner chooses the target.
 Once the owner confirms the rollback ran, record the tag the owner says production now runs, the same way as a deploy: `node scripts/sdlc-release.mjs record rollback <tag>`, with `--at` when it was not just now.

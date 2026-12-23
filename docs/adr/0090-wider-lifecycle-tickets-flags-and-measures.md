@@ -24,8 +24,8 @@ Each ticket of a large change is built on its own branch and pull request by `.c
 `/sdlc measures` asks the owner each month for the lowest 30-day uptime of the three UptimeRobot monitors; no UptimeRobot key is stored in the repository or given to an agent.
 The `bug-hunt` and `docs-drift` sweeps start one Sonnet finder per area file under `docs/codebase/` and, for each finder that returns candidates, one Opus verifier at high effort, which tries to refute each of them.
 A candidate the verifier can neither confirm nor refute is listed as unverified, never dropped.
-The README monthly routine keeps only what Dependabot and CI cannot do, the restore drill and the pins Dependabot cannot see, followed by `/sdlc deps`, which recommends merge, wait or close for each Dependabot pull request and merges nothing.
-A change that collects new personal data, uses it for a new purpose, keeps it longer or shares it with a new party gets `privacy-impact`, and its release waits for its own pull request to update `/privacy`, `/delete-account` and the README Google Play Data safety answers; until Plan 5 writes the personal data register, the check names the register as missing.
+The monthly routine in `docs/how-to/operate-the-server.md` keeps only what Dependabot and CI cannot do, the restore drill and the pins Dependabot cannot see, followed by `/sdlc deps`, which recommends merge, wait or close for each Dependabot pull request and merges nothing.
+A change that collects new personal data, uses it for a new purpose, keeps it longer or shares it with a new party gets `privacy-impact`, and its release waits for its own pull request to update `/privacy`, `/delete-account` and the Google Play Data safety answers in `docs/how-to/publish-on-google-play.md`; until Plan 5 writes the personal data register, the check names the register as missing.
 A large change's parent issue closes after its retro, once every sub-issue is closed; each ticket closes through the release stage, and an incident issue stays open through the release until its postmortem closes it.
 The DORA measures are read from the deploy log, issues and pull requests only: a deploy fails when the next record is a rollback or a `size:incident` issue opens before the next record, recovery time runs from an incident issue's creation to the first deploy or rollback record after it, and a rework deploy is the first deploy after an incident opened.
 A measure with no data prints `none yet`, never 0.
@@ -50,5 +50,5 @@ The measures are only as complete as the deploy log, and lead time leaves out wh
 - `.claude/skills/sdlc/references/large.md`, `ticket.md`, `privacy.md`, `incident.md`, `deps.md`, `improve.md` and `measures.md`: the paths.
 - `.claude/skills/bug-hunt/SKILL.md` and `.claude/skills/docs-drift/SKILL.md`: the sweeps.
 - `CODING_STANDARDS.md`: standard 10.
-- `README.md` "Operations": Site notice, Monthly and Measures.
+- `docs/how-to/operate-the-server.md`: Site notice, Monthly and Measures.
 - `test/flags.test.js`, `apps/web/test/flags.test.ts`, `apps/web/test/site-notice.test.ts`, `apps/web/e2e/public-pages.spec.ts` ("the signed-out landing page shows the site notice in both themes"), `test/sdlc-measures.test.js` and `test/skills.test.js`.

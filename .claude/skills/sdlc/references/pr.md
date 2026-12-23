@@ -5,7 +5,7 @@ Pushing and opening a pull request from any branch other than `main` is pre-appr
 1. **Push** the branch: when `git branch --show-current` prints `main`, stop, because pushing to `main` is the owner's alone. Otherwise `git push -u origin HEAD`.
 2. **Write the body** with `mattpocock-skills:pr` (the smallest visual of the change, before and after evidence, one-way or two-way door, blast radius), and add:
    - **Verify**: each check from [verify.md](verify.md) as passed, failed or unverified, with reasons.
-   - **Rollback**: one of no migration, additive migration, or non-additive migration, with the matching step from the README Rollback section.
+   - **Rollback**: one of no migration, additive migration, or non-additive migration, with the matching step from [Roll back a release](../../../../docs/how-to/roll-back-a-release.md#roll-back).
    - **Owner reads this diff** and its file list, and **security review not run** with its reason, when [review.md](review.md) set them.
    - `Refs #<n>` on a line of its own, when there is an issue: the issue stays open until its release and deploy, and [release.md](release.md) closes it only through that exact line or the issue's branch name.
 3. **Open it**, passing the body on standard input so no file is left in the repository: `gh pr create --base <base> --title "<Conventional Commits title>" --body-file -`. The base is `main`, or `hotfix/vX.Y.Z` on the hotfix route ([hotfix.md](hotfix.md)).

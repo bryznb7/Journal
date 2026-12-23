@@ -36,7 +36,7 @@ Measured on the seeded entries (about 900 distinct trigrams each) with one clien
 A 250-day import chunk took 0.2 s at the median and 0.4 s at most, merges included.
 So the defaults stay: an occasional tenth of a second on a background autosave costs less than five times the time of every save.
 On disk the seeded entries grew from 9.8 MB to 42 MB and the thoughts from 3.9 MB to 18 MB, and the migration rewrites both tables while holding their locks.
-Measured on 65 MB of entry text and 13 MB of thoughts, the migration takes about 40 s (the stored columns 11 s, the entry trigram index 20 s), about half a second per MB of text, and requests that touch either table wait for it, so a release carrying it takes the stopped-api path in README "Deploy" step 5 once the database holds more than a few MB of text.
+Measured on 65 MB of entry text and 13 MB of thoughts, the migration takes about 40 s (the stored columns 11 s, the entry trigram index 20 s), about half a second per MB of text, and requests that touch either table wait for it, so a release carrying it takes the stopped-api path in [Deploy step 5](../how-to/deploy-a-release.md#steps) once the database holds more than a few MB of text.
 A tag-only search still reads every row of the account, about 80 ms on the seeded account.
 If PostgreSQL switches a cached statement to a generic plan, the journal query's `pattern IS NULL OR` keeps it off the indexes, but the stored vectors keep that fallback scan near 100 ms instead of a second.
 A database image without `pg_trgm` cannot run migration `000014`.

@@ -18,14 +18,18 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 
 ## Where the facts live
 
-| Area file | Read it when your work touches |
-|---|---|
+| Area file or page | Read it when your work touches |
+| --- | --- |
 | [`docs/codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page and its site notice, feature flags (`apps/web/lib/flags.json`), appearance, the installable app |
 | [`docs/codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
 | [`docs/codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [`docs/codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
 | [`docs/codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
 | [`docs/codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle with its large, incident, deps, improve and measures paths, its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs` and `scripts/sdlc-measures.mjs`, `scripts/flags.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
+| [`docs/how-to/`](how-to/README.md) | operator tasks on the production server and the owner's PC: backup, launch, deploy, rollback, restore, operations, breaches, secrets, invitations and Google Play |
+| [`docs/reference/`](reference/README.md) | facts to look up, such as backups and settings edge cases, and personal data: the register `docs/reference/personal-data.md` (what is held, why, where, who can read it, how long, how it is deleted, the outside parties and the known differences with the public texts), which a `privacy-impact` change updates by `.claude/skills/sdlc/references/privacy.md` |
+| [`docs/explanation/`](explanation/architecture.md) | why the parts are where they are: the C4 context and container diagrams and the end-to-end encryption boundary, in `docs/explanation/architecture.md` |
+| [`SECURITY.md`](../SECURITY.md) | how a vulnerability is reported, which release is supported, and `/.well-known/security.txt` |
 
 How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `docs/codebase/web.md`, before changing a screen's design.
 

@@ -4,7 +4,10 @@ import test from "node:test";
 
 const docsDir = new URL("../../../docs/", import.meta.url);
 const codebaseDocs = ["CODEBASE.md", ...readdirSync(new URL("codebase/", docsDir)).map((name) => `codebase/${name}`)];
-const readDoc = (name: string) => readFileSync(new URL(name, docsDir), "utf8");
+const readDoc = (name: string) => readFileSync(new URL(name, docsDir), "utf8").replace(/\r\n/g, "\n");
+const pagesIn = (dir: string) => readdirSync(new URL(`${dir}/`, docsDir)).filter((name) => name.endsWith(".md")).map((name) => `${dir}/${name}`);
+const runbookPages = () => [...pagesIn("how-to"), ...pagesIn("reference")];
+const readRoot = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("CODEBASE.md documents each feature's key terms", () => {
   const doc = codebaseDocs.map(readDoc).join("\n");
@@ -39,15 +42,30 @@ function sentences(line: string): number {
   return count;
 }
 
-test("the codebase docs keep one sentence per line", () => {
-  for (const name of codebaseDocs) {
-    readDoc(name).split(/\r?\n/).forEach((line, i) => assert.equal(/^[#|]/.test(line) ? 1 : sentences(line), 1, `docs/${name}:${i + 1} holds more than one sentence; put each on its own line`));
+test("the codebase docs and the how-to, reference and explanation pages keep one sentence per line", () => {
+  for (const name of [...codebaseDocs, ...runbookPages(), ...pagesIn("explanation")]) {
+    let fence = "";
+    readDoc(name).split("\n").forEach((line, i) => {
+      const mark = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fence || mark) {
+        if (!fence) fence = mark![1];
+        else if (mark && mark[1].startsWith(fence)) fence = "";
+        return;
+      }
+      const prose = line.replace(/^\s*(?:[-*+]|\d+\.)\s+(?:\[[ x]\]\s+)?/, "");
+      assert.equal(/^[#|]/.test(prose) ? 1 : sentences(prose), 1, `docs/${name}:${i + 1} holds more than one sentence; put each on its own line`);
+    });
   }
 });
 
-test("README holds the production runbook", () => {
-  const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
-  for (const s of ["## Production server", "compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm daybook-self_daybook-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(readme.includes(s), s);
+test("the how-to pages hold the production runbook", () => {
+  const readme = readRoot("README.md");
+  assert.ok(readme.includes("## Production server"));
+  for (const page of runbookPages().filter((name) => !name.endsWith("README.md"))) assert.ok(readme.includes(`](docs/${page})`), page);
+  const pages = runbookPages().map(readDoc).join("\n");
+  for (const s of ["compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm daybook-self_daybook-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(pages.includes(s), s);
+  for (const page of ["back-up-the-local-database", "launch-the-production-server", "migrate-the-pc-data-to-the-server", "deploy-a-release", "roll-back-a-release", "restore-production", "run-the-restore-drill", "operate-the-server", "respond-to-a-breach", "rotate-secrets", "invite-someone", "publish-on-google-play"]) assert.ok(readDoc("how-to/README.md").includes(`](${page}.md)`), page);
+  for (const page of ["personal-data", "backups", "production-settings-edge-cases"]) assert.ok(readDoc("reference/README.md").includes(`](${page}.md)`), page);
   const report = readFileSync(new URL("../../../docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md", import.meta.url), "utf8");
   assert.equal(report.split(/\r?\n/)[0], "Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md");
 });
@@ -69,32 +87,48 @@ test("bot check and email settings reach the right services", () => {
   for (const s of ["TURNSTILE_SITE_KEY=", "TURNSTILE_SECRET_KEY=", "SMTP_FROM_NAME=", "DAYBOOK_EMAIL_DAILY_LIMIT="]) assert.ok(example.includes(s), s);
 });
 
-test("README runbook covers release, rollback and patching", () => {
-  const readme = readFileSync(new URL("../../../README.md", import.meta.url), "utf8");
-  const section = (heading: string) => {
-    const start = readme.indexOf(`### ${heading}`);
-    assert.ok(start >= 0, heading);
-    const next = readme.indexOf("\n### ", start + 1);
-    return readme.slice(start, next < 0 ? undefined : next);
+test("the runbook pages cover release, rollback and patching", () => {
+  const section = (page: string, heading: string) => {
+    const text = readDoc(`how-to/${page}.md`);
+    const start = text.indexOf(`\n## ${heading}\n`);
+    assert.ok(start >= 0, `${page}: ${heading}`);
+    const next = text.indexOf("\n## ", start + 1);
+    return text.slice(start, next < 0 ? undefined : next);
   };
-  const has = (heading: string, terms: string[]) => {
-    const text = section(heading);
-    for (const s of terms) assert.ok(text.includes(s), `${heading}: ${s}`);
+  const has = (text: string, terms: string[]) => {
+    for (const s of terms) assert.ok(text.includes(s), s);
   };
-  has("Deploy", ["two releases and 30 days", "dc pull api web", "release.env", "same release", "/sdlc", "ops-check.mjs", "--force-recreate proxy", "X-Daybook-Contract", "Reload", "--no-deps --force-recreate proxy", "roll back the release"]);
-  assert.ok(!section("Deploy").includes("roll back the Caddyfile"));
-  for (const s of ["dc build", "builder prune"]) assert.ok(!readme.includes(s), s);
-  has("Rollback", ["--no-build", "keep the new checkout", "release.env", "/sdlc"]);
+  const deploy = section("deploy-a-release", "Steps");
+  has(deploy, ["two releases and 30 days", "dc pull api web", "release.env", "same release", "/sdlc", "ops-check.mjs", "--force-recreate proxy", "X-Daybook-Contract", "--no-deps --force-recreate proxy", "roll back the release"]);
+  has(section("deploy-a-release", "What visitors see"), ["Reload"]);
+  assert.ok(!deploy.includes("roll back the Caddyfile"));
+  const runbook = [readRoot("README.md"), ...runbookPages().map(readDoc)].join("\n");
+  for (const s of ["dc build", "builder prune"]) assert.ok(!runbook.includes(s), s);
+  const rollback = section("roll-back-a-release", "Roll back");
+  has(rollback, ["--no-build", "keep the new checkout", "release.env", "/sdlc"]);
   const storageCommand = "dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql";
-  has("Operations", ["govulncheck", "npm audit", "golang:", "Dependabot", "ops-alert.sh", "usage-counts.sql", "daybook-1d-load", "compose.load.yaml", storageCommand, "42 MiB"]);
+  has(section("operate-the-server", "Monthly"), ["govulncheck", "npm audit", "golang:", "Dependabot"]);
+  has(section("operate-the-server", "Alerts"), ["ops-alert.sh", "Dependabot"]);
+  has(section("operate-the-server", "Usage"), ["usage-counts.sql"]);
+  has(section("operate-the-server", "Load test"), ["daybook-1d-load", "compose.load.yaml"]);
+  has(section("operate-the-server", "Storage"), [storageCommand, "42 MiB"]);
   const proxy = "dc up -d --no-deps --force-recreate proxy";
   for (const bullet of ["- **No migration in the release:**", "- **Additive migrations in the release:**"]) {
-    const line = section("Rollback").split("\n").find((l) => l.startsWith(bullet)) ?? "";
-    assert.ok(line.includes(proxy), bullet);
-    assert.ok(line.indexOf(proxy) < line.indexOf("dc up -d --no-build"), bullet);
+    const start = rollback.indexOf(`\n${bullet}`);
+    assert.ok(start >= 0, bullet);
+    const next = rollback.indexOf("\n- ", start + 1);
+    const block = rollback.slice(start, next < 0 ? undefined : next);
+    assert.ok(block.includes(proxy), bullet);
+    assert.ok(block.indexOf(proxy) < block.indexOf("dc up -d --no-build"), bullet);
   }
-  const script = readFileSync(new URL("../../../scripts/storage-bytes.sql", import.meta.url), "utf8");
-  for (const text of [readme, script]) assert.ok(!text.includes("-f scripts/storage-bytes.sql"));
-  assert.ok(section("Breach plan").includes("72 hours"));
-  for (const s of ["never touches the database", "### Release checklist", "### Monthly patching", "DAYBOOK_EMAIL_DAILY_LIMIT=0"]) assert.ok(!readme.includes(s), s);
+  const script = readRoot("scripts/storage-bytes.sql");
+  for (const text of [runbook, script]) assert.ok(!text.includes("-f scripts/storage-bytes.sql"));
+  assert.ok(readDoc("how-to/respond-to-a-breach.md").includes("72 hours"));
+  for (const s of ["never touches the database", "### Release checklist", "### Monthly patching", "DAYBOOK_EMAIL_DAILY_LIMIT=0"]) assert.ok(!runbook.includes(s), s);
+});
+
+test("SECURITY.md says where to report and what comes back, and names no address", () => {
+  const s = readFileSync(new URL("../../../SECURITY.md", import.meta.url), "utf8");
+  for (const t of ["/.well-known/security.txt", "7 days", "Supported versions", "](docs/how-to/respond-to-a-breach.md)"]) assert.ok(s.includes(t), t);
+  assert.doesNotMatch(s, /[\w.+-]+@[\w-]+\.[\w.]+/);
 });
