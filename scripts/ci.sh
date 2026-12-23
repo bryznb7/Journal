@@ -43,7 +43,8 @@ if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
 fi
 repo_dir=$(pwd -W 2>/dev/null || pwd)
 git_dir=$(cd "$(git rev-parse --git-common-dir)" && (pwd -W 2>/dev/null || pwd))
-gitleaks_args=(git /gitdir '--log-opts=--branches --tags --remotes' --redact --no-banner --no-color --verbose --exit-code 1)
+head=$(git rev-parse HEAD)
+gitleaks_args=(git /gitdir "--log-opts=$head --tags --remotes" --redact --no-banner --no-color --verbose --exit-code 1)
 if [ -f .gitleaks.toml ]; then gitleaks_args+=(--config /repo/.gitleaks.toml); fi
 if [ -f .gitleaksignore ]; then gitleaks_args+=(--gitleaks-ignore-path /repo/.gitleaksignore); fi
 scan_status=0

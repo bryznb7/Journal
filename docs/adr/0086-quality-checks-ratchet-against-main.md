@@ -25,13 +25,14 @@ The decrypt fixture is pinned by its SHA-256 and never regenerated, because a fi
 It also pins the sign-in secret derived from the password, and `.gitattributes` marks it `-text` so its hash is the same on every operating system.
 A new encryption format adds its own fixture.
 gitleaks runs as a step of `scripts/ci.sh` rather than as its own job, which would cost at least one more billed minute on each run.
-It scans `--branches --tags --remotes`, not `--all`, because the stash and Orca's checkpoints are local, shared with other sessions and never pushed.
+It scans `HEAD`, the tags and the remote-tracking refs, not `--all` or every local branch, because other sessions' local branches and the stash are not this change's.
 It redacts what it finds, and fails on a shallow clone, on an error while reading history and when it scanned no commit.
 `.gitleaks.toml` extends the default rules with allowlists that name one rule and one file each.
 The N-1 job picks, among the published `vX.Y.Z` releases that have a `release.env`, the newest by `publishedAt`, so a hotfix published later can be the previous release for a pull request into `main`.
 It runs only when the migrations differ from that release's, and it is skipped, never passed, when they do not or before the first release.
 It runs that release's own e2e suite on its api and web images, and builds the release from source when its scripts predate the release overlay.
-A failed e2e run uploads its traces as `e2e-traces`, and a failed N-1 run as `n1-traces`, both kept 3 days.
+The job pulls those images and logs out of the registry before it starts the previous release's code, which gets no token.
+A failed, timed-out or cancelled e2e run uploads its traces as `e2e-traces`, and such an N-1 run as `n1-traces`, both kept 3 days.
 A test run from the pre-push hook inherited `GIT_DIR` and could rewrite the real repository, so `scripts/coverage.mjs`, `scripts/n1.mjs`, `test/coverage.test.js`, `test/n1.test.js` and `apps/web/test/a11y-routes.test.ts` run git with every `GIT_*` variable stripped and the working directory set.
 `scripts/n1-compat.sh` and `.githooks/pre-push` unset git's local environment variables, those `git rev-parse --local-env-vars` lists.
 The Markdown linter the design lists waits for the move to Diátaxis pages, which rewrites most of the docs it would reformat.

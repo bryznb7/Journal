@@ -179,12 +179,33 @@ test('the n-1 jobs keep their permissions narrow and pass inputs through env', (
   assert.match(n1, /registry: ghcr\.io/);
   assert.match(n1, /gh release download "\$TAG" -p release\.env/);
   assert.match(n1, /--release-env release\.env/);
-  assert.match(n1, /- uses: actions\/upload-artifact@v7\n        if: failure\(\)\n        with:\n          name: n1-traces\n          path: apps\/web\/test-results\/\n          retention-days: 3\n          if-no-files-found: ignore\n/);
+  assert.match(n1, /- uses: actions\/upload-artifact@v7\n        if: failure\(\) \|\| cancelled\(\)\n        with:\n          name: n1-traces\n          path: apps\/web\/test-results\/\n          retention-days: 3\n          if-no-files-found: ignore\n/);
   const bodies = runBodies(n1 + previous);
   assert.ok(bodies.some((b) => b.includes('n1-compat.sh')) && bodies.some((b) => b.includes('n1.mjs plan')));
   for (const body of bodies) assert.ok(!body.includes('${{'), body);
   const checks = block(text('.github/workflows/images.yml'), 'checks');
   assert.match(checks, /packages: read/);
+});
+
+test('the previous release runs with no token and no registry login', () => {
+  const n1 = block(text('.github/workflows/ci.yml'), 'n1');
+  assert.match(n1, /persist-credentials: false/);
+  const steps = n1.split(/^      - /m).slice(1);
+  const at = (pattern) => steps.findIndex((step) => pattern.test(step));
+  const download = at(/gh release download/);
+  const login = at(/docker\/login-action@/);
+  const pull = at(/docker pull /);
+  const compat = at(/n1-compat\.sh/);
+  assert.ok(download >= 0 && download < login && login < pull && pull < compat, `${download} ${login} ${pull} ${compat}`);
+  for (const image of ['api', 'web']) assert.ok(steps[pull].includes(`docker pull "ghcr.io/bryznb7/daybook-${image}:$version@$${image}"`), image);
+  assert.ok(steps[pull].indexOf('docker logout ghcr.io') > steps[pull].lastIndexOf('docker pull '));
+  assert.ok(!/TOKEN|secrets\.|github\.token/.test(steps[compat]), steps[compat]);
+  assert.ok(!/^    env:/m.test(n1));
+});
+
+test('the e2e traces are uploaded from a failed or timed-out job', () => {
+  const e2eJob = block(text('.github/workflows/ci.yml'), 'e2e');
+  assert.match(e2eJob, /if: failure\(\) \|\| cancelled\(\)\n        with:\n          name: e2e-traces/);
 });
 
 test('n1-compat runs the previous code from a removed temporary worktree', () => {
