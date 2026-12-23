@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { dora, formatReport, oldestRecorded, sloBudget, toRecord } from '../scripts/sdlc-measures.mjs';
+import { dora, formatReport, readJson, shippedChanges, shippingRecord, sloBudget, toRecord } from '../scripts/sdlc-measures.mjs';
 
 test('the error budget is 216 minutes over 30 days at 99.5%', () => {
   assert.deepEqual(sloBudget(99.5), { allowedMinutes: 216, usedMinutes: 216, usedShare: 1 });
@@ -48,10 +48,40 @@ test('a record without a kind or time is a deploy at its creation', () => {
   assert.deepEqual(toRecord({ ref: 'v1.0.0', created_at, payload: { kind: 'rollback', deployed_at: '2026-12-01T09:00Z' } }), { ref: 'v1.0.0', kind: 'rollback', at: '2026-12-01T09:00Z' });
   assert.throws(() => toRecord({ ref: 'main', created_at }), /not a vX\.Y\.Z tag/);
 });
-test('a change is shipped by the oldest recorded tag that contains it', () => {
-  const records = [{ ref: 'v1.2.0' }, { ref: 'v1.4.0' }];
-  assert.equal(oldestRecorded(['v1.1.0', 'v1.2.0', 'v1.4.0'], records), 'v1.2.0');
-  assert.equal(oldestRecorded(['v1.3.0'], records), null);
+const LOG = [
+  { ref: 'v1.3.0', kind: 'deploy', at: '2026-12-09T10:00Z' },
+  { ref: 'v1.2.0', kind: 'deploy', at: '2026-12-01T10:00Z' },
+];
+test('a change is shipped only by the oldest tag that holds it, when that tag is recorded', () => {
+  assert.equal(shippingRecord(['v1.3.0', 'v1.4.0'], LOG), LOG[0]);
+  assert.equal(shippingRecord(['v1.1.0', 'v1.3.0'], LOG), null);
+  assert.equal(shippingRecord([''], LOG), null);
+});
+test('a change shipped by the first recorded deploy is left out', () => {
+  assert.equal(shippingRecord(['v1.2.0', 'v1.3.0'], LOG), null);
+});
+test('only changes with a known release and a dated commit are read and counted', () => {
+  const tags = { first: 'v1.2.0\nv1.3.0\n', unrecorded: 'v1.1.0\nv1.3.0\n', shipped: 'v1.3.0\n', empty: 'v1.3.0\n' };
+  const dates = { 3: ['2026-12-08T12:00:00Z', '2026-12-08T10:00:00Z'], 4: [] };
+  const viewed = [];
+  const exec = (command, args) => (args[0] === 'tag' ? tags[args.at(-1)] : '');
+  const api = (...args) => {
+    if (args[1] === 'list') return Object.keys(tags).map((oid, i) => ({ number: i + 1, mergeCommit: { oid } }));
+    viewed.push(Number(args[2]));
+    assert.deepEqual(args.slice(3), ['--json', 'commits', '--jq', '[.commits[].authoredDate]']);
+    return [...dates[args[2]]];
+  };
+  const changes = shippedChanges('2026-12', LOG, { api, exec });
+  assert.deepEqual(viewed, [3, 4]);
+  assert.deepEqual(changes, [{ number: 3, firstCommitAt: '2026-12-08T10:00:00Z', shippedBy: 'v1.3.0' }]);
+  const report = formatReport('2026-12', dora({ month: '2026-12', records: LOG, incidents: [], changes }), null);
+  assert.match(report, /\| Change lead time \(median\) \| 24 h \|/);
+  assert.doesNotMatch(report, /NaN/);
+});
+test('unreadable gh output and a missing merge commit name the command', () => {
+  assert.throws(() => readJson(['issue', 'list'], () => 'oops'), /gh issue list printed no readable JSON/);
+  const api = () => [{ number: 7, mergeCommit: null }];
+  assert.throws(() => shippedChanges('2026-12', LOG, { api, exec: () => '' }), /gh pr list .* no merge commit for #7/);
 });
 test('the CLI refuses a bad uptime', () => {
   for (const bad of ['99,7', '150', '']) assert.equal(spawnSync(process.execPath, ['scripts/sdlc-measures.mjs', 'report', '--month', '2026-12', '--uptime', bad]).status, 2, bad);

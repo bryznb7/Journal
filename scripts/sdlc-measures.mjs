@@ -84,11 +84,22 @@ export function toRecord({ ref, payload, created_at: createdAt }) {
   return { ref: recordedTag(ref), kind: payload?.kind ?? 'deploy', at: payload?.deployed_at ?? createdAt };
 }
 
-export function oldestRecorded(tagsOldestFirst, records) {
-  return tagsOldestFirst.find((tag) => records.some((record) => record.ref === tag)) ?? null;
+export function shippingRecord(tagsOldestFirst, records) {
+  const log = [...records].sort(byTime);
+  const shipped = log.find((record) => record.ref === tagsOldestFirst[0]);
+  return !shipped || shipped === log.find((record) => record.kind === 'deploy') ? null : shipped;
 }
 
-const gh = (...args) => JSON.parse(run('gh', args));
+export function readJson(args, exec = run) {
+  const out = exec('gh', args);
+  try {
+    return JSON.parse(out);
+  } catch (error) {
+    throw new Error(`gh ${args.join(' ')} printed no readable JSON: ${error.message}`);
+  }
+}
+
+const gh = (...args) => readJson(args);
 
 function deployLog() {
   const pages = gh('api', '--paginate', '--slurp', 'repos/{owner}/{repo}/deployments?environment=production&per_page=100');
@@ -98,18 +109,17 @@ function deployLog() {
     .map(toRecord);
 }
 
-function shippedChanges(month, records) {
+export function shippedChanges(month, records, { api = gh, exec = run } = {}) {
   if (records.length === 0) return [];
-  run('git', ['fetch', 'origin', 'main', '--tags']);
-  const merged = gh('pr', 'list', '--state', 'merged', '--base', 'main', '--limit', '10000', '--json', 'number,mergeCommit');
-  const log = [...records].sort(byTime);
-  return merged.flatMap(({ number, mergeCommit }) => {
-    const tags = run('git', ['tag', '--list', 'v*', '--sort=v:refname', '--contains', mergeCommit.oid]).split('\n').map((tag) => tag.trim());
-    const shippedBy = oldestRecorded(tags, log);
-    if (shippedBy === null || monthOf(log.find((record) => record.ref === shippedBy).at) !== month) return [];
-    const { commits } = gh('pr', 'view', String(number), '--json', 'commits');
-    const [first] = commits.map((commit) => commit.authoredDate).sort();
-    return [{ number, firstCommitAt: first, shippedBy }];
+  exec('git', ['fetch', 'origin', 'main', '--tags']);
+  const list = ['pr', 'list', '--state', 'merged', '--base', 'main', '--limit', '10000', '--json', 'number,mergeCommit'];
+  return api(...list).flatMap(({ number, mergeCommit }) => {
+    if (!mergeCommit?.oid) throw new Error(`gh ${list.join(' ')} gave no merge commit for #${number}`);
+    const tags = exec('git', ['tag', '--list', 'v*', '--sort=v:refname', '--contains', mergeCommit.oid]).split('\n').map((tag) => tag.trim());
+    const shipped = shippingRecord(tags, records);
+    if (shipped === null || monthOf(shipped.at) !== month) return [];
+    const [first] = api('pr', 'view', String(number), '--json', 'commits', '--jq', '[.commits[].authoredDate]').sort();
+    return first === undefined ? [] : [{ number, firstCommitAt: first, shippedBy: shipped.ref }];
   });
 }
 
