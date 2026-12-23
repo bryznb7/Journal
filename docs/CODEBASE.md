@@ -27,6 +27,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 | [`docs/codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
 | [`docs/codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle with its large, incident, deps, improve and measures paths, its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs` and `scripts/sdlc-measures.mjs`, `scripts/flags.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
 | [`docs/reference/`](reference/personal-data.md) | personal data: the register `docs/reference/personal-data.md` (what is held, why, where, who can read it, how long, how it is deleted, the outside parties and the known differences with the public texts), which a `privacy-impact` change updates by `.claude/skills/sdlc/references/privacy.md` |
+| [`docs/explanation/`](explanation/architecture.md) | why the parts are where they are: the C4 context and container diagrams and the end-to-end encryption boundary, in `docs/explanation/architecture.md` |
 
 How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `docs/codebase/web.md`, before changing a screen's design.
 
