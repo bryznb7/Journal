@@ -316,7 +316,7 @@ If you suspect personal data has leaked, in this order:
 3. Tell affected users once the facts are known (Taiwan's Personal Data Protection Act), and the data protection authority within 72 hours where GDPR applies.
 4. Record what happened, what you did and when.
 
-The owner and the lawyer review this plan.
+The owner and the lawyer review this plan. `/sdlc incident` runs it as part of the incident path, which also records the incident, tells users and writes the postmortem.
 
 ### Rotation
 

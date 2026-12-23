@@ -2,7 +2,7 @@
 name: sdlc
 description: Run a Nowment change through the development lifecycle at the depth its size needs, from intake through its release and deploy.
 disable-model-invocation: true
-argument-hint: "<request> | #<issue> | release"
+argument-hint: "<request> | #<issue> | release | incident <what is broken>"
 ---
 
 # /sdlc
@@ -13,6 +13,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 ## Arguments
 
 - **A request in words** starts intake.
+- **`incident <what is broken>`** starts [references/incident.md](references/incident.md) after preflight. The size is `size:incident`, so there is no size gate.
 - **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below).
 - **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
 - **Nothing** lists the open issues and stops: `gh issue list --state open --limit 200 --json number,title,labels`, ordered `p1`, `p2`, `p3`, then unlabelled, each with its stage and what waits on the owner. Only the `gh` check of preflight runs first.
@@ -29,7 +30,8 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 | `size:small` | [references/small.md](references/small.md) |
 | `size:bug` | [references/bug.md](references/bug.md) |
 | `size:large` | [references/large.md](references/large.md); each of its tickets is built by [references/ticket.md](references/ticket.md) |
-| `size:incident`, `size:improve`, `size:deps` | Not built yet: say that Plan 4 of the lifecycle adds this path, and stop. |
+| `size:incident` | [references/incident.md](references/incident.md) |
+| `size:improve`, `size:deps` | Not built yet: say that Plan 4 of the lifecycle adds this path, and stop. |
 
 The paths share three stages: [references/verify.md](references/verify.md), [references/review.md](references/review.md) and [references/pr.md](references/pr.md).
 A fix that must reach production ahead of `main`'s unreleased changes takes the hotfix route: [references/hotfix.md](references/hotfix.md).
@@ -41,6 +43,7 @@ A ticket is an issue with a parent issue (`gh api repos/{owner}/{repo}/issues/<n
 
 | Label | Resume at |
 |---|---|
+| `size:incident`, at any stage, open or closed | [references/incident.md](references/incident.md), at the first step its comments do not record |
 | no `stage:*` label | Sizing |
 | `stage:requirements`, `stage:design`, `stage:spec`, `stage:tickets` | [references/large.md](references/large.md), at the step of that name |
 | `stage:build`, on a ticket | [references/ticket.md](references/ticket.md), on the ticket's branch |
@@ -57,6 +60,7 @@ A gate is a stop where the owner answers before the run moves on:
 - the size;
 - the tiny change as shown, and the plan of a small change;
 - the requirements, the spec and the ticket breakdown of a large change, and each suggestion of its retro;
+- the choice between rollback and fix in an incident;
 - the security scan's cost confirmation, when [references/review.md](references/review.md) runs it;
 - merging every pull request, including a release PR;
 - every release and deploy;
