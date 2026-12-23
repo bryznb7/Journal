@@ -1,4 +1,4 @@
-import type { BrowserContext, Page, Route } from "@playwright/test";
+import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -26,6 +26,7 @@ const openRow = async (page: Page, title: string) => {
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
 };
 const showPane = (page: Page, key: string) => page.evaluate((k) => { location.hash = k; }, key);
+const settingsPut = (request: Request) => request.url().endsWith("/api/settings") && request.method() === "PUT";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dashboard");
@@ -55,7 +56,7 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Security", level: 2, exact: true })).toBeVisible();
   await page.goto("/dashboard");
   await openAccountMenu();
-  const stored = page.waitForResponse((answer) => answer.url().endsWith("/api/settings") && answer.request().method() === "PUT" && answer.ok());
+  const stored = page.waitForResponse((response) => settingsPut(response.request()) && response.ok());
   await page.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await stored;
@@ -92,12 +93,12 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
 
 test("a theme picked just before a reload is still stored", async ({ page }) => {
   await page.route("**/api/settings", async (route) => {
-    if (route.request().method() === "PUT") await new Promise((resolve) => setTimeout(resolve, 400));
+    if (settingsPut(route.request())) await new Promise((resolve) => setTimeout(resolve, 400));
     await route.continue();
   });
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /^Account menu for / }).click();
-  const sent = page.waitForRequest((put) => put.url().endsWith("/api/settings") && put.method() === "PUT");
+  const sent = page.waitForRequest(settingsPut);
   await page.getByRole("radio", { name: "Light" }).click();
   await sent;
   await page.reload();

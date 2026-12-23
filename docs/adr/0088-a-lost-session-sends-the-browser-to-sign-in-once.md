@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-23, issue #126.
+Related: [0033](0033-full-page-load-at-account-boundaries.md), [0059](0059-database-errors-keep-sessions.md), [0073](0073-instant-shell-and-settled-regions.md).
 
 ## Context
 
