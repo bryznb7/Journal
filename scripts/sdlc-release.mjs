@@ -89,7 +89,7 @@ export function postRecord(input, api) {
   return deployment.id;
 }
 
-function run(command, args, input) {
+export function run(command, args, input) {
   const result = spawnSync(command, args, { encoding: 'utf8', input });
   const shown = [command, ...args].join(' ');
   if (result.error) throw new Error(`could not run ${shown}: ${result.error.message}`);

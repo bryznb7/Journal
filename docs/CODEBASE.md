@@ -25,7 +25,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 | [`docs/codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [`docs/codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
 | [`docs/codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
-| [`docs/codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle with its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs` and `scripts/sdlc-release.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
+| [`docs/codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle with its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs` and `scripts/sdlc-measures.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
 
 How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `docs/codebase/web.md`, before changing a screen's design.
 

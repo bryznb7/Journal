@@ -7,6 +7,6 @@
   },
   "scripts": {
     "start": "start.cmd",
-    "test": "node --test test/comments.test.js test/sdlc-labels.test.js test/skills.test.js test/docs-paths.test.js test/release.test.js test/sdlc-release.test.js test/ops-check.test.js test/ops-alert.test.js test/load-test.test.js test/store-assets.test.js test/backup-postgres.test.js test/coverage.test.js test/n1.test.js test/flags.test.js && npm --prefix apps/web test"
+    "test": "node --test test/comments.test.js test/sdlc-labels.test.js test/skills.test.js test/docs-paths.test.js test/release.test.js test/sdlc-release.test.js test/sdlc-measures.test.js test/ops-check.test.js test/ops-alert.test.js test/load-test.test.js test/store-assets.test.js test/backup-postgres.test.js test/coverage.test.js test/n1.test.js test/flags.test.js && npm --prefix apps/web test"
   }
 }

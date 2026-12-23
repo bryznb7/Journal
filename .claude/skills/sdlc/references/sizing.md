@@ -3,6 +3,7 @@
 Propose a size, give the one-line reason, and wait for the owner to approve or override it.
 That answer is the size gate.
 Before it, for every size, ask the privacy questions in [privacy.md](privacy.md).
+Before proposing a size for a new feature, read the newest comment on the open `Lifecycle measures` issue ([measures.md](measures.md)): when it shows 75% or more of the error budget used, say so and propose reliability work before the feature.
 
 | Size | Example | Path |
 |---|---|---|

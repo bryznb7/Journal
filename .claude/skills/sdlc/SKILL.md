@@ -2,7 +2,7 @@
 name: sdlc
 description: Run a Nowment change through the development lifecycle at the depth its size needs, from intake through its release and deploy.
 disable-model-invocation: true
-argument-hint: "<request> | #<issue> | release | deps | improve | incident <what is broken>"
+argument-hint: "<request> | #<issue> | release | deps | improve | measures | incident <what is broken>"
 ---
 
 # /sdlc
@@ -18,6 +18,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 - **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
 - **`deps`** runs the monthly dependency upkeep: [references/deps.md](references/deps.md). The size is `size:deps`, so there is no size gate. Only the plugin and `gh` checks of preflight run first; the run changes no files, so the clean-tree and branch checks do not apply.
 - **`improve`** runs a sweep and takes the item the owner picks from it: [references/improve.md](references/improve.md). The size is `size:improve`, so there is no size gate until the picked item gets its own. Only the plugin and `gh` checks of preflight run first; the sweep changes no files, so the clean-tree and branch checks run when the picked item starts.
+- **`measures`** posts the monthly SLO and DORA report: [references/measures.md](references/measures.md). Only the `gh` check of preflight runs first; the run changes no files.
 - **Nothing** lists the open issues and stops: `gh issue list --state open --limit 200 --json number,title,labels`, ordered `p1`, `p2`, `p3`, then unlabelled, each with its stage and what waits on the owner. Only the `gh` check of preflight runs first.
 
 ## Run
