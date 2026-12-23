@@ -19,7 +19,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 ## Where the facts live
 
 | Area file | Read it when your work touches |
-|---|---|
+| --- | --- |
 | [`docs/codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page and its site notice, feature flags (`apps/web/lib/flags.json`), appearance, the installable app |
 | [`docs/codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
 | [`docs/codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |

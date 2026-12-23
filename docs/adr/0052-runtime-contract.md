@@ -18,7 +18,7 @@ Every script carries the same tier helper block (`tier`, `MAX_AGENTS`, `tiered`,
 `daybook-retro` carries no lessons or retro block, because it consolidates the lessons file itself.
 `test/workflows.test.js` runs every script against stub agents that mirror the runtime:
 `runWorkflow` renames `export const meta` so a stray `meta.` reference throws there too, and its `parallel` and `pipeline` stubs resolve a throwing thunk or stage to `null`.
-The test `the helper blocks copied into each workflow stay identical` compares the copied blocks, starting at the code tokens `const tier = label` and `const LESSONS = `, and fails when a marker is missing, so the comparison never collapses to empty strings.
+The test `the helper blocks copied into each workflow stay identical` compares the copied blocks, starting at the code tokens `const tier = label` and `const LESSONS =`, and fails when a marker is missing, so the comparison never collapses to empty strings.
 
 ## Consequences
 

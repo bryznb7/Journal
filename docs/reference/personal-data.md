@@ -22,7 +22,7 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## Account and sign-in
 
 | Data | Purpose | Where it is stored | Who can read it | How long | How it is deleted | Code |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Email address, lower-cased | Sign-in, account mail | `users.email` | The person; the operator; the email provider when mail is sent | Life of the account | Deleted with the account; unverified accounts by the purge after 7 days | `apps/api/internal/auth/routes.go`, `apps/api/internal/auth/auth.go` |
 | Display name | Shown to the person | `users.display_name` | The person; the operator | Life of the account | Changed by the person; deleted with the account | `apps/api/internal/auth/account.go` |
 | Account details: when it was created and verified, encryption state, storage and media byte counts, content revision | Run the account, the storage cap, the purge and the daily usage counts | `users` columns `created_at`, `email_verified_at`, `encryption_state`, `storage_bytes`, `media_bytes`, `content_rev` | The operator | Life of the account | Deleted with the account | `apps/api/internal/auth/auth.go`, `scripts/usage-counts.sql` |
@@ -41,7 +41,7 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## Journal
 
 | Data | Purpose | Where it is stored | Who can read it | How long | How it is deleted | Code |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Journal entries, their excerpts and places, end-to-end encrypted | The journal | `daily_entries.content`, `excerpt`, `place` | The person; the operator sees ciphertext only | Until changed or deleted | Edited by the person; replaced by a restore; erased by a reset without the recovery key; deleted with the account | `apps/api/internal/postgres/journal.go`, `apps/api/internal/auth/keys.go` |
 | Up to 20 earlier versions of each day, end-to-end encrypted | Undo | `journal_versions` | The person; the operator sees ciphertext only | Until newer versions replace them | "Delete history for this day"; a restore; deleted with the account | `apps/api/internal/postgres/journal.go` |
 | Thoughts, their titles, excerpts and places, and thought type names, end-to-end encrypted | Notes | `thoughts`, `thought_types.name` | The person; the operator sees ciphertext only | Until deleted | Deleted by the person; replaced by a restore; deleted with the account | `apps/api/internal/postgres/thoughts.go` |
@@ -54,7 +54,7 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## Settings and reminders
 
 | Data | Purpose | Where it is stored | Who can read it | How long | How it is deleted | Code |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Appearance, accent colour, birth date | Appearance; Life in weeks | `app_settings.appearance_mode`, `accent_color`, `birth_date` | The person; the operator | Life of the account | Changed or cleared by the person; deleted with the account | `apps/api/internal/httpapi/handler.go`, `apps/api/db/queries/backup.sql` |
 | Reminder time and time zone | Daily reminder, consent-based | `app_settings.reminder_time`, `reminder_time_zone` | The operator | Until reminders are turned off | Turning reminders off; deleted with the account | `apps/api/db/queries/reminders.sql` |
 | Last reminder sent, from before reminder claims | None since migration 000015; nothing writes it | `app_settings.reminder_sent_on`, `reminder_sent_time` | The operator | Life of the account | Deleted with the account only | `apps/api/db/migrations/000011_add_reminder_sent_time.up.sql` |
@@ -65,7 +65,7 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## Logs, backups and operator files
 
 | Data | Purpose | Where it is stored | Who can read it | How long | How it is deleted | Code |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Server logs: errors with email addresses redacted on sign-in paths, user IDs in reminder lines, status codes; no access log | Run the service | journald on the host (Docker `journald` log driver) | The operator; the hosting provider | 14 days, set by the owner's journald file on the server, which the repository does not hold (unconfirmed) | journald rotation | `deploy/compose.prod.yaml`, `deploy/Caddyfile`, `apps/api/internal/auth/redact.go` |
 | Local database dump of every table above: email addresses, names, birth dates, two-factor secrets, hashes and push endpoints in plain form, writing as ciphertext | Recovery | `data/backups/` on the server, a `pg_dump` file that is not encrypted as a file, readable by its owner only | The operator; the hosting provider | About 8 days; without limit while the off-server copy fails | Deleted by the nightly backup's prune | `scripts/backup-postgres.sh` |
 | `media.tar`: every encrypted photo and recording, in folders named by user ID | Recovery | `data/backups/media.tar` on the server | The operator sees ciphertext only | Until the next successful night | Replaced each night | `scripts/backup-postgres.sh` |
@@ -77,7 +77,7 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## In the browser
 
 | Data | Purpose | Where it is stored | Who can read it | How long | How it is deleted | Code |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Journal key, as a non-extractable `CryptoKey` | Open the journal without the password | IndexedDB `daybook-keys` | Page scripts can use it but not read it out | Until sign-out, account deletion in that browser, or the next 401 there | Sign-out; account deletion; a 401 | `apps/web/lib/device-key.ts`, `apps/web/components/app-shell.tsx` |
 | Journal copy for search, print and export: writing sealed; dates, times, word counts, goal dates and progress, and settings with the birth date in plain form | Search and offline reading | IndexedDB `daybook-keys`, key `snapshot:<user id>` | Anyone with the browser profile | As the journal key | As the journal key | `apps/web/lib/snapshot.ts`, `apps/web/lib/device-key.ts` |
 | Unsent drafts of journal and thought text, in plain text | Write without a connection | `localStorage` keys `daybook:<user id>:journal:*` and `:thought:*` | Anyone with the browser profile | Until saved, discarded, sign-out, or account deletion in that browser | Saving; discarding; sign-out; account deletion | `apps/web/lib/autosave.ts`, `apps/web/lib/drafts.ts` |
@@ -91,7 +91,7 @@ The service worker caches only static files, no personal data (`apps/web/public/
 ## Outside parties
 
 | Party | What it receives | When | Code |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Hosting provider (`DAYBOOK_LEGAL_HOST`) | Everything on the server's disk and in its memory | Always | `deploy/compose.prod.yaml` |
 | Email provider (`DAYBOOK_LEGAL_EMAIL_PROVIDER`), over SMTP with STARTTLS | The recipient address, subject and a body with a one-time link; the verification link also carries the address in its fragment | Verification, reset and email-change mail | `apps/api/internal/auth/mail.go`, `apps/api/internal/auth/routes.go` |
 | Cloudflare Turnstile | The IP address and browser signals, from its script and frame; from the server only the site secret and the token, never an IP address or email | Sign-up, resend and reset forms, and the sign-in form after many failed attempts for one email | `apps/web/features/account/bot-check.tsx`, `apps/api/internal/auth/turnstile.go` |

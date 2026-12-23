@@ -14,7 +14,7 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 ## Index
 
 | ADR | Area | Decision |
-|---|---|---|
+| --- | --- | --- |
 | [0001](0001-code-carries-no-comments.md) | Repository | Code carries no comments; decisions live in ADRs and shortcuts in issues |
 | [0002](0002-verify-needs-signup-password.md) | Accounts | A sign-up link verifies an account only together with the sign-up password |
 | [0003](0003-session-start-rechecks-credentials.md) | Accounts | A new session is stored only while the credentials it checked are still current |

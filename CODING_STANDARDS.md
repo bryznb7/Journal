@@ -68,6 +68,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - `staticcheck` and `go vet`: `scripts/test-api.sh`.
 - Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
 - One sentence per line in the codebase docs and the how-to, reference and explanation pages: `apps/web/test/docs.test.ts`.
+- The maintained Markdown passes markdownlint, line length aside: `apps/web/test/markdown-lint.test.ts`, run by `npm test`.
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
 - Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0087).
 - No secrets in git history: the gitleaks step in `scripts/ci.sh`.
