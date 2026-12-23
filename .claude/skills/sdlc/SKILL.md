@@ -47,7 +47,8 @@ A ticket is an issue with a parent issue (`gh api repos/{owner}/{repo}/issues/<n
 | `stage:build` | The path's build step, on the issue's branch; for `size:large`, [references/large.md](references/large.md) step 6 |
 | `stage:review` | [references/review.md](references/review.md), on the issue's branch |
 | `stage:release` | [references/release.md](references/release.md), from its "Where to start" rule |
-| `stage:retro`, or `stage:done` on an open issue | [references/large.md](references/large.md) step 7, Retro |
+| `stage:retro` | [references/large.md](references/large.md) step 7, Retro |
+| `stage:done`, on an open `size:large` parent | [references/large.md](references/large.md) step 8, Close, only |
 
 ## Gates
 
@@ -55,7 +56,7 @@ A gate is a stop where the owner answers before the run moves on:
 
 - the size;
 - the tiny change as shown, and the plan of a small change;
-- the requirements and the spec of a large change, and each suggestion of its retro;
+- the requirements, the spec and the ticket breakdown of a large change, and each suggestion of its retro;
 - the security scan's cost confirmation, when [references/review.md](references/review.md) runs it;
 - merging every pull request, including a release PR;
 - every release and deploy;

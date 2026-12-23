@@ -106,9 +106,14 @@ test('every size has a built path', () => {
   for (const size of ['tiny', 'small', 'bug', 'large']) assert.match(s, new RegExp(`\`size:${size}\`[^\\n]*\\(references/[a-z]+\\.md\\)`), size);
 });
 
-test('the large path gates requirements and spec, and ships each ticket as its own PR', () => {
+test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
   const l = ref('large.md');
-  for (const stage of ['Requirements', 'Spec']) assert.match(l, new RegExp(`\\*\\*${stage}[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\\*\\*Gate`), stage);
+  const steps = l.split(/\r?\n(?=\d+\. \*\*)/);
+  for (const stage of ['Requirements', 'Spec', 'Tickets']) {
+    const step = steps.find((s) => new RegExp(`^\\d+\\. \\*\\*${stage}`).test(s));
+    assert.ok(step, stage);
+    assert.ok(step.includes('**Gate'), stage);
+  }
   assert.match(l, /migration[^.]*block/i);
   assert.match(l, /orchestration/);
   const t = ref('ticket.md');
