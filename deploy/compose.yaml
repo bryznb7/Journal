@@ -87,6 +87,7 @@ services:
       TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
       DAYBOOK_ANDROID_PACKAGE: ${DAYBOOK_ANDROID_PACKAGE:-}
       DAYBOOK_ANDROID_CERT_SHA256: ${DAYBOOK_ANDROID_CERT_SHA256:-}
+      DAYBOOK_FLAGS: ${DAYBOOK_FLAGS:-}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/"]
       interval: 5s

@@ -275,7 +275,10 @@ function e2e(t, releaseEnv, releaseEnvPath) {
   const dir = mkdtempSync(path.join(tmpdir(), 'n1-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['scripts', 'deploy', 'stubs']) mkdirSync(path.join(dir, sub));
-  copyFileSync(fileURLToPath(new URL('../scripts/e2e-ci.sh', import.meta.url)), path.join(dir, 'scripts', 'e2e-ci.sh'));
+  mkdirSync(path.join(dir, 'apps', 'web', 'lib'), { recursive: true });
+  for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
+    copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
+  }
   const stub = '#!/usr/bin/env bash\necho "$* version=${DAYBOOK_VERSION:-} api=${DAYBOOK_API_DIGEST:-} web=${DAYBOOK_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; esac\nexit 0\n';
   writeFileSync(path.join(dir, 'stubs', 'docker'), stub, { mode: 0o755 });
   const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log` };
