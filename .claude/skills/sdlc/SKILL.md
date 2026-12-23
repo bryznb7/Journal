@@ -43,7 +43,7 @@ A ticket is an issue with a parent issue (`gh api repos/{owner}/{repo}/issues/<n
 
 | Label | Resume at |
 |---|---|
-| `size:incident`, at any stage, open or closed | [references/incident.md](references/incident.md), at the first step its comments do not record |
+| `size:incident`, at any stage | [references/incident.md](references/incident.md), at the first step its comments do not record |
 | no `stage:*` label | Sizing |
 | `stage:requirements`, `stage:design`, `stage:spec`, `stage:tickets` | [references/large.md](references/large.md), at the step of that name |
 | `stage:build`, on a ticket | [references/ticket.md](references/ticket.md), on the ticket's branch |

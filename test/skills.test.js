@@ -103,7 +103,7 @@ test('preflight checks every Matt skill the sdlc files name', () => {
 
 test('every size has a built path', () => {
   const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
-  for (const size of ['tiny', 'small', 'bug', 'large', 'incident']) assert.match(s, new RegExp(`\`size:${size}\`[^\\n]*\\(references/[a-z]+\\.md\\)`), size);
+  for (const size of ['tiny', 'small', 'bug', 'large', 'incident']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
 });
 
 test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
@@ -129,4 +129,5 @@ test('the incident path stabilises from the deployed tag, tells users and writes
   const i = ref('incident.md');
   for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'DAYBOOK_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
   assert.match(i, /\*\*Gate: the owner chooses/);
+  assert.match(ref('release.md'), /skip any labelled `size:incident`/);
 });
