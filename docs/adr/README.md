@@ -101,3 +101,5 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0085](0085-sdlc-plans-run-as-a-session-chain.md) | Repository | The SDLC plans left after Plan 2 run as a session chain that merges on the owner's label |
 | [0086](0086-one-brand-mark.md) | Web | One brand mark, the N with a dot, drawn from the app's own tokens |
 | [0087](0087-quality-checks-ratchet-against-main.md) | Repository | Quality checks run on every change and ratchet against main |
+| [0088](0088-a-lost-session-redirects-to-sign-in-once.md) | Web | A lost session sends the browser to sign-in once |
+| [0089](0089-settings-saves-outlive-the-page.md) | Web | Settings saves are sent with keepalive, so a reload right after a choice keeps it |

@@ -55,8 +55,10 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Security", level: 2, exact: true })).toBeVisible();
   await page.goto("/dashboard");
   await openAccountMenu();
+  const stored = page.waitForResponse((answer) => answer.url().endsWith("/api/settings") && answer.request().method() === "PUT" && answer.ok());
   await page.getByRole("radio", { name: "Light" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await stored;
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
@@ -86,6 +88,22 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(account).toBeFocused();
   await expect(account).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a theme picked just before a reload is still stored", async ({ page }) => {
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "PUT") await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: /^Account menu for / }).click();
+  const sent = page.waitForRequest((put) => put.url().endsWith("/api/settings") && put.method() === "PUT");
+  await page.getByRole("radio", { name: "Light" }).click();
+  await sent;
+  await page.reload();
+  await expect.poll(async () => (await (await page.request.get("/api/settings")).json()).appearanceMode).toBe("light");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
 test("journal draft recovery and thought create then update", async ({ context, page }) => {

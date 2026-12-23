@@ -184,12 +184,21 @@ test("signed-in visitors keep legacy deep links and reach the dashboard", async 
 
 test("stale cookie on / lands on sign-in without a loop", async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  const signIns: string[] = [];
+  page.on("request", (sent) => {
+    if (sent.isNavigationRequest() && sent.frame() === page.mainFrame() && new URL(sent.url()).pathname === "/sign-in") signIns.push(sent.url());
+  });
+  await context.route(/\/sign-in\?/, async (route) => {
+    if (route.request().resourceType() === "document") await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
   await page.goto("/");
-  await page.waitForURL(/\/sign-in\?/);
+  await expect(page).toHaveURL(/\/sign-in\?/);
   expect(new URL(page.url()).searchParams.get("redirect_url")).toContain("/dashboard");
+  await expect(page.getByRole("heading", { level: 1, name: SIGN_IN })).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(new URL(page.url()).pathname).toBe("/sign-in");
-  await expect(page.getByRole("heading", { level: 1, name: SIGN_IN })).toBeVisible();
+  expect(signIns).toHaveLength(1);
 });
 
 test("stale cookie never redirects an auth page", async ({ context, page, baseURL }) => {
