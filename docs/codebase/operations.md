@@ -60,6 +60,8 @@ Changing the keys needs `DELETE FROM push_subscriptions` and a save of the remin
 `DAYBOOK_NOTICE` is passed to the web service only: the site notice shown to signed-out visitors on the landing page, such as during an outage (empty by default, cut at 280 characters; restart the web container after a change, see the README "Operations" section).
 `scripts/e2e-ci.sh` sets it to a sample sentence that the public pages spec expects on `/`.
 `DAYBOOK_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
+It also feeds `/.well-known/security.txt`, which answers 404 without a valid address.
+The web service also receives `DAYBOOK_ORIGIN`, for the `Canonical` line of that file.
 `deploy/.env` and `data/` are ignored.
 
 ## Health and logs

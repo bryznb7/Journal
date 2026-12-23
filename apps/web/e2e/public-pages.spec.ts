@@ -232,6 +232,17 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
   }
 });
 
+test("security.txt is served without a session and with a stale one", async ({ context, request, baseURL }) => {
+  const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
+  test.skip(!email, "DAYBOOK_E2E_EXPECT_CONTACT is unset");
+  await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  for (const api of [request, context.request]) {
+    const response = await api.get("/.well-known/security.txt", { maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain(`Contact: mailto:${email}\n`);
+  }
+});
+
 test("sign-up notes the terms; its only checkbox is the age confirmation", async ({ page }) => {
   await page.goto("/sign-up");
   const form = page.locator("form");
