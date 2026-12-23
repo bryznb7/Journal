@@ -320,6 +320,8 @@ The replacing device is told (`otherDevice`) and can load the other text in one 
 ## Landing page and stale sessions
 
 Without a `daybook_session` cookie, `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie; `LandingPage` reads no owner settings, so it never answers 500 for them.
+`app/page.tsx` calls `await connection()` and, for a signed-out visitor, renders `SiteNotice` (`features/landing/site-notice.tsx`) above the landing page with `DAYBOOK_NOTICE`, the owner's outage notice, read on each request.
+`noticeText` makes it one line of at most 280 characters (a longer one ends in `…`); an unset or blank value renders nothing, the text is never read as markup, and a signed-in visitor does not get it.
 With the cookie it shows "Opening Nowment…" and redirects on the client to the mapped legacy hash or `/dashboard`; the cookie is only a hint and the shell still verifies the session.
 Signed-out visitors with a legacy hash are mapped the same way and then sent to sign-in.
 When the page runs as an installed app (`display-mode: standalone`, or `navigator.standalone` on iOS), a signed-out `/` without a hash is replaced with `/sign-in` by `features/landing/standalone-redirect.tsx`, so the landing page is only for browser visitors; it flashes briefly first, because the server cannot tell whether the app is installed.

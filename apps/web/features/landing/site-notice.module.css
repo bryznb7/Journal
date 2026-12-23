@@ -1,0 +1,23 @@
+.notice {
+  margin: 0;
+  padding: .75rem clamp(16px, 4vw, 40px);
+  color: var(--ink);
+  background: var(--leaf);
+  border-bottom: 1px solid var(--rule);
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.375rem;
+  text-align: center;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.notice::before {
+  content: "";
+  display: inline-block;
+  width: .5rem;
+  height: .5rem;
+  margin-right: .5rem;
+  background: var(--amber);
+  border-radius: 50%;
+}

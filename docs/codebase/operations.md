@@ -57,6 +57,8 @@ Changing the keys needs `DELETE FROM push_subscriptions` and a save of the remin
 `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256` are passed to the web service only, for `/.well-known/assetlinks.json` (empty in `deploy/.env.example`; restart the web container after a change); the README "Google Play" section is the store runbook.
 `DAYBOOK_FLAGS` is passed to the web service only: a comma-separated list of names from `apps/web/lib/flags.json` to turn on beyond the flags already on there (empty by default; unknown names are ignored; restart the web container after a change).
 `scripts/e2e-ci.sh` sets it to every registered name.
+`DAYBOOK_NOTICE` is passed to the web service only: the site notice shown to signed-out visitors on the landing page, such as during an outage (empty by default, cut at 280 characters; restart the web container after a change, see the README "Operations" section).
+`scripts/e2e-ci.sh` sets it to a sample sentence that the public pages spec expects on `/`.
 `DAYBOOK_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
 `deploy/.env` and `data/` are ignored.
 
