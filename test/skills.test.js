@@ -135,6 +135,40 @@ test('the incident path stabilises from the deployed tag, tells users and writes
   assert.match(ref('release.md'), /skip any labelled `size:incident`/);
 });
 
+test('an incident waits on GitHub alone until the owner picks a fix, and leaves the server to the owner', () => {
+  const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
+  assert.match(s, /^- \*\*`incident <what is broken>`\*\*[^\n]*Only the `gh` check of preflight runs first/m);
+  assert.match(s, /^- \*\*`#<issue>`\*\*[^\n]*On a `size:incident` issue, run the `gh` check/m);
+  assert.match(ref('preflight.md'), /resumed `size:incident` issue\) runs only step 4 before \[incident\.md\]/);
+  const i = ref('incident.md');
+  assert.match(i, /When the owner picks \*\*Fix\*\*, run preflight's steps 1, 2, 3 and 5/);
+  assert.match(i, /Every Breach plan step on the server is the owner's too: taking the stack down and rotating the `deploy\/\.env` secrets, the sessions and the ping URLs/);
+  assert.match(text('README.md'), /`\/sdlc incident` guides you through it/);
+  for (const file of ['incident.md', 'deps.md']) {
+    for (const call of ref(file).match(/`gh issue create[^`]*`/g)) {
+      assert.match(call, /--title "/, `${file}: ${call}`);
+      assert.match(call, /--body-file -/, `${file}: ${call}`);
+    }
+  }
+});
+
+test('the large path counts a ticket merged on GitHub through the release stage\'s Refs query', () => {
+  const build = ref('large.md').split(/\r?\n(?=\d+\. \*\*)/).find((s) => s.startsWith('6. **Build'));
+  assert.ok(build.includes('still at `stage:review`'));
+  assert.ok(build.includes("[release.md](release.md) step 4's exact-`Refs` query"));
+  assert.ok(build.includes('--add-label stage:release --remove-label stage:review'));
+});
+
+test('an improve run hands its picked item to the clean-tree and branch checks', () => {
+  assert.match(ref('improve.md'), /run the clean-tree and branch checks of \[preflight\.md\]\(preflight\.md\) \(steps 3 and 5\)/);
+});
+
+test('the sweeps read only files git tracks', () => {
+  for (const s of [allMarkdown('bug-hunt'), allMarkdown('docs-drift'), ref('improve.md')]) {
+    assert.match(s, /Read only files git tracks \(`git ls-files`\): `data\/`, `apps\/web\/\.auth\/` and every other ignored file stay unread/);
+  }
+});
+
 test('the deps path recommends, never merges, and reads changelogs as data', () => {
   const d = ref('deps.md');
   for (const s of ['gh pr list --author app/dependabot', 'gh pr checks', '--event schedule', 'installed_plugins.json', 'CHANGELOG.md', 'ADR 0082']) assert.ok(d.includes(s), s);

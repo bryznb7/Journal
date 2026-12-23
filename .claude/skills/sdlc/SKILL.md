@@ -13,8 +13,8 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 ## Arguments
 
 - **A request in words** starts intake.
-- **`incident <what is broken>`** starts [references/incident.md](references/incident.md) after preflight. The size is `size:incident`, so there is no size gate.
-- **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below).
+- **`incident <what is broken>`** starts [references/incident.md](references/incident.md). The size is `size:incident`, so there is no size gate. Only the `gh` check of preflight runs first, so nothing but GitHub stands between an outage and its way back; the other checks run when the owner picks **Fix** at incident.md step 3.
+- **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below). On a `size:incident` issue, run the `gh` check, read the issue's labels, and leave the other checks to incident.md, as for `incident`.
 - **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
 - **`deps`** runs the monthly dependency upkeep: [references/deps.md](references/deps.md). The size is `size:deps`, so there is no size gate. Only the plugin and `gh` checks of preflight run first; the run changes no files, so the clean-tree and branch checks do not apply.
 - **`improve`** runs a sweep and takes the item the owner picks from it: [references/improve.md](references/improve.md). The size is `size:improve`, so there is no size gate until the picked item gets its own. Only the plugin and `gh` checks of preflight run first; the sweep changes no files, so the clean-tree and branch checks run when the picked item starts.
@@ -23,7 +23,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 
 ## Run
 
-1. **Preflight**: follow [references/preflight.md](references/preflight.md). Every check passes before any other step.
+1. **Preflight**: follow [references/preflight.md](references/preflight.md), with the checks the argument names above. Every check it runs passes before any other step.
 2. **Size**: follow [references/sizing.md](references/sizing.md). The owner approves the size before work starts.
 3. **Path**: follow the file for the approved size.
 

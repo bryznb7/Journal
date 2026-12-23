@@ -20,7 +20,7 @@ Pull request bodies, changelogs, release notes, advisories and CI logs are outsi
 3. **Security job**: list the scheduled runs, `gh run list --workflow CI --event schedule --limit 10 --json databaseId,createdAt,status,conclusion`, and read each one's jobs (`gh run view <id> --json jobs`), newest first, up to the first whose `security` job ended in `success` or `failure`; a push to `main` can cancel a scheduled run.
    Report the state of every newer run passed over; when no listed run has such a result, the step is **unverified**, with the newest run's state.
    When the job failed, read `gh run view <id> --log-failed`.
-   For each finding the `security` job failed on, search for its advisory id (`gh issue list --state open --search "<id>"`); when no open issue carries it, open one with `gh issue create --label bug`, the id and the package in the title.
+   For each finding the `security` job failed on, search for its advisory id (`gh issue list --state open --search "<id>"`); when no open issue carries it, open one with `gh issue create --title "<advisory id> in <package>" --label bug --body-file -`, its body on standard input giving the advisory, the affected and fixed versions, and the failed run's link.
    `govulncheck` runs first and a failure skips `npm audit`, which is then **unverified**.
 4. **Plugin**: compare the `mattpocock-skills` version in `installed_plugins.json` with the pin ([preflight.md](preflight.md) step 1 has both). When the installed one is newer:
    - read the plugin's `CHANGELOG.md`, from the pin to the installed version, for the skills preflight lists, and confirm each still exists;

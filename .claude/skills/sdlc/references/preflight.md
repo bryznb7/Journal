@@ -1,6 +1,7 @@
 # Preflight
 
-Run every check, in order, before sizing or any change.
+Run the checks in order, before sizing or any change: every check for a request in words or a resumed issue, and only those named in SKILL.md "Arguments" for the other arguments.
+An incident (`/sdlc incident`, or a resumed `size:incident` issue) runs only step 4 before [incident.md](incident.md); steps 1, 2, 3 and 5 run when the owner picks **Fix** at its step 3, so the way back by rollback waits on GitHub alone.
 A check that fails stops the run: report which one and what the owner can do, and wait.
 
 ## 1. Matt Pocock's plugin
