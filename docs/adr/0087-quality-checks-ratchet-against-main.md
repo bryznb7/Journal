@@ -1,4 +1,4 @@
-# 0086. Quality checks run on every change and ratchet against main
+# 0087. Quality checks run on every change and ratchet against main
 
 Status: Accepted.
 Recorded: 2026-12-23.
