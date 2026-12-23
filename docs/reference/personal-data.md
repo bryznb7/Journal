@@ -6,7 +6,7 @@ For each kind of personal data, the page gives its purpose, where it is stored, 
 
 The controller is the operator named in the `DAYBOOK_LEGAL_OPERATOR` setting, which the `/privacy` page shows.
 This page describes what the code does.
-Where `/privacy`, `/delete-account` or the README Google Play Data safety answers say something else, this page follows the code, and [Known differences](#known-differences) lists the difference with its issue.
+Where `/privacy`, `/delete-account` or the Google Play Data safety answers in [Publish on Google Play](../how-to/publish-on-google-play.md) say something else, this page follows the code, and [Known differences](#known-differences) lists the difference with its issue.
 A `privacy-impact` change updates this page in its own pull request, as the [privacy check](../../.claude/skills/sdlc/references/privacy.md) requires.
 
 The page covers the production stack, `deploy/compose.yaml` with `deploy/compose.prod.yaml`.
@@ -124,16 +124,16 @@ Until its issue is fixed, this page follows the code.
 - [#141](https://github.com/bryznb7/Journal/issues/141): `/delete-account` says deletion is immediate; photo and audio files stay on disk up to about 2 hours.
 - [#142](https://github.com/bryznb7/Journal/issues/142): `/delete-account` names only encrypted backups as kept; the server's local dump, readable account data included, stays about 8 days.
 - [#143](https://github.com/bryznb7/Journal/issues/143): `/delete-account` names only drafts as kept on other devices; they also keep the journal key, the journal copy and cached media.
-- [#144](https://github.com/bryznb7/Journal/issues/144): the README Data safety answer says dates and word counts are the only journal data the server can read; it also reads times, goal progress, media details and thought types.
-- [#145](https://github.com/bryznb7/Journal/issues/145): the README Data safety answer names only the email address, name and journal content as collected; the birth date, reminder, push, session and passkey data are collected too.
-- [#146](https://github.com/bryznb7/Journal/issues/146): the README Data safety answer lists the Turnstile forms without the sign-in form, which loads it after many failed attempts.
+- [#144](https://github.com/bryznb7/Journal/issues/144): the Google Play Data safety answer says dates and word counts are the only journal data the server can read; it also reads times, goal progress, media details and thought types.
+- [#145](https://github.com/bryznb7/Journal/issues/145): the Google Play Data safety answer names only the email address, name and journal content as collected; the birth date, reminder, push, session and passkey data are collected too.
+- [#146](https://github.com/bryznb7/Journal/issues/146): the Google Play Data safety answer lists the Turnstile forms without the sign-in form, which loads it after many failed attempts.
 
 ### Unconfirmed
 
 These cannot be settled from the repository, so they have no issue yet.
 
-- U1: the 14-day log retention that `/privacy`, `/delete-account` and the README state rests on a journald file on the server that the repository does not hold, and journald removes whole files, so entries can outlive 14 days.
-- U2: the "about 8 weeks" of off-server backups holds only if the bucket expires the object versions that restic prunes; the README asks for versioning and object lock and names no lifecycle rule.
+- U1: the 14-day log retention that `/privacy`, `/delete-account` and [Operate the server](../how-to/operate-the-server.md#logs) state rests on a journald file on the server that the repository does not hold, and journald removes whole files, so entries can outlive 14 days.
+- U2: the "about 8 weeks" of off-server backups holds only if the bucket expires the object versions that restic prunes; [launch step O6](../how-to/launch-the-production-server.md#launch-in-order) asks for versioning and object lock and names no lifecycle rule.
 - U3: writing saved by an account that never turned on encryption stays in plain text until that person signs in and encrypts; whether such accounts remain was not checked.
 - U4: whether the Play Data safety form must declare photos, audio and location, which are end-to-end encrypted, is a Play policy question.
 - U5: no access log is configured in Caddy, but whether any other Caddy logger writes client IP addresses was not verified.

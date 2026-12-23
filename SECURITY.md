@@ -43,4 +43,4 @@ Out of scope:
 
 ## Data breaches
 
-If personal data might have leaked, the operator follows the [breach plan](README.md#breach-plan).
+If personal data might have leaked, the operator follows the [breach plan](docs/how-to/respond-to-a-breach.md).

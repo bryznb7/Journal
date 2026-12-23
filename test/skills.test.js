@@ -153,7 +153,7 @@ test('an incident waits on GitHub alone until the owner picks a fix, and leaves 
   assert.match(i, /the owner's go-ahead for it counts as picking \*\*Fix\*\* at step 3/);
   assert.match(i, /Once the fix's pull request has merged, a resume runs only the `gh` check/);
   assert.match(i, /Every Breach plan step on the server is the owner's too: taking the stack down and rotating the `deploy\/\.env` secrets, the sessions and the ping URLs/);
-  assert.match(text('README.md'), /`\/sdlc incident` guides you through it/);
+  assert.match(text('docs/how-to/respond-to-a-breach.md'), /`\/sdlc incident` guides you through it/);
   for (const file of ['incident.md', 'deps.md']) {
     for (const call of ref(file).match(/`gh issue create[^`]*`/g)) {
       assert.match(call, /--title "/, `${file}: ${call}`);
@@ -186,7 +186,7 @@ test('the deps path recommends, never merges, and reads changelogs as data', () 
   assert.match(d, /merging stays the owner's/i);
   assert.doesNotMatch(d, /gh pr merge/);
   assert.ok(ref('preflight.md').includes('(deps.md)'));
-  assert.doesNotMatch(text('README.md'), /go get -u \.\/\.\.\./);
+  assert.doesNotMatch(text('docs/how-to/operate-the-server.md'), /go get -u \.\/\.\.\./);
 });
 
 test('bug-hunt and docs-drift are model-invoked sweeps that verify and never drop a candidate', () => {

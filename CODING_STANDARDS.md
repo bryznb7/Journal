@@ -67,7 +67,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - ESLint with no suppressions: `apps/web/eslint.config.mjs`, run by `npm --prefix apps/web test`.
 - `staticcheck` and `go vet`: `scripts/test-api.sh`.
 - Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
-- One sentence per line in the codebase docs: `apps/web/test/docs.test.ts`.
+- One sentence per line in the codebase docs and the how-to, reference and explanation pages: `apps/web/test/docs.test.ts`.
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
 - Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0087).
 - No secrets in git history: the gitleaks step in `scripts/ci.sh`.

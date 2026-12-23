@@ -1,0 +1,16 @@
+# How-to guides
+
+Each page here walks through one operator task, step by step.
+
+- [Back up the local database](back-up-the-local-database.md): back up every account on the stack on your own Windows PC, once or every day.
+- [Launch the production server](launch-the-production-server.md): set up a new production server and pass the go/no-go gates.
+- [Migrate the PC data to the server](migrate-the-pc-data-to-the-server.md): move the journal data from your PC to the production server, once, at launch.
+- [Deploy a release](deploy-a-release.md): put a new release on the production server.
+- [Roll back a release](roll-back-a-release.md): return to the previous release when a deploy goes wrong.
+- [Restore production](restore-production.md): rebuild the database from a backup after an unsafe rollback, a damaged database or a lost VPS.
+- [Run the restore drill](run-the-restore-drill.md): prove each month that the off-server backup restores.
+- [Operate the server](operate-the-server.md): read logs, answer alerts, post a site notice, and do the weekly and monthly checks.
+- [Respond to a breach](respond-to-a-breach.md): contain, assess and report a suspected leak of personal data.
+- [Rotate secrets](rotate-secrets.md): replace a production secret or end every session.
+- [Invite someone](invite-someone.md): let one more person sign up while sign-up is invite-only.
+- [Publish on Google Play](publish-on-google-play.md): ship the Android app and fill in its store forms.

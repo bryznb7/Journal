@@ -12,7 +12,7 @@ Minor versions share the data directory format and are safe to take as they come
 ## Decision
 
 `.github/dependabot.yml` ignores PostgreSQL semver-major updates in `deploy/`, and minor updates keep arriving weekly.
-A major upgrade is its own planned release: a full dump (`scripts/backup-postgres.sh`), a new volume on the new image, a restore and the `db-counts.sql` comparison, following README "Restore production", then the stored-zone check from `docs/codebase/api.md`.
+A major upgrade is its own planned release: a full dump (`scripts/backup-postgres.sh`), a new volume on the new image, a restore and the `db-counts.sql` comparison, following [Restore production](../how-to/restore-production.md), then the stored-zone check from `docs/codebase/api.md`.
 
 ## Consequences
 

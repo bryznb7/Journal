@@ -223,7 +223,7 @@ test("deploy files pass the contact address to the web service", () => {
 test("privacy states the log rule", () => {
   const s = "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.";
   assert.ok(render(PrivacyText, FULL).includes(s));
-  for (const f of ["docs/codebase/operations.md", "README.md"]) assert.ok(root(f).includes(s), f);
+  for (const f of ["docs/codebase/operations.md", "docs/how-to/operate-the-server.md"]) assert.ok(root(f).includes(s), f);
 });
 
 test("privacy says an import is read in the browser and sends only dated text, encrypted", () => {
