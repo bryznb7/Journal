@@ -15,7 +15,7 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## Terms
 
 - **End-to-end encrypted:** the browser seals the value with the journal key before it sends it, so the server, its backups and the operator hold only ciphertext, apart from writing saved before encryption.
-- **Writing saved before encryption:** journal entries, their earlier versions, thoughts, thought type names and goal texts saved before the account turned on encryption can stay readable in PostgreSQL free space and the write-ahead log until that space is reused, and in local dumps and restic snapshots taken before then until they expire; `/privacy` puts the limit at about 8 weeks.
+- **Writing saved before encryption:** journal entries, their earlier versions, thoughts, thought type names and goal texts saved before the account turned on encryption can stay readable in PostgreSQL free space and the write-ahead log until that space is reused, and in local dumps and restic snapshots taken before the account turned on encryption until they expire; `/privacy` puts the limit at about 8 weeks, which nothing enforces for the database ([#162](https://github.com/bryznb7/Journal/issues/162)).
   An account that has not turned on encryption yet still has that writing in plain text.
 - **Operator:** the person who runs the server and has database and disk access.
 - **Deleted with the account:** account deletion runs `DELETE FROM users` (`apps/api/internal/auth/account.go`), which cascades to every table that holds the account's rows; copies in backups follow the backup rows below.
@@ -129,6 +129,7 @@ Until its issue is fixed, this page follows the code.
 - [#144](https://github.com/bryznb7/Journal/issues/144): the Google Play Data safety answer says dates and word counts are the only journal data the server can read; it also reads times, goal progress, media details and thought types.
 - [#145](https://github.com/bryznb7/Journal/issues/145): the Google Play Data safety answer names only the email address, name and journal content as collected; the birth date, reminder, push, session and passkey data are collected too.
 - [#146](https://github.com/bryznb7/Journal/issues/146): the Google Play Data safety answer lists the Turnstile forms without the sign-in form, which loads it after many failed attempts.
+- [#162](https://github.com/bryznb7/Journal/issues/162): `/privacy` says writing saved before encryption stays readable at most about 8 weeks; the repository bounds the backups only as far as U2 and [#137](https://github.com/bryznb7/Journal/issues/137) allow, and nothing bounds when PostgreSQL reuses free space or recycles the write-ahead log.
 
 ### Unconfirmed
 
@@ -139,4 +140,3 @@ These cannot be settled from the repository, so they have no issue yet.
 - U3: writing saved by an account that never turned on encryption stays in plain text until that person signs in and encrypts, after which older copies can stay as [Terms](#terms) describes; whether such accounts remain was not checked.
 - U4: whether the Play Data safety form must declare photos, audio and location, which are end-to-end encrypted, is a Play policy question.
 - U5: no access log is configured in Caddy, but whether any other Caddy logger writes client IP addresses was not verified.
-- U6: `/privacy` says writing saved before encryption stays readable at most about 8 weeks; the repository bounds the backups (see U2) but not when PostgreSQL reuses free space.
