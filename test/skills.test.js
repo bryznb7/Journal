@@ -141,7 +141,9 @@ test('an incident waits on GitHub alone until the owner picks a fix, and leaves 
   assert.match(s, /^- \*\*`#<issue>`\*\*[^\n]*On a `size:incident` issue, run the `gh` check/m);
   assert.match(ref('preflight.md'), /resumed `size:incident` issue\) runs only step 4 before \[incident\.md\]/);
   const i = ref('incident.md');
-  assert.match(i, /When the owner picks \*\*Fix\*\*, run preflight's steps 1, 2, 3 and 5/);
+  assert.match(i, /When the owner picks \*\*Fix\*\*, here or for a breach's code change at step 2, run preflight's steps 1, 2, 3 and 5[^\n]*until its pull request merges/);
+  assert.match(i, /the owner's go-ahead for it counts as picking \*\*Fix\*\* at step 3/);
+  assert.match(i, /Once the fix's pull request has merged, a resume runs only the `gh` check/);
   assert.match(i, /Every Breach plan step on the server is the owner's too: taking the stack down and rotating the `deploy\/\.env` secrets, the sessions and the ping URLs/);
   assert.match(text('README.md'), /`\/sdlc incident` guides you through it/);
   for (const file of ['incident.md', 'deps.md']) {
