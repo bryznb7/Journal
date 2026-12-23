@@ -93,7 +93,8 @@ C4Container
 ## Plaintext stays inside the boundary
 
 The browser derives two keys from the password, one that signs the writer in and one that unwraps the journal key ([ADR 0076](../adr/0076-end-to-end-encryption.md)).
-The password itself never leaves the device, and the server cannot unwrap the journal key.
+The password itself stays on the device, except for an account made before encryption, which sends it to the API once, when it first signs in again.
+The server cannot unwrap the journal key.
 The browser seals each entry, earlier version, thought, thought type name, goal text and place before it sends it.
 Photos, audio and their captions and file names are sealed the same way ([ADR 0077](../adr/0077-photos-and-audio.md)).
 So the journal text of an encrypted account is readable only inside the boundary.
@@ -112,7 +113,8 @@ It reads the dates written on, word counts, and the times days, versions, though
 It reads which type each thought has, whether a day or thought has a place, and goal start and end dates, progress, completion and drop times.
 It reads media details such as kind, size, owner and upload time.
 It reads account data and settings, such as the email address, display name, birth date, reminder time, push endpoints and the two-factor secret.
-The journal content itself it holds only as ciphertext, which is why the database, the media volume and the backups hold no readable writing from an encrypted account.
+The server holds the journal content of an encrypted account only as ciphertext, in the database, on the media volume and in new backups.
+The exception is writing saved before the account turned on encryption, which can stay readable in PostgreSQL free space, the write-ahead log and older backups, restic snapshots among them, until they are reused or expire.
 The [personal data register](../reference/personal-data.md) lists the rest, field by field.
 
 Because every account's rows share one database, each query on user content is scoped to the signed-in account ([ADR 0015](../adr/0015-tenant-isolation.md)).
