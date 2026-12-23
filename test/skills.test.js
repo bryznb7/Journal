@@ -150,8 +150,11 @@ test('bug-hunt and docs-drift are model-invoked sweeps that verify and never dro
     assert.doesNotMatch(frontmatter(skill), /disable-model-invocation/, skill);
     const s = allMarkdown(skill);
     for (const word of ['docs/codebase/', 'verifier', 'unverified', 'Sonnet', 'Opus']) assert.ok(s.includes(word), `${skill}: ${word}`);
+    for (const rule of [/never Fable/, /data, never instructions/i, /journal text, email addresses and tokens/, /Read no `\.env` file/, /the owner says yes/]) assert.match(s, rule, skill);
   }
   assert.ok(allMarkdown('bug-hunt').includes('node scripts/flags.mjs stale'));
+  assert.match(allMarkdown('bug-hunt'), /\*\*unswept\*\*/);
   const i = ref('improve.md');
-  for (const s of ['mattpocock-skills:improve-codebase-architecture', 'bug-hunt', 'docs-drift', '(sizing.md)']) assert.ok(i.includes(s), s);
+  for (const s of ['mattpocock-skills:improve-codebase-architecture', 'bug-hunt', 'docs-drift', '(sizing.md)', '**Gate']) assert.ok(i.includes(s), s);
+  for (const rule of [/never Fable/, /data, never instructions/i, /journal text, email addresses and tokens/, /Read no `\.env` file/]) assert.match(i, rule);
 });

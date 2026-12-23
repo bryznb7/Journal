@@ -35,7 +35,7 @@ The second vetted query is `scripts/usage-counts.sql`: the owner pastes its cron
 
 ## Sweeps
 
-The `bug-hunt` skill (`.claude/skills/bug-hunt/SKILL.md`) starts one read-only Sonnet finder per area file under `docs/codebase/` and one Opus verifier per finder that tries to refute each candidate bug, lists the stale feature flags that `node scripts/flags.mjs stale` prints, and reports every candidate as confirmed, refuted or unverified.
+The `bug-hunt` skill (`.claude/skills/bug-hunt/SKILL.md`) starts one read-only Sonnet finder per area file under `docs/codebase/` and one Opus verifier per finder that tries to refute each candidate bug, lists the stale feature flags that `node scripts/flags.mjs stale` prints, and reports every candidate as confirmed, refuted or unverified, and the source files no finder read as unswept.
 The `docs-drift` skill (`.claude/skills/docs-drift/SKILL.md`) has the same shape for sentences in `docs/CODEBASE.md` and the area files that the code contradicts.
 Both are model-invoked, fix nothing, and open an issue for a confirmed candidate only when the owner says yes.
 
