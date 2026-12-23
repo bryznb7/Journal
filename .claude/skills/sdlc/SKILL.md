@@ -2,7 +2,7 @@
 name: sdlc
 description: Run a Nowment change through the development lifecycle at the depth its size needs, from intake through its release and deploy.
 disable-model-invocation: true
-argument-hint: "<request> | #<issue> | release | incident <what is broken>"
+argument-hint: "<request> | #<issue> | release | deps | incident <what is broken>"
 ---
 
 # /sdlc
@@ -16,6 +16,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 - **`incident <what is broken>`** starts [references/incident.md](references/incident.md) after preflight. The size is `size:incident`, so there is no size gate.
 - **`#<issue>`** resumes that issue at the step its `stage:*` label names (table below).
 - **`release`** runs the release stage: [references/release.md](references/release.md). Only the plugin and `gh` checks of preflight run first; a release changes no files, so the clean-tree and branch checks do not apply.
+- **`deps`** runs the monthly dependency upkeep: [references/deps.md](references/deps.md). The size is `size:deps`, so there is no size gate. Only the plugin and `gh` checks of preflight run first; the run changes no files, so the clean-tree and branch checks do not apply.
 - **Nothing** lists the open issues and stops: `gh issue list --state open --limit 200 --json number,title,labels`, ordered `p1`, `p2`, `p3`, then unlabelled, each with its stage and what waits on the owner. Only the `gh` check of preflight runs first.
 
 ## Run
@@ -31,7 +32,8 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 | `size:bug` | [references/bug.md](references/bug.md) |
 | `size:large` | [references/large.md](references/large.md); each of its tickets is built by [references/ticket.md](references/ticket.md) |
 | `size:incident` | [references/incident.md](references/incident.md) |
-| `size:improve`, `size:deps` | Not built yet: say that Plan 4 of the lifecycle adds this path, and stop. |
+| `size:deps` | [references/deps.md](references/deps.md) |
+| `size:improve` | Not built yet: say that Plan 4 of the lifecycle adds this path, and stop. |
 
 The paths share three stages: [references/verify.md](references/verify.md), [references/review.md](references/review.md) and [references/pr.md](references/pr.md).
 A fix that must reach production ahead of `main`'s unreleased changes takes the hotfix route: [references/hotfix.md](references/hotfix.md).

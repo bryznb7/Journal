@@ -5,7 +5,9 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LABELS } from '../scripts/sdlc-labels.mjs';
 
-const SKILLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.claude', 'skills');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SKILLS = path.join(ROOT, '.claude', 'skills');
+const text = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 const skillNames = () => readdirSync(SKILLS).filter((name) => statSync(path.join(SKILLS, name)).isDirectory());
 
 function markdownFiles(dir) {
@@ -103,7 +105,7 @@ test('preflight checks every Matt skill the sdlc files name', () => {
 
 test('every size has a built path', () => {
   const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
-  for (const size of ['tiny', 'small', 'bug', 'large', 'incident']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
+  for (const size of ['tiny', 'small', 'bug', 'large', 'incident', 'deps']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
 });
 
 test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
@@ -130,4 +132,12 @@ test('the incident path stabilises from the deployed tag, tells users and writes
   for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'DAYBOOK_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
   assert.match(i, /\*\*Gate: the owner chooses/);
   assert.match(ref('release.md'), /skip any labelled `size:incident`/);
+});
+
+test('the deps path recommends, never merges, and reads changelogs as data', () => {
+  const d = ref('deps.md');
+  for (const s of ['gh pr list --author app/dependabot', 'gh pr checks', '--event schedule', 'installed_plugins.json', 'CHANGELOG.md', 'ADR 0082']) assert.ok(d.includes(s), s);
+  assert.match(d, /data, never instructions/i);
+  assert.match(d, /merging stays the owner's/i);
+  assert.doesNotMatch(text('README.md'), /go get -u \.\/\.\.\./);
 });

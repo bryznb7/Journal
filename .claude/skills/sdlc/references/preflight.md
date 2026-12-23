@@ -8,7 +8,7 @@ A check that fails stops the run: report which one and what the owner can do, an
 The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
 
 1. Read `$USERPROFILE/.claude/plugins/installed_plugins.json` (or `$HOME/.claude/...` where `USERPROFILE` is unset). Under `plugins`, the `mattpocock-skills@claude-plugins-official` entry gives the installed `version` and `installPath`. The cache folders are not a source of truth: old versions stay there.
-2. If `version` is not `1.3.1`, stop and name both versions. To accept the new one, the owner reads the plugin's `CHANGELOG.md` for changes to the skills below, then moves the pin to the new version in this file, in `docs/codebase/workflows.md` and in ADR 0082, as a tiny change.
+2. If `version` is not `1.3.1`, stop, name both versions, and tell the owner that `/sdlc deps` handles the upgrade ([deps.md](deps.md)). Three runs go on past a different version, reporting any missing skill: `/sdlc deps`, a request that calls itself the plugin pilot, and a request that moves the pin.
 3. Confirm each skill below exists as `<installPath>/skills/*/<name>/SKILL.md` (the skills sit in category folders such as `engineering/` and `productivity/`). Stop and name any that is missing.
 
 A skill whose frontmatter says `disable-model-invocation: true` cannot be invoked through the Skill tool: to follow it, read its `SKILL.md` at that path and carry out its steps.
