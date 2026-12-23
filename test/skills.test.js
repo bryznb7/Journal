@@ -139,5 +139,7 @@ test('the deps path recommends, never merges, and reads changelogs as data', () 
   for (const s of ['gh pr list --author app/dependabot', 'gh pr checks', '--event schedule', 'installed_plugins.json', 'CHANGELOG.md', 'ADR 0082']) assert.ok(d.includes(s), s);
   assert.match(d, /data, never instructions/i);
   assert.match(d, /merging stays the owner's/i);
+  assert.doesNotMatch(d, /gh pr merge/);
+  assert.ok(ref('preflight.md').includes('(deps.md)'));
   assert.doesNotMatch(text('README.md'), /go get -u \.\/\.\.\./);
 });

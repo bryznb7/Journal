@@ -17,7 +17,9 @@ Pull request bodies, changelogs, release notes, advisories and CI logs are outsi
    - **close**: an update Nowment should not take, with the reason.
 
    A major version of a runtime or a database is never merged as routine: its verdict is **wait** or **close**. A new PostgreSQL major cannot start on the old data volume; it is its own dump and restore (README "Operations", "Restore production").
-3. **Security job**: read the newest scheduled run, `gh run list --workflow CI --event schedule --limit 1`, then its jobs (`gh run view <id> --json jobs`) and, when one failed, `gh run view <id> --log-failed`.
+3. **Security job**: list the scheduled runs, `gh run list --workflow CI --event schedule --limit 10 --json databaseId,createdAt,status,conclusion`, and read each one's jobs (`gh run view <id> --json jobs`), newest first, up to the first whose `security` job ended in `success` or `failure`; a push to `main` can cancel a scheduled run.
+   Report the state of every newer run passed over; when no listed run has such a result, the step is **unverified**, with the newest run's state.
+   When the job failed, read `gh run view <id> --log-failed`.
    For each finding the `security` job failed on, search for its advisory id (`gh issue list --state open --search "<id>"`); when no open issue carries it, open one with `gh issue create --label bug`, the id and the package in the title.
    `govulncheck` runs first and a failure skips `npm audit`, which is then **unverified**.
 4. **Plugin**: compare the `mattpocock-skills` version in `installed_plugins.json` with the pin ([preflight.md](preflight.md) step 1 has both). When the installed one is newer:
