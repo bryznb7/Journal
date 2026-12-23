@@ -1,0 +1,10 @@
+services:
+  api:
+    image: "ghcr.io/bryznb7/daybook-api:${DAYBOOK_VERSION:?set it from the release's release.env through DAYBOOK_E2E_RELEASE_ENV}@${DAYBOOK_API_DIGEST:?set it from the release's release.env through DAYBOOK_E2E_RELEASE_ENV}"
+    build: !reset null
+    pull_policy: missing
+
+  web:
+    image: "ghcr.io/bryznb7/daybook-web:${DAYBOOK_VERSION:?set it from the release's release.env through DAYBOOK_E2E_RELEASE_ENV}@${DAYBOOK_WEB_DIGEST:?set it from the release's release.env through DAYBOOK_E2E_RELEASE_ENV}"
+    build: !reset null
+    pull_policy: missing

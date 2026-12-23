@@ -1,0 +1,96 @@
+{
+  "format": "e1",
+  "email": "fixture@example.test",
+  "password": "invented fixture password ü 7x",
+  "authSecret": "8ORwzV5hedXpLbel_VvwZzX9C9wCJe_UHErmmaDrnB8",
+  "userId": 4242,
+  "recoveryKey": "7EV4-5CTT-YEAE-9E0G-5ZVR-Y0FF-2M4T-FH5D",
+  "wrapped": {
+    "password": "e1.kVAN1r0CNKnl9qhip8HBpCDvlV2n8kGQnFxRDeR6qYQQObrlaylJ6z9VAMSL43jyMfOhIyKnbvchVw7l",
+    "recovery": "e1.ZomEv6UvmheoTzjGwBDKTdaHkxxFC1W4cWRMAd8mjSNJFyi4zyNoPc-L-q6VS-ixVVYY0RxSTul-yd11"
+  },
+  "fields": {
+    "journal": {
+      "scope": "2026-09-01",
+      "sealed": "e1.ABHmyjjOLNE_QCgfZzuh1ztbsMwFTQ5kIw3I7kBv9ip3jbJajNT1qhLfzFKHvkKI3FQ-B1MFLadPNOJJuslVYC8LvAuwDmiaSdh_C10",
+      "plain": "Tagebuch ü 日記 🌱\nA quiet invented morning."
+    },
+    "journal-excerpt": {
+      "scope": "2026-09-01",
+      "sealed": "e1.GQcw6mIYK68eZKt1DNRE6hJ2mUktUzViqt4a27wfmTiAAsFz4yIMC97yfAHhQmxhOYnH7S8qO4OqVkazJqhU9QaFYVuVzzeuWgcYNaY",
+      "plain": "Tagebuch ü 日記 🌱 A quiet invented morning."
+    },
+    "thought-title": {
+      "scope": null,
+      "sealed": "e1.hqyRmVuvSRZ_8kfA3DPCvDbEFFt2yXYQuIQPn6tqrThvbkVu8Z_5VgrsxidewPR255zAAvbkI3Bv7A",
+      "plain": "Ein Gedanke über Gärten 🌷"
+    },
+    "thought": {
+      "scope": null,
+      "sealed": "e1.i5529IwMjowmoS56HRlgQCcqMqdtwWU6ZGWAPNfIUJmBuFQh7spKr42BJ4zxwYESr2s5PMcUH3bmU-wpLIOYg7wdJZ9bb6dPJjVzLS920tg",
+      "plain": "Invented thought: die Äpfel schmecken süß. 果物"
+    },
+    "thought-excerpt": {
+      "scope": null,
+      "sealed": "e1.bznirwBJjkeRHpid8muHZeZ9tltRqWgWB6XhE6JT6ZqAvz8KiyhahRg3yQNL_biB9YOoV0QKeQ14TWvzGNXj4qm2kHUvJL7OEPHsf7BUWK4",
+      "plain": "Invented thought: die Äpfel schmecken süß. 果物"
+    },
+    "type": {
+      "scope": null,
+      "sealed": "e1.lCSZbokLMS4JBSxKG5ydtGOJZjNtgRlyN_7f4u8BnBn86ig7og",
+      "plain": "Idée ✨"
+    },
+    "wish-title": {
+      "scope": null,
+      "sealed": "e1.Ciy-We4FtBQI8MMIZUY8XMfPiaNwevHbZWn78li4jpI38gStoNjI1qbjMZ4ydhFT8E92",
+      "plain": "Besuch in Kyōto 京都"
+    },
+    "wish-notes": {
+      "scope": null,
+      "sealed": "e1.-c2CHglAE2sA4KH5s1-jeco-C0EMv5qu4cjnOsgRD7JgQj6gl6ynctuLU1EiMX_ebYuS-yvp4VI0T72MPEjk5WI47pcJCM9K",
+      "plain": "Im Frühling, wenn die Kirschen blühen 🌸"
+    },
+    "wish-category": {
+      "scope": null,
+      "sealed": "e1.zr23vvN2J4eexcyypzlormP4yMkc4h8MZuUslbhfGX1YUy9Ba3wQ7FU",
+      "plain": "Reisen · 旅"
+    },
+    "place": {
+      "scope": "2026-09-01",
+      "sealed": "e1.MfQxO1HLqnwsNRyJosXQlmjbK-MxCzZ_2Uy1ngoDePuMxQGaG8MZGfe9ty4fZL5tIFGx5fJMOpVFttsViffr5W4rjObr1E8Xzm2HBl2q9kJMyOe4ptU3iyrKnxeC3HArzsViEus3PSI",
+      "plain": "{\"lat\":47.3769,\"lon\":8.5417,\"accuracy\":25,\"label\":\"Café Invented, Zürich\"}"
+    },
+    "media-meta": {
+      "scope": "d7a489e7-25d6-4526-9f96-a72b9b707d55",
+      "sealed": "e1.7fzSm8Tb21cC8MZhMf9frEbOXTD0etP5k3lk40czdsbdg5P15CbTVN3CMoN6wl18mauneGBMgt-B5Q2StzBJkQVbSbHk19oLmJ_YsVzOexLPygkf",
+      "plain": "{\"name\":\"invented-föto 写真.jpg\",\"type\":\"image/jpeg\"}"
+    },
+    "media": {
+      "scope": "d7a489e7-25d6-4526-9f96-a72b9b707d55",
+      "sealed": "e1.fqkdOqiHMzG-6ALFUPQoQF3tvaD2as32RInPmA6IaYofV5Uxi5BXmpDGturcMAJ1OxK-dhVR",
+      "plain": "invented media text ü 音"
+    },
+    "media-thumb": {
+      "scope": "d7a489e7-25d6-4526-9f96-a72b9b707d55",
+      "sealed": "e1.UVtRO7vpKR2jkridBgEUZb8JO1Aae5rIaKHPMQ5ZME697p0q3jN8cgZ1eSX47_-9nRglJhoXf8c5KQ",
+      "plain": "invented thumbnail text ü 画"
+    }
+  },
+  "thoughtPlace": {
+    "scope": "thought",
+    "sealed": "e1.N0Hkw8lZrkrIb_v1Ng1SCJrMXVVS9rYO5Ukr7P0XKAMmgRMZ5-_2A61MbwjH5Izf4Af0cXrIimVbIq9Zelg2m1kBu37aWnyzzNVLVKxLpYCGXfqFS2MibRdJRqKkTCFMftGP",
+    "plain": "{\"lat\":null,\"lon\":null,\"accuracy\":null,\"label\":\"Erfundener Garten 庭\"}"
+  },
+  "files": {
+    "media": {
+      "scope": "d7a489e7-25d6-4526-9f96-a72b9b707d55",
+      "sealed": "qLKjceCXYuNEYzVoVzH4T7QgOmE3bR-kfnCICJNADgoGjh9erzPyAzEqdq9jVJ-o2F9GfsBq6x44SPfMGc6YP9aYDnL1nph20XS63ULOIhxvH5Lv8kI4OLANreI",
+      "plainSha256": "fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108"
+    },
+    "media-thumb": {
+      "scope": "d7a489e7-25d6-4526-9f96-a72b9b707d55",
+      "sealed": "J-PO4HF9OlypZL5Jf9OyQu279xU9V7prmNofaSB_veWfoYlhgnwqa9IpRP8pXBz0H5TlYl1UYkbWnfxq6x6L_8aXb2f0U_kIjXaIffytQaHwkngaU4Nyar8X7Pc",
+      "plainSha256": "47f7e1441be49b5e4701d19e2af2c31a5ee056914c03bd8d6249bdb085bb374d"
+    }
+  }
+}

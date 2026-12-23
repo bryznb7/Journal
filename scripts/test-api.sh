@@ -65,8 +65,11 @@ if [ -n "$unformatted" ]; then
 fi
 
 go_opts=(--network "$name" -e DAYBOOK_TEST_DATABASE_URL="$(url daybook_test)")
+rm -f "$root/apps/api/coverage.out"
+profile=()
+if [ "$packages" = ./... ] && [ "$#" -eq 0 ]; then profile=(-coverprofile=coverage.out); fi
 set +e
-out=$(go_run sh -c 'go vet ./... && go test -count=1 -p 1 -v "$@"' sh "$@" "$packages" 2>&1)
+out=$(go_run sh -c 'go vet ./... && go test -count=1 -p 1 -v "$@"' sh "${profile[@]}" "$@" "$packages" 2>&1)
 code=$?
 set -e
 

@@ -1,4 +1,5 @@
 .next
 node_modules
+coverage/
 npm-debug.log
 test/api-shapes.test.ts

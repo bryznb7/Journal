@@ -1,2 +1,3 @@
 #!/usr/bin/env bash
+unset $(git rev-parse --local-env-vars)
 exec bash scripts/ci.sh --fast

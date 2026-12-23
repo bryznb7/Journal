@@ -17,9 +17,13 @@ if [ ! -d apps/web/node_modules ]; then
 fi
 
 step "npm test (root + web unit tests)"
+COVERAGE_SINCE=$(date +%s)
+export COVERAGE_SINCE
 npm test
 
 if $fast; then
+  step "coverage"
+  node scripts/coverage.mjs --web-only
   printf '\nci (fast): passed\n'
   exit 0
 fi
@@ -31,6 +35,28 @@ fi
 
 step "workflow lint (actionlint)"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo rhysd/actionlint:1.7.12
+
+step "secret scan (gitleaks)"
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  echo "this clone is shallow, so the secret scan would miss history; run: git fetch --unshallow" >&2
+  exit 1
+fi
+repo_dir=$(pwd -W 2>/dev/null || pwd)
+git_dir=$(cd "$(git rev-parse --git-common-dir)" && (pwd -W 2>/dev/null || pwd))
+head=$(git rev-parse HEAD)
+gitleaks_args=(git /gitdir "--log-opts=$head --tags --remotes" --redact --no-banner --no-color --verbose --exit-code 1)
+if [ -f .gitleaks.toml ]; then gitleaks_args+=(--config /repo/.gitleaks.toml); fi
+if [ -f .gitleaksignore ]; then gitleaks_args+=(--gitleaks-ignore-path /repo/.gitleaksignore); fi
+scan_status=0
+scan=$(MSYS_NO_PATHCONV=1 docker run --rm -v "$repo_dir:/repo:ro" -v "$git_dir:/gitdir:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 "${gitleaks_args[@]}" 2>&1) || scan_status=$?
+printf '%s\n' "$scan"
+if [ "$scan_status" != 0 ]; then
+  exit 1
+fi
+if grep -q ' ERR ' <<<"$scan" || ! grep -qE ' [1-9][0-9]* commits scanned' <<<"$scan"; then
+  echo "gitleaks did not read the whole history" >&2
+  exit 1
+fi
 
 step "production overlay"
 overlay_env=$(mktemp)
@@ -64,6 +90,9 @@ fi
 
 step "staticcheck + go vet + go test (scripts/test-api.sh)"
 bash scripts/test-api.sh
+
+step "coverage"
+node scripts/coverage.mjs
 
 step "sqlc drift"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff

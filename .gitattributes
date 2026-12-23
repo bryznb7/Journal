@@ -4,3 +4,4 @@ apps/web/public/offline.js text eol=lf
 apps/web/public/offline-theme.js text eol=lf
 .githooks/* text eol=lf
 apps/api/internal/httpapi/testdata/shapes/*.json text eol=lf
+apps/web/test/fixtures/crypto/*.json -text

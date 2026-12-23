@@ -1,0 +1,19 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "invented values of the e1 decrypt fixture"
+targetRules = ["generic-api-key"]
+paths = ['''^apps/web/test/fixtures/crypto/e1\.json$''']
+
+[[allowlists]]
+description = "the self-signed localhost key of the ops-check tests"
+targetRules = ["private-key"]
+paths = ['''^test/fixtures/ops-check/key\.pem$''']
+
+[[allowlists]]
+description = "the 87-character VAPID public key constant of the push tests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^apps/web/test/push\.test\.ts$''']
+regexes = ['''^[A-Za-z0-9_-]{87}$''']

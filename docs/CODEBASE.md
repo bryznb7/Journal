@@ -20,19 +20,19 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 
 | Area file | Read it when your work touches |
 |---|---|
-| [`codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page, appearance, the installable app |
-| [`codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
-| [`codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
-| [`codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
-| [`codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters |
-| [`codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle with its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs` and `scripts/sdlc-release.mjs`, `docs/agents/`, the `delete-comment` skill, `scripts/ops-check.mjs` |
+| [`docs/codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page, appearance, the installable app |
+| [`docs/codebase/accounts.md`](codebase/accounts.md) | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
+| [`docs/codebase/api.md`](codebase/api.md) | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
+| [`docs/codebase/operations.md`](codebase/operations.md) | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
+| [`docs/codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
+| [`docs/codebase/workflows.md`](codebase/workflows.md) | the `/sdlc` development lifecycle with its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs` and `scripts/sdlc-release.mjs`, `docs/agents/`, the `delete-comment` skill, `scripts/ops-check.mjs` |
 
-How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `codebase/web.md`, before changing a screen's design.
+How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `docs/codebase/web.md`, before changing a screen's design.
 
 ## Decisions
 
-Code carries no comments; `scripts/comments.mjs` enforces it with a ratchet (see [`codebase/testing.md`](codebase/testing.md)).
-The reasons behind the code live in the architecture decision records under [`adr/`](adr/README.md), and known shortcuts live in GitHub issues.
+Code carries no comments; `scripts/comments.mjs` enforces it with a ratchet (see [`docs/codebase/testing.md`](codebase/testing.md)).
+The reasons behind the code live in the architecture decision records under [`docs/adr/`](adr/README.md), and known shortcuts live in GitHub issues.
 Read the ADRs for an area before changing a decision there.
 
 ## Before you finish
