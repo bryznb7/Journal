@@ -147,16 +147,17 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   useEffect(() => {
     const controller = new AbortController();
+    let leaving = false;
     readWithLimit(fetch, "/api/auth/me", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
-        if (response.status === 401) { await signedOutElsewhere(null); return; }
+        if (response.status === 401) { leaving = true; await signedOutElsewhere(null); return; }
         if (!response.ok) throw new Error("Account unavailable.");
         const signedIn = await response.json() as Account;
         setAccount(signedIn);
         try { rememberOfflineUser(localStorage, signedIn.id); } catch {}
       })
       .catch((error: Error) => { if (error.name !== "AbortError") setLoadError(true); })
-      .finally(() => { if (!controller.signal.aborted) setLoaded(true); });
+      .finally(() => { if (!controller.signal.aborted && !leaving) setLoaded(true); });
     return () => controller.abort();
   }, []);
 
@@ -217,7 +218,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,
     save: (next) => plainApi<Settings>("/api/settings", {
-      method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(next)
+      method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(next)
     }),
     apply: (next) => { if (identity.getUserId()) applySettings(next); },
     onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); }
@@ -352,7 +353,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     try {
       await settingsWriter.update({ appearanceMode: choice.next.appearanceMode }, async () => {
         const saved = await api<Settings>("/api/settings", {
-          method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(choice.body)
+          method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(choice.body)
         });
         if (identity.getUserId() === userId) setStatus("Appearance saved.", "success");
         return saved;
