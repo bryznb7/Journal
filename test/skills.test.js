@@ -128,6 +128,14 @@ test('privacy impact is asked at sizing and the spec, and holds the release', ()
   assert.match(ref('release.md'), /privacy-impact/);
 });
 
+test('the register exists in the Article 30 shape and the privacy check uses it', () => {
+  const r = text('docs/reference/personal-data.md');
+  assert.match(r, /\| Data \| Purpose \| Where it is stored \| Who can read it \| How long \| How it is deleted \|/);
+  for (const s of ['Article 30', 'end-to-end', 'Cloudflare Turnstile', 'restic', '14 days']) assert.ok(r.includes(s), s);
+  assert.doesNotMatch(ref('privacy.md'), /not written yet/);
+  assert.match(ref('privacy.md'), /docs\/reference\/personal-data\.md/);
+});
+
 test('the incident path stabilises from the deployed tag, tells users and writes a postmortem', () => {
   const i = ref('incident.md');
   for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'DAYBOOK_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
