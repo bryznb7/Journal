@@ -37,10 +37,9 @@ export const icons = {
 
 export const sectionIcon = (section: Section): ReactNode => icons[section];
 
-export const leafMark = (
-  <svg viewBox="0 0 20 24" aria-hidden="true" focusable="false" className="leaf-mark">
-    <rect className="leaf-mark-sheet" x="1.25" y="1.25" width="17.5" height="21.5" rx="3" />
-    <path className="leaf-mark-top" d="M.5 4.25A3.75 3.75 0 0 1 4.25.5h11.5a3.75 3.75 0 0 1 3.75 3.75V8H.5Z" />
-    <rect className="leaf-mark-day" x="6" y="11.5" width="8" height="7" rx="1" />
+export const brandMark = (
+  <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" className="logo-mark">
+    <path d="M9 10A2 2 0 0 1 11 8H15.5A2 2 0 0 1 17.2 9L31 30.5V22A2 2 0 0 1 33 20H37A2 2 0 0 1 39 22V38A2 2 0 0 1 37 40H32.5A2 2 0 0 1 30.8 39L17 17.5V38A2 2 0 0 1 15 40H11A2 2 0 0 1 9 38Z" />
+    <path className="logo-mark-dot" d="M30.5 11.5A4.5 4.5 0 1 0 39.5 11.5A4.5 4.5 0 1 0 30.5 11.5Z" />
   </svg>
 );

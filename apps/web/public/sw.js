@@ -1,5 +1,5 @@
-// precache-hash: 38ae665a3cf9e0c86fa8e6f8b3ce389aff8c7780b420bf2eded91018b965b3ef
-const CACHE = "daybook-static-v12";
+// precache-hash: 8cb5513d3c885eb437288df20f2dc08e17a0ea01100637fc7a53df0e7b8ce530
+const CACHE = "daybook-static-v13";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 self.addEventListener("install", (event) => {

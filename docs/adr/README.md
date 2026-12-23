@@ -99,3 +99,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0083](0083-documentation-is-code-in-four-kinds.md) | Repository | Documentation is code, each page one Diátaxis kind, reference generated where possible |
 | [0084](0084-releases-are-semver-images-deployed-by-digest.md) | Operations | Releases are SemVer tags from release-please, deployed as registry images by digest |
 | [0085](0085-sdlc-plans-run-as-a-session-chain.md) | Repository | The SDLC plans left after Plan 2 run as a session chain that merges on the owner's label |
+| [0086](0086-one-brand-mark.md) | Web | One brand mark, the N with a dot, drawn from the app's own tokens |

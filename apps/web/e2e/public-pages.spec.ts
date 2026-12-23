@@ -355,6 +355,21 @@ for (const viewport of [DESKTOP, PHONE]) {
   }
 }
 
+test("the landing header shows the N mark with its dot in each theme's red", async ({ browser, baseURL }, testInfo) => {
+  for (const [mode, red] of [["light", "rgb(217, 58, 63)"], ["dark", "rgb(240, 113, 116)"]] as const) {
+    const { context, page } = await open(browser, baseURL, DESKTOP, mode);
+    try {
+      await page.goto("/");
+      const home = page.getByRole("banner").getByRole("link", { name: "Nowment" });
+      await expect(home.locator("svg.logo-mark path")).toHaveCount(2);
+      expect(await home.locator(".logo-mark-dot").evaluate((dot) => getComputedStyle(dot).fill)).toBe(red);
+      await page.getByRole("banner").screenshot({ path: testInfo.outputPath(`after-${mode}.png`) });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("unseeded visitors get System and the system colour scheme", async ({ browser, baseURL }) => {
   const bodyBg = async (mode?: Mode, colorScheme?: "dark") => {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode, colorScheme);

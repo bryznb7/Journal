@@ -32,7 +32,7 @@ import { ConfirmDialog } from "./confirm-dialog";
 import { UpdateBanner } from "./update-banner";
 import { InstallButton } from "./install-button";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
-import { icons, leafMark, sectionIcon, type Section } from "./icons";
+import { icons, brandMark, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
 import { ShellSkeleton } from "./shell-skeleton";
 import { useClientValue } from "./use-client-value";
@@ -421,7 +421,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className={`app-shell ${styles.shell}`}>
         <header className={styles.topBar}>
-          <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{leafMark}<span className={styles.brandName}>Nowment</span></Link>
+          <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></Link>
           <div className={styles.topActions}>
             <button type="button" className={styles.iconButton} aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
             {accountToggle(styles.iconButton, avatar, `Account menu for ${name}`)}
@@ -429,7 +429,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         </header>
         <aside className={styles.sidebar} id="app-sidebar" aria-label="Sidebar">
           <div className={styles.sideTop}>
-            <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{leafMark}<span className={styles.brandName}>Nowment</span></Link>
+            <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></Link>
             <button type="button" className={styles.collapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="app-sidebar" onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
           <button type="button" className={styles.searchButton} aria-label="Search your journal" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={() => openSearch()}>

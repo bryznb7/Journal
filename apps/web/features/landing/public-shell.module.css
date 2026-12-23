@@ -32,8 +32,8 @@
   align-items: center;
   gap: 10px;
   color: var(--ink);
-  font: 800 18px/1 var(--ui);
-  letter-spacing: -.02em;
+  font: 600 18px/1 var(--ui);
+  letter-spacing: -.015em;
   text-decoration: none;
 }
 
@@ -48,10 +48,10 @@
   background: var(--soft);
 }
 
-.brand :global(.leaf-mark),
-.footerBrand :global(.leaf-mark) {
-  width: 18px;
-  height: 21px;
+.brand :global(.logo-mark),
+.footerBrand :global(.logo-mark) {
+  width: 26px;
+  height: 26px;
 }
 
 .nav {
