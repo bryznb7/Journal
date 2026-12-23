@@ -10,10 +10,10 @@ Compose sets the api's `DAYBOOK_MEDIA_DIR` to `/data/media` and mounts the `dayb
 `DAYBOOK_TRUST_PROXY` defaults to off, so the API uses the connection's `RemoteAddr` and ignores forwarded headers, the right setting for a directly exposed API.
 Compose hard-codes it on (the API publishes no port, so Caddy is its only client): Caddy sets `X-Real-IP` from `{client_ip}`, overwriting any client value, and the API reads that header for its rate limits.
 A CDN or tunnel in front of Caddy needs a global `servers { trusted_proxies static <its ranges> }` block in `deploy/Caddyfile`, plus `client_ip_headers` when it sends the visitor's address in a header other than `X-Forwarded-For`; without them `{client_ip}` is the CDN's address and every visitor shares one bucket.
-The proxy image is pinned to `caddy:2.11.7-alpine`, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (bumped in the monthly patching routine).
+The proxy image is pinned to an exact `caddy:2.x.y-alpine` tag, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (Dependabot proposes the bumps).
 `.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
 A base-image update in `apps/api` or `apps/web` reaches the server only with the next release, because the server runs the images the `Images` workflow built for a release.
-It also opens one grouped pull request a month, for the monthly patching routine, for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint and TypeScript major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only and TypeScript below 6.1 only, and TypeScript 7's package no longer exports the compiler API that `scripts/comments.mjs` parses with.
+It also opens one grouped pull request a month, which `/sdlc deps` works through, for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint and TypeScript major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only and TypeScript below 6.1 only, and TypeScript 7's package no longer exports the compiler API that `scripts/comments.mjs` parses with.
 PostgreSQL major versions are ignored in `deploy/` too (ADR 0068): a new major cannot start on the previous major's data directory, so a major upgrade is a dump-and-restore done by hand, never a version-update pull request.
 
 ## Security headers and proxy logs
@@ -55,6 +55,10 @@ Real secret values (a production `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `VAPID_PR
 Generate the keys once with the API image's `vapid-keys` command, which prints the two key lines; `VAPID_SUBJECT` is a `mailto:` or `https:` contact.
 Changing the keys needs `DELETE FROM push_subscriptions` and a save of the reminder on each device.
 `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256` are passed to the web service only, for `/.well-known/assetlinks.json` (empty in `deploy/.env.example`; restart the web container after a change); the README "Google Play" section is the store runbook.
+`DAYBOOK_FLAGS` is passed to the web service only: a comma-separated list of names from `apps/web/lib/flags.json` to turn on beyond the flags already on there (empty by default; unknown names are ignored; restart the web container after a change).
+`scripts/e2e-ci.sh` sets it to every registered name.
+`DAYBOOK_NOTICE` is passed to the web service only: the site notice shown to signed-out visitors on the landing page, such as during an outage (empty by default, cut at 280 characters; restart the web container after a change, see the README "Operations" section).
+`scripts/e2e-ci.sh` sets it to a sample sentence that the public pages spec expects on `/`.
 `DAYBOOK_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
 `deploy/.env` and `data/` are ignored.
 

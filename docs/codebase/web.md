@@ -248,6 +248,9 @@ The invitation answer offers a `mailto:` to `DAYBOOK_CONTACT_EMAIL` with the sub
 `/delete-account` (`app/delete-account/page.tsx`, `features/help/delete-account-text.tsx`, a dynamic server page like `/help`) is the account deletion page the Google Play listing links to: the steps, what is deleted, what backups (about 8 weeks, from `--keep-weekly 8`) and logs (14 days) keep, and a `mailto:` to the contact address for people who cannot sign in; it is linked from Help, not from the footer.
 `/.well-known/assetlinks.json` (`app/.well-known/assetlinks.json/route.ts`, `lib/assetlinks.ts`) answers the Digital Asset Links statement for the Play app from `DAYBOOK_ANDROID_PACKAGE` (a Java-style package name) and `DAYBOOK_ANDROID_CERT_SHA256` (one to five comma-separated `AA:BB:…` SHA-256 fingerprints), read per request, and 404 when either is unset or invalid.
 The product name comes from `PRODUCT_NAME` and `lib/contact.ts` validates `DAYBOOK_CONTACT_EMAIL`.
+Feature flags are listed in the registry `lib/flags.json`, one `{since, issue, on}` entry per lower-case name, checked and reported on by `scripts/flags.mjs`.
+A server component asks `flagOn(name)` (`lib/flags.ts`), which reads `DAYBOOK_FLAGS` on each request and is true when the entry has `on` or the comma-separated setting names it.
+A client component never reads a flag itself: a server component passes it the boolean as a prop.
 The owner's legal facts come from seven variables passed to `web` and `api` by `deploy/compose.yaml`: `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`, a real day).
 `legalText` in `lib/legal.ts` trims Unicode white space from a value, as Go's `strings.TrimSpace` does, and treats it as unset when it is empty, over 120 code points, or holds a control character, `<` or `>`; `legalDate` also needs a real `YYYY-MM-DD` day.
 The legal pages are final, with no draft state: `legalValues(env)` throws, naming each unset variable, when any of the seven is unset, so `/privacy` and `/terms` answer 500 instead of showing a placeholder.
@@ -317,6 +320,8 @@ The replacing device is told (`otherDevice`) and can load the other text in one 
 ## Landing page and stale sessions
 
 Without a `daybook_session` cookie, `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie; `LandingPage` reads no owner settings, so it never answers 500 for them.
+`app/page.tsx` calls `await connection()` and, for a signed-out visitor, renders `SiteNotice` (`features/landing/site-notice.tsx`) above the landing page with `DAYBOOK_NOTICE`, the owner's outage notice, read on each request.
+`noticeText` makes it one line of at most 280 characters (a longer one ends in `…`); an unset or blank value renders nothing, the text is never read as markup, and a signed-in visitor does not get it.
 With the cookie it shows "Opening Nowment…" and redirects on the client to the mapped legacy hash or `/dashboard`; the cookie is only a hint and the shell still verifies the session.
 Signed-out visitors with a legacy hash are mapped the same way and then sent to sign-in.
 When the page runs as an installed app (`display-mode: standalone`, or `navigator.standalone` on iOS), a signed-out `/` without a hash is replaced with `/sign-in` by `features/landing/standalone-redirect.tsx`, so the landing page is only for browser visitors; it flashes briefly first, because the server cannot tell whether the app is installed.

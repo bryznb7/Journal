@@ -5,7 +5,7 @@ Recorded: 2026-12-01, from code comments.
 
 ## Context
 
-The web image is built once and configured at start through environment variables that `deploy/compose.yaml` passes to the `web` service: `DAYBOOK_CONTACT_EMAIL`, the `DAYBOOK_LEGAL_*` values, `TURNSTILE_SITE_KEY`, `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256`.
+The web image is built once and configured at start through environment variables that `deploy/compose.yaml` passes to the `web` service: `DAYBOOK_CONTACT_EMAIL`, the `DAYBOOK_LEGAL_*` values, `TURNSTILE_SITE_KEY`, `DAYBOOK_NOTICE`, `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256`.
 Next.js may prerender a server component that reads no request data during `next build`, where these variables are unset, and serve that output from then on.
 A value read that way would be baked into the image, and an owner's change would need a rebuild.
 
@@ -13,7 +13,7 @@ A value read that way would be baked into the image, and an owner's change would
 
 Every server page or route handler that reads a runtime setting from `process.env` first calls `await connection()` from `next/server`.
 That makes it dynamic, so the setting is read from the environment on every request.
-The pages are `/privacy` and `/terms` (legal and contact settings), `/help` and `/delete-account` (the contact address), `/sign-in`, `/sign-up`, `/forgot-password` and `/verify-email` (the Turnstile site key), and the `/.well-known/assetlinks.json` route (the Android settings).
+The pages are `/` (the site notice), `/privacy` and `/terms` (legal and contact settings), `/help` and `/delete-account` (the contact address), `/sign-in`, `/sign-up`, `/forgot-password` and `/verify-email` (the Turnstile site key), and the `/.well-known/assetlinks.json` route (the Android settings).
 
 ## Consequences
 
@@ -24,6 +24,7 @@ A new page or route that reads `process.env` needs the same call.
 
 ## Code
 
+- `apps/web/app/page.tsx`: `Home`
 - `apps/web/app/privacy/page.tsx`: `PrivacyPage`
 - `apps/web/app/terms/page.tsx`: `TermsPage`
 - `apps/web/app/help/page.tsx`: `HelpPage`

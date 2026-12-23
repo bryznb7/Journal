@@ -32,6 +32,7 @@ The release PR is ready when every one of these holds:
   - `apps/api/internal/httpapi/handler.go` (`minWebContract`) and `apps/web/lib/api.ts` (`API_CONTRACT`), with the HTTP routes they guard;
   - `apps/web/lib/backup.ts`, the backup format;
   - `apps/web/lib/crypto.ts` (including the `dearo-*` encryption labels) and `apps/web/lib/vault.ts`, the encrypted data format.
+- **Privacy-impact changes are complete**: for each issue in `gh issue list --label stage:release --label privacy-impact --state open --json number`, find its merged PRs as step 4 does. When none of them changes the files [privacy.md](privacy.md) names under "Before release", the release PR is not ready: name the issue and the files it left unchanged.
 - **Google Play follow-ups are named**:
   - a listed commit that changes what people see in the app needs new store screenshots (`npm --prefix apps/web run build`, then `node scripts/store-assets.mjs`), the owner's call;
   - a change to the name, icons, `start_url` or theme colours in `apps/web/app/manifest.ts`, or to `apps/web/app/.well-known/assetlinks.json/` or `apps/web/app/delete-account/`, touches the Play listing.
@@ -70,7 +71,8 @@ Ask the owner for the host, run `node scripts/ops-check.mjs https://<host>`, and
 
 Then close the shipped issues.
 Run `git fetch origin --tags` first, so the new tag exists locally.
-For each issue in `gh issue list --label stage:release --state open --json number`:
+In `gh issue list --label stage:release --state open --json number,labels`, skip any labelled `size:incident`: it stays at `stage:release`, and [incident.md](incident.md) closes it after its postmortem.
+For each of the others:
 
 1. Find the merged PRs that ship it: `gh pr list --state merged --limit 200 --json number,headRefName,mergeCommit,body --jq '.[] | select(((.body // "") | test("(?m)^Refs #<n>\\r?$")) or (.headRefName | startswith("bryznb7/<n>-"))) | {number, oid: .mergeCommit.oid}'`. A PR ships the issue only when its body has a line that is exactly `Refs #<n>`, which [pr.md](pr.md) writes, or its branch is named for the issue; a PR that only mentions `#<n>` in its text does not count, and `gh pr list --search` is never used here, because it matches any text. Run it in Git Bash: Windows PowerShell strips its inner quotes.
 2. When none is found, never close the issue: leave it at `stage:release`, and ask the owner which PR shipped it.

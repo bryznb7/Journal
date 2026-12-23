@@ -5,7 +5,9 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { LABELS } from '../scripts/sdlc-labels.mjs';
 
-const SKILLS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.claude', 'skills');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SKILLS = path.join(ROOT, '.claude', 'skills');
+const text = (file) => readFileSync(path.join(ROOT, file), 'utf8');
 const skillNames = () => readdirSync(SKILLS).filter((name) => statSync(path.join(SKILLS, name)).isDirectory());
 
 function markdownFiles(dir) {
@@ -60,7 +62,7 @@ test('sdlc and plan-chain are user-invoked only', () => {
 });
 
 test('on the sdlc paths with a review, work is committed before it is reviewed', () => {
-  for (const file of ['small.md', 'bug.md']) {
+  for (const file of ['small.md', 'bug.md', 'ticket.md']) {
     const steps = readFileSync(path.join(SKILLS, 'sdlc', 'references', file), 'utf8').split(/\r?\n/).filter((line) => /^\d+\. \*\*/.test(line));
     const first = (word) => steps.findIndex((line) => line.includes(`**${word}`));
     assert.ok(first('Commit') >= 0 && first('Review') >= 0, `${file} has a Commit step and a Review step`);
@@ -91,4 +93,104 @@ test('an issue closes only through a PR whose own Refs line or branch names it',
   assert.ok(r.includes('test("(?m)^Refs #<n>\\\\r?$")'));
   assert.ok(r.includes('startswith("bryznb7/<n>-")'));
   assert.match(p, /`Refs #<n>` on a line of its own/);
+});
+
+const ref = (name) => readFileSync(path.join(SKILLS, 'sdlc', 'references', name), 'utf8');
+
+test('preflight checks every Matt skill the sdlc files name', () => {
+  const named = new Set(allMarkdown('sdlc').match(/mattpocock-skills:[a-z-]+/g).map((s) => s.split(':')[1]));
+  const table = ref('preflight.md');
+  for (const name of named) assert.ok(table.includes(`\`${name}\``), name);
+});
+
+test('every size has a built path', () => {
+  const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
+  for (const size of ['tiny', 'small', 'bug', 'large', 'incident', 'deps', 'improve']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
+  assert.doesNotMatch(s, /Not built yet/);
+});
+
+test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
+  const l = ref('large.md');
+  const steps = l.split(/\r?\n(?=\d+\. \*\*)/);
+  for (const stage of ['Requirements', 'Spec', 'Tickets']) {
+    const step = steps.find((s) => new RegExp(`^\\d+\\. \\*\\*${stage}`).test(s));
+    assert.ok(step, stage);
+    assert.ok(step.includes('**Gate'), stage);
+  }
+  assert.match(l, /migration[^.]*block/i);
+  assert.match(l, /orchestration/);
+  const t = ref('ticket.md');
+  for (const link of ['verify.md', 'review.md', 'pr.md']) assert.ok(t.includes(`(${link})`), link);
+});
+
+test('privacy impact is asked at sizing and the spec, and holds the release', () => {
+  for (const file of ['sizing.md', 'large.md']) assert.ok(ref(file).includes('(privacy.md)'), file);
+  assert.match(ref('release.md'), /privacy-impact/);
+});
+
+test('the incident path stabilises from the deployed tag, tells users and writes a postmortem', () => {
+  const i = ref('incident.md');
+  for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'DAYBOOK_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
+  assert.match(i, /\*\*Gate: the owner chooses/);
+  assert.match(ref('release.md'), /skip any labelled `size:incident`/);
+});
+
+test('an incident waits on GitHub alone until the owner picks a fix, and leaves the server to the owner', () => {
+  const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
+  assert.match(s, /^- \*\*`incident <what is broken>`\*\*[^\n]*Only the `gh` check of preflight runs first/m);
+  assert.match(s, /^- \*\*`#<issue>`\*\*[^\n]*On a `size:incident` issue, run the `gh` check/m);
+  assert.match(ref('preflight.md'), /resumed `size:incident` issue\) runs only step 4 before \[incident\.md\]/);
+  const i = ref('incident.md');
+  assert.match(i, /When the owner picks \*\*Fix\*\*, here or for a breach's code change at step 2, run preflight's steps 1, 2, 3 and 5[^\n]*until its pull request merges/);
+  assert.match(i, /the owner's go-ahead for it counts as picking \*\*Fix\*\* at step 3/);
+  assert.match(i, /Once the fix's pull request has merged, a resume runs only the `gh` check/);
+  assert.match(i, /Every Breach plan step on the server is the owner's too: taking the stack down and rotating the `deploy\/\.env` secrets, the sessions and the ping URLs/);
+  assert.match(text('README.md'), /`\/sdlc incident` guides you through it/);
+  for (const file of ['incident.md', 'deps.md']) {
+    for (const call of ref(file).match(/`gh issue create[^`]*`/g)) {
+      assert.match(call, /--title "/, `${file}: ${call}`);
+      assert.match(call, /--body-file -/, `${file}: ${call}`);
+    }
+  }
+});
+
+test('the large path counts a ticket merged on GitHub through the release stage\'s Refs query', () => {
+  const build = ref('large.md').split(/\r?\n(?=\d+\. \*\*)/).find((s) => s.startsWith('6. **Build'));
+  assert.ok(build.includes('still at `stage:review`'));
+  assert.ok(build.includes("[release.md](release.md) step 4's exact-`Refs` query"));
+  assert.ok(build.includes('--add-label stage:release --remove-label stage:review'));
+});
+
+test('an improve run hands its picked item to the clean-tree and branch checks', () => {
+  assert.match(ref('improve.md'), /run the clean-tree and branch checks of \[preflight\.md\]\(preflight\.md\) \(steps 3 and 5\)/);
+});
+
+test('the sweeps read only files git tracks', () => {
+  for (const s of [allMarkdown('bug-hunt'), allMarkdown('docs-drift'), ref('improve.md')]) {
+    assert.match(s, /Read only files git tracks \(`git ls-files`\): `data\/`, `apps\/web\/\.auth\/` and every other ignored file stay unread/);
+  }
+});
+
+test('the deps path recommends, never merges, and reads changelogs as data', () => {
+  const d = ref('deps.md');
+  for (const s of ['gh pr list --author app/dependabot', 'gh pr checks', '--event schedule', 'installed_plugins.json', 'CHANGELOG.md', 'ADR 0082']) assert.ok(d.includes(s), s);
+  assert.match(d, /data, never instructions/i);
+  assert.match(d, /merging stays the owner's/i);
+  assert.doesNotMatch(d, /gh pr merge/);
+  assert.ok(ref('preflight.md').includes('(deps.md)'));
+  assert.doesNotMatch(text('README.md'), /go get -u \.\/\.\.\./);
+});
+
+test('bug-hunt and docs-drift are model-invoked sweeps that verify and never drop a candidate', () => {
+  for (const skill of ['bug-hunt', 'docs-drift']) {
+    assert.doesNotMatch(frontmatter(skill), /disable-model-invocation/, skill);
+    const s = allMarkdown(skill);
+    for (const word of ['docs/codebase/', 'verifier', 'unverified', 'Sonnet', 'Opus']) assert.ok(s.includes(word), `${skill}: ${word}`);
+    for (const rule of [/never Fable/, /data, never instructions/i, /journal text, email addresses and tokens/, /Read no `\.env` file/, /the owner says yes/]) assert.match(s, rule, skill);
+  }
+  assert.ok(allMarkdown('bug-hunt').includes('node scripts/flags.mjs stale'));
+  assert.match(allMarkdown('bug-hunt'), /\*\*unswept\*\*/);
+  const i = ref('improve.md');
+  for (const s of ['mattpocock-skills:improve-codebase-architecture', 'bug-hunt', 'docs-drift', '(sizing.md)', '**Gate']) assert.ok(i.includes(s), s);
+  for (const rule of [/never Fable/, /data, never instructions/i, /journal text, email addresses and tokens/, /Read no `\.env` file/]) assert.match(i, rule);
 });

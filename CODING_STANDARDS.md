@@ -53,6 +53,14 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
    Docs follow the Google developer documentation style guide, in plain words.
    Source: ADR 0083.
 
+10. **Unfinished work hides behind a flag, never security.**
+    A change's first ticket creates its flag in `apps/web/lib/flags.json` with `"on": false`, its last ticket sets `"on": true`, and a follow-up ticket removes the flag once it has shipped.
+    The flag's unit tests cover both states.
+    A flag never guards sign-in, sessions, encryption, the backup format or data-format code: those changes ship complete or not at all.
+    `bug-hunt` reports a flag older than 60 days.
+    Why: the e2e run turns every flag on, so only unit tests see a flag off, and a half-shipped security or data change can lose journals.
+    Source: the SDLC design, Feature flags.
+
 ## Enforced by checks
 
 - No comments in code: `scripts/comments.mjs`, run by `npm test` (ADR 0001).

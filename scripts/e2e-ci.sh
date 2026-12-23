@@ -6,6 +6,7 @@ root=$PWD
 project=daybook-e2e
 origin=http://localhost:4318
 contact=help@example.test
+notice="Saving is slow right now. Your writing stays on this device and saves when it can."
 compose_files=(-f "$root/deploy/compose.yaml")
 up_args=(up -d --build --wait)
 
@@ -69,10 +70,13 @@ fi
 export DAYBOOK_LEGAL_OPERATOR="Example Operator" DAYBOOK_LEGAL_REGION="Example Region" DAYBOOK_LEGAL_HOST="Example Host" \
   DAYBOOK_LEGAL_BACKUP_PROVIDER="Example Backups" DAYBOOK_LEGAL_EMAIL_PROVIDER="Mailpit" \
   DAYBOOK_LEGAL_GOVERNING_LAW="the laws of Example" DAYBOOK_LEGAL_EFFECTIVE_DATE=2026-12-01
+DAYBOOK_FLAGS="$(node scripts/flags.mjs all)"
+export DAYBOOK_FLAGS
+export DAYBOOK_NOTICE=$notice
 DAYBOOK_ORIGIN=$origin DAYBOOK_CONTACT_EMAIL=$contact compose "${up_args[@]}"
 node scripts/e2e-account.mjs --origin "$origin" --mailpit http://127.0.0.1:8025 --out apps/web/.auth/e2e.json --env-out "$env_file"
 set -a; . "$env_file"; set +a
 
 cd apps/web
-DAYBOOK_E2E_ALLOW_RESTORE=1 DAYBOOK_E2E_BASE_URL="$origin" DAYBOOK_E2E_STORAGE_STATE=.auth/e2e.json DAYBOOK_E2E_EXPECT_CONTACT=$contact \
+DAYBOOK_E2E_ALLOW_RESTORE=1 DAYBOOK_E2E_BASE_URL="$origin" DAYBOOK_E2E_STORAGE_STATE=.auth/e2e.json DAYBOOK_E2E_EXPECT_CONTACT=$contact DAYBOOK_E2E_EXPECT_NOTICE="$notice" \
   npx playwright test "$@"

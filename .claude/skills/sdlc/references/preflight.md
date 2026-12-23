@@ -1,6 +1,7 @@
 # Preflight
 
-Run every check, in order, before sizing or any change.
+Run the checks in order, before sizing or any change: every check for a request in words or a resumed issue, and only those named in SKILL.md "Arguments" for the other arguments.
+An incident (`/sdlc incident`, or a resumed `size:incident` issue) runs only step 4 before [incident.md](incident.md); steps 1, 2, 3 and 5 run only while a fix is being built, from the owner's **Fix** choice until its pull request merges (incident.md step 3 says when), so a rollback and the steps after recovery wait on GitHub alone.
 A check that fails stops the run: report which one and what the owner can do, and wait.
 
 ## 1. Matt Pocock's plugin
@@ -8,14 +9,18 @@ A check that fails stops the run: report which one and what the owner can do, an
 The lifecycle is pinned to `mattpocock-skills` version **1.3.1**.
 
 1. Read `$USERPROFILE/.claude/plugins/installed_plugins.json` (or `$HOME/.claude/...` where `USERPROFILE` is unset). Under `plugins`, the `mattpocock-skills@claude-plugins-official` entry gives the installed `version` and `installPath`. The cache folders are not a source of truth: old versions stay there.
-2. If `version` is not `1.3.1`, stop and name both versions. To accept the new one, the owner reads the plugin's `CHANGELOG.md` for changes to the skills below, then moves the pin to the new version in this file, in `docs/codebase/workflows.md` and in ADR 0082, as a tiny change.
-3. Confirm each skill below exists as `<installPath>/skills/*/<name>/SKILL.md` (the skills sit in category folders such as `engineering/` and `productivity/`). Stop and name any that is missing.
+2. When `version` is not `1.3.1`, three runs go on to step 3: `/sdlc deps`, a request that calls itself the plugin pilot, and a request that moves the pin. Every other run stops, names both versions and tells the owner that `/sdlc deps` handles the upgrade ([deps.md](deps.md)).
+3. Confirm each skill below exists as `<installPath>/skills/*/<name>/SKILL.md` (the skills sit in category folders such as `engineering/` and `productivity/`). Stop and name any that is missing; only `/sdlc deps` names it and goes on, to take stock of what changed.
+
+A skill whose frontmatter says `disable-model-invocation: true` cannot be invoked through the Skill tool: to follow it, read its `SKILL.md` at that path and carry out its steps.
 
 | Path | Matt skills it uses |
 |---|---|
 | tiny | `pr` |
 | small | `grilling`, `tdd`, `code-review`, `pr` |
 | bug | `diagnosing-bugs`, `tdd`, `code-review`, `pr` |
+| large | `triage`, `grill-with-docs`, `grilling`, `domain-modeling`, `prototype`, `codebase-design`, `to-spec`, `to-tickets`, `implement`, `tdd`, `diagnosing-bugs`, `code-review`, `pr`, `retro`, `writing-for-agents` |
+| improve | `improve-codebase-architecture`, `codebase-design` |
 | release | `wizard` |
 
 Size is decided after preflight, so check the union of all the rows here.

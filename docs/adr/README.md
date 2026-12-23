@@ -103,3 +103,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0087](0087-quality-checks-ratchet-against-main.md) | Repository | Quality checks run on every change and ratchet against main |
 | [0088](0088-a-lost-session-sends-the-browser-to-sign-in-once.md) | Web | A lost session sends the browser to sign-in once |
 | [0089](0089-settings-saves-outlive-the-page.md) | Web | Settings saves outlive the page |
+| [0090](0090-wider-lifecycle-tickets-flags-and-measures.md) | Repository | The wider lifecycle runs tickets as pull requests, hides unfinished work behind runtime flags, and measures itself from GitHub |

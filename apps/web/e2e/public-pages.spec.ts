@@ -379,6 +379,21 @@ test("the landing header shows the N mark with its dot in each theme's red", asy
   }
 });
 
+test("the signed-out landing page shows the site notice in both themes", async ({ browser, baseURL }, testInfo) => {
+  const notice = process.env.DAYBOOK_E2E_EXPECT_NOTICE;
+  test.skip(!notice, "DAYBOOK_E2E_EXPECT_NOTICE is unset");
+  for (const [mode, file] of [["light", "after.png"], ["dark", "after-dark.png"]] as const) {
+    const { context, page } = await open(browser, baseURL, DESKTOP, mode);
+    try {
+      await page.goto("/");
+      await expect(page.getByRole("status")).toHaveText(notice!);
+      await page.screenshot({ path: testInfo.outputPath(file) });
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test("unseeded visitors get System and the system colour scheme", async ({ browser, baseURL }) => {
   const bodyBg = async (mode?: Mode, colorScheme?: "dark") => {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode, colorScheme);
