@@ -74,7 +74,7 @@ No candidate is dropped: give the number the finders returned, the duplicates me
 Then the coverage:
 
 - each area's unread files, and each area left unverified with its reason;
-- **unswept**: every tracked source file under `apps/` and `scripts/` (`git ls-files apps scripts`, the `.go`, `.ts`, `.tsx`, `.js`, `.mjs`, `.sql` and `.sh` files) that no finder reported reading, leaving out tests (`*_test.go`, `test/`, `e2e/`) and sqlc output (`apps/api/internal/postgres/gen/`); grouped by directory, and never counted as clean.
+- **unswept**: every tracked file under `apps/` and `scripts/` (`git ls-files apps scripts`) that no finder reported reading, leaving out only tests (`*_test.go`, `test/`, `e2e/`), sqlc output (`apps/api/internal/postgres/gen/`), images, fonts, Markdown and lockfiles (`package-lock.json`, `go.sum`); grouped by directory, and never counted as clean.
 
 Then the stale flags from step 1.
 

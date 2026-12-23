@@ -31,7 +31,7 @@ Both briefs below end with these rules, pasted in full:
 
 Note the swept commit first (`git rev-parse HEAD`); the offer links to it when GitHub has it (`git branch -r --contains <sha>` prints a branch), and names path and line otherwise.
 Start one finder per area, all in one message so they run in parallel: a Sonnet agent (`model: sonnet`), briefed with the finder brief below, the area file's path filled in, and the agent rules.
-A finder that returns no candidates, with the list of sentences it traced, leaves its area clean, and no verifier starts for it; a finder that fails, or whose return is garbled, leaves its area unverified.
+A finder that returns no candidates, with the line numbers of the sentences it traced, leaves its area clean, and no verifier starts for it; a finder that fails, or whose return is garbled, leaves its area unverified.
 
 **Finder brief:**
 
@@ -40,7 +40,7 @@ A finder that returns no candidates, with the list of sentences it traced, leave
 > `<area file>` holds one sentence per line. Take every sentence that states a fact about the code (a behaviour, a value, a limit, an order, a name) and find the code that makes it true, resolving the paths, routes, tables and relative names it gives (such as `internal/auth/sessions.go`) with `git ls-files` and `git grep`. A `.env` file is never part of it.
 > Drift is a sentence the code contradicts: it does something else, has a different value, or no longer does it at all. A sentence that is true but incomplete, or worded differently from how you would put it, is not drift.
 > Done when every factual sentence in the file has been checked; name any you could not trace to code.
-> Return each candidate as three fields: the sentence (file, line and its words), the code it contradicts (file and line), and why they disagree. Then list the sentences you could not trace.
+> Return each candidate as three fields: the sentence (file, line and its words), the code it contradicts (file and line), and why they disagree. Then list the line numbers of the sentences you traced, and the sentences you could not trace.
 
 ## 2. Verify
 
