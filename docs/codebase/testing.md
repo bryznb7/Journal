@@ -110,7 +110,7 @@ The signed-out scans turn conditional passkey mediation off, because every `/sig
 An existing thought is scanned under the key `/thoughts/:id` and the missing-thought page under `/thoughts/missing`.
 `apps/web/e2e/a11y-baseline.json` holds the violating node count per project, page and rule, and is empty when no page has a violation.
 A higher or new count fails with the rule, its help text and up to three selectors, and a lower count fails until the baseline is lowered.
-`DAYBOOK_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing.
+`DAYBOOK_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing, and each scan then fails so that a write run never counts as a pass; with `CI` set, a write run fails before scanning.
 `apps/web/test/a11y-routes.test.ts` fails when a `page.goto` call with a literal or template path in a spec opens a page the scan does not list (paths held in variables, as in loops, are not checked), and when a count is higher than at the merge base of `HEAD` and `origin/main`; when it cannot read that copy it prints `not compared:` with the reason.
 The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
 With that flag `public-pages.spec.ts` waits for the widget's token instead of network idle on `/sign-up`, `/forgot-password` and `/verify-email`, because Turnstile's iframe keeps a request open, and expects the test key's fixed token in the resend body.

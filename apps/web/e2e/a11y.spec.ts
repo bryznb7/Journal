@@ -10,6 +10,7 @@ type Counts = Record<string, number>;
 type Baseline = Record<string, Counts>;
 
 const BASELINE = join(__dirname, "a11y-baseline.json");
+const WRITING = process.env.DAYBOOK_A11Y_WRITE_BASELINE === "1";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const HEADINGS: Record<string, string | RegExp> = {
   "/": "A private daily journal, one page a day.",
@@ -74,6 +75,7 @@ function record(key: string, counts: Counts) {
 }
 
 async function scan(page: Page, route: string, project: string, url = route) {
+  if (WRITING && process.env.CI) throw new Error("DAYBOOK_A11Y_WRITE_BASELINE cannot be used in CI");
   await page.goto(url);
   await expect(page.getByRole("heading", { name: HEADINGS[route], exact: true }).first()).toBeAttached();
   await page.waitForLoadState("networkidle");
@@ -87,7 +89,10 @@ async function scan(page: Page, route: string, project: string, url = route) {
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const key = `${project} ${baselineRoute(route)}`;
   const counts: Counts = Object.fromEntries(violations.map((violation) => [violation.id, violation.nodes.length]));
-  if (process.env.DAYBOOK_A11Y_WRITE_BASELINE === "1") return record(key, counts);
+  if (WRITING) {
+    record(key, counts);
+    throw new Error("baseline written; rerun without DAYBOOK_A11Y_WRITE_BASELINE to compare");
+  }
 
   const expected = readBaseline()[key] ?? {};
   const failures = violations
