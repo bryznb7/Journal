@@ -1059,6 +1059,53 @@ func TestPurgeExpiredDropsOldMailCounts(t *testing.T) {
 	}
 }
 
+func TestPurgeExpiredDropsOldReminderRecords(t *testing.T) {
+	ctx, pool, service, now, stamp, insert, _ := purgeFixture(t)
+	off := insert(0, fmt.Sprintf("purge-reminders-off-%d@example.test", stamp), true)
+	on := insert(0, fmt.Sprintf("purge-reminders-on-%d@example.test", stamp), true)
+	if _, err := pool.Exec(ctx, `UPDATE app_settings SET reminder_time = '20:00', reminder_time_zone = 'Asia/Taipei' WHERE user_id = $1`, on); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE app_settings SET reminder_sent_on = '2026-11-05', reminder_sent_time = '20:00' WHERE user_id = ANY($1)`, []int64{off, on}); err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range []int64{off, on} {
+		for back := -1; back <= 4; back++ {
+			if _, err := pool.Exec(ctx, `INSERT INTO reminder_claims (user_id, day, reminder_time, claimed_at, done) VALUES ($1, $2, '20:00', $3, true)`, user, now.AddDate(0, 0, -back).Format(time.DateOnly), now); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if _, err := service.PurgeExpired(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for name, user := range map[string]int64{"off": off, "on": on} {
+		for back := -1; back <= 4; back++ {
+			var found bool
+			if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM reminder_claims WHERE user_id = $1 AND day = $2)`, user, now.AddDate(0, 0, -back).Format(time.DateOnly)).Scan(&found); err != nil {
+				t.Fatal(err)
+			}
+			if kept := back <= 2; found != kept {
+				t.Errorf("reminders %s: claim from %d days ago kept = %v, want %v", name, back, found, kept)
+			}
+		}
+		var cleared bool
+		if err := pool.QueryRow(ctx, `SELECT reminder_sent_on IS NULL AND reminder_sent_time IS NULL FROM app_settings WHERE user_id = $1`, user).Scan(&cleared); err != nil {
+			t.Fatal(err)
+		}
+		if !cleared {
+			t.Errorf("reminders %s: the old sent day and time are still stored", name)
+		}
+	}
+	var set bool
+	if err := pool.QueryRow(ctx, `SELECT reminder_time IS NOT NULL AND reminder_time_zone IS NOT NULL FROM app_settings WHERE user_id = $1`, on).Scan(&set); err != nil {
+		t.Fatal(err)
+	}
+	if !set {
+		t.Error("the purge turned a reminder off")
+	}
+}
+
 func TestRunPurgeOnePurgePerTick(t *testing.T) {
 	_, _, service, now, stamp, insert, exists := purgeFixture(t)
 	day := 24 * time.Hour

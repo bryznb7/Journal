@@ -18,7 +18,7 @@ The cross-tenant statements are a short, named list:
 
 - `ClaimDueReminders` is the scheduler's one cross-tenant call: it claims every due account in one statement (rows in `reminder_claims`, ADR 0026) and returns user IDs only, never content or endpoints; the scheduler then works per user through the scoped queries.
 - `UpsertPushSubscription` moves an existing endpoint row to the signed-in account (`ON CONFLICT (endpoint) DO UPDATE SET user_id`): an endpoint belongs to one browser, so when another account signs in on that browser and turns reminders on, the endpoint follows the browser instead of failing or keeping the previous account's reminder on that device.
-- The account purges in `apps/api/internal/auth` (`PurgeUnverified` and the three expired-row deletes in `PurgeExpired`: sessions, account tokens and passkey ceremonies) are the other cross-tenant statements.
+- The account purges in `apps/api/internal/auth` (`PurgeUnverified`, and in `PurgeExpired` the three expired-row deletes, sessions, account tokens and passkey ceremonies, the delete of old `reminder_claims` rows and the update that empties the two unused reminder columns of `app_settings`) are the other cross-tenant statements.
 
 ## Consequences
 

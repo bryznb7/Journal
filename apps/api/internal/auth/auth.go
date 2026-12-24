@@ -123,6 +123,8 @@ func (s *Service) PurgeUnverified(ctx context.Context) (int64, error) {
 	return tag.RowsAffected(), err
 }
 
+const reminderClaimDays = 2
+
 func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	now := s.now()
 	sessions, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE expires_at < $1`, now)
@@ -137,8 +139,15 @@ func (s *Service) PurgeExpired(ctx context.Context) (int64, error) {
 	if err != nil {
 		return sessions.RowsAffected() + tokens.RowsAffected(), err
 	}
+	claims, err := s.db.Exec(ctx, `DELETE FROM reminder_claims WHERE day < $1`, now.UTC().AddDate(0, 0, -reminderClaimDays).Format(time.DateOnly))
+	if err != nil {
+		return sessions.RowsAffected() + tokens.RowsAffected() + ceremonies.RowsAffected(), err
+	}
+	if _, err = s.db.Exec(ctx, `UPDATE app_settings SET reminder_sent_on = NULL, reminder_sent_time = NULL WHERE reminder_sent_on IS NOT NULL OR reminder_sent_time IS NOT NULL`); err != nil {
+		return sessions.RowsAffected() + tokens.RowsAffected() + ceremonies.RowsAffected() + claims.RowsAffected(), err
+	}
 	counts, err := s.db.Exec(ctx, `DELETE FROM mail_daily_counts WHERE day < $1`, now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
-	return sessions.RowsAffected() + tokens.RowsAffected() + ceremonies.RowsAffected() + counts.RowsAffected(), err
+	return sessions.RowsAffected() + tokens.RowsAffected() + ceremonies.RowsAffected() + claims.RowsAffected() + counts.RowsAffected(), err
 }
 
 func (s *Service) RunPurge(ctx context.Context, tick <-chan time.Time) {

@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-01, from code comments.
+Amended: 2026-12-24, old reminder claims and the unused reminder columns (issue #136).
 Related: [0015](0015-tenant-isolation.md), [0026](0026-reminder-claims.md), [0071](0071-passkeys.md).
 
 ## Context
@@ -18,6 +19,8 @@ Signing up again for a still-unverified address sets `created_at` to now, so the
 An account that holds an unexpired `verify` link is kept, so a resent link keeps the account for that link's 24 hours.
 Verified accounts and legacy rows without a password hash are never touched.
 `Service.PurgeExpired` deletes sessions, account tokens and passkey ceremonies (ADR 0071) whose `expires_at` has passed, for every user; it is cross-tenant like `ClaimDueReminders`, and it never touches a live row.
+It also deletes the `reminder_claims` rows (ADR 0026) of days more than `reminderClaimDays` (2) before today in UTC, for every user, so an account that turned reminders off does not keep them; a claim's day is never earlier than the day before today in the account's zone, which is at most one day behind UTC, so no claim still needed is deleted.
+It empties `app_settings.reminder_sent_on` and `reminder_sent_time`, which nothing has read since migration `000015`, instead of dropping them, because a migration was not worth its cost for two unused columns.
 It then deletes the daily mail counts (`mail_daily_counts`, ADR 0013) of days before yesterday in UTC; they hold no user data, and yesterday stays so a send that straddles midnight still finds its row.
 `Service.RunPurge` runs both purges, one after the other, inside its loop on every tick until its context is done; each purge logs its own error and the loop carries on, and `cmd/api` feeds it an hourly ticker.
 
@@ -30,8 +33,8 @@ A new cross-tenant statement belongs on the short list in `docs/codebase/api.md`
 
 ## Code
 
-- `apps/api/internal/auth/auth.go`: `unverifiedLifetime`, `Service.PurgeUnverified`, `Service.PurgeExpired`, `Service.RunPurge`
+- `apps/api/internal/auth/auth.go`: `unverifiedLifetime`, `reminderClaimDays`, `Service.PurgeUnverified`, `Service.PurgeExpired`, `Service.RunPurge`
 - `apps/api/internal/auth/routes.go`: `Service.register`
 - `apps/api/cmd/api/main.go`: the hourly `purgeTicker`
-- `apps/api/internal/auth/integration_test.go`: `runPurgeTicks`, `TestPurgeUnverified`, `TestPurgeKeepsAccountWithLiveVerifyLink`, `TestPurgeExpiredSessionsAndTokens`, `TestPurgeExpiredDropsOldMailCounts`, `TestRunPurgeOnePurgePerTick`
+- `apps/api/internal/auth/integration_test.go`: `runPurgeTicks`, `TestPurgeUnverified`, `TestPurgeKeepsAccountWithLiveVerifyLink`, `TestPurgeExpiredSessionsAndTokens`, `TestPurgeExpiredDropsOldMailCounts`, `TestPurgeExpiredDropsOldReminderRecords`, `TestRunPurgeOnePurgePerTick`
 - `apps/api/internal/auth/passkeys_test.go`: `TestPurgeExpiredDropsPasskeyCeremonies`
