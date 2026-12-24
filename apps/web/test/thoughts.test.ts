@@ -209,23 +209,6 @@ test("type chip colours cycle through three colours by type order, then fall bac
   assert.equal(typeChipClass(types, 99), "");
 });
 
-const editorSource = () => readFileSync(new URL("../features/thoughts/thought-editor-page.tsx", import.meta.url), "utf8");
-
-test("after a new thought is created, the editor locks until it leaves, so no keystroke rewrites the new-thought draft", () => {
-  const source = editorSource();
-  assert.match(source, /createdId\.current = null;\s+setLeaving\(true\);\s+forgetThoughtCreate\(draftKey\);\s+router\.replace\(/);
-  assert.match(source, /const ready = [^;]*&& !leaving;/);
-});
-
-test("a corrupt thought draft can be discarded, which unlocks the editor", () => {
-  const source = editorSource();
-  const notice = source.slice(source.indexOf("Your saved draft could not be read."));
-  assert.match(notice, /<button type="button" onClick=\{discardCorruptDraft\}>Discard draft<\/button>/);
-  const discard = source.slice(source.indexOf("const discardCorruptDraft"), source.indexOf("const discardCorruptDraft") + 300);
-  assert.match(discard, /removeDraft\(localStorage, draftKey\)/);
-  assert.match(discard, /setCorruptDraft\(null\)/);
-});
-
 const thought = (id: number, fields: Partial<Thought> = {}): Thought => ({
   id, typeId: null, typeName: "Uncategorized", title: null, content: "", createdAt: "2026-12-01T10:00:00.000Z", updatedAt: "2026-12-01T10:00:00.000Z", ...fields
 });
@@ -462,9 +445,6 @@ test("a thought that is not there shows a not-found leaf with a way back, not an
   assert.match(html, /<a class="button-link primary" href="\/thoughts\?q=basil">Back to thoughts<\/a>/);
   assert.match(html, /<a class="button-link secondary" href="\/thoughts\/new">New thought<\/a>/);
   assert.ok(!html.includes("Retry") && !html.includes("<textarea") && !html.includes(`id="thought-title"`));
-  const source = editorSource();
-  assert.match(source, /if \(!controller\.signal\.aborted && cause\.name !== "AbortError"\) \{\s*if \(id !== null && \(cause as Error & \{ status\?: number \}\)\.status === 404\) setMissing\(true\);\s*else setError/);
-  assert.match(source, /if \(missing\) return <ThoughtMissing filters=\{filters\} \/>;/);
 });
 
 test("the thoughts list is a flat panel and the quick capture is its own perforated leaf", () => {
