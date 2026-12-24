@@ -15,11 +15,11 @@ It is written from the code, the migrations and the docs, never from a stack wit
 ## Terms
 
 - **End-to-end encrypted:** the browser seals the value with the journal key before it sends it, so the server, its backups and the operator hold only ciphertext, apart from writing saved before encryption.
-- **Writing saved before encryption:** journal entries, their earlier versions, thoughts, thought type names and goal texts saved before the account turned on encryption can stay readable in PostgreSQL free space and the write-ahead log until that space is reused, and in local dumps and restic snapshots taken before the account turned on encryption until they expire; `/privacy` puts the limit at about 8 weeks, which nothing enforces for the database ([#162](https://github.com/bryznb7/Journal/issues/162)).
+- **Writing saved before encryption:** journal entries, their earlier versions, thoughts, thought type names and goal texts saved before the account turned on encryption can stay readable in PostgreSQL free space and the write-ahead log until that space is reused, and in local dumps and restic snapshots taken before the account turned on encryption until they expire, after about 8 weeks (see unconfirmed U2); nothing sets a time limit for the database part, and `/privacy` says so.
   An account that has not turned on encryption yet still has that writing in plain text.
 - **Operator:** the person who runs the server and has database and disk access.
 - **Deleted with the account:** account deletion runs `DELETE FROM users` (`apps/api/internal/auth/account.go`), which cascades to every table that holds the account's rows; copies in backups follow the backup rows below.
-- **Purge:** the API's hourly job (`PurgeExpired` and `PurgeUnverified` in `apps/api/internal/auth/auth.go`) that deletes expired sessions, account tokens, passkey challenges and mail counts, and accounts never verified within 7 days.
+- **Purge:** the API's hourly job (`PurgeExpired` and `PurgeUnverified` in `apps/api/internal/auth/auth.go`) that deletes expired sessions, account tokens, passkey challenges, old reminder claims and mail counts, and accounts never verified within 7 days, and empties the two unused reminder columns.
 
 ## Account and sign-in
 
@@ -59,8 +59,8 @@ It is written from the code, the migrations and the docs, never from a stack wit
 | --- | --- | --- | --- | --- | --- | --- |
 | Appearance, accent colour, birth date | Appearance; Life in weeks | `app_settings.appearance_mode`, `accent_color`, `birth_date` | The person; the operator | Life of the account | Changed or cleared by the person; deleted with the account | `apps/api/internal/httpapi/handler.go`, `apps/api/db/queries/backup.sql` |
 | Reminder time and time zone | Daily reminder, consent-based | `app_settings.reminder_time`, `reminder_time_zone` | The person; the operator | Until reminders are turned off | Turning reminders off; deleted with the account | `apps/api/db/queries/reminders.sql` |
-| Last reminder sent, from before reminder claims | None since migration 000015; nothing writes it | `app_settings.reminder_sent_on`, `reminder_sent_time` | The operator | Life of the account | Deleted with the account only | `apps/api/db/migrations/000011_add_reminder_sent_time.up.sql` |
-| Reminder claims: day, reminder time, when claimed, whether sent | Send one reminder a day | `reminder_claims` | The operator | Older days are pruned only when the next reminder is claimed, so the last two days stay, also after reminders are turned off | Deleted with the account | `apps/api/db/queries/reminders.sql` |
+| Last reminder sent, from before reminder claims | None since migration 000015; nothing writes it | `app_settings.reminder_sent_on`, `reminder_sent_time` | The operator | Until the next purge, which empties both columns | The purge; deleted with the account | `apps/api/db/migrations/000011_add_reminder_sent_time.up.sql`, `apps/api/internal/auth/auth.go` |
+| Reminder claims: day, reminder time, when claimed, whether sent | Send one reminder a day | `reminder_claims` | The operator | Within about 3 days, also after reminders are turned off | The next reminder claimed; the purge, for days more than 2 before today in UTC; deleted with the account | `apps/api/db/queries/reminders.sql`, `apps/api/internal/auth/auth.go` |
 | Push endpoint for each device, up to 5, and when it was added | Deliver reminders | `push_subscriptions` | The operator; the push service that issued it | Until reminders are turned off, a password or email change or reset, or the push service answers 404 or 410 | Those events; deleted with the account; sign-out unsubscribes in the browser only | `apps/api/internal/postgres/reminders.go`, `apps/api/internal/push/scheduler.go` |
 | Browser time zone sent with requests | Decide "today" for that device | Not stored, apart from the reminder time zone | The server while it answers | The request | Not stored | `apps/web/lib/api.ts` |
 
@@ -116,20 +116,7 @@ Until its issue is fixed, this page follows the code.
 
 ### Confirmed
 
-- [#134](https://github.com/bryznb7/Journal/issues/134): `/privacy` lists what the server holds in plain text but leaves out the creation and change times, which type each thought has, and whether a day or thought has a place.
-- [#135](https://github.com/bryznb7/Journal/issues/135): `/privacy` says a passkey challenge is kept up to 5 minutes; an unused one stays until the hourly purge.
-- [#136](https://github.com/bryznb7/Journal/issues/136): `/privacy` says turning reminders off removes the reminder data; the reminder claims and the legacy reminder columns stay.
-- [#137](https://github.com/bryznb7/Journal/issues/137): `/privacy` says the local backup copy stays up to 7 days; it stays about 8, and without limit while the off-server copy fails.
-- [#138](https://github.com/bryznb7/Journal/issues/138): `/privacy` leaves out that fetched photos and audio stay in the browser cache for up to a year, also after sign-out.
-- [#139](https://github.com/bryznb7/Journal/issues/139): `/privacy` calls the journal copy in the browser encrypted; its dates and settings, with the birth date, are in plain form.
-- [#140](https://github.com/bryznb7/Journal/issues/140): `/delete-account` leaves photos, audio, places and passkeys out of what is deleted.
-- [#141](https://github.com/bryznb7/Journal/issues/141): `/delete-account` says deletion is immediate; photo and audio files stay on disk up to about 2 hours.
-- [#142](https://github.com/bryznb7/Journal/issues/142): `/delete-account` names only encrypted backups as kept; the server's local dump, readable account data included, stays about 8 days.
-- [#143](https://github.com/bryznb7/Journal/issues/143): `/delete-account` names only drafts as kept on other devices; they also keep the journal key, the journal copy and cached media.
-- [#144](https://github.com/bryznb7/Journal/issues/144): the Google Play Data safety answer says dates and word counts are the only journal data the server can read; it also reads times, goal progress, media details and thought types.
-- [#145](https://github.com/bryznb7/Journal/issues/145): the Google Play Data safety answer names only the email address, name and journal content as collected; the birth date, reminder, push, session and passkey data are collected too.
-- [#146](https://github.com/bryznb7/Journal/issues/146): the Google Play Data safety answer lists the Turnstile forms without the sign-in form, which loads it after many failed attempts.
-- [#162](https://github.com/bryznb7/Journal/issues/162): `/privacy` says writing saved before encryption stays readable at most about 8 weeks; the repository bounds the backups only as far as U2 and [#137](https://github.com/bryznb7/Journal/issues/137) allow, and nothing bounds when PostgreSQL reuses free space or recycles the write-ahead log.
+- [#164](https://github.com/bryznb7/Journal/issues/164): `/privacy` and `/delete-account` describe the backups of `scripts/backup-postgres.sh`; a self-hosted stack on Windows, backed up with `scripts/backup-postgres.ps1`, keeps unencrypted dumps in two folders and never deletes them.
 
 ### Unconfirmed
 

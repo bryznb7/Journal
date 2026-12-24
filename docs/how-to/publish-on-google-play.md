@@ -23,9 +23,18 @@ Every step here is the owner's (accounts, keys, store forms); the repository pro
    Opt in to Play App Signing.
 4. Copy the **app signing key** SHA-256 fingerprint from the App signing page in Play Console into `DAYBOOK_ANDROID_CERT_SHA256` (add the upload key's fingerprint after a comma to test a sideloaded build), set `DAYBOOK_ANDROID_PACKAGE`, restart the web container, and check `curl https://<host>/.well-known/assetlinks.json`.
 5. Store listing: title "Nowment: Private Journal", the images from `store/google-play/`, privacy policy `https://<host>/privacy`, and account deletion URL `https://<host>/delete-account`.
-6. Data safety form, from what the code does: collected are the email address and name (account management), and the user's own journal content (app functionality), all required for the app to work, none shared with third parties for their own use, none used for ads or analytics; data is encrypted in transit (HTTPS), and the journal text, titles and notes are also end-to-end encrypted in the browser, so dates and word counts are the only journal data the server can read; users can request deletion (in the app and at `/delete-account`).
-   Cloudflare Turnstile sees the IP address and browser signals on the sign-up, reset and resend forms; declare it as a security service if the form asks.
-   The [personal data register](../reference/personal-data.md#known-differences) lists where these answers differ from what the code does.
+6. Data safety form, from what the code does:
+   - Collected for account management and security, and required: the email address, the name, and for each session its device label, start and last-use time.
+     Collected only when the person turns them on: passkey details (public key, credential ID, name, authenticator model ID, sync flags, and when each was added and last used) and the two-factor secret with the hashes of its recovery codes.
+   - Collected for app functionality: the user's own journal content, and, only when the person sets them, the birth date, the reminder time and time zone, and a push address for each device.
+   - None of it is shared with third parties for their own use, and none is used for ads or analytics.
+   - Data is encrypted in transit (HTTPS).
+     The journal text, titles, notes, thought type names, places, photos and audio, with their captions and file names, are also end-to-end encrypted in the browser.
+   - The journal data the server can read is: the dates written on and word counts; the creation and change times of days, versions, thoughts and goals; which thought type each thought has; whether a day or thought has a place; goal dates, progress, and completion and drop times; and the kind, sizes, count and upload time of photos and recordings, with the day or thought each belongs to.
+   - Users can request deletion, in the app and at `/delete-account`.
+   - Cloudflare Turnstile sees the IP address and browser signals on the sign-up, resend and reset forms, and on the sign-in form after many failed attempts for one email; declare it as a security service if the form asks.
+
+   The [personal data register](../reference/personal-data.md) holds the detail behind these answers, and its [known differences](../reference/personal-data.md#known-differences) list what is still open.
 7. Content rating questionnaire (no user-to-user content, no ads), target audience 13 and over, outside the Families program.
 8. Create the demo account the reviewers will use (verified, two-factor sign-in off) and give its sign-in in App access.
 9. Release to the closed test, then production.

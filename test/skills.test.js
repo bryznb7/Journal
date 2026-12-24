@@ -136,6 +136,13 @@ test('the register exists in the Article 30 shape and the privacy check uses it'
   assert.match(ref('privacy.md'), /docs\/reference\/personal-data\.md/);
 });
 
+test('the Play Data safety answers name what the server collects and reads', () => {
+  const p = text('docs/how-to/publish-on-google-play.md');
+  const step = p.slice(p.indexOf('6. Data safety form'), p.indexOf('7. Content rating'));
+  for (const s of ['birth date', 'reminder time', 'time zone', 'push address', 'passkey', 'device label', 'two-factor', 'creation and change times', 'thought type', 'has a place', 'goal dates', 'sizes', 'sign-in form after many failed attempts']) assert.ok(step.includes(s), s);
+  assert.doesNotMatch(step, /only journal data the server can read/);
+});
+
 test('the incident path stabilises from the deployed tag, tells users and writes a postmortem', () => {
   const i = ref('incident.md');
   for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'DAYBOOK_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
