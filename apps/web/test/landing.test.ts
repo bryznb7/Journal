@@ -420,8 +420,8 @@ test("legacy hash redirect uses only its fallback", () => {
   assert.equal(src.split("router.replace").length - 1, 1);
 });
 
-test("the codebase docs and the reference pages describe the public pages", () => {
-  const doc = ["codebase", "reference"].map((name) => new URL(`../../../docs/${name}/`, import.meta.url)).flatMap((dir) => readdirSync(dir).map((name) => readFileSync(new URL(name, dir), "utf8"))).join("\n");
+test("the reference pages describe the public pages", () => {
+  const doc = readdirSync(new URL("../../../docs/reference/", import.meta.url)).map((name) => readFileSync(new URL(`../../../docs/reference/${name}`, import.meta.url), "utf8")).join("\n");
   assert.ok(!doc.includes("there is no separate public landing page"));
   for (const s of ["features/landing", "daybook:theme", "SMTP_", "password reset"]) assert.ok(doc.includes(s), s);
 });

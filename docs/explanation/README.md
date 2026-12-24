@@ -3,6 +3,7 @@
 Each page here explains why a part of Nowment is the way it is.
 The decisions themselves are in the [architecture decision records](../adr/README.md).
 
+- [What Nowment is, and why some names say daybook](what-nowment-is.md): what people do with it, what the server can read, and the names that stay.
 - [Why Nowment is built this way](architecture.md): the parts, the outside services and the end-to-end encryption boundary, in two C4 diagrams.
 - [Why sign-in works this way](sign-in-and-journal-keys.md): the auth secret, the journal key, resets, two-factor codes and passkeys.
 - [Writing without a connection](offline-writing-and-drafts.md): why drafts come first, and why some failed saves are not retried.

@@ -33,7 +33,7 @@ Every maintained file that pointed to a moved README section now points to the n
 `security.txt` follows `DAYBOOK_CONTACT_EMAIL` and disappears when it is unset, and its `Expires` cannot go stale while the site runs.
 The register must change with every `privacy-impact` change, so the privacy check now names it instead of reporting it missing.
 The public texts stay wrong where the register says so until the owner fixes those issues.
-The area files under `docs/codebase/` stay authoritative until their own sub-issues move them.
+The area files under `docs/codebase/` stayed authoritative until their own sub-issues moved them.
 A diagram with broken Mermaid syntax passes CI and shows as code on GitHub, so syntax is checked only by hand.
 A new Markdown file is linted only once git tracks it.
 A test fails when a maintained doc or a skill names a README section that moved.

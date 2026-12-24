@@ -3,16 +3,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 const docsDir = new URL("../../../docs/", import.meta.url);
-const codebaseDocs = ["CODEBASE.md", ...readdirSync(new URL("codebase/", docsDir)).map((name) => `codebase/${name}`)];
 const readDoc = (name: string) => readFileSync(new URL(name, docsDir), "utf8").replace(/\r\n/g, "\n");
 const PAGE_DIRS = ["tutorials", "how-to", "reference", "explanation"];
 const pagesIn = (dir: string) => readdirSync(new URL(`${dir}/`, docsDir)).filter((name) => name.endsWith(".md")).map((name) => `${dir}/${name}`);
 const runbookPages = () => [...pagesIn("how-to"), ...pagesIn("reference")];
 const RUNBOOK = ["how-to/back-up-the-local-database", "how-to/launch-the-production-server", "how-to/migrate-the-pc-data-to-the-server", "how-to/deploy-a-release", "how-to/roll-back-a-release", "how-to/restore-production", "how-to/run-the-restore-drill", "how-to/operate-the-server", "how-to/respond-to-a-breach", "how-to/rotate-secrets", "how-to/invite-someone", "how-to/publish-on-google-play", "reference/personal-data", "reference/backups", "reference/production-settings-edge-cases"].map((page) => `${page}.md`);
-const factPages = () => [...codebaseDocs, ...pagesIn("reference"), ...pagesIn("explanation")];
+const factPages = () => ["CODEBASE.md", ...pagesIn("reference"), ...pagesIn("explanation")];
 const readRoot = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
-test("the codebase docs and the reference and explanation pages document each feature's key terms", () => {
+test("the map and the reference and explanation pages document each feature's key terms", () => {
   const doc = factPages().map(readDoc).join("\n");
   for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Nowment. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "#f3f4f6", "daybook-static-v13", "features/dashboard/home-view.tsx", "Review your week", "features/journal/day-editor.tsx", "legacy `accentColor` field", "Nowment", "/help", "AGE_RULE", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "nowment-journal-", "Content-Security-Policy", "ops-alert.sh", "DAYBOOK_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}', "proxy.ts", "?markdown=1", "storage_full", "lock_timeout", "storage-bytes.sql", "X-Daybook-Contract", "client_outdated", "MinWebContract", "UpdateBanner", "offline-theme.js", "ports: !reset []", "pageCsp", "bot_check_required", "emailChangeMax", "maxConcurrentRestores", "/print?from=", "Print or save as PDF", "PRINT_BATCH"]) assert.ok(doc.includes(s), s);
   assert.ok(!doc.includes("last-write-wins"));
@@ -45,8 +44,8 @@ function sentences(line: string): number {
   return count;
 }
 
-test("the codebase docs and the tutorial, how-to, reference and explanation pages keep one sentence per line", () => {
-  for (const name of [...codebaseDocs, ...PAGE_DIRS.flatMap(pagesIn)]) {
+test("the map and the tutorial, how-to, reference and explanation pages keep one sentence per line", () => {
+  for (const name of ["CODEBASE.md", ...PAGE_DIRS.flatMap(pagesIn)]) {
     let fence = "";
     readDoc(name).split("\n").forEach((line, i) => {
       const mark = line.match(/^\s*(`{3,}|~{3,})/);
@@ -79,8 +78,9 @@ test("each docs folder's index links every page in it", () => {
 });
 
 test("every docs page belongs to an area the sweeps read", () => {
-  const areas = codebaseDocs.filter((name) => name !== "CODEBASE.md").map((name) => readDoc(name).split("\n## Pages\n")[1] ?? "").join("\n");
-  for (const page of PAGE_DIRS.flatMap(pagesIn)) if (!page.endsWith("/README.md")) assert.ok(areas.includes(`](../${page})`), `${page} is under no area's Pages, so docs-drift would never check it`);
+  const list = "reference/code-areas.md";
+  const areas = readDoc(list).split("\nPages:\n\n").slice(1).map((part) => part.split("\n\n")[0]).join("\n");
+  for (const page of PAGE_DIRS.flatMap(pagesIn)) if (page !== list && !page.endsWith("/README.md")) assert.ok(areas.includes(`](${page.startsWith("reference/") ? page.slice(10) : `../${page}`})`), `${page} is under no area's Pages, so docs-drift would never check it`);
 });
 
 test("bot check and email settings reach the right services", () => {

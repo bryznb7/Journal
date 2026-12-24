@@ -2,6 +2,10 @@
 
 Each page here lists facts to look up, not steps to follow.
 
+## Find your way
+
+- [Code areas](code-areas.md): the six areas of the code, and the pages that hold the facts of each.
+
 ## Web app
 
 - [App shell](app-shell.md): the session check, the sidebar, the account menu, dates, dialogs and feature flags.

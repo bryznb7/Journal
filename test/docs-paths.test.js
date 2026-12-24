@@ -21,7 +21,7 @@ function markdownUnder(dir) {
 }
 
 const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', 'SECURITY.md', ...markdownUnder('docs')];
-const codebaseDocs = () => ['docs/CODEBASE.md', ...['codebase', 'tutorials', 'how-to', 'reference', 'explanation'].flatMap((dir) => markdownUnder(`docs/${dir}`))];
+const codebaseDocs = () => ['docs/CODEBASE.md', ...['tutorials', 'how-to', 'reference', 'explanation'].flatMap((dir) => markdownUnder(`docs/${dir}`))];
 const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//, /^apps\/web\/test-results\//];
 const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 const TRACKED = new Set(
