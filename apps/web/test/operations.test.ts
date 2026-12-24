@@ -134,7 +134,7 @@ test("AC-27 storage-bytes.sql matches the quota query", () => {
   const parts = quota.match(/\(SELECT coalesce\(.*? FROM (\w+) WHERE \1\.user_id = u\.id\)/g) ?? [];
   assert.equal(parts.length, 5);
   for (const p of parts) assert.ok(flat.includes(p), p);
-  assert.ok(root("docs/codebase/operations.md").includes("storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>"));
+  assert.ok(root("docs/reference/server-scripts.md").includes("storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>"));
   assert.ok(flat.includes("BEGIN READ ONLY;"));
   assert.ok(script.includes("\set QUIET on"));
   assert.equal(flat.split("SELECT 'storage'").length - 1, 1);

@@ -29,6 +29,10 @@ Each page here lists facts to look up, not steps to follow.
 
 ## Operations
 
+- [Compose stack](compose-stack.md): the containers, images, volumes and ports, locally and in production.
+- [Settings](settings.md): what each setting does, which service reads it, and what an empty or wrong value does.
+- [Security headers and logs](security-headers-and-logs.md): the headers each response carries and what the logs may hold.
+- [Server scripts](server-scripts.md): what the backup, alert, storage and usage scripts read and print.
 - [Backups](backups.md): what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run.
 - [Production settings edge cases](production-settings-edge-cases.md): how the invite list, backups and time zones behave at their edges.
 - [Personal data register](personal-data.md): each kind of personal data Nowment keeps, why, where, who can read it, for how long, and how it is deleted.
