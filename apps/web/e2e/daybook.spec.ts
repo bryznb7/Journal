@@ -544,6 +544,25 @@ test("search filters", async ({ page }) => {
   await expect(results("Synthetic old walk")).toHaveCount(1);
 });
 
+test("a search without a match says so in a status, not in an empty results list", async ({ page }) => {
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: "Search your journal" }).click();
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  const search = dialog.getByRole("combobox", { name: "Search your journal" });
+  await expect(search).toHaveAttribute("aria-expanded", "true");
+  await search.fill("zzzz");
+  await expect(dialog.getByRole("status")).toHaveText("No matches for “zzzz”.");
+  await expect(dialog.getByRole("listbox", { name: "Results" })).toHaveCount(0);
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await page.screenshot({ path: test.info().outputPath("after.png"), animations: "disabled" });
+  await search.fill("z".repeat(200));
+  await expect(dialog.getByRole("status")).toContainText("zzzzz");
+  expect(await dialog.getByRole("status").evaluate((status) => status.scrollWidth <= status.clientWidth), "a long search fits the window").toBe(true);
+  await search.fill("Synthetic");
+  await expect(dialog.getByRole("option").first()).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveText("");
+});
+
 test("prompt shuffle carries from dashboard to journal, and Home writes today in place", async ({ page }) => {
   const opened = localDateString();
   await page.goto("/dashboard");

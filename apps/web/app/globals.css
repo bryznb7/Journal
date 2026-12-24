@@ -142,7 +142,7 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .palette-text strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .palette-text small { display: -webkit-box; overflow: hidden; color: var(--muted); font-size: .875rem; line-height: 1.25rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
 .palette-result mark { color: var(--ink); background: color-mix(in srgb, var(--blue) 22%, transparent); border-radius: 2px; }
-.palette-empty { padding: 1.5rem 1rem; color: var(--muted); text-align: center; }
+.palette-empty { padding: 1.9rem 1.4rem; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
 .palette-error { margin: 0; padding: .6rem 1rem; display: flex; align-items: center; gap: .75rem; color: var(--red-text); border-bottom: 1px solid var(--hairline); }
 .palette-foot { margin: 0; padding: .7rem 1rem; display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; color: var(--muted); background: var(--ground); border-top: 1px solid var(--hairline); font-size: .875rem; }
 .palette-foot kbd { margin-right: .2rem; }
