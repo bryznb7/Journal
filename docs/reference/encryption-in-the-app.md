@@ -8,7 +8,7 @@ For the reasons, read [Plaintext stays inside the boundary](../explanation/archi
 - Every journal text is sealed in the browser before it is sent and opened there after it is read (ADR 0076); the API side is in [Encryption and envelopes](encryption-and-envelopes.md).
 - `lib/crypto.ts` holds the Web Crypto primitives: `deriveSecrets` (the auth secret and the wrap key, see [Sign-in and sessions](sign-in-and-sessions.md#the-auth-secret)), the 32-byte journal key (`makeJournalKey`), `wrapJournalKey` and `unwrapJournalKey`, and `seal` and `open`, which make and read `e1.` envelopes with AES-256-GCM under the AAD `aad(userId, field, date)`.
 - `sealFile` and `openFile` seal and open bytes the same way but return the raw IV, ciphertext and tag with no prefix or base64, for photo and audio files.
-- The recovery key is 20 random bytes (`makeRecoveryKey`) shown as 8 groups of 4 Crockford base32 characters (`formatRecoveryKey`), read back by `parseRecoveryKey` with I and L as 1 and O as 0, and turned into a wrap key by `recoveryWrapKey`.
+- The recovery key is 20 random bytes (`makeRecoveryKey`) shown as 8 groups of 4 Crockford base32 characters (`formatRecoveryKey`), read back by `parseRecoveryKey` with `I` and `L` as `1` and `O` as `0`, and turned into a wrap key by `recoveryWrapKey`.
 - `countWords` and `excerptOf` (320 characters, whitespace collapsed) give the `words` and `excerpt` every save sends beside its envelope.
 
 ## The device key

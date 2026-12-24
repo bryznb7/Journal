@@ -21,7 +21,7 @@ The decision is [ADR 0078](../adr/0078-places.md).
 
 - `locate` calls `navigator.geolocation.getCurrentPosition` once with `enableHighAccuracy: false`, a 15 s timeout (`LOCATE_TIMEOUT_MS`) and `maximumAge` of a minute, never watches, and turns each failure into a `placeMessages` sentence: refused ("Nowment can't use your location. Allow location for this site in your browser, or type the place."), timed out, unavailable, or no geolocation in the browser ("This browser can't share your location. Type the place instead.").
 
-## The Place section
+## The "Place" section
 
 - `PlaceControl` (`components/place-control.tsx`, styled by `place-control.module.css`) is the "Place" section (h2): `DayEditor` renders it compact on `/journal/{date}` (not on Home) once the day has loaded, before the media strip in the same row, with the path `/api/journal/{date}/place`, and the thought editor above the media strip of a saved thought (not `/thoughts/new`), with `/api/thoughts/{id}/place`; each takes the `place` of the loaded day or thought.
 - Without a place it shows "Add place"; with one it shows `placeText`, "Open in OpenStreetMap" when the place has coordinates (a link with `target="_blank"` and `rel="noopener noreferrer"`), "Change" and "Remove place".

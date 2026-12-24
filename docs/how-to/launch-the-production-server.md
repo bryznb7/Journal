@@ -58,7 +58,7 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    Create the account with the provider chosen in stage 0 (Resend or Postmark).
    Verify the sending domain, adding every DNS record its domain page lists (SPF TXT, DKIM, and for Resend its return-path records), and `_dmarc.<domain>` TXT `v=DMARC1; p=none; rua=mailto:<owner>`.
    Change it to `p=quarantine` after two clean weeks.
-   Then send a verification mail to a mail-tester.com address: 9/10 or better, with SPF, DKIM and DMARC passing.
+   Then send a verification mail to a mail-tester.com address: a score of 9 out of 10 or better, with SPF, DKIM and DMARC passing.
    Use port 587: some VPS hosts block ports 25 and 465.
 5. **Start empty.**
    Run `dc up -d`.

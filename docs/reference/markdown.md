@@ -2,7 +2,7 @@
 
 Use this page to look up which Markdown Nowment reads and where it is shown as formatted or plain text.
 
-## Write and Read
+## "Write" and "Read"
 
 - The journal page (not Home's today page, which links to it with "Open full page") and the thought editor show `EditorMode` (`components/editor-mode.tsx`): Write shows the text box, Read hides it (`hidden`) and shows the same text through `Markdown` (`components/markdown.tsx`); Write is the default each time and autosave is unaffected.
 - `EditorMode` takes a `formatting` prop: the journal passes `formatting={false}` and shows its own Formatting popover beside History, and the thought editor, which shows `EditorMode` in its foot, keeps the built-in "Formatting" button (the format icon and the word), whose popover ("Formatting help") holds the same `FormatGuide` (`components/format-guide.tsx`: a note, the marks with their meaning, and the empty-line rule) as the journal's.

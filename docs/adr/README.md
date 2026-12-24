@@ -105,3 +105,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0089](0089-settings-saves-outlive-the-page.md) | Web | Settings saves outlive the page |
 | [0090](0090-wider-lifecycle-tickets-flags-and-measures.md) | Repository | The wider lifecycle runs tickets as pull requests, hides unfinished work behind runtime flags, and measures itself from GitHub |
 | [0091](0091-documentation-starts-with-a-security-contact-a-register-and-the-runbook.md) | Repository | Documentation starts its move with a security contact, a data register and the runbook |
+| [0092](0092-docs-pages-are-checked-against-their-source.md) | Repository | Docs pages hang under one list of code areas, and a check compares them with their source where one can |

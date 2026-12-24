@@ -22,4 +22,4 @@ The decision is [ADR 0070](../adr/0070-print-in-the-browser.md).
 
 - On paper the toolbar is hidden, the leaf loses its chrome, the title page sits about a third down the first sheet and ends with a page break, days follow with their headings kept with their text, and with the checkbox every day after the first starts a new sheet; text is Literata at 11pt and headings Figtree.
 - Printing any signed-in page hides the shell's sidebar, top bar, tab bar, account menu, update banner, unsaved-writing note (`styles.drafts`), skip link and toast, and takes the light tokens in every theme (`@media print` in `globals.css` and `app-shell.module.css`).
-- `@page` in `globals.css` sets margins of 18 mm top, 16 mm sides and 20 mm bottom for A4 and US Letter, leaves the paper size to the print dialog, and prints the page number at the bottom centre in browsers with margin boxes, except on the first page.
+- `@page` in `globals.css` sets margins of 18 mm top, 16 mm sides and 20 mm bottom for A4 and Letter paper, leaves the paper size to the print dialog, and prints the page number at the bottom centre in browsers with margin boxes, except on the first page.

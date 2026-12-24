@@ -19,4 +19,4 @@ The settings of a server are in [Settings](settings.md).
 
 - The "Daily reminder" pane (`#reminder`, `features/settings/reminder-card.tsx`, helpers in `lib/push.ts`) saves on change: the "Remind me to write" switch turns the reminder on or off, and the "Reminder time" field (hint "Like 9:30 pm or 21:30.") takes 24-hour or 12-hour text ("21:30", "2130", "9:30 pm", "9.30pm", "9 pm"; `parseTime` in `settings-model.ts`, which stores 24-hour "HH:MM"), shows it back the way it was typed (`showTime`) and saves on blur or Enter when reminders are on.
 - "Send a test" shows the service worker's reminder notification on this device only; there is no server test route.
-- After a successful sign-out the browser's push subscription is unsubscribed (waiting at most 2 s); a failed sign-out leaves reminders untouched, and the server row stays until the scheduler gets 404/410 for that endpoint and removes it.
+- After a successful sign-out the browser's push subscription is unsubscribed (waiting at most 2 s); a failed sign-out leaves reminders untouched, and the server row stays until the scheduler gets 404 or 410 for that endpoint and removes it.

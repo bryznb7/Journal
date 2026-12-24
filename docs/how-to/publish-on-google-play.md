@@ -37,5 +37,5 @@ Every step here is the owner's (accounts, keys, store forms); the repository pro
 
    The [personal data register](../reference/personal-data.md) holds the detail behind these answers, and its [known differences](../reference/personal-data.md#known-differences) list what is still open.
 7. Content rating questionnaire (no user-to-user content, no ads), target audience 13 and over, outside the Families program.
-8. Create the demo account the reviewers will use (verified, two-factor sign-in off) and give its sign-in in App access.
+8. Create the demo account the reviewers use (verified, two-factor sign-in off) and give its sign-in in App access.
 9. Release to the closed test, then production.

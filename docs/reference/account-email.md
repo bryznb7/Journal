@@ -23,7 +23,7 @@ To receive real mail while developing, follow [Send real email from a local stac
 
 - `apps/api/internal/auth/mail.go` sends through Mailpit by default.
   It writes the `From` (with the optional `SMTP_FROM_NAME` as the display name), `To`, `Subject`, `Date`, `Message-ID` (random, on the `SMTP_FROM` domain), `MIME-Version` and UTF-8 `Content-Type` headers itself, because providers' spam filters penalise mail without them (this closes the private-launch spec's open `Date` / `Message-ID` item); the envelope sender stays the bare `SMTP_FROM`.
-- External SMTP uses STARTTLS and optional username/password; implicit TLS on port 465 is not supported.
+- External SMTP uses STARTTLS and an optional username and password; implicit TLS on port 465 is not supported.
 - Mailpit is a local capture inbox; no real mail is delivered with defaults.
 - Resend returns the same accepted response even on mail failure and logs that failure in the API.
 - Forgot-password and resend-verification answer 202 after their rate limits and bot check, and look the account up, issue the link and send it in the background (`mailLinkLater` in `routes.go`), so an existing account is answered as fast as an unknown address.

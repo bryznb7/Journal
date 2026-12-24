@@ -67,6 +67,8 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - ESLint with no suppressions: `apps/web/eslint.config.mjs`, run by `npm --prefix apps/web test`.
 - `staticcheck` and `go vet`: `scripts/test-api.sh`.
 - Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
+- The database schema page matches the migrations: `scripts/schema-doc.sh`, run by `scripts/ci.sh` (ADR 0092).
+- The docs pages follow the Google style rules that `.vale.ini` leaves on: `scripts/prose.sh`, run by `scripts/ci.sh` (ADR 0092).
 - One sentence per line in `docs/CODEBASE.md` and the tutorial, how-to, reference and explanation pages: `apps/web/test/docs.test.ts`.
 - The maintained Markdown passes markdownlint, line length aside: `apps/web/test/markdown-lint.test.ts`, run by `npm test`.
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.

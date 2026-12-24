@@ -4,7 +4,7 @@ Use this page to look up what the API starts, which package owns what, and which
 
 ## Process
 
-- `apps/api/cmd/api/main.go` loads configuration, opens a pgx pool, creates the account service and product store, then serves HTTP with ReadHeaderTimeout 5s, ReadTimeout 5m (bounds request bodies, sized for a 72 MiB restore) and IdleTimeout 120s, set in `newServer`, which also sets `ErrorLog` to the JSON logger at error level so a handler panic writes one `"level":"ERROR"` line.
+- `apps/api/cmd/api/main.go` loads configuration, opens a pgx pool, creates the account service and product store, then serves HTTP with `ReadHeaderTimeout` 5 seconds, `ReadTimeout` 5 minutes (bounds request bodies, sized for a 72 MiB restore) and `IdleTimeout` 120 seconds, set in `newServer`, which also sets `ErrorLog` to the JSON logger at error level so a handler panic writes one `"level":"ERROR"` line.
 - `apps/api/internal/httpapi/` owns product routes and API response handling; `apps/api/internal/postgres/` owns tenant-scoped storage using queries in `apps/api/db/queries/` and generated code in `internal/postgres/gen/`; `apps/api/internal/media/` owns the limits and the files of photos and audio (see [Photos and audio in the API](photos-and-audio-in-the-api.md)).
 - The Go API checks every private request against an internal numeric user ID attached by `apps/api/internal/auth/`.
 - The old Node server and vanilla browser have been removed.

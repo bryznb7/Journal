@@ -6,7 +6,7 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 ## The gate
 
 - `scripts/ci.sh`, which CI's `ci` job runs, is also the local gate.
-  It runs `npm test`, then (with Docker) actionlint over `.github/workflows/`, the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check, the schema reference check and the web production build, stopping at the first failure, and `--fast` runs only `npm test` and the web coverage floor.
+  It runs `npm test`, then (with Docker) actionlint over `.github/workflows/`, the Vale prose lint, the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check, the schema reference check and the web production build, stopping at the first failure, and `--fast` runs only `npm test` and the web coverage floor.
 
 ## Secret scan
 
@@ -26,6 +26,9 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 
 ## Schema reference check
 
+- `scripts/prose.sh` runs Vale, from an image pinned by digest and with no network, over the tracked tutorial, how-to, reference and explanation pages, `docs/CODEBASE.md`, `README.md`, `SECURITY.md` and `CODING_STANDARDS.md`.
+  It unpacks the Google style from `.vale/Google-0.8.0.zip` inside the container, reads the rules that are switched off from `.vale.ini` and the names Vale must accept from `.vale/config/vocabularies/Nowment/accept.txt`, and ignores quoted and bold text, which holds labels of the app.
+  Any finding fails it, and so does a canary sentence with a known fault that Vale does not report ([ADR 0092](../adr/0092-docs-pages-are-checked-against-their-source.md)).
 - `scripts/schema-doc.sh` migrates a throwaway PostgreSQL from the Compose image, on an internal network, writes the tables, constraints, indexes, triggers and functions it finds as Markdown with `scripts/schema-doc.sql`, and fails with a diff when [Database schema](database-schema.md) differs.
   With `write` it replaces the page instead.
 
