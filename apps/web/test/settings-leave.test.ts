@@ -19,6 +19,7 @@ function createWorld() {
 
   const openPage = (userId = "7") => {
     let open = true;
+    const unanswered = new Set<() => void>();
     const shown: string[] = [];
     const errors: string[] = [];
     const win = new Map<string, () => void>();
@@ -32,16 +33,19 @@ function createWorld() {
       save: (next, appearanceOnly) => new Promise((resolve, reject) => {
         if (!open) return;
         const body = appearanceOnly ? appearanceBody(next) : next;
+        const cutOff = () => reject(new TypeError("Failed to fetch"));
+        unanswered.add(cutOff);
         sent.push({
           body,
-          land: () => { server.settings = { ...server.settings, ...body }; if (open) resolve(server.settings); return settle().then(() => {}); },
-          fail: () => { if (open) reject(new Error("offline")); return settle().then(() => {}); }
+          land: () => { unanswered.delete(cutOff); server.settings = { ...server.settings, ...body }; if (open) resolve(server.settings); return settle().then(() => {}); },
+          fail: () => { unanswered.delete(cutOff); if (open) reject(new Error("offline")); return settle().then(() => {}); }
         });
       }),
       apply: (next, savingSince) => { shown.push(next.appearanceMode); rememberTheme(storage, next.appearanceMode, savingSince === null ? undefined : { userId, at: savingSince }); },
       onError: (error) => errors.push(error.message),
       stillSaving: () => themeStillSaving(storage, userId, clock.now),
-      now: () => clock.now
+      now: () => clock.now,
+      stillOpen: () => open ? Promise.resolve() : new Promise(() => {})
     });
     const page = { visibilityState: "visible" as DocumentVisibilityState, ...listen(doc) };
     flushOnLeave(listen(win) as unknown as Window, page as unknown as Document, () => saver.flush());
@@ -50,7 +54,13 @@ function createWorld() {
       saver, errors, hide,
       shown: () => shown.at(-1),
       load: () => saver.accept(server.settings, saver.version()),
-      leave: () => { win.get("pagehide")!(); hide(); open = false; }
+      leave: () => {
+        win.get("pagehide")!();
+        open = false;
+        for (const cutOff of unanswered) cutOff();
+        hide();
+        return settle();
+      }
     };
   };
   return { server, device, storage, sent, clock, openPage };
@@ -64,7 +74,7 @@ test("a choice queued behind a slow save is sent once when the page is left", as
   void page.saver.update({ appearanceMode: "dark" });
   await settle();
   assert.equal(world.sent.length, 1);
-  page.leave();
+  await page.leave();
   assert.equal(world.sent.length, 2);
   for (const request of world.sent) await request.land();
   assert.deepEqual(world.server.settings, { appearanceMode: "dark", accentColor: "green", birthDate: "1990-04-12" });
@@ -77,7 +87,7 @@ test("leaving with nothing queued sends nothing more", async () => {
   assert.equal(world.sent.length, 0);
   void page.saver.update({ appearanceMode: "dark" });
   await settle();
-  page.leave();
+  await page.leave();
   assert.equal(world.sent.length, 1);
 });
 
@@ -122,7 +132,7 @@ test("the next page keeps a choice the server does not have yet, and saves it ag
   const first = world.openPage();
   void first.saver.update({ appearanceMode: "dark" });
   await settle();
-  first.leave();
+  await first.leave();
   const next = world.openPage();
   assert.equal(next.load(), true);
   assert.equal(next.shown(), "dark");
@@ -149,7 +159,7 @@ for (const [name, copyLandsFirst] of [["its read already matched", true], ["its 
     void first.saver.update({ appearanceMode: "light" });
     void first.saver.update({ appearanceMode: "dark" });
     await settle();
-    first.leave();
+    await first.leave();
     if (copyLandsFirst) await world.sent[1].land();
     world.clock.now += 1000;
     const second = world.openPage();
@@ -158,7 +168,7 @@ for (const [name, copyLandsFirst] of [["its read already matched", true], ["its 
     if (!copyLandsFirst) await world.sent[2].land();
     await world.sent[0].land();
     assert.equal(world.server.settings.appearanceMode, "light");
-    second.leave();
+    await second.leave();
     world.clock.now += THEME_SAVE_WAIT_MS - 1001;
     const third = world.openPage();
     third.load();
@@ -166,7 +176,7 @@ for (const [name, copyLandsFirst] of [["its read already matched", true], ["its 
     assert.equal(third.shown(), "dark");
     await world.sent.at(-1)!.land();
     assert.equal(world.server.settings.appearanceMode, "dark");
-    third.leave();
+    await third.leave();
     world.clock.now += 1;
     world.server.settings = { ...stored, appearanceMode: "light" };
     const late = world.openPage();
@@ -180,7 +190,7 @@ test("an appearance picked after a stale read does not erase a birth date still 
   const first = world.openPage();
   void first.saver.update({ birthDate: "1990-04-12" });
   await settle();
-  first.leave();
+  await first.leave();
   const next = world.openPage();
   next.load();
   await world.sent[0].land();
@@ -199,7 +209,7 @@ test("a copy that failed is sent again the next time the page is left", async ()
   await settle();
   page.hide();
   await world.sent[1].fail();
-  page.leave();
+  await page.leave();
   assert.equal(world.sent.length, 3);
   await world.sent[2].land();
   assert.equal(world.server.settings.birthDate, "1990-04-12");
@@ -211,7 +221,7 @@ test("the next page repairs a choice an older save overwrote", async () => {
   void first.saver.update({ appearanceMode: "light" });
   void first.saver.update({ appearanceMode: "dark" });
   await settle();
-  first.leave();
+  await first.leave();
   await world.sent[1].land();
   await world.sent[0].land();
   assert.equal(world.server.settings.appearanceMode, "light");
@@ -229,7 +239,7 @@ test("a birth date still being saved is not overwritten when the next page saves
   void first.saver.update({ appearanceMode: "dark" });
   void first.saver.update({ birthDate: "1990-04-12" });
   await settle();
-  first.leave();
+  await first.leave();
   const next = world.openPage();
   next.load();
   await settle();
@@ -254,7 +264,7 @@ test("the server wins when the saving mark is settled, old, from the future, som
     const page = world.openPage();
     void page.saver.update({ appearanceMode: "dark" });
     await settle();
-    page.leave();
+    await page.leave();
   };
   await kept(async (world) => {
     const page = world.openPage();

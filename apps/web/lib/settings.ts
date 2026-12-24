@@ -8,8 +8,10 @@ export function createSettingsSaver(options: {
   onError(error: Error): void;
   stillSaving?(): ThemeMark | null;
   now?(): number;
+  stillOpen?(): Promise<void>;
 }) {
   const now = options.now ?? Date.now;
+  const stillOpen = options.stillOpen ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
   let current = options.initial;
   let confirmed = options.initial;
   let pending = Promise.resolve();
@@ -54,6 +56,7 @@ export function createSettingsSaver(options: {
           confirmed = await (save ? save(next) : options.save(next, appearanceOnly));
           if (!suspended && current === next) settle(confirmed, markInherited ? savingSince : null);
         } catch (cause) {
+          await stillOpen();
           if (suspended || current !== next) return;
           settle(confirmed, null);
           options.onError(cause instanceof Error ? cause : new Error("Request failed."));

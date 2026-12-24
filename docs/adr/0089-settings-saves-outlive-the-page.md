@@ -24,6 +24,8 @@ The queue itself is left alone: a tab that comes back waits for that copy, then 
 While an appearance choice is not confirmed, `localStorage["daybook:theme"]` also carries `saving: {userId, at}`.
 When the next page reads an appearance from the server that differs from a choice the same user made within the last minute (`THEME_SAVE_WAIT_MS`), `accept` keeps the choice and saves it again.
 The page that made the choice drops the mark when its save is answered.
+A page being left sees its unanswered save fail although the request goes on: Chromium fires `pagehide`, rejects the `fetch`, and still runs promise callbacks, but no timers.
+So a failed save rolls back, and drops the mark, only after a timer has run (`stillOpen`), which happens only on a page that stays open.
 A page that found a mark keeps it with its first time, even when its read matched or its own save was answered, because a save from the page before can still land; the mark then stops counting after the minute.
 A mark nobody dropped stays in the key, unused, until the next appearance is written there, and sign-out and account deletion remove it with the offline user ID (`forgetOfflineUser`).
 
