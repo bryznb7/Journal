@@ -117,6 +117,15 @@ test("Dependabot and the node image are pinned", () => {
   assert.ok(/package-ecosystem: "?docker-compose"?\s+directory: "?\/deploy"?/.test(dependabot));
   const compose = dependabot.slice(dependabot.search(/package-ecosystem: "?docker-compose"?/)).split(/\n  - package-ecosystem:/)[0];
   assert.match(compose, /dependency-name: "?postgres"?\s+update-types: \["version-update:semver-major"\]/);
+  const entries = dependabot.split(/\n  - package-ecosystem:/).slice(1);
+  const prefix = (eco: string) => entries.find((e) => e.startsWith(` "${eco}"`) || e.startsWith(` ${eco}`))?.match(/prefix: "?([a-z]+)"?/)?.[1];
+  for (const eco of ["docker", "docker-compose", "gomod", "npm"]) assert.equal(prefix(eco), "fix", eco);
+  assert.equal(prefix("github-actions"), "ci");
+  assert.match(entries.find((e) => e.includes("npm"))!, /prefix-development: "?build"?/);
+  for (const e of entries) assert.match(e, /include: "?scope"?/);
+});
+
+test("the web image and every CI job run the same Node major", () => {
   const tags = [...root("apps/web/Dockerfile").matchAll(/^FROM node:(\S+)/gm)].map((m) => m[1]);
   assert.equal(tags.length, 2);
   assert.equal(tags[0], tags[1]);
@@ -125,12 +134,6 @@ test("Dependabot and the node image are pinned", () => {
   const setups = root(".github/workflows/ci.yml").split("uses: actions/setup-node@").slice(1);
   assert.ok(setups.length > 0);
   for (const setup of setups) assert.equal(setup.split(/\n\s*- /)[0].match(/node-version: "?([^"\s]+)/)?.[1], major);
-  const entries = dependabot.split(/\n  - package-ecosystem:/).slice(1);
-  const prefix = (eco: string) => entries.find((e) => e.startsWith(` "${eco}"`) || e.startsWith(` ${eco}`))?.match(/prefix: "?([a-z]+)"?/)?.[1];
-  for (const eco of ["docker", "docker-compose", "gomod", "npm"]) assert.equal(prefix(eco), "fix", eco);
-  assert.equal(prefix("github-actions"), "ci");
-  assert.match(entries.find((e) => e.includes("npm"))!, /prefix-development: "?build"?/);
-  for (const e of entries) assert.match(e, /include: "?scope"?/);
 });
 
 test("AC-27 storage-bytes.sql matches the quota query", () => {
