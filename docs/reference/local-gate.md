@@ -6,7 +6,7 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 ## The gate
 
 - `scripts/ci.sh`, which CI's `ci` job runs, is also the local gate.
-  It runs `npm test`, then (with Docker) actionlint over `.github/workflows/`, the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check and the web production build, stopping at the first failure, and `--fast` runs only `npm test` and the web coverage floor.
+  It runs `npm test`, then (with Docker) actionlint over `.github/workflows/`, the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check, the schema reference check and the web production build, stopping at the first failure, and `--fast` runs only `npm test` and the web coverage floor.
 
 ## Secret scan
 
@@ -23,6 +23,11 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 
 - The production overlay check writes a temporary env file with dummy values and passes it with `--env-file`, so it never reads `deploy/.env`, and runs only `config --images` and `config -q`, which print no secrets.
   It fails unless `config --images` lists the api and web `ghcr.io` images by tag and digest and no other `daybook` image, and unless `config -q` fails with `DAYBOOK_API_DIGEST` empty.
+
+## Schema reference check
+
+- `scripts/schema-doc.sh` migrates a throwaway PostgreSQL from the Compose image, on an internal network, writes the tables, constraints, indexes, triggers and functions it finds as Markdown with `scripts/schema-doc.sql`, and fails with a diff when [Database schema](database-schema.md) differs.
+  With `write` it replaces the page instead.
 
 ## Pre-push hook
 

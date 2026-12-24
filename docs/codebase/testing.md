@@ -7,7 +7,7 @@ What a test asserts is in the test itself.
 
 - `test/`: the tests of the scripts, the skills and the docs.
 - `apps/web/test/` and `apps/web/e2e/`: the web unit tests and the end-to-end tests.
-- `scripts/ci.sh`, `scripts/test-api.sh`, `scripts/coverage.mjs`, `scripts/comments.mjs` and `scripts/docs-check.mjs`: the gate and its checks.
+- `scripts/ci.sh`, `scripts/test-api.sh`, `scripts/coverage.mjs`, `scripts/comments.mjs`, `scripts/docs-check.mjs`, `scripts/schema-doc.sh` and `scripts/schema-doc.sql`: the gate and its checks.
 - `scripts/e2e-ci.sh`, `scripts/e2e-account.mjs`, `scripts/n1.mjs`, `scripts/n1-compat.sh` and `scripts/load-test.mjs`: the runs against a throwaway stack.
 - `scripts/store-assets.mjs`: the Google Play images.
 - `.github/workflows/` and `.githooks/pre-push`: CI, releases and the pre-push hook.

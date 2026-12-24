@@ -2,6 +2,7 @@
 
 Use this page to look up what each migration adds, what its down file does, and whether it is additive.
 To write one, follow [Add a migration](../how-to/add-a-migration.md).
+What they add up to is in [Database schema](database-schema.md).
 
 ## How they run
 

@@ -13,6 +13,7 @@ A migration runs before the new API starts, while the previous API may still be 
 4. When a query changes too, edit the SQL under `apps/api/db/queries/`, then regenerate the Go code with the sqlc line in `scripts/ci.sh`, using `generate` in place of `diff`.
 5. Run `bash scripts/test-api.sh`.
    It migrates a disposable database up, one step down and up again, so both new files run.
-6. Add the migration to [Migrations](../reference/migrations.md): what it adds, what its down file loses, and whether it is additive.
+6. Run `bash scripts/schema-doc.sh write` to update [Database schema](../reference/database-schema.md); `scripts/ci.sh` fails while it is out of date.
+7. Add the migration to [Migrations](../reference/migrations.md): what it adds, what its down file loses, and whether it is additive.
    When it stores a new kind of personal data, update the [personal data register](../reference/personal-data.md) too.
-7. In the pull request, name the kind of migration in the rollback line, with the matching step from [Roll back a release](roll-back-a-release.md#roll-back).
+8. In the pull request, name the kind of migration in the rollback line, with the matching step from [Roll back a release](roll-back-a-release.md#roll-back).

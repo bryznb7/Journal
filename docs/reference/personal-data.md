@@ -11,6 +11,7 @@ A `privacy-impact` change updates this page in its own pull request, as the [pri
 
 The page covers the production stack, `deploy/compose.yaml` with `deploy/compose.prod.yaml`.
 It is written from the code, the migrations and the docs, never from a stack with real data.
+The tables and columns it names are described in [Database schema](database-schema.md).
 
 ## Terms
 

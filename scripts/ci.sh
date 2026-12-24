@@ -29,7 +29,7 @@ if $fast; then
 fi
 
 if ! docker info >/dev/null 2>&1; then
-  echo "Docker is not reachable; start Docker Desktop (workflow lint, the Go tests, sqlc drift and the production overlay check need it)." >&2
+  echo "Docker is not reachable; start Docker Desktop (workflow lint, the Go tests, sqlc drift, the schema reference and the production overlay check need it)." >&2
   exit 1
 fi
 
@@ -96,6 +96,9 @@ node scripts/coverage.mjs
 
 step "sqlc drift"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff
+
+step "database schema reference"
+bash scripts/schema-doc.sh
 
 step "web production build"
 npm --prefix apps/web run build

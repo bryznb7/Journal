@@ -48,6 +48,7 @@ Each page here lists facts to look up, not steps to follow.
 - [Photos and audio in the API](photos-and-audio-in-the-api.md): files, limits and routes for photos and audio.
 - [Places in the API](places-in-the-api.md): how a place is stored and set.
 - [Migrations](migrations.md): what each migration adds and what its down file loses.
+- [Database schema](database-schema.md): every table, column, constraint, index, trigger and function, generated from the migrations.
 - [Backup and restore in the API](backup-and-restore-in-the-api.md): the per-account backup, restore, and the limit on heavy reads.
 - [Journal import in the API](journal-import-in-the-api.md): what `POST /api/import` accepts and writes.
 - [Storage cap](storage-cap.md): how much text an account can store, and how it is counted.

@@ -23,6 +23,7 @@ The sign-in, session and account side of the API is the [accounts area](accounts
 - [Photos and audio in the API](../reference/photos-and-audio-in-the-api.md)
 - [Places in the API](../reference/places-in-the-api.md)
 - [Migrations](../reference/migrations.md)
+- [Database schema](../reference/database-schema.md)
 - [Backup and restore in the API](../reference/backup-and-restore-in-the-api.md)
 - [Journal import in the API](../reference/journal-import-in-the-api.md)
 - [Storage cap](../reference/storage-cap.md)
