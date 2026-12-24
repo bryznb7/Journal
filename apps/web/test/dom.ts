@@ -6,10 +6,8 @@ const globals = {
   window,
   self: window,
   document: window.document,
-  navigator: window.navigator,
   localStorage: window.localStorage,
   sessionStorage: window.sessionStorage,
-  HTMLElement: window.HTMLElement,
   IS_REACT_ACT_ENVIRONMENT: true
 };
 

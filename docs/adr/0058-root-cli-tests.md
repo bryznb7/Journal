@@ -18,7 +18,7 @@ The load test runs at `--rate 120`, 500 ms between registrations, and asserts th
 ## Consequences
 
 Switching `cli` or `run` to `spawnSync` hangs the test until the CLI's own deadline.
-A certificate switch inside `scripts/ops-check.mjs` would let a stray variable in the owner's shell change which certificates the production check accepts.
+A certificate switch inside `scripts/ops-check.mjs`, as it once had, would let a stray variable in the owner's shell replace the trusted roots of the production check; Node's own variable only adds to them.
 Raising the gap threshold to the nominal 500 ms makes the load-test test flaky on a busy machine; lowering it far below 300 ms stops it catching a doubled rate.
 
 ## Code

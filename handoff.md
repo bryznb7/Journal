@@ -57,14 +57,13 @@ Research behind the feature choices: `docs/superpowers/reports/2026-12-07-compet
 - A product decision: an unsaved draft of a thought deleted on another device stays listed under "Unsaved writing on this device" but its link shows "Thought not found.", so the text can be neither read nor discarded there (it was unreachable before this pass too); options are showing the draft with "Discard draft" or offering "Save as a new thought".
 - The year review's day squares are 22 px, under axe's 24 px touch-target size on phones; larger squares would break the two-months-per-row layout, and every day is also reachable from the journal's calendar and Previous/Next day.
 - Ideas not started: an email when a passkey is added; the high-value-soon list in the competitive report (photos, opt-in encryption at rest, mood check-in, templates).
-- Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #87 #88 #89 are tooling.
+- Deferred on purpose: #59 (rate-limit counters in PostgreSQL) matters only with several API replicas, and the roadmap runs one; #88 #89 are tooling.
 
 ## Waiting for the owner
 
 - Confirm the wording and design calls made in this pass: "The import stopped." when an import fails part-way; "goal" for a wishlist entry in the web app and the privacy text (the API's own error messages still say "wishlist item"); the search placeholder "Search entries, thoughts, goals" and its touch-screen Close button; about 165 KB of fonts cached for the offline page (its colour tokens are a copy of `globals.css`); Formatting and History wrapping under Write/Read at 360 px; and the U2 calls (404s for bad signed-in params, a new goal ending three months on, Gratitude, Idea and Question for new accounts, a past year's own months, Other days from seven days back, the memories and thought-not-found copy, 499 for cancelled requests).
 - Merge PR #98 to `main`, deploy, and run its migrations 000014 to 000018 (all additive; README "Rollback" lists which downs are safe). Before 000014 on a large journal, check its size as README Deploy step 5 says. Rolling 000018 back deletes every passkey.
 - Close Dependabot #92 (ADR 0068); decide #27 (Node 24 to 26: needs a CI run and the matching `.github/workflows/ci.yml` node version).
-- #95 (a rendered test of the thought editor's first save) needs a DOM for the unit tests: approve a dev dependency such as `happy-dom` or `jsdom`; the planned test (export `ShellContext`, render `ThoughtEditorPage` with Next's router contexts and a fake `api`, assert the single route replace, Discard draft and the 404).
 - Passkeys need a domain-name origin: on the server that is the public HTTPS origin; a local `start.cmd` stack on `127.0.0.1` shows no passkey controls.
 - Stage 0 and 1 server work and gates (README "Production server" O1 to O7, AC-11 to AC-24), the lawyer's review of the legal text (it now also covers import and passkeys), store accounts.
 
