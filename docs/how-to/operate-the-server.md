@@ -53,6 +53,7 @@ Run these three steps, then ping the "monthly-patch" check:
 3. Run `/sdlc deps` in Claude Code, merge the pull requests you accept, then [Deploy](deploy-a-release.md) the release that ships them.
    A PostgreSQL major upgrade is never one of them: it cannot start on the old data volume and is its own dump, new volume and restore, following [Restore production](restore-production.md).
    After a postgres bump, [Deploy step 6](deploy-a-release.md#steps) applies.
+   A new Node major in `apps/web/Dockerfile` also needs every `node-version` line in `.github/workflows/ci.yml` changed in the same pull request; until then CI fails.
 
 The routine ends with `curl -fsS <monthly-patch check url>`.
 An urgent advisory (a vulnerability in something Nowment runs) gets `/sdlc deps`, its fix and a release within the week, not at the next month.
@@ -83,7 +84,7 @@ Then run these three commands from `~/daybook` (`deploy/compose.load.yaml` runs 
 
 ```sh
 docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build
-docker run --rm --network daybook-1d-load_default -v "$PWD/scripts:/s:ro" node:24-alpine node /s/load-test.mjs --api http://api:8080 --web http://web:3000 --mailpit http://mailpit:8025 --origin http://127.0.0.1:4318
+docker run --rm --network daybook-1d-load_default -v "$PWD/scripts:/s:ro" node:26-alpine node /s/load-test.mjs --api http://api:8080 --web http://web:3000 --mailpit http://mailpit:8025 --origin http://127.0.0.1:4318
 docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env down -v
 ```
 

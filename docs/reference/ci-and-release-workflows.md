@@ -4,7 +4,8 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 
 ## CI jobs
 
-- `.github/workflows/ci.yml` has five jobs, two of them on pull requests only; the other three run on every pull request and on pushes to `main` and `hotfix/**`, and every Monday at 03:17 UTC `ci` and `security` run again: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 24, after `npm --prefix apps/web ci`).
+- `.github/workflows/ci.yml` has five jobs, two of them on pull requests only; the other three run on every pull request and on pushes to `main` and `hotfix/**`, and every Monday at 03:17 UTC `ci` and `security` run again: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 26, after `npm --prefix apps/web ci`).
+- Every job sets up the Node major that `apps/web/Dockerfile` pins, and `apps/web/test/operations.test.ts` fails when a job names another one, so CI tests on the Node major that production runs.
 - `security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
 - `e2e` (not on the weekly run) installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
 - A failed, timed-out or cancelled `e2e` job uploads `apps/web/test-results/` as `e2e-traces` for 3 days, which holds only synthetic data and the throwaway account's credentials.
