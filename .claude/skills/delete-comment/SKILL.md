@@ -56,7 +56,7 @@ Leave a comment in place, and in the baseline, when deleting it would break some
 Files with side effects when their bytes change:
 
 - `apps/web/public/` files listed in `PRECACHE` in `apps/web/public/sw.js` are hashed into its `// precache-hash:` line.
-  After editing one, recompute the hash as `apps/web/test/service-worker.test.ts` does, bump `CACHE`, and update the cache-name pins in that test, in `apps/web/test/docs.test.ts` and in `docs/codebase/web.md`.
+  After editing one, recompute the hash as `apps/web/test/service-worker.test.ts` does, bump `CACHE`, and update the cache-name pins in that test, in `apps/web/test/docs.test.ts` and in `docs/reference/installed-app.md`.
 - Comments inside template strings that hold another language (such as an HTML page that a script serves) are invisible to the scanner but are still comments: delete them too.
 
 ## 3. Decision records become ADRs

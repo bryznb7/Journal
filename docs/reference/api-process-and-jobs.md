@@ -17,7 +17,7 @@ Use this page to look up what the API starts, which package owns what, and which
 
 ## Hourly purge
 
-- It always starts `auth.Service.RunPurge` on an hourly tick: `PurgeUnverified` deletes never-verified local accounts (no `email_verified_at`, a password hash, `created_at` older than `unverifiedLifetime`, 7 days) with `app_settings` and the rest going by cascade; signing up again resets `created_at`, so the 7 days restart, an account with an unexpired `verify` token is skipped (a resent link keeps it for that link's 24 hours), and verified accounts and legacy rows without a password hash are never touched.
+- `main.go` always starts `auth.Service.RunPurge` on an hourly tick: `PurgeUnverified` deletes never-verified local accounts (no `email_verified_at`, a password hash, `created_at` older than `unverifiedLifetime`, 7 days) with `app_settings` and the rest going by cascade; signing up again resets `created_at`, so the 7 days restart, an account with an unexpired `verify` token is skipped (a resent link keeps it for that link's 24 hours), and verified accounts and legacy rows without a password hash are never touched.
 - Each tick then runs `PurgeExpired`, which deletes expired sessions, account tokens and passkey ceremonies, the `reminder_claims` rows of days more than `reminderClaimDays` (2) before today in UTC, and the daily mail counts (`mail_daily_counts`, no user data) of days before yesterday in UTC, and empties the unused `reminder_sent_on` and `reminder_sent_time` columns; each purge logs its own error and the tick carries on.
 
 ## Rate-limit pruning

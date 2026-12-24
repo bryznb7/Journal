@@ -2,6 +2,31 @@
 
 Each page here lists facts to look up, not steps to follow.
 
+## Web app
+
+- [App shell](app-shell.md): the session check, the sidebar, the account menu, dates, dialogs and feature flags.
+- [Home page](home-page.md): what Home shows, in which order, and where its numbers come from.
+- [Year, week and life reviews](reviews.md): the year in review, the week review and Life in weeks.
+- [Journal page](journal-page.md): the editor, the days navigation, the margin and the version history dialog.
+- [Autosave and version history](autosave-and-version-history.md): drafts, save states, and when a version is copied.
+- [Memories page](memories-page.md): a date's memories and the "Other days" timeline.
+- [Thoughts page](thoughts-page.md): the list, its filters, the quick capture and the editor.
+- [Goals page](goals-page.md): how goals are listed, moved forward, finished and edited.
+- [Search](search.md): what the search window finds, and how tags and filters work.
+- [Settings page](settings-page.md): the layout, when a setting saves, and the daily reminder.
+- [Account panes](account-panes.md): the Security and Signed-in devices panes.
+- [Auth forms](auth-forms.md): sign-up, sign-in, verification and reset forms.
+- [Encryption in the app](encryption-in-the-app.md): what seals and opens the journal, and the key screens.
+- [Photos and audio in the app](photos-and-audio-in-the-app.md): adding, sealing, showing and downloading them.
+- [Places in the app](places-in-the-app.md): building, sealing and showing a place.
+- [Journal import in the app](journal-import-in-the-app.md): the files the Import pane reads and how it sends them.
+- [Markdown](markdown.md): which Markdown is read, and where it shows as plain text.
+- [Print view](print-view.md): choosing the days, the view and the paper.
+- [Public pages](public-pages.md): the landing page, Help, account deletion, the 404 pages and the well-known files.
+- [Legal pages](legal-pages.md): how the privacy and terms pages are built, and the facts they state.
+- [Design tokens](design-tokens.md): colours, type, shared primitives and themes.
+- [Installed app and service worker](installed-app.md): the manifest, the service worker and the offline page.
+
 ## Accounts and security
 
 - [Account data and routes](account-data-and-routes.md): where account data is stored, the account routes and their body limits.

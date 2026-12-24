@@ -21,7 +21,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 
 | Area file or page | Read it when your work touches |
 | --- | --- |
-| [`docs/codebase/web.md`](codebase/web.md) | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page and its site notice, feature flags (`apps/web/lib/flags.json`), appearance, the installable app |
+| [`docs/codebase/web.md`](codebase/web.md), an index of its pages | `apps/web`: pages, the shell, encryption in the browser and the journal key, photos and audio in the browser, places in the browser, search, autosave and drafts, Markdown reading, the landing page and its site notice, feature flags (`apps/web/lib/flags.json`), appearance, the installable app |
 | [`docs/codebase/accounts.md`](codebase/accounts.md), an index of its pages | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
 | [`docs/codebase/api.md`](codebase/api.md), an index of its pages | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [`docs/codebase/operations.md`](codebase/operations.md), an index of its pages | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
@@ -32,7 +32,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 | [`docs/explanation/`](explanation/README.md) | why the parts are where they are: the C4 context and container diagrams and the end-to-end encryption boundary, in `docs/explanation/architecture.md` |
 | [`SECURITY.md`](../SECURITY.md) | how a vulnerability is reported, which release is supported, and `/.well-known/security.txt` |
 
-How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with `docs/codebase/web.md`, before changing a screen's design.
+How the web app looks (the Day Leaf tokens, type, layout, components, focus, motion, dark mode and print) is recorded in [`apps/web/DESIGN.md`](../apps/web/DESIGN.md); read it, with [Design tokens](reference/design-tokens.md) and the reference page of the screen, before changing a screen's design.
 
 ## Decisions
 

@@ -5,7 +5,7 @@ The decision is [ADR 0078](../adr/0078-places.md).
 
 ## The stored place
 
-- A journal day and a thought each hold at most one place, an envelope in the `place` column of `daily_entries` or `thoughts` (migration `000021`, ADR 0078; the browser side is in [Places](../codebase/web.md#places) of the web app).
+- A journal day and a thought each hold at most one place, an envelope in the `place` column of `daily_entries` or `thoughts` (migration `000021`, ADR 0078; the browser side is in [Places in the app](places-in-the-app.md)).
 - The envelope seals the JSON `{lat, lon, accuracy, label}` with the field `place` and, as its scope, the day's date or `thought` for every thought, because a restore gives thoughts new ids; the AAD is `dearo/e1/<user id>/place/<date>` or `dearo/e1/<user id>/place/thought`.
 
 ## Routes

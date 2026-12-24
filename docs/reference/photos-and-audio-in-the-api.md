@@ -5,7 +5,7 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 
 ## Files and rows
 
-- A photo or an audio clip belongs to one day or one thought and reaches the API only as files the browser sealed with the journal key (ADR 0077; the browser side is in [Photos and audio](../codebase/web.md#photos-and-audio) of the web app).
+- A photo or an audio clip belongs to one day or one thought and reaches the API only as files the browser sealed with the journal key (ADR 0077; the browser side is in [Photos and audio in the app](photos-and-audio-in-the-app.md)).
 - Each item is a file `DAYBOOK_MEDIA_DIR/<user id>/<id>`, plus `<id>.thumb` for a photo's thumbnail, and one `media` row (migration `000020`) with the id, `kind` (`photo` or `audio`), the owner (`entry_date` or `thought_id`, exactly one), `bytes` and `thumb_bytes` (the sealed sizes), `meta` (the sealed details) and `created_at` (the server's time of the upload).
 - The id is 32 lowercase hex characters the browser picks at random, and the AAD of the file, the thumbnail and the details is `dearo/e1/<user id>/media`, `media-thumb` or `media-meta` followed by `/<id>`, so the server cannot swap files between items or accounts.
 - A sealed file or thumbnail is the 12-byte IV, the AES-256-GCM ciphertext and the 16-byte tag with no prefix or base64, and the server checks only its size; `meta` is an envelope.
