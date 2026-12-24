@@ -1,4 +1,5 @@
 import { expect, request, type Browser, type Page } from "@playwright/test";
+import { ipHost } from "../lib/passkeys";
 import { test } from "./browser";
 
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -621,6 +622,7 @@ test("dotted unknown paths render the nonced 404 page in the stored theme", asyn
 });
 
 test("loading /sign-in spends none of the passkey begin limit", async ({ browser, baseURL, page }) => {
+  test.skip(ipHost(new URL(baseURL!).hostname), "passkeys need a domain name such as localhost, not an IP address");
   const own = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {
     for (const visitor of [page, await own.newPage()]) {

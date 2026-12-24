@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext } from "@playwright/test";
+import { ipHost } from "../lib/passkeys";
 import { test } from "./browser";
 import { authSecret, trustDevice } from "./journal";
 
@@ -18,8 +19,7 @@ test("a passkey is added, signs in without the password and is removed", async (
   const email = process.env.DAYBOOK_E2E_EMAIL;
   const password = process.env.DAYBOOK_E2E_PASSWORD;
   test.skip(!email || !password, "needs the throwaway account's credentials");
-  const host = new URL(baseURL!).hostname;
-  test.skip(/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("["), "passkeys need a domain name such as localhost, not an IP address");
+  test.skip(ipHost(new URL(baseURL!).hostname), "passkeys need a domain name such as localhost, not an IP address");
   const origin = new URL(baseURL!).origin;
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {

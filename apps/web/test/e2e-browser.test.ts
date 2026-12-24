@@ -6,7 +6,7 @@ test("every e2e spec takes its test from e2e/browser.ts, which keeps passkey aut
   const folder = new URL("../e2e/", import.meta.url);
   const direct = readdirSync(folder)
     .filter((name) => name.endsWith(".ts"))
-    .filter((name) => [...readFileSync(new URL(name, folder), "utf8").matchAll(/import\s+(?!type\b)\{([^}]*)\}\s+from\s+"@playwright\/test"/g)]
-      .some(([, names]) => names.split(",").some((part) => /^test\b/.test(part.trim()))));
+    .filter((name) => [...readFileSync(new URL(name, folder), "utf8").matchAll(/(?:import|export) (?!type\b)([^;]*?) from ["']@?playwright\/test["']/g)]
+      .some(([, clause]) => !clause.startsWith("{") || /\btest\b/.test(clause)));
   assert.deepEqual(direct, ["browser.ts"]);
 });
