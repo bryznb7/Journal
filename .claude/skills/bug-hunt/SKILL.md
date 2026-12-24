@@ -13,7 +13,7 @@ Arguments: area names (an area file's name without `.md`, such as `api`) sweep o
 ## Areas
 
 Each file under `docs/codebase/` is one area (`ls docs/codebase/*.md`).
-An area's code is what its file names or describes: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`, and everything under the directories it names.
+An area's code is what its file, and each page its Pages section links, names or describes: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`, and everything under the directories it names.
 Only files git tracks are area code: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread, even where an area file names one (`deploy/.env`).
 Code that no area reaches is listed as unswept in the report (step 4), so a sweep never reads as wider than it was.
 Areas overlap at the edges; a bug two finders report is one row in the ledger, showing both verdicts when they differ.
@@ -42,7 +42,7 @@ A finder that returns no candidates, with the list of files it read, leaves its 
 **Finder brief:**
 
 > Hunt for bugs in one area of Nowment, a self-hosted journal (Go API in `apps/api`, Next.js web app in `apps/web`, PostgreSQL, Docker Compose in `deploy/`).
-> Read `<area file>`, then the code it names or describes: resolve each path, route, table and relative name (such as `internal/auth/sessions.go`) to tracked files with `git ls-files` and `git grep`. Only files git tracks are part of it: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread.
+> Read `<area file>` and each page its Pages section links, then the code they name or describe: resolve each path, route, table and relative name (such as `internal/auth/sessions.go`) to tracked files with `git ls-files` and `git grep`. Only files git tracks are part of it: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread.
 > A bug is a wrong result for a concrete input or sequence: a crash, lost or corrupted data, one user reaching another's data, a check that can be bypassed, a race, an error swallowed so the caller acts on a failure as a success.
 > Style, naming, missing features and missing tests are out of scope.
 > Read every non-test source file in the area; when the area is too large, read the most recently changed first (`git log --name-only`) and name the files left unread.

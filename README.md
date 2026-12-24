@@ -13,13 +13,7 @@ Nowment is a local journal app. The browser uses Next.js, the API uses Go, and P
 
 The same inbox receives password reset and email change links. Mailpit captures messages locally; they are not delivered to your real email address. You may use any valid email address for local testing.
 
-### Send real verification email during local development
-
-1. Open the ignored `deploy/.env` file. Replace its five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`, the sender name inboxes show, at most 64 characters) with your email provider's SMTP hostname (`SMTP_HOST`), STARTTLS port (`SMTP_PORT`), a sender address the provider has authorized on its verified domain (`SMTP_FROM`), username (`SMTP_USERNAME`), and password or API key (`SMTP_PASSWORD`). For Resend: `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend` and `SMTP_PASSWORD=<API key>`. For Postmark: `SMTP_HOST=smtp.postmarkapp.com`, `SMTP_PORT=587`, and the Server API token as both `SMTP_USERNAME` and `SMTP_PASSWORD`. Use the provider's STARTTLS settings; implicit TLS on port 465 is not supported. Keep the credential in `deploy/.env`, never in `deploy/.env.example` or Git.
-2. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318` for now, then restart Nowment with `start.cmd` (or `npm start` if npm is installed) so the API receives the new settings. Docker Desktop must be running.
-3. For an account already created, try signing in with its email and password, then select **Resend verification email** when the unverified message appears. Check the real inbox and spam folder. The resend endpoint gives the same success response even if delivery fails; if nothing arrives, check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100` and the provider's delivery logs.
-
-The verification link still opens the local app. `127.0.0.1` refers to the device that opens the link, so open it on the computer running Nowment. Access from other devices later requires a reachable HTTPS origin and deployment configuration; changing SMTP alone does not expose the app.
+To receive the messages in a real inbox instead, follow [Send real email from a local stack](docs/how-to/send-real-email-from-a-local-stack.md).
 
 `start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. New accounts begin with an empty journal.
 

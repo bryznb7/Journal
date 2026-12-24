@@ -1,6 +1,6 @@
 ---
 name: docs-drift
-description: Check that what docs/CODEBASE.md and the area files under docs/codebase/ say still matches the code, with one finder agent per area and an independent verifier for each, and offer each confirmed drift as an issue. Use when the owner asks whether the docs match the code, or when /sdlc improve runs the docs sweep.
+description: Check that what docs/CODEBASE.md, the area files under docs/codebase/ and the pages they link say still matches the code, with one finder agent per area and an independent verifier for each, and offer each confirmed drift as an issue. Use when the owner asks whether the docs match the code, or when /sdlc improve runs the docs sweep.
 ---
 
 # Docs drift
@@ -13,7 +13,9 @@ Arguments: area names (an area file's name without `.md`, such as `api`) sweep o
 
 ## Areas
 
-Each file under `docs/codebase/` is one area (`ls docs/codebase/*.md`), and its code is what the file names or describes: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`.
+Each file under `docs/codebase/` is one area (`ls docs/codebase/*.md`).
+Its pages are the area file and every page its Pages section links, in `docs/reference/`, `docs/explanation/` and `docs/how-to/`: the facts live there, so an area is checked only when all of them are ([ADR 0054](../../../docs/adr/0054-no-silent-all-clear.md)).
+Its code is what those pages name or describe: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`.
 Only files git tracks are area code: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread, even where an area file names one (`deploy/.env`).
 The map's own sentences, in `docs/CODEBASE.md`, go to the `web.md` finder, whose area covers what users see: its brief names both files.
 A sentence two finders report is one row in the ledger, showing both verdicts when they differ.
@@ -30,22 +32,22 @@ Both briefs below end with these rules, pasted in full:
 ## 1. Find
 
 Note the swept commit first (`git rev-parse HEAD`); the offer links to it when GitHub has it (`git branch -r --contains <sha>` prints a branch), and names path and line otherwise.
-Start one finder per area, all in one message so they run in parallel: a Sonnet agent (`model: sonnet`), briefed with the finder brief below, the area file's path filled in, and the agent rules.
-A finder that returns no candidates, with the line numbers of the sentences it traced, leaves its area clean, and no verifier starts for it; a finder that fails, or whose return is garbled, leaves its area unverified.
+Start one finder per area, all in one message so they run in parallel: a Sonnet agent (`model: sonnet`), briefed with the finder brief below, the path of the area file and of each page it links filled in, and the agent rules.
+A finder that returns no candidates, with the page and line numbers of the sentences it traced, leaves its area clean, and no verifier starts for it; a finder that fails, or whose return is garbled, leaves its area unverified, and so does one that names a page it did not finish, for that page.
 
 **Finder brief:**
 
-> Check one area file of Nowment's codebase docs against the code it describes.
+> Check one area of Nowment's docs against the code it describes.
 > Nowment is a self-hosted journal (Go API in `apps/api`, Next.js web app in `apps/web`, PostgreSQL, Docker Compose in `deploy/`).
-> `<area file>` holds one sentence per line. Take every sentence that states a fact about the code (a behaviour, a value, a limit, an order, a name) and find the code that makes it true, resolving the paths, routes, tables and relative names it gives (such as `internal/auth/sessions.go`) with `git ls-files` and `git grep`. Only files git tracks are part of it: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread.
+> The area's pages are `<area file>` and `<each page its Pages section links>`. Each holds one sentence per line. Take every sentence in every page that states a fact about the code (a behaviour, a value, a limit, an order, a name) and find the code that makes it true, resolving the paths, routes, tables and relative names it gives (such as `internal/auth/sessions.go`) with `git ls-files` and `git grep`. Only files git tracks are part of it: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread.
 > Drift is a sentence the code contradicts: it does something else, has a different value, or no longer does it at all. A sentence that is true but incomplete, or worded differently from how you would put it, is not drift.
-> Done when every factual sentence in the file has been checked; name any you could not trace to code.
-> Return each candidate as three fields: the sentence (file, line and its words), the code it contradicts (file and line), and why they disagree. Then list the line numbers of the sentences you traced, and the sentences you could not trace.
+> Done when every factual sentence in every page has been checked; name any you could not trace to code, and any page you did not finish.
+> Return each candidate as three fields: the sentence (file, line and its words), the code it contradicts (file and line), and why they disagree. Then list, for each page, the line numbers of the sentences you traced, and the sentences you could not trace.
 
 ## 2. Verify
 
 As each finder returns candidates, start its verifier: an Opus agent at high effort (`model: opus`, `effort: high`), never Fable.
-Give it the verifier brief, the agent rules, the area file's path, and that finder's candidates as the sentence and the code location only: the finder's "why" stays out, so the verifier reads the code fresh.
+Give it the verifier brief, the agent rules, the paths of the area's pages, and that finder's candidates as the sentence and the code location only: the finder's "why" stays out, so the verifier reads the code fresh.
 
 **Verifier brief:**
 
@@ -65,7 +67,7 @@ A verifier that fails or skips a candidate leaves it unverified, with the reason
 The ledger has one row per candidate: area, the sentence's file and line, the code's file and line, verdict, and what the code does or the reason it holds.
 Group the rows as confirmed, unverified, then refuted.
 No candidate is dropped: give the number the finders returned, the duplicates merged, and the rows confirmed, refuted and unverified; the rows and the merged duplicates add up to the number returned.
-Then the coverage: each area's sentences left untraced, and each area left unverified with its reason.
+Then the coverage: each area's sentences left untraced, and each area or page left unverified with its reason.
 
 ## 4. Offer
 

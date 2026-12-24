@@ -5,12 +5,15 @@ import test from "node:test";
 const docsDir = new URL("../../../docs/", import.meta.url);
 const codebaseDocs = ["CODEBASE.md", ...readdirSync(new URL("codebase/", docsDir)).map((name) => `codebase/${name}`)];
 const readDoc = (name: string) => readFileSync(new URL(name, docsDir), "utf8").replace(/\r\n/g, "\n");
+const PAGE_DIRS = ["how-to", "reference", "explanation"];
 const pagesIn = (dir: string) => readdirSync(new URL(`${dir}/`, docsDir)).filter((name) => name.endsWith(".md")).map((name) => `${dir}/${name}`);
 const runbookPages = () => [...pagesIn("how-to"), ...pagesIn("reference")];
+const RUNBOOK = ["how-to/back-up-the-local-database", "how-to/launch-the-production-server", "how-to/migrate-the-pc-data-to-the-server", "how-to/deploy-a-release", "how-to/roll-back-a-release", "how-to/restore-production", "how-to/run-the-restore-drill", "how-to/operate-the-server", "how-to/respond-to-a-breach", "how-to/rotate-secrets", "how-to/invite-someone", "how-to/publish-on-google-play", "reference/personal-data", "reference/backups", "reference/production-settings-edge-cases"].map((page) => `${page}.md`);
+const factPages = () => [...codebaseDocs, ...pagesIn("reference"), ...pagesIn("explanation")];
 const readRoot = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
-test("CODEBASE.md documents each feature's key terms", () => {
-  const doc = codebaseDocs.map(readDoc).join("\n");
+test("the codebase docs and the reference and explanation pages document each feature's key terms", () => {
+  const doc = factPages().map(readDoc).join("\n");
   for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Nowment. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "DAYBOOK_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "DAYBOOK_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "#f3f4f6", "daybook-static-v13", "features/dashboard/home-view.tsx", "Review your week", "features/journal/day-editor.tsx", "legacy `accentColor` field", "Nowment", "/help", "AGE_RULE", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "nowment-journal-", "Content-Security-Policy", "ops-alert.sh", "DAYBOOK_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}', "proxy.ts", "?markdown=1", "storage_full", "lock_timeout", "storage-bytes.sql", "X-Daybook-Contract", "client_outdated", "MinWebContract", "UpdateBanner", "offline-theme.js", "ports: !reset []", "pageCsp", "bot_check_required", "emailChangeMax", "maxConcurrentRestores", "/print?from=", "Print or save as PDF", "PRINT_BATCH"]) assert.ok(doc.includes(s), s);
   assert.ok(!doc.includes("last-write-wins"));
   assert.ok(!doc.includes("There is no service worker"));
@@ -22,7 +25,7 @@ test("the docs state the storage cap the API enforces", () => {
   const { maxUserStorageMiB } = JSON.parse(readFileSync(new URL("../../api/internal/postgres/testdata/storage-cap.json", import.meta.url), "utf8"));
   const adrs = readdirSync(new URL("adr/", docsDir)).map((name) => `adr/${name}`);
   for (const name of ["codebase/api.md", "adr/0020-storage-cap.md"]) assert.ok(readDoc(name).includes(`capped at ${maxUserStorageMiB} MiB`), name);
-  for (const name of [...codebaseDocs, ...adrs]) {
+  for (const name of [...factPages(), ...adrs]) {
     for (const [, mib] of readDoc(name).matchAll(/capped at (\d+) MiB/g)) assert.equal(Number(mib), maxUserStorageMiB, name);
   }
 });
@@ -43,7 +46,7 @@ function sentences(line: string): number {
 }
 
 test("the codebase docs and the how-to, reference and explanation pages keep one sentence per line", () => {
-  for (const name of [...codebaseDocs, ...runbookPages(), ...pagesIn("explanation")]) {
+  for (const name of [...codebaseDocs, ...PAGE_DIRS.flatMap(pagesIn)]) {
     let fence = "";
     readDoc(name).split("\n").forEach((line, i) => {
       const mark = line.match(/^\s*(`{3,}|~{3,})/);
@@ -61,13 +64,23 @@ test("the codebase docs and the how-to, reference and explanation pages keep one
 test("the how-to pages hold the production runbook", () => {
   const readme = readRoot("README.md");
   assert.ok(readme.includes("## Production server"));
-  for (const page of runbookPages().filter((name) => !name.endsWith("README.md"))) assert.ok(readme.includes(`](docs/${page})`), page);
+  for (const page of RUNBOOK) assert.ok(readme.includes(`](docs/${page})`), page);
   const pages = runbookPages().map(readDoc).join("\n");
   for (const s of ["compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm daybook-self_daybook-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(pages.includes(s), s);
-  for (const page of ["back-up-the-local-database", "launch-the-production-server", "migrate-the-pc-data-to-the-server", "deploy-a-release", "roll-back-a-release", "restore-production", "run-the-restore-drill", "operate-the-server", "respond-to-a-breach", "rotate-secrets", "invite-someone", "publish-on-google-play"]) assert.ok(readDoc("how-to/README.md").includes(`](${page}.md)`), page);
-  for (const page of ["personal-data", "backups", "production-settings-edge-cases"]) assert.ok(readDoc("reference/README.md").includes(`](${page}.md)`), page);
   const report = readFileSync(new URL("../../../docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md", import.meta.url), "utf8");
   assert.equal(report.split(/\r?\n/)[0], "Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md");
+});
+
+test("each docs folder's index links every page in it", () => {
+  for (const dir of PAGE_DIRS) {
+    const index = readDoc(`${dir}/README.md`);
+    for (const page of pagesIn(dir)) if (page !== `${dir}/README.md`) assert.ok(index.includes(`](${page.slice(dir.length + 1)})`), page);
+  }
+});
+
+test("every reference and explanation page belongs to an area the sweeps read", () => {
+  const areas = codebaseDocs.filter((name) => name !== "CODEBASE.md").map((name) => readDoc(name).split("\n## Pages\n")[1] ?? "").join("\n");
+  for (const page of [...pagesIn("reference"), ...pagesIn("explanation")]) if (!page.endsWith("/README.md")) assert.ok(areas.includes(`](../${page})`), `${page} is under no area's Pages, so docs-drift would never check it`);
 });
 
 test("bot check and email settings reach the right services", () => {

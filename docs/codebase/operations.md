@@ -94,3 +94,10 @@ It is read-only (`BEGIN READ ONLY`) and sets `\set QUIET on` so the daily cron o
 [Back up the local database](../how-to/back-up-the-local-database.md) records manual backup commands, a daily Windows Task Scheduler setup, and an isolated restore check using an ephemeral, network-isolated PostgreSQL 18 container.
 Full dumps include the push endpoints and reminder columns, so keep the `deploy/.env` VAPID keys with the backups, or run `DELETE FROM push_subscriptions` after restoring onto a stack with other keys.
 The `.ps1` script has no automatic retention; the second folder must be on another drive or sync off the computer for drive-loss protection.
+
+## Pages
+
+- [Backups](../reference/backups.md)
+- [Production settings edge cases](../reference/production-settings-edge-cases.md)
+- [Personal data register](../reference/personal-data.md)
+- [Why Nowment is built this way](../explanation/architecture.md)

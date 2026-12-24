@@ -1,6 +1,8 @@
 # How-to guides
 
-Each page here walks through one operator task, step by step.
+Each page here walks through one task, step by step.
+
+## Run the production server
 
 - [Back up the local database](back-up-the-local-database.md): back up every account on the stack on your own Windows PC, once or every day.
 - [Launch the production server](launch-the-production-server.md): set up a new production server and pass the go/no-go gates.
@@ -14,3 +16,7 @@ Each page here walks through one operator task, step by step.
 - [Rotate secrets](rotate-secrets.md): replace a production secret or end every session.
 - [Invite someone](invite-someone.md): let one more person sign up while sign-up is invite-only.
 - [Publish on Google Play](publish-on-google-play.md): ship the Android app and fill in its store forms.
+
+## Develop Nowment
+
+- [Send real email from a local stack](send-real-email-from-a-local-stack.md): receive account mail in a real inbox while you develop.
