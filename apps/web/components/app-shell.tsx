@@ -63,7 +63,7 @@ export type DaybookContext = {
   openSearch(query?: string): void;
 };
 
-const ShellContext = createContext<DaybookContext | null>(null);
+export const ShellContext = createContext<DaybookContext | null>(null);
 const defaultSettings: Settings = { appearanceMode: "system", accentColor: "green", birthDate: null };
 const appearanceModes: AppearanceMode[] = ["light", "dark", "system"];
 const accentColors: AccentColor[] = ["green", "blue", "plum", "terracotta", "gold"];

@@ -169,8 +169,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exitCode = r.ok ? 0 : 1;
   } else {
     if (!arg || !parseOrigin(arg)) usage('usage: node scripts/ops-check.mjs https://<host>   (an https origin, no path)');
-    const ca = process.env.OPS_CHECK_CA ? readFileSync(process.env.OPS_CHECK_CA) : undefined;
-    const r = await checkUrl(arg, { ca });
+    const r = await checkUrl(arg);
     console.log(JSON.stringify(r, null, 2));
     process.exitCode = r.problems.length ? 1 : 0;
   }
