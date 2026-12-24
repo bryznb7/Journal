@@ -61,4 +61,4 @@ npm --prefix apps/web run build
 
 The Go API uses Go 1.27.5. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the root script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
 
-Historical migration plans under `docs/superpowers/` and `docs/SAAS_MIGRATION_PLAN.md` describe the earlier transition and are not startup instructions.
+Specs, plans and reports under `docs/superpowers/` are history and are not startup instructions.

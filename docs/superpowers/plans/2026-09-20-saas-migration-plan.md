@@ -1,5 +1,9 @@
 # Daybook SaaS migration plan
 
+> **History.** This plan describes the move away from SQLite, a Node server and Clerk, which is finished; Clerk itself was later removed.
+> It was `docs/SAAS_MIGRATION_PLAN.md`, the name older plans here use for it.
+> For the running app, read [the codebase map](../../CODEBASE.md).
+
 Status: planning only. The existing application remains the production reference and is not modified by this document.
 
 Branch: `codex/saas-migration-plan`

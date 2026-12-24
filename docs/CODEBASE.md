@@ -3,7 +3,7 @@
 This document is the map of the current running app, and the facts live in the area files under `docs/codebase/` and the pages they link.
 An area file with a Code section is an index: its facts have moved to the pages it lists ([ADR 0083](adr/0083-documentation-is-code-in-four-kinds.md)).
 Source and tests are authoritative when they disagree with these files.
-Historical plans under `docs/superpowers/` and `docs/SAAS_MIGRATION_PLAN.md` describe the former Clerk and SQLite migration work; they are not the active architecture.
+Specs, plans and reports under `docs/superpowers/` are history, the former Clerk and SQLite migration work among them; they are not the active architecture.
 Each sentence in these files sits on its own line, which `apps/web/test/docs.test.ts` checks: it renders the same and keeps diffs and merges small.
 
 ## The app
