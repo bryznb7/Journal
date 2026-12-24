@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-23.
+Amended: 2026-12-24, the accessibility scan covers the dark theme and open dialogs, menus and forms, and the e2e projects run on full Chromium (issues #83 and #125).
 Related: [0001](0001-code-carries-no-comments.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0085](0085-sdlc-plans-run-as-a-session-chain.md).
 Spec: [the SDLC design](../superpowers/specs/2026-12-21-nowment-sdlc-design.md), sections Gap fillers, The seven additions (items 2 and 3), Accessibility, Merge protection and Documentation.
 
@@ -16,7 +17,8 @@ Agents write the commits, so a check that an agent can loosen or regenerate in t
 
 `npm test` checks that relative links in the maintained docs resolve and that paths named in the codebase docs exist, opens the decrypt fixtures, and checks the accessibility scan's page list and baseline.
 `scripts/ci.sh` scans the git history with gitleaks and holds the coverage floors, and `--fast`, which the pre-push hook runs, checks only the web floor and skips the scan.
-The e2e run scans pages with axe against WCAG 2.0 to 2.2 levels A and AA.
+The e2e run scans pages, and the dialogs, menus and forms opened on them, with axe against WCAG 2.0 to 2.2 levels A and AA, in the light and the dark theme.
+Both Playwright projects run on `channel: "chromium"`, the full browser in its headless mode, because the default headless shell reports `Notification.permission` as `denied` whatever a test grants, so the reminder card could only be tested against an override.
 On pull requests, the `n-1 compatibility` job runs the previous release against this branch's migrations.
 The two ratchet files, `coverage-floor.json` and `apps/web/e2e/a11y-baseline.json`, are compared with their copy at `git merge-base HEAD origin/main`, not at the tip of `main`, so a branch that is behind is not failed for a ratchet `main` tightened since.
 When that copy cannot be read, the check prints `not compared:` with the reason instead of passing silently.
@@ -42,7 +44,7 @@ The Markdown linter the design lists waits for the move to Diátaxis pages, whic
 While `main` holds a migration that the previous release lacks, every pull request spends about 10 more Actions minutes on the N-1 job.
 The N-1 path that pulls release images is unverified until `v1.0.0` is released.
 Web coverage counts only the files the unit tests load, so it shows drops and overstates how much of the app is tested.
-The accessibility scan sees each page as it loads, in the light theme only, and a scanner catches only part of WCAG, so the design's quarterly manual pass stays.
+The accessibility scan sees only the listed pages and surfaces, not every state a page can reach, and a scanner catches only part of WCAG, so the design's quarterly manual pass stays.
 The baseline started empty, with no violation on any scanned page in either project.
 A trace holds synthetic text and the throwaway account's credentials and journal key, for a stack that is deleted when the run ends.
 The secret scan does not run before a push, so it first sees a commit on a full local run or in CI.
@@ -57,6 +59,7 @@ A change that has to loosen a ratchet fails these checks, and only the owner can
 - `scripts/coverage.mjs`, `coverage-floor.json`, `scripts/test-api.sh`, the `test` script in `apps/web/package.json` and `test/coverage.test.js`.
 - `.githooks/pre-push`.
 - `apps/web/e2e/a11y.spec.ts`, `apps/web/e2e/a11y-routes.ts`, `apps/web/e2e/a11y-baseline.json` and `apps/web/test/a11y-routes.test.ts`.
+- `apps/web/playwright.config.ts` and the reminder tests in `apps/web/e2e/daybook.spec.ts`.
 - `scripts/n1.mjs`, `scripts/n1-compat.sh`, `deploy/compose.release.yaml`, `scripts/e2e-ci.sh` and `test/n1.test.js`.
 - `.github/workflows/ci.yml`: the jobs `e2e`, `previous-release` and `n1`; `.github/workflows/images.yml`: the `checks` job's `packages: read`.
 - `apps/web/test/operations.test.ts`: "ci.sh scans the whole git history for secrets, redacted" and "the e2e release overlay runs only the release images by digest".
