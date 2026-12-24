@@ -94,6 +94,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const found = journal && trimmed ? searchJournal(journal, trimmed, { section, from, timeZone, today }) : null;
   const items = searchPaletteGroups(query, found, recent, { todayWritten, dark, today, section: activeSection });
   const current = items[Math.min(active, items.length - 1)];
+  const emptyText = items.length || !trimmed ? "" : found ? `No matches for “${trimmed}”.` : failed ? "" : "Searching…";
 
   const choose = (item: PaletteItem) => {
     if (item.action === "section") { setSection(item.filter ?? null); setActive(0); input.current?.focus(); return; }
@@ -144,7 +145,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
             autoFocus
             role="combobox"
             aria-label="Search your journal"
-            aria-expanded="true"
+            aria-expanded={items.length > 0}
             aria-controls="palette-results"
             aria-activedescendant={current ? `palette-${current.id}` : undefined}
             autoComplete="off"
@@ -174,7 +175,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
         {failed && (
           <p className="palette-error" role="alert">Search is unavailable. Try again. <button type="button" onClick={() => setRetry((count) => count + 1)}>Retry</button></p>
         )}
-        <div ref={results} id="palette-results" role="listbox" aria-label="Results" className="palette-results">
+        <div ref={results} id="palette-results" role="listbox" aria-label="Results" className="palette-results" hidden={!items.length}>
           {groups.map((group, groupIndex) => (
             <div key={group.heading} role="group" aria-labelledby={`palette-group-${groupIndex}`}>
               <div id={`palette-group-${groupIndex}`} className="palette-group">{group.heading}</div>
@@ -199,9 +200,8 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
             </div>
           ))}
           {activeSection && found?.more[activeSection] && <p className="note palette-more">Showing the first 50 – refine your search.</p>}
-          {!items.length && trimmed && found && <div className="palette-empty" role="presentation">No matches for &ldquo;{trimmed}&rdquo;.</div>}
-          {!items.length && trimmed && !found && !failed && <div className="palette-empty" role="presentation">Searching…</div>}
         </div>
+        <div role="status" className={emptyText ? "palette-empty" : undefined}>{emptyText}</div>
         <p className="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> to move</span><span><kbd>Enter</kbd> to open</span><span><kbd>Esc</kbd> to close</span></p>
       </div>
     </div>
