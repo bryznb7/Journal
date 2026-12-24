@@ -1,4 +1,5 @@
 import { dayMonth } from "./dates";
+import { forgetThemeSaver } from "./theme";
 import { isThoughtId } from "./thoughts";
 
 type KeyStorage =Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
@@ -45,6 +46,7 @@ export function rememberOfflineUser(storage: ValueStorage, userId: string): void
 
 export function forgetOfflineUser(storage: ValueStorage): void {
   storage.removeItem(OFFLINE_USER_KEY);
+  forgetThemeSaver(storage);
 }
 
 export function adoptSessionDraft(key: string, from: ValueStorage, to: ValueStorage): void {

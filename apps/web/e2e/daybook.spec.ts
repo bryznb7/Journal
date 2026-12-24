@@ -101,10 +101,27 @@ test("a theme picked just before a reload is still stored", async ({ page }) => 
   const sent = page.waitForRequest(settingsPut);
   await page.getByRole("radio", { name: "Light" }).click();
   await sent;
+  const read = page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "GET");
   await page.reload();
+  await read;
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect.poll(async () => (await (await page.request.get("/api/settings")).json()).appearanceMode).toBe("light");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("a second theme picked before the first is saved survives a reload", async ({ page }) => {
+  await page.goto("/settings#appearance");
+  await expect(page.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Light", exact: true })).toBeEnabled();
+  const loaded = page.waitForEvent("load");
+  await page.evaluate(() => {
+    for (const mode of ["light", "system"]) document.querySelector<HTMLInputElement>(`input[name="appearance-mode"][value="${mode}"]`)!.click();
+    location.reload();
+  });
+  await loaded;
+  await expect.poll(async () => (await (await page.request.get("/api/settings")).json()).appearanceMode).toBe("system");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "system");
 });
 
 test("journal draft recovery and thought create then update", async ({ context, page }) => {

@@ -1,10 +1,11 @@
-import type { RestoreCounts, Settings, ThoughtType } from "./types";
+import type { AppearanceMode, RestoreCounts, Settings, ThoughtType } from "./types";
 
 export function createSettingsSaver(options: {
   initial: Settings;
-  save(next: Settings): Promise<Settings>;
-  apply(next: Settings): void;
+  save(next: Settings, appearanceOnly?: boolean): Promise<Settings>;
+  apply(next: Settings, appearanceSaving: boolean): void;
   onError(error: Error): void;
+  stillSaving?(): AppearanceMode | null;
 }) {
   let current = options.initial;
   let confirmed = options.initial;
@@ -13,6 +14,43 @@ export function createSettingsSaver(options: {
   let suspended = false;
   let locked = false;
   let outstanding = 0;
+  let queued = 0;
+  let appearanceSaving = false;
+  let flushed: Settings | null = null;
+  let leaving: Promise<void> | null = null;
+  const show = (value: Settings, saving: boolean) => {
+    current = value;
+    appearanceSaving = saving;
+    options.apply(value, saving);
+  };
+  const update = (changes: Partial<Settings>, save: (next: Settings) => Promise<Settings> = (next) => options.save(next)) => {
+    if (locked) return Promise.resolve();
+    const next = { ...current, ...changes };
+    version++;
+    outstanding++;
+    queued++;
+    show(next, appearanceSaving || changes.appearanceMode !== undefined);
+    pending = pending.then(async () => {
+      try {
+        while (leaving) {
+          const copy = leaving;
+          await copy;
+          if (leaving === copy) leaving = null;
+        }
+        queued--;
+        if (suspended) return;
+        try {
+          confirmed = await save(next);
+          if (!suspended && current === next) show(confirmed, false);
+        } catch (cause) {
+          if (suspended || current !== next) return;
+          show(confirmed, false);
+          options.onError(cause instanceof Error ? cause : new Error("Request failed."));
+        }
+      } finally { outstanding--; version++; }
+    });
+    return pending;
+  };
   return {
     current: () => current,
     version: () => version,
@@ -21,9 +59,13 @@ export function createSettingsSaver(options: {
     isLocked: () => locked,
     accept(value: Settings, expectedVersion: number) {
       if (locked || outstanding || version !== expectedVersion) return false;
-      current = confirmed = value;
+      const unsaved = options.stillSaving?.() ?? null;
+      confirmed = value;
       version++;
-      options.apply(value);
+      show(value, false);
+      if (unsaved && unsaved !== value.appearanceMode) {
+        void update({ appearanceMode: unsaved }, (next) => options.save(next, true));
+      }
       return true;
     },
     lock() { locked = true; version++; },
@@ -32,38 +74,18 @@ export function createSettingsSaver(options: {
     beginRecovery() { return suspended ? ++version : version; },
     recover(value: Settings, ticket: number) {
       if (!suspended || version !== ticket) return false;
-      current = confirmed = value;
+      confirmed = value;
       locked = suspended = false;
       version++;
-      options.apply(value);
+      show(value, false);
       return true;
     },
-    update(changes: Partial<Settings>, save = options.save) {
-      if (locked) return Promise.resolve();
-      const next = { ...current, ...changes };
-      current = next;
-      version++;
-      outstanding++;
-      options.apply(next);
-      pending = pending.then(async () => {
-        try {
-          if (suspended) return;
-          try {
-            const saved = await save(next);
-            confirmed = saved;
-            if (!suspended && current === next) {
-              current = saved;
-              options.apply(saved);
-            }
-          } catch (cause) {
-            if (suspended || current !== next) return;
-            current = confirmed;
-            options.apply(confirmed);
-            options.onError(cause instanceof Error ? cause : new Error("Request failed."));
-          }
-        } finally { outstanding--; version++; }
-      });
-      return pending;
+    update,
+    flush() {
+      if (!queued || suspended || flushed === current) return;
+      flushed = current;
+      const copy = options.save(current).then((saved) => { confirmed = saved; }, () => {});
+      leaving = Promise.all([leaving, copy]).then(() => {});
     }
   };
 }
