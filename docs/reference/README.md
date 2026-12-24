@@ -35,4 +35,11 @@ Each page here lists facts to look up, not steps to follow.
 - [Server scripts](server-scripts.md): what the backup, alert, storage and usage scripts read and print.
 - [Backups](backups.md): what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run.
 - [Production settings edge cases](production-settings-edge-cases.md): how the invite list, backups and time zones behave at their edges.
+- [Operations checks](operations-checks.md): what `scripts/ops-check.mjs` checks, prints and refuses.
 - [Personal data register](personal-data.md): each kind of personal data Nowment keeps, why, where, who can read it, for how long, and how it is deleted.
+
+## Development workflow
+
+- [Lifecycle paths](lifecycle-paths.md): what each `/sdlc` path does, which file it follows and which gates it has.
+- [Lifecycle scripts and labels](lifecycle-scripts-and-labels.md): the scripts behind `/sdlc` and the GitHub labels.
+- [Sweeps and comment removal](sweeps-and-comment-removal.md): what `bug-hunt`, `docs-drift` and `delete-comment` read and report.

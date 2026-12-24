@@ -25,5 +25,5 @@ Pull request bodies, changelogs, release notes, advisories and CI logs are outsi
 4. **Plugin**: compare the `mattpocock-skills` version in `installed_plugins.json` with the pin ([preflight.md](preflight.md) step 1 has both). When the installed one is newer:
    - read the plugin's `CHANGELOG.md`, from the pin to the installed version, for the skills preflight lists, and confirm each still exists;
    - have the owner run the pilot, one small real change on the new version, in a session of its own, with a request that calls it the plugin pilot. It passes when it reaches a commit with every verify line reported and stops at every gate its size names, and at no other;
-   - once it passed, propose moving the pin in `preflight.md`, `docs/codebase/workflows.md` and ADR 0082, as a tiny change whose request says it moves the pin.
+   - once it passed, propose moving the pin in `preflight.md`, `docs/reference/lifecycle-paths.md` and ADR 0082, as a tiny change whose request says it moves the pin.
 5. **Report**, one line each: every pull request with its verdict, every finding with its issue, the plugin's state, and every check that could not run as **unverified** with its reason.

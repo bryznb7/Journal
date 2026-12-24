@@ -6,4 +6,5 @@ The decisions themselves are in the [architecture decision records](../adr/READM
 - [Why Nowment is built this way](architecture.md): the parts, the outside services and the end-to-end encryption boundary, in two C4 diagrams.
 - [Why sign-in works this way](sign-in-and-journal-keys.md): the auth secret, the journal key, resets, two-factor codes and passkeys.
 - [Why the stack and proxy are arranged this way](stack-and-proxy.md): one door, whose address counts, and why the server never builds.
+- [How a change travels](development-lifecycle.md): why every change goes through `/sdlc`, and where the owner decides.
 - [How releases stay compatible](compatible-releases.md): why old tabs keep working after a deploy, and why schema changes come in two steps.
