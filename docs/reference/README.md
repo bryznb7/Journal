@@ -63,6 +63,16 @@ Each page here lists facts to look up, not steps to follow.
 - [Operations checks](operations-checks.md): what `scripts/ops-check.mjs` checks, prints and refuses.
 - [Personal data register](personal-data.md): each kind of personal data Nowment keeps, why, where, who can read it, for how long, and how it is deleted.
 
+## Verification
+
+- [CI and release workflows](ci-and-release-workflows.md): what each GitHub Actions workflow runs and leaves behind.
+- [Local gate](local-gate.md): what `scripts/ci.sh` and the pre-push hook run, and what each step fails on.
+- [Script and docs tests](script-and-docs-tests.md): the tests under `test/`, and how docs and comments are checked.
+- [Web unit tests](web-tests.md): what `npm --prefix apps/web test` runs.
+- [Go checks](go-checks.md): what `scripts/test-api.sh` runs and on which databases.
+- [End-to-end tests](end-to-end-tests.md): the throwaway stack, the shared helpers and the accessibility scan.
+- [Load test](load-test.md): what `scripts/load-test.mjs` does and how it reports.
+
 ## Development workflow
 
 - [Lifecycle paths](lifecycle-paths.md): what each `/sdlc` path does, which file it follows and which gates it has.

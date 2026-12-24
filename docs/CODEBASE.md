@@ -25,7 +25,7 @@ Photos and audio are sealed with the same key, kept as files on the `daybook-med
 | [`docs/codebase/accounts.md`](codebase/accounts.md), an index of its pages | sign-up, sign-in, sessions and signed-in devices, two-factor sign-in, passkeys, passwords and the auth secret, journal keys and password resets, rate limits, the bot check, email links, mail sending |
 | [`docs/codebase/api.md`](codebase/api.md), an index of its pages | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [`docs/codebase/operations.md`](codebase/operations.md), an index of its pages | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
-| [`docs/codebase/testing.md`](codebase/testing.md) | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
+| [`docs/codebase/testing.md`](codebase/testing.md), an index of its pages | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
 | [`docs/codebase/workflows.md`](codebase/workflows.md), an index of its pages | the `/sdlc` development lifecycle with its large, incident, deps, improve and measures paths, its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs` and `scripts/sdlc-measures.mjs`, `scripts/flags.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
 | [`docs/how-to/`](how-to/README.md) | operator tasks on the production server and the owner's PC: backup, launch, deploy, rollback, restore, operations, breaches, secrets, invitations and Google Play |
 | [`docs/reference/`](reference/README.md) | facts to look up: the pages of the areas already moved out of `docs/codebase/`, backups and settings edge cases, and personal data: the register `docs/reference/personal-data.md` (what is held, why, where, who can read it, how long, how it is deleted, the outside parties and the known differences with the public texts), which a `privacy-impact` change updates by `.claude/skills/sdlc/references/privacy.md` |
@@ -36,7 +36,7 @@ How the web app looks (the Day Leaf tokens, type, layout, components, focus, mot
 
 ## Decisions
 
-Code carries no comments; `scripts/comments.mjs` enforces it with a ratchet (see [`docs/codebase/testing.md`](codebase/testing.md)).
+Code carries no comments; `scripts/comments.mjs` enforces it with a ratchet (see [Script and docs tests](reference/script-and-docs-tests.md#comments)).
 The reasons behind the code live in the architecture decision records under [`docs/adr/`](adr/README.md), and known shortcuts live in GitHub issues.
 Read the ADRs for an area before changing a decision there.
 

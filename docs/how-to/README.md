@@ -20,6 +20,10 @@ Each page here walks through one task, step by step.
 
 ## Develop Nowment
 
+- [Run the checks](run-the-checks.md): check a change before you push it.
+- [Run the end-to-end tests](run-the-end-to-end-tests.md): run the Playwright tests against a throwaway stack.
+- [Check by hand what no test covers](check-by-hand.md): printing, reminders, the Caddyfile and the backup script.
 - [Add a migration](add-a-migration.md): change the database schema so the previous release still runs.
 - [Send real email from a local stack](send-real-email-from-a-local-stack.md): receive account mail in a real inbox while you develop.
 - [Run a sweep](run-a-sweep.md): look for bugs, or for docs that no longer match the code.
+- [Regenerate the Play listing images](regenerate-the-play-listing-images.md): refresh the store screenshots after the look changes.
