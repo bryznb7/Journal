@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { test } from "./browser";
 import { authSecret, trustDevice } from "./journal";
 
 async function removeEveryPasskey(request: APIRequestContext, origin: string, email: string, typed: string) {
@@ -22,9 +23,6 @@ test("a passkey is added, signs in without the password and is removed", async (
   const origin = new URL(baseURL!).origin;
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
-    await context.addInitScript(() => {
-      if (window.PublicKeyCredential) Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", { value: async () => false });
-    });
     await removeEveryPasskey(context.request, origin, email!, password!);
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);

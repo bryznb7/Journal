@@ -1,4 +1,5 @@
-import { expect, request, test, type Browser, type Page } from "@playwright/test";
+import { expect, request, type Browser, type Page } from "@playwright/test";
+import { test } from "./browser";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -433,7 +434,7 @@ test("toggle is local, persistent and keyboard-operable", async ({ browser, base
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
     expect(await page.evaluate(() => localStorage.getItem("daybook:theme"))).toBe('{"appearanceMode":"dark"}');
-    expect(urls.filter((u) => u.includes("/api/") && !u.endsWith("/api/auth/passkey/begin"))).toEqual([]);
+    expect(urls.filter((u) => u.includes("/api/"))).toEqual([]);
     await page.reload();
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
@@ -616,6 +617,22 @@ test("dotted unknown paths render the nonced 404 page in the stored theme", asyn
     }
   } finally {
     await context.close();
+  }
+});
+
+test("loading /sign-in spends none of the passkey begin limit", async ({ browser, baseURL, page }) => {
+  const own = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    for (const visitor of [page, await own.newPage()]) {
+      const begins: string[] = [];
+      visitor.on("request", (sent) => { if (sent.url().endsWith("/api/auth/passkey/begin")) begins.push(sent.url()); });
+      await visitor.goto("/sign-in");
+      await expect(visitor.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+      await visitor.waitForLoadState("networkidle");
+      expect(begins).toEqual([]);
+    }
+  } finally {
+    await own.close();
   }
 });
 

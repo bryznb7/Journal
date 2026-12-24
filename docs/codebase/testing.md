@@ -108,6 +108,9 @@ Run locally, it needs Docker, Node, `npm --prefix apps/web ci` and `npx --prefix
 `e2e-ci.sh` sources the `KEY=VALUE` file that `e2e-account.mjs --env-out` appends to, so the generated password stays hex, with no spaces.
 The journal key in a browser lives only in IndexedDB, which a storage state does not carry, so `apps/web/e2e/journal.ts` gives the specs a `test` whose `page` first opens `/offline.html` and stores the key there under the account's id, as an unlock does.
 The same module seals what the specs send or mock with the app's own `lib/vault.ts` and `lib/backup.ts`: `restoreBackup` restores `e2e/fixtures/daybook-backup.json` (or a variant) as a sealed backup, `saveDay` and `readDay` write and read a day as another device would, `sealMemories` and `sealWishes` seal mocked responses, `openSealed` opens a captured request body, and `authSecret` derives the password a direct API sign-in sends; writes carry `X-Daybook-Contract`.
+Every spec takes its `test` from `apps/web/e2e/browser.ts` (or from `journal.ts`, which builds on it), whose browser turns conditional passkey mediation off in every context, so only the "Sign in with a passkey" button starts a passkey sign-in: otherwise every `/sign-in` load would spend one of the 50 passkey begins the API allows an IP address in 15 minutes, which `passkeys.spec.ts` needs.
+The test "loading /sign-in spends none of the passkey begin limit" in `public-pages.spec.ts` checks it in the browser, and `apps/web/test/e2e-browser.test.ts` fails when another e2e file imports `test` from `@playwright/test`.
+The autofill sign-in itself is covered by `apps/web/test/passkeys.test.ts` and has no e2e test.
 The passkey test meets the unlock screen after its passkey sign-in and unlocks with the password, which covers the unlock form.
 
 `apps/web/e2e/public-pages.spec.ts` is the signed-out check; its legal-page mailto assertion runs only when `DAYBOOK_E2E_EXPECT_CONTACT` is set to the address the server under test was given.
@@ -121,7 +124,6 @@ A spec that compares a date with what the app shows reads the day around the nav
 `apps/web/e2e/a11y.spec.ts` runs axe with the WCAG 2.0 to 2.2 A and AA rules over the pages listed in `apps/web/e2e/a11y-routes.ts`, signed out and signed in, in both projects and the light theme.
 It first restores the synthetic backup, so the pages hold the same content whatever ran before it.
 Each scan first checks the page's heading and final path, so a redirect to sign-in or a lock screen fails instead of being scanned.
-The signed-out scans turn conditional passkey mediation off, because every `/sign-in` load would otherwise spend the sign-in begin limit that `passkeys.spec.ts` needs.
 An existing thought is scanned under the key `/thoughts/:id` and the missing-thought page under `/thoughts/missing`.
 `apps/web/e2e/a11y-baseline.json` holds the violating node count per project, page and rule, and is empty when no page has a violation.
 A higher or new count fails with the rule, its help text and up to three selectors, and a lower count fails until the baseline is lowered.
@@ -130,7 +132,7 @@ A higher or new count fails with the rule, its help text and up to three selecto
 The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
 With that flag `public-pages.spec.ts` waits for the widget's token instead of network idle on `/sign-up`, `/forgot-password` and `/verify-email`, because Turnstile's iframe keeps a request open, and expects the test key's fixed token in the resend body.
 The sign-out e2e test runs only when `DAYBOOK_E2E_EMAIL` and `DAYBOOK_E2E_PASSWORD` are set.
-`apps/web/e2e/passkeys.spec.ts` adds a passkey through Chrome's virtual authenticator (the DevTools protocol's `WebAuthn` domain), signs out, signs in with "Sign in with a passkey" and removes it, with conditional mediation turned off so only the button can sign in; it needs the same two variables and skips on an IP-address base URL such as the local default `http://127.0.0.1:4318` (ADR 0071).
+`apps/web/e2e/passkeys.spec.ts` adds a passkey through Chrome's virtual authenticator (the DevTools protocol's `WebAuthn` domain), signs out, signs in with "Sign in with a passkey" and removes it; it needs the same two variables and skips on an IP-address base URL such as the local default `http://127.0.0.1:4318` (ADR 0071).
 It deletes the throwaway account's passkeys before and after, signing in with the auth secret derived from the password to do so.
 `apps/web/e2e/instant.spec.ts` checks that signed-in hard loads shift their layout by less than 0.05, that each save of today updates Home and the Journal mark without another read, that a Home load asks for each API path once, that the shell frame paints while `GET /api/auth/me` is held and a 503 keeps it without signing out, that no signed-in page preloads a stylesheet it has not applied once its heading shows (checked in the browser, because the page renders only after the journal key loads), and that the first-run welcome leaves at least six ruled lines with the longest daily question showing (ADR 0073).
 `apps/web` Playwright tests require a running local app, a signed-in storage state in an ignored file, and explicit restore opt-in; see its Playwright config.
