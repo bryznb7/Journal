@@ -30,7 +30,7 @@ Pruning to 20 versions per day bounds the overshoot, and past twice the cap a co
 
 An account can sit above the cap, up to about twice it through exempt copies, and still save shorter text.
 A capped write costs two primary-key reads of the counter, whatever the size of the account.
-Changing `maxUserStorageMiB` fails the Go tests until `storage-cap.json` is written again, and then `npm test` names each stale copy: the Help sentence (`help.test.ts`), and `docs/codebase/api.md` and this record (`docs.test.ts`); the handler test and the `storage_full` e2e test build the message from the constant or the file, so they hold no copy.
+Changing `maxUserStorageMiB` fails the Go tests until `storage-cap.json` is written again, and then `npm test` names each stale copy: the Help sentence (`help.test.ts`), and `docs/reference/storage-cap.md` and this record (`docs.test.ts`); the handler test and the `storage_full` e2e test build the message from the constant or the file, so they hold no copy.
 
 ## Code
 

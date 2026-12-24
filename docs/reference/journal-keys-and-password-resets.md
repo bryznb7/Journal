@@ -5,7 +5,7 @@ For the reasons, read [Why sign-in works this way](../explanation/sign-in-and-jo
 
 ## Stored keys
 
-- The journal key is wrapped twice in the browser, by the wrap key derived from the password and by the recovery key, and migration `000019` stores the two as `users.key_password` and `key_recovery`, with `key_version` 1, set only together with an `encryption_state` other than `none` (ADR 0076; the setup routes are in [Encryption and envelopes](../codebase/api.md#encryption-and-envelopes)).
+- The journal key is wrapped twice in the browser, by the wrap key derived from the password and by the recovery key, and migration `000019` stores the two as `users.key_password` and `key_recovery`, with `key_version` 1, set only together with an `encryption_state` other than `none` (ADR 0076; the setup routes are in [Encryption and envelopes](encryption-and-envelopes.md)).
 
 ## Password and email changes
 

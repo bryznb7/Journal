@@ -73,7 +73,7 @@ Check the log with `node scripts/ops-check.mjs --usage <file>`.
 
 Before a release that changes the cap, and monthly, run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql`.
 It prints one line, `storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>`, with no ids.
-If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go`, delete `apps/api/internal/postgres/testdata/storage-cap.json` and run the API tests twice to write it again, then fix each copy `npm test` names (the Help storage sentence, `docs/codebase/api.md` and ADR 0020), and move the 42 MiB in this section, `scripts/storage-bytes.sql` and their tests by hand, all in one release.
+If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go`, delete `apps/api/internal/postgres/testdata/storage-cap.json` and run the API tests twice to write it again, then fix each copy `npm test` names (the Help storage sentence, [Storage cap](../reference/storage-cap.md) and ADR 0020), and move the 42 MiB in this section, `scripts/storage-bytes.sql` and their tests by hand, all in one release.
 
 ## Load test
 

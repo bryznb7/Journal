@@ -24,7 +24,7 @@ test("the codebase docs and the reference and explanation pages document each fe
 test("the docs state the storage cap the API enforces", () => {
   const { maxUserStorageMiB } = JSON.parse(readFileSync(new URL("../../api/internal/postgres/testdata/storage-cap.json", import.meta.url), "utf8"));
   const adrs = readdirSync(new URL("adr/", docsDir)).map((name) => `adr/${name}`);
-  for (const name of ["codebase/api.md", "adr/0020-storage-cap.md"]) assert.ok(readDoc(name).includes(`capped at ${maxUserStorageMiB} MiB`), name);
+  for (const name of ["reference/storage-cap.md", "adr/0020-storage-cap.md"]) assert.ok(readDoc(name).includes(`capped at ${maxUserStorageMiB} MiB`), name);
   for (const name of [...factPages(), ...adrs]) {
     for (const [, mib] of readDoc(name).matchAll(/capped at (\d+) MiB/g)) assert.equal(Number(mib), maxUserStorageMiB, name);
   }

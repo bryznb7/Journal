@@ -24,7 +24,7 @@ For the reasons, read [Why sign-in works this way](../explanation/sign-in-and-jo
 - `device_label` is a coarse "`<browser>` on `<system>`" label from `deviceLabel` in `internal/auth/device.go`, computed from the `User-Agent` when the session starts; the raw header is never stored, and sessions from before `000012` have an empty label, shown as "Unknown device".
 - The session lookup moves `last_seen_at` forward when it is at least an hour old (`sessionTouchInterval`), so a busy session writes its row at most once an hour.
 - `Middleware` looks the session up once and stores the account and the session's token digest in the request context next to the user ID, so the handlers behind it never look it up again.
-- The lookup finds only a session of a verified account with `auth_version` 1, and carries the account's `encryption_state` for the write gate (see [Encryption and envelopes](../codebase/api.md#encryption-and-envelopes)).
+- The lookup finds only a session of a verified account with `auth_version` 1, and carries the account's `encryption_state` for the write gate (see [Encryption and envelopes](encryption-and-envelopes.md)).
   It answers 401 `UNAUTHENTICATED` only when there is no live session; when the lookup itself fails it logs `session lookup` and answers 503 `session_unavailable` ("We couldn't check your sign-in right now. Try again in a minute."), because the web app treats 401 as a lost session.
 - Sign-out deletes the session row by the cookie's digest and clears the cookie (204); when the delete fails it answers 500 `storage_error` and keeps the cookie.
 - Cookies are Secure for HTTPS origins.

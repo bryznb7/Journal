@@ -13,6 +13,20 @@ Each page here lists facts to look up, not steps to follow.
 - [Sign-up and the bot check](sign-up-and-bot-check.md): who may register, and what the bot check answers.
 - [Account email](account-email.md): verification, reset and email-change links, and how mail is sent.
 
+## API and storage
+
+- [API process and jobs](api-process-and-jobs.md): what the API starts, which package owns what, and the background jobs.
+- [Product routes](product-routes.md): health, the private routes, memories, reviews and version history.
+- [Reminders](reminders.md): when a reminder is sent, and how the scheduler claims and retries it.
+- [Request conventions](request-conventions.md): request headers, response shape fixtures and the version handshake.
+- [Encryption and envelopes](encryption-and-envelopes.md): what an envelope is, the write gate and the encryption routes.
+- [Photos and audio in the API](photos-and-audio-in-the-api.md): files, limits and routes for photos and audio.
+- [Places in the API](places-in-the-api.md): how a place is stored and set.
+- [Migrations](migrations.md): what each migration adds and what its down file loses.
+- [Backup and restore in the API](backup-and-restore-in-the-api.md): the per-account backup, restore, and the limit on heavy reads.
+- [Journal import in the API](journal-import-in-the-api.md): what `POST /api/import` accepts and writes.
+- [Storage cap](storage-cap.md): how much text an account can store, and how it is counted.
+
 ## Operations
 
 - [Backups](backups.md): what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run.

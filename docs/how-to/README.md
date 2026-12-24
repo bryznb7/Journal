@@ -19,4 +19,5 @@ Each page here walks through one task, step by step.
 
 ## Develop Nowment
 
+- [Add a migration](add-a-migration.md): change the database schema so the previous release still runs.
 - [Send real email from a local stack](send-real-email-from-a-local-stack.md): receive account mail in a real inbox while you develop.
