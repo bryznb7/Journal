@@ -29,7 +29,7 @@ It then deletes the daily mail counts (`mail_daily_counts`, ADR 0013) of days be
 `unverifiedLifetime` is quoted in user-facing text: `TestStatedLimits` writes it to `apps/api/internal/auth/testdata/stated-limits.json`, and `apps/web/test/help.test.ts` and `apps/web/test/legal.test.ts` check Help and the privacy page against that file (ADR 0066).
 Because each purge runs inside the loop rather than in a goroutine of its own, a send on the tick channel returns only once the loop has taken it, and the loop takes the next tick only after the previous purge finished; the tests send twice on an unbuffered channel to know the first purge is done before they check rows or cancel the context.
 Starting purges concurrently, or buffering the tick channel, would make `TestPurgeExpiredSessionsAndTokens` and `TestRunPurgeOnePurgePerTick` race.
-A new cross-tenant statement belongs on the short list in `docs/codebase/api.md`.
+A new cross-tenant statement belongs on the short list in [API process and jobs](../reference/api-process-and-jobs.md#statements-that-cross-tenants).
 
 ## Code
 

@@ -26,14 +26,14 @@ It lints the tracked maintained Markdown with the default rules except MD013 (li
 The runbook moved in one change, because its sections cite each other, and the `README.md` section Production server now lists the new pages.
 The rest of the move is parent issue #147 with one sub-issue per page or item (#148 to #161), of which #161, the runbook move, closes with this change.
 `docs/how-to/`, `docs/reference/` and `docs/explanation/` follow the rules of the codebase docs: one sentence per line, and every named path exists.
-Every maintained file that pointed to a moved README section now points to the new page, ADR 0001 and `/delete-comment` send operator how-to to `docs/how-to/`, and `handoff.md` and `docs/superpowers/` stay as history.
+Every maintained file that pointed to a moved README section now points to the new page, ADR 0001 and `/delete-comment` send operator how-to to `docs/how-to/`, and `docs/superpowers/` stays as history, where `handoff.md` has since moved.
 
 ## Consequences
 
 `security.txt` follows `DAYBOOK_CONTACT_EMAIL` and disappears when it is unset, and its `Expires` cannot go stale while the site runs.
 The register must change with every `privacy-impact` change, so the privacy check now names it instead of reporting it missing.
 The public texts stay wrong where the register says so until the owner fixes those issues.
-The area files under `docs/codebase/` stay authoritative until their own sub-issues move them.
+The area files under `docs/codebase/` stayed authoritative until their own sub-issues moved them.
 A diagram with broken Mermaid syntax passes CI and shows as code on GitHub, so syntax is checked only by hand.
 A new Markdown file is linted only once git tracks it.
 A test fails when a maintained doc or a skill names a README section that moved.

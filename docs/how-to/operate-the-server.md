@@ -49,7 +49,7 @@ Dependabot proposes the Go, npm, GitHub Actions and Docker updates (the `golang:
 Run these three steps, then ping the "monthly-patch" check:
 
 1. Run the [restore drill](run-the-restore-drill.md).
-2. Bump the pins Dependabot cannot see, in a normal commit: `sqlc` (in `scripts/ci.sh` and `docs/codebase/testing.md`), the gitleaks and actionlint images pinned in `scripts/ci.sh` and `govulncheck` (in `.github/workflows/ci.yml`).
+2. Bump the pins Dependabot cannot see, in a normal commit: `sqlc` (in `scripts/ci.sh` and `docs/reference/go-checks.md`), the gitleaks and actionlint images pinned in `scripts/ci.sh`, the Vale image and the Google style package in `scripts/prose.sh`, and `govulncheck` (in `.github/workflows/ci.yml`).
 3. Run `/sdlc deps` in Claude Code, merge the pull requests you accept, then [Deploy](deploy-a-release.md) the release that ships them.
    A PostgreSQL major upgrade is never one of them: it cannot start on the old data volume and is its own dump, new volume and restore, following [Restore production](restore-production.md).
    After a postgres bump, [Deploy step 6](deploy-a-release.md#steps) applies.
@@ -73,7 +73,7 @@ Check the log with `node scripts/ops-check.mjs --usage <file>`.
 
 Before a release that changes the cap, and monthly, run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql`.
 It prints one line, `storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>`, with no ids.
-If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go`, delete `apps/api/internal/postgres/testdata/storage-cap.json` and run the API tests twice to write it again, then fix each copy `npm test` names (the Help storage sentence, `docs/codebase/api.md` and ADR 0020), and move the 42 MiB in this section, `scripts/storage-bytes.sql` and their tests by hand, all in one release.
+If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go`, delete `apps/api/internal/postgres/testdata/storage-cap.json` and run the API tests twice to write it again, then fix each copy `npm test` names (the Help storage sentence, [Storage cap](../reference/storage-cap.md) and ADR 0020), and move the 42 MiB in this section, `scripts/storage-bytes.sql` and their tests by hand, all in one release.
 
 ## Load test
 

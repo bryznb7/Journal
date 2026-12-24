@@ -35,7 +35,7 @@ Read each file around every comment before you judge it.
 | **Decision record** | It records an important, non-obvious choice and why: a security, privacy or tenancy rule, a compatibility constraint, a format or protocol fixed by something outside the repository, a performance trade-off, an invariant another file relies on. The test: without it, a careful engineer could reasonably "fix" the code into a bug. | Move it into an ADR (section 3), then delete it. |
 
 Operator or developer how-to (usage headers, cron lines, the variable notes in `deploy/.env.example`) is not commentary on code.
-If a page under `docs/how-to/` (listed in the README "Production server" section) or the area file under `docs/codebase/` already says it, it is a tautology; otherwise move it to the matching how-to page, or a new one listed there, or to the area file, one sentence per line, then delete it.
+If a page under `docs/how-to/` (listed in the README "Production server" section) or a page of the code's area in `docs/reference/code-areas.md` already says it, it is a tautology; otherwise move it to the matching how-to page, or a new one listed there, or to the area's reference page, one sentence per line, then delete it.
 
 When in doubt between tautology and decision record, ask whether the reason would survive a refactor by someone who never saw the comment.
 If it would not, it is a decision record.
@@ -56,7 +56,7 @@ Leave a comment in place, and in the baseline, when deleting it would break some
 Files with side effects when their bytes change:
 
 - `apps/web/public/` files listed in `PRECACHE` in `apps/web/public/sw.js` are hashed into its `// precache-hash:` line.
-  After editing one, recompute the hash as `apps/web/test/service-worker.test.ts` does, bump `CACHE`, and update the cache-name pins in that test, in `apps/web/test/docs.test.ts` and in `docs/codebase/web.md`.
+  After editing one, recompute the hash as `apps/web/test/service-worker.test.ts` does, bump `CACHE`, and update the cache-name pins in that test, in `apps/web/test/docs.test.ts` and in `docs/reference/installed-app.md`.
 - Comments inside template strings that hold another language (such as an HTML page that a script serves) are invisible to the scanner but are still comments: delete them too.
 
 ## 3. Decision records become ADRs
@@ -109,7 +109,7 @@ Search open issues first (`gh api -X GET search/issues -f q='repo:bryznb7/Journa
 - Do not edit generated code (`apps/api/internal/postgres/gen/`).
   sqlc copies comments in `apps/api/db/queries/*.sql` into it, so after editing a query file run the sqlc line from `scripts/ci.sh` with `generate` in place of `diff`.
 - Run `gofmt` on changed Go files: a deleted line can change how a block aligns.
-- If `docs/codebase/` or the README points at a comment ("see the comment in deploy/Caddyfile", "its header holds the commands"), rewrite that sentence to point at the ADR or state the fact itself.
+- If a page under `docs/` or the README points at a comment ("see the comment in deploy/Caddyfile", "its header holds the commands"), rewrite that sentence to point at the ADR or state the fact itself.
 
 ## 6. Lock in and verify
 

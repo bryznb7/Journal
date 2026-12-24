@@ -1,7 +1,10 @@
 # How-to guides
 
-Each page here walks through one operator task, step by step.
+Each page here walks through one task, step by step.
 
+## Run the production server
+
+- [Check the server from outside](check-the-server-from-outside.md): check the public site, the database counts and the usage log.
 - [Back up the local database](back-up-the-local-database.md): back up every account on the stack on your own Windows PC, once or every day.
 - [Launch the production server](launch-the-production-server.md): set up a new production server and pass the go/no-go gates.
 - [Migrate the PC data to the server](migrate-the-pc-data-to-the-server.md): move the journal data from your PC to the production server, once, at launch.
@@ -14,3 +17,14 @@ Each page here walks through one operator task, step by step.
 - [Rotate secrets](rotate-secrets.md): replace a production secret or end every session.
 - [Invite someone](invite-someone.md): let one more person sign up while sign-up is invite-only.
 - [Publish on Google Play](publish-on-google-play.md): ship the Android app and fill in its store forms.
+
+## Develop Nowment
+
+- [Run the local stack](run-the-local-stack.md): start, stop and change the stack on your own computer.
+- [Run the checks](run-the-checks.md): check a change before you push it.
+- [Run the end-to-end tests](run-the-end-to-end-tests.md): run the Playwright tests against a throwaway stack.
+- [Check by hand what no test covers](check-by-hand.md): printing, reminders, the Caddyfile and the backup script.
+- [Add a migration](add-a-migration.md): change the database schema so the previous release still runs.
+- [Send real email from a local stack](send-real-email-from-a-local-stack.md): receive account mail in a real inbox while you develop.
+- [Run a sweep](run-a-sweep.md): look for bugs, or for docs that no longer match the code.
+- [Regenerate the Play listing images](regenerate-the-play-listing-images.md): refresh the store screenshots after the look changes.

@@ -1,0 +1,33 @@
+# Compose stack
+
+Use this page to look up which containers, images, volumes and ports a Nowment stack has, locally and in production.
+For the reasons, read [Why the stack and proxy are arranged this way](../explanation/stack-and-proxy.md).
+
+## The base stack
+
+- `start.cmd` starts Docker Compose project `daybook-self`, stopping the older `daybook-local` project first without deleting its volume.
+- The active browser origin defaults to `http://127.0.0.1:4318`.
+- `deploy/compose.yaml` runs PostgreSQL 18 (started with `-c log_error_verbosity=terse -c log_min_error_statement=panic`, so error logs drop DETAIL lines such as `Key (email)=(...)` and the failing statement), a one-shot SQL migration container, the Go API, Next.js, Caddy, and Mailpit.
+- Caddy routes `/api/*` to Go and all other paths to Next.js.
+- Compose sets the api's `DAYBOOK_MEDIA_DIR` to `/data/media` and mounts the `daybook-media` named volume there; `apps/api/Dockerfile` creates `/data/media` owned by the `daybook` user with mode 700, and Docker copies that owner and mode into a new, empty volume, so the api can write photos and audio there.
+- Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
+- The active PostgreSQL data (`daybook-postgres`), the photo and audio files (`daybook-media`) and the Mailpit data (`daybook-mail`) have separate named volumes.
+
+## Production overlay
+
+- `deploy/compose.prod.yaml` is the production overlay, run as `-f deploy/compose.yaml -f deploy/compose.prod.yaml`: it requires `DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST`, `DAYBOOK_WEB_DIGEST`, `DAYBOOK_ORIGIN`, `DAYBOOK_SIGNUP_ALLOWLIST` and `POSTGRES_PASSWORD` from `deploy/.env` (`config -q` fails if any is empty), runs the release images `ghcr.io/bryznb7/daybook-api` and `ghcr.io/bryznb7/daybook-web` by digest, sets `restart: unless-stopped` and the `journald` log driver (retention is the host's journald config), makes the API depend only on the finished migration, passes `DAYBOOK_ORIGIN` to Caddy as `DAYBOOK_SITE_ADDRESS` so it obtains HTTPS certificates itself (volumes `caddy_data` and `caddy_config`), publishes 80, 443 and 443/udp, probes Caddy's admin endpoint on `127.0.0.1:2019` for health (so the proxy stays healthy through a database outage in production), and moves Mailpit to the `dev-mail` profile so it does not run.
+- Each release image is named `<image>:${DAYBOOK_VERSION}@${DAYBOOK_<APP>_DIGEST}`: Compose pulls and runs it by the digest, and the 12-character commit tag only keeps the commit visible in `docker ps`.
+  The three values are the lines of the release's `release.env` asset, which the `Images` workflow writes when it pushes the images (see [CI and release workflows](ci-and-release-workflows.md#release-and-images)).
+- The overlay resets `build:` with `build: !reset null` and sets `pull_policy: missing`, so the server never builds an image: it pulls a missing one from GitHub Container Registry, which needs the `docker login ghcr.io` that launch step [O3](../how-to/launch-the-production-server.md#launch-in-order) sets up.
+- `deploy/compose.load.yaml` runs the same images the same way for the load test, with the values from `~/daybook-load.env`.
+
+## Health
+
+- The api turns unhealthy on a database outage in every stack, because its health check calls `/api/health`, which pings the database; the proxy does so only in the local base stack, whose proxy probe also goes through `/api/health`.
+
+## Image pins and version updates
+
+- The proxy image is pinned to an exact `caddy:2.x.y-alpine` tag, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (Dependabot proposes the bumps).
+- `.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
+- A base-image update in `apps/api` or `apps/web` reaches the server only with the next release, because the server runs the images the `Images` workflow built for a release.
+- `.github/dependabot.yml` also opens one grouped pull request a month, which `/sdlc deps` works through, for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint and TypeScript major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only and TypeScript below 6.1 only, and TypeScript 7's package no longer exports the compiler API that `scripts/comments.mjs` parses with.

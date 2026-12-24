@@ -10,8 +10,8 @@ When the change has an issue, set it to `stage:review` (`gh issue edit <n> --add
 
 ## Where those areas live
 
-Find the files by reading `docs/CODEBASE.md` and the area file it names, then matching the diff (`git diff --name-only $(git merge-base origin/main HEAD)`):
+Find the files by reading `docs/reference/code-areas.md` and the pages it lists for the area, then matching the diff (`git diff --name-only $(git merge-base origin/main HEAD)`):
 
-- sign-in, two-factor, passkeys, sessions: `docs/codebase/accounts.md`
-- encryption in the browser: `docs/codebase/web.md`; encryption routes and envelopes, storage, HTTP routes, migrations: `docs/codebase/api.md`
-- `deploy/`: the folder itself, and `docs/codebase/operations.md`
+- sign-in, two-factor, passkeys, sessions: the section Accounts and security
+- encryption in the browser: the section Web app; encryption routes and envelopes, storage, HTTP routes, migrations: the section API and storage
+- `deploy/`: the folder itself, and the section Operations

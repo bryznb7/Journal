@@ -23,14 +23,15 @@ Docs follow the Google developer documentation style guide, in plain words.
 
 ## Consequences
 
-Moving today's content into the four kinds is the first item of the improvement pass, one page at a time; until a page moves, the area files under `docs/codebase/` stay authoritative.
+Moving today's content into the four kinds is the first item of the improvement pass, one page at a time.
+The area files under `docs/codebase/` stayed authoritative until their pages moved; `docs/reference/code-areas.md` replaced the folder.
 Whether a page is the right kind is a review judgement, not a folder check.
 `README.md` shrinks to what Nowment is, how to start it, and links, once the runbook moves to how-to pages.
 
 ## Code
 
 - `CODING_STANDARDS.md`: standards 1 (docs move with the code), 2 (one kind per page) and 9 (plain docs).
-- `apps/web/test/docs.test.ts`: the one-sentence-per-line check on the codebase docs and the how-to, reference and explanation pages.
-- `test/docs-paths.test.js`: relative links, named paths in the codebase docs and the three folders, and pointers to a moved README section.
+- `apps/web/test/docs.test.ts`: the one-sentence-per-line check on `docs/CODEBASE.md` and the tutorial, how-to, reference and explanation pages.
+- `test/docs-paths.test.js`: relative links, named paths in `docs/CODEBASE.md` and the four folders, and pointers to a moved README section.
 - `apps/web/test/markdown-lint.test.ts` and `.markdownlint.json`: the Markdown linter (ADR 0091).
 - `test/architecture.test.js`: the C4 diagrams in `docs/explanation/architecture.md`.

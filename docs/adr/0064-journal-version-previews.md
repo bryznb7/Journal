@@ -28,7 +28,7 @@ It still loads every copy before writing the first byte, so a database error sti
 
 Opening a version costs one more request, and the margin and dialog show the excerpt's whitespace collapsed while the opened text keeps it.
 A preview list reads every copy from the database one query at a time, up to 21 short queries, in exchange for a bounded response and one text in memory.
-The old route still answers up to about 88 MiB to old tabs until the contract step in `docs/codebase/api.md` removes it, at least two releases and 30 days after this one; it is never called by the current web.
+The old route still answers up to about 88 MiB to old tabs until the [pending contract step](../reference/request-conventions.md#pending-contract-step) removes it, at least two releases and 30 days after this one; it is never called by the current web.
 After that step an old tab gets 404 and shows "Unable to load versions." rather than a shape it would misread.
 
 ## Code

@@ -1,6 +1,6 @@
 ---
 name: bug-hunt
-description: Sweep Nowment's code for bugs with one finder agent per area under docs/codebase/ and an independent verifier for each, list stale feature flags, and offer each confirmed bug as an issue. Use when the owner asks to hunt for bugs, or when /sdlc improve runs the bug sweep.
+description: Sweep Nowment's code for bugs with one finder agent per area in docs/reference/code-areas.md and an independent verifier for each, list stale feature flags, and offer each confirmed bug as an issue. Use when the owner asks to hunt for bugs, or when /sdlc improve runs the bug sweep.
 ---
 
 # Bug hunt
@@ -8,13 +8,13 @@ description: Sweep Nowment's code for bugs with one finder agent per area under 
 A sweep: finders propose bugs, verifiers try to refute them, and the owner gets a ledger with a verdict on every candidate.
 It fixes nothing; each confirmed bug becomes an issue once the owner says yes, and `/sdlc #<n>` takes it on at its own size.
 
-Arguments: area names (an area file's name without `.md`, such as `api`) sweep only those areas; none sweeps them all.
+Arguments: area names (the sweep names in `docs/reference/code-areas.md`, such as `api`) sweep only those areas; none sweeps them all.
 
 ## Areas
 
-Each file under `docs/codebase/` is one area (`ls docs/codebase/*.md`).
-An area's code is what its file names or describes: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`, and everything under the directories it names.
-Only files git tracks are area code: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread, even where an area file names one (`deploy/.env`).
+Each row of the table in `docs/reference/code-areas.md` is one area, with a section of that page listing its code and its pages.
+An area's code is what its section, and each page the section links, names or describes: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`, and everything under the directories it names.
+Only files git tracks are area code: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread, even where a page names one (`deploy/.env`).
 Code that no area reaches is listed as unswept in the report (step 4), so a sweep never reads as wider than it was.
 Areas overlap at the edges; a bug two finders report is one row in the ledger, showing both verdicts when they differ.
 
@@ -36,13 +36,13 @@ When the command exits non-zero, the flag check is unverified: keep its error fo
 ## 2. Find
 
 Note the swept commit first (`git rev-parse HEAD`); the offer links to it when GitHub has it (`git branch -r --contains <sha>` prints a branch), and names path and line otherwise.
-Start one finder per area, all in one message so they run in parallel: a Sonnet agent (`model: sonnet`), briefed with the finder brief below, the area file's path filled in, and the agent rules.
+Start one finder per area, all in one message so they run in parallel: a Sonnet agent (`model: sonnet`), briefed with the finder brief below, the area's section title filled in, and the agent rules.
 A finder that returns no candidates, with the list of files it read, leaves its area clean, and no verifier starts for it; a finder that fails, or whose return is garbled, leaves its area unverified.
 
 **Finder brief:**
 
 > Hunt for bugs in one area of Nowment, a self-hosted journal (Go API in `apps/api`, Next.js web app in `apps/web`, PostgreSQL, Docker Compose in `deploy/`).
-> Read `<area file>`, then the code it names or describes: resolve each path, route, table and relative name (such as `internal/auth/sessions.go`) to tracked files with `git ls-files` and `git grep`. Only files git tracks are part of it: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread.
+> Read the section `<area>` of `docs/reference/code-areas.md` and each page it links, then the code they name or describe: resolve each path, route, table and relative name (such as `internal/auth/sessions.go`) to tracked files with `git ls-files` and `git grep`. Only files git tracks are part of it: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread.
 > A bug is a wrong result for a concrete input or sequence: a crash, lost or corrupted data, one user reaching another's data, a check that can be bypassed, a race, an error swallowed so the caller acts on a failure as a success.
 > Style, naming, missing features and missing tests are out of scope.
 > Read every non-test source file in the area; when the area is too large, read the most recently changed first (`git log --name-only`) and name the files left unread.
@@ -51,7 +51,7 @@ A finder that returns no candidates, with the list of files it read, leaves its 
 ## 3. Verify
 
 As each finder returns candidates, start its verifier: an Opus agent at high effort (`model: opus`, `effort: high`), never Fable.
-Give it the verifier brief, the agent rules, the area file's path, and that finder's candidates as the four fields only: the finder's reasoning stays out, so the verifier judges the code and not the argument.
+Give it the verifier brief, the agent rules, the area's section title in `docs/reference/code-areas.md`, and that finder's candidates as the four fields only: the finder's reasoning stays out, so the verifier judges the code and not the argument.
 
 **Verifier brief:**
 

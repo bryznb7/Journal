@@ -7,7 +7,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 ## Standards
 
 1. **Docs move with the code.**
-   A change updates, in the same PR, every doc its diff makes untrue: today `docs/CODEBASE.md` and the area files under `docs/codebase/`, and the Diátaxis pages once they exist.
+   A change updates, in the same PR, every doc its diff makes untrue: the pages `docs/reference/code-areas.md` lists for the area, and that list itself when a page or a code folder is added.
    Why: docs that lag the code send the next agent or person down a wrong path.
    Source: ADR 0083.
 
@@ -67,8 +67,11 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - ESLint with no suppressions: `apps/web/eslint.config.mjs`, run by `npm --prefix apps/web test`.
 - `staticcheck` and `go vet`: `scripts/test-api.sh`.
 - Generated SQL matches its source: the sqlc drift step in `scripts/ci.sh`.
-- One sentence per line in the codebase docs and the how-to, reference and explanation pages: `apps/web/test/docs.test.ts`.
+- The database schema page matches the migrations: `scripts/schema-doc.sh`, run by `scripts/ci.sh` (ADR 0092).
+- The docs pages follow the Google style rules that `.vale.ini` leaves on: `scripts/prose.sh`, run by `scripts/ci.sh` (ADR 0092).
+- One sentence per line in `docs/CODEBASE.md` and the tutorial, how-to, reference and explanation pages: `apps/web/test/docs.test.ts`.
 - The maintained Markdown passes markdownlint, line length aside: `apps/web/test/markdown-lint.test.ts`, run by `npm test`.
+- Every docs page is in its folder's index and under a code area: `apps/web/test/docs.test.ts`.
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
 - Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0087).
 - No secrets in git history: the gitleaks step in `scripts/ci.sh`.

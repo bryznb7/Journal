@@ -1,0 +1,26 @@
+# Year, week and life reviews
+
+Use this page to look up what the year in review, the week review and Life in weeks show, and which routes they read.
+
+## Year in review
+
+- The year in review (`/year/{year}`, four digits only, `features/review/year-page.tsx`) reads `GET /api/review/year/{year}`, `GET /api/wishlist` and `GET /api/review/written-days` (only its first date; a failure is ignored) and is linked from Home's "Your year" row (to the previous year in January).
+- When the account's first page ever falls in the year shown, the month calendars start at that month (`yearMonths(…, first)` in `lib/review-calendar.ts`) and the days count reads "N days written since D Month"; at Large or Largest text a phone shows one month per row.
+  It shows the totals (days written, words, the busiest weekday when there is one, and goals finished, or "No goals finished yet" in the current year), that year's months under "Month by month" as compact month calendars built from the review's `days` (`yearMonths` in `lib/review-calendar.ts`: January to December for a past year, January to today's month for the current year, none for a year to come or a year with no pages; written days tinted in two steps under a "Shorter pages" and "Longer pages" legend, each written day a link to it), the year in a few lines (the longest entry and the longest run, each linking to its day) and the goals finished that year.
+- Below 768px the month calendars sit three to a row (two below 520px) with small day numbers, and each whole month is one tap target for its first day, since the day links there are too small to tap (keyboard and screen reader users still reach each written day).
+- The foot of that leaf links "See your life in weeks" to `/life` and, when the year has written days, "Print this year" to the print view of the whole year (`/print?from=<year>-01-01&to=<year>-12-31`).
+- `ReviewNav` (`features/review/review-nav.tsx`) heads both reviews with a Week and Year switch (navigation "Review period"); on the year page an "Other years" navigation holds "Previous year" always, "Next year" before the current year, and otherwise an `aria-disabled` "Next year" button named "Next year, not yet".
+
+## Week review
+
+- The week review (`/week`, `features/review/week-page.tsx`, linked from Home ("Review your week")) shows the last seven days from `GET /api/dashboard`, `GET /api/thoughts?from=&to=` and `GET /api/wishlist`, then reads up to eight entries with `GET /api/journal/{date}` in parallel (the written days of the week and the year-ago day) for first lines and an excerpt, leaving out any that fails, and keeps "Loading your week…" until those reads have answered.
+- `/week` claims today (`claimDay`) and sets the shell's today mark from its dashboard, so the shell does not read today's entry a second time.
+- The week review opens with a strip of the seven days (each a link to its day, an unwritten one inviting "Add" (today "Write"), named from its visible weekday and date plus a visually hidden ", written", ", add a few lines" or ", write today’s page", ADR 0075), then one sentence (days written, words, thoughts captured, goals due or overdue, the counts in bold text rather than links) above the journal days that have a page (with "Write today’s page" while today is empty; unwritten days are invited only in the strip), the thoughts and the goals due or overdue ("Ends …" or "Ended …"), and "A year ago this week", the latest written day 364 to 370 days back (`yearAgoThisWeek`).
+
+## Life in weeks
+
+- Life in weeks (`/life`, `features/life/life-page.tsx`, week math in `lib/life-weeks.ts`, ADR 0072) reads `GET /api/settings` for the birth date and `GET /api/review/written-days` for every written date, and draws one row per year of life (ages 0 to 89, extended by whole decades for a person aged 90 or more, refused for a birth date 120 or more years back) of 52 weeks counted from each birthday, the last week of a row running to the day before the next birthday and a 29 February birthday falling on 28 February in common years.
+  It shows the rows up to the current age plus ten years (`YEARS_AHEAD`, never past the last row) and, when rows are left, a "Show the years to N" button (`aria-expanded`) that shows them all and reads "Show fewer years" to fold them again; the roving focus and End cover only the rows shown, and folding moves focus back to the current year when it was further down.
+  It says "You have lived N weeks. You wrote in M of them." (the current week counted), links "Open today’s page", and keys the marks in a legend: lived weeks are quiet ink squares, weeks with a written journal day red dots, the current week a red square outline and the weeks to come hairline outlines.
+- Each row is one `aria-hidden` inline SVG inside a list ("Years of your life") whose rows take one tab stop with a roving `tabindex` (Arrow Up and Down, Page Up and Page Down by ten, Home, End), each named by its numbers, which a readout beside the grid (under it and sticky below 1200px) also shows for the row last hovered or moved to (moving focus clears the hover); a "Weeks written by year" disclosure holds a table of every year lived.
+- Without a birth date the leaf explains the view with an "Add your birth date" link to `/settings#life`, and a birth date after today, unreal or out of range asks to "Change your birth date".

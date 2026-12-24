@@ -27,7 +27,12 @@ Use this page to deploy a new Nowment release to the production server.
    Write migrations as additive by default, and drop old columns in a later release.
    If `deploy/` changed, also run `dc up -d --force-recreate proxy`: the Caddyfile is a single-file bind mount, so `dc up -d` does not recreate the proxy and a checkout replaces the file under it.
    A change to the `db` service's configuration (such as its `command:`) restarts Postgres, which briefly stops the api.
-6. If the db image changed, run the stored-zone check from `docs/codebase/api.md` with `dc exec -T db psql -U daybook -d daybook -c '<UPDATE>'`.
+6. If the db image changed, run the stored-zone check, which clears a reminder whose time zone the new image does not know:
+
+   ```sh
+   dc exec -T db psql -U daybook -d daybook -c 'UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)'
+   ```
+
 7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page has no nonce policy, so roll back the release), sign in and save an entry (the save catches a wrong `DAYBOOK_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console.
    If the page policy fails (a CSP error in the console) or the bot check does not appear, roll back the release ([Rollback](roll-back-a-release.md)), because the page policy now comes from the web image.
    Then watch the next `ops-alert.sh` ping turn green in Healthchecks.

@@ -22,7 +22,7 @@ A change's first ticket creates its flag off, its last ticket sets `"on": true`,
 The site notice, `DAYBOOK_NOTICE`, shows on the signed-out landing page only, as one line of plain text cut at 280 characters, and changes when `web` restarts, with no rebuild and no deploy.
 Each ticket of a large change is built on its own branch and pull request by `.claude/skills/sdlc/references/ticket.md`: inside Orca the parent's session briefs each worker with the ticket number and that file, never with `/sdlc`, and outside Orca the owner runs `/sdlc #<ticket>` in a fresh session, which resumes the ticket at `stage:build`.
 `/sdlc measures` asks the owner each month for the lowest 30-day uptime of the three UptimeRobot monitors; no UptimeRobot key is stored in the repository or given to an agent.
-The `bug-hunt` and `docs-drift` sweeps start one Sonnet finder per area file under `docs/codebase/` and, for each finder that returns candidates, one Opus verifier at high effort, which tries to refute each of them.
+The `bug-hunt` and `docs-drift` sweeps start one Sonnet finder per area in `docs/reference/code-areas.md` and, for each finder that returns candidates, one Opus verifier at high effort, which tries to refute each of them.
 A candidate the verifier can neither confirm nor refute is listed as unverified, never dropped.
 The monthly routine in `docs/how-to/operate-the-server.md` keeps only what Dependabot and CI cannot do, the restore drill and the pins Dependabot cannot see, followed by `/sdlc deps`, which recommends merge, wait or close for each Dependabot pull request and merges nothing.
 A change that collects new personal data, uses it for a new purpose, keeps it longer or shares it with a new party gets `privacy-impact`, and its release waits for its own pull request to update `/privacy`, `/delete-account` and the Google Play Data safety answers in `docs/how-to/publish-on-google-play.md`; until Plan 5 writes the personal data register, the check names the register as missing.
@@ -37,7 +37,7 @@ The e2e run sees every flag on, so only a flag's unit tests see it off, which `C
 A new notice reaches visitors only after the owner restarts `web` on the server, and signed-in people never see it.
 Outside Orca the tickets of a large change run one at a time, each in a session the owner starts.
 The error budget depends on the owner giving the uptime figure each month; without it the report's budget reads `none yet`, and the `/sdlc measures` run reports the budget as unverified.
-A full sweep costs six Sonnet finders and up to six Opus verifiers at high effort, one per area file, so adding an area file adds a pair.
+A full sweep costs six Sonnet finders and up to six Opus verifiers at high effort, one per area, so adding an area adds a pair.
 The measures are only as complete as the deploy log, and lead time leaves out what the first recorded deploy shipped, because what production ran before it is unknown.
 
 ## Code

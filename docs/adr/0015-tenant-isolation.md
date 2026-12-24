@@ -22,7 +22,7 @@ The cross-tenant statements are a short, named list:
 
 ## Consequences
 
-A new cross-tenant statement needs a reason, an entry in this list and the list in `docs/codebase/api.md`.
+A new cross-tenant statement needs a reason, an entry in this list and the list in [API process and jobs](../reference/api-process-and-jobs.md#statements-that-cross-tenants).
 After an endpoint moves, the previous account no longer has that device, and its `thisDevice` reads false there.
 Reviews check `user_id` on every new or changed query.
 

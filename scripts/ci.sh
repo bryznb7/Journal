@@ -29,12 +29,15 @@ if $fast; then
 fi
 
 if ! docker info >/dev/null 2>&1; then
-  echo "Docker is not reachable; start Docker Desktop (workflow lint, the Go tests, sqlc drift and the production overlay check need it)." >&2
+  echo "Docker is not reachable; start Docker Desktop (workflow lint, prose lint, the Go tests, sqlc drift, the schema reference and the production overlay check need it)." >&2
   exit 1
 fi
 
 step "workflow lint (actionlint)"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo rhysd/actionlint:1.7.12
+
+step "prose lint (vale)"
+bash scripts/prose.sh
 
 step "secret scan (gitleaks)"
 if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
@@ -96,6 +99,9 @@ node scripts/coverage.mjs
 
 step "sqlc drift"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff
+
+step "database schema reference"
+bash scripts/schema-doc.sh
 
 step "web production build"
 npm --prefix apps/web run build
