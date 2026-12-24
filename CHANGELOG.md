@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.1](https://github.com/bryznb7/Journal/compare/v1.0.0...v1.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **api:** purge old reminder records after reminders are turned off ([18eb645](https://github.com/bryznb7/Journal/commit/18eb645e4e0e1012f38fd818b6b7ca518d060f3a))
+* correct the statements the review found inaccurate ([31192ea](https://github.com/bryznb7/Journal/commit/31192eaba4147721b043ac8cb82196ce133f6a28))
+* make the personal data statements match the code ([1ae62fc](https://github.com/bryznb7/Journal/commit/1ae62fcc26a314b19788151e5b33d40d73786444))
+* **web:** keep a settings choice made just before leaving ([eb6e67c](https://github.com/bryznb7/Journal/commit/eb6e67ceaf151b85115d3b1149408e3baca58fe9))
+* **web:** keep a settings choice made just before leaving ([7b1e0c9](https://github.com/bryznb7/Journal/commit/7b1e0c9393a12e2fd9f0cc03c550264f8663a44e)), refs [#128](https://github.com/bryznb7/Journal/issues/128)
+* **web:** keep the saving mark when leaving cuts a save off ([29f1d35](https://github.com/bryznb7/Journal/commit/29f1d35dd8040548154a84ca73d945ed21ecb29d)), refs [#128](https://github.com/bryznb7/Journal/issues/128)
+* **web:** make the privacy, deletion and Play texts match the code ([56cdee9](https://github.com/bryznb7/Journal/commit/56cdee9ff4a237341371e7476b82b67b9e3dcb58))
+* **web:** repair a late settings save and keep a saving birth date ([5b26863](https://github.com/bryznb7/Journal/commit/5b2686318f801a6a10e25b36fb28d798791d4eb4)), refs [#128](https://github.com/bryznb7/Journal/issues/128)
+
 ## 1.0.0 (2026-12-23)
 
 
