@@ -8,5 +8,6 @@
   "emailLinkHours": 24,
   "resetLinkHours": 1,
   "passkeys": 10,
-  "passkeyMinutes": 5
+  "passkeyMinutes": 5,
+  "reminderClaimDays": 2
 }

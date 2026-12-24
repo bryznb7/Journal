@@ -48,8 +48,9 @@ test("the deletion page and Help cover every kind of data the account holds", ()
   const help = renderToStaticMarkup(createElement(HelpText, { email: null }));
   for (const [name, text] of [["delete-account", html], ["help", help]]) {
     assert.ok(!text.includes("The deletion is immediate"), name);
-    assert.ok(text.includes("within about 2 hours"), name);
-    assert.ok(text.includes("until you next open Nowment there"), name);
+    assert.match(text, /within about 2 hours/i, name);
+    assert.ok(text.includes("your journal key and a copy of your journal"), name);
+    assert.ok(text.includes("until you clear the site’s data there"), name);
   }
   assert.match(root("apps/api/internal/media/media.go"), /OrphanAge\s*=\s*time\.Hour/);
   assert.match(root("apps/api/cmd/api/main.go"), /sweepTicker := time\.NewTicker\(time\.Hour\)/);
@@ -59,7 +60,7 @@ test("the deletion page names every copy that is kept", () => {
   const html = render(null);
   const kept = html.slice(html.indexOf('<section aria-labelledby="kept"'), html.indexOf('<section aria-labelledby="no-access"'));
   const keep = root("scripts/backup-postgres.sh").match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
-  for (const s of [`about ${Number(keep) + 1} days, or longer while the encrypted backup fails`, "email address, name, birth date and two-factor sign-in key", "Unsent drafts", "journal key", "copy of your journal", "browser’s cache", "up to a year"]) assert.ok(kept.includes(s), s);
+  for (const s of [`about ${Number(keep) + 1} days, or longer while the encrypted backup fails`, "email address, name, birth date and two-factor sign-in key", "Unsent drafts", "journal key", "copy of your journal", "unless it was saved before encryption was turned on", "browser’s cache", "up to a year"]) assert.ok(kept.includes(s), s);
 });
 
 test("Help points people who cannot sign in to the deletion page", () => {

@@ -20,7 +20,7 @@ An account that holds an unexpired `verify` link is kept, so a resent link keeps
 Verified accounts and legacy rows without a password hash are never touched.
 `Service.PurgeExpired` deletes sessions, account tokens and passkey ceremonies (ADR 0071) whose `expires_at` has passed, for every user; it is cross-tenant like `ClaimDueReminders`, and it never touches a live row.
 It also deletes the `reminder_claims` rows (ADR 0026) of days more than `reminderClaimDays` (2) before today in UTC, for every user, so an account that turned reminders off does not keep them; a claim's day is never earlier than the day before today in the account's zone, which is at most one day behind UTC, so no claim still needed is deleted.
-It empties `app_settings.reminder_sent_on` and `reminder_sent_time`, which nothing has read since migration `000015`, instead of dropping them, because a migration was not worth its cost for two unused columns.
+It empties `app_settings.reminder_sent_on` and `reminder_sent_time`, which nothing has read since migration `000015`, until a later contract release drops them (ADR 0026).
 It then deletes the daily mail counts (`mail_daily_counts`, ADR 0013) of days before yesterday in UTC; they hold no user data, and yesterday stays so a send that straddles midnight still finds its row.
 `Service.RunPurge` runs both purges, one after the other, inside its loop on every tick until its context is done; each purge logs its own error and the loop carries on, and `cmd/api` feeds it an hourly ticker.
 

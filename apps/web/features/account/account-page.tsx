@@ -98,7 +98,7 @@ function ProfilePane() {
         await forgetDeviceKey(Number(userId)).catch(() => {});
         fullPageLoad("/sign-up");
       })}>
-        <p className={frameStyles.settingHelp}>Everything you have written is deleted for good, on every device. If you might want it later, <Link href="/settings#backup">download a backup</Link> first.</p>
+        <p className={frameStyles.settingHelp}>Everything you have written is deleted for good. If you might want it later, <Link href="/settings#backup">download a backup</Link> first.</p>
         <div className="field"><label htmlFor="account-delete-password">Current password</label><input id="account-delete-password" type="password" autoComplete="current-password" required autoFocus value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} /></div>
         <div className={frameStyles.actions}><button className="danger" type="submit" disabled={pending}>Delete my account</button></div>
       </form>}

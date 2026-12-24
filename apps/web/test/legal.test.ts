@@ -200,9 +200,8 @@ test("privacy lists everything the server can read about the writing", () => {
 });
 
 test("privacy says how long a sent reminder is noted, from the purge", () => {
-  const days = Number(root("apps/api/internal/auth/auth.go").match(/reminderClaimDays\s*=\s*(\d+)/)?.[1]);
-  assert.equal(days, 2);
-  assert.ok(render(PrivacyText, FULL).includes(`each note is deleted within about ${days + 1} days, or with your account`));
+  const days = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json")).reminderClaimDays;
+  assert.ok(render(PrivacyText, FULL).includes(`each note is deleted within ${days + 2} days, or with your account`));
 });
 
 test("privacy says what stays readable or cached in the browser", () => {

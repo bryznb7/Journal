@@ -27,9 +27,10 @@ Every step here is the owner's (accounts, keys, store forms); the repository pro
    - Collected for account management and security, and required: the email address, the name, and for each session its device label, start and last-use time.
      Collected only when the person turns them on: passkey details (public key, credential ID, name, authenticator model ID, sync flags, and when each was added and last used) and the two-factor secret with the hashes of its recovery codes.
    - Collected for app functionality: the user's own journal content, and, only when the person sets them, the birth date, the reminder time and time zone, and a push address for each device.
+   - Held in memory for up to 16 minutes to limit repeated attempts, and never saved: the IP address and the email address typed.
    - None of it is shared with third parties for their own use, and none is used for ads or analytics.
    - Data is encrypted in transit (HTTPS).
-     The journal text, titles, notes, thought type names, places, photos and audio, with their captions and file names, are also end-to-end encrypted in the browser.
+     The journal text, titles, notes, thought type names, goal categories, places, photos and audio, with their captions and file names, are also end-to-end encrypted in the browser.
    - The journal data the server can read is: the dates written on and word counts; the creation and change times of days, versions, thoughts and goals; which thought type each thought has; whether a day or thought has a place; goal dates, progress, and completion and drop times; and the kind, sizes, count and upload time of photos and recordings, with the day or thought each belongs to.
    - Users can request deletion, in the app and at `/delete-account`.
    - Cloudflare Turnstile sees the IP address and browser signals on the sign-up, resend and reset forms, and on the sign-in form after many failed attempts for one email; declare it as a security service if the form asks.

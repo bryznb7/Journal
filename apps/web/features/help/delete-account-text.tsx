@@ -16,14 +16,14 @@ export function DeleteAccountText({ email }: { email: string | null }) {
     <section aria-labelledby="deleted">
       <h2 id="deleted">What is deleted</h2>
       <p>Straight away: your account, with its email address, name and password; your journal entries and their version history; your thoughts, thought types and goals; the places on your days and thoughts; the captions and file names of your photos and audio; your settings and reminders, with the push addresses of your devices; your signed-in sessions; your passkeys; and your two-factor sign-in key and recovery codes.</p>
-      <p>Your photos and audio themselves, which are encrypted files, leave the server’s disk within about 2 hours.</p>
+      <p>Within about 2 hours: the encrypted files of your photos and audio. Backups keep copies for longer, as described below.</p>
     </section>
     <section aria-labelledby="kept">
       <h2 id="kept">What is kept, and for how long</h2>
       <p>Encrypted backups keep a copy for up to about 8 weeks, then it is gone.</p>
-      <p>The server also keeps its own daily copies of the database for about 8 days, or longer while the encrypted backup fails. Your writing in them is encrypted, but the operator can read the rest, such as your email address, name, birth date and two-factor sign-in key. A copy of your encrypted photos and audio stays beside them until the next backup replaces it.</p>
+      <p>The server also keeps its own daily copies of the database for about 8 days, or longer while the encrypted backup fails. Your writing in them is encrypted, unless it was saved before encryption was turned on for your account. The operator can read the rest, such as your email address, name, birth date and two-factor sign-in key. A copy of your encrypted photos and audio stays beside them until a later backup replaces it.</p>
       <p>Server logs, which are built to leave out your journal text and email address, are deleted after 14 days.</p>
-      <p>Your other devices keep some data in their browsers. Unsent drafts stay until you clear the site’s data there. Your journal key and the copy of your journal, in which dates and your birth date are readable, stay until you next open {PRODUCT_NAME} there.</p>
+      <p>Your other devices keep some data in their browsers. Unsent drafts, your journal key and a copy of your journal, in which dates and your birth date are readable, can stay until you clear the site’s data there. If you are still signed in there, opening {PRODUCT_NAME} removes the key and the copy, but not the drafts.</p>
       <p>Photos and audio you opened can stay in each browser’s cache, still encrypted, for up to a year or until you clear it, on this device too.</p>
     </section>
     <section aria-labelledby="no-access">
