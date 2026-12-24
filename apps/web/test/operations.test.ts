@@ -117,7 +117,14 @@ test("Dependabot and the node image are pinned", () => {
   assert.ok(/package-ecosystem: "?docker-compose"?\s+directory: "?\/deploy"?/.test(dependabot));
   const compose = dependabot.slice(dependabot.search(/package-ecosystem: "?docker-compose"?/)).split(/\n  - package-ecosystem:/)[0];
   assert.match(compose, /dependency-name: "?postgres"?\s+update-types: \["version-update:semver-major"\]/);
-  assert.ok(/^FROM node:24\.\d+\.\d+-alpine/m.test(root("apps/web/Dockerfile")));
+  const tags = [...root("apps/web/Dockerfile").matchAll(/^FROM node:(\S+)/gm)].map((m) => m[1]);
+  assert.equal(tags.length, 2);
+  assert.equal(tags[0], tags[1]);
+  const major = tags[0].match(/^(\d+)\.\d+\.\d+-alpine/)?.[1];
+  assert.ok(major, tags[0]);
+  const setups = root(".github/workflows/ci.yml").split("uses: actions/setup-node@").slice(1);
+  assert.ok(setups.length > 0);
+  for (const setup of setups) assert.equal(setup.split(/\n\s*- /)[0].match(/node-version: "?([^"\s]+)/)?.[1], major);
   const entries = dependabot.split(/\n  - package-ecosystem:/).slice(1);
   const prefix = (eco: string) => entries.find((e) => e.startsWith(` "${eco}"`) || e.startsWith(` ${eco}`))?.match(/prefix: "?([a-z]+)"?/)?.[1];
   for (const eco of ["docker", "docker-compose", "gomod", "npm"]) assert.equal(prefix(eco), "fix", eco);

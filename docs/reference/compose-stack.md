@@ -27,7 +27,7 @@ For the reasons, read [Why the stack and proxy are arranged this way](../explana
 
 ## Image pins and version updates
 
-- The proxy image is pinned to an exact `caddy:2.x.y-alpine` tag, and `apps/web/Dockerfile` pins both stages to an exact `node:24.x.y-alpine3.24` tag (Dependabot proposes the bumps).
+- The proxy image is pinned to an exact `caddy:2.x.y-alpine` tag, and `apps/web/Dockerfile` pins both stages to an exact `node:26.x.y-alpine3.24` tag (Dependabot proposes the bumps).
 - `.github/dependabot.yml` opens weekly version-update pull requests for the Docker images in `apps/api`, `apps/web` and `deploy/`.
 - A base-image update in `apps/api` or `apps/web` reaches the server only with the next release, because the server runs the images the `Images` workflow built for a release.
 - `.github/dependabot.yml` also opens one grouped pull request a month, which `/sdlc deps` works through, for the Go modules in `apps/api`, one for the npm packages in `apps/web`, and monthly ones for the GitHub Actions in `.github/workflows/`; ESLint and TypeScript major versions are ignored, because the plugins that `eslint-config-next` pulls in accept ESLint 9 only and TypeScript below 6.1 only, and TypeScript 7's package no longer exports the compiler API that `scripts/comments.mjs` parses with.
