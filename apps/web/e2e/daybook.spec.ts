@@ -1262,8 +1262,7 @@ const deviceRequests = (on: Page | BrowserContext) => {
   return seen;
 };
 
-test("reminder card states and retry", async ({ context, page }) => {
-  await context.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "default" }));
+test("reminder card states and retry", async ({ page }) => {
   const devices = deviceRequests(page);
   let answer: { status: number; json: unknown } = { status: 200, json: reminder() };
   await page.route("**/api/reminder", (route) => route.fulfill(answer));
@@ -1282,7 +1281,20 @@ test("reminder card states and retry", async ({ context, page }) => {
   await expect(page.getByLabel("Remind me to write")).not.toBeChecked();
   await expect(page.getByLabel("Reminder time")).toHaveValue("20:00");
   await expect(card.getByText("Notifications are blocked")).toHaveCount(0);
+  await expect(card.getByText("Not asked yet. Nowment asks when you turn reminders on.")).toBeVisible();
   expect(devices).toEqual([]);
+});
+
+test("a browser that allows notifications says so and shows the test reminder", async ({ context, page }) => {
+  await context.grantPermissions(["notifications"]);
+  await page.route("**/api/reminder", (route) => route.fulfill({ json: reminder({ time: "20:00", timeZone: "Europe/London", devices: 1, thisDevice: true, publicKey: "BKey" }) }));
+  await page.goto("/settings#reminder");
+  const card = page.getByRole("region", { name: "Daily reminder" });
+  await expect(card.getByText("Allowed in this browser")).toBeVisible();
+  await card.getByRole("button", { name: "Send a test" }).click();
+  await expect(card.getByText("Test sent. It should appear in a moment.")).toBeVisible();
+  const shown = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body }) => ({ title, body })));
+  await expect.poll(shown).toEqual([{ title: "Nowment", body: "A moment to write today's entry." }]);
 });
 
 test("reminder off switch in non-ready states", async ({ context, page }) => {
@@ -1298,7 +1310,7 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
   const card = (at: Page) => at.getByRole("region", { name: "Daily reminder" });
   const summary = "Reminders are on for 2 device(s) at 20:00 in Europe/London.";
 
-  await page.addInitScript(() => Object.defineProperty(Notification, "permission", { get: () => "denied" }));
+  await context.grantPermissions([]);
   await page.goto("/settings#reminder");
   await expect(card(page).getByText("Notifications are blocked for Nowment.")).toBeVisible();
   await expect(card(page).getByText(summary)).toBeVisible();
@@ -1308,6 +1320,7 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
   await expect(card(page).getByText(summary)).toHaveCount(0);
 
   on = true;
+  await context.clearPermissions();
   const noPush = await context.newPage();
   await noPush.addInitScript(() => { delete (window as { PushManager?: unknown }).PushManager; });
   await noPush.goto("/settings#reminder");

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
-import { baselineRoute, PUBLIC_ROUTES, routePattern, SIGNED_IN_ROUTES } from "../e2e/a11y-routes";
+import { baselineKey, PUBLIC_ROUTES, routePattern, SCHEMES, SIGNED_IN_ROUTES, surfacesFor } from "../e2e/a11y-routes";
 
 type Baseline = Record<string, Record<string, number>>;
 
@@ -60,6 +60,9 @@ test("routePattern folds dates, ids and templates", () => {
   assert.equal(routePattern("/print?from=2026-01-01"), "/print");
   assert.equal(routePattern("/settings#reminder"), "/settings");
   assert.equal(routePattern("/#/journal/2026-09-07"), "/");
+  assert.equal(routePattern("/journal/${late ? today : other}/print"), "/journal/:param/print");
+  assert.equal(routePattern("/year/${day.split(\"/\")[0]}#top"), "/year/:param");
+  assert.equal(routePattern("/thoughts/${idOf({ tag: \"#work\" })}/edit?view=read"), "/thoughts/:param/edit");
 });
 
 test("covers matches a template segment only against a date or an id", () => {
@@ -79,8 +82,24 @@ test("the scan visits every page the e2e specs visit", () => {
   for (const [file, path] of paths) assert.ok(covers(scanned, routePattern(path)), `${file}: ${path}`);
 });
 
-test("the baseline names only scanned pages and only counts above zero", () => {
-  const keys = new Set(PROJECTS.flatMap((project) => [...PUBLIC_ROUTES, ...SIGNED_IN_ROUTES].map((route) => `${project} ${baselineRoute(route)}`)));
+test("a baseline key names the project, the dark theme, the page and the open surface", () => {
+  assert.equal(baselineKey("desktop", "light", "/dashboard"), "desktop /dashboard");
+  assert.equal(baselineKey("mobile", "dark", "/thoughts/999999999"), "mobile dark /thoughts/missing");
+  assert.equal(baselineKey("mobile", "dark", "/dashboard", "account menu"), "mobile dark /dashboard + account menu");
+});
+
+test("a surface one project hides is scanned only in the other", () => {
+  const names = (project: string) => surfacesFor(project).map((surface) => surface.name);
+  assert.ok(names("mobile").includes("month") && !names("desktop").includes("month"));
+  assert.ok(names("desktop").includes("date chooser") && !names("mobile").includes("date chooser"));
+  assert.ok(names("mobile").includes("account menu") && names("desktop").includes("account menu"));
+});
+
+test("the baseline names only scanned pages and surfaces and only counts above zero", () => {
+  const keys = new Set(PROJECTS.flatMap((project) => SCHEMES.flatMap((scheme) => [
+    ...[...PUBLIC_ROUTES, ...SIGNED_IN_ROUTES].map((route) => baselineKey(project, scheme, route)),
+    ...surfacesFor(project).map((surface) => baselineKey(project, scheme, surface.route, surface.name))
+  ])));
   for (const [key, rules] of Object.entries(readBaseline())) {
     assert.ok(keys.has(key), `stale baseline key: ${key}`);
     for (const [rule, count] of Object.entries(rules)) assert.ok(count > 0, `${key} ${rule}`);
@@ -105,5 +124,6 @@ test("the baseline only goes down against main", (t) => {
 test("a run that writes the baseline cannot pass", () => {
   const spec = readFileSync(resolve(web, "e2e/a11y.spec.ts"), "utf8").replaceAll("\r\n", "\n");
   assert.match(spec, /if \(WRITING && process\.env\.CI\) throw new Error\(/);
-  assert.match(spec, /record\(key, counts\);\n    throw new Error\("baseline written; rerun without DAYBOOK_A11Y_WRITE_BASELINE to compare"\);/);
+  assert.match(spec, /record\(key, counts\);\n      continue;/);
+  assert.match(spec, /if \(WRITING\) throw new Error\("baseline written; rerun without DAYBOOK_A11Y_WRITE_BASELINE to compare"\);/);
 });
