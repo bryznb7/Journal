@@ -17,7 +17,7 @@ The viewport's two `theme-color` tags follow the OS colour scheme.
 For an explicit Light or Dark choice, `applyThemeColor` and `themeBootstrap` put one media-less `theme-color` tag with id `daybook-theme-color` in front of that pair, because the first matching tag wins; Auto removes it.
 Neither edits the React-managed pair, since React would insert duplicates when it hydrates.
 The tag carries `property="daybook-theme-color"`: React adopts any head meta whose content, name, property, http-equiv and charset match one it renders, and throws on the next client navigation once such a tag is removed; browsers ignore the attribute.
-Signed-out visitors have no settings API, so `savePublicTheme` writes the same key and shape as the shell's `applySettings` and `themeBootstrap`, and the landing `ThemeToggle` shows the theme the bootstrap script painted until a choice is made there.
+Signed-out visitors have no settings API, so `savePublicTheme` writes the same key as the shell's `applySettings`, with the `appearanceMode` field that `themeBootstrap` reads (the shell adds a `saving` mark while a choice is unconfirmed, ADR 0089), and the landing `ThemeToggle` shows the theme the bootstrap script painted until a choice is made there.
 Every settings write sends `accentColor` too, because the API still requires it in each write, though the browser ignores the value (`createAppearanceChoice`).
 
 ## Consequences

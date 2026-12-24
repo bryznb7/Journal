@@ -1,11 +1,17 @@
+import type { ThemeMark } from "./theme";
 import type { RestoreCounts, Settings, ThoughtType } from "./types";
 
 export function createSettingsSaver(options: {
   initial: Settings;
-  save(next: Settings): Promise<Settings>;
-  apply(next: Settings): void;
+  save(next: Settings, appearanceOnly?: boolean): Promise<Settings>;
+  apply(next: Settings, savingSince: number | null): void;
   onError(error: Error): void;
+  stillSaving?(): ThemeMark | null;
+  now?(): number;
+  stillOpen?(): Promise<void>;
 }) {
+  const now = options.now ?? Date.now;
+  const stillOpen = options.stillOpen ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
   let current = options.initial;
   let confirmed = options.initial;
   let pending = Promise.resolve();
@@ -13,6 +19,52 @@ export function createSettingsSaver(options: {
   let suspended = false;
   let locked = false;
   let outstanding = 0;
+  let queued = 0;
+  let savingSince: number | null = null;
+  let markInherited = false;
+  let birthDateChanged = false;
+  let flushed: Settings | null = null;
+  let leaveCopy: Promise<void> | null = null;
+  const show = (value: Settings, since: number | null) => {
+    current = value;
+    savingSince = since;
+    options.apply(value, since);
+  };
+  const settle = (value: Settings, since: number | null) => {
+    birthDateChanged = false;
+    show(value, since);
+  };
+  const enqueue = (changes: Partial<Settings>, chosenAt: number, save?: (next: Settings) => Promise<Settings>) => {
+    if (locked) return Promise.resolve();
+    const next = { ...current, ...changes };
+    if (changes.birthDate !== undefined) birthDateChanged = true;
+    const appearanceOnly = !birthDateChanged;
+    version++;
+    outstanding++;
+    queued++;
+    show(next, changes.appearanceMode === undefined ? savingSince : chosenAt);
+    pending = pending.then(async () => {
+      try {
+        while (leaveCopy) {
+          const copy = leaveCopy;
+          await copy;
+          if (leaveCopy === copy) leaveCopy = null;
+        }
+        queued--;
+        if (suspended) return;
+        try {
+          confirmed = await (save ? save(next) : options.save(next, appearanceOnly));
+          if (!suspended && current === next) settle(confirmed, markInherited ? savingSince : null);
+        } catch (cause) {
+          await stillOpen();
+          if (suspended || current !== next) return;
+          settle(confirmed, null);
+          options.onError(cause instanceof Error ? cause : new Error("Request failed."));
+        }
+      } finally { outstanding--; version++; }
+    });
+    return pending;
+  };
   return {
     current: () => current,
     version: () => version,
@@ -21,9 +73,12 @@ export function createSettingsSaver(options: {
     isLocked: () => locked,
     accept(value: Settings, expectedVersion: number) {
       if (locked || outstanding || version !== expectedVersion) return false;
-      current = confirmed = value;
+      const mark = options.stillSaving?.() ?? null;
+      markInherited = mark !== null;
+      confirmed = value;
       version++;
-      options.apply(value);
+      settle(value, mark?.at ?? null);
+      if (mark && mark.appearanceMode !== value.appearanceMode) void enqueue({ appearanceMode: mark.appearanceMode }, mark.at);
       return true;
     },
     lock() { locked = true; version++; },
@@ -32,38 +87,22 @@ export function createSettingsSaver(options: {
     beginRecovery() { return suspended ? ++version : version; },
     recover(value: Settings, ticket: number) {
       if (!suspended || version !== ticket) return false;
-      current = confirmed = value;
-      locked = suspended = false;
+      confirmed = value;
+      locked = suspended = markInherited = false;
       version++;
-      options.apply(value);
+      settle(value, null);
       return true;
     },
-    update(changes: Partial<Settings>, save = options.save) {
-      if (locked) return Promise.resolve();
-      const next = { ...current, ...changes };
-      current = next;
-      version++;
-      outstanding++;
-      options.apply(next);
-      pending = pending.then(async () => {
-        try {
-          if (suspended) return;
-          try {
-            const saved = await save(next);
-            confirmed = saved;
-            if (!suspended && current === next) {
-              current = saved;
-              options.apply(saved);
-            }
-          } catch (cause) {
-            if (suspended || current !== next) return;
-            current = confirmed;
-            options.apply(confirmed);
-            options.onError(cause instanceof Error ? cause : new Error("Request failed."));
-          }
-        } finally { outstanding--; version++; }
-      });
-      return pending;
+    update: (changes: Partial<Settings>, save?: (next: Settings) => Promise<Settings>) => enqueue(changes, now(), save),
+    flush() {
+      if (!queued || suspended || flushed === current) return;
+      const sending = current;
+      flushed = sending;
+      const copy = options.save(sending, !birthDateChanged).then(
+        (saved) => { confirmed = saved; },
+        () => { if (flushed === sending) flushed = null; }
+      );
+      leaveCopy = Promise.all([leaveCopy, copy]).then(() => {});
     }
   };
 }

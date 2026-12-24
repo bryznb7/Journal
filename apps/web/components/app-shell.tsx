@@ -27,7 +27,7 @@ import { createSettingsSaver } from "../lib/settings";
 import { isBlankEntry } from "../lib/dashboard-stats";
 import { localDateString, watchLocalDay } from "../lib/dates";
 import { readCollapsed, showCollapsed, writeCollapsed } from "../lib/sidebar";
-import { applyThemeColor, createAppearanceChoice } from "../lib/theme";
+import { appearanceBody, applyThemeColor, createAppearanceChoice, rememberTheme, themeStillSaving } from "../lib/theme";
 import { ConfirmDialog } from "./confirm-dialog";
 import { UpdateBanner } from "./update-banner";
 import { InstallButton } from "./install-button";
@@ -203,26 +203,28 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   }, "[]");
   const drafts = useMemo(() => JSON.parse(draftList) as { href: string; label: string }[], [draftList]);
 
-  const applySettings = useCallback((value: Settings) => {
+  const applySettings = useCallback((value: Settings, savingSince: number | null = null) => {
     const next = validSettings(value);
     setSettings(next);
     document.documentElement.dataset.theme = next.appearanceMode;
     applyThemeColor(next.appearanceMode);
-    try {
-      localStorage.setItem("daybook:theme", JSON.stringify({
-        appearanceMode: next.appearanceMode
-      }));
-    } catch {}
-  }, []);
+    const userId = identity.getUserId();
+    try { rememberTheme(localStorage, next.appearanceMode, userId && savingSince !== null ? { userId, at: savingSince } : undefined); } catch {}
+  }, [identity]);
 
   const settingsWriter = useMemo(() => createSettingsSaver({
     initial: defaultSettings,
-    save: (next) => plainApi<Settings>("/api/settings", {
-      method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(next)
+    save: (next, appearanceOnly) => plainApi<Settings>("/api/settings", {
+      method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(appearanceOnly ? appearanceBody(next) : next)
     }),
-    apply: (next) => { if (identity.getUserId()) applySettings(next); },
-    onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); }
+    apply: (next, savingSince) => { if (identity.getUserId()) applySettings(next, savingSince); },
+    onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); },
+    stillSaving: () => {
+      const id = identity.getUserId();
+      try { return id ? themeStillSaving(localStorage, id) : null; } catch { return null; }
+    }
   }), [applySettings, identity, plainApi, setStatus]);
+  useEffect(() => flushOnLeave(window, document, settingsWriter.flush), [settingsWriter]);
 
   const acceptSettings = useCallback((value: Settings, version: number) => {
     if (!identity.getUserId() || !settingsWriter.accept(value, version)) return false;

@@ -1,9 +1,13 @@
 import type { AppearanceMode, Settings } from "./types";
 
+export function appearanceBody({ appearanceMode, accentColor }: Settings) {
+  return { appearanceMode, accentColor };
+}
+
 export function createAppearanceChoice(settings: Settings | null, mode: AppearanceMode) {
   if (!settings || settings.appearanceMode === mode) return null;
   const next: Settings = { ...settings, appearanceMode: mode };
-  return { next, body: { appearanceMode: mode, accentColor: next.accentColor } };
+  return { next, body: appearanceBody(next) };
 }
 
 const PAGE_LIGHT = "#f3f4f6";
@@ -20,10 +24,33 @@ export function applyThemeColor(mode: AppearanceMode, doc: Document = document) 
   doc.head.prepend(meta);
 }
 
+const THEME_KEY = "daybook:theme";
+const modes: AppearanceMode[] = ["light", "dark", "system"];
+export const THEME_SAVE_WAIT_MS = 60_000;
+export type ThemeMark = { appearanceMode: AppearanceMode; at: number };
+
+function readTheme(storage: Pick<Storage, "getItem">) {
+  try { return JSON.parse(storage.getItem(THEME_KEY) ?? "null"); } catch { return null; }
+}
+
+export function rememberTheme(storage: Pick<Storage, "setItem">, mode: AppearanceMode, saving?: { userId: string; at: number }) {
+  storage.setItem(THEME_KEY, JSON.stringify({ appearanceMode: mode, saving }));
+}
+
+export function forgetThemeSaver(storage: Pick<Storage, "getItem" | "setItem">) {
+  const stored = readTheme(storage);
+  if (stored?.saving) rememberTheme(storage, stored.appearanceMode);
+}
+
+export function themeStillSaving(storage: Pick<Storage, "getItem">, userId: string, now = Date.now()): ThemeMark | null {
+  const stored = readTheme(storage);
+  if (stored?.saving?.userId !== userId || !modes.includes(stored.appearanceMode)) return null;
+  const age = now - stored.saving.at;
+  return age >= 0 && age < THEME_SAVE_WAIT_MS ? { appearanceMode: stored.appearanceMode, at: stored.saving.at } : null;
+}
+
 export function savePublicTheme(mode: AppearanceMode) {
   document.documentElement.dataset.theme = mode;
   applyThemeColor(mode);
-  try {
-    localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: mode }));
-  } catch {}
+  try { rememberTheme(localStorage, mode); } catch {}
 }
