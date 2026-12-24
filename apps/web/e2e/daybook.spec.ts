@@ -101,9 +101,10 @@ test("a theme picked just before a reload is still stored", async ({ page }) => 
   const sent = page.waitForRequest(settingsPut);
   await page.getByRole("radio", { name: "Light" }).click();
   await sent;
-  const read = page.waitForResponse((response) => response.url().endsWith("/api/settings") && response.request().method() === "GET");
   await page.reload();
-  await read;
+  await page.getByRole("button", { name: /^Account menu for / }).click();
+  await expect(page.getByRole("radio", { name: "Light" })).toBeEnabled();
+  await expect(page.getByRole("radio", { name: "Light" })).toBeChecked();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect.poll(async () => (await (await page.request.get("/api/settings")).json()).appearanceMode).toBe("light");
   await page.reload();

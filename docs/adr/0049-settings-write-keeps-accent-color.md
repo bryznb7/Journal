@@ -11,7 +11,7 @@ The browser no longer offers or uses an accent colour, but the API and backups k
 
 ## Decision
 
-Every settings write from the browser sends the stored `accentColor` back unchanged next to the field it changes; `createAppearanceChoice` in `apps/web/lib/theme.ts` builds `{ appearanceMode, accentColor }` and leaves `birthDate` out.
+Every settings write from the browser sends the stored `accentColor` back unchanged next to the field it changes; `appearanceBody` in `apps/web/lib/theme.ts` builds `{ appearanceMode, accentColor }` and leaves `birthDate` out, for `createAppearanceChoice` and for every other save without a birth date change (ADR 0089).
 
 ## Consequences
 
@@ -20,6 +20,6 @@ Removing the field needs an API release that accepts writes without it first, an
 
 ## Code
 
-- `apps/web/lib/theme.ts`: `createAppearanceChoice`
+- `apps/web/lib/theme.ts`: `appearanceBody`, `createAppearanceChoice`
 - `apps/api/internal/settings/settings.go`: `ParseUpdate`
 - `apps/web/test/theme.test.ts`: test "appearance choice waits for loaded settings, skips an unchanged mode and omits birth date"

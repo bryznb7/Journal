@@ -22,15 +22,19 @@ When the page is left or its tab is hidden, `flush` sends the newest queued sett
 The queue itself is left alone: a tab that comes back waits for that copy, then sends the queued choice in its turn, so the last choice is also the last save.
 
 While an appearance choice is not confirmed, `localStorage["daybook:theme"]` also carries `saving: {userId, at}`.
-When the next page reads an appearance from the server that differs from a choice marked by the same user within the last minute (`THEME_SAVE_WAIT_MS`), `accept` keeps the choice and saves it again.
-That save leaves the birth date out, because the birth date the page just read can be as stale as the appearance.
-The mark goes when the save is answered, and at sign-out and account deletion with the offline user ID (`forgetOfflineUser`).
+When the next page reads an appearance from the server that differs from a choice the same user made within the last minute (`THEME_SAVE_WAIT_MS`), `accept` keeps the choice and saves it again.
+The page that made the choice drops the mark when its save is answered.
+A page that found a mark keeps it with its first time, even when its read matched or its own save was answered, because a save from the page before can still land; the mark then stops counting after the minute.
+A mark nobody dropped stays in the key, unused, until the next appearance is written there, and sign-out and account deletion remove it with the offline user ID (`forgetOfflineUser`).
+
+A save carries the birth date only while the page has a birth date change of its own to save (`birthDateChanged`), and the API leaves an omitted one as it is.
+The birth date a page has just read can be older than one the page before is still saving, and sending it back would erase that one.
 
 ## Consequences
 
 A choice made just before a reload or a closed tab is stored, also when it was still queued, and the next page shows it.
-The copy sent on leaving and the save in flight can reach the server in either order; when the older one lands last, the next page within a minute repairs the appearance.
-The birth date has no such mark, because it is not kept on the device: the next page can show the old one until it is loaded again, and an older save that lands last wins.
+The copy sent on leaving and the save in flight can reach the server in either order; when the older one lands last, the next page loaded within a minute of the choice repairs the appearance, and without one the older appearance stays.
+The birth date has no such mark, because it is not kept on the device: the next page can show the old one until it is loaded again, and of two birth dates saved at once the one that lands last wins.
 A choice made on another device within that minute can be replaced by the marked one.
 A choice still queued at the moment of signing out is not sent first, so it can be lost.
 A keepalive request body is capped at 64 KiB per page, far above a settings body.

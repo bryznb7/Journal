@@ -38,9 +38,10 @@ function createWorld() {
           fail: () => { if (open) reject(new Error("offline")); return settle().then(() => {}); }
         });
       }),
-      apply: (next, saving) => { shown.push(next.appearanceMode); rememberTheme(storage, next.appearanceMode, saving ? { userId, at: clock.now } : undefined); },
+      apply: (next, savingSince) => { shown.push(next.appearanceMode); rememberTheme(storage, next.appearanceMode, savingSince === null ? undefined : { userId, at: savingSince }); },
       onError: (error) => errors.push(error.message),
-      stillSaving: () => themeStillSaving(storage, userId, clock.now)
+      stillSaving: () => themeStillSaving(storage, userId, clock.now),
+      now: () => clock.now
     });
     const page = { visibilityState: "visible" as DocumentVisibilityState, ...listen(doc) };
     flushOnLeave(listen(win) as unknown as Window, page as unknown as Document, () => saver.flush());
@@ -130,7 +131,78 @@ test("the next page keeps a choice the server does not have yet, and saves it ag
   for (const request of world.sent) await request.land();
   assert.equal(world.server.settings.appearanceMode, "dark");
   assert.equal(next.shown(), "dark");
-  assert.deepEqual(world.storage.getItem("daybook:theme"), '{"appearanceMode":"dark"}');
+});
+
+test("a confirmed choice leaves no saving mark", async () => {
+  const world = createWorld();
+  const page = world.openPage();
+  void page.saver.update({ appearanceMode: "dark" });
+  await settle();
+  await world.sent[0].land();
+  assert.equal(world.storage.getItem("daybook:theme"), '{"appearanceMode":"dark"}');
+});
+
+for (const [name, copyLandsFirst] of [["its read already matched", true], ["its own save was answered", false]] as const) {
+  test(`an older save landing after the next page loaded is repaired within the minute, though ${name}`, async () => {
+    const world = createWorld();
+    const first = world.openPage();
+    void first.saver.update({ appearanceMode: "light" });
+    void first.saver.update({ appearanceMode: "dark" });
+    await settle();
+    first.leave();
+    if (copyLandsFirst) await world.sent[1].land();
+    world.clock.now += 1000;
+    const second = world.openPage();
+    second.load();
+    await settle();
+    if (!copyLandsFirst) await world.sent[2].land();
+    await world.sent[0].land();
+    assert.equal(world.server.settings.appearanceMode, "light");
+    second.leave();
+    world.clock.now += THEME_SAVE_WAIT_MS - 1001;
+    const third = world.openPage();
+    third.load();
+    await settle();
+    assert.equal(third.shown(), "dark");
+    await world.sent.at(-1)!.land();
+    assert.equal(world.server.settings.appearanceMode, "dark");
+    third.leave();
+    world.clock.now += 1;
+    world.server.settings = { ...stored, appearanceMode: "light" };
+    const late = world.openPage();
+    late.load();
+    assert.equal(late.shown(), "light", "loading again does not extend the minute");
+  });
+}
+
+test("an appearance picked after a stale read does not erase a birth date still being saved", async () => {
+  const world = createWorld();
+  const first = world.openPage();
+  void first.saver.update({ birthDate: "1990-04-12" });
+  await settle();
+  first.leave();
+  const next = world.openPage();
+  next.load();
+  await world.sent[0].land();
+  void next.saver.update({ appearanceMode: "dark" });
+  await settle();
+  await world.sent[1].land();
+  assert.deepEqual(world.server.settings, { appearanceMode: "dark", accentColor: "green", birthDate: "1990-04-12" });
+  assert.equal(next.saver.current().birthDate, "1990-04-12");
+});
+
+test("a copy that failed is sent again the next time the page is left", async () => {
+  const world = createWorld();
+  const page = world.openPage();
+  void page.saver.update({ appearanceMode: "dark" });
+  void page.saver.update({ birthDate: "1990-04-12" });
+  await settle();
+  page.hide();
+  await world.sent[1].fail();
+  page.leave();
+  assert.equal(world.sent.length, 3);
+  await world.sent[2].land();
+  assert.equal(world.server.settings.birthDate, "1990-04-12");
 });
 
 test("the next page repairs a choice an older save overwrote", async () => {
@@ -239,7 +311,7 @@ test("signing out takes the user id off the device and keeps the appearance", as
 test("the shell sends queued settings when the page is left and marks the appearance while it saves", () => {
   const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.match(shell, /useEffect\(\(\) => flushOnLeave\(window, document, settingsWriter\.flush\), \[settingsWriter\]\);/);
-  assert.match(shell, /applySettings\(next, appearanceSaving\)/);
+  assert.match(shell, /applySettings\(next, savingSince\)/);
   assert.match(shell, /JSON\.stringify\(appearanceOnly \? appearanceBody\(next\) : next\)/);
   assert.match(shell, /themeStillSaving\(localStorage, id\)/);
 });

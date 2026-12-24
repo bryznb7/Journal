@@ -203,13 +203,13 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   }, "[]");
   const drafts = useMemo(() => JSON.parse(draftList) as { href: string; label: string }[], [draftList]);
 
-  const applySettings = useCallback((value: Settings, appearanceSaving = false) => {
+  const applySettings = useCallback((value: Settings, savingSince: number | null = null) => {
     const next = validSettings(value);
     setSettings(next);
     document.documentElement.dataset.theme = next.appearanceMode;
     applyThemeColor(next.appearanceMode);
-    const userId = appearanceSaving ? identity.getUserId() : null;
-    try { rememberTheme(localStorage, next.appearanceMode, userId ? { userId, at: Date.now() } : undefined); } catch {}
+    const userId = identity.getUserId();
+    try { rememberTheme(localStorage, next.appearanceMode, userId && savingSince !== null ? { userId, at: savingSince } : undefined); } catch {}
   }, [identity]);
 
   const settingsWriter = useMemo(() => createSettingsSaver({
@@ -217,7 +217,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     save: (next, appearanceOnly) => plainApi<Settings>("/api/settings", {
       method: "PUT", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(appearanceOnly ? appearanceBody(next) : next)
     }),
-    apply: (next, appearanceSaving) => { if (identity.getUserId()) applySettings(next, appearanceSaving); },
+    apply: (next, savingSince) => { if (identity.getUserId()) applySettings(next, savingSince); },
     onError: (error) => { if (identity.getUserId()) setStatus(error.message, "error"); },
     stillSaving: () => {
       const id = identity.getUserId();

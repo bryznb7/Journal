@@ -27,24 +27,26 @@ export function applyThemeColor(mode: AppearanceMode, doc: Document = document) 
 const THEME_KEY = "daybook:theme";
 const modes: AppearanceMode[] = ["light", "dark", "system"];
 export const THEME_SAVE_WAIT_MS = 60_000;
+export type ThemeMark = { appearanceMode: AppearanceMode; at: number };
+
+function readTheme(storage: Pick<Storage, "getItem">) {
+  try { return JSON.parse(storage.getItem(THEME_KEY) ?? "null"); } catch { return null; }
+}
 
 export function rememberTheme(storage: Pick<Storage, "setItem">, mode: AppearanceMode, saving?: { userId: string; at: number }) {
   storage.setItem(THEME_KEY, JSON.stringify({ appearanceMode: mode, saving }));
 }
 
 export function forgetThemeSaver(storage: Pick<Storage, "getItem" | "setItem">) {
-  try {
-    const stored = JSON.parse(storage.getItem(THEME_KEY) ?? "null");
-    if (stored?.saving) rememberTheme(storage, stored.appearanceMode);
-  } catch {}
+  const stored = readTheme(storage);
+  if (stored?.saving) rememberTheme(storage, stored.appearanceMode);
 }
 
-export function themeStillSaving(storage: Pick<Storage, "getItem">, userId: string, now = Date.now()): AppearanceMode | null {
-  try {
-    const stored = JSON.parse(storage.getItem(THEME_KEY) ?? "null");
-    const age = now - stored.saving.at;
-    return stored.saving.userId === userId && age >= 0 && age < THEME_SAVE_WAIT_MS && modes.includes(stored.appearanceMode) ? stored.appearanceMode : null;
-  } catch { return null; }
+export function themeStillSaving(storage: Pick<Storage, "getItem">, userId: string, now = Date.now()): ThemeMark | null {
+  const stored = readTheme(storage);
+  if (stored?.saving?.userId !== userId || !modes.includes(stored.appearanceMode)) return null;
+  const age = now - stored.saving.at;
+  return age >= 0 && age < THEME_SAVE_WAIT_MS ? { appearanceMode: stored.appearanceMode, at: stored.saving.at } : null;
 }
 
 export function savePublicTheme(mode: AppearanceMode) {
