@@ -28,6 +28,7 @@ Treat every running stack as holding real journals. Journal text, email addresse
 ## Verification gate
 
 - A change under `apps/`: `bash scripts/ci.sh` passes (`npm test`, the Go checks, sqlc drift, web production build).
+- A change to the docs: `npm test` and `bash scripts/prose.sh` pass.
 - Any other change: `npm test` passes (root tests, then the web type-check, ESLint and unit tests).
 
 GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run in Git Bash. A new worktree needs `npm --prefix apps/web ci` first. Go and sqlc run only in Docker: when `docker info` fails, report those checks as unverified and ask the owner to start Docker Desktop. `apps/api/internal/postgres/gen/` is sqlc output: change the SQL under `apps/api/db/`, then regenerate with the sqlc line in `scripts/ci.sh`, using `generate` in place of `diff`.
@@ -35,10 +36,10 @@ GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run
 ## Where things are
 
 - [`CODING_STANDARDS.md`](CODING_STANDARDS.md): the judgement calls every review applies, including keeping docs current in the same change.
-- [`docs/CODEBASE.md`](docs/CODEBASE.md): the map of the running app; the facts live in the area files under `docs/codebase/`. Read the map, then the area file for each area you change, before changing runtime behavior, authentication, storage, HTTP routes, browser flows, imports, configuration, or tests. Source and tests are authoritative when they disagree with documentation.
+- [`docs/CODEBASE.md`](docs/CODEBASE.md): the map of the running app; [`docs/reference/code-areas.md`](docs/reference/code-areas.md) lists the code and the pages of each area. Read the pages of each area you change before changing runtime behavior, authentication, storage, HTTP routes, browser flows, imports, configuration, or tests. Source and tests are authoritative when they disagree with documentation.
 - [`docs/adr/`](docs/adr/README.md): why the code is the way it is. Read the ADRs for an area before changing a decision there.
 - `GLOSSARY.md`: the domain language, created by the first `/grill-with-docs` run.
-- The README "Production server" section: the server runbook.
+- [`docs/how-to/`](docs/how-to/README.md): the server runbook, as how-to pages.
 
 ## Agent skills
 
