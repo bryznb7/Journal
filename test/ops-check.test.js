@@ -123,9 +123,18 @@ test('bad usage exits 2', () => {
 test('CLI exit codes follow problems', async () => {
   const s = await serve({ status: 200, body: '{"ok":true}' });
   try {
-    const run = await cli([s.url], { OPS_CHECK_CA: join(fixtures, 'cert.pem') });
+    const run = await cli([s.url], { NODE_EXTRA_CA_CERTS: join(fixtures, 'cert.pem') });
     assert.equal(run.status, 0);
     assert.deepEqual(JSON.parse(run.stdout).problems, []);
+  } finally { await s.close(); }
+});
+
+test('CLI rejects a certificate outside the trusted roots', async () => {
+  const s = await serve({ status: 200, body: '{"ok":true}' });
+  try {
+    const run = await cli([s.url], { NODE_EXTRA_CA_CERTS: '' });
+    assert.equal(run.status, 1);
+    assert.match(JSON.parse(run.stdout).problems.join(), /cert: not verified/);
   } finally { await s.close(); }
 });
 
