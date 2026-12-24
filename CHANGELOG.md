@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.2](https://github.com/bryznb7/Journal/compare/v1.0.1...v1.0.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** bump golang.org/x/crypto from 0.60.0 to 0.62.0 in /apps/api in the go-modules group ([be5f8aa](https://github.com/bryznb7/Journal/commit/be5f8aa531ca85d3dea312778ab951d79dae35b0))
+* **deps:** Bump the npm-packages group across 1 directory with 6 updates ([c9d506e](https://github.com/bryznb7/Journal/commit/c9d506e61b61bd6fe15be7a23e274fe9d8d3bc9a))
+* **deps:** run the web image and CI on Node 26.15.1 ([41bdb02](https://github.com/bryznb7/Journal/commit/41bdb02329d5151e5dd1057dd9e6b44809a2e676))
+* **deps:** run the web image and CI on Node 26.15.1 ([137c193](https://github.com/bryznb7/Journal/commit/137c1933fd6c8252ba4b2223b30498c55beae7c1))
+* **web:** say "No matches" outside the empty search results list ([e427e4e](https://github.com/bryznb7/Journal/commit/e427e4ea722982acd380ff088ceb64ddf4bbd378)), refs [#125](https://github.com/bryznb7/Journal/issues/125)
+
 ## [1.0.1](https://github.com/bryznb7/Journal/compare/v1.0.0...v1.0.1) (2026-12-24)
 
 
