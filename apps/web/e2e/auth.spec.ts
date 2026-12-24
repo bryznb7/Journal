@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "./browser";
 import { authSecret } from "./journal";
 
 for (const route of ["/thoughts/new?from=deep-link"] as const) {

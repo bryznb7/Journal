@@ -1,8 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test as anonymous, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { baselineRoute, PUBLIC_ROUTES, SIGNED_IN_ROUTES } from "./a11y-routes";
+import { test as anonymous } from "./browser";
 import backup from "./fixtures/daybook-backup.json";
 import { expect, restoreBackup, test as signedIn } from "./journal";
 
@@ -109,9 +110,6 @@ async function scan(page: Page, route: string, project: string, url = route) {
 
 anonymous.describe("signed out", () => {
   anonymous.use({ storageState: { cookies: [], origins: [] } });
-  anonymous.beforeEach(({ context }) => context.addInitScript(() => {
-    if (window.PublicKeyCredential) Object.defineProperty(PublicKeyCredential, "isConditionalMediationAvailable", { value: async () => false });
-  }));
   for (const route of PUBLIC_ROUTES) {
     anonymous(`axe ${route}`, async ({ page }, testInfo) => scan(page, route, testInfo.project.name));
   }
