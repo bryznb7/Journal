@@ -1,6 +1,6 @@
 ---
 name: docs-drift
-description: Check that what docs/CODEBASE.md, docs/reference/code-areas.md and the pages they link say still matches the code, with one finder agent per area and an independent verifier for each, and offer each confirmed drift as an issue. Use when the owner asks whether the docs match the code, or when /sdlc improve runs the docs sweep.
+description: Check that what docs/CODEBASE.md, docs/reference/code-areas.md and the pages listed there say still matches the code, with one finder agent per area and an independent verifier for each, and offer each confirmed drift as an issue. Use when the owner asks whether the docs match the code, or when /sdlc improve runs the docs sweep.
 ---
 
 # Docs drift
@@ -14,10 +14,10 @@ Arguments: area names (the sweep names in `docs/reference/code-areas.md`, such a
 ## Areas
 
 Each row of the table in `docs/reference/code-areas.md` is one area, with a section of that page listing its code and its pages.
-What a finder checks is that section and every page it links, in `docs/reference/`, `docs/explanation/`, `docs/how-to/` and `docs/tutorials/`: the facts live there, so an area is checked only when all of them are ([ADR 0054](../../../docs/adr/0054-no-silent-all-clear.md)).
+What a finder checks is that section and every page it links, in `docs/reference/`, `docs/explanation/`, `docs/how-to/` and `docs/tutorials/`: the facts live there, so an area is checked only when all of them are.
 Its code is what those pages name or describe: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`.
 Only files git tracks are area code: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread, even where a page names one (`deploy/.env`).
-The sentences that belong to no section, in `docs/CODEBASE.md` and above the first section of `docs/reference/code-areas.md`, go to the `web` finder, whose area covers what users see: its brief names both.
+The sentences that belong to no section go to the `web` finder, whose area covers what users see: `docs/CODEBASE.md`, the `README.md` index of each of the four folders, and the top of `docs/reference/code-areas.md`, which its brief names.
 A sentence two finders report is one row in the ledger, showing both verdicts when they differ.
 
 ## Agent rules

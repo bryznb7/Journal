@@ -21,7 +21,7 @@ function markdownUnder(dir) {
 }
 
 const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', 'SECURITY.md', ...markdownUnder('docs')];
-const codebaseDocs = () => ['docs/CODEBASE.md', ...['tutorials', 'how-to', 'reference', 'explanation'].flatMap((dir) => markdownUnder(`docs/${dir}`))];
+const currentPages = () => ['docs/CODEBASE.md', ...['tutorials', 'how-to', 'reference', 'explanation'].flatMap((dir) => markdownUnder(`docs/${dir}`))];
 const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//, /^apps\/web\/test-results\//];
 const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 const TRACKED = new Set(
@@ -84,9 +84,9 @@ test('every relative link in the maintained docs resolves, anchors included', ()
   assert.deepEqual(broken, []);
 });
 
-test('every path named in the codebase docs exists', () => {
+test('every path named in the docs pages exists', () => {
   const missing = [];
-  for (const doc of codebaseDocs()) {
+  for (const doc of currentPages()) {
     proseLines(read(doc)).forEach((line, i) => {
       for (const named of namedPaths(line)) {
         if (!pathExists(named)) missing.push(`${doc}:${i + 1} names missing path ${named}`);

@@ -32,7 +32,7 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 - `scripts/e2e-ci.sh` turns every registered feature flag on (`DAYBOOK_FLAGS` from `node scripts/flags.mjs all`), so the e2e run sees each flag only on, and sets `DAYBOOK_NOTICE` to a sample sentence that the test "the signed-out landing page shows the site notice in both themes" expects through `DAYBOOK_E2E_EXPECT_NOTICE`, with a screenshot in the light and the dark theme.
 - The e2e test "every page sends one nonce CSP and reports no violation" in `public-pages.spec.ts` checks exactly one nonce policy and no `securitypolicyviolation` event on public pages, and on signed-in pages when `DAYBOOK_E2E_STORAGE_STATE` is set; other tests there cover the 404 pages, the nonce changing per load and the dark theme on `offline.html`, and `daybook.spec.ts` covers the `storage_full` and `client_outdated` save states and the Reload button.
   These tests run through Caddy on a throwaway stack with the production build: in CI through `scripts/e2e-ci.sh`, and by hand against a local stack.
-- `apps/web/test/service-worker.test.ts` covers `sw.js`; the offline behaviour also needs a manual check on the rebuilt image (DevTools Offline reload of `/dashboard`, `docker compose stop web` reload, `curl -I http://127.0.0.1:4318/sw.js`).
+- `apps/web/test/service-worker.test.ts` covers `sw.js`; the offline behaviour also needs [a check by hand](../how-to/check-by-hand.md#offline-page).
 
 ## Accessibility scan
 

@@ -26,3 +26,4 @@ Use this page to look up what `scripts/test-api.sh` runs, on which databases, an
 
 - `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/apps/api:/src" -w /src/db sqlc/sqlc:1.31.1 diff` checks generated code.
 - Build with `go build ./cmd/api` and Go 1.27.5.
+- `go test ./...` from `apps/api` runs the tests without the script; the account integration tests run only when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied.

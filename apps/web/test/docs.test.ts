@@ -64,7 +64,7 @@ test("the how-to pages hold the production runbook", () => {
   const readme = readRoot("README.md");
   assert.ok(readme.includes("## Production server"));
   for (const page of RUNBOOK) assert.ok(readme.includes(`](docs/${page})`), page);
-  const pages = runbookPages().map(readDoc).join("\n");
+  const pages = RUNBOOK.map(readDoc).join("\n");
   for (const s of ["compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm daybook-self_daybook-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(pages.includes(s), s);
   const report = readFileSync(new URL("../../../docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md", import.meta.url), "utf8");
   assert.equal(report.split(/\r?\n/)[0], "Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md");

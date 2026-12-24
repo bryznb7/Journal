@@ -20,12 +20,27 @@ It holds every verification, password reset and email-change message, and delive
 & "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml stop
 ```
 
-## Change the port or the database password
+## Change the port
 
-1. Copy `deploy/.env.example` to `deploy/.env`, if it does not exist yet, and edit it.
-2. When you change the port, change `DAYBOOK_ORIGIN` too: it must match the address in the browser, port included.
+1. Copy `deploy/.env.example` to `deploy/.env`, if it does not exist yet, and set `DAYBOOK_PORT` in it.
+2. Change `DAYBOOK_ORIGIN` with it: it must match the address in the browser, port included.
 3. Start the stack again.
    `start.cmd` always opens the default port 4318, so open your own port by hand.
+
+## Change the database password
+
+PostgreSQL reads `POSTGRES_PASSWORD` only when it creates an empty volume.
+On a stack that has run before, change the password in the database first, or the API can no longer connect.
+
+1. With the stack running, open a database prompt:
+
+   ```powershell
+   & "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml exec db psql -U daybook -d daybook
+   ```
+
+2. Run `\password daybook`, type the new password twice, then leave with `\q`.
+3. Copy `deploy/.env.example` to `deploy/.env`, if it does not exist yet, and set `POSTGRES_PASSWORD` to the same password.
+4. Start the stack again.
 
 ## Where the data is
 

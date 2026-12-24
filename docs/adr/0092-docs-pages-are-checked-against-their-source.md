@@ -2,7 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-24.
-Related: [0001](0001-code-carries-no-comments.md), [0054](0054-no-silent-all-clear.md), [0083](0083-documentation-is-code-in-four-kinds.md), [0087](0087-quality-checks-ratchet-against-main.md), [0091](0091-documentation-starts-with-a-security-contact-a-register-and-the-runbook.md).
+Related: [0001](0001-code-carries-no-comments.md), [0083](0083-documentation-is-code-in-four-kinds.md), [0087](0087-quality-checks-ratchet-against-main.md), [0091](0091-documentation-starts-with-a-security-contact-a-register-and-the-runbook.md).
 
 ## Context
 
@@ -23,6 +23,7 @@ Nothing described the database schema except the migrations themselves, and the 
 Vale checks the writing style in `scripts/ci.sh`, not in `npm test`, because it needs a binary that `npm test` cannot fetch.
 It runs from a Docker image, as the other linters there do, pinned by digest and with the network off.
 The Google style package 0.8.0 (MIT licence, sha256 `b30d78b6a574c998dacb96a42c67b7820160ec570d8ea19dc2d322b227ca78f1`) is kept as its release zip: unpacked, its commented YAML files would count against ADR 0001.
+A configuration that loads no rule would report nothing and pass, so the script first lints a sentence with a known fault and fails when Vale misses it.
 Every rule that is on fails the check, whatever level the style gives it, and nothing is baselined.
 Fifteen rules are off in `.vale.ini`:
 

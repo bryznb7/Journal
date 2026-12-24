@@ -4,11 +4,20 @@ Use this guide when a change touches printing, the offline page, reminders, the 
 
 ## Printing
 
-The print view's paper (margins, page numbers, page breaks and the saved PDF) is checked by hand in the browser's print preview; `daybook.spec.ts` checks the print view on screen and under emulated print media, with `window.print` stubbed.
+Open the browser's print preview and check the print view's paper: margins, page numbers, page breaks and the saved PDF.
+`daybook.spec.ts` checks the rest: the print view on screen and under emulated print media, with `window.print` stubbed.
+
+## Offline page
+
+Do this on a throwaway stack with a rebuilt web image, after a change to `sw.js` or the offline page.
+
+1. Open `/dashboard`, set the network to Offline in DevTools, and reload.
+2. Go back online, run `docker compose stop web` for that stack, and reload again.
+3. Start `web` again and run `curl -I http://127.0.0.1:4318/sw.js`, with the stack's own port.
 
 ## Reminders
 
-Push delivery is checked manually on real devices over HTTPS.
+Check push delivery on real devices over HTTPS.
 
 ## Deployment files and the backup script
 

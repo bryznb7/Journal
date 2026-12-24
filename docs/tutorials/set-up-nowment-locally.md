@@ -59,7 +59,7 @@ You are on Home, and today's page is waiting.
 
 1. Choose **Start writing**.
 2. Write a sentence or two.
-3. Stop typing and watch the foot of the page: it says **Saved securely**.
+3. Stop typing and watch the foot of the page: it says **Saved**.
 
 There is no Save button to look for, because Nowment saves as you write.
 Reload the page, and your words are still there.
