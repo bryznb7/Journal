@@ -1,35 +1,23 @@
 # Nowment
 
-Nowment is a local journal app. The browser uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
+Nowment is a self-hosted, end-to-end encrypted journal. The browser app uses Next.js, the API uses Go, and PostgreSQL stores journal and account data. Docker Compose runs these together with Caddy and a local email inbox called Mailpit.
 
 ## Start on Windows
 
 1. Install and start Docker Desktop.
 2. Double-click `start.cmd` in this folder, or run `npm start` here.
-3. Open <http://127.0.0.1:4318/>. The script opens this address automatically.
-4. Choose **Create account**, enter a name, email address, and a password of at least 12 characters.
-5. Open the local inbox at <http://127.0.0.1:8025/>, open the Nowment verification message, and follow its link.
-6. Sign in at <http://127.0.0.1:4318/sign-in>.
+3. Choose **Create account** at <http://127.0.0.1:4318/>, which the script opens for you.
+4. Open the verification message in the local inbox at <http://127.0.0.1:8025/> and follow its link.
 
-The same inbox receives password reset and email change links. Mailpit captures messages locally; they are not delivered to your real email address. You may use any valid email address for local testing.
+For a guided first run, follow the tutorial [Set up Nowment locally](docs/tutorials/set-up-nowment-locally.md). To stop the stack, change its port or find its data, see [Run the local stack](docs/how-to/run-the-local-stack.md).
 
-To receive the messages in a real inbox instead, follow [Send real email from a local stack](docs/how-to/send-real-email-from-a-local-stack.md).
+## Documentation
 
-`start.cmd` stops the previous `daybook-local` containers if present and starts the fresh `daybook-self` Compose project. It does not delete the previous project's PostgreSQL volume or the ignored `data/` backups. New accounts begin with an empty journal.
-
-To stop the new app without deleting data:
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml stop
-```
-
-The app normally needs no manual setup beyond Docker Desktop. If you need to change the local port or database password, copy `deploy/.env.example` to `deploy/.env` and edit it. `DAYBOOK_ORIGIN` must match the browser origin, including the port. `start.cmd` opens the default port 4318; navigate to your chosen port manually if you change it.
-
-## Accounts and data
-
-Use **Account** from the profile menu to change your name, email address, or password, or delete your account. Changing an email address requires a verification link at the new address. Changing or resetting a password signs out existing sessions. Deleting an account also deletes its journal data. Use **Export backup** from Settings first if you want a copy.
-
-The active database lives in Docker's `daybook-self_daybook-postgres` volume. The ignored `data/` files (and a separate `daybook-local` volume, where one still exists) are kept as read-only archives; the app does not use them.
+- [Tutorials](docs/tutorials/README.md): learn by doing.
+- [How-to guides](docs/how-to/README.md): complete one task.
+- [Reference](docs/reference/README.md): look up a fact.
+- [Explanation](docs/explanation/README.md): understand why.
+- [Architecture decision records](docs/adr/README.md): the decisions behind the code.
 
 ## Production server
 
@@ -53,12 +41,6 @@ The production runbook is a set of how-to pages under `docs/how-to/`, with refer
 
 ## Development checks
 
-```powershell
-npm --prefix apps/web install
-npm test
-npm --prefix apps/web run build
-```
-
-The Go API uses Go 1.27.5. Run `go test ./...` from `apps/api`. Account integration tests also run when `DAYBOOK_TEST_DATABASE_URL` points to a disposable PostgreSQL database with all migrations applied. `npm test` runs the root script tests and the Next.js unit tests. Compose builds the API and web app from their Dockerfiles and applies migrations on startup.
+Run `npm --prefix apps/web install` once, then `npm test`. [Run the checks](docs/how-to/run-the-checks.md) has the full gate, and [CODING_STANDARDS.md](CODING_STANDARDS.md) what a review looks for.
 
 Specs, plans and reports under `docs/superpowers/` are history and are not startup instructions.

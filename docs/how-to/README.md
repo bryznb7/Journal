@@ -20,6 +20,7 @@ Each page here walks through one task, step by step.
 
 ## Develop Nowment
 
+- [Run the local stack](run-the-local-stack.md): start, stop and change the stack on your own computer.
 - [Run the checks](run-the-checks.md): check a change before you push it.
 - [Run the end-to-end tests](run-the-end-to-end-tests.md): run the Playwright tests against a throwaway stack.
 - [Check by hand what no test covers](check-by-hand.md): printing, reminders, the Caddyfile and the backup script.

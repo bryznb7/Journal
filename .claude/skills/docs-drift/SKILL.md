@@ -14,7 +14,7 @@ Arguments: area names (an area file's name without `.md`, such as `api`) sweep o
 ## Areas
 
 Each file under `docs/codebase/` is one area (`ls docs/codebase/*.md`).
-Its pages are the area file and every page its Pages section links, in `docs/reference/`, `docs/explanation/` and `docs/how-to/`: the facts live there, so an area is checked only when all of them are ([ADR 0054](../../../docs/adr/0054-no-silent-all-clear.md)).
+Its pages are the area file and every page its Pages section links, in `docs/reference/`, `docs/explanation/`, `docs/how-to/` and `docs/tutorials/`: the facts live there, so an area is checked only when all of them are ([ADR 0054](../../../docs/adr/0054-no-silent-all-clear.md)).
 Its code is what those pages name or describe: paths, routes, tables and relative names such as `internal/auth/sessions.go`, each resolved to tracked files with `git ls-files` and `git grep`.
 Only files git tracks are area code: a `.env` file, `data/`, `apps/web/.auth/` and every other ignored file stay unread, even where an area file names one (`deploy/.env`).
 The map's own sentences, in `docs/CODEBASE.md`, go to the `web.md` finder, whose area covers what users see: its brief names both files.

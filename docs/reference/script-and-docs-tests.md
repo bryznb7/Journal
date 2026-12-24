@@ -20,14 +20,14 @@ Use this page to look up what the tests under `test/` cover, and how the docs an
 ## Docs
 
 - `test/docs-paths.test.js` checks that every relative link in `README.md`, `AGENTS.md`, `CODING_STANDARDS.md`, `SECURITY.md` and `docs/` (except `docs/superpowers/`) resolves to a file git tracks, anchors included, with `scripts/docs-check.mjs`.
-- It also checks the paths named in `docs/CODEBASE.md`, `docs/codebase/*.md` and the pages under `docs/how-to/`, `docs/reference/` and `docs/explanation/`: each backticked token outside a fenced block that contains a `/`, does not start with one, and holds only letters, digits, `_`, `.`, `@`, `-`, `/`, parentheses and square brackets, after a trailing `:line` is dropped.
+- It also checks the paths named in `docs/CODEBASE.md`, `docs/codebase/*.md` and the pages under `docs/tutorials/`, `docs/how-to/`, `docs/reference/` and `docs/explanation/`: each backticked token outside a fenced block that contains a `/`, does not start with one, and holds only letters, digits, `_`, `.`, `@`, `-`, `/`, parentheses and square brackets, after a trailing `:line` is dropped.
   It skips packages that start with `@` or `next/`, media types, `linux/` platforms, `.com`, `.co` and `.io` hosts, `origin/` and `bryznb7/` git refs, and tokens that hold `vX.Y.Z` or `YYYY`.
 - Each remaining path must be tracked by git under the repository root, `apps/web/`, `apps/api/` or `apps/api/db/`, except the run-time paths `deploy/.env`, `data/`, `apps/web/.auth/` and `apps/web/test-results/`.
 - An ignored or not yet added file on disk does not count, so the check gives the same answer locally as on a clean CI checkout.
 - A third check fails when a maintained doc or a skill names a section that moved out of the README into `docs/how-to/` or `docs/reference/`.
-- `apps/web/test/docs.test.ts` checks that the codebase docs and the pages under `docs/how-to/`, `docs/reference/` and `docs/explanation/` keep one sentence per line, and that the facts moved out of the README are in the how-to and reference pages.
+- `apps/web/test/docs.test.ts` checks that the codebase docs and the pages under `docs/tutorials/`, `docs/how-to/`, `docs/reference/` and `docs/explanation/` keep one sentence per line, and that the facts moved out of the README are in the how-to and reference pages.
   It checks that each of those folders has a `README.md` that links every page in it.
-  It also fails when a reference or explanation page is under no area's Pages section, because `docs-drift` would then never check it.
+  It also fails when a page is under no area's Pages section, because `docs-drift` would then never check it.
   It also checks that `SECURITY.md` names `/.well-known/security.txt`, the 7 days and the supported versions, links the breach plan and holds no email address.
 - `apps/web/test/markdown-lint.test.ts` lints the tracked maintained Markdown (`README.md`, `AGENTS.md`, `CODING_STANDARDS.md`, `SECURITY.md` and `docs/` except `docs/superpowers/`) with `.markdownlint.json`, which turns off only MD013 (line length), and ignores inline disable comments.
 - `test/architecture.test.js` checks that `docs/explanation/architecture.md` holds a C4 context diagram with the outside parties and a container diagram whose encryption boundary holds only the browser app and the service worker; it does not render the Mermaid.

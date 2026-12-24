@@ -5,7 +5,7 @@ import test from "node:test";
 const docsDir = new URL("../../../docs/", import.meta.url);
 const codebaseDocs = ["CODEBASE.md", ...readdirSync(new URL("codebase/", docsDir)).map((name) => `codebase/${name}`)];
 const readDoc = (name: string) => readFileSync(new URL(name, docsDir), "utf8").replace(/\r\n/g, "\n");
-const PAGE_DIRS = ["how-to", "reference", "explanation"];
+const PAGE_DIRS = ["tutorials", "how-to", "reference", "explanation"];
 const pagesIn = (dir: string) => readdirSync(new URL(`${dir}/`, docsDir)).filter((name) => name.endsWith(".md")).map((name) => `${dir}/${name}`);
 const runbookPages = () => [...pagesIn("how-to"), ...pagesIn("reference")];
 const RUNBOOK = ["how-to/back-up-the-local-database", "how-to/launch-the-production-server", "how-to/migrate-the-pc-data-to-the-server", "how-to/deploy-a-release", "how-to/roll-back-a-release", "how-to/restore-production", "how-to/run-the-restore-drill", "how-to/operate-the-server", "how-to/respond-to-a-breach", "how-to/rotate-secrets", "how-to/invite-someone", "how-to/publish-on-google-play", "reference/personal-data", "reference/backups", "reference/production-settings-edge-cases"].map((page) => `${page}.md`);
@@ -45,7 +45,7 @@ function sentences(line: string): number {
   return count;
 }
 
-test("the codebase docs and the how-to, reference and explanation pages keep one sentence per line", () => {
+test("the codebase docs and the tutorial, how-to, reference and explanation pages keep one sentence per line", () => {
   for (const name of [...codebaseDocs, ...PAGE_DIRS.flatMap(pagesIn)]) {
     let fence = "";
     readDoc(name).split("\n").forEach((line, i) => {
@@ -78,9 +78,9 @@ test("each docs folder's index links every page in it", () => {
   }
 });
 
-test("every reference and explanation page belongs to an area the sweeps read", () => {
+test("every docs page belongs to an area the sweeps read", () => {
   const areas = codebaseDocs.filter((name) => name !== "CODEBASE.md").map((name) => readDoc(name).split("\n## Pages\n")[1] ?? "").join("\n");
-  for (const page of [...pagesIn("reference"), ...pagesIn("explanation")]) if (!page.endsWith("/README.md")) assert.ok(areas.includes(`](../${page})`), `${page} is under no area's Pages, so docs-drift would never check it`);
+  for (const page of PAGE_DIRS.flatMap(pagesIn)) if (!page.endsWith("/README.md")) assert.ok(areas.includes(`](../${page})`), `${page} is under no area's Pages, so docs-drift would never check it`);
 });
 
 test("bot check and email settings reach the right services", () => {
