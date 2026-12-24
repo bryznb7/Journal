@@ -3,6 +3,7 @@
 Status: Accepted.
 Recorded: 2026-12-01, from code comments.
 Amended: 2026-12-07, claim leases, every claimed time kept per day, and a bounded send pool (issues #64, #65 and #63).
+Amended: 2026-12-24, the hourly purge deletes old claims too (issue #136).
 Related: [0015](0015-tenant-isolation.md), [0011](0011-purge-unverified-and-expired.md), [0027](0027-web-push-vapid.md).
 
 ## Context
@@ -23,6 +24,8 @@ The reminder's day is `(local time - reminder_time)::date` in the account's zone
 The window is the hour after the set time, and a lease is retaken only inside it.
 Every time claimed for a day keeps its row, so a time is reminded at most once per local day: changing to a new time re-arms today, while moving back to a time already claimed that day, saving the same time again, turning reminders off and on, or saving the same time from a device in another zone does not.
 Claiming a user deletes that user's rows from before the previous reminder day, which bounds the table at a few rows per user and still covers a window that crosses midnight.
+An account that claims nothing more, such as one that turned reminders off, keeps its last claims until the hourly purge deletes them, within 4 days (ADR 0011).
+`ClearReminder` leaves them on purpose: deleting them at once would send a second reminder to someone who turns reminders off and on inside the window.
 `Scheduler.RunOnce` hands the claimed users to `poolSize` (8) workers, and each worker sends to one user's devices one at a time in list order.
 A 404 or 410 deletes that subscription; a network error, a timeout, 429 or 5xx is retryable; any other 4xx is permanent, because retrying it within the window would not help.
 The first accepted send marks the claim done (`CompleteReminderClaim`), and so does finishing with nothing left to retry; a user is never released after any device accepted.
@@ -39,7 +42,7 @@ A tick that takes longer than `TickInterval` logs a warning with counts only.
 A crash after a device accepted and before the completion was stored sends that reminder again once the lease has passed; that window is one `UPDATE` long, where the loss it replaced spanned the whole send.
 A claim lost to a crash in the last five minutes of its window is not retaken, because the window closes first.
 Instances whose clocks differ by more than the lease minus the send budget (2 minutes) could both send for one claim.
-An API from before migration `000015` running against the new schema (the seconds of an additive deploy, or an additive rollback) reads only `reminder_sent_on` and `reminder_sent_time`, which the API no longer writes, so a user inside their window then can get a second reminder; a later contract release drops the two columns.
+An API from before migration `000015` running against the new schema (the seconds of an additive deploy, or an additive rollback) reads only `reminder_sent_on` and `reminder_sent_time`, which the API no longer fills and the hourly purge empties, so a user inside their window then can get a second reminder; a later contract release drops the two columns.
 `ClaimDueReminders` computes the day once (`since`) for the window, the entry check and the row key, and it changes together with `CompleteReminderClaim`, `ReleaseReminderClaim` and the scheduler's lease and budget.
 
 ## Code

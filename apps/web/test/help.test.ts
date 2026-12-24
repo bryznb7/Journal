@@ -32,7 +32,7 @@ test("AC-26 help answers", () => {
   const html = render(null);
   for (const s of ["Resend verification email button appears", "Send a new link", "Typed the wrong address? Sign up again with the right one", "Resend does not reissue email-change links. Change the email again instead.",
     "The reply is the same whether or not an account exists.", "The verify page asks for the sign-up password.",
-    "Only verified accounts get a link, and it lasts 1 hour.", "The deletion is immediate and permanent, and unsent drafts on this device are cleared.", "wait 15 minutes",
+    "Only verified accounts get a link, and it lasts 1 hour.", "Your account is deleted straight away and for good, and unsent drafts on this device are cleared.", "wait 15 minutes",
     "not Forgot password", "already has an account", 'href="/forgot-password"', "12 characters", "signs you out on every device",
     "turns off reminders", "also removes your passkeys", "Download a backup gives", "Backups made before the app was renamed still restore.", "replaces everything", "version history", "cannot be restored", "Download a backup first", "Print or save as PDF lays out the days you choose for paper.",
     'href="#export"', "Delete account", "current password", "other devices"]) assert.ok(html.includes(s), s);

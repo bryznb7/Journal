@@ -71,7 +71,7 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    - All alert you.
 7. **O6: backups.**
    - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
-   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7; keep it at 7 or less, because `/privacy` says local dumps are kept up to 7 days and a larger value makes that text wrong) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
+   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7; keep it at 7, because `/privacy` and `/delete-account` say local dumps are kept about 8 days, which is what 7 gives, and another value makes those texts wrong) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
    - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
    - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`.
      The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.

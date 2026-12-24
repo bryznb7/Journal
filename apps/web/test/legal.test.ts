@@ -172,7 +172,7 @@ test("privacy says what a passkey stores, for as long as the code keeps it", () 
   const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
   const html = render(PrivacyText, FULL);
   for (const s of ["public key and credential ID", "the name you give it", "when it was added and last used", "model ID its authenticator reports", "whether it is synced",
-    "The private key stays on your device or in your password manager and is never sent to us.", `one-time challenge for up to ${stated.passkeyMinutes} minutes`,
+    "The private key stays on your device or in your password manager and is never sent to us.", `one-time challenge that works for up to ${stated.passkeyMinutes} minutes. It is deleted when you use it, or by an hourly clean-up if you do not.`,
     "Removing a passkey or deleting your account removes its data.", "Add, rename or remove passkeys."]) assert.ok(html.includes(s), s);
 });
 
@@ -187,7 +187,36 @@ test("AC-22 privacy numbers come from the code", () => {
   const keep = backup.match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
   assert.ok(days && daily && weekly && keep);
   const html = render(PrivacyText, FULL);
-  for (const s of [`${days} days`, `${daily} daily`, `${weekly} weekly`, `about ${weekly} weeks`, `up to ${keep} days`]) assert.ok(html.includes(s), s);
+  for (const s of [`${days} days`, `${daily} daily`, `${weekly} weekly`, `about ${weekly} weeks`, `about ${Number(keep) + 1} days, or longer while the off-server copy fails`]) assert.ok(html.includes(s), s);
+  assert.ok(backup.includes('-mtime +"$KEEP" -delete'));
+});
+
+test("privacy lists everything the server can read about the writing", () => {
+  const html = render(PrivacyText, FULL);
+  const start = html.indexOf("Some things are not encrypted");
+  const paragraph = html.slice(start, html.indexOf("</p>", start));
+  for (const s of ["the dates you wrote on", "how many words", "was created, saved or last changed", "which of your thought types a thought has", "whether a day or thought has a place",
+    "goal dates and progress", "completed or dropped a goal", "how many photos and recordings", "which of the two each one is", "their sizes", "when you added them", "your settings"]) assert.ok(paragraph.includes(s), s);
+});
+
+test("privacy says how long a sent reminder is noted, from the purge", () => {
+  const days = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json")).reminderClaimDays;
+  assert.ok(render(PrivacyText, FULL).includes(`each note is deleted within ${days + 2} days, or with your account`));
+});
+
+test("privacy says what stays readable or cached in the browser", () => {
+  const html = render(PrivacyText, FULL);
+  assert.ok(!html.includes("an encrypted copy of your journal"));
+  assert.ok(html.includes("Your writing in that copy is encrypted, but its dates and times, word counts, goal dates and progress, and your settings, including your birth date, are not."));
+  const seconds = Number(root("apps/api/internal/httpapi/media_routes.go").match(/private, max-age=(\d+), immutable/)?.[1]);
+  assert.equal(seconds, 365 * 24 * 60 * 60);
+  assert.ok(html.includes("Photos and audio you open can stay in the browser’s cache, still encrypted, for up to a year or until you clear it, also after you sign out."));
+});
+
+test("privacy gives no time limit for old writing in the database’s free space", () => {
+  const html = render(PrivacyText, FULL);
+  assert.ok(!html.includes("reused or expire, at most"));
+  assert.ok(html.includes("can stay readable in backups until they expire, after about 8 weeks, and in the database’s free space and change log until that space is reused, which has no fixed time limit."));
 });
 
 test("privacy states how long the server keeps typed addresses and email-change counts, from the code", () => {
