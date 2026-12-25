@@ -26,6 +26,7 @@ const after = (flag) => args[args.indexOf(flag) + 1];
 if (tool === 'docker') {
   if (args[0] === 'inspect') { stop('inspect'); if (fail.includes('slow')) await new Promise((resolve) => setTimeout(resolve, 5000)); console.log(process.env.STUB_RUNNING ?? 'true'); }
   if (args[0] === 'exec' && args.join(' ').includes('pg_dump')) stop('dump');
+  if (args[0] === 'exec' && args.join(' ').includes('FROM media')) console.log(fail.includes('lost-media') ? '5' : '2');
   if (args[0] === 'cp') {
     const [, from, to] = args;
     if (from.endsWith(':/data/media')) {
@@ -86,6 +87,7 @@ function stack(t, { setUp = true } = {}) {
   }
   const files = (...parts) => (existsSync(at(...parts)) ? readdirSync(at(...parts)).sort() : []);
   const lines = (...parts) => (existsSync(at(...parts)) ? readFileSync(at(...parts), 'utf8').trim().split(/\r?\n/) : []);
+  const logLines = () => { try { return lines('app/data/backups/backup.log'); } catch { return []; } };
   const run = ({ fail = '', running = 'true', args = [], destination = at('cloud') } = {}) =>
     new Promise((resolve, reject) => {
       const env = { ...process.env, STUB_LOG: at('stub.log'), STUB_FAIL: fail, STUB_RUNNING: running, LOCALAPPDATA: at('appdata') };
@@ -96,7 +98,7 @@ function stack(t, { setUp = true } = {}) {
       child.stdout.on('data', (chunk) => { output += chunk; });
       child.stderr.on('data', (chunk) => { output += chunk; });
       child.on('error', reject);
-      child.on('close', (status) => resolve({ status, output, calls: lines('stub.log'), log: lines('app/data/backups/backup.log') }));
+      child.on('close', (status) => resolve({ status, output, calls: lines('stub.log'), log: logLines() }));
     });
   return { at, files, run };
 }
@@ -235,6 +237,54 @@ describe('scripts/backup-postgres.ps1', { concurrency: 4 }, () => {
     rmSync(s.at('cloud/restic/snapshot'), { recursive: true });
     assert.notEqual((await s.run({ fail: 'check' })).status, 0);
     assert.deepEqual(seen, ['/made-up-id', '/made-up-id/fail']);
+  });
+
+  test('what a killed run left behind is removed, because it is not encrypted', { skip }, async (t) => {
+    const s = stack(t);
+    const left = `${dumpName(1)}.partial`;
+    writeFileSync(s.at('app/data/backups', left), 'half a dump');
+    mkdirSync(s.at('app/data/backups/verify.partial'));
+    const r = await s.run({ fail: 'dump' });
+    assert.notEqual(r.status, 0);
+    assert.deepEqual(s.files('app/data/backups'), ['backup.log']);
+    const clean = r.calls.findIndex((line) => line.includes('rm -f /tmp/nowment-*.dump'));
+    assert.ok(clean >= 0 && clean < r.calls.findIndex((line) => line.includes('pg_dump')));
+  });
+
+  test('fewer files than the database lists fails after the copy is made and expires nothing', { skip }, async (t) => {
+    const s = stack(t);
+    const old = seedOldCopies(s);
+    const r = await s.run({ fail: 'lost-media' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.log.at(-1), /FAILED .*2 photo and audio files, but the database lists 5/);
+    assert.ok(existsSync(s.at('cloud/restic/snapshot')));
+    assert.ok(!r.calls.some((line) => line.startsWith('restic forget')));
+    assert.ok(s.files('app/data/backups').includes(old.expired));
+  });
+
+  test('a local photo that is open keeps the earlier media copy whole', { skip: skip || (windows ? false : 'open files block a rename only on Windows') }, async (t) => {
+    const s = stack(t);
+    mkdirSync(s.at('app/data/backups/media/7'), { recursive: true });
+    for (const name of ['earlier', 'other']) writeFileSync(s.at('app/data/backups/media/7', name), name);
+    const holder = spawn(shell, ['-NoProfile', '-Command', `$file = [IO.File]::Open('${s.at('app/data/backups/media/7/other')}', 'Open', 'Read', 'Read'); 'open'; Start-Sleep 60`]);
+    await new Promise((resolve) => holder.stdout.once('data', resolve));
+    const r = await s.run();
+    holder.kill();
+    await new Promise((resolve) => holder.once('close', resolve));
+    assert.notEqual(r.status, 0);
+    assert.deepEqual(s.files('app/data/backups/media/7'), ['earlier', 'other']);
+  });
+
+  test('the failure ping goes out even when the log cannot be written', { skip }, async (t) => {
+    const s = stack(t);
+    const seen = [];
+    const server = createServer((request, response) => { seen.push(request.url); response.end('ok'); });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+    writeFileSync(s.at('config/ping-url'), `http://127.0.0.1:${server.address().port}/made-up-id\n`);
+    mkdirSync(s.at('app/data/backups/backup.log'));
+    assert.notEqual((await s.run({ fail: 'dump' })).status, 0);
+    assert.deepEqual(seen, ['/made-up-id/fail']);
   });
 
   test('a second run stops while the first is still working, and leaves its files alone', { skip }, async (t) => {

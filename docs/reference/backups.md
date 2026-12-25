@@ -47,18 +47,20 @@ The [restore drill](../how-to/run-the-restore-drill.md) runs this check every mo
 
 `scripts/backup-postgres.ps1 -Destination <folder>` does the following, in order; [ADR 0093](../adr/0093-windows-backups-use-restic-in-the-synced-folder.md) gives the reasons:
 
-1. Takes `data/backups/backup.lock`, so a second run stops with `another backup is still running`.
+1. Takes `data/backups/backup.lock`, so a second run logs `FAILED another backup is still running` and stops, without a ping.
 2. Starts the `<project>-db-1` container if it is stopped, and stops it again at the end.
+   Removes the unencrypted `.partial` files that a killed run left in `data/backups/` and in the container.
 3. Writes `data/backups/nowment-<UTC yyyyMMdd-HHmmssfff>.dump` with `pg_dump -Fc`, then copies `/data/media` out of `<project>-api-1`, running or stopped, into `data/backups/media/`, replacing the previous run's copy.
-   Both are written under a `.partial` name and renamed when complete.
+   Both are written under a `.partial` name and renamed when complete, and the previous media folder stays until the new one is in place.
 4. Copies both into the restic repository `<folder>\restic`, under the host name `nowment` whatever the PC is called.
    A missing repository or password fails the run.
 5. Verifies the new copy: `restic check --read-data`, the restored dump's SHA-256 hash against the local dump, and the path and size of every photo and audio file.
+   Then the run fails when there are fewer photos and recordings than rows in the `media` table, so good copies do not expire after a loss.
 6. Deletes expired copies, only after step 5: `restic forget --keep-within-daily 14d --keep-within-weekly 56d --prune`, then local `nowment-<stamp>.dump` files whose stamp is more than 8 days old.
    It leaves every file with another name alone, the older `daybook-*.dump` files included.
 7. Appends `<local time> OK <dump> <sha256> media=<files>` to `data/backups/backup.log` and requests the ping URL.
 
-A failure in any step appends `<local time> FAILED <dump> <reason>`, requests `<ping URL>/fail`, exits 1 and deletes nothing but its own `.partial` files.
+A failure in any later step requests `<ping URL>/fail`, appends `<local time> FAILED <dump> <reason>`, exits 1 and deletes nothing but its own `.partial` files.
 A failed ping adds a `WARNING` line and does not fail the run.
 
 | Parameter | Default | Meaning |

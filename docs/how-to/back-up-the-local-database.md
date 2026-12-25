@@ -3,6 +3,7 @@
 Use this page to back up every account on the Nowment stack that runs on your own Windows PC, with its photos and recordings, and to restore it.
 [Backups](../reference/backups.md#the-windows-run) lists what a run does, what it keeps and for how long.
 Run the commands in PowerShell, from this folder.
+If Windows says that running scripts is disabled, run `Set-ExecutionPolicy -Scope Process Bypass` first; it lasts until you close the window.
 
 ## Set up once
 
@@ -23,7 +24,11 @@ Run the commands in PowerShell, from this folder.
    Without the password nobody can open the backups, and this file is lost with the PC.
 4. Save a copy of `deploy/.env` in your password manager too, if you have one: the backup does not hold it.
 5. In a OneDrive folder, right-click the new `restic` folder and choose **Always keep on this device**, so each run can read it back.
-6. Optional: to hear about a failed or missed backup, create a check on [Healthchecks.io](https://healthchecks.io/) that expects one ping a day, and save its ping URL as the only line of `%USERPROFILE%\.nowment\ping-url`.
+6. Optional: to hear about a failed or missed backup, create a check on [Healthchecks.io](https://healthchecks.io/) that expects one ping a day, and save its ping URL:
+
+   ```powershell
+   Set-Content "$HOME\.nowment\ping-url" (Read-Host 'Ping URL')
+   ```
 
 ## Make a backup now
 
@@ -32,6 +37,7 @@ Run the commands in PowerShell, from this folder.
 ```
 
 The last line of `data/backups/backup.log` says `OK`, or `FAILED` with the reason.
+A `FAILED` line that names fewer photo and audio files than the database lists means that photos are missing from the running stack: no older copy is deleted while that lasts, so [restore](#restore-onto-an-empty-stack) a copy from before the loss.
 In a synced folder, check that the cloud copy has finished syncing.
 
 ## Schedule daily backups
@@ -63,10 +69,12 @@ It restores into a disposable database and never touches your journal.
    To prove that your password manager is enough, leave out `--password-file` and its value, and paste the password when restic asks.
 
    ```powershell
-   $docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe"
+   $docker = (Get-Command docker -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+   if (-not $docker) { $docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" }
+   $snapshot = 'latest'
    $restic = (Get-Item "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\restic.restic_*\restic*.exe" | Select-Object -First 1).FullName
    $restored = Join-Path $env:TEMP "nowment-restore-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-   & $restic restore latest -r "$destination\restic" --password-file "$HOME\.nowment\restic-password" --host nowment --target $restored
+   & $restic restore $snapshot -r "$destination\restic" --password-file "$HOME\.nowment\restic-password" --host nowment --target $restored
    if ($LASTEXITCODE -ne 0) { throw 'restic restore failed' }
    $dump = (Get-ChildItem $restored -Filter 'nowment-*.dump').FullName
    ```
@@ -103,14 +111,22 @@ It restores into a disposable database and never touches your journal.
 ## Restore onto an empty stack
 
 Use this after losing the PC, or when the database is damaged beyond repair.
+On the PC that still has the damaged stack, first run `Disable-ScheduledTask -TaskName 'Nowment Daily Backup'`, so no new copy is made while you work.
 
 1. On a new PC, install Docker Desktop, Git and restic, clone this repository, and put your copy of `deploy/.env` back.
    Wait until the synced folder has downloaded its `restic` folder.
-2. Save the password from your password manager as the only line of `%USERPROFILE%\.nowment\restic-password`.
-3. Set `$destination` to the folder that holds `restic`, then run step 1 of [Check that a backup restores](#check-that-a-backup-restores).
+2. On a new PC, save the password from your password manager:
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$HOME\.nowment" | Out-Null
+   Set-Content "$HOME\.nowment\restic-password" (Read-Host 'Backup password')
+   ```
+
+3. Set `$destination` to the folder that holds `restic`, then run steps 1 and 2 of [Check that a backup restores](#check-that-a-backup-restores), and keep the restored folder.
+   When the damage is older than the newest copy, choose an earlier one: `& $restic snapshots -r "$destination\restic" --password-file "$HOME\.nowment\restic-password"` lists the copies with their dates, and `$snapshot` takes the ID of one in place of `latest`.
 4. The database must be empty.
    On a PC that still has a damaged stack, first run `& $docker compose -p daybook-self -f deploy/compose.yaml down`, then `& $docker volume rm daybook-self_daybook-postgres`.
-   **The second command deletes the current database for good**, so run it only when step 3 worked.
+   **The second command deletes the current database for good**, so run it only when step 3 loaded the dump and its counts look right.
 5. Load the database, then the photos and recordings:
 
    ```powershell
@@ -119,14 +135,16 @@ Use this after losing the PC, or when the database is damaged beyond repair.
    & $docker exec daybook-self-db-1 sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner --no-acl /tmp/nowment.dump && rm /tmp/nowment.dump'
    if ($LASTEXITCODE -ne 0) { throw 'pg_restore failed' }
    & $docker compose -p daybook-self -f deploy/compose.yaml up -d --build --wait api
+   if ($LASTEXITCODE -ne 0) { throw 'The app did not start' }
    & $docker cp "$restored\media\." daybook-self-api-1:/data/media
+   if ($LASTEXITCODE -ne 0) { throw 'Copying the photo and audio files failed' }
    & $docker exec -u root daybook-self-api-1 sh -c 'chown -R daybook:daybook /data/media && chmod -R u=rwX,go= /data/media'
-   if ($LASTEXITCODE -ne 0) { throw 'Restoring the photo and audio files failed' }
+   if ($LASTEXITCODE -ne 0) { throw 'Setting the owner of the photo and audio files failed' }
    ```
 
 6. Start Nowment with `start.cmd`, sign in, and open a day with a photo.
-7. Delete the restored folder: `Remove-Item -Recurse $restored`.
-8. On a new PC, [schedule daily backups](#schedule-daily-backups) again.
+7. Only when the photo opens, delete the restored folder: `Remove-Item -Recurse $restored`.
+8. On a new PC, [schedule daily backups](#schedule-daily-backups) again; on the same PC, run `Enable-ScheduledTask -TaskName 'Nowment Daily Backup'`.
 
 ## Remove the older unencrypted copies
 

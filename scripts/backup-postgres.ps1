@@ -16,6 +16,7 @@ $backupDir = Join-Path $repository 'data/backups'
 $log = Join-Path $backupDir 'backup.log'
 $media = Join-Path $backupDir 'media'
 $mediaPartial = "$media.partial"
+$mediaPrevious = "$media.previous"
 $verifyPartial = Join-Path $backupDir 'verify.partial'
 $passwordFile = Join-Path $ConfigDir 'restic-password'
 $pingFile = Join-Path $ConfigDir 'ping-url'
@@ -40,6 +41,14 @@ function Invoke-Checked([string]$Failure, [scriptblock]$Command) {
     $output = & $Command
     if ($LASTEXITCODE -ne 0) { throw $Failure }
     $output
+}
+
+function Find-Restic {
+    Find-Tool 'restic' 'Microsoft/WinGet/Packages/restic.restic_*/restic*.exe'
+}
+
+function Invoke-Restic([string]$Failure, [string]$Store, [string[]]$Arguments) {
+    Invoke-Checked $Failure { & $restic @Arguments -r $Store --password-file $passwordFile }
 }
 
 function Write-Log([string]$Line) {
@@ -90,11 +99,11 @@ function Initialize-Store {
         New-Password
     }
     if ($exists) {
-        Invoke-Checked 'The password does not open the encrypted store.' { & $restic cat config -r $store --password-file $passwordFile } | Out-Null
+        Invoke-Restic 'The password does not open the encrypted store.' $store 'cat', 'config' | Out-Null
         Write-Output "The encrypted store is already set up: $store"
         return
     }
-    Invoke-Checked 'Could not create the encrypted store.' { & $restic init -r $store --password-file $passwordFile } | Out-Null
+    Invoke-Restic 'Could not create the encrypted store.' $store 'init' | Out-Null
     Write-Output "Encrypted store created: $store"
     Write-Output "Save the password in $passwordFile in your password manager now. Without it, the backups cannot be opened."
 }
@@ -103,10 +112,30 @@ function Save-LocalCopies {
     Invoke-Checked 'pg_dump failed.' { & $docker exec $db sh -c ('pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f ' + $containerDump) }
     Invoke-Checked 'Could not copy the dump from Docker.' { & $docker cp "${db}:$containerDump" $dumpPartial } | Out-Null
     Move-Item -LiteralPath $dumpPartial -Destination $dump
-    Remove-IfPresent $mediaPartial
     Invoke-Checked 'Could not copy the photo and audio files from Docker.' { & $docker cp "${api}:/data/media" $mediaPartial } | Out-Null
-    Remove-IfPresent $media
-    Move-Item -LiteralPath $mediaPartial -Destination $media
+    if (Test-Path -LiteralPath $media) { [IO.Directory]::Move($media, $mediaPrevious) }
+    try {
+        [IO.Directory]::Move($mediaPartial, $media)
+    } catch {
+        Restore-PreviousMedia
+        throw
+    }
+    Remove-IfPresent $mediaPrevious
+}
+
+function Restore-PreviousMedia {
+    if ((Test-Path -LiteralPath $mediaPrevious) -and -not (Test-Path -LiteralPath $media)) { [IO.Directory]::Move($mediaPrevious, $media) }
+}
+
+function Remove-Leftovers {
+    & $docker exec $db sh -c 'rm -f /tmp/nowment-*.dump'
+    Get-ChildItem -LiteralPath $backupDir -File | Where-Object { $_.Name -cmatch '^nowment-\d{8}-\d{9}\.dump\.partial$' } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
+    Restore-PreviousMedia
+    foreach ($path in $mediaPrevious, $mediaPartial, $verifyPartial) { Remove-IfPresent $path }
+}
+
+function Get-MediaRows {
+    [int](Invoke-Checked 'Could not count the photos and recordings in the database.' { & $docker exec $db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c ''SELECT count(*) FROM media''' })
 }
 
 function Get-MediaFiles {
@@ -115,10 +144,10 @@ function Get-MediaFiles {
 }
 
 function Save-EncryptedCopy([string]$Store) {
-    Invoke-Checked 'Could not open the encrypted store.' { & $restic unlock -r $Store --password-file $passwordFile } | Out-Null
+    Invoke-Restic 'Could not open the encrypted store.' $Store 'unlock' | Out-Null
     Push-Location -LiteralPath $backupDir
     try {
-        $lines = Invoke-Checked 'The encrypted copy failed.' { & $restic backup -r $Store --password-file $passwordFile --host nowment --json $name media }
+        $lines = Invoke-Restic 'The encrypted copy failed.' $Store 'backup', '--host', 'nowment', '--json', $name, 'media'
     } finally {
         Pop-Location
     }
@@ -128,18 +157,17 @@ function Save-EncryptedCopy([string]$Store) {
 }
 
 function Confirm-EncryptedCopy([string]$Store, [string]$Snapshot, [string]$Hash, [string[]]$Expected) {
-    Invoke-Checked 'The encrypted store failed its check.' { & $restic check -r $Store --password-file $passwordFile --read-data } | Out-Null
-    Remove-IfPresent $verifyPartial
-    Invoke-Checked 'Could not restore the dump from the encrypted copy.' { & $restic restore $Snapshot -r $Store --password-file $passwordFile --target $verifyPartial --include "/$name" } | Out-Null
+    Invoke-Restic 'The encrypted store failed its check.' $Store 'check', '--read-data' | Out-Null
+    Invoke-Restic 'Could not restore the dump from the encrypted copy.' $Store 'restore', $Snapshot, '--target', $verifyPartial, '--include', "/$name" | Out-Null
     $restored = Join-Path $verifyPartial $name
     if (-not (Test-Path -LiteralPath $restored) -or (Get-FileHash -Algorithm SHA256 -LiteralPath $restored).Hash -ne $Hash) { throw 'The restored dump does not match the local dump.' }
-    $nodes = Invoke-Checked 'Could not list the encrypted copy.' { & $restic ls $Snapshot -r $Store --password-file $passwordFile --json }
+    $nodes = Invoke-Restic 'Could not list the encrypted copy.' $Store 'ls', $Snapshot, '--json'
     $stored = @($nodes | ConvertFrom-Json | Where-Object { $_.type -eq 'file' -and "$($_.path)".StartsWith('/media/') } | ForEach-Object { "$($_.path)|$([long]$_.size)" })
     if (Compare-Object -ReferenceObject (@('') + $Expected) -DifferenceObject (@('') + $stored) -CaseSensitive) { throw 'The photo and audio files in the encrypted copy do not match the local files.' }
 }
 
 function Remove-ExpiredCopies([string]$Store) {
-    Invoke-Checked 'Could not remove expired encrypted copies.' { & $restic forget -r $Store --password-file $passwordFile --host nowment --group-by host --keep-within-daily "${keepDailyDays}d" --keep-within-weekly "${keepWeeklyDays}d" --prune } | Out-Null
+    Invoke-Restic 'Could not remove expired encrypted copies.' $Store 'forget', '--host', 'nowment', '--group-by', 'host', '--keep-within-daily', "${keepDailyDays}d", '--keep-within-weekly', "${keepWeeklyDays}d", '--prune' | Out-Null
     $oldest = "nowment-$([DateTime]::UtcNow.AddDays(-($keepLocalDays + 1)).ToString($stampFormat)).dump"
     Get-ChildItem -LiteralPath $backupDir -File |
         Where-Object { $_.Name -cmatch '^nowment-\d{8}-\d{9}\.dump$' -and [string]::CompareOrdinal($_.Name, $oldest) -lt 0 } |
@@ -147,7 +175,7 @@ function Remove-ExpiredCopies([string]$Store) {
 }
 
 if ($Setup) {
-    $restic = Find-Tool 'restic' 'Microsoft/WinGet/Packages/restic.restic_*/restic*.exe'
+    $restic = Find-Restic
     Initialize-Store
     return
 }
@@ -158,12 +186,13 @@ try {
 } catch {
     $reason = $_.Exception.GetBaseException()
     $message = if ($reason -is [IO.IOException]) { 'another backup is still running' } else { "could not lock the backup folder: $($reason.Message)" }
+    if ($reason -isnot [IO.IOException]) { Send-Ping '/fail' }
     Write-Log "FAILED $message"
     throw $message
 }
 
 $started = $false
-$dumping = $false
+$cleaning = $false
 try {
     $docker = Find-Tool 'docker' 'Programs/DockerDesktop/resources/bin/docker.exe'
     $running = Invoke-Checked 'The Nowment database container was not found.' { & $docker inspect --format '{{.State.Running}}' $db }
@@ -179,29 +208,33 @@ try {
     }
     if (-not $ready) { throw 'The Nowment database did not become ready.' }
 
-    $dumping = $true
+    $cleaning = $true
+    Remove-Leftovers
+    $rowsBefore = Get-MediaRows
     Save-LocalCopies
+    $rows = [Math]::Min($rowsBefore, (Get-MediaRows))
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $dump).Hash
     $files = @(Get-MediaFiles)
 
     $store = Get-Store
     if (-not (Test-Path -LiteralPath $passwordFile) -or -not (Test-Path -LiteralPath (Join-Path $store 'config'))) { throw 'The encrypted store or its password was not found. Run this script once with -Setup.' }
-    $restic = Find-Tool 'restic' 'Microsoft/WinGet/Packages/restic.restic_*/restic*.exe'
+    $restic = Find-Restic
     $snapshot = Save-EncryptedCopy $store
     Confirm-EncryptedCopy $store $snapshot $hash $files
+    $items = @($files | Where-Object { $_ -notmatch '\.thumb\||/\.tmp-' }).Count
+    if ($items -lt $rows) { throw "Found $items photo and audio files, but the database lists $rows. The copy was made and nothing was deleted." }
     Remove-ExpiredCopies $store
 
     Write-Log "OK $name $hash media=$($files.Count)"
     Send-Ping ''
     Write-Output "Backup encrypted and verified: $store"
 } catch {
-    Write-Log "FAILED $name $($_.Exception.Message)"
     Send-Ping '/fail'
+    Write-Log "FAILED $name $($_.Exception.Message)"
     throw
 } finally {
     $ErrorActionPreference = 'Continue'
-    if ($dumping) { & $docker exec $db rm -f $containerDump }
+    if ($cleaning) { Remove-Leftovers }
     if ($started) { & $docker stop $db | Out-Null }
-    foreach ($path in $dumpPartial, $mediaPartial, $verifyPartial) { Remove-IfPresent $path }
     $lock.Dispose()
 }

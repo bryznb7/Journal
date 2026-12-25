@@ -14,6 +14,6 @@ Use this page to look up how the invite list, backups and time zones behave at t
   The API's "today" stays Asia/Taipei whatever the host's time zone, so an invitee outside UTC+8 sees streaks and the dashboard's "today" switch on the Taipei day.
 - **Deleted items:** removing an email from the allowlist does not delete that account.
   Use account deletion or `DELETE FROM users WHERE id = <id>`, which cascades.
-  Deleted content survives in restic for up to 8 weeks, which `/privacy` already discloses.
+  Deleted content survives in restic for up to 8 weeks, and at the backup provider for about 30 days more, which `/privacy` already discloses.
 - **Concurrent tabs:** open tabs keep their drafts through a deploy.
   An invited user may change their email to an unlisted one, because the gate covers creation only.
