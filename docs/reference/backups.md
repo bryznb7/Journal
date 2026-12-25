@@ -1,6 +1,6 @@
 # Backups
 
-Use this page to look up what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run.
+Use this page to look up what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run on the server, and what `scripts/backup-postgres.ps1` does on a Windows PC.
 `dc` is the production Compose command; see [The `dc` command](../how-to/launch-the-production-server.md#the-dc-command).
 
 ## The nightly run
@@ -42,3 +42,37 @@ The script never starts a stopped database or api: `dc exec` fails, and so does 
 5. Prints `counts match` or the diff, removes the container, and exits 0 or 1.
 
 The [restore drill](../how-to/run-the-restore-drill.md) runs this check every month on a copy from the off-server backup.
+
+## The Windows run
+
+`scripts/backup-postgres.ps1 -Destination <folder>` does the following, in order; [ADR 0093](../adr/0093-windows-backups-use-restic-in-the-synced-folder.md) gives the reasons:
+
+1. Takes `data/backups/backup.lock`, so a second run logs `FAILED another backup is still running` and stops, without a ping.
+2. Starts the `<project>-db-1` container if it is stopped, and stops it again at the end.
+   Removes the unencrypted `.partial` files that a killed run left in `data/backups/` and in the container.
+3. Writes `data/backups/nowment-<UTC yyyyMMdd-HHmmssfff>.dump` with `pg_dump -Fc`, then copies `/data/media` out of `<project>-api-1`, running or stopped, into `data/backups/media/`, replacing the previous run's copy.
+   Both are written under a `.partial` name and renamed when complete, and the previous media folder stays until the new one is in place.
+4. Copies both into the restic repository `<folder>\restic`, under the host name `nowment` whatever the PC is called.
+   A missing repository or password fails the run.
+5. Verifies the new copy: `restic check --read-data`, the restored dump's SHA-256 hash against the local dump, and the path and size of every photo and audio file.
+   Then the run fails when there are fewer photos and recordings than rows in the `media` table, so good copies do not expire after a loss.
+6. Deletes expired copies, only after step 5: `restic forget --keep-within-daily 14d --keep-within-weekly 56d --prune`, then local `nowment-<stamp>.dump` files whose stamp is more than 8 days old.
+   It leaves every file with another name alone, the older `daybook-*.dump` files included.
+7. Appends `<local time> OK <dump> <sha256> media=<files>` to `data/backups/backup.log` and requests the ping URL.
+
+A failure in any later step requests `<ping URL>/fail`, appends `<local time> FAILED <dump> <reason>`, exits 1 and deletes nothing but its own `.partial` files.
+A failed ping adds a `WARNING` line and does not fail the run.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `-Destination` | None, required | An existing folder outside the repository |
+| `-Setup` | Off | Creates the password, if there is none, and the restic repository, then stops |
+| `-Project` | `daybook-self` | The Compose project whose containers are backed up |
+| `-ConfigDir` | `%USERPROFILE%\.nowment` | The folder of the two files below |
+
+| File in `-ConfigDir` | Content |
+| --- | --- |
+| `restic-password` | The repository's password, readable only by the Windows account that ran `-Setup` |
+| `ping-url` | Optional: the Healthchecks.io ping URL, on the first line |
+
+[Back up the local database](../how-to/back-up-the-local-database.md) has the setup, the daily schedule and the restore steps.

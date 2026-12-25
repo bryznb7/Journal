@@ -23,7 +23,7 @@ For a guided first run, follow the tutorial [Set up Nowment locally](docs/tutori
 
 The production runbook is a set of how-to pages under `docs/how-to/`, with reference pages under `docs/reference/` for the details.
 
-- [Back up the local database](docs/how-to/back-up-the-local-database.md): back up every account on the stack on your own Windows PC, once or every day.
+- [Back up the local database](docs/how-to/back-up-the-local-database.md): back up every account on the stack on your own Windows PC, with its photos and recordings, and restore it.
 - [Launch the production server](docs/how-to/launch-the-production-server.md): set up a new production server and pass the go/no-go gates.
 - [Migrate the PC data to the server](docs/how-to/migrate-the-pc-data-to-the-server.md): move the journal data from your PC to the production server, once, at launch.
 - [Deploy a release](docs/how-to/deploy-a-release.md): put a new release on the production server.

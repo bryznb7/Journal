@@ -54,7 +54,7 @@ export function HelpText({ email }: { email: string | null }) {
       <p><a href="#export">Download a backup first</a>, because deleting cannot be undone.</p>
       <p>Your account is deleted straight away and for good, and unsent drafts on this device are cleared. The encrypted files of your photos and audio are deleted within about 2 hours.</p>
       <p>Settings &gt; your name &gt; Delete account, enter your current password, select Delete my account, then confirm.</p>
-      <p>Unsent drafts, your journal key and a copy of your journal can stay in the browsers of your other devices until you clear the site’s data there. Backups can keep data for about 8 weeks.</p>
+      <p>Unsent drafts, your journal key and a copy of your journal can stay in the browsers of your other devices until you clear the site’s data there. Backups can keep data for up to about 3 months.</p>
       <p>See <a href="/delete-account">Delete your Nowment account</a> for everything that is kept and for how long, or if you can’t sign in to delete it.</p>
     </section>
     <section aria-labelledby="feedback">
