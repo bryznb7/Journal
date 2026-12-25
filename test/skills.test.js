@@ -57,8 +57,8 @@ test('every relative link in a skill folder resolves, and every file under refer
   }
 });
 
-test('sdlc and plan-chain are user-invoked only', () => {
-  for (const skill of ['sdlc', 'plan-chain']) assert.match(frontmatter(skill), /^disable-model-invocation: true$/m, skill);
+test('sdlc is user-invoked only', () => {
+  assert.match(frontmatter('sdlc'), /^disable-model-invocation: true$/m);
 });
 
 test('on the sdlc paths with a review, work is committed before it is reviewed', () => {

@@ -4,7 +4,7 @@ Use this page to look up what the scripts behind `/sdlc` print, how they exit, a
 
 ## Labels
 
-- The state of issue-based work lives in GitHub labels: `node scripts/sdlc-labels.mjs` prints the `gh label create --force` command for each of the 29 labels (`stage:*`, `size:*`, `p1` to `p3`, the plan chain's `plan-go` and `approved`, `privacy-impact` and the seven triage roles), and `--apply` runs them.
+- The state of issue-based work lives in GitHub labels: `node scripts/sdlc-labels.mjs` prints the `gh label create --force` command for each of the 27 labels (`stage:*`, `size:*`, `p1` to `p3`, `privacy-impact` and the seven triage roles), and `--apply` runs them.
 
 ## Flags
 

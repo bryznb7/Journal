@@ -2,9 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LABELS, labelArgs } from '../scripts/sdlc-labels.mjs';
 
-test('the label set is exactly the one the SDLC design and ADR 0085 name', () => {
+test('the label set is exactly the one the SDLC design names', () => {
   assert.deepEqual(LABELS.map((l) => l.name).sort(), [
-    'approved',
     'bug',
     'enhancement',
     'needs-info',
@@ -12,7 +11,6 @@ test('the label set is exactly the one the SDLC design and ADR 0085 name', () =>
     'p1',
     'p2',
     'p3',
-    'plan-go',
     'privacy-impact',
     'ready-for-agent',
     'ready-for-human',
