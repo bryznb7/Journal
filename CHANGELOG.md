@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.3](https://github.com/bryznb7/Journal/compare/v1.0.2...v1.0.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **backup:** back up media, encrypt the second copy and expire old ones on Windows ([4ba65f8](https://github.com/bryznb7/Journal/commit/4ba65f8e8cd0520df597f9a24cd2d6f33023a10d)), refs [#164](https://github.com/bryznb7/Journal/issues/164)
+* **backup:** back up photos and audio on Windows, encrypt the second copy and expire old ones ([1a9df73](https://github.com/bryznb7/Journal/commit/1a9df737a67e7bb04ac943395ee9b3aa27c4dcf1))
+* **backup:** keep media safe when a Windows backup is cut short or photos go missing ([3539d31](https://github.com/bryznb7/Journal/commit/3539d313a217855dcd35c8ee926f0fbe56ff6515)), refs [#164](https://github.com/bryznb7/Journal/issues/164)
+
 ## [1.0.2](https://github.com/bryznb7/Journal/compare/v1.0.1...v1.0.2) (2026-12-24)
 
 
