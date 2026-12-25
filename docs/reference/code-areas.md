@@ -11,7 +11,7 @@ The `bug-hunt` and `docs-drift` sweeps read the same list: each area gets its ow
 | [API and storage](#api-and-storage) | `api` | product routes, encryption routes and envelopes, photo and audio routes and files, place routes, reminders, queries, migrations, release order, backup and restore, journal import, the storage cap |
 | [Operations](#operations) | `operations` | `deploy/`, settings, the volumes, the proxy and its headers, logs, the backup (with `media.tar`), alert and usage scripts, the Google Play settings |
 | [Verification](#verification) | `testing` | tests, `scripts/ci.sh`, `scripts/test-api.sh`, the CI workflow, the linters, the secret scan, coverage floors, accessibility scan and N-1 job |
-| [Development workflow](#development-workflow) | `workflows` | the `/sdlc` development lifecycle with its large, incident, deps, improve and measures paths, its release stage and hotfix route, the `plan-chain` skill, `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs` and `scripts/sdlc-measures.mjs`, `scripts/flags.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
+| [Development workflow](#development-workflow) | `workflows` | the `/sdlc` development lifecycle with its large, incident, deps, improve and measures paths, its release stage and hotfix route, `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs` and `scripts/sdlc-measures.mjs`, `scripts/flags.mjs`, `docs/agents/`, the `bug-hunt` and `docs-drift` sweeps, the `delete-comment` skill, `scripts/ops-check.mjs` |
 
 Every page under `docs/tutorials/`, `docs/how-to/`, `docs/reference/` and `docs/explanation/` is listed under at least one area, which `apps/web/test/docs.test.ts` checks.
 
@@ -176,7 +176,7 @@ Pages:
 
 Code:
 
-- `.claude/skills/`: the `sdlc`, `plan-chain`, `bug-hunt`, `docs-drift` and `delete-comment` skills.
+- `.claude/skills/`: the `sdlc`, `bug-hunt`, `docs-drift` and `delete-comment` skills.
 - `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs`, `scripts/sdlc-measures.mjs` and `scripts/flags.mjs`: labels, the deploy log, the monthly measures and feature flags.
 - `scripts/ops-check.mjs`: the checks from outside the server.
 - `docs/agents/`: the settings Matt's skills read.

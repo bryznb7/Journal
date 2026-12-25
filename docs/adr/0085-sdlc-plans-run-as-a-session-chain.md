@@ -1,6 +1,6 @@
 # 0085. The SDLC plans left after Plan 2 run as a session chain that merges on the owner's label
 
-Status: Accepted.
+Status: Retired 2026-12-25: the chain finished Plans 3 to 5 (issue #121, closed), and the `plan-chain` skill, the `AGENTS.md` exceptions and the `plan-go` and `approved` entries in the label script were removed, so the code named below no longer exists.
 Recorded: 2026-12-22.
 Amends: [0082](0082-changes-go-through-sdlc.md), for Plans 3 to 5 only.
 Related: [0084](0084-releases-are-semver-images-deployed-by-digest.md).
