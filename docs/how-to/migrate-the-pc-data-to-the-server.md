@@ -8,7 +8,7 @@ This reads the owner's live data, so ask before running it.
    - On every device, open recent journal days and thoughts.
      None may show "Kept on this device" or "Not saved" with "Retry save".
      Drafts left in a browser stay on the `127.0.0.1:4318` origin and never reach the new host.
-   - Set `$docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe"` (as in the [Full database backup](back-up-the-local-database.md#make-a-full-database-backup) section).
+   - Set `$docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe"`.
    - Run `& $docker compose -p daybook-self -f deploy\compose.yaml stop proxy web api`.
      Only db keeps running, so nothing can write.
    - List users without emails: `& $docker exec daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT id, email_verified_at IS NOT NULL FROM users ORDER BY id"'`.
@@ -18,7 +18,7 @@ This reads the owner's live data, so ask before running it.
    - Counts before: `Get-Content scripts\db-counts.sql | & $docker exec -i daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' | Set-Content -Encoding ascii <outside-repo>\local-counts.txt`.
    - Run `scripts\backup-postgres.ps1 -Destination <folder>` and check that an `OK` line was written.
    - Repeat the counts into `local-counts-after.txt`; `Compare-Object (Get-Content <a>) (Get-Content <b>)` must print nothing.
-2. **Copy:** `ssh <host> 'mkdir -p ~/daybook/data/backups && chmod 700 ~/daybook/data/backups'`, then `scp` the dump and `local-counts.txt` (ids and numbers only) there, and `chmod 600` both.
+2. **Copy:** `ssh <host> 'mkdir -p ~/daybook/data/backups && chmod 700 ~/daybook/data/backups'`, then `scp` the newest `data/backups/nowment-*.dump` there, renamed to `daybook-<stamp>.dump` so that the server's nightly prune finds it, and `local-counts.txt` (ids and numbers only), and `chmod 600` both.
    The dump never goes through git or any third party.
 3. **Database only, on an empty volume:** run `dc down` and `docker volume rm daybook-self_daybook-postgres` to drop the pre-migration data (never `dc down -v`, which also deletes `caddy_data` and forces a new certificate).
    Then run `dc up -d db`.
@@ -37,11 +37,11 @@ This reads the owner's live data, so ask before running it.
    - Install the PWA and save the reminder again on each device.
    - If the account email is not a real mailbox, change it in Account.
 9. **Retire the PC copy, after AC-21 passes:**
-   - Disable the daily backup task in Task Scheduler.
+   - Disable the `Nowment Daily Backup` task in Task Scheduler.
      Left on, it restarts the old db and keeps logging `OK` for stale data.
    - Run `& $docker compose -p daybook-self -f deploy\compose.yaml stop`.
      Keep the volume cold as the rollback copy, and do not run `start.cmd` again: it would bring the old copy back at `127.0.0.1:4318`.
-   - After the first nightly server backup is `OK`, delete the `-Destination` copy of the migration dump and both `local-counts*.txt` on the PC, and `local-counts.txt` and `prod-counts.txt` on the server.
+   - After the first nightly server backup is `OK`, delete the migration dump in `data/backups/` and both `local-counts*.txt` on the PC, and `local-counts.txt` and `prod-counts.txt` on the server.
      The server's copy of the dump is pruned by the nightly `daybook-*.dump*` pattern.
 10. **Fallback** (step 0 still applies first):
     - Sign up in production (your email is on the allowlist).

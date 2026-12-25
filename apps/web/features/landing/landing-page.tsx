@@ -21,7 +21,7 @@ const FEATURES = [
 const PRIVACY = [
   { title: "End-to-end encrypted", body: "Your writing, places, photos and audio are encrypted in your browser before they are sent, so the operator cannot read them. Dates and word counts are not encrypted.", icon: icons.lock },
   { title: "No tracking", body: "No analytics, ads or tracking. Nothing is sold or used for advertising.", icon: icons.eyeOff },
-  { title: "Yours to take or delete", body: "Export a backup or Markdown whenever you like. Deleting your account deletes your data, and backup copies expire within about 8 weeks.", icon: icons.download }
+  { title: "Yours to take or delete", body: "Export a backup or Markdown whenever you like. Deleting your account deletes your data, and backup copies are gone within about 3 months.", icon: icons.download }
 ];
 
 function Actions() {

@@ -38,6 +38,8 @@ test("its retention numbers match the backup job and the privacy text", () => {
   assert.ok(privacy.includes("deleted after 14 days"));
   const html = render(null);
   assert.ok(html.includes(`about ${weekly} weeks`));
+  assert.ok(html.includes("The backup provider may then keep the deleted backup files, still encrypted, for about 30 days more."));
+  assert.ok(renderToStaticMarkup(createElement(HelpText, { email: null })).includes("Backups can keep data for up to about 3 months."));
   assert.ok(html.includes("deleted after 14 days"));
 });
 

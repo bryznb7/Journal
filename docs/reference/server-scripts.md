@@ -1,7 +1,7 @@
 # Server scripts
 
 Use this page to look up what the scripts on the production server and the owner's PC read, print and change.
-What a nightly backup run does step by step is in [Backups](backups.md).
+What a backup run does step by step, on the server and on a Windows PC, is in [Backups](backups.md).
 
 ## Backup scripts
 
@@ -10,10 +10,10 @@ What a nightly backup run does step by step is in [Backups](backups.md).
 - Any failure appends a `FAILED` line and pings `/fail` through an exit trap; a failed media copy logs `FAILED media`, leaves no `media.tar.partial`, and copies nothing to restic.
 - The tar holds only ciphertext and is taken after the dump, so every row in the dump has its file unless the item was deleted in between; it is restored with `tar -xf` in the api container as the `daybook` user ([Restore production](../how-to/restore-production.md)).
 - `--dump-only DIR` writes only the dump and counts (no `media.tar`), and `--check DUMP` restores into a throwaway PostgreSQL container and compares counts.
-- `scripts/backup-postgres.ps1` starts the database if needed, copies each new dump to an existing operator-specified folder, verifies the copy's SHA-256 hash, logs the result, and returns the database to its previous running state.
-- [Back up the local database](../how-to/back-up-the-local-database.md) records manual backup commands, a daily Windows Task Scheduler setup, and an isolated restore check using an ephemeral, network-isolated PostgreSQL 18 container.
+- `scripts/backup-postgres.ps1` is the job for a stack on a Windows PC: a dump and every photo and audio file into `data/backups/`, an encrypted restic copy of both in an operator-specified folder, a check of that copy, then the removal of expired copies, with the server job's retention.
+- [Back up the local database](../how-to/back-up-the-local-database.md) records its setup, a daily Windows Task Scheduler task, an isolated restore check using an ephemeral, network-isolated PostgreSQL 18 container, and a full restore.
 - Full dumps include the push endpoints and reminder columns, so keep the `deploy/.env` VAPID keys with the backups, or run `DELETE FROM push_subscriptions` after restoring onto a stack with other keys.
-- The `.ps1` script has no automatic retention; the second folder must be on another drive or sync off the computer for drive-loss protection.
+- The `.ps1` script's second folder must be on another drive or sync off the computer for drive-loss protection.
 
 ## Alert check
 

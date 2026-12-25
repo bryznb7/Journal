@@ -188,6 +188,7 @@ test("AC-22 privacy numbers come from the code", () => {
   assert.ok(days && daily && weekly && keep);
   const html = render(PrivacyText, FULL);
   for (const s of [`${days} days`, `${daily} daily`, `${weekly} weekly`, `about ${weekly} weeks`, `about ${Number(keep) + 1} days, or longer while the off-server copy fails`]) assert.ok(html.includes(s), s);
+  assert.ok(html.includes("Example Backups may then keep the deleted backup files, still encrypted, for about 30 days more"));
   assert.ok(backup.includes('-mtime +"$KEEP" -delete'));
 });
 
@@ -216,7 +217,7 @@ test("privacy says what stays readable or cached in the browser", () => {
 test("privacy gives no time limit for old writing in the database’s free space", () => {
   const html = render(PrivacyText, FULL);
   assert.ok(!html.includes("reused or expire, at most"));
-  assert.ok(html.includes("can stay readable in backups until they expire, after about 8 weeks, and in the database’s free space and change log until that space is reused, which has no fixed time limit."));
+  assert.ok(html.includes("can stay readable in backups until they expire (see section 7), and in the database’s free space and change log until that space is reused, which has no fixed time limit."));
 });
 
 test("privacy states how long the server keeps typed addresses and email-change counts, from the code", () => {
