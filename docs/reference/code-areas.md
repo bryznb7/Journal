@@ -136,6 +136,7 @@ Pages:
 - [Deploy a release](../how-to/deploy-a-release.md)
 - [Roll back a release](../how-to/roll-back-a-release.md)
 - [Restore production](../how-to/restore-production.md)
+- [Retire a production machine](../how-to/retire-a-production-machine.md)
 - [Run the restore drill](../how-to/run-the-restore-drill.md)
 - [Operate the server](../how-to/operate-the-server.md)
 - [Respond to a breach](../how-to/respond-to-a-breach.md)

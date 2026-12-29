@@ -11,6 +11,7 @@ Each page here walks through one task, step by step.
 - [Deploy a release](deploy-a-release.md): put a new release on the production server.
 - [Roll back a release](roll-back-a-release.md): return to the previous release when a deploy goes wrong.
 - [Restore production](restore-production.md): rebuild the database from a backup after an unsafe rollback, a damaged database or a lost VPS.
+- [Retire a production machine](retire-a-production-machine.md): remove an old PC's or server's backups 8 weeks after it stops being production.
 - [Run the restore drill](run-the-restore-drill.md): prove each month that the off-server backup restores.
 - [Operate the server](operate-the-server.md): read logs, answer alerts, post a site notice, and do the weekly and monthly checks.
 - [Respond to a breach](respond-to-a-breach.md): contain, assess and report a suspected leak of personal data.

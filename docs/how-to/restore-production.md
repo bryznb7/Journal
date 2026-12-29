@@ -4,6 +4,7 @@ Use for an unsafe rollback, a damaged database or a lost VPS.
 `dc` is the production Compose command; see [The `dc` command](launch-the-production-server.md#the-dc-command).
 
 1. Lost VPS only: build a new server with [O1-O3](launch-the-production-server.md#launch-in-order), using `deploy/.env` and `~/.restic-password` from your password manager (same `POSTGRES_PASSWORD` and VAPID keys), point DNS at the new IP, and do not start the stack.
+   8 weeks later, [retire the old server](retire-a-production-machine.md#a-server).
 2. Get the dump and the `media.tar` taken with it: from `data/backups/` (whose `media.tar` belongs to the latest dump only), or `d=$(mktemp -d)`, `restic restore <snapshot> --target "$d"`, which restores both.
 3. Check out the release tag whose migrations match the dump's `migration|` line, and put the three lines of that release's `release.env` in `deploy/.env` (as in [Deploy step 4](deploy-a-release.md#steps)).
 4. Run `scripts/backup-postgres.sh --check <dump>`; it must print `counts match`.
