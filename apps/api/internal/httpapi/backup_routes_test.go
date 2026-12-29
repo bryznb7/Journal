@@ -111,31 +111,31 @@ func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
 	}
 
 	first := get("")
-	if first.Code != 200 || first.Header().Get("ETag") != `"42"` || !strings.Contains(first.Body.String(), `"schemaVersion": 6`) || store.calls != 1 || store.revCalls != 1 || store.userID != 7 {
+	if first.Code != 200 || first.Header().Get("ETag") != `"6-42"` || !strings.Contains(first.Body.String(), `"schemaVersion": 6`) || store.calls != 1 || store.revCalls != 1 || store.userID != 7 {
 		t.Fatalf("first = %d etag=%q calls=%d rev calls=%d", first.Code, first.Header().Get("ETag"), store.calls, store.revCalls)
 	}
 	assertHeaders(t, first, "application/json; charset=utf-8")
 
-	same := get(`"42"`)
-	if same.Code != http.StatusNotModified || same.Body.Len() != 0 || same.Header().Get("ETag") != `"42"` || same.Header().Get("Content-Disposition") != "" || store.calls != 1 || store.revCalls != 2 {
+	same := get(`"6-42"`)
+	if same.Code != http.StatusNotModified || same.Body.Len() != 0 || same.Header().Get("ETag") != `"6-42"` || same.Header().Get("Content-Disposition") != "" || store.calls != 1 || store.revCalls != 2 {
 		t.Fatalf("matching tag = %d %q etag=%q calls=%d", same.Code, same.Body.String(), same.Header().Get("ETag"), store.calls)
 	}
 	if got := same.Header().Get("Cache-Control"); got != "no-store" {
 		t.Fatalf("304 Cache-Control = %q", got)
 	}
 
-	for _, tag := range []string{`"41"`, `42`, `W/"42"`, `"42", "43"`, `*`} {
-		if response := get(tag); response.Code != 200 || response.Header().Get("ETag") != `"42"` {
+	for _, tag := range []string{`"6-41"`, `6-42`, `W/"6-42"`, `"6-42", "6-43"`, `*`} {
+		if response := get(tag); response.Code != 200 || response.Header().Get("ETag") != `"6-42"` {
 			t.Fatalf("tag %s = %d etag=%q", tag, response.Code, response.Header().Get("ETag"))
 		}
 	}
 	store.rev = 43
-	if response := get(`"42"`); response.Code != 200 || response.Header().Get("ETag") != `"43"` {
+	if response := get(`"6-42"`); response.Code != 200 || response.Header().Get("ETag") != `"6-43"` {
 		t.Fatalf("after a write = %d etag=%q", response.Code, response.Header().Get("ETag"))
 	}
 
 	markdown := httptest.NewRequest(http.MethodGet, "/api/backup?markdown=1", nil)
-	markdown.Header.Set("If-None-Match", `"43"`)
+	markdown.Header.Set("If-None-Match", `"6-43"`)
 	recorder := httptest.NewRecorder()
 	revCalls := store.revCalls
 	handler.ServeHTTP(recorder, markdown)
@@ -145,8 +145,22 @@ func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
 
 	calls := store.calls
 	store.revErr = errors.New("database details")
-	if response := get(`"43"`); response.Code != 500 || strings.Contains(response.Body.String(), "database details") || response.Header().Get("ETag") != "" || store.calls != calls {
+	if response := get(`"6-43"`); response.Code != 500 || strings.Contains(response.Body.String(), "database details") || response.Header().Get("ETag") != "" || store.calls != calls {
 		t.Fatalf("rev error = %d %q calls=%d", response.Code, response.Body.String(), store.calls-calls)
+	}
+}
+
+func TestBackupDownloadDoesNotReuseACopyOfAnotherFormat(t *testing.T) {
+	store := &fakeBackupStore{rev: 42, document: postgres.BackupDocument{SchemaVersion: 6}}
+	handler := backupTestHandler(store)
+	for _, tag := range []string{`"42"`, `"5-42"`} {
+		request := httptest.NewRequest(http.MethodGet, "/api/backup", nil)
+		request.Header.Set("If-None-Match", tag)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != 200 || response.Header().Get("ETag") != `"6-42"` {
+			t.Fatalf("tag %s = %d etag=%q", tag, response.Code, response.Header().Get("ETag"))
+		}
 	}
 }
 

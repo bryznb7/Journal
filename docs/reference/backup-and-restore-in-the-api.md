@@ -10,7 +10,7 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 - `GET /api/backup` answers the sealed schema 6 document (`BackupSchemaVersion`): every text is an envelope as stored, each day also carries its sealed `excerpt` and plain `words`, and each day and thought carries its `place` envelope or `null`.
 - The backup holds no photos or audio; a restore keeps the items of days and deletes those of thoughts (see [Photos and audio in the API](photos-and-audio-in-the-api.md)).
 - `POST /api/restore` accepts at most 72 MiB (`maxRestoreBodyBytes`), so `GET /api/backup` builds the indented document first and returns 413 `backup_too_large` instead of the document when it is larger; every exported backup is therefore restorable.
-- The document carries `ETag: "<content_rev>"`, and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read and without reading the rows; the 304 still takes the heavy-read slot.
+- The document carries `ETag: "<BackupSchemaVersion>-<content_rev>"` (ADR 0097), and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read and without reading the rows; the 304 still takes the heavy-read slot.
 - `ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
 
 ## Restore
