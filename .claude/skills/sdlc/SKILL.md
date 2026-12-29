@@ -32,7 +32,7 @@ The design behind it is `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.m
 | `size:tiny` | [references/tiny.md](references/tiny.md) |
 | `size:small` | [references/small.md](references/small.md) |
 | `size:bug` | [references/bug.md](references/bug.md) |
-| `size:large` | [references/large.md](references/large.md); each of its tickets is built by [references/ticket.md](references/ticket.md) |
+| `size:large` | [references/large.md](references/large.md); each of its tickets is built by [references/ticket.md](references/ticket.md), and [references/unattended.md](references/unattended.md) builds and merges them while the owner is away |
 | `size:incident` | [references/incident.md](references/incident.md) |
 | `size:deps` | [references/deps.md](references/deps.md) |
 | `size:improve` | [references/improve.md](references/improve.md); the picked item then follows the path for its own size |
@@ -51,7 +51,7 @@ A ticket is an issue with a parent issue (`gh api repos/{owner}/{repo}/issues/<n
 | no `stage:*` label | Sizing |
 | `stage:requirements`, `stage:design`, `stage:spec`, `stage:tickets` | [references/large.md](references/large.md), at the step of that name |
 | `stage:build`, on a ticket | [references/ticket.md](references/ticket.md), on the ticket's branch |
-| `stage:build` | The path's build step, on the issue's branch; for `size:large`, [references/large.md](references/large.md) step 6 |
+| `stage:build` | The path's build step, on the issue's branch; for `size:large`, [references/large.md](references/large.md) step 6, or [references/unattended.md](references/unattended.md) step 3 when the parent records a mandate still in force |
 | `stage:review` | [references/review.md](references/review.md), on the issue's branch |
 | `stage:release` | [references/release.md](references/release.md), from its "Where to start" rule |
 | `stage:retro` | [references/large.md](references/large.md) step 7, Retro |
@@ -70,6 +70,8 @@ A gate is a stop where the owner answers before the run moves on:
 - merging every pull request, including a release PR;
 - every release and deploy;
 - confirming a deploy or rollback before it is recorded.
+
+In an unattended run, the **mandate** the owner gives with the ticket breakdown can answer two of these ahead of time, for the tickets whose scan or merge it grants: the security scan's cost and merging the ticket's pull request ([references/unattended.md](references/unattended.md)). Every other gate stands.
 
 Pushing, and opening a pull request from, any branch other than `main` needs no gate.
 
