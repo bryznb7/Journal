@@ -16,6 +16,7 @@ A run does the following:
    A failure appends `FAILED media`.
 3. Runs `restic backup <dump> <dump>.counts data/backups/media.tar`, then `restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune`.
    Every dump has a new path, so restic's default grouping would never forget anything.
+   The rules count from each host's newest snapshot, so a server that stops backing up keeps its last copies until [Retire a production machine](../how-to/retire-a-production-machine.md) removes them.
 4. Deletes local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS`, only now that the copy succeeded: `find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +$KEEP -delete`.
    It never touches `backup.log`, `media.tar` or other files.
 5. Fails when `/` is more than `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85) used.
@@ -56,8 +57,9 @@ The [restore drill](../how-to/run-the-restore-drill.md) runs this check every mo
    A missing repository or password fails the run.
 5. Verifies the new copy: `restic check --read-data`, the restored dump's SHA-256 hash against the local dump, and the path and size of every photo and audio file.
    Then the run fails when there are fewer photos and recordings than rows in the `media` table, so good copies do not expire after a loss.
-6. Deletes expired copies, only after step 5: `restic forget --keep-within-daily 14d --keep-within-weekly 56d --prune`, then local `nowment-<stamp>.dump` files whose stamp is more than 8 days old.
+6. Deletes expired copies, only after step 5: `restic forget --host nowment --group-by host --keep-within-daily 14d --keep-within-weekly 56d --prune`, then local `nowment-<stamp>.dump` files whose stamp is more than 8 days old.
    It leaves every file with another name alone, the older `daybook-*.dump` files included.
+   The `--keep-within` rules count from the newest snapshot, so the copies of a PC that stops backing up stay until [Retire a production machine](../how-to/retire-a-production-machine.md) removes them.
 7. Appends `<local time> OK <dump> <sha256> media=<files>` to `data/backups/backup.log` and requests the ping URL.
 
 A failure in any later step requests `<ping URL>/fail`, appends `<local time> FAILED <dump> <reason>`, exits 1 and deletes nothing but its own `.partial` files.

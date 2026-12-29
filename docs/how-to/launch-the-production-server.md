@@ -113,6 +113,6 @@ Post-migration:
 
 - [ ] AC-16: on a real phone on mobile data, sign in, save an entry, reload and still see it.
   Then install the PWA, save the reminder, and the reminder arrives.
-- [ ] AC-21: [data-migration step 6](migrate-the-pc-data-to-the-server.md) matches `local-counts.txt` (before and after counts equal, only your `user|` line), with zero sessions, tokens and push rows.
+- [ ] AC-21: [data-migration step 6](migrate-the-pc-data-to-the-server.md) matches `local-counts.txt` (before and after counts equal, only your `user|` line), with zero sessions, tokens and push rows, and step 7's file count equals the `media=` number of step 1.
   The local app was stopped before the dump, and after the pass the PC's scheduled backup task is disabled and its stack stopped.
 - [ ] AC-24: `deploy/.env` and the restic password are in your password manager, `stat -c %a ~/.restic-password ~/.daybook-backup.env` prints `600` twice, and `curl -s https://<host>/privacy` contains `mailto:`.
