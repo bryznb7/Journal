@@ -386,7 +386,7 @@ test("landing asks for an invitation, signs in and creates an account in the her
 
 test("the landing reads no owner settings and keeps its feature copy short", () => {
   const src = readFileSync(new URL("../features/landing/landing-page.tsx", import.meta.url), "utf8");
-  for (const bad of ["legal", "process.env", "DAYBOOK_"]) assert.ok(!src.includes(bad), bad);
+  for (const bad of ["legal", "process.env", "NOWMENT_"]) assert.ok(!src.includes(bad), bad);
   for (const [, body] of src.matchAll(/body: "([^"]+)"/g)) assert.ok(body.length <= 170, body);
 });
 

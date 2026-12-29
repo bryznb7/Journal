@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 usage() { echo "usage: $0 [--dump-only <dir> | --check <dump>]" >&2; exit 2; }
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }
 
+ping=${NOWMENT_BACKUP_PING_URL:-${DAYBOOK_BACKUP_PING_URL:-}}
 mode=normal dump= c= got= reason=
 case $# in
   0) ;;
@@ -26,7 +27,7 @@ on_exit() {
   if [ "$mode" = normal ] && [ "$rc" -ne 0 ]; then
     mkdir -p data/backups
     echo "$(date -u +%FT%TZ) FAILED ${reason:-exit $rc}" >> data/backups/backup.log
-    if [ -n "${DAYBOOK_BACKUP_PING_URL:-}" ]; then curl -fsS -m 10 "$DAYBOOK_BACKUP_PING_URL/fail" >/dev/null || true; fi
+    if [ -n "$ping" ]; then curl -fsS -m 10 "$ping/fail" >/dev/null || true; fi
     exit 1
   fi
   exit "$rc"
@@ -79,11 +80,11 @@ case $mode in
 
   normal)
     reason="config"
-    : "$RESTIC_REPOSITORY" "$DAYBOOK_BACKUP_PING_URL"
-    KEEP=${DAYBOOK_BACKUP_KEEP_DAYS:-7}
-    MAX=${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}
-    case $KEEP in ''|*[!0-9]*) reason="DAYBOOK_BACKUP_KEEP_DAYS is not an integer"; exit 1 ;; esac
-    case $MAX in ''|*[!0-9]*) reason="DAYBOOK_BACKUP_MAX_DISK_PCT is not an integer"; exit 1 ;; esac
+    : "$RESTIC_REPOSITORY" "${NOWMENT_BACKUP_PING_URL:-${DAYBOOK_BACKUP_PING_URL?set NOWMENT_BACKUP_PING_URL}}"
+    KEEP=${NOWMENT_BACKUP_KEEP_DAYS:-${DAYBOOK_BACKUP_KEEP_DAYS:-7}}
+    MAX=${NOWMENT_BACKUP_MAX_DISK_PCT:-${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}}
+    case $KEEP in ''|*[!0-9]*) reason="NOWMENT_BACKUP_KEEP_DAYS is not an integer"; exit 1 ;; esac
+    case $MAX in ''|*[!0-9]*) reason="NOWMENT_BACKUP_MAX_DISK_PCT is not an integer"; exit 1 ;; esac
     mkdir -p data/backups
     reason="dump"
     snapshot_dump data/backups
@@ -101,6 +102,6 @@ case $mode in
     reason="log"
     echo "$(date -u +%FT%TZ) OK $(basename "$dump") $(sha256sum "$dump" | cut -d' ' -f1)" >> data/backups/backup.log
     reason="ping"
-    curl -fsS -m 10 --retry 3 "$DAYBOOK_BACKUP_PING_URL" >/dev/null
+    curl -fsS -m 10 --retry 3 "$ping" >/dev/null
     ;;
 esac

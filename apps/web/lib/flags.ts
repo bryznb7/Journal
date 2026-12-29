@@ -10,5 +10,5 @@ export function enabledFlags(value: string | undefined, registry: Record<string,
 
 export async function flagOn(name: FlagName): Promise<boolean> {
   await connection();
-  return enabledFlags(process.env.DAYBOOK_FLAGS, registry).has(name);
+  return enabledFlags(process.env.NOWMENT_FLAGS, registry).has(name);
 }

@@ -11,16 +11,16 @@ import { contactEmail } from "../lib/contact";
 import { legalDate, legalText, legalValues } from "../lib/legal";
 
 export const FULL = {
-  DAYBOOK_LEGAL_OPERATOR: " Jane Owner ",
-  DAYBOOK_LEGAL_REGION: " Frankfurt, Germany ",
-  DAYBOOK_LEGAL_HOST: " Example Hosting ",
-  DAYBOOK_LEGAL_BACKUP_PROVIDER: " Example Backups ",
-  DAYBOOK_LEGAL_EMAIL_PROVIDER: " Example Mail ",
-  DAYBOOK_LEGAL_GOVERNING_LAW: " the laws of Ireland ",
-  DAYBOOK_LEGAL_EFFECTIVE_DATE: " 2026-12-01 ",
+  NOWMENT_LEGAL_OPERATOR: " Jane Owner ",
+  NOWMENT_LEGAL_REGION: " Frankfurt, Germany ",
+  NOWMENT_LEGAL_HOST: " Example Hosting ",
+  NOWMENT_LEGAL_BACKUP_PROVIDER: " Example Backups ",
+  NOWMENT_LEGAL_EMAIL_PROVIDER: " Example Mail ",
+  NOWMENT_LEGAL_GOVERNING_LAW: " the laws of Ireland ",
+  NOWMENT_LEGAL_EFFECTIVE_DATE: " 2026-12-01 ",
 } as const;
 
-const NAMES = ["OPERATOR", "REGION", "HOST", "BACKUP_PROVIDER", "EMAIL_PROVIDER", "GOVERNING_LAW", "EFFECTIVE_DATE"].map((n) => `DAYBOOK_LEGAL_${n}`);
+const NAMES = ["OPERATOR", "REGION", "HOST", "BACKUP_PROVIDER", "EMAIL_PROVIDER", "GOVERNING_LAW", "EFFECTIVE_DATE"].map((n) => `NOWMENT_LEGAL_${n}`);
 
 test("AC-12 legal values are required and an empty env names every one", () => {
   assert.throws(() => legalValues({}), (e: Error) => e.message.startsWith("Missing legal settings: ") && NAMES.every((n) => e.message.includes(n)));
@@ -32,13 +32,13 @@ test("AC-13 legal values are trimmed", () => {
 });
 
 test("AC-14 a missing or invalid value names its variable", () => {
-  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_REGION: undefined }), /Missing legal settings: DAYBOOK_LEGAL_REGION$/);
-  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_HOST: "<b>" }), /Missing legal settings: DAYBOOK_LEGAL_HOST$/);
-  assert.throws(() => legalValues({ ...FULL, DAYBOOK_LEGAL_EFFECTIVE_DATE: "2026-02-30" }), /Missing legal settings: DAYBOOK_LEGAL_EFFECTIVE_DATE$/);
+  assert.throws(() => legalValues({ ...FULL, NOWMENT_LEGAL_REGION: undefined }), /Missing legal settings: NOWMENT_LEGAL_REGION$/);
+  assert.throws(() => legalValues({ ...FULL, NOWMENT_LEGAL_HOST: "<b>" }), /Missing legal settings: NOWMENT_LEGAL_HOST$/);
+  assert.throws(() => legalValues({ ...FULL, NOWMENT_LEGAL_EFFECTIVE_DATE: "2026-02-30" }), /Missing legal settings: NOWMENT_LEGAL_EFFECTIVE_DATE$/);
 });
 
 test("AC-15 there is no draft status", () => {
-  assert.deepEqual(legalValues({ ...FULL, DAYBOOK_LEGAL_STATUS: "draft" }), legalValues(FULL));
+  assert.deepEqual(legalValues({ ...FULL, NOWMENT_LEGAL_STATUS: "draft" }), legalValues(FULL));
   assert.ok(!read("lib/legal.ts").includes("STATUS"));
 });
 
@@ -63,7 +63,7 @@ test("legal values follow the same rule as the API's open sign-up check", () => 
     JSON.parse(readFileSync(new URL("../../api/internal/config/testdata/legal-values.json", import.meta.url), "utf8"));
   const accepted = (value: string) => {
     try {
-      legalValues({ ...FULL, DAYBOOK_LEGAL_OPERATOR: value });
+      legalValues({ ...FULL, NOWMENT_LEGAL_OPERATOR: value });
       return true;
     } catch {
       return false;
@@ -113,7 +113,7 @@ const render = (component: typeof PrivacyText, env: Record<string, string | unde
 
 test("legal text takes the product name from brand.ts and the pages read the env per request", () => {
   for (const file of [...pages, ...texts, "features/legal/legal-page.tsx"]) assert.ok(!read(file).includes("Daybook"), `${file} hard-codes the name`);
-  for (const file of texts) for (const s of ["PRODUCT_NAME", "contactEmail(env.DAYBOOK_CONTACT_EMAIL)"]) assert.ok(read(file).includes(s), `${file}: ${s}`);
+  for (const file of texts) for (const s of ["PRODUCT_NAME", "contactEmail(env.NOWMENT_CONTACT_EMAIL)"]) assert.ok(read(file).includes(s), `${file}: ${s}`);
   for (const file of pages) {
     const src = read(file);
     for (const s of ["await connection()", "env={process.env}"]) assert.ok(src.includes(s), `${file}: ${s}`);
@@ -134,9 +134,9 @@ test("the privacy page says what it must plainly", () => {
 test("AC-18 legal pages are final: no draft banner or placeholder, and a missing value fails closed", () => {
   for (const component of [PrivacyText, TermsText]) {
     const html = render(component, FULL);
-    for (const bad of ["Draft", "pending legal review", "owner to set", "Not yet in effect", "DAYBOOK_"]) assert.ok(!html.includes(bad), `${component.name} ${bad}`);
+    for (const bad of ["Draft", "pending legal review", "owner to set", "Not yet in effect", "NOWMENT_"]) assert.ok(!html.includes(bad), `${component.name} ${bad}`);
     assert.throws(() => render(component, {}), /Missing legal settings/, component.name);
-    assert.throws(() => render(component, { ...FULL, DAYBOOK_LEGAL_HOST: "" }), /DAYBOOK_LEGAL_HOST/, component.name);
+    assert.throws(() => render(component, { ...FULL, NOWMENT_LEGAL_HOST: "" }), /NOWMENT_LEGAL_HOST/, component.name);
   }
   const privacy = render(PrivacyText, FULL);
   for (const s of ["Jane Owner", "Example Hosting in Frankfurt, Germany", "Example Backups", "Example Mail", "Effective 2026-12-01"]) assert.ok(privacy.includes(s), s);
@@ -149,13 +149,13 @@ test("AC-19 deploy passes the legal settings", () => {
   const compose = root("deploy/compose.yaml");
   const example = root("deploy/.env.example");
   const names = NAMES;
-  for (const file of [compose, example]) assert.ok(!file.includes("DAYBOOK_LEGAL_STATUS"));
+  for (const file of [compose, example]) assert.ok(!file.includes("NOWMENT_LEGAL_STATUS"));
   const block = (name: string) => compose.slice(compose.search(new RegExp(`^  ${name}:`, "m"))).split(/\r?\n\r?\n/)[0];
   for (const n of names) {
-    assert.ok(block("web").includes(`${n}: \${${n}:-}`), `web ${n}`);
+    assert.ok(block("web").includes(`${n}: \${${n}:-`), `web ${n}`);
     assert.match(example, new RegExp(`^${n}=\\r?$`, "m"), `.env.example ${n}`);
   }
-  for (const n of names) assert.ok(block("api").includes(`${n}: \${${n}:-}`), `api ${n}`);
+  for (const n of names) assert.ok(block("api").includes(`${n}: \${${n}:-`), `api ${n}`);
   assert.match(example, /^SMTP_FROM_NAME=Nowment\r?$/m);
 });
 
@@ -184,7 +184,7 @@ test("AC-22 privacy numbers come from the code", () => {
   const days = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json")).unverifiedDays;
   const backup = root("scripts/backup-postgres.sh");
   const [, daily, weekly] = backup.match(/--keep-daily (\d+) --keep-weekly (\d+)/) ?? [];
-  const keep = backup.match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
+  const keep = backup.match(/BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
   assert.ok(days && daily && weekly && keep);
   const html = render(PrivacyText, FULL);
   for (const s of [`${days} days`, `${daily} daily`, `${weekly} weekly`, `about ${weekly} weeks`, `about ${Number(keep) + 1} days, or longer while the off-server copy fails`]) assert.ok(html.includes(s), s);
@@ -246,8 +246,8 @@ test("the footer links both legal pages and the sign-up form states the agreemen
 });
 
 test("deploy files pass the contact address to the web service", () => {
-  assert.ok(root("deploy/compose.yaml").includes("DAYBOOK_CONTACT_EMAIL: ${DAYBOOK_CONTACT_EMAIL:-}"));
-  assert.ok(root("deploy/.env.example").includes("DAYBOOK_CONTACT_EMAIL="));
+  assert.ok(root("deploy/compose.yaml").includes("NOWMENT_CONTACT_EMAIL: ${NOWMENT_CONTACT_EMAIL:-${DAYBOOK_CONTACT_EMAIL:-}}"));
+  assert.ok(root("deploy/.env.example").includes("NOWMENT_CONTACT_EMAIL="));
 });
 
 test("privacy states the log rule", () => {

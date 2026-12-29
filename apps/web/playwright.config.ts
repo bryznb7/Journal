@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type BrowserContext } from "@playwright/test";
 
-const baseURL = process.env.DAYBOOK_E2E_BASE_URL;
+const baseURL = process.env.NOWMENT_E2E_BASE_URL;
 let loopback = false;
 try {
   const url = new URL(baseURL ?? "");
@@ -11,19 +11,19 @@ try {
     && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
     && !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
 } catch {}
-if (process.env.DAYBOOK_E2E_ALLOW_RESTORE !== "1" || !loopback) {
-  throw new Error("E2E restore requires DAYBOOK_E2E_ALLOW_RESTORE=1 and a loopback DAYBOOK_E2E_BASE_URL.");
+if (process.env.NOWMENT_E2E_ALLOW_RESTORE !== "1" || !loopback) {
+  throw new Error("E2E restore requires NOWMENT_E2E_ALLOW_RESTORE=1 and a loopback NOWMENT_E2E_BASE_URL.");
 }
 
 let storageState: Awaited<ReturnType<BrowserContext["storageState"]>>;
 try {
-  const path = resolve(process.env.DAYBOOK_E2E_STORAGE_STATE ?? "");
-  if (!process.env.DAYBOOK_E2E_STORAGE_STATE) throw new Error();
+  const path = resolve(process.env.NOWMENT_E2E_STORAGE_STATE ?? "");
+  if (!process.env.NOWMENT_E2E_STORAGE_STATE) throw new Error();
   execFileSync("git", ["check-ignore", "-q", "--", path], { stdio: "ignore" });
   storageState = JSON.parse(readFileSync(path, "utf8"));
   if (!storageState || !Array.isArray(storageState.cookies) || !Array.isArray(storageState.origins)) throw new Error();
 } catch {
-  throw new Error("DAYBOOK_E2E_STORAGE_STATE must point to an existing, ignored signed-in state file (path redacted).");
+  throw new Error("NOWMENT_E2E_STORAGE_STATE must point to an existing, ignored signed-in state file (path redacted).");
 }
 
 export default defineConfig({

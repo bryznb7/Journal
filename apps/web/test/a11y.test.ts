@@ -11,8 +11,8 @@ import { TermsText } from "../features/legal/terms-text";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const LEGAL = {
-  DAYBOOK_LEGAL_OPERATOR: "Jane Owner", DAYBOOK_LEGAL_REGION: "Germany", DAYBOOK_LEGAL_HOST: "Example Hosting", DAYBOOK_LEGAL_BACKUP_PROVIDER: "Example Backups",
-  DAYBOOK_LEGAL_EMAIL_PROVIDER: "Example Mail", DAYBOOK_LEGAL_GOVERNING_LAW: "the laws of Germany", DAYBOOK_LEGAL_EFFECTIVE_DATE: "2026-12-01",
+  NOWMENT_LEGAL_OPERATOR: "Jane Owner", NOWMENT_LEGAL_REGION: "Germany", NOWMENT_LEGAL_HOST: "Example Hosting", NOWMENT_LEGAL_BACKUP_PROVIDER: "Example Backups",
+  NOWMENT_LEGAL_EMAIL_PROVIDER: "Example Mail", NOWMENT_LEGAL_GOVERNING_LAW: "the laws of Germany", NOWMENT_LEGAL_EFFECTIVE_DATE: "2026-12-01",
 };
 const TitledAuthPage = () => AuthPage({ title: "T", children: null });
 const pages: Record<string, string> = {

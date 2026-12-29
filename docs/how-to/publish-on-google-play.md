@@ -6,7 +6,7 @@ Every step here is the owner's (accounts, keys, store forms); the repository pro
 
 ## What the repository provides
 
-- `/.well-known/assetlinks.json`, answered by the web app from `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256` in `deploy/.env` (404 until both are valid).
+- `/.well-known/assetlinks.json`, answered by the web app from `NOWMENT_ANDROID_PACKAGE` and `NOWMENT_ANDROID_CERT_SHA256` in `deploy/.env` (404 until both are valid).
   Android shows a browser bar in the app until this file names the app's signing key.
 - `/delete-account`, the public account deletion page Play asks for: the steps, what is deleted, what backups and logs keep and for how long, and the contact address for people who cannot sign in.
 - Store images in `store/google-play/`: five 1080x1920 phone screenshots and the 1024x500 feature graphic, made from the production build with invented demo data.
@@ -21,7 +21,7 @@ Every step here is the owner's (accounts, keys, store forms); the repository pro
    Choose the package id (for example `app.nowment.twa`), keep the generated signing key and its passwords in the password manager, then `bubblewrap build`.
 3. Create the app in Play Console and upload the `.aab`.
    Opt in to Play App Signing.
-4. Copy the **app signing key** SHA-256 fingerprint from the App signing page in Play Console into `DAYBOOK_ANDROID_CERT_SHA256` (add the upload key's fingerprint after a comma to test a sideloaded build), set `DAYBOOK_ANDROID_PACKAGE`, restart the web container, and check `curl https://<host>/.well-known/assetlinks.json`.
+4. Copy the **app signing key** SHA-256 fingerprint from the App signing page in Play Console into `NOWMENT_ANDROID_CERT_SHA256` (add the upload key's fingerprint after a comma to test a sideloaded build), set `NOWMENT_ANDROID_PACKAGE`, restart the web container, and check `curl https://<host>/.well-known/assetlinks.json`.
 5. Store listing: title "Nowment: Private Journal", the images from `store/google-play/`, privacy policy `https://<host>/privacy`, and account deletion URL `https://<host>/delete-account`.
 6. Data safety form, from what the code does:
    - Collected for account management and security, and required: the email address, the name, and for each session its device label, start and last-use time.

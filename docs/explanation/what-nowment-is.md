@@ -25,5 +25,8 @@ Four of them live in people's browsers, where a new name would lose something:
 - the `daybook-` service worker cache prefix: renaming it strands old caches;
 - the `daybook-keys` IndexedDB database: renaming it locks every device until the password is typed again.
 
-The Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext` keep the name too.
+The Compose project and containers and `useDaybook`/`DaybookContext` keep the name too.
 [ADR 0081](../adr/0081-product-name-is-display-text.md) records the decision.
+
+The settings and the images have moved to the new name: they are called `NOWMENT_*`, `nowment-api` and `nowment-web`.
+[ADR 0098](../adr/0098-internal-names-are-nowment.md) says how every other name follows and how long the old ones are accepted.

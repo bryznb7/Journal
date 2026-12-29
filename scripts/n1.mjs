@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +20,30 @@ export function pickPrevious(releases) {
     skipped.push(r.tagName);
   }
   return { tag: null, skipped };
+}
+
+const releaseValues = {
+  VERSION: /^[0-9a-f]{12}$/,
+  API_DIGEST: /^sha256:[0-9a-f]{64}$/,
+  WEB_DIGEST: /^sha256:[0-9a-f]{64}$/,
+};
+
+export function releaseImages(releaseEnv) {
+  const refuse = (why) => {
+    throw new Error(`release.env ${why}`);
+  };
+  const values = {};
+  let form;
+  releaseEnv.replaceAll('\r\n', '\n').replace(/\n$/, '').split('\n').forEach((line, i) => {
+    const [, prefix, key, value] = /^(NOWMENT|DAYBOOK)_(VERSION|API_DIGEST|WEB_DIGEST)=(.*)$/.exec(line) ?? refuse(`line ${i + 1} is not a release setting`);
+    form ??= prefix;
+    if (prefix !== form) refuse(`line ${i + 1} mixes old and new names`);
+    if (key in values) refuse(`line ${i + 1} repeats ${prefix}_${key}`);
+    if (!releaseValues[key].test(value)) refuse(`line ${i + 1} does not hold a valid ${prefix}_${key}`);
+    values[key] = value;
+  });
+  for (const key of Object.keys(releaseValues)) if (!(key in values)) refuse(`lacks ${form}_${key}`);
+  return ['api', 'web'].map((app) => `ghcr.io/bryznb7/${form.toLowerCase()}-${app}:${values.VERSION}@${values[`${app.toUpperCase()}_DIGEST`]}`);
 }
 
 function check(run, command, args, ok = [0]) {
@@ -66,3 +91,19 @@ export function runCommand(command, args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   return spawnSync(command, args, { cwd: root, env, encoding: 'utf8' });
 }
+
+function main(args) {
+  if (args.length !== 2 || args[0] !== 'images') {
+    console.error('usage: node scripts/n1.mjs images <release.env>');
+    return 2;
+  }
+  try {
+    console.log(releaseImages(readFileSync(args[1], 'utf8')).join('\n'));
+    return 0;
+  } catch (error) {
+    console.error(error.message);
+    return 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

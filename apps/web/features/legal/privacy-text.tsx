@@ -5,7 +5,7 @@ import { LegalPage } from "./legal-page";
 
 export function PrivacyText({ env }: { env: { [name: string]: string | undefined } }) {
   const legal = legalValues(env);
-  return <LegalPage title="Privacy Policy" email={contactEmail(env.DAYBOOK_CONTACT_EMAIL)} effective={legal.effectiveDate}>
+  return <LegalPage title="Privacy Policy" email={contactEmail(env.NOWMENT_CONTACT_EMAIL)} effective={legal.effectiveDate}>
     <p>This Privacy Policy explains what personal data {PRODUCT_NAME} collects, why, where it is kept, who else can see it and the choices you have. It applies to the {PRODUCT_NAME} website and the installable app.</p>
     <h2>1. Who we are</h2>
     <p>{PRODUCT_NAME} is run by an individual, not a company: {legal.operator}. The operator decides how your data is processed and is the controller of your personal data. In this policy “we” and “us” mean the operator.</p>

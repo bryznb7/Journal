@@ -12,5 +12,5 @@ export default async function Home() {
   if ((await cookies()).has("daybook_session")) {
     return <><LegacyHashRedirect fallback="/dashboard" /><p className="opening-status" role="status">Opening Nowment…</p></>;
   }
-  return <><LegacyHashRedirect fallback={null} /><StandaloneRedirect /><SiteNotice text={noticeText(process.env.DAYBOOK_NOTICE)} /><LandingPage /></>;
+  return <><LegacyHashRedirect fallback={null} /><StandaloneRedirect /><SiteNotice text={noticeText(process.env.NOWMENT_NOTICE)} /><LandingPage /></>;
 }

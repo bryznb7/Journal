@@ -67,27 +67,27 @@ trap 'rm -f "$overlay_env"' EXIT
 api_digest="sha256:$(printf '%064d' 0 | tr 0 a)"
 web_digest="sha256:$(printf '%064d' 0 | tr 0 b)"
 write_overlay_env() {
-  printf '%s\n' POSTGRES_PASSWORD=x DAYBOOK_ORIGIN=https://nowment.example.test DAYBOOK_SIGNUP_ALLOWLIST=open \
-    DAYBOOK_VERSION=0123456789ab "DAYBOOK_API_DIGEST=$1" "DAYBOOK_WEB_DIGEST=$web_digest" > "$overlay_env"
+  printf '%s\n' POSTGRES_PASSWORD=x NOWMENT_ORIGIN=https://nowment.example.test NOWMENT_SIGNUP_ALLOWLIST=open \
+    NOWMENT_VERSION=0123456789ab "NOWMENT_API_DIGEST=$1" "NOWMENT_WEB_DIGEST=$web_digest" > "$overlay_env"
 }
 overlay() { docker compose --env-file "$overlay_env" -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }
 write_overlay_env "$api_digest"
 images=$(overlay config --images | tr -d '\r')
 echo "$images"
-if ! grep -qxF "ghcr.io/bryznb7/daybook-api:0123456789ab@$api_digest" <<<"$images" \
-  || ! grep -qxF "ghcr.io/bryznb7/daybook-web:0123456789ab@$web_digest" <<<"$images" \
-  || [ "$(grep -c daybook <<<"$images")" != 2 ]; then
+if ! grep -qxF "ghcr.io/bryznb7/nowment-api:0123456789ab@$api_digest" <<<"$images" \
+  || ! grep -qxF "ghcr.io/bryznb7/nowment-web:0123456789ab@$web_digest" <<<"$images" \
+  || [ "$(grep -cE 'daybook|nowment' <<<"$images")" != 2 ]; then
   echo "the production overlay must run only the two ghcr.io release images, by digest" >&2
   exit 1
 fi
 write_overlay_env ""
 if err=$(overlay config -q 2>&1); then
-  echo "the production overlay loaded with DAYBOOK_API_DIGEST empty" >&2
+  echo "the production overlay loaded with NOWMENT_API_DIGEST empty" >&2
   exit 1
 fi
-if ! grep -q DAYBOOK_API_DIGEST <<<"$err"; then
+if ! grep -q NOWMENT_API_DIGEST <<<"$err"; then
   echo "$err" >&2
-  echo "config -q failed, but not because DAYBOOK_API_DIGEST is empty" >&2
+  echo "config -q failed, but not because NOWMENT_API_DIGEST is empty" >&2
   exit 1
 fi
 

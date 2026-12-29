@@ -7,5 +7,5 @@ export const metadata = { title: `Delete your account – ${PRODUCT_NAME}` };
 
 export default async function DeleteAccountPage() {
   await connection();
-  return <DeleteAccountText email={contactEmail(process.env.DAYBOOK_CONTACT_EMAIL)} />;
+  return <DeleteAccountText email={contactEmail(process.env.NOWMENT_CONTACT_EMAIL)} />;
 }

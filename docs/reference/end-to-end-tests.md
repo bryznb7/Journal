@@ -5,12 +5,12 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 
 ## The stack
 
-- `scripts/e2e-ci.sh` is the end-to-end gate: it starts Compose project `daybook-e2e` from `deploy/compose.yaml` (`up --build --wait`, with `DAYBOOK_ORIGIN=http://localhost:4318`, so passkeys are on, and `DAYBOOK_CONTACT_EMAIL=help@example.test`), refuses to run while the `daybook-self` stack holds the ports, signs up a fresh account with `scripts/e2e-account.mjs` (derive the auth secret from the email and password as the browser does, register and verify with it through the Mailpit link, then set up the journal keys with the three default thought types sealed; loopback origins only; it writes the ignored `apps/web/.auth/e2e.json` storage state, and the account's email, password, id and raw journal key for the specs), runs every Playwright test in both projects with `DAYBOOK_E2E_BASE_URL` set to the origin without a trailing slash (the specs send it as the `Origin` header), prints the api, web and proxy logs on failure, and removes the project and its volumes.
+- `scripts/e2e-ci.sh` is the end-to-end gate: it starts Compose project `daybook-e2e` from `deploy/compose.yaml` (`up --build --wait`, with `NOWMENT_ORIGIN=http://localhost:4318`, so passkeys are on, and `NOWMENT_CONTACT_EMAIL=help@example.test`), refuses to run while the `daybook-self` stack holds the ports, signs up a fresh account with `scripts/e2e-account.mjs` (derive the auth secret from the email and password as the browser does, register and verify with it through the Mailpit link, then set up the journal keys with the three default thought types sealed; loopback origins only; it writes the ignored `apps/web/.auth/e2e.json` storage state, and the account's email, password, id and raw journal key for the specs), runs every Playwright test in both projects with `NOWMENT_E2E_BASE_URL` set to the origin without a trailing slash (the specs send it as the `Origin` header), prints the api, web and proxy logs on failure, and removes the project and its volumes.
 - Both Playwright projects use `channel: "chromium"`, the full Chromium in its headless mode, because the default headless shell reports `Notification.permission` as `denied` whatever a test grants; `playwright install chromium` downloads both.
   The reminder tests in `daybook.spec.ts` therefore use the browser's own permission: a fresh context is undecided, `grantPermissions(["notifications"])` allows and `grantPermissions([])` blocks.
 - Extra arguments go to `playwright test`; the Turnstile tests stay skipped because the stack has no site key.
-- With `DAYBOOK_E2E_RELEASE_ENV` naming a `release.env` file, it adds `deploy/compose.release.yaml`, which runs the api and web `ghcr.io` images by tag and digest and cannot build, and starts the stack with `up -d --wait`, without `--build`.
-  It first checks the file holds exactly `DAYBOOK_VERSION` (12 hex characters), `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST` (`sha256:` and 64 hex characters), each once and nothing else, and otherwise exits 1 naming the line number, never the value; it reads the file rather than sourcing it.
+- With `NOWMENT_E2E_RELEASE_ENV` naming a `release.env` file, it adds `deploy/compose.release.yaml`, which runs the api and web `ghcr.io` images by tag and digest and cannot build, and starts the stack with `up -d --wait`, without `--build`.
+  It first checks the file holds exactly `NOWMENT_VERSION` (12 hex characters), `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST` (`sha256:` and 64 hex characters), each once and nothing else, and otherwise exits 1 naming the line number, never the value; it reads the file rather than sourcing it.
 - `e2e-ci.sh` sources the `KEY=VALUE` file that `e2e-account.mjs --env-out` appends to, so the generated password stays hex, with no spaces.
 
 ## Helpers the specs share
@@ -30,9 +30,9 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 
 ## Public pages, headers and offline
 
-- `apps/web/e2e/public-pages.spec.ts` is the signed-out check; its legal-page mailto assertion runs only when `DAYBOOK_E2E_EXPECT_CONTACT` is set to the address the server under test was given.
-- `scripts/e2e-ci.sh` turns every registered feature flag on (`DAYBOOK_FLAGS` from `node scripts/flags.mjs all`), so the e2e run sees each flag only on, and sets `DAYBOOK_NOTICE` to a sample sentence that the test "the signed-out landing page shows the site notice in both themes" expects through `DAYBOOK_E2E_EXPECT_NOTICE`, with a screenshot in the light and the dark theme.
-- The e2e test "every page sends one nonce CSP and reports no violation" in `public-pages.spec.ts` checks exactly one nonce policy and no `securitypolicyviolation` event on public pages, and on signed-in pages when `DAYBOOK_E2E_STORAGE_STATE` is set; other tests there cover the 404 pages, the nonce changing per load and the dark theme on `offline.html`, and `daybook.spec.ts` covers the `storage_full` and `client_outdated` save states and the Reload button.
+- `apps/web/e2e/public-pages.spec.ts` is the signed-out check; its legal-page mailto assertion runs only when `NOWMENT_E2E_EXPECT_CONTACT` is set to the address the server under test was given.
+- `scripts/e2e-ci.sh` turns every registered feature flag on (`NOWMENT_FLAGS` from `node scripts/flags.mjs all`), so the e2e run sees each flag only on, and sets `NOWMENT_NOTICE` to a sample sentence that the test "the signed-out landing page shows the site notice in both themes" expects through `NOWMENT_E2E_EXPECT_NOTICE`, with a screenshot in the light and the dark theme.
+- The e2e test "every page sends one nonce CSP and reports no violation" in `public-pages.spec.ts` checks exactly one nonce policy and no `securitypolicyviolation` event on public pages, and on signed-in pages when `NOWMENT_E2E_STORAGE_STATE` is set; other tests there cover the 404 pages, the nonce changing per load and the dark theme on `offline.html`, and `daybook.spec.ts` covers the `storage_full` and `client_outdated` save states and the Reload button.
   These tests run through Caddy on a throwaway stack with the production build: in CI through `scripts/e2e-ci.sh`, and by hand against a local stack.
 - `apps/web/test/service-worker.test.ts` covers `sw.js`; the offline behaviour also needs [a check by hand](../how-to/check-by-hand.md#offline-page).
 
@@ -46,14 +46,14 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 - An existing thought is scanned under the key `/thoughts/:id` and the missing-thought page under `/thoughts/missing`.
 - `apps/web/e2e/a11y-baseline.json` holds the violating node count per project, theme, page, open surface and rule (`mobile dark /dashboard + account menu`; a light key names no theme), and is empty when nothing has a violation.
 - A higher or new count fails with the rule, its help text and up to three selectors, and a lower count fails until the baseline is lowered.
-- `DAYBOOK_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing, and each scan then fails so that a write run never counts as a pass; with `CI` set, a write run fails before scanning.
+- `NOWMENT_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing, and each scan then fails so that a write run never counts as a pass; with `CI` set, a write run fails before scanning.
 - `apps/web/test/a11y-routes.test.ts` fails when a `page.goto` call with a literal or template path in a spec opens a page the scan does not list (paths held in variables, as in loops, are not checked), and when a count is higher than at the merge base of `HEAD` and `origin/main`; when it cannot read that copy it prints `not compared:` with the reason.
 
 ## Tests that need a setting
 
-- The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `DAYBOOK_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
+- The bot check e2e test in `apps/web/e2e/auth.spec.ts` runs only when `NOWMENT_E2E_TURNSTILE=1`, meaning the app under test has the Cloudflare test site key `1x00000000000000000000AA`.
 - With that flag `public-pages.spec.ts` waits for the widget's token instead of network idle on `/sign-up`, `/forgot-password` and `/verify-email`, because Turnstile's iframe keeps a request open, and expects the test key's fixed token in the resend body.
-- The sign-out e2e test runs only when `DAYBOOK_E2E_EMAIL` and `DAYBOOK_E2E_PASSWORD` are set.
+- The sign-out e2e test runs only when `NOWMENT_E2E_EMAIL` and `NOWMENT_E2E_PASSWORD` are set.
 - `apps/web` Playwright tests require a running local app, a signed-in storage state in an ignored file, and explicit restore opt-in; see its Playwright config.
 
 ## Shell and loading

@@ -69,7 +69,7 @@ jobs:
           path: ${{ runner.temp }}/go-cache
           key: go-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/Dockerfile', 'scripts/test-api.sh') }}
       - env:
-          DAYBOOK_GO_CACHE: ${{ runner.temp }}/go-cache
+          NOWMENT_GO_CACHE: ${{ runner.temp }}/go-cache
         run: bash scripts/ci.sh
       - uses: actions/cache/save@v6
         if: ${{ !inputs.ref && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true' }}
@@ -159,11 +159,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - run: |
-          version=$(tr -d '\r' < release.env | sed -nE 's/^DAYBOOK_VERSION=([0-9a-f]{12})$/\1/p')
-          api=$(tr -d '\r' < release.env | sed -nE 's/^DAYBOOK_API_DIGEST=(sha256:[0-9a-f]{64})$/\1/p')
-          web=$(tr -d '\r' < release.env | sed -nE 's/^DAYBOOK_WEB_DIGEST=(sha256:[0-9a-f]{64})$/\1/p')
-          docker pull "ghcr.io/bryznb7/daybook-api:$version@$api"
-          docker pull "ghcr.io/bryznb7/daybook-web:$version@$web"
+          images=$(node scripts/n1.mjs images release.env)
+          for image in $images; do docker pull "$image"; done
           docker logout ghcr.io
       - env:
           TAG: ${{ needs.plan.outputs.tag }}

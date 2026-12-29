@@ -35,7 +35,7 @@ Use this page to look up how Nowment installs, what the service worker caches, a
 ## Installing
 
 - Web Push needs HTTPS or localhost, like install; on iOS it works only in the Home Screen app on 16.4 or later, after signing in there.
-- Browsers install only from HTTPS or localhost, so a phone cannot install it from the default `127.0.0.1` origin; it needs an HTTPS `DAYBOOK_ORIGIN` (see [Settings](settings.md)).
+- Browsers install only from HTTPS or localhost, so a phone cannot install it from the default `127.0.0.1` origin; it needs an HTTPS `NOWMENT_ORIGIN` (see [Settings](settings.md)).
 - `components/install-button.tsx` renders an "Install app" button in the landing page's closing section and in the sidebar account menu.
 - `lib/install.ts` holds the browser's `beforeinstallprompt` event at module level, because it fires once per page load and client-side navigation would otherwise lose it.
 - Chrome, Edge and Android open the real install dialog, iPhone and iPad show an "Add to Home Screen" hint, and other browsers or an already-installed app (`display-mode: standalone`) show nothing.

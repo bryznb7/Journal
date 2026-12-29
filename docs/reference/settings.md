@@ -10,16 +10,26 @@ How the invite list, backups and time zones behave at their edges is in [Product
 - Real secret values (a production `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `VAPID_PRIVATE_KEY` and `TURNSTILE_SECRET_KEY`) go only in the ignored `deploy/.env`, never in `deploy/.env.example` or Git.
 - `deploy/.env` and `data/` are ignored.
 
+## Old names
+
+- Up to v1.0.3, every `NOWMENT_*` setting was called `DAYBOOK_*`.
+- Compose, `scripts/backup-postgres.sh` and `scripts/ops-alert.sh` read the new name first and the old one second, so a settings file with the old names keeps working.
+- A blank new value counts as not set, so to clear a setting, clear its old line too.
+- A required setting that is missing under both names stops Compose, and the message gives the new name.
+- The containers get only the new names, so the api and the web app never read an old one.
+- The old names work for at least 90 days after the production deploy of the new ones, and then a later release stops reading them ([ADR 0098](../adr/0098-internal-names-are-nowment.md)); rename the lines before that.
+- v1.0.3 and earlier read only the old names, so keep the old lines while a rollback to one of them is possible ([Roll back a release](../how-to/roll-back-a-release.md#choose-the-previous-version)).
+
 ## Sign-up, bot check and storage
 
-- `DAYBOOK_SIGNUP_ALLOWLIST` is passed to the api only.
-- `DAYBOOK_MEDIA_DIR` (api only, set in `deploy/compose.yaml` and not in `deploy/.env.example`) is the directory for photos and audio: it must be an absolute path or the api refuses to start, and when it is empty the api starts with photos and audio turned off (see [API process and jobs](api-process-and-jobs.md#media-sweep)).
+- `NOWMENT_SIGNUP_ALLOWLIST` is passed to the api only.
+- `NOWMENT_MEDIA_DIR` (api only, set in `deploy/compose.yaml` and not in `deploy/.env.example`) is the directory for photos and audio: it must be an absolute path or the api refuses to start, and when it is empty the api starts with photos and audio turned off (see [API process and jobs](api-process-and-jobs.md#media-sweep)).
 - `TURNSTILE_SECRET_KEY` is passed to the api only and `TURNSTILE_SITE_KEY` to both api and web (the web container must never get the secret); both are empty in `deploy/.env.example`, and the api and web need a restart after a change.
 - The load test runs with Cloudflare's test pair instead ([Load test](../how-to/operate-the-server.md#load-test)).
 
 ## Email
 
-- `DAYBOOK_EMAIL_DAILY_LIMIT` (api only) is the provider plan's daily send limit (for a monthly plan such as Postmark's, the monthly limit divided by 30): empty means 0 (off), anything else must be a whole number of at least 1 or the api refuses to start.
+- `NOWMENT_EMAIL_DAILY_LIMIT` (api only) is the provider plan's daily send limit (for a monthly plan such as Postmark's, the monthly limit divided by 30): empty means 0 (off), anything else must be a whole number of at least 1 or the api refuses to start.
 - `main.go` wraps the SMTP sender in `auth.DailyCount` (`mail.go`), which counts accepted messages per UTC day in the `mail_daily_counts` table (migration `000016`, a day and a number, no addresses), with one upsert per accepted message, so an api restart keeps the day's count.
   It logs `email sending near daily limit` at Warn when a send crosses 80% and `email daily limit reached` at Error at the limit, each once per day, deciding from the count the upsert returns, so concurrent sends and restarts still log each line once.
 - `NearLimit()` answers from a copy in memory, read from the table once per UTC day and raised by each send, so `/api/health` costs no query.
@@ -34,17 +44,17 @@ How the invite list, backups and time zones behave at their edges is in [Product
 
 ## Android app
 
-- `DAYBOOK_ANDROID_PACKAGE` and `DAYBOOK_ANDROID_CERT_SHA256` are passed to the web service only, for `/.well-known/assetlinks.json` (empty in `deploy/.env.example`; restart the web container after a change); [Publish on Google Play](../how-to/publish-on-google-play.md) is the store runbook.
+- `NOWMENT_ANDROID_PACKAGE` and `NOWMENT_ANDROID_CERT_SHA256` are passed to the web service only, for `/.well-known/assetlinks.json` (empty in `deploy/.env.example`; restart the web container after a change); [Publish on Google Play](../how-to/publish-on-google-play.md) is the store runbook.
 
 ## Feature flags and the site notice
 
-- `DAYBOOK_FLAGS` is passed to the web service only: a comma-separated list of names from `apps/web/lib/flags.json` to turn on beyond the flags already on there (empty by default; unknown names are ignored; restart the web container after a change).
+- `NOWMENT_FLAGS` is passed to the web service only: a comma-separated list of names from `apps/web/lib/flags.json` to turn on beyond the flags already on there (empty by default; unknown names are ignored; restart the web container after a change).
 - `scripts/e2e-ci.sh` sets it to every registered name.
-- `DAYBOOK_NOTICE` is passed to the web service only: the site notice shown to signed-out visitors on the landing page, such as during an outage (empty by default, cut at 280 characters; restart the web container after a change, see [Site notice](../how-to/operate-the-server.md#site-notice)).
+- `NOWMENT_NOTICE` is passed to the web service only: the site notice shown to signed-out visitors on the landing page, such as during an outage (empty by default, cut at 280 characters; restart the web container after a change, see [Site notice](../how-to/operate-the-server.md#site-notice)).
 - `scripts/e2e-ci.sh` sets it to a sample sentence that the public pages spec expects on `/`.
 
 ## Contact address
 
-- `DAYBOOK_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
-- `DAYBOOK_CONTACT_EMAIL` also feeds `/.well-known/security.txt`, which answers 404 without a valid address.
-- The web service also receives `DAYBOOK_ORIGIN`, for the `Canonical` line of that file.
+- `NOWMENT_CONTACT_EMAIL` is passed to the web service only and read on each request by `/privacy` and `/terms`: a valid address is shown as a `mailto:` link, and when it is empty or invalid the pages say contact details have not been set up; restart the web container after changing it.
+- `NOWMENT_CONTACT_EMAIL` also feeds `/.well-known/security.txt`, which answers 404 without a valid address.
+- The web service also receives `NOWMENT_ORIGIN`, for the `Canonical` line of that file.

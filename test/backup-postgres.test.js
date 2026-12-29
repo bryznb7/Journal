@@ -37,9 +37,10 @@ esac`,
 echo '/dev/sda1 100 40 60 40% /'`,
 };
 
+const ping = 'https://hc.example.test/backup';
 const oldDump = 'daybook-20200101-000000.dump';
 
-function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
+function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0, names = { NOWMENT_BACKUP_PING_URL: ping } } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'backup-postgres-'));
   try {
     for (const d of ['stubs', 'scripts', 'data/backups']) mkdirSync(path.join(dir, d), { recursive: true });
@@ -52,15 +53,14 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
     utimesSync(old, aged, aged);
     const d = fwd(dir);
     const env = {
-      ...process.env,
-      DAYBOOK_BACKUP_PING_URL: 'https://hc.example.test/backup',
+      ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(NOWMENT|DAYBOOK)_/.test(name))),
+      ...names,
       RESTIC_REPOSITORY: repo,
       RESTIC_EXIT: String(resticExit),
       TAR_EXIT: String(tarExit),
       RESTIC_LOG: `${d}/restic.log`,
       CURL_LOG: `${d}/curl.log`,
     };
-    for (const k of ['DAYBOOK_BACKUP_KEEP_DAYS', 'DAYBOOK_BACKUP_MAX_DISK_PCT']) delete env[k];
     if (repo === null) delete env.RESTIC_REPOSITORY;
     const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${d}/scripts/backup-postgres.sh`], { cwd: dir, encoding: 'utf8', env });
     const read = (p) => (existsSync(path.join(dir, p)) ? readFileSync(path.join(dir, p), 'utf8').trim().split(/\r?\n/) : []);
@@ -69,8 +69,6 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-
-const ping = 'https://hc.example.test/backup';
 
 test('AC-11 a good run copies, prunes the aged dump, logs OK last and pings', { skip }, () => {
   const r = run();
@@ -90,6 +88,32 @@ test('AC-11 without RESTIC_REPOSITORY it logs FAILED, pings /fail and exits 1', 
   assert.match(r.log.at(-1), / FAILED config$/);
   assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), [`${ping}/fail`]);
   assert.ok(r.oldExists);
+});
+
+test('the backup settings come from the new names first, then the old ones, and a blank one counts as not set', { skip }, () => {
+  const old = { DAYBOOK_BACKUP_PING_URL: 'https://hc.example.test/old', DAYBOOK_BACKUP_KEEP_DAYS: '40', DAYBOOK_BACKUP_MAX_DISK_PCT: '85' };
+  const both = { ...old, NOWMENT_BACKUP_PING_URL: ping, NOWMENT_BACKUP_KEEP_DAYS: '7', NOWMENT_BACKUP_MAX_DISK_PCT: '30' };
+  const blank = Object.fromEntries(Object.keys(both).filter((name) => name.startsWith('NOWMENT_')).map((name) => [name, '']));
+  for (const names of [old, { ...old, ...blank }]) {
+    const r = run({ names });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.oldExists);
+    assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), ['https://hc.example.test/old']);
+  }
+  const r = run({ names: both });
+  assert.equal(r.status, 1);
+  assert.match(r.log.at(-1), / FAILED disk over 30% \(40%\)$/);
+  assert.ok(!r.oldExists);
+  assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), [`${ping}/fail`]);
+});
+
+test('without a ping URL under either name nothing is copied and the log says so', { skip }, () => {
+  const r = run({ names: {} });
+  assert.equal(r.status, 1);
+  assert.match(r.log.at(-1), / FAILED config$/);
+  assert.match(r.stderr, /set NOWMENT_BACKUP_PING_URL/);
+  assert.equal(r.restic.length, 0);
+  assert.deepEqual(r.curl, []);
 });
 
 test('AC-11 a failed restic copy keeps the aged dump', { skip }, () => {

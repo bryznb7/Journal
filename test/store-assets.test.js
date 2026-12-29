@@ -17,5 +17,5 @@ test("store-assets.mjs answers every /api request itself and serves only on loop
   assert.match(script, /context\.route\("\*\*\/api\/\*\*", \(route\) => route\.fulfill\(answer\(/);
   assert.match(script, /"-H", "127\.0\.0\.1"/);
   assert.match(script, /serviceWorkers: "block"/);
-  assert.doesNotMatch(script, /DAYBOOK_ORIGIN|deploy\/\.env|process\.env\.(?!PATH)/, "no real stack or settings are read");
+  assert.doesNotMatch(script, /(NOWMENT|DAYBOOK)_ORIGIN|deploy\/\.env|process\.env\.(?!PATH)/, "no real stack or settings are read");
 });

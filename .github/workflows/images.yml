@@ -76,14 +76,14 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ghcr.io/bryznb7/daybook-api:${{ inputs.tag }}
-            ghcr.io/bryznb7/daybook-api:${{ steps.sha.outputs.short }}
+            ghcr.io/bryznb7/nowment-api:${{ inputs.tag }}
+            ghcr.io/bryznb7/nowment-api:${{ steps.sha.outputs.short }}
           labels: |
             org.opencontainers.image.source=https://github.com/bryznb7/Journal
             org.opencontainers.image.version=${{ inputs.tag }}
             org.opencontainers.image.revision=${{ steps.sha.outputs.full }}
-          cache-from: type=gha,scope=daybook-api
-          cache-to: type=gha,mode=max,scope=daybook-api
+          cache-from: type=gha,scope=nowment-api
+          cache-to: type=gha,mode=max,scope=nowment-api
       - id: web
         uses: docker/build-push-action@v7
         with:
@@ -91,14 +91,14 @@ jobs:
           push: true
           platforms: linux/amd64
           tags: |
-            ghcr.io/bryznb7/daybook-web:${{ inputs.tag }}
-            ghcr.io/bryznb7/daybook-web:${{ steps.sha.outputs.short }}
+            ghcr.io/bryznb7/nowment-web:${{ inputs.tag }}
+            ghcr.io/bryznb7/nowment-web:${{ steps.sha.outputs.short }}
           labels: |
             org.opencontainers.image.source=https://github.com/bryznb7/Journal
             org.opencontainers.image.version=${{ inputs.tag }}
             org.opencontainers.image.revision=${{ steps.sha.outputs.full }}
-          cache-from: type=gha,scope=daybook-web
-          cache-to: type=gha,mode=max,scope=daybook-web
+          cache-from: type=gha,scope=nowment-web
+          cache-to: type=gha,mode=max,scope=nowment-web
       - env:
           TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -107,8 +107,8 @@ jobs:
           API_DIGEST: ${{ steps.api.outputs.digest }}
           WEB_DIGEST: ${{ steps.web.outputs.digest }}
         run: |
-          printf 'DAYBOOK_VERSION=%s\nDAYBOOK_API_DIGEST=%s\nDAYBOOK_WEB_DIGEST=%s\n' "$SHA12" "$API_DIGEST" "$WEB_DIGEST" > release.env
-          if ! grep -Eqx 'DAYBOOK_VERSION=[0-9a-f]{12}' release.env || [ "$(grep -Ecx 'DAYBOOK_(API|WEB)_DIGEST=sha256:[0-9a-f]{64}' release.env)" != 2 ] || [ "$(wc -l < release.env)" != 3 ]; then
+          printf 'NOWMENT_VERSION=%s\nNOWMENT_API_DIGEST=%s\nNOWMENT_WEB_DIGEST=%s\n' "$SHA12" "$API_DIGEST" "$WEB_DIGEST" > release.env
+          if ! grep -Eqx 'NOWMENT_VERSION=[0-9a-f]{12}' release.env || [ "$(grep -Ecx 'NOWMENT_(API|WEB)_DIGEST=sha256:[0-9a-f]{64}' release.env)" != 2 ] || [ "$(wc -l < release.env)" != 3 ]; then
             echo "::error::release.env is malformed; nothing was uploaded"
             exit 1
           fi

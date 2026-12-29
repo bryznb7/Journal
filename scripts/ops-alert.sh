@@ -3,8 +3,9 @@ set -u
 cd "$(dirname "$0")/.."
 
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }
-url=${DAYBOOK_ALERT_PING_URL:?set DAYBOOK_ALERT_PING_URL}
-max=${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}
+setting() { grep -m1 "^$1=" deploy/.env 2>/dev/null | cut -d= -f2- | tr -d ' "\r'; }
+url=${NOWMENT_ALERT_PING_URL:-${DAYBOOK_ALERT_PING_URL:?set NOWMENT_ALERT_PING_URL}}
+max=${NOWMENT_BACKUP_MAX_DISK_PCT:-${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}}
 fail=0
 now=$(date +%s)
 
@@ -38,7 +39,8 @@ done
 echo "restarted=$restarted"
 if [ "$restarted" -gt 0 ]; then fail=1; fi
 
-origin=$(grep -m1 '^DAYBOOK_ORIGIN=' deploy/.env 2>/dev/null | cut -d= -f2- | tr -d '"\r')
+origin=$(setting NOWMENT_ORIGIN)
+origin=${origin:-$(setting DAYBOOK_ORIGIN)}
 hostport=${origin#https://}
 cert_days=
 if [ "$hostport" != "$origin" ]; then

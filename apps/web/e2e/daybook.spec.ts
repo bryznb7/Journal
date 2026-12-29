@@ -1337,8 +1337,8 @@ test("reminder off switch in non-ready states", async ({ context, page }) => {
 });
 
 test("sign-out confirms and deletes only after success", async ({ browser, baseURL }, testInfo) => {
-  const email = process.env.DAYBOOK_E2E_EMAIL;
-  const password = process.env.DAYBOOK_E2E_PASSWORD;
+  const email = process.env.NOWMENT_E2E_EMAIL;
+  const password = process.env.NOWMENT_E2E_PASSWORD;
   test.skip(!email || !password, "needs the throwaway account's credentials");
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {

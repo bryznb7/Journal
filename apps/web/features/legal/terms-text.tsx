@@ -5,7 +5,7 @@ import { LegalPage } from "./legal-page";
 
 export function TermsText({ env }: { env: { [name: string]: string | undefined } }) {
   const legal = legalValues(env);
-  return <LegalPage title="Terms of Service" email={contactEmail(env.DAYBOOK_CONTACT_EMAIL)} effective={legal.effectiveDate}>
+  return <LegalPage title="Terms of Service" email={contactEmail(env.NOWMENT_CONTACT_EMAIL)} effective={legal.effectiveDate}>
     <h2>1. Agreement</h2>
     <p>{PRODUCT_NAME} is a free personal journal run by {legal.operator}, an individual. By using it you agree to these terms. If you do not agree, do not use the service. In these terms “the operator”, “we” and “us” mean {legal.operator}.</p>
     <p>How your data is handled is explained in the <a href="/privacy">Privacy Policy</a>, which forms part of these terms.</p>
