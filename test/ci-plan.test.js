@@ -15,7 +15,7 @@ function repo(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'ci-plan-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const git = (...args) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd: dir, env: cleanEnv(), stdio: 'pipe' }).toString().trim();
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.autocrlf=false', '-c', 'core.filemode=false', ...args], { cwd: dir, env: cleanEnv(), stdio: 'pipe' }).toString().trim();
   const write = (name, body) => {
     mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     writeFileSync(path.join(dir, name), body);
