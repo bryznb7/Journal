@@ -1,6 +1,6 @@
 # 0081. The product name is display text; internal and encryption identifiers keep their old names
 
-Status: Accepted.
+Status: Superseded by [0098](0098-internal-names-are-nowment.md), except for the encryption labels, which keep their names.
 Recorded: 2026-12-16.
 Related: [0076](0076-end-to-end-encryption.md), [0077](0077-photos-and-audio.md), [0078](0078-places.md), [0071](0071-passkeys.md).
 Spec: `docs/superpowers/specs/2026-12-16-nowment-rename-design.md`.
