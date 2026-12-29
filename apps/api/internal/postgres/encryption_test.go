@@ -663,6 +663,52 @@ func TestContentRevMovesWithEverySettingTheBackupHolds(t *testing.T) {
 	}
 }
 
+func TestSettingsSaveWaitsForTheAccountLockBeforeTheSettingsRow(t *testing.T) {
+	ctx := context.Background()
+	pool := testPool(t)
+	store := NewStore(pool)
+	user := newTestUser(t, pool)
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", user) })
+	restore, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = restore.Rollback(context.Background()) }()
+	if _, err := gen.New(restore).LockBackupUser(ctx, user); err != nil {
+		t.Fatal(err)
+	}
+	saved := make(chan error, 1)
+	go func() {
+		saveCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		_, err := store.UpdateSettings(saveCtx, user, SettingsUpdate{AppearanceMode: "dark", AccentColor: "plum"})
+		saved <- err
+	}()
+	for waiting := 0; waiting == 0; {
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := restore.Exec(writeCtx, "UPDATE app_settings SET accent_color = 'gold' WHERE user_id = $1", user); err != nil {
+		t.Fatalf("the account holder's settings write failed: %v", err)
+	}
+	if err := restore.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-saved; err != nil {
+		t.Fatalf("a settings save beside an account lock failed: %v", err)
+	}
+	settings, err := store.GetSettings(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.AppearanceMode != "dark" || settings.AccentColor != "plum" {
+		t.Fatalf("settings = %+v, want the later save's dark and plum", settings)
+	}
+}
+
 func goWordCount(text string) int {
 	return len(strings.FieldsFunc(text, daily.IsBlank))
 }

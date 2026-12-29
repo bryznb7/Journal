@@ -32,7 +32,7 @@ What they add up to is in [Database schema](database-schema.md).
   It is additive, and its down drops all of them, which loses every item's row; an api with media then sweeps the files away an hour after it next runs, so a rollback by `down` loses every photo and recording.
 - Migration `000021` is places (ADR 0078): a nullable `place` column on `daily_entries` and on `thoughts`, each with a check (`daily_entries_place_check`, `thoughts_place_check`) that it is `NULL` or an envelope (`is_envelope`) of at most 1500 bytes, and `count_storage_bytes` counting both columns.
   It is additive; its down subtracts every place's bytes from `users.storage_bytes`, restores the function of `000019` and drops both columns, so a rollback by `down` loses every place.
-- Migration `000022` adds `count_settings_change` and its trigger `app_settings_content_rev`, which moves `users.content_rev` when an update changes `appearance_mode`, `accent_color` or `birth_date`, so a backup downloaded after a settings-only change holds the new settings.
+- Migration `000022` adds `move_content_rev_on_settings` and its trigger `app_settings_content_rev_update`, which moves `users.content_rev` when an update changes `appearance_mode`, `accent_color` or `birth_date`, so a backup downloaded after a settings-only change holds the new settings.
   It is additive, and its down drops both and loses nothing; after a rollback by `down`, a settings-only change again leaves a browser's cached backup in use until the next content write.
 
 ## Old data

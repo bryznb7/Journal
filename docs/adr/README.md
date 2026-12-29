@@ -109,3 +109,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0093](0093-windows-backups-use-restic-in-the-synced-folder.md) | Operations | Windows backups use restic in the synced folder, and delete only what they made |
 | [0094](0094-the-pc-stack-starts-again-with-docker.md) | Operations | The PC stack starts again with Docker, and the stacks built from the base file alone do not |
 | [0095](0095-the-http-api-reference-is-written-by-hand-and-checked-against-the-routes.md) | Repository | The HTTP API reference is written by hand and checked against the routes |
+| [0096](0096-backed-up-settings-move-the-backup-etag.md) | API | The settings a backup holds move its ETag, through a trigger, under the account's row lock |
