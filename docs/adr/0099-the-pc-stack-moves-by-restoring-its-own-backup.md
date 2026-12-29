@@ -23,9 +23,11 @@ The stack on the owner's PC holds real journals, so its data has to reach the ne
 - **Media is copied with its ownership,** and Mailpit's captured mail is not moved.
 - **The copies are compared before use:** row counts and a hash of every table, computed inside PostgreSQL, and the SHA-256 of every media file.
   The output holds counts and match or mismatch, never row values.
-  On a mismatch the script removes the new volumes it made and stops.
-- **The old volumes are only read.**
-  The old containers are removed after the move, so that Docker cannot start them again and an older backup script cannot save outdated data.
+- **A failed move puts the old stack back by itself.**
+  When a step fails after the old api has stopped, a mismatch included, the script removes the new containers and volumes it made, restores the settings file, starts the old containers again and names the step that failed.
+- **Nothing writes journal data to the old volumes after the api stops.**
+  PostgreSQL still runs on the old one, for the backup and the comparison.
+  Removing the old containers is the last step, so that a failed move can still start them, and so that Docker cannot start them after a move that worked and an older backup script cannot save outdated data.
 - **An empty or outdated stack does not start.**
   `start.cmd` refuses while a `daybook-self` container exists, or while the old volumes exist without the new ones, and names the data move.
   The data move refuses when the new volumes already exist.

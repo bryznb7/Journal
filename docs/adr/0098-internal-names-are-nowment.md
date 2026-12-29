@@ -25,7 +25,8 @@ Every `daybook` identifier takes the matching `nowment` name, and what a running
 - **Request headers.**
   The web sends only `X-Nowment-Contract` and `X-Nowment-Time-Zone`; the api accepts both names and prefers the new one.
 - **Settings.**
-  The api, the web app, Compose and the scripts read `NOWMENT_*` first and `DAYBOOK_*` second.
+  Compose and the scripts read `NOWMENT_*` first and `DAYBOOK_*` second, and a blank new value counts as not set.
+  The containers get only the new names, so the api and the web app never read an old one.
 - **Database setting.**
   A new migration makes `count_storage_bytes()` accept `nowment.recount_storage` and `daybook.recount_storage`, because the previous api version can run on the newer schema and would otherwise count storage twice during a restore.
   Migrations already applied are not edited, so they keep the old name.
