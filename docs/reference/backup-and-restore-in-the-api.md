@@ -2,6 +2,7 @@
 
 Use this page to look up what the per-account backup holds, what a restore accepts, and how heavy reads are limited.
 For the server's full database backups, see [Backups](backups.md).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## The backup document
 

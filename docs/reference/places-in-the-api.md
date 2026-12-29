@@ -2,6 +2,7 @@
 
 Use this page to look up how a place is stored and what the two place routes answer.
 The decision is [ADR 0078](../adr/0078-places.md).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## The stored place
 

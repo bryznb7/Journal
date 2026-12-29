@@ -2,6 +2,7 @@
 
 Use this page to look up how the wrapped journal keys are stored and which routes replace them.
 For the reasons, read [Why sign-in works this way](../explanation/sign-in-and-journal-keys.md).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## Stored keys
 

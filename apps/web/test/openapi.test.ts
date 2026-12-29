@@ -31,37 +31,45 @@ const goFiles = () =>
       .map((name) => `${folder}/${name}`),
   );
 
-const accessOf = (receiver: string, handler: string): Access => {
+const accessOf = (file: string, receiver: string, handler: string): Access | undefined => {
   if (handler.startsWith("s.public(")) return "public";
-  if (receiver === "public" && !handler.startsWith("authenticated")) return "public";
-  return "session";
+  if (handler.startsWith("s.Middleware(")) return "session";
+  if (receiver === "public") return handler.startsWith("authenticated") ? "session" : handler.startsWith("func(") ? "public" : undefined;
+  if (receiver === "protected") return "session";
+  if (receiver === "mux" && file.startsWith("apps/api/internal/httpapi/") && /^func register\w+Routes\(mux \*http\.ServeMux/m.test(read(file))) return "session";
+  return undefined;
+};
+
+const readRoutes = (file: string, source: string, access = accessOf) => {
+  const routes: Route[] = [];
+  const unreadable: string[] = [];
+  for (const call of source.matchAll(/(\w+)\.Handle(?:Func)?\(/g)) {
+    const at = `${file}:${source.slice(0, call.index).split("\n").length}`;
+    const rest = source.slice(call.index + call[0].length);
+    const parts = /^\s*"([^"]+)"\s*,\s*(\S[^\n]*)/.exec(rest);
+    const pattern = parts?.[1];
+    if (!parts || !pattern) {
+      unreadable.push(`${at} the pattern is not one string literal followed by its handler`);
+      continue;
+    }
+    const route = /^([A-Z]+) (\/\S*)$/.exec(pattern);
+    if (!route) {
+      if (!catchAlls.includes(pattern)) unreadable.push(`${at} "${pattern}" names no method`);
+      continue;
+    }
+    const routeAccess = access(file, call[1], parts[2].trim());
+    if (!routeAccess) {
+      unreadable.push(`${at} ${route[0]}: cannot tell whether it needs a session`);
+      continue;
+    }
+    routes.push({ method: route[1], path: route[2], access: routeAccess, at });
+  }
+  return { routes, unreadable };
 };
 
 const registeredRoutes = () => {
-  const routes: Route[] = [];
-  const unreadable: string[] = [];
-  const pattern = /(\w+)\.Handle(?:Func)?\(([^,]*),\s*([^\n]*)/g;
-  for (const file of goFiles()) {
-    const lines = read(file).split("\n");
-    lines.forEach((line, index) => {
-      for (const match of line.matchAll(pattern)) {
-        const [, receiver, first, handler] = match;
-        const at = `${file}:${index + 1}`;
-        const literal = /^"([^"]+)"$/.exec(first.trim());
-        if (!literal) {
-          unreadable.push(`${at} ${line.trim()}`);
-          continue;
-        }
-        const route = /^([A-Z]+) (\/\S*)$/.exec(literal[1]);
-        if (!route) {
-          if (!catchAlls.includes(literal[1])) unreadable.push(`${at} ${line.trim()}`);
-          continue;
-        }
-        routes.push({ method: route[1], path: route[2], access: accessOf(receiver, handler.trim()), at });
-      }
-    });
-  }
-  return { routes, unreadable };
+  const found = goFiles().map((file) => readRoutes(file, read(file)));
+  return { routes: found.flatMap((result) => result.routes), unreadable: found.flatMap((result) => result.unreadable) };
 };
 
 const loadDocument = () => parse(read(documentFile)) as Document;
@@ -71,11 +79,12 @@ const operations = (document: Document) =>
     methods.filter((method) => item[method]).map((method) => ({ path, method, item, operation: item[method] as Operation })),
   );
 
-const resolve = (document: Document, value: Parameter): Parameter => {
-  if (!value.$ref) return value;
-  const [, section, name] = /^#\/components\/(\w+)\/(.+)$/.exec(value.$ref) ?? [];
-  return (document.components?.[section]?.[name] as Parameter | undefined) ?? {};
+const component = (document: Document, ref: string) => {
+  const [, section, name] = /^#\/components\/(\w+)\/([^/]+)$/.exec(ref) ?? [];
+  return section ? document.components?.[section]?.[name] : undefined;
 };
+
+const resolve = (document: Document, value: Parameter): Parameter => (value.$ref ? ((component(document, value.$ref) as Parameter | undefined) ?? {}) : value);
 
 const refs = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.flatMap(refs);
@@ -104,10 +113,11 @@ test("the OpenAPI document lists exactly the API's routes, each with its access"
     path,
     access: ((operation.security ?? global).length === 0 ? "public" : "session") as Access,
   }));
-  const want = registeredRoutes().routes.map(label).sort();
-  const got = documented.map(label).sort();
-  const missing = want.filter((route) => !got.includes(route));
-  const extra = got.filter((route) => !want.includes(route));
+  const registered = registeredRoutes().routes;
+  const want = registered.map(label);
+  const got = documented.map(label);
+  const missing = registered.filter((route) => !got.includes(label(route))).map((route) => `${label(route)} at ${route.at}`).sort();
+  const extra = got.filter((route) => !want.includes(route)).sort();
   assert.deepEqual({ missing, extra }, { missing: [], extra: [] }, `${documentFile} differs from the routes registered in ${routeFolders.join(" and ")}`);
 });
 
@@ -140,17 +150,31 @@ test("every path parameter in the OpenAPI document is declared, and every declar
 
 test("every $ref in the OpenAPI document points at a component it defines", () => {
   const document = loadDocument();
-  const broken = refs(document).filter((ref) => {
-    const [, section, name] = /^#\/components\/(\w+)\/([^/]+)$/.exec(ref) ?? [];
-    return !section || document.components?.[section]?.[name] === undefined;
-  });
+  const broken = refs(document).filter((ref) => component(document, ref) === undefined);
   assert.deepEqual(broken, []);
 });
 
-test("the route reader tells public registrations from signed-in ones", () => {
-  assert.equal(accessOf("mux", "s.public(s.register))"), "public");
-  assert.equal(accessOf("mux", "s.Middleware(http.HandlerFunc(s.me)))"), "session");
-  assert.equal(accessOf("public", "func(response http.ResponseWriter, _ *http.Request) {"), "public");
-  assert.equal(accessOf("public", "authenticated)"), "session");
-  assert.equal(accessOf("protected", "func(response http.ResponseWriter, request *http.Request) {"), "session");
+test("the route reader tells public registrations from signed-in ones, and refuses one it cannot tell", () => {
+  const auth = "apps/api/internal/auth/routes.go";
+  const product = "apps/api/internal/httpapi/thought_routes.go";
+  const handler = "apps/api/internal/httpapi/handler.go";
+  assert.equal(accessOf(auth, "mux", "s.public(s.register))"), "public");
+  assert.equal(accessOf(auth, "mux", "s.Middleware(http.HandlerFunc(s.me)))"), "session");
+  assert.equal(accessOf(auth, "mux", "s.listSessions)"), undefined);
+  assert.equal(accessOf(handler, "public", "func(response http.ResponseWriter, _ *http.Request) {"), "public");
+  assert.equal(accessOf(handler, "public", "authenticated)"), "session");
+  assert.equal(accessOf(handler, "public", "s.health)"), undefined);
+  assert.equal(accessOf(handler, "protected", "func(response http.ResponseWriter, request *http.Request) {"), "session");
+  assert.equal(accessOf(product, "mux", "func(response http.ResponseWriter, request *http.Request) {"), "session");
+  assert.equal(accessOf(handler, "other", "func(response http.ResponseWriter, request *http.Request) {"), undefined);
+});
+
+test("the route reader reads a call split over lines, and refuses a pattern that is not one literal", () => {
+  const session = () => "session" as const;
+  const split = readRoutes("a.go", 'mux.Handle(\n\t"GET /api/a",\n\tx)\nmux.HandleFunc("GET /api/b", y)', session);
+  assert.deepEqual(split.routes.map((route) => `${route.method} ${route.path} ${route.at}`), ["GET /api/a a.go:1", "GET /api/b a.go:4"]);
+  assert.deepEqual(split.unreadable, []);
+  const odd = readRoutes("b.go", 'mux.HandleFunc(pattern, x)\nmux.Handle("/other/", y)\nmux.Handle("/api/", z)\nmux.Handle("GET /api/c", w)', () => undefined);
+  assert.deepEqual(odd.routes, []);
+  assert.deepEqual(odd.unreadable, ["b.go:1 the pattern is not one string literal followed by its handler", 'b.go:2 "/other/" names no method', "b.go:4 GET /api/c: cannot tell whether it needs a session"]);
 });

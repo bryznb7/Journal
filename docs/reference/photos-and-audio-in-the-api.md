@@ -2,6 +2,7 @@
 
 Use this page to look up how the API stores photos and audio, their limits, and what the media routes answer.
 The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## Files and rows
 

@@ -6,7 +6,7 @@ info:
   description: |
     Every route the Go API registers, with its parameters, bodies and answers.
     This file is written by hand; `apps/web/test/openapi.test.ts` fails `npm test` when its methods, paths or public routes differ from the registrations in `apps/api/internal/auth` and `apps/api/internal/httpapi`.
-    The bodies and answers are not checked by a test: change them in the same pull request as the handler.
+    The bodies and answers are not checked by a test.
 
     All routes need a session cookie unless they say `security: []`.
     A POST, PUT, PATCH or DELETE needs an `Origin` header equal to the configured origin, else 403 `FORBIDDEN_ORIGIN`.
@@ -2982,7 +2982,7 @@ paths:
         - backup
       operationId: restoreBackup
       summary: Replace the account's journal with a backup document.
-      description: Replaces the days, thought types, thoughts, wishlist and appearance settings. Version history is cleared, media of days is kept and media of thoughts is deleted. The body is at most 72 MiB.
+      description: Replaces the days, thought types, thoughts, wishlist, the appearance settings and the birth date. Version history is cleared, media of days is kept and media of thoughts is deleted. The body is at most 72 MiB.
       parameters:
         - $ref: "#/components/parameters/Contract"
         - $ref: "#/components/parameters/TimeZone"
@@ -3450,7 +3450,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "413":
-          description: "`media_too_large` (a part or the body is over its limit) or `media_full` (the account would pass 1 GiB)."
+          description: "`media_too_large` (the file, the thumbnail or the whole body is over its limit) or `media_full` (the account would pass 1 GiB)."
           content:
             application/json:
               schema:
@@ -4056,6 +4056,7 @@ components:
         words:
           type: integer
           minimum: 0
+          description: The word count the browser counted, at most `MaxWordsInDay` in `apps/api/internal/envelope/envelope.go`.
         base:
           type:
             - string
@@ -4410,6 +4411,7 @@ components:
         words:
           type: integer
           minimum: 0
+          description: The word count the browser counted, at most `MaxWordsInDay` in `apps/api/internal/envelope/envelope.go`.
         title:
           oneOf:
             - $ref: "#/components/schemas/Envelope"
