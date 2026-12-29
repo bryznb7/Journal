@@ -9,6 +9,13 @@ Double-click `start.cmd`, or run `npm start`, with Docker Desktop running.
 It stops the containers of the older `daybook-local` project if there are any, then builds and starts the `daybook-self` project and opens <http://127.0.0.1:4318/>.
 It deletes neither the older project's PostgreSQL volume nor the ignored `data/` backups.
 
+## After a restart
+
+Once `start.cmd` has started it, Nowment starts again by itself whenever Docker Desktop starts, after Docker Desktop or the computer restarts.
+The API may restart a few times while the database starts; the site answers within about a minute.
+Docker Desktop starts when you sign in to Windows only while **Start Docker Desktop when you sign in to your computer** is on in its **General** settings, so after a computer restart Nowment comes back when you sign in.
+A stack you stopped stays stopped through a restart, until you run `start.cmd` again.
+
 ## Read account mail
 
 Open Mailpit at <http://127.0.0.1:8025/>.
@@ -17,7 +24,7 @@ It holds every verification, password reset and email-change message, and delive
 ## Stop without deleting data
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml stop
+& "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml stop
 ```
 
 ## Change the port
@@ -35,7 +42,7 @@ On a stack that has run before, change the password in the database first, or th
 1. With the stack running, open a database prompt:
 
    ```powershell
-   & "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml exec db psql -U daybook -d daybook
+   & "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe" compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml exec db psql -U daybook -d daybook
    ```
 
 2. Run `\password daybook`, type the new password twice, then leave with `\q`.

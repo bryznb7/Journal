@@ -9,7 +9,7 @@ This reads the owner's live data, so ask before running it.
      None may show "Kept on this device" or "Not saved" with "Retry save".
      Drafts left in a browser stay on the `127.0.0.1:4318` origin and never reach the new host.
    - Set `$docker = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin\docker.exe"`.
-   - Run `& $docker compose -p daybook-self -f deploy\compose.yaml stop proxy web api`.
+   - Run `& $docker compose -p daybook-self -f deploy\compose.yaml -f deploy\compose.self.yaml stop proxy web api`.
      Only db keeps running, so nothing can write.
    - List users without emails: `& $docker exec daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -c "SELECT id, email_verified_at IS NOT NULL FROM users ORDER BY id"'`.
      It must list only your id (find it with `SELECT id FROM users WHERE lower(email) = lower('<owner email>')`).
@@ -39,7 +39,7 @@ This reads the owner's live data, so ask before running it.
 9. **Retire the PC copy, after AC-21 passes:**
    - Disable the `Nowment Daily Backup` task in Task Scheduler.
      Left on, it restarts the old db and keeps logging `OK` for stale data.
-   - Run `& $docker compose -p daybook-self -f deploy\compose.yaml stop`.
+   - Run `& $docker compose -p daybook-self -f deploy\compose.yaml -f deploy\compose.self.yaml stop`.
      Keep the volume cold as the rollback copy, and do not run `start.cmd` again: it would bring the old copy back at `127.0.0.1:4318`.
    - After the first nightly server backup is `OK`, delete the migration dump in `data/backups/` and both `local-counts*.txt` on the PC, and `local-counts.txt` and `prod-counts.txt` on the server.
      The server's copy of the dump is pruned by the nightly `daybook-*.dump*` pattern.

@@ -21,7 +21,7 @@ You need an email provider that offers SMTP with STARTTLS, and a sender address 
 ## If nothing arrives
 
 The resend form gives the same success answer even when delivery fails.
-Check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml logs api --tail 100`, then the provider's delivery logs.
+Check the API logs with `docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml logs api --tail 100`, then the provider's delivery logs.
 
 ## Where the link opens
 

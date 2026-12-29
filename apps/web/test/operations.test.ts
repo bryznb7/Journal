@@ -58,6 +58,27 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
   for (const name of ["proxy", "mailpit"]) assert.ok(/^\s*ports: !reset \[\]\s*$/m.test(block(load, name)), name);
 });
 
+test("the stack start.cmd starts comes back after a restart, and no other stack does", () => {
+  const service = (text: string, name: string) => {
+    const lines = text.split(/\r?\n/);
+    const at = lines.indexOf(`  ${name}:`);
+    assert.ok(at >= 0, name);
+    const end = lines.findIndex((l, i) => i > at && /^ {0,2}\S/.test(l));
+    return lines.slice(at + 1, end < 0 ? undefined : end).join("\n");
+  };
+  const up = root("start.cmd").split(/\r?\n/).find((l) => / -p daybook-self .* up /.test(l)) ?? "";
+  assert.deepEqual([...up.matchAll(/-f (\S+)/g)].map((m) => m[1].replace(/\\/g, "/")), ["deploy/compose.yaml", "deploy/compose.self.yaml"]);
+  const self = root("deploy/compose.self.yaml");
+  for (const name of ["db", "api", "web", "proxy", "mailpit"]) assert.match(service(self, name), /^ {4}restart: unless-stopped$/m, name);
+  assert.ok(!/^ {2}migrate:/m.test(self));
+  for (const file of ["deploy/compose.yaml", "deploy/compose.release.yaml"]) assert.ok(!/^\s*restart:/m.test(root(file)), file);
+  assert.ok(!root("scripts/e2e-ci.sh").includes("compose.self.yaml"));
+  const pages = ["README.md", ...["how-to", "tutorials", "reference", "explanation"].flatMap((dir) => readdirSync(new URL(`../../../docs/${dir}`, import.meta.url)).filter((f) => f.endsWith(".md")).map((f) => `docs/${dir}/${f}`))];
+  const commands = pages.flatMap((page) => [...root(page).matchAll(/compose -p daybook-self[^`\r\n]*/g)].map((m) => `${page}: ${m[0]}`));
+  assert.ok(commands.length > 0);
+  for (const command of commands) assert.ok(command.includes("compose.self.yaml"), command);
+});
+
 test("production runs the release images by digest and cannot build", () => {
   for (const file of ["deploy/compose.prod.yaml", "deploy/compose.load.yaml"]) {
     const f = root(file);

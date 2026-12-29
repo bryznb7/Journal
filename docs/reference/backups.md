@@ -48,7 +48,7 @@ The [restore drill](../how-to/run-the-restore-drill.md) runs this check every mo
 `scripts/backup-postgres.ps1 -Destination <folder>` does the following, in order; [ADR 0093](../adr/0093-windows-backups-use-restic-in-the-synced-folder.md) gives the reasons:
 
 1. Takes `data/backups/backup.lock`, so a second run logs `FAILED another backup is still running` and stops, without a ping.
-2. Starts the `<project>-db-1` container if it is stopped, and stops it again at the end.
+2. Starts the `<project>-db-1` container if it is stopped, and stops it again at the end, so a stack stopped by hand stays stopped through a restart ([ADR 0094](../adr/0094-the-pc-stack-starts-again-with-docker.md)).
    Removes the unencrypted `.partial` files that a killed run left in `data/backups/` and in the container.
 3. Writes `data/backups/nowment-<UTC yyyyMMdd-HHmmssfff>.dump` with `pg_dump -Fc`, then copies `/data/media` out of `<project>-api-1`, running or stopped, into `data/backups/media/`, replacing the previous run's copy.
    Both are written under a `.partial` name and renamed when complete, and the previous media folder stays until the new one is in place.
