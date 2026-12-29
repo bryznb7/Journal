@@ -2,6 +2,7 @@
 
 Use this page to look up how a password sign-in is checked, what a session holds, and what ends one.
 For the reasons, read [Why sign-in works this way](../explanation/sign-in-and-journal-keys.md).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## The auth secret
 

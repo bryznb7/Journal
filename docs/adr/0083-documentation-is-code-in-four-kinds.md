@@ -35,3 +35,4 @@ Whether a page is the right kind is a review judgement, not a folder check.
 - `test/docs-paths.test.js`: relative links, named paths in `docs/CODEBASE.md` and the four folders, and pointers to a moved README section.
 - `apps/web/test/markdown-lint.test.ts` and `.markdownlint.json`: the Markdown linter (ADR 0091).
 - `test/architecture.test.js`: the C4 diagrams in `docs/explanation/architecture.md`.
+- `docs/reference/openapi.yaml` and `apps/web/test/openapi.test.ts`: the HTTP API, checked against the real routes (ADR 0095).

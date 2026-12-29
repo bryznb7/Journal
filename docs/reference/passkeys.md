@@ -2,6 +2,7 @@
 
 Use this page to look up how passkeys are stored, added, used and removed.
 The decision is [ADR 0071](../adr/0071-passkeys.md); for the reasons in short, read [Why sign-in works this way](../explanation/sign-in-and-journal-keys.md).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## Origin and storage
 

@@ -108,3 +108,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0092](0092-docs-pages-are-checked-against-their-source.md) | Repository | Docs pages hang under one list of code areas, and a check compares them with their source where one can |
 | [0093](0093-windows-backups-use-restic-in-the-synced-folder.md) | Operations | Windows backups use restic in the synced folder, and delete only what they made |
 | [0094](0094-the-pc-stack-starts-again-with-docker.md) | Operations | The PC stack starts again with Docker, and the stacks built from the base file alone do not |
+| [0095](0095-the-http-api-reference-is-written-by-hand-and-checked-against-the-routes.md) | Repository | The HTTP API reference is written by hand and checked against the routes |

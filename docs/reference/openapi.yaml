@@ -1,0 +1,5402 @@
+openapi: 3.1.1
+info:
+  title: Nowment API
+  version: "1"
+  summary: The HTTP API of the Nowment journal, served by apps/api behind Caddy.
+  description: |
+    Every route the Go API registers, with its parameters, bodies and answers.
+    This file is written by hand; `apps/web/test/openapi.test.ts` fails `npm test` when its methods, paths or public routes differ from the registrations in `apps/api/internal/auth` and `apps/api/internal/httpapi`.
+    The bodies and answers are not checked by a test.
+
+    All routes need a session cookie unless they say `security: []`.
+    A POST, PUT, PATCH or DELETE needs an `Origin` header equal to the configured origin, else 403 `FORBIDDEN_ORIGIN`.
+    A POST, PUT, PATCH or DELETE on a signed-in product route (all but `/api/auth/*`, `/api/account*` and `PUT /api/encryption/recovery`) also needs `X-Daybook-Contract` at or above the API's minimum, else 426 `client_outdated`.
+    A write under `/api/journal/`, `/api/thought*`, `/api/wishlist`, `/api/restore`, `/api/import` or `/api/media` answers 409 `encryption_required` or `encryption_in_progress` unless the account's journal is encrypted.
+    Journal text, thought text, titles, names, places and wishlist text travel only as envelopes the browser sealed (see `Envelope`); the answers type them as strings, because an account that is not encrypted yet still reads plain text.
+    Any signed-in route can also answer 503 `session_unavailable` when the session cannot be read, and 499 `client_closed_request` when the browser went away first; not every route repeats them.
+servers:
+  - url: /
+security:
+  - session: []
+tags:
+  - name: health
+    description: Whether the API and its database answer.
+  - name: auth
+    description: Sign-up, sign-in and password resets.
+  - name: account
+    description: The signed-in account, its devices, two-factor sign-in and passkeys.
+  - name: settings
+    description: The account settings.
+  - name: journal
+    description: Dated journal entries, their version history and places.
+  - name: thoughts
+    description: Thoughts and thought types.
+  - name: wishlist
+    description: Goals, stored as wishlist items.
+  - name: read models
+    description: The dashboard, memories and reviews.
+  - name: backup
+    description: Backup export, restore and journal import.
+  - name: reminders
+    description: The daily reminder and the devices it is pushed to.
+  - name: encryption
+    description: The wrapped journal keys and the move of a journal to encryption.
+  - name: media
+    description: Photos and audio.
+paths:
+  /api/health:
+    get:
+      tags:
+        - health
+      operationId: getHealth
+      summary: Report whether the API and its database answer.
+      description: The database ping result is reused for 5 seconds.
+      security: []
+      responses:
+        "200":
+          description: The API is up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: The database ping failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthUnavailable"
+    head:
+      tags:
+        - health
+      operationId: headHealth
+      summary: Check whether the session cookie is still signed in.
+      description: Unlike GET, HEAD needs a session and never answers 200.
+      responses:
+        "401":
+          description: No valid session. A HEAD answer has no body.
+        "404":
+          description: The session is valid; this is the expected answer for a signed-in caller. No body.
+        "503":
+          description: The session could not be checked. No body.
+  /api/auth/register:
+    post:
+      tags:
+        - auth
+      operationId: register
+      summary: Create an account and mail a verification link.
+      description: A sign-up for an address whose account is still unverified replaces that pending account. Limited to 10 attempts per client address in 15 minutes, and 10 verification mails per email when replacing. When the server has a sign-up allowlist, other addresses are refused.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - name
+                - password
+                - ageConfirmed
+              properties:
+                email:
+                  $ref: "#/components/schemas/AuthEmail"
+                name:
+                  $ref: "#/components/schemas/AccountName"
+                password:
+                  $ref: "#/components/schemas/AuthSecret"
+                ageConfirmed:
+                  type: boolean
+                  const: true
+                  description: Confirms the person is 13 or older.
+                botCheckToken:
+                  type: string
+                  description: Turnstile token, checked only when the server has the bot check configured.
+                  maxLength: 2048
+              additionalProperties: false
+      responses:
+        "202":
+          description: Account stored and verification mail sent; no body.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `age_required`, `bot_check_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Sign-up is invite-only (`signup_closed`), or the `Origin` header is not allowed (`FORBIDDEN_ORIGIN`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The email already has an account (`email_in_use`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The bot check did not answer (`bot_check_unavailable`) or the mail could not be sent (`mail_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/auth/verify:
+    post:
+      tags:
+        - auth
+      operationId: verifyEmail
+      summary: Confirm an emailed verification or email-change link.
+      description: With purpose `verify` (the default) the password chosen at sign-up is also required, and success signs in. With purpose `email` the email change takes effect, every session of the account ends and no cookie is set. Limited to 20 attempts per client address in 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  description: Token from the mailed link.
+                purpose:
+                  type: string
+                  enum:
+                    - ""
+                    - verify
+                    - email
+                  default: verify
+                password:
+                  type: string
+                  description: "For `verify`: the auth secret chosen at sign-up. For an account that has not been upgraded, the old password."
+                authSecret:
+                  type: string
+                  description: "For `verify` on an account that has not been upgraded only: the new auth secret. Leave out otherwise."
+              additionalProperties: false
+      responses:
+        "200":
+          description: "Purpose `verify`: the address is verified and the caller signed in."
+          headers:
+            Set-Cookie:
+              description: "The `daybook_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSignedIn"
+        "204":
+          description: "Purpose `email`: the new address is in effect."
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `invalid_token`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "Purpose `verify`: wrong password (`wrong_password`), or the account changed while signing in (`invalid_credentials`)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: The new address was taken meanwhile (`email_in_use`), or an account that has not been upgraded needs `authSecret` (`password_upgrade`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/auth/resend-verification:
+    post:
+      tags:
+        - auth
+      operationId: resendVerification
+      summary: Mail a new verification link.
+      description: Answers 202 whether or not an unverified account exists, and also when rate limited (20 requests per client address, 10 mails per email, in 15 minutes); the mail is sent after the answer.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  $ref: "#/components/schemas/AuthEmail"
+                botCheckToken:
+                  type: string
+                  description: Turnstile token, checked only when the server has the bot check configured.
+                  maxLength: 2048
+              additionalProperties: false
+      responses:
+        "202":
+          description: Accepted; no body.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `bot_check_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "503":
+          description: The bot check service did not answer (`bot_check_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/auth/sign-in:
+    post:
+      tags:
+        - auth
+      operationId: signIn
+      summary: Sign in with email and auth secret.
+      description: Limits per 15 minutes are 50 per client address, 10 per email and address, and 50 per email. Past the per-email limit a `botCheckToken` is required when the bot check is configured. With two-factor on, send `code`; without it the answer is 401 `two_factor_required`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  $ref: "#/components/schemas/AuthEmail"
+                password:
+                  type: string
+                  description: The auth secret. For an account that has not been upgraded, the old password.
+                authSecret:
+                  type: string
+                  description: "Only for an account that has not been upgraded, after 409 `password_upgrade`: the new auth secret."
+                botCheckToken:
+                  type: string
+                  description: Turnstile token, checked only when the server has the bot check configured.
+                  maxLength: 2048
+                code:
+                  type: string
+                  description: A 6-digit authenticator code or a recovery code; spaces, hyphens and letter case are ignored.
+              additionalProperties: false
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: "The `daybook_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSignedIn"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `bot_check_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Wrong email or password (`invalid_credentials`), a second factor is needed (`two_factor_required`) or the code is wrong (`invalid_code`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The address is not verified (`email_unverified`), or the `Origin` header is not allowed (`FORBIDDEN_ORIGIN`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The account has not been upgraded; repeat with `authSecret` (`password_upgrade`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Too many attempts (`rate_limited`), or the bot check is required for this email (`bot_check_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The bot check service did not answer (`bot_check_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/auth/forgot-password:
+    post:
+      tags:
+        - auth
+      operationId: forgotPassword
+      summary: Mail a password reset link.
+      description: Answers 202 whether or not a verified account exists, and also when rate limited (20 requests per client address, 10 mails per email, in 15 minutes); the mail is sent after the answer. The link lasts 1 hour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  $ref: "#/components/schemas/AuthEmail"
+                botCheckToken:
+                  type: string
+                  description: Turnstile token, checked only when the server has the bot check configured.
+                  maxLength: 2048
+              additionalProperties: false
+      responses:
+        "202":
+          description: Accepted; no body.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `bot_check_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "503":
+          description: The bot check service did not answer (`bot_check_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/auth/reset-password:
+    post:
+      tags:
+        - auth
+      operationId: resetPassword
+      summary: Set a new auth secret with a reset token.
+      description: "An account with an encrypted journal must send either `keys` (the journal is kept) or `erase: true` (journal and media are deleted); an unencrypted account sends neither. Success ends every session and removes passkeys and push subscriptions."
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+                - password
+              properties:
+                token:
+                  type: string
+                password:
+                  $ref: "#/components/schemas/AuthSecret"
+                keys:
+                  $ref: "#/components/schemas/AuthKeyInput"
+                erase:
+                  type: boolean
+                  default: false
+              additionalProperties: false
+      responses:
+        "204":
+          description: Password reset; no session is started.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `invalid_token`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: The `keys` or `erase` choice does not match the account's journal (`reset_choice`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/auth/reset-password/key:
+    post:
+      tags:
+        - auth
+      operationId: getResetRecoveryKey
+      summary: Read the wrapped recovery key for a reset token.
+      description: Does not use up the token. Limited, with the other token routes, to 20 per client address in 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+              additionalProperties: false
+      responses:
+        "200":
+          description: The account the token belongs to.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - email
+                  - recovery
+                properties:
+                  email:
+                    type: string
+                  recovery:
+                    oneOf:
+                      - $ref: "#/components/schemas/AuthWrappedKey"
+                      - type: "null"
+                    description: Null when the journal is not encrypted.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `invalid_token`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/auth/sign-out:
+    post:
+      tags:
+        - auth
+      operationId: signOut
+      summary: End this session.
+      description: Takes no body.
+      responses:
+        "204":
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              description: Expires the `daybook_session` cookie.
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/auth/me:
+    get:
+      tags:
+        - auth
+      operationId: getMe
+      summary: Read the signed-in account.
+      responses:
+        "200":
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountProfile"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/name:
+    put:
+      tags:
+        - account
+      operationId: changeName
+      summary: Change the display name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  $ref: "#/components/schemas/AccountName"
+              additionalProperties: false
+      responses:
+        "200":
+          description: The updated account.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountProfile"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/password:
+    put:
+      tags:
+        - account
+      operationId: changePassword
+      summary: Change the auth secret.
+      description: "`keys` is required when the journal is encrypted. Success ends every session including this one, and removes passkeys, push subscriptions and pending reset and email-change links. Counts toward a limit of 10 account-management attempts per account in 15 minutes."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                  description: The account's current auth secret.
+                newPassword:
+                  $ref: "#/components/schemas/AuthSecret"
+                keys:
+                  $ref: "#/components/schemas/AuthKeyInput"
+              additionalProperties: false
+      responses:
+        "204":
+          description: Changed; sign in again.
+          headers:
+            Set-Cookie:
+              description: Expires the `daybook_session` cookie.
+              schema:
+                type: string
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `keys_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/email:
+    put:
+      tags:
+        - account
+      operationId: changeEmail
+      summary: Request a change of email address.
+      description: Mails a confirmation link to the new address; nothing changes until `POST /api/auth/verify` with purpose `email`. `newPassword` is the auth secret that goes with the new address, and `keys` is required when the journal is encrypted. Limited to 5 requests per account and 5 per target address in 24 hours. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - currentPassword
+                - newPassword
+              properties:
+                email:
+                  $ref: "#/components/schemas/AuthEmail"
+                currentPassword:
+                  type: string
+                  description: The account's current auth secret.
+                newPassword:
+                  $ref: "#/components/schemas/AuthSecret"
+                keys:
+                  $ref: "#/components/schemas/AuthKeyInput"
+              additionalProperties: false
+      responses:
+        "202":
+          description: Confirmation mail sent; no body.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `keys_required`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: The address already has an account (`email_in_use`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The mail could not be sent (`mail_unavailable`) or the session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/encryption/recovery:
+    put:
+      tags:
+        - account
+      operationId: changeRecoveryKey
+      summary: Replace the wrapped recovery key.
+      description: Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - recovery
+              properties:
+                currentPassword:
+                  type: string
+                  description: The account's current auth secret.
+                recovery:
+                  $ref: "#/components/schemas/AuthWrappedKey"
+              additionalProperties: false
+      responses:
+        "204":
+          description: Stored.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: The journal is not encrypted (`encryption_state`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account:
+    delete:
+      tags:
+        - account
+      operationId: deleteAccount
+      summary: Delete the account and its data.
+      description: Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+                  description: The account's current auth secret.
+              additionalProperties: false
+      responses:
+        "204":
+          description: Deleted.
+          headers:
+            Set-Cookie:
+              description: Expires the `daybook_session` cookie.
+              schema:
+                type: string
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/sessions:
+    get:
+      tags:
+        - account
+      operationId: listSessions
+      summary: List signed-in devices.
+      description: The current session comes first, then by last use.
+      responses:
+        "200":
+          description: Unexpired sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - sessions
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AccountDeviceSession"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/sessions/{id}:
+    delete:
+      tags:
+        - account
+      operationId: revokeSession
+      summary: Sign one device out.
+      description: Revoking the current session also clears the cookie.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Session id from the session list.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "204":
+          description: Signed out.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: No such session on this account (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/sessions/revoke-others:
+    post:
+      tags:
+        - account
+      operationId: revokeOtherSessions
+      summary: Sign out every other device.
+      description: Takes no body.
+      responses:
+        "200":
+          description: Number of sessions ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - revoked
+                properties:
+                  revoked:
+                    type: integer
+                    format: int64
+                    minimum: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/two-factor:
+    get:
+      tags:
+        - account
+      operationId: getTwoFactorStatus
+      summary: Read the two-factor state.
+      responses:
+        "200":
+          description: State.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - enabled
+                  - recoveryCodesLeft
+                properties:
+                  enabled:
+                    type: boolean
+                  recoveryCodesLeft:
+                    type: integer
+                    minimum: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/two-factor/setup:
+    post:
+      tags:
+        - account
+      operationId: setupTwoFactor
+      summary: Start two-factor setup.
+      description: Stores a pending secret; two-factor is not on until enabled. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+                  description: The account's current auth secret.
+              additionalProperties: false
+      responses:
+        "200":
+          description: The pending secret.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - secret
+                  - uri
+                properties:
+                  secret:
+                    type: string
+                    description: Base32 TOTP secret without padding.
+                  uri:
+                    type: string
+                    description: "`otpauth://totp/` URI (SHA1, 6 digits, 30 seconds)."
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: Two-factor is already on (`two_factor_on`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/two-factor/enable:
+    post:
+      tags:
+        - account
+      operationId: enableTwoFactor
+      summary: Turn two-factor on with a first code.
+      description: Ends every other session and returns the recovery codes, which are not shown again. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  description: Current 6-digit code from the authenticator app.
+              additionalProperties: false
+      responses:
+        "200":
+          description: Two-factor is on.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountRecoveryCodes"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `invalid_code`, `setup_expired`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: Already on (`two_factor_on`), or the pending setup changed (`setup_expired`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/two-factor/disable:
+    post:
+      tags:
+        - account
+      operationId: disableTwoFactor
+      summary: Turn two-factor off.
+      description: Needs the password and an authenticator or recovery code. Code checks are also limited to 10 per account in 15 minutes. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+                - code
+              properties:
+                password:
+                  type: string
+                  description: The account's current auth secret.
+                code:
+                  type: string
+                  description: A 6-digit authenticator code or a recovery code; spaces, hyphens and letter case are ignored.
+              additionalProperties: false
+      responses:
+        "204":
+          description: Two-factor is off.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `invalid_code`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: Already off (`two_factor_off`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/two-factor/recovery-codes:
+    post:
+      tags:
+        - account
+      operationId: regenerateRecoveryCodes
+      summary: Replace the recovery codes.
+      description: The old codes stop working. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+                  description: The account's current auth secret.
+              additionalProperties: false
+      responses:
+        "200":
+          description: New codes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountRecoveryCodes"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: Two-factor is off (`two_factor_off`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/auth/passkey/begin:
+    post:
+      tags:
+        - auth
+      operationId: beginPasskeySignIn
+      summary: Start a passkey sign-in.
+      description: The body is an empty JSON object. Limited to 50 per client address in 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              additionalProperties: false
+      responses:
+        "200":
+          description: Ceremony token and WebAuthn request options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ceremony
+                  - options
+                properties:
+                  ceremony:
+                    type: string
+                  options:
+                    $ref: "#/components/schemas/AuthPasskeyRequestOptions"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: Passkeys are off because the configured origin has no domain name (`passkeys_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/auth/passkey/finish:
+    post:
+      tags:
+        - auth
+      operationId: finishPasskeySignIn
+      summary: Complete a passkey sign-in.
+      description: Body limit 16 KiB. User verification is required and no two-factor code is asked. `keys` in the answer is null. Limited to 50 per client address in 15 minutes.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ceremony
+                - credential
+              properties:
+                ceremony:
+                  type: string
+                  description: The `ceremony` from the matching begin call; single use, valid 5 minutes.
+                credential:
+                  $ref: "#/components/schemas/AuthPasskeyAssertion"
+              additionalProperties: false
+      responses:
+        "200":
+          description: Signed in.
+          headers:
+            Set-Cookie:
+              description: "The `daybook_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSignedIn"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `passkey_expired`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: The passkey was not accepted (`passkey_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The address is not verified (`email_unverified`), or the `Origin` header is not allowed (`FORBIDDEN_ORIGIN`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Passkeys are off because the configured origin has no domain name (`passkeys_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The account has not been upgraded; sign in with the password (`password_upgrade`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/account/passkeys:
+    get:
+      tags:
+        - account
+      operationId: listPasskeys
+      summary: List passkeys.
+      description: Oldest first.
+      responses:
+        "200":
+          description: Passkeys.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - passkeys
+                properties:
+                  passkeys:
+                    type: array
+                    maxItems: 10
+                    items:
+                      $ref: "#/components/schemas/AccountPasskey"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/passkeys/begin:
+    post:
+      tags:
+        - account
+      operationId: beginPasskeyRegistration
+      summary: Start adding a passkey.
+      description: An account keeps at most 10 passkeys. A new call replaces the earlier unfinished one. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+                  description: The account's current auth secret.
+              additionalProperties: false
+      responses:
+        "200":
+          description: Ceremony token and WebAuthn creation options.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ceremony
+                  - options
+                properties:
+                  ceremony:
+                    type: string
+                  options:
+                    $ref: "#/components/schemas/AccountPasskeyCreationOptions"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: Passkeys are off because the configured origin has no domain name (`passkeys_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The account already has 10 passkeys (`passkey_limit`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/passkeys/finish:
+    post:
+      tags:
+        - account
+      operationId: finishPasskeyRegistration
+      summary: Store the new passkey.
+      description: Body limit 16 KiB. The server names the passkey from the authenticator type and the User-Agent. Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - ceremony
+                - credential
+              properties:
+                ceremony:
+                  type: string
+                  description: The `ceremony` from the matching begin call; single use, valid 5 minutes.
+                credential:
+                  $ref: "#/components/schemas/AccountPasskeyAttestation"
+              additionalProperties: false
+      responses:
+        "201":
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - passkey
+                properties:
+                  passkey:
+                    $ref: "#/components/schemas/AccountPasskey"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`, `passkey_expired`, `passkey_failed`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: Passkeys are off because the configured origin has no domain name (`passkeys_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: 10 passkeys already (`passkey_limit`), or this one is already registered (`passkey_exists`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/account/passkeys/{id}:
+    put:
+      tags:
+        - account
+      operationId: renamePasskey
+      summary: Rename a passkey.
+      description: Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Passkey id from the passkey list.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  description: 1 to 64 characters after trimming, no control characters.
+              additionalProperties: false
+      responses:
+        "200":
+          description: Renamed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - passkey
+                properties:
+                  passkey:
+                    $ref: "#/components/schemas/AccountPasskey"
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: No such passkey on this account (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - account
+      operationId: removePasskey
+      summary: Remove a passkey.
+      description: Counts toward a limit of 10 account-management attempts per account in 15 minutes.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Passkey id from the passkey list.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - password
+              properties:
+                password:
+                  type: string
+                  description: The account's current auth secret.
+              additionalProperties: false
+      responses:
+        "204":
+          description: Removed.
+        "400":
+          description: Refused request (`invalid_content_type`, `invalid_input`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: No valid session (`UNAUTHENTICATED`) or the password is wrong (`invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: No such passkey on this account (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: The session could not be checked (`session_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/settings:
+    get:
+      tags:
+        - settings
+      operationId: getSettings
+      summary: Read the account's settings.
+      responses:
+        "200":
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    put:
+      tags:
+        - settings
+      operationId: updateSettings
+      summary: Replace the appearance settings and optionally the birth date.
+      description: An omitted `birthDate` keeps the stored one; null clears it.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+        - $ref: "#/components/parameters/TimeZone"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsUpdate"
+      responses:
+        "200":
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+        "400":
+          description: "`invalid_content_type` (not application/json), `invalid_json` (not exactly one JSON object) or `invalid_input` (a missing or unknown field, a bad value, or a birth date after today)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "413":
+          description: "`request_too_large` (body over 2 MiB)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/status:
+    get:
+      tags:
+        - journal
+      operationId: getJournalStatus
+      summary: Say whether the account has any written day.
+      responses:
+        "200":
+          description: Whether any day has at least one word.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalStatus"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/streak:
+    get:
+      tags:
+        - journal
+      operationId: getJournalStreak
+      summary: Read the current writing streak.
+      description: Counts consecutive written days ending today or yesterday.
+      parameters:
+        - $ref: "#/components/parameters/TimeZone"
+      responses:
+        "200":
+          description: The streak.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalStreak"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/month/{month}:
+    get:
+      tags:
+        - journal
+      operationId: listJournalMonth
+      summary: List the written days of one month.
+      parameters:
+        - name: month
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+      responses:
+        "200":
+          description: Dates with at least one word, ascending.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Date"
+        "400":
+          description: "`invalid_date`: the month is not a real YYYY-MM value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/versions/{date}:
+    get:
+      tags:
+        - journal
+      operationId: listJournalVersions
+      summary: List a day's earlier versions with their full content.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+      responses:
+        "200":
+          description: At most 20 versions, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JournalVersion"
+        "400":
+          description: "`invalid_date`: the date is not a real YYYY-MM-DD value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          description: "`rate_limited`: another export, import, restore or version history request of this account is still running after 10 seconds."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    delete:
+      tags:
+        - journal
+      operationId: deleteJournalVersions
+      summary: Delete a day's version history.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "204":
+          description: The history is gone; the entry itself is unchanged.
+        "400":
+          description: "`invalid_date`: the date is not a real YYYY-MM-DD value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/versions/{date}/previews:
+    get:
+      tags:
+        - journal
+      operationId: listJournalVersionPreviews
+      summary: List a day's earlier versions without their full content.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+      responses:
+        "200":
+          description: At most 20 previews, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/JournalVersionPreview"
+        "400":
+          description: "`invalid_date`: the date is not a real YYYY-MM-DD value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          description: "`rate_limited`: another export, import, restore or version history request of this account is still running after 10 seconds."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/versions/{date}/{id}:
+    get:
+      tags:
+        - journal
+      operationId: getJournalVersion
+      summary: Read one earlier version of a day.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalVersionText"
+        "400":
+          description: "`invalid_date`: the date is not a real YYYY-MM-DD value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: "`NOT_FOUND`: the id is not a positive integer, or the day has no such version."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/journal/{date}:
+    get:
+      tags:
+        - journal
+      operationId: getJournalEntry
+      summary: Read one day's entry.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+      responses:
+        "200":
+          description: The entry; a day never saved has empty content and null place and timestamps.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntry"
+        "400":
+          description: "`invalid_date`: the date is not a real YYYY-MM-DD value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    put:
+      tags:
+        - journal
+      operationId: saveJournalEntry
+      summary: Save one day's entry.
+      description: The save always overwrites. The replaced text may be kept as a version; a stale `base` keeps it and sets `otherDevice` in the answer.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalSave"
+      responses:
+        "200":
+          description: The saved entry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntry"
+        "400":
+          description: "`invalid_content_type` (not application/json), `invalid_json` (not exactly one JSON object), `invalid_entry` (bad `content`, `excerpt`, `words`, `base` or `snapshot`) or `invalid_date`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full` (the account's storage cap)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the account's storage is locked by another write."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/journal/{date}/place:
+    put:
+      tags:
+        - journal
+      operationId: setDayPlace
+      summary: Set or remove one day's place.
+      parameters:
+        - name: date
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalPlace"
+      responses:
+        "200":
+          description: The place as sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPlace"
+        "400":
+          description: "`invalid_content_type` (not application/json), `invalid_json` (not exactly one JSON object), `invalid_place` (the body is not exactly `place`, a sealed string or null) or `invalid_date`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 2 MiB) or `storage_full` (the account's storage cap)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the account's storage is locked by another write."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/dashboard:
+    get:
+      tags:
+        - read models
+      operationId: getDashboard
+      summary: Read the home page summary.
+      description: "`month` selects only the month figures; streak and activity are relative to today."
+      parameters:
+        - name: month
+          in: query
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+        - $ref: "#/components/parameters/TimeZone"
+      responses:
+        "200":
+          description: The summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadModelDashboard"
+        "400":
+          description: "`invalid_input`: `month` is missing or not a real YYYY-MM value."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/memories:
+    get:
+      tags:
+        - read models
+      operationId: listMemories
+      summary: Page back through written days and thoughts.
+      description: A cursor only works with the `timeZone` it was made with.
+      parameters:
+        - name: timeZone
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+          description: IANA time zone used to date thoughts.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1000
+          description: "`nextCursor` of the previous page."
+        - name: before
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Date"
+          description: Start with items dated before this day; ignored when `cursor` is set.
+      responses:
+        "200":
+          description: Up to 20 items, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadModelMemoryPage"
+        "400":
+          description: "`invalid_input`: bad time zone, `before` date or cursor."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/memories/on-this-day:
+    get:
+      tags:
+        - read models
+      operationId: listOnThisDay
+      summary: List what was written on this calendar day in earlier years.
+      description: On 28 February of a non-leap year, 29 February is included.
+      parameters:
+        - name: date
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: timeZone
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 100
+          description: "`UTC` or an Area/City IANA name."
+      responses:
+        "200":
+          description: Up to 20 items, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadModelOnThisDay"
+        "400":
+          description: "`invalid_input`: bad `date` or `timeZone`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/review/written-days:
+    get:
+      tags:
+        - read models
+      operationId: listWrittenDays
+      summary: List every written day.
+      responses:
+        "200":
+          description: All dates with at least one word, ascending.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadModelWrittenDays"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/review/year/{year}:
+    get:
+      tags:
+        - read models
+      operationId: getYearReview
+      summary: Summarise one year of writing.
+      parameters:
+        - name: year
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^\d{4}$
+      responses:
+        "200":
+          description: The review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadModelYearReview"
+        "400":
+          description: "`invalid_input`: the year is not four digits."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/thought-types:
+    get:
+      tags:
+        - thoughts
+      operationId: listThoughtTypes
+      summary: List thought types.
+      description: Ordered by id.
+      responses:
+        "200":
+          description: All of the thought types.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ThoughtType"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    post:
+      tags:
+        - thoughts
+      operationId: createThoughtType
+      summary: Create a thought type.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThoughtTypeInput"
+      responses:
+        "201":
+          description: The created type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThoughtType"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/thought-types/{id}:
+    put:
+      tags:
+        - thoughts
+      operationId: renameThoughtType
+      summary: Rename a thought type.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThoughtTypeInput"
+      responses:
+        "200":
+          description: The renamed type.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThoughtType"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - thoughts
+      operationId: deleteThoughtType
+      summary: Delete a thought type.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/thoughts:
+    get:
+      tags:
+        - thoughts
+      operationId: listThoughts
+      summary: List thoughts.
+      description: Without from and to, the most recently updated come first. With them, returns thoughts created in that range, oldest first.
+      parameters:
+        - name: typeId
+          in: query
+          required: false
+          description: Only thoughts of this type. Cannot be combined with from and to.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: from
+          in: query
+          required: false
+          description: Inclusive lower bound on createdAt (RFC 3339). Requires to.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Exclusive upper bound on createdAt (RFC 3339). Requires from and must be later than it.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Matching thoughts; not paginated.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Thought"
+        "400":
+          description: "`invalid_input`: bad or incomplete date range, or a typeId that is malformed or names no thought type of yours."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    post:
+      tags:
+        - thoughts
+      operationId: createThought
+      summary: Create a thought.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThoughtInput"
+      responses:
+        "201":
+          description: The created thought.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thought"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input` (bad field, or a typeId that names no thought type of yours)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/thoughts/{id}:
+    get:
+      tags:
+        - thoughts
+      operationId: getThought
+      summary: Get one thought.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: The thought.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thought"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    put:
+      tags:
+        - thoughts
+      operationId: updateThought
+      summary: Replace a thought.
+      description: An omitted or null title or typeId clears it. The place is left unchanged.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThoughtInput"
+      responses:
+        "200":
+          description: The updated thought.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thought"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input` (bad field, or a typeId that names no thought type of yours)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - thoughts
+      operationId: deleteThought
+      summary: Delete a thought.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/thoughts/{id}/place:
+    put:
+      tags:
+        - thoughts
+      operationId: setThoughtPlace
+      summary: Set or remove the place of a thought.
+      description: Does not change updatedAt.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThoughtPlace"
+      responses:
+        "200":
+          description: The stored place.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThoughtPlace"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_place`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 2 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/wishlist:
+    get:
+      tags:
+        - wishlist
+      operationId: listWishlistItems
+      summary: List wishlist items.
+      description: Ordered by startsOn, endsOn, then id. Each state is computed against the caller's current date.
+      parameters:
+        - $ref: "#/components/parameters/TimeZone"
+      responses:
+        "200":
+          description: All of the wishlist items.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WishlistItem"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    post:
+      tags:
+        - wishlist
+      operationId: createWishlistItem
+      summary: Create a wishlist item.
+      parameters:
+        - $ref: "#/components/parameters/TimeZone"
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WishlistItemInput"
+      responses:
+        "201":
+          description: The created item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WishlistItem"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, `invalid_input` (bad field, or both completedAt and droppedAt), or `invalid_date_range` (endsOn before startsOn)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/wishlist/{id}:
+    put:
+      tags:
+        - wishlist
+      operationId: updateWishlistItem
+      summary: Replace a wishlist item.
+      description: Omitted optional fields are reset to empty, 0 or null.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/TimeZone"
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WishlistItemInput"
+      responses:
+        "200":
+          description: The updated item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WishlistItem"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, `invalid_input` (bad field, or both completedAt and droppedAt), or `invalid_date_range` (endsOn before startsOn)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 4 MiB) or `storage_full`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the write could not get its lock in time; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - wishlist
+      operationId: deleteWishlistItem
+      summary: Delete a wishlist item.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/reminder:
+    get:
+      tags:
+        - reminders
+      operationId: getReminder
+      summary: Get the reminder settings.
+      description: thisDevice is always false here; use POST /api/reminder/device to check one device.
+      responses:
+        "200":
+          description: Current settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    put:
+      tags:
+        - reminders
+      operationId: saveReminder
+      summary: Set the daily reminder and subscribe this device.
+      description: At most 5 devices per account. previousEndpoint, when it differs from the new endpoint, is unsubscribed.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderInput"
+      responses:
+        "200":
+          description: Saved settings, with thisDevice true.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input` (reminders not set up on the server, invalid fields or time zone, unsupported push service, or too many devices)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "413":
+          description: "`request_too_large` (body over 4096 bytes)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    delete:
+      tags:
+        - reminders
+      operationId: clearReminder
+      summary: Turn reminders off and unsubscribe every device.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "200":
+          description: "Cleared settings: null time and timeZone, 0 devices."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/reminder/device:
+    post:
+      tags:
+        - reminders
+      operationId: checkReminderDevice
+      summary: Check whether a push endpoint is subscribed.
+      description: Changes nothing.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderDevice"
+      responses:
+        "200":
+          description: Settings, with thisDevice set for the given endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "413":
+          description: "`request_too_large` (body over 2048 bytes)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    delete:
+      tags:
+        - reminders
+      operationId: removeReminderDevice
+      summary: Unsubscribe one device.
+      description: Succeeds even if the endpoint was not subscribed. The reminder time is kept.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReminderDevice"
+      responses:
+        "200":
+          description: Settings after removal, with thisDevice false.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Reminder"
+        "400":
+          description: "`invalid_content_type`, `invalid_json`, or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "413":
+          description: "`request_too_large` (body over 2048 bytes)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/backup:
+    get:
+      tags:
+        - backup
+      operationId: getBackup
+      summary: Export the account's backup, or with markdown=1 only its days.
+      description: Text is returned as stored. The full backup carries an ETag, honours If-None-Match and holds no photos, audio, version history or reminder settings; the `markdown=1` form holds only the days and has no ETag, attachment header or size limit. One export, import, restore or version-history read runs per account at a time.
+      parameters:
+        - name: markdown
+          in: query
+          required: false
+          description: Exactly `1` selects the days-only form; any other value gives the full backup.
+          schema:
+            type: string
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The ETag of an earlier full backup, compared as an exact string. Ignored with `markdown=1`.
+          schema:
+            type: string
+        - $ref: "#/components/parameters/TimeZone"
+      responses:
+        "200":
+          description: The full backup document, or the days-only document when `markdown=1`.
+          headers:
+            ETag:
+              description: The quoted content revision. Full backup only.
+              schema:
+                type: string
+            Content-Disposition:
+              description: '`attachment; filename="nowment-<today>.json"`. Full backup only.'
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/BackupDocument"
+                  - $ref: "#/components/schemas/BackupJournalExport"
+        "304":
+          description: The content revision still matches If-None-Match; no body.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "413":
+          description: "`backup_too_large`: the full backup would exceed the 72 MiB a restore accepts."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: "`rate_limited`: another export, import, restore or version-history read held the account's slot for 10 seconds."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/restore:
+    post:
+      tags:
+        - backup
+      operationId: restoreBackup
+      summary: Replace the account's journal with a backup document.
+      description: Replaces the days, thought types, thoughts, wishlist, the appearance settings and the birth date. Version history is cleared, media of days is kept and media of thoughts is deleted. The body is at most 72 MiB.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+        - $ref: "#/components/parameters/TimeZone"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupDocument"
+      responses:
+        "200":
+          description: How many of each item were restored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RestoreCounts"
+        "400":
+          description: "`invalid_content_type`, `invalid_json` or `invalid_backup`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large`: the body is over 72 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "429":
+          description: "`rate_limited`: another export, import, restore or version-history read is running for this account."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the server is already handling two restores or imports."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/import:
+    post:
+      tags:
+        - backup
+      operationId: importJournal
+      summary: Preview or write a batch of imported days.
+      description: With `dryRun` true nothing is written and the answer is the room the days would take. A commit writes in chunks, so a failure can leave earlier chunks saved; an account may make 30 requests in 15 minutes. The body is at most 72 MiB.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+        - $ref: "#/components/parameters/TimeZone"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImportRequest"
+      responses:
+        "200":
+          description: The preview when `dryRun` is true, otherwise the counts of days written.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: "#/components/schemas/ImportPreview"
+                  - $ref: "#/components/schemas/ImportResult"
+        "400":
+          description: "`invalid_content_type`, `invalid_json` or `invalid_import`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "413":
+          description: "`request_too_large` (body over 72 MiB) or `storage_full` (a chunk would pass the account's text cap)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "429":
+          description: "`rate_limited`: too many imports, or another export, import, restore or version-history read is running for this account."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: two restores or imports are already running, or a database lock wait timed out."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/encryption/keys:
+    get:
+      tags:
+        - encryption
+      operationId: getEncryptionKeys
+      summary: Get the account's wrapped journal keys.
+      responses:
+        "200":
+          description: The two wrapped copies of the journal key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionKeys"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: "`no_keys`: the journal has no keys yet."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/encryption/setup:
+    post:
+      tags:
+        - encryption
+      operationId: setupEncryption
+      summary: Turn on encryption for an empty journal.
+      description: Stores the wrapped keys, replaces the thought types with the sealed `types` and marks the journal encrypted. The account must have no encryption yet and no writing.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptionSetupRequest"
+      responses:
+        "204":
+          description: Encryption is on.
+        "400":
+          description: "`invalid_content_type`, `invalid_json` or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "`UNAUTHENTICATED`, or `invalid_credentials` when the current password is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: "`encryption_state` or `journal_not_empty`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "`request_too_large`: the body is over 2 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: a database lock wait timed out."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/encryption/begin:
+    post:
+      tags:
+        - encryption
+      operationId: beginEncryption
+      summary: Start encrypting a journal that already has writing.
+      description: Stores the wrapped keys and marks the journal as migrating, which blocks content writes until finish. A non-empty `types` is refused.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptionBeginRequest"
+      responses:
+        "204":
+          description: The journal is now migrating.
+        "400":
+          description: "`invalid_content_type`, `invalid_json` or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: "`UNAUTHENTICATED`, or `invalid_credentials` when the current password is wrong."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: "`encryption_state`: the account already has encryption on or migrating."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "`request_too_large`: the body is over 2 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: a database lock wait timed out."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/encryption/plain:
+    get:
+      tags:
+        - encryption
+      operationId: getPlainRows
+      summary: Page through rows that are not yet encrypted.
+      description: Only while the journal is migrating. A page holds at most 500 rows of one kind, and for entries, versions and thoughts about 2 MiB of text; pass the returned `after` to get the next page.
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/EncryptionKind"
+        - name: after
+          in: query
+          required: false
+          description: "Cursor: a date for `entries`, a non-negative integer id for the other kinds."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The next plain rows and the progress counts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptionPlainPage"
+        "400":
+          description: "`invalid_input`: unknown kind or bad cursor."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: "`encryption_state`: the journal is not migrating."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/encryption/rows:
+    put:
+      tags:
+        - encryption
+      operationId: sealRows
+      summary: Replace plain rows with their sealed form.
+      description: A row is written only while it is still plain and, for entries, thoughts and wishlist items, its `updatedAt` still matches. The body holds 1 to 500 rows of one kind, at most 8 MiB, and unknown fields are refused.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptionSealRequest"
+      responses:
+        "200":
+          description: The number of rows written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - sealed
+                properties:
+                  sealed:
+                    type: integer
+                    minimum: 0
+        "400":
+          description: "`invalid_content_type`, `invalid_json` or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: "`encryption_state`: the journal is not migrating."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "`request_too_large`: the body is over 8 MiB."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: a database lock wait timed out."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/encryption/finish:
+    post:
+      tags:
+        - encryption
+      operationId: finishEncryption
+      summary: Finish the migration once no plain row is left.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "204":
+          description: Encryption is on.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "409":
+          description: "`encryption_state` or `plain_rows_left`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: a database lock wait timed out."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/media:
+    post:
+      tags:
+        - media
+      operationId: uploadMedia
+      summary: Upload one sealed photo or audio clip.
+      description: The item belongs to exactly one day (`date`) or one thought (`thoughtId`). `file` and `thumb` are raw sealed bytes and `meta` is an envelope; each part appears at most once and `thumb` only for photos. The body is at most 26804224 bytes and an account holds at most 1 GiB.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+        - name: id
+          in: query
+          required: true
+          description: A random id the client picks.
+          schema:
+            type: string
+            pattern: ^[0-9a-f]{32}$
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - photo
+              - audio
+        - name: date
+          in: query
+          required: false
+          description: The day the item belongs to. Send this or `thoughtId`, not both.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: thoughtId
+          in: query
+          required: false
+          description: The thought the item belongs to. Send this or `date`, not both.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - meta
+                - file
+              additionalProperties: false
+              properties:
+                meta:
+                  $ref: "#/components/schemas/Envelope"
+                  description: Sealed details, at most 1 KiB before sealing.
+                file:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: The sealed file, 28 bytes to 25 MiB.
+                thumb:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: The sealed thumbnail of a photo, 28 bytes to 512 KiB.
+      responses:
+        "201":
+          description: The saved item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaItem"
+        "400":
+          description: "`invalid_input` or `invalid_content_type`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          description: "`NOT_FOUND`: the thought is not this account's."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`media_exists`, `encryption_required` or `encryption_in_progress`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "`media_too_large` (the file, the thumbnail or the whole body is over its limit) or `media_full` (the account would pass 1 GiB)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`media_unavailable` (the server has no media storage) or `busy`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      tags:
+        - media
+      operationId: listMedia
+      summary: List media items and the space they use.
+      description: Filter by one of `date`, `thoughtId`, or `from` with `to` (both required, inclusive); with no filter every item is listed.
+      parameters:
+        - name: date
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: thoughtId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: from
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: to
+          in: query
+          required: false
+          description: Not before `from`.
+          schema:
+            $ref: "#/components/schemas/Date"
+      responses:
+        "200":
+          description: The matching items with the account's usage.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaList"
+        "400":
+          description: "`invalid_input`: a bad filter or more than one filter."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/media/{id}:
+    get:
+      tags:
+        - media
+      operationId: getMedia
+      summary: Download the sealed file of one item.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-f]{32}$
+      responses:
+        "200":
+          description: The sealed bytes.
+          headers:
+            Content-Length:
+              schema:
+                type: integer
+            Cache-Control:
+              schema:
+                type: string
+                const: private, max-age=31536000, immutable
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`media_unavailable`: the server has no media storage."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - media
+      operationId: deleteMedia
+      summary: Delete one item and its files.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-f]{32}$
+        - $ref: "#/components/parameters/Contract"
+      responses:
+        "204":
+          description: Deleted.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/EncryptionRequired"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+  /api/media/{id}/thumb:
+    get:
+      tags:
+        - media
+      operationId: getMediaThumbnail
+      summary: Download the sealed thumbnail of one item.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[0-9a-f]{32}$
+      responses:
+        "200":
+          description: The sealed thumbnail bytes.
+          headers:
+            Content-Length:
+              schema:
+                type: integer
+            Cache-Control:
+              schema:
+                type: string
+                const: private, max-age=31536000, immutable
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                contentMediaType: application/octet-stream
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: "`NOT_FOUND`: no such item for this account, or it has no thumbnail."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`media_unavailable`: the server has no media storage."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: daybook_session
+      description: The HttpOnly session cookie that sign-in, verification and passkey sign-in set.
+  parameters:
+    Contract:
+      name: X-Daybook-Contract
+      in: header
+      required: true
+      description: The web build's API contract number; below the API's minimum, a write answers 426 `client_outdated`.
+      schema:
+        type: integer
+        minimum: 1
+    TimeZone:
+      name: X-Daybook-Time-Zone
+      in: header
+      required: false
+      description: The browser's IANA time zone, used for "today"; when missing or not `UTC` or an Area/City name, the API uses the date in Asia/Taipei.
+      schema:
+        type: string
+        examples:
+          - Europe/London
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              description: A stable machine-readable code such as `invalid_input` or `NOT_FOUND`.
+            message:
+              type: string
+              description: A sentence the web app may show.
+    Envelope:
+      type: string
+      pattern: ^e1\.[A-Za-z0-9_-]+$
+      description: Text the browser sealed with the account's journal key, `e1.` and unpadded base64url of IV, AES-256-GCM ciphertext and tag. The API checks only the shape and the size of the plain text it holds, whose limits are the constants in `apps/api/internal/envelope/envelope.go` (`MaxDayBytes` for journal, thought and goal note text, `MaxExcerptBytes`, `MaxTitleBytes`, `MaxNameBytes` and `MaxPlaceBytes`).
+    Date:
+      type: string
+      format: date
+      pattern: ^\d{4}-\d{2}-\d{2}$
+    AuthEmail:
+      type: string
+      format: email
+      maxLength: 254
+      description: A bare address; trimmed and lowercased by the API.
+    AuthSecret:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{43}$
+      description: "The secret the browser derives from the password: 32 bytes as unpadded base64url."
+    AuthWrappedKey:
+      type: string
+      pattern: ^e1\.[A-Za-z0-9_-]{80}$
+      description: A journal key wrapped by the browser, an `e1.` envelope of 32 bytes.
+    AuthKeyInput:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          $ref: "#/components/schemas/AuthWrappedKey"
+      additionalProperties: false
+    AuthSignedIn:
+      allOf:
+        - $ref: "#/components/schemas/AccountProfile"
+        - type: object
+          required:
+            - keys
+          properties:
+            keys:
+              oneOf:
+                - $ref: "#/components/schemas/AuthWrappedKeys"
+                - type: "null"
+              description: Null for an unencrypted journal and after passkey sign-in.
+    AuthWrappedKeys:
+      type: object
+      required:
+        - password
+        - recovery
+      properties:
+        password:
+          $ref: "#/components/schemas/AuthWrappedKey"
+        recovery:
+          $ref: "#/components/schemas/AuthWrappedKey"
+    AccountName:
+      type: string
+      minLength: 1
+      maxLength: 80
+      description: 1 to 80 characters after trimming, no line breaks.
+    AccountProfile:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - encryption
+      properties:
+        id:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        encryption:
+          type: string
+          enum:
+            - none
+            - migrating
+            - on
+    AccountDeviceSession:
+      type: object
+      required:
+        - id
+        - label
+        - createdAt
+        - lastSeenAt
+        - current
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+          maxLength: 64
+          description: Browser and system from the User-Agent; may be empty.
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+    AccountRecoveryCodes:
+      type: object
+      required:
+        - recoveryCodes
+      properties:
+        recoveryCodes:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items:
+            type: string
+            pattern: ^[2-9a-hjkmnp-z]{5}-[2-9a-hjkmnp-z]{5}$
+    AccountPasskey:
+      type: object
+      required:
+        - id
+        - name
+        - createdAt
+        - lastUsedAt
+        - synced
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        synced:
+          type: boolean
+    AuthPasskeyRequestOptions:
+      type: object
+      required:
+        - challenge
+      properties:
+        challenge:
+          type: string
+          description: Unpadded base64url.
+        timeout:
+          type: integer
+        rpId:
+          type: string
+        userVerification:
+          type: string
+      description: WebAuthn `PublicKeyCredentialRequestOptionsJSON`.
+    AccountPasskeyCreationOptions:
+      type: object
+      required:
+        - rp
+        - user
+        - challenge
+      properties:
+        rp:
+          type: object
+        user:
+          type: object
+        challenge:
+          type: string
+          description: Unpadded base64url.
+        pubKeyCredParams:
+          type: array
+          items:
+            type: object
+        timeout:
+          type: integer
+        excludeCredentials:
+          type: array
+          items:
+            type: object
+        authenticatorSelection:
+          type: object
+      description: WebAuthn `PublicKeyCredentialCreationOptionsJSON`.
+    AuthPasskeyAssertion:
+      type: object
+      required:
+        - id
+        - rawId
+        - type
+        - response
+      properties:
+        id:
+          type: string
+          description: Unpadded base64url.
+        rawId:
+          type: string
+          description: Unpadded base64url.
+        type:
+          type: string
+          const: public-key
+        authenticatorAttachment:
+          type: string
+        clientExtensionResults:
+          type: object
+        response:
+          type: object
+          required:
+            - clientDataJSON
+            - authenticatorData
+            - signature
+          properties:
+            clientDataJSON:
+              type: string
+              description: Unpadded base64url.
+            authenticatorData:
+              type: string
+              description: Unpadded base64url.
+            signature:
+              type: string
+              description: Unpadded base64url.
+            userHandle:
+              type: string
+              description: Unpadded base64url.
+      description: WebAuthn `AuthenticationResponseJSON`.
+    AccountPasskeyAttestation:
+      type: object
+      required:
+        - id
+        - rawId
+        - type
+        - response
+      properties:
+        id:
+          type: string
+          description: Unpadded base64url.
+        rawId:
+          type: string
+          description: Unpadded base64url.
+        type:
+          type: string
+          const: public-key
+        authenticatorAttachment:
+          type: string
+        clientExtensionResults:
+          type: object
+        response:
+          type: object
+          required:
+            - clientDataJSON
+            - attestationObject
+          properties:
+            clientDataJSON:
+              type: string
+              description: Unpadded base64url.
+            attestationObject:
+              type: string
+              description: Unpadded base64url.
+            transports:
+              type: array
+              items:
+                type: string
+      description: WebAuthn `RegistrationResponseJSON`.
+    HealthStatus:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          const: true
+        mailNearLimit:
+          const: true
+          description: Present only when outgoing mail is near its limit.
+    HealthUnavailable:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          const: false
+    Settings:
+      type: object
+      required:
+        - appearanceMode
+        - accentColor
+        - birthDate
+      properties:
+        appearanceMode:
+          type: string
+          enum:
+            - light
+            - dark
+            - system
+        accentColor:
+          type: string
+          enum:
+            - green
+            - blue
+            - plum
+            - terracotta
+            - gold
+        birthDate:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+    SettingsUpdate:
+      type: object
+      required:
+        - appearanceMode
+        - accentColor
+      properties:
+        appearanceMode:
+          type: string
+          enum:
+            - light
+            - dark
+            - system
+        accentColor:
+          type: string
+          enum:
+            - green
+            - blue
+            - plum
+            - terracotta
+            - gold
+        birthDate:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+      additionalProperties: false
+    JournalStatus:
+      type: object
+      required:
+        - hasEntries
+      properties:
+        hasEntries:
+          type: boolean
+    JournalStreak:
+      type: object
+      required:
+        - count
+        - endsOn
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        endsOn:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+    JournalEntry:
+      type: object
+      required:
+        - date
+        - content
+        - place
+        - createdAt
+        - updatedAt
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        content:
+          type: string
+          description: The stored text, normally an envelope; empty when nothing is written.
+        place:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        otherDevice:
+          type: boolean
+          description: Only in a save answer, as true, when text saved elsewhere was kept as a version.
+    JournalSave:
+      type: object
+      required:
+        - content
+        - excerpt
+        - words
+      properties:
+        content:
+          $ref: "#/components/schemas/Envelope"
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+          description: The word count the browser counted, at most `MaxWordsInDay` in `apps/api/internal/envelope/envelope.go`.
+        base:
+          type:
+            - string
+            - "null"
+          description: The `updatedAt` the editor started from.
+        snapshot:
+          type:
+            - boolean
+            - "null"
+          description: True asks to keep the replaced text as a version.
+    JournalPlace:
+      type: object
+      required:
+        - place
+      properties:
+        place:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+      additionalProperties: false
+    JournalVersion:
+      type: object
+      required:
+        - content
+        - savedAt
+      properties:
+        content:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+    JournalVersionPreview:
+      type: object
+      required:
+        - id
+        - savedAt
+        - words
+        - excerpt
+      properties:
+        id:
+          type: integer
+        savedAt:
+          type: string
+          format: date-time
+        words:
+          type: integer
+          minimum: 0
+        excerpt:
+          type: string
+    JournalVersionText:
+      type: object
+      required:
+        - id
+        - savedAt
+        - content
+      properties:
+        id:
+          type: integer
+        savedAt:
+          type: string
+          format: date-time
+        content:
+          type: string
+    ReadModelDashboard:
+      type: object
+      required:
+        - month
+        - streak
+        - recentThoughts
+        - wishlist
+        - birthDate
+        - activity
+      properties:
+        month:
+          type: object
+          required:
+            - daysWritten
+            - wordsWritten
+            - elapsedDays
+            - completionPercent
+          properties:
+            daysWritten:
+              type: integer
+              minimum: 0
+            wordsWritten:
+              type: integer
+              minimum: 0
+            elapsedDays:
+              type: integer
+              minimum: 0
+            completionPercent:
+              type: integer
+              minimum: 0
+        streak:
+          $ref: "#/components/schemas/JournalStreak"
+        recentThoughts:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/Thought"
+          description: Most recently updated first.
+        wishlist:
+          type: object
+          required:
+            - active
+            - completed
+            - dropped
+          properties:
+            active:
+              type: integer
+              minimum: 0
+            completed:
+              type: integer
+              minimum: 0
+            dropped:
+              type: integer
+              minimum: 0
+        birthDate:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReadModelDayWords"
+          description: Written days from 370 days before today through today.
+    ReadModelDayWords:
+      type: object
+      required:
+        - date
+        - words
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        words:
+          type: integer
+          minimum: 0
+    ReadModelMemory:
+      oneOf:
+        - $ref: "#/components/schemas/ReadModelJournalMemory"
+        - $ref: "#/components/schemas/ReadModelThoughtMemory"
+    ReadModelJournalMemory:
+      type: object
+      required:
+        - kind
+        - date
+        - occurredOn
+        - excerpt
+        - wordCount
+      properties:
+        kind:
+          const: journal
+        date:
+          $ref: "#/components/schemas/Date"
+        occurredOn:
+          $ref: "#/components/schemas/Date"
+        excerpt:
+          type: string
+        wordCount:
+          type: integer
+          minimum: 0
+    ReadModelThoughtMemory:
+      type: object
+      required:
+        - kind
+        - id
+        - occurredOn
+        - createdAt
+        - title
+        - typeName
+        - excerpt
+      properties:
+        kind:
+          const: thought
+        id:
+          type: integer
+        occurredOn:
+          $ref: "#/components/schemas/Date"
+        createdAt:
+          type: string
+          format: date-time
+        title:
+          type:
+            - string
+            - "null"
+        typeName:
+          type: string
+        excerpt:
+          type: string
+    ReadModelMemoryPage:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ReadModelMemory"
+        nextCursor:
+          type:
+            - string
+            - "null"
+    ReadModelOnThisDay:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/ReadModelMemory"
+    ReadModelWrittenDays:
+      type: object
+      required:
+        - dates
+      properties:
+        dates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Date"
+    ReadModelYearReview:
+      type: object
+      required:
+        - year
+        - daysWritten
+        - totalWords
+        - longestEntry
+        - busiestWeekday
+        - longestStreak
+        - days
+      properties:
+        year:
+          type: integer
+        daysWritten:
+          type: integer
+          minimum: 0
+        totalWords:
+          type: integer
+          minimum: 0
+        longestEntry:
+          oneOf:
+            - $ref: "#/components/schemas/ReadModelDayWords"
+            - type: "null"
+        busiestWeekday:
+          oneOf:
+            - type: object
+              required:
+                - weekday
+                - days
+              properties:
+                weekday:
+                  type: integer
+                  minimum: 0
+                  maximum: 6
+                  description: 0 is Sunday.
+                days:
+                  type: integer
+                  minimum: 0
+            - type: "null"
+        longestStreak:
+          oneOf:
+            - type: object
+              required:
+                - count
+                - startsOn
+                - endsOn
+              properties:
+                count:
+                  type: integer
+                  minimum: 0
+                startsOn:
+                  $ref: "#/components/schemas/Date"
+                endsOn:
+                  $ref: "#/components/schemas/Date"
+            - type: "null"
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReadModelDayWords"
+    ThoughtType:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          description: Sealed name.
+    ThoughtTypeInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          $ref: "#/components/schemas/Envelope"
+    Thought:
+      type: object
+      required:
+        - id
+        - typeId
+        - typeName
+        - title
+        - content
+        - place
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        typeId:
+          type:
+            - integer
+            - "null"
+        typeName:
+          type: string
+          description: Sealed name of the type, or the plain text Uncategorized when there is none.
+        title:
+          type:
+            - string
+            - "null"
+          description: Sealed title.
+        content:
+          type: string
+          description: Sealed content.
+        place:
+          type:
+            - string
+            - "null"
+          description: Sealed place.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ThoughtInput:
+      type: object
+      required:
+        - content
+        - excerpt
+        - words
+      properties:
+        content:
+          $ref: "#/components/schemas/Envelope"
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+          description: The word count the browser counted, at most `MaxWordsInDay` in `apps/api/internal/envelope/envelope.go`.
+        title:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+        typeId:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 9007199254740991
+    ThoughtPlace:
+      type: object
+      required:
+        - place
+      additionalProperties: false
+      properties:
+        place:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+    WishlistItem:
+      type: object
+      required:
+        - id
+        - title
+        - notes
+        - category
+        - progress
+        - startsOn
+        - endsOn
+        - completedAt
+        - droppedAt
+        - createdAt
+        - updatedAt
+        - state
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          description: Sealed title.
+        notes:
+          type: string
+          description: Sealed notes, or an empty string.
+        category:
+          type: string
+          description: Sealed category.
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        startsOn:
+          $ref: "#/components/schemas/Date"
+        endsOn:
+          $ref: "#/components/schemas/Date"
+        completedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        droppedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        state:
+          type: string
+          enum:
+            - complete
+            - dropped
+            - upcoming
+            - active
+            - overdue
+    WishlistItemInput:
+      type: object
+      required:
+        - title
+        - category
+        - startsOn
+        - endsOn
+      properties:
+        title:
+          $ref: "#/components/schemas/Envelope"
+        notes:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: string
+              const: ""
+            - type: "null"
+        category:
+          $ref: "#/components/schemas/Envelope"
+        progress:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 100
+          default: 0
+        startsOn:
+          $ref: "#/components/schemas/Date"
+        endsOn:
+          $ref: "#/components/schemas/Date"
+          description: Not before startsOn.
+        completedAt:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$
+          description: UTC as YYYY-MM-DDTHH:MM:SS.sssZ. Not allowed together with droppedAt.
+        droppedAt:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$
+          description: UTC as YYYY-MM-DDTHH:MM:SS.sssZ. Not allowed together with completedAt.
+    Reminder:
+      type: object
+      required:
+        - time
+        - timeZone
+        - devices
+        - thisDevice
+        - publicKey
+      properties:
+        time:
+          type:
+            - string
+            - "null"
+          description: 24-hour HH:MM.
+        timeZone:
+          type:
+            - string
+            - "null"
+        devices:
+          type: integer
+          minimum: 0
+        thisDevice:
+          type: boolean
+        publicKey:
+          type:
+            - string
+            - "null"
+          description: The server VAPID public key; null when reminders are not set up.
+    ReminderInput:
+      type: object
+      required:
+        - time
+        - timeZone
+        - subscription
+      additionalProperties: false
+      properties:
+        time:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+        timeZone:
+          type: string
+          maxLength: 100
+          description: UTC or an IANA Area/Location name.
+        previousEndpoint:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        subscription:
+          type: object
+          required:
+            - endpoint
+            - keys
+          additionalProperties: false
+          properties:
+            endpoint:
+              type: string
+              format: uri
+              minLength: 1
+              maxLength: 1024
+              description: An https URL with no port or user info, on a supported push service (Google FCM, Mozilla, Apple or Windows).
+            keys:
+              type: object
+              required:
+                - p256dh
+                - auth
+              additionalProperties: false
+              properties:
+                p256dh:
+                  type: string
+                  description: Unpadded base64url of 65 bytes.
+                auth:
+                  type: string
+                  description: Unpadded base64url of 16 bytes.
+    ReminderDevice:
+      type: object
+      required:
+        - endpoint
+      additionalProperties: false
+      properties:
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 1024
+    BackupTimestamp:
+      type: string
+      format: date-time
+      pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$
+    BackupDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - exportedAt
+        - settings
+        - dailyEntries
+        - thoughtTypes
+        - thoughts
+        - wishlistItems
+      properties:
+        schemaVersion:
+          type: integer
+          const: 6
+        exportedAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+        settings:
+          $ref: "#/components/schemas/BackupSettings"
+        dailyEntries:
+          type: array
+          description: A restore refuses two entries with the same date.
+          items:
+            $ref: "#/components/schemas/BackupDailyEntry"
+        thoughtTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupThoughtType"
+        thoughts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupThought"
+        wishlistItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupWishlistItem"
+    BackupJournalExport:
+      type: object
+      required:
+        - schemaVersion
+        - dailyEntries
+      properties:
+        schemaVersion:
+          type: integer
+          const: 6
+        dailyEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupDailyEntry"
+    BackupSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - appearanceMode
+        - accentColor
+        - birthDate
+      properties:
+        appearanceMode:
+          type: string
+          enum:
+            - light
+            - dark
+            - system
+        accentColor:
+          type: string
+          enum:
+            - green
+            - blue
+            - plum
+            - terracotta
+            - gold
+        birthDate:
+          description: A restore refuses a date in the future.
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+    BackupDailyEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - content
+        - words
+        - excerpt
+        - place
+        - createdAt
+        - updatedAt
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        content:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        place:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+        updatedAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+    BackupThoughtType:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+        name:
+          $ref: "#/components/schemas/Envelope"
+    BackupThought:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - typeId
+        - title
+        - content
+        - words
+        - excerpt
+        - place
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+        typeId:
+          type:
+            - integer
+            - "null"
+          format: int64
+          description: The `id` of a type in `thoughtTypes`.
+        title:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+        content:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        place:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+        updatedAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+    BackupWishlistItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - notes
+        - timeframe
+        - category
+        - progress
+        - startsOn
+        - endsOn
+        - completedAt
+        - droppedAt
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 9007199254740991
+        title:
+          $ref: "#/components/schemas/Envelope"
+        notes:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: string
+              const: ""
+        timeframe:
+          type: string
+          const: custom
+        category:
+          $ref: "#/components/schemas/Envelope"
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+        startsOn:
+          $ref: "#/components/schemas/Date"
+        endsOn:
+          $ref: "#/components/schemas/Date"
+          description: Not before `startsOn`.
+        completedAt:
+          description: At most one of `completedAt` and `droppedAt` is set.
+          oneOf:
+            - $ref: "#/components/schemas/BackupTimestamp"
+            - type: "null"
+        droppedAt:
+          oneOf:
+            - $ref: "#/components/schemas/BackupTimestamp"
+            - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+        updatedAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+    RestoreCounts:
+      type: object
+      required:
+        - dailyEntries
+        - thoughtTypes
+        - thoughts
+        - wishlistItems
+      properties:
+        dailyEntries:
+          type: integer
+        thoughtTypes:
+          type: integer
+        thoughts:
+          type: integer
+        wishlistItems:
+          type: integer
+    ImportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - entries
+        - dryRun
+      properties:
+        dryRun:
+          type: boolean
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          description: Dates must not repeat.
+          items:
+            $ref: "#/components/schemas/ImportEntry"
+    ImportEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - action
+        - content
+        - excerpt
+        - words
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+          description: No later than tomorrow in the request's time zone.
+        action:
+          type: string
+          enum:
+            - create
+            - merge
+            - replace
+          description: Only selects which count the day adds to; the sent text is what gets stored.
+        content:
+          $ref: "#/components/schemas/Envelope"
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 1
+    ImportPreview:
+      type: object
+      required:
+        - bytes
+        - used
+        - cap
+      properties:
+        bytes:
+          type: integer
+          format: int64
+          description: Bytes the days would add.
+        used:
+          type: integer
+          format: int64
+          description: Bytes the account uses now.
+        cap:
+          type: integer
+          format: int64
+          description: The account's text cap in bytes.
+    ImportResult:
+      type: object
+      required:
+        - created
+        - merged
+        - replaced
+      properties:
+        created:
+          type: integer
+        merged:
+          type: integer
+        replaced:
+          type: integer
+    EncryptionKeys:
+      type: object
+      required:
+        - version
+        - password
+        - recovery
+      properties:
+        version:
+          type: integer
+        password:
+          $ref: "#/components/schemas/Envelope"
+        recovery:
+          $ref: "#/components/schemas/Envelope"
+    EncryptionAuthSecret:
+      type: string
+      pattern: ^[A-Za-z0-9_-]{43}$
+      description: The 32-byte secret the browser derives from the password, as unpadded base64url.
+    EncryptionWrappedKey:
+      $ref: "#/components/schemas/Envelope"
+      minLength: 83
+      maxLength: 83
+      description: The journal key sealed for the password or the recovery key.
+    EncryptionSetupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - currentPassword
+        - password
+        - recovery
+      properties:
+        currentPassword:
+          $ref: "#/components/schemas/EncryptionAuthSecret"
+        password:
+          $ref: "#/components/schemas/EncryptionWrappedKey"
+        recovery:
+          $ref: "#/components/schemas/EncryptionWrappedKey"
+        types:
+          type: array
+          maxItems: 50
+          description: Sealed thought type names that replace the current types.
+          items:
+            $ref: "#/components/schemas/Envelope"
+    EncryptionBeginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - currentPassword
+        - password
+        - recovery
+      properties:
+        currentPassword:
+          $ref: "#/components/schemas/EncryptionAuthSecret"
+        password:
+          $ref: "#/components/schemas/EncryptionWrappedKey"
+        recovery:
+          $ref: "#/components/schemas/EncryptionWrappedKey"
+        types:
+          type: array
+          maxItems: 0
+    EncryptionKind:
+      type: string
+      enum:
+        - entries
+        - versions
+        - thoughts
+        - types
+        - wishlist
+    EncryptionPlainPage:
+      type: object
+      required:
+        - kind
+        - rows
+        - after
+        - left
+        - total
+      properties:
+        kind:
+          $ref: "#/components/schemas/EncryptionKind"
+        rows:
+          type: array
+          description: Rows of the requested kind, with text still unsealed.
+          items:
+            anyOf:
+              - $ref: "#/components/schemas/EncryptionPlainEntry"
+              - $ref: "#/components/schemas/EncryptionPlainVersion"
+              - $ref: "#/components/schemas/EncryptionPlainThought"
+              - $ref: "#/components/schemas/EncryptionPlainType"
+              - $ref: "#/components/schemas/EncryptionPlainWish"
+        after:
+          type:
+            - string
+            - "null"
+          description: Cursor of the last row, null when the page is empty.
+        left:
+          type: integer
+          format: int64
+          description: Plain rows left in the account.
+        total:
+          type: integer
+          format: int64
+          description: All rows in the account.
+    EncryptionPlainEntry:
+      type: object
+      required:
+        - date
+        - content
+        - updatedAt
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        content:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    EncryptionPlainVersion:
+      type: object
+      required:
+        - id
+        - date
+        - content
+      properties:
+        id:
+          type: integer
+          format: int64
+        date:
+          $ref: "#/components/schemas/Date"
+        content:
+          type: string
+    EncryptionPlainThought:
+      type: object
+      required:
+        - id
+        - title
+        - content
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type:
+            - string
+            - "null"
+        content:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    EncryptionPlainType:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    EncryptionPlainWish:
+      type: object
+      required:
+        - id
+        - title
+        - notes
+        - category
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        notes:
+          type: string
+        category:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    EncryptionSealRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - kind
+            - rows
+          properties:
+            kind:
+              type: string
+              const: entries
+            rows:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/EncryptionSealedEntry"
+        - type: object
+          additionalProperties: false
+          required:
+            - kind
+            - rows
+          properties:
+            kind:
+              type: string
+              const: versions
+            rows:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/EncryptionSealedVersion"
+        - type: object
+          additionalProperties: false
+          required:
+            - kind
+            - rows
+          properties:
+            kind:
+              type: string
+              const: thoughts
+            rows:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/EncryptionSealedThought"
+        - type: object
+          additionalProperties: false
+          required:
+            - kind
+            - rows
+          properties:
+            kind:
+              type: string
+              const: types
+            rows:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/EncryptionSealedType"
+        - type: object
+          additionalProperties: false
+          required:
+            - kind
+            - rows
+          properties:
+            kind:
+              type: string
+              const: wishlist
+            rows:
+              type: array
+              minItems: 1
+              maxItems: 500
+              items:
+                $ref: "#/components/schemas/EncryptionSealedWish"
+    EncryptionSealedEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - date
+        - content
+        - excerpt
+        - updatedAt
+      properties:
+        date:
+          $ref: "#/components/schemas/Date"
+        content:
+          $ref: "#/components/schemas/Envelope"
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+        updatedAt:
+          type: string
+          format: date-time
+    EncryptionSealedVersion:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - content
+        - excerpt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        date:
+          type: string
+          description: Accepted and ignored.
+        content:
+          $ref: "#/components/schemas/Envelope"
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+    EncryptionSealedThought:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - content
+        - excerpt
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: "null"
+        content:
+          $ref: "#/components/schemas/Envelope"
+        excerpt:
+          $ref: "#/components/schemas/Envelope"
+        words:
+          type: integer
+          minimum: 0
+        updatedAt:
+          type: string
+          format: date-time
+    EncryptionSealedType:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          $ref: "#/components/schemas/Envelope"
+    EncryptionSealedWish:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - category
+        - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          $ref: "#/components/schemas/Envelope"
+        notes:
+          oneOf:
+            - $ref: "#/components/schemas/Envelope"
+            - type: string
+              const: ""
+        category:
+          $ref: "#/components/schemas/Envelope"
+        updatedAt:
+          type: string
+          format: date-time
+    MediaItem:
+      type: object
+      required:
+        - id
+        - kind
+        - date
+        - thoughtId
+        - bytes
+        - thumbBytes
+        - meta
+        - createdAt
+      properties:
+        id:
+          type: string
+          pattern: ^[0-9a-f]{32}$
+        kind:
+          type: string
+          enum:
+            - photo
+            - audio
+        date:
+          oneOf:
+            - $ref: "#/components/schemas/Date"
+            - type: "null"
+        thoughtId:
+          type:
+            - integer
+            - "null"
+          format: int64
+        bytes:
+          type: integer
+          format: int64
+          description: Sealed file size.
+        thumbBytes:
+          type: integer
+          format: int64
+          description: Sealed thumbnail size, 0 when there is none.
+        meta:
+          $ref: "#/components/schemas/Envelope"
+        createdAt:
+          type: string
+          format: date-time
+    MediaList:
+      type: object
+      required:
+        - items
+        - used
+        - cap
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaItem"
+        used:
+          type: integer
+          format: int64
+          description: Bytes of all the account's files and thumbnails.
+        cap:
+          type: integer
+          format: int64
+          description: The account's media limit in bytes.
+  responses:
+    Unauthenticated:
+      description: No valid session, `UNAUTHENTICATED`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ForbiddenOrigin:
+      description: The `Origin` header is not the configured origin, `FORBIDDEN_ORIGIN`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ClientOutdated:
+      description: The web build is older than the API accepts, `client_outdated`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    EncryptionRequired:
+      description: The journal is not encrypted yet (`encryption_required`) or is being encrypted (`encryption_in_progress`).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: No such item for this account, `NOT_FOUND`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: Too many attempts, `rate_limited`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    StorageError:
+      description: The database failed, `storage_error`.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

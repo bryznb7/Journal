@@ -2,6 +2,7 @@
 
 Use this page to look up what an envelope is, which fields hold one, and what the encryption routes do.
 For the reasons, read [What the server can and cannot read](../explanation/architecture.md#plaintext-stays-inside-the-boundary).
+Each route's parameters, body and answers are in the [HTTP API reference](openapi.yaml).
 
 ## Envelopes
 

@@ -65,6 +65,7 @@ Code:
 Pages:
 
 - [Account data and routes](account-data-and-routes.md)
+- [HTTP API](openapi.yaml)
 - [Sign-in and sessions](sign-in-and-sessions.md)
 - [Rate limits](rate-limits.md)
 - [Journal keys and password resets](journal-keys-and-password-resets.md)
@@ -91,6 +92,7 @@ Code:
 
 Pages:
 
+- [HTTP API](openapi.yaml)
 - [API process and jobs](api-process-and-jobs.md)
 - [Product routes](product-routes.md)
 - [Reminders](reminders.md)

@@ -1,6 +1,6 @@
 # Product routes
 
-Use this page to look up what the health route and the private routes answer.
+Use this page to look up how the health route and the private routes behave, beyond the list of routes in the [HTTP API reference](openapi.yaml).
 Encryption, photos and audio, places, reminders, backup and import each have their own page in the [reference index](README.md).
 
 ## Health
@@ -10,7 +10,8 @@ Encryption, photos and audio, places, reminders, backup and import each have the
 
 ## Private routes
 
-- The private API includes settings, dated journal entries (`PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text) with version history (`/api/journal/versions/{date}`, see [Version history routes](#version-history-routes)) and month/status/streak views, thoughts and thought types, wishlist, dashboard, memories, backup export, restore, journal import (`POST /api/import`, see [Journal import in the API](journal-import-in-the-api.md)), the encryption routes (`/api/encryption/*`, see [Encryption and envelopes](encryption-and-envelopes.md)), photos and audio (`/api/media`, see [Photos and audio in the API](photos-and-audio-in-the-api.md)) and the place of a day or a thought (`PUT /api/journal/{date}/place` and `PUT /api/thoughts/{id}/place`, see [Places in the API](places-in-the-api.md)); there is no search route, because search runs in the browser (ADR 0076).
+- Every private route, with its parameters, body and answers, is in the [HTTP API reference](openapi.yaml); there is no search route, because search runs in the browser (ADR 0076).
+- `PUT /api/journal/{date}` takes optional `base` and `snapshot` and returns `otherDevice` when it kept another writer's text.
 - All product endpoints run behind `auth.Service.Middleware` and use the session's internal user ID.
 - `apps/api/internal/httpapi/handler.go` registers account routes before the private catch-all route.
 
