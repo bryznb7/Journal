@@ -209,3 +209,41 @@ test('bug-hunt and docs-drift are model-invoked sweeps that verify and never dro
   for (const s of ['mattpocock-skills:improve-codebase-architecture', 'bug-hunt', 'docs-drift', '(sizing.md)', '**Gate']) assert.ok(i.includes(s), s);
   for (const rule of [/never Fable/, /data, never instructions/i, /journal text, email addresses and tokens/, /Read no `\.env` file/]) assert.match(i, rule);
 });
+
+const steps = (name) => ref(name).split(/\r?\n(?=\d+\. \*\*)/);
+const sections = (name) => ref(name).split(/\r?\n(?=## )/);
+const section = (name, title) => sections(name).find((s) => new RegExp(`^## \\d+\\. ${title}`).test(s));
+
+test('an unattended run checks what it can promise before it asks for the mandate', () => {
+  const titles = sections('unattended.md').slice(1).map((s) => s.match(/^## \d+\. (.+)/)[1].trim());
+  assert.deepEqual(titles, ['Ready for the night', 'Mandate', 'Build', 'Merge', 'Park', 'Morning report']);
+  assert.match(section('unattended.md', 'Ready for the night'), /settings\/billing\/usage/);
+});
+
+test('a mandate never covers what always stays the owner\'s', () => {
+  const line = section('unattended.md', 'Mandate').split(/\r?\n/).find((l) => l.startsWith('Always the owner\'s, whatever the mandate says:'));
+  assert.ok(line);
+  for (const s of ['a release', 'the release pull request', 'a deploy', 'a data move', 'a stack with real data', 'deleting the only copy of data', 'repository settings', 'any other pull request']) assert.ok(line.includes(s), s);
+});
+
+test('only an unattended run merges, and only a reviewed, tested commit', () => {
+  for (const file of markdownFiles(path.join(SKILLS, 'sdlc'))) {
+    if (path.basename(file) !== 'unattended.md') assert.doesNotMatch(readFileSync(file, 'utf8'), /gh pr merge/, file);
+  }
+  const m = section('unattended.md', 'Merge');
+  assert.deepEqual(m.match(/^\d+\. /gm), ['1. ', '2. ', '3. ', '4. ']);
+  for (const s of ['origin/main', '**Security review not run** does not pass', '`result` check passed on the head commit', 'waits for the owner', 'gh pr merge <number> --merge --match-head-commit <sha>']) assert.ok(m.includes(s), s);
+});
+
+test('the mandate is asked with the ticket breakdown, and every page that names its gates points to it', () => {
+  const large = steps('large.md');
+  const tickets = large.find((s) => /^5\. \*\*Tickets/.test(s));
+  assert.ok(tickets.indexOf('(unattended.md)') >= 0 && tickets.indexOf('(unattended.md)') < tickets.indexOf('**Gate'), 'large.md step 5 reaches the page before its gate');
+  assert.ok(large.find((s) => /^6\. \*\*Build/.test(s)).includes('(unattended.md)'), 'large.md step 6');
+  assert.ok(steps('review.md').find((s) => /^2\. \*\*Security review/.test(s)).includes('(unattended.md)'), 'review.md step 2');
+  assert.ok(steps('pr.md').find((s) => /^5\. \*\*Hand over/.test(s)).includes('(unattended.md)'), 'pr.md step 5');
+  const skill = text('.claude/skills/sdlc/SKILL.md');
+  assert.ok(skill.slice(skill.indexOf('## Gates'), skill.indexOf('## Every path')).includes('(references/unattended.md)'), 'SKILL.md Gates');
+  const agents = text('AGENTS.md');
+  assert.ok(agents.slice(agents.indexOf('## Owner\'s calls'), agents.indexOf('## Privacy')).includes('references/unattended.md'), 'AGENTS.md Owner\'s calls');
+});

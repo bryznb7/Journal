@@ -3,6 +3,7 @@
 Status: Accepted; amended by [0085](0085-sdlc-plans-run-as-a-session-chain.md) for the SDLC Plans 3 to 5, retired 2026-12-25 once they were done.
 Recorded: 2026-12-21.
 Amended: 2026-12-29, CI's `result` check says whether a pull request is ready ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
+Amended: 2026-12-30, the owner can approve the merges of a large change's tickets ahead of time ([0101](0101-one-mandate-lets-a-large-change-run-unattended.md)).
 Related: [0001](0001-code-carries-no-comments.md), [0083](0083-documentation-is-code-in-four-kinds.md); retires the process of [0052](0052-runtime-contract.md) to [0055](0055-spec-review-depth.md).
 Spec: `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.md`.
 

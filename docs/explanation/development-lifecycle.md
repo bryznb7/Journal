@@ -18,6 +18,10 @@ A gate is a stop where the run waits for the owner.
 The gates sit where a wrong turn costs the most: the size, the plan or spec, every merge and every deploy.
 Building, testing and opening a pull request need no gate, because each can be undone.
 
+A large change has many merges, and waiting for the owner at each one can take longer than the work.
+So the owner can answer those gates once, together with the ticket breakdown, and the tickets are then built and merged while the owner is away ([ADR 0101](../adr/0101-one-mandate-lets-a-large-change-run-unattended.md)).
+That is safe to give ahead because a merge reaches no one: the release and the deploy, which do, still wait for the owner.
+
 ## Why the state is in GitHub
 
 A session can end at any moment, and the next one starts with no memory of it.
