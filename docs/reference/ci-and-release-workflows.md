@@ -53,7 +53,7 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 
 - `.github/workflows/release.yml` (`Release`) runs release-please on every push to `main` and `hotfix/**`, which keeps one release pull request per branch; when that pull request is merged and the release is created, it calls `.github/workflows/images.yml` with the new tag, because a tag made with `GITHUB_TOKEN` starts no workflow of its own.
 - `.github/workflows/images.yml` (`Images`, also started by hand with a tag) refuses a tag that is not `vX.Y.Z` and a release that already has a `release.env` asset, so a rerun never changes a release's digests.
-  Start it by hand from the release's own tag, because the image names come from the workflow file it runs.
+  A run started by hand takes its workflow from `main`, so for a hotfix of v1.0.3 or earlier start it with `--ref hotfix/vX.Y.Z`: the workflow on `main` publishes the new names, which those releases' Compose files do not read.
 - The `Images` workflow first calls `ci.yml` through `workflow_call`, with the release tag as `ref`, so `ci`, `security` and `e2e` run on the tag, and builds only after they pass.
   `images.yml` and `release.yml` grant that call `actions: read`, which `plan` asks for.
   Then it builds `apps/api` and `apps/web` once for `linux/amd64`, pushes them to `ghcr.io/bryznb7/nowment-api` and `ghcr.io/bryznb7/nowment-web` tagged with the release tag and the 12-character commit, and attaches `release.env` to the release: exactly the three lines `NOWMENT_VERSION=<12-character commit>`, `NOWMENT_API_DIGEST=sha256:<64 hex>` and `NOWMENT_WEB_DIGEST=sha256:<64 hex>`.

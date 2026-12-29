@@ -139,6 +139,7 @@ test('the site address comes from the new name first, then the old one, and a bl
     [`DAYBOOK_ORIGIN=${old}\n`, 'old.example.test:443'],
     [`DAYBOOK_ORIGIN=${old}\nNOWMENT_ORIGIN=${now}\n`, 'new.example.test:443'],
     [`NOWMENT_ORIGIN=\nDAYBOOK_ORIGIN=${old}\n`, 'old.example.test:443'],
+    [`NOWMENT_ORIGIN=''\nDAYBOOK_ORIGIN='${old}'\n`, 'old.example.test:443'],
     [`NOWMENT_ORIGIN=" "\r\nDAYBOOK_ORIGIN="${old}"\r\n`, 'old.example.test:443'],
   ]) {
     const r = run({ settings });

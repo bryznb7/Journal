@@ -36,7 +36,7 @@ services:
     environment:
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
-      SMTP_FROM: ${SMTP_FROM:-daybook@localhost}
+      SMTP_FROM: ${SMTP_FROM:-nowment@localhost}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}

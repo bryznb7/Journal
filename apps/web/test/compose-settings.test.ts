@@ -104,6 +104,12 @@ test("without settings, or with every one blank, the stack takes its local defau
   }
 });
 
+test("mail comes from nowment@localhost unless the settings file names a sender", { skip }, async () => {
+  const sender = async (settings: Settings) => (await resolve(settings)).services.api.environment?.SMTP_FROM;
+  assert.deepEqual([await sender({}), await sender({ SMTP_FROM: "" }), await sender({ SMTP_FROM: "me@example.test" })], ["nowment@localhost", "nowment@localhost", "me@example.test"]);
+  assert.match(readFileSync(path.join(deploy, ".env.example"), "utf8"), /^SMTP_FROM=nowment@localhost\r?$/m);
+});
+
 const production: Settings = {
   ORIGIN: "https://nowment.example.test",
   SIGNUP_ALLOWLIST: "open",

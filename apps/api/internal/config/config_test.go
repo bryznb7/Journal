@@ -18,7 +18,7 @@ func TestLocalAccountConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	config, err := Load(get)
@@ -47,7 +47,7 @@ func TestTrustProxyConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for _, c := range []struct {
@@ -80,7 +80,7 @@ func TestVAPIDConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	set := func(pub, priv, subject string) {
@@ -124,7 +124,7 @@ func TestSignupAllowlistConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	config, err := Load(get)
@@ -163,7 +163,7 @@ func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 		"DATABASE_URL": "postgres://daybook:secret@db/daybook",
 		"SMTP_HOST":    "mailpit",
 		"SMTP_PORT":    "1025",
-		"SMTP_FROM":    "daybook@localhost",
+		"SMTP_FROM":    "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for _, c := range []struct{ value, want string }{
@@ -195,7 +195,7 @@ func setLegal(values map[string]string) {
 func TestOpenSignupNeedsLegalValues(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL": "postgres://daybook:secret@db/daybook", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
-		"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "daybook@localhost",
+		"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "nowment@localhost",
 		"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "NOWMENT_SIGNUP_ALLOWLIST": "open",
 	}
 	get := func(key string) string { return values[key] }
@@ -244,7 +244,7 @@ func TestLegalValuesMatchTheWebFixture(t *testing.T) {
 	opens := func(name, value string) bool {
 		values := map[string]string{
 			"DATABASE_URL": "postgres://daybook:secret@db/daybook", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
-			"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "daybook@localhost",
+			"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "nowment@localhost",
 			"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "NOWMENT_SIGNUP_ALLOWLIST": "open",
 		}
 		setLegal(values)
@@ -272,7 +272,7 @@ func TestTurnstileConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	setLegal(values)
@@ -320,7 +320,7 @@ func TestSMTPFromNameConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for value, want := range map[string]string{"": "", " Nowment ": "Nowment", strings.Repeat("日", 64): strings.Repeat("日", 64)} {
@@ -343,7 +343,7 @@ func TestEmailDailyLimitConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for value, want := range map[string]int{"": 0, "100": 100} {
@@ -366,7 +366,7 @@ func TestMediaDirConfig(t *testing.T) {
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	if config, err := Load(get); err != nil || config.MediaDir != "" {

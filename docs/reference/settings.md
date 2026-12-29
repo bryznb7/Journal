@@ -35,6 +35,7 @@ How the invite list, backups and time zones behave at their edges is in [Product
 - `NearLimit()` answers from a copy in memory, read from the table once per UTC day and raised by each send, so `/api/health` costs no query.
 - When the upsert fails, the api logs `count sent mail` at Error and counts that message in memory only; when the daily read fails, it logs `read mail count` at Error and starts the day's copy at 0.
 - The hourly purge deletes the counts of days before yesterday.
+- `SMTP_FROM` is the sender address, one email address, or the api refuses to start; `deploy/compose.yaml` and `deploy/.env.example` default it to `nowment@localhost`, and a value set in `deploy/.env` wins.
 - `SMTP_FROM_NAME` is the sender name inboxes show: one line of at most 64 characters, or the api refuses to start.
 
 ## Reminders

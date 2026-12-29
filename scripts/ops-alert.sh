@@ -3,7 +3,7 @@ set -u
 cd "$(dirname "$0")/.."
 
 dc() { docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml "$@"; }
-setting() { grep -m1 "^$1=" deploy/.env 2>/dev/null | cut -d= -f2- | tr -d ' "\r'; }
+setting() { grep -m1 "^$1=" deploy/.env 2>/dev/null | cut -d= -f2- | tr -d " \"'\r"; }
 url=${NOWMENT_ALERT_PING_URL:-${DAYBOOK_ALERT_PING_URL:?set NOWMENT_ALERT_PING_URL}}
 max=${NOWMENT_BACKUP_MAX_DISK_PCT:-${DAYBOOK_BACKUP_MAX_DISK_PCT:-85}}
 fail=0

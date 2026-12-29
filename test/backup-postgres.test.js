@@ -107,6 +107,12 @@ test('the backup settings come from the new names first, then the old ones, and 
   assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), [`${ping}/fail`]);
 });
 
+test('a blank old ping URL still gets its backup copied', { skip }, () => {
+  const r = run({ names: { DAYBOOK_BACKUP_PING_URL: '' } });
+  assert.equal(r.restic.length, 2);
+  assert.ok(r.log.some((l) => l.includes(' OK ')));
+});
+
 test('without a ping URL under either name nothing is copied and the log says so', { skip }, () => {
   const r = run({ names: {} });
   assert.equal(r.status, 1);
