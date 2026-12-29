@@ -99,12 +99,19 @@ test("a browser from before the rename stays signed in and unlocked, keeps its d
   }
 });
 
-test("the offline page finds today's draft and the theme under their old names", async ({ page }) => {
+test("the offline page finds today's draft and the theme under their old names, and clears them after a sign-out in an old tab", async ({ page }) => {
   await openOfflinePage(page);
-  const key = `daybook:7:journal:${localDateString()}`;
-  await seed(page, { "daybook:offline-user": "7", [key]: DRAFT, "daybook:theme": JSON.stringify({ appearanceMode: "dark" }) });
+  const id = String(userId());
+  const key = `daybook:${id}:journal:${localDateString()}`;
+  await seed(page, { "daybook:offline-user": id, [key]: DRAFT, "daybook:theme": JSON.stringify({ appearanceMode: "dark" }) });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("textbox", { name: "Today's entry" })).toHaveValue(DRAFT);
-  expect((await held(page)).storage).toEqual([key.replace("daybook", "nowment"), "nowment:offline-user", "nowment:theme"]);
+  expect((await held(page)).storage).toEqual(["daybook:offline-user", key.replace("daybook", "nowment"), "nowment:offline-user", "nowment:old-tab-user", "nowment:theme"].sort());
+
+  await storeJournalKey(page, "nowment-keys");
+  await page.evaluate(() => localStorage.removeItem("daybook:offline-user"));
+  await page.reload();
+  await expect.poll(async () => { const { storage, keys } = await held(page); return { storage, keys }; }).toEqual({ storage: ["nowment:theme"], keys: [] });
+  await expect(page.getByRole("textbox", { name: "Today's entry" })).toHaveCount(0);
 });

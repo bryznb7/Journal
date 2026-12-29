@@ -23,15 +23,16 @@ function memoryStorage(entries: Record<string, string> = {}, refuse: (key: strin
   };
 }
 
-function load(script: string, localStorage: unknown, sessionStorage: unknown = memoryStorage()) {
+function load(script: string, localStorage: unknown, sessionStorage: unknown = memoryStorage(), indexedDB?: unknown) {
   const root = { dataset: {} as DOMStringMap };
   const blocked = { get() { throw new Error("SecurityError"); } };
-  const context = { document: { documentElement: root, head: { prepend() {} }, createElement: () => ({ setAttribute() {} }) } };
+  const context = { indexedDB, document: { documentElement: root, head: { prepend() {} }, createElement: () => ({ setAttribute() {} }) } };
   Object.defineProperty(context, "localStorage", localStorage === "blocked" ? blocked : { value: localStorage });
   Object.defineProperty(context, "sessionStorage", sessionStorage === "blocked" ? blocked : { value: sessionStorage });
   runInNewContext(script, context);
   return root.dataset;
 }
+const key = (name: string) => ({ name }) as unknown as CryptoKey;
 const held = (storage: ReturnType<typeof memoryStorage>) => Object.fromEntries([...storage.values].sort());
 
 for (const [page, script] of Object.entries(firstScripts)) {
@@ -48,6 +49,7 @@ for (const [page, script] of Object.entries(firstScripts)) {
     assert.equal(root.theme, "dark");
     assert.deepEqual(held(local), {
       "nowment:theme": '{"appearanceMode":"dark"}', "nowment:text-size": "large", "nowment:sidebar-collapsed": "1", "nowment:offline-user": "7",
+      "daybook:offline-user": "7", "nowment:old-tab-user": "7",
       "nowment:7:prompt-shuffle": '{"date":"2026-11-05","offset":2}',
       "nowment:7:journal:2026-11-05": "unsent", "nowment:7:journal:2026-11-05:base": "2026-11-05T08:00:00Z",
       "nowment:7:thought:new": "idea", "nowment:7:thought:new:created": "sending",
@@ -55,7 +57,33 @@ for (const [page, script] of Object.entries(firstScripts)) {
     });
     assert.deepEqual(held(session), { "nowment:7:journal-onboarding-dismissed": "1", "nowment:7:thought:42": "earlier" });
     load(script, local, session);
-    assert.equal(local.length, 10, "a second load changes nothing");
+    assert.equal(local.length, 12, "a second load changes nothing");
+  });
+
+  test(`${page} finishes a sign-out made in a tab that still runs the previous version`, async () => {
+    const local = memoryStorage({
+      "daybook:offline-user": "7", "daybook:7:journal:2026-11-05": "unsent", "daybook:7:journal:2026-11-05:base": "b", "daybook:7:thought:new": "idea",
+      "daybook:7:prompt-shuffle": "{}", "daybook:8:thought:1": "someone else's", "daybook:text-size": "large"
+    });
+    const db = fakeIndexedDb({ "nowment-keys": [[7, key("mine")], ["snapshot:7", "copy"], [8, key("other")]] });
+    load(script, local, undefined, db.idb);
+    await settled();
+    assert.equal(local.getItem("nowment:7:journal:2026-11-05"), "unsent", "nothing is cleared while the person stays signed in");
+    assert.deepEqual(Object.keys(db.entries("nowment-keys")).sort(), ["7", "8", "snapshot:7"]);
+    local.removeItem("daybook:offline-user");
+    load(script, local, undefined, db.idb);
+    await settled();
+    assert.deepEqual(held(local), { "nowment:7:prompt-shuffle": "{}", "nowment:8:thought:1": "someone else's", "nowment:text-size": "large" });
+    assert.deepEqual(db.entries("nowment-keys"), { 8: key("other") });
+  });
+
+  test(`${page} clears an old tab's sign-out without creating a key database or touching the person signed in now`, async () => {
+    const local = memoryStorage({ "nowment:old-tab-user": "7", "nowment:offline-user": "8", "nowment:7:thought:new": "idea", "nowment:8:thought:new": "mine" });
+    const db = fakeIndexedDb();
+    load(script, local, undefined, db.idb);
+    await settled();
+    assert.deepEqual(held(local), { "nowment:offline-user": "8", "nowment:8:thought:new": "mine" });
+    assert.deepEqual(db.names(), []);
   });
 
   test(`${page} leaves a draft under its old name while anything of it exists under the new one`, () => {
@@ -86,12 +114,15 @@ for (const [page, script] of Object.entries(firstScripts)) {
     load(script, "blocked", session);
     assert.deepEqual(held(session), { "nowment:7:thought:new": "idea" }, "one blocked storage does not stop the other");
     load(script, "blocked", "blocked");
+    const unmarked = memoryStorage({ "daybook:offline-user": "7" }, (key) => key === "nowment:old-tab-user");
+    load(script, unmarked);
+    assert.deepEqual(held(unmarked), { "daybook:offline-user": "7" }, "the id moves together with its marker or not at all");
   });
 }
 
 test("signing out and deleting the account clear this person's drafts and id under both names", async () => {
   const mine = ["7:journal:2026-11-05", "7:journal:2026-11-05:base", "7:thought:new:created"].flatMap((key) => [`daybook:${key}`, `nowment:${key}`]);
-  const seed = () => memoryStorage(Object.fromEntries([...mine, "daybook:offline-user", "nowment:offline-user", "nowment:text-size", "daybook:8:thought:1", "nowment:8:thought:1"].map((key) => [key, "x"]).concat([
+  const seed = () => memoryStorage(Object.fromEntries([...mine, "daybook:offline-user", "nowment:offline-user", "nowment:old-tab-user", "nowment:text-size", "daybook:8:thought:1", "nowment:8:thought:1"].map((key) => [key, "x"]).concat([
     ["daybook:theme", '{"appearanceMode":"dark","saving":{"userId":"7","at":1}}'], ["nowment:theme", '{"appearanceMode":"dark","saving":{"userId":"7","at":1}}']
   ])));
   const left = { "daybook:8:thought:1": "x", "nowment:8:thought:1": "x", "nowment:text-size": "x", "nowment:theme": '{"appearanceMode":"dark"}' };
@@ -104,8 +135,6 @@ test("signing out and deleting the account clear this person's drafts and id und
   forgetOfflineUser(deleted);
   assert.deepEqual(held(deleted), left);
 });
-
-const key = (name: string) => ({ name }) as unknown as CryptoKey;
 
 test("the key database moves entry by entry, keeps newer entries, and is deleted afterwards", async () => {
   const db = fakeIndexedDb({
@@ -137,6 +166,14 @@ test("a key database that cannot be copied is kept for the next load", async () 
     await settled();
     assert.deepEqual(db.entries("daybook-keys"), { 704: key("old") }, step);
   }
+});
+
+test("a snapshot too large to copy does not lock the journal, and stays for the next load", async () => {
+  const db = fakeIndexedDb({ "daybook-keys": [[707, key("old")], ["snapshot:707", "copy"]] });
+  db.broken.add("nowment-keys put snapshot:707");
+  assert.deepEqual(await loadDeviceKey(707, db.idb), key("old"));
+  await settled();
+  assert.deepEqual(db.entries("daybook-keys"), { 707: key("old"), "snapshot:707": "copy" });
 });
 
 test("forgetting a device key clears it under both names, also when the move failed", async () => {

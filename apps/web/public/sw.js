@@ -1,4 +1,4 @@
-// precache-hash: 0e3ae5e4e1f62069c09b800933154aca80010cc241b93ac3fa5945ffbc477d3d
+// precache-hash: 8801bce7d850e741e509b226e417d45c6ed5afe9621a98f8e3d09d5ecfb23ee8
 const CACHE = "nowment-static-v14";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];

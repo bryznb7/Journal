@@ -26,6 +26,9 @@ Browsers that were open before the names changed still hold the old ones, so Now
 - the `daybook-keys` IndexedDB database: the web app copies it, so the journal stays unlocked;
 - the `daybook-` service worker caches: the new worker deletes them.
 
+A tab from before the update can stay open beside a new one, and signing out in it clears only the old names.
+That is why the old `daybook:offline-user` value stays when it is copied: once it is gone, the next page to load knows the person signed out there, and clears their drafts, key and journal copy under the new names too.
+
 Only a few modules know an old name, so ending the window is a deletion: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` with its copy in `apps/web/public/offline-theme.js`, the cache cleanup in `apps/web/public/sw.js`, and the database function `count_storage_bytes`.
 
 The Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext` still have the old name; other tickets of [#177](https://github.com/bryznb7/Journal/issues/177) change them.

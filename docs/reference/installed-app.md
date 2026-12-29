@@ -30,7 +30,7 @@ Use this page to look up how Nowment installs, what the service worker caches, a
 - `offline.html` is a static Day Leaf page with its own copy of the tokens: the leaf mark and Nowment wordmark, one perforated leaf on a stack with "Can't reach Nowment" and Try again, Figtree for the interface, Literata on ruled lines for today's entry, and `/icon-192.png` as its tab icon.
 - An offline cold start shows only `offline.html`, which also offers "Write today's entry" when `localStorage["nowment:offline-user"]` holds a numeric account id (`OFFLINE_USER_KEY` in `lib/drafts.ts`: the shell sets it from every successful `GET /api/auth/me`, and sign-out and account deletion remove it).
 - `public/offline.js` then writes the text, as typed, to that account's draft key `nowment:<id>:journal:<local YYYY-MM-DD>` with no `:base`, continues an existing draft for the day, and removes a draft it started when it is cleared.
-- `public/offline-theme.js`, the page's first script, begins with a copy of `moveOldStorage` from `lib/old-names.ts`, so values under old names have moved before `offline.js` reads them; `apps/web/test/service-worker.test.ts` checks that the copy matches.
+- `public/offline-theme.js`, the page's first script, begins with a copy of `moveOldStorageScript` from `lib/old-names.ts`, so values under old names have moved before `offline.js` reads them; `apps/web/test/service-worker.test.ts` checks that the copy matches.
 - Back online while writing, it does not reload but shows "Save to my journal", a full load of `/journal/<day>`; Try again always reloads.
 
 ## Installing

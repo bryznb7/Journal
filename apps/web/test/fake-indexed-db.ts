@@ -24,14 +24,17 @@ export function fakeIndexedDb(initial: Record<string, [IDBValidKey, unknown][]> 
         const values = stored.stores.get(storeName);
         if (!values) throw new Error("NotFoundError");
         const transaction = { oncomplete: undefined as undefined | (() => void), onabort: undefined as undefined | (() => void), error: null as Error | null, objectStore: () => store };
+        const written = new Map<IDBValidKey, unknown>();
+        const undo = () => { for (const [key, before] of written) { if (before === undefined) values.delete(key); else values.set(key, before); } };
+        const write = (key: IDBValidKey) => { if (!written.has(key)) written.set(key, values.get(key)); };
         let pending = 0;
-        const settle = () => { if (pending === 0) setTimeout(() => { if (pending === 0) (transaction.error ? transaction.onabort : transaction.oncomplete)?.(); }); };
-        const ask = (step: string, work: () => unknown) => {
+        const settle = () => { if (pending === 0) setTimeout(() => { if (pending > 0) return; if (transaction.error) undo(); (transaction.error ? transaction.onabort : transaction.oncomplete)?.(); }); };
+        const ask = (step: string, work: () => unknown, key?: IDBValidKey) => {
           const request: Request = {};
           pending++;
           setTimeout(() => {
             log.push(`${name} ${step}`);
-            if (broken.has(`${name} ${step}`)) {
+            if (broken.has(`${name} ${step}`) || broken.has(`${name} ${step} ${String(key)}`)) {
               request.error = transaction.error = new Error(`${step} failed`);
               request.onerror?.({ preventDefault() {} });
             } else {
@@ -48,8 +51,8 @@ export function fakeIndexedDb(initial: Record<string, [IDBValidKey, unknown][]> 
           count: (key: IDBValidKey) => ask("count", () => (values.has(key) ? 1 : 0)),
           getAll: () => ask("getAll", () => [...values.values()]),
           getAllKeys: () => ask("getAllKeys", () => [...values.keys()]),
-          put: (value: unknown, key: IDBValidKey) => ask("put", () => { values.set(key, value); }),
-          delete: (key: IDBValidKey) => ask("delete", () => { values.delete(key); })
+          put: (value: unknown, key: IDBValidKey) => ask("put", () => { write(key); values.set(key, value); }, key),
+          delete: (key: IDBValidKey) => ask("delete", () => { write(key); values.delete(key); })
         };
         settle();
         return transaction;

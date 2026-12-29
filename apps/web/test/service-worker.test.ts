@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { moveOldStorage } from "../lib/old-names";
+import { moveOldStorageScript } from "../lib/old-names";
 
 const read = (name: string) => readFileSync(new URL(`../public/${name}`, import.meta.url));
 const ORIGIN = "http://127.0.0.1:4318";
@@ -149,7 +149,7 @@ test("AC-11 offline page has no inline script", () => {
   assert.ok(script > html.indexOf("Try again"));
   for (const text of ["Can't reach Nowment", 'role="alert"', "Try again"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("/api/"));
-  assert.ok(read("offline-theme.js").toString().startsWith(`${moveOldStorage}\n`), "offline-theme.js begins with moveOldStorage from lib/old-names.ts");
+  assert.ok(read("offline-theme.js").toString().startsWith(`${moveOldStorageScript}\n`), "offline-theme.js begins with moveOldStorageScript from lib/old-names.ts");
   assert.ok(read("offline-theme.js").toString().includes("nowment:theme"));
   const js = read("offline.js").toString();
   assert.ok(js.includes('addEventListener("online"') && js.includes("const reload"));

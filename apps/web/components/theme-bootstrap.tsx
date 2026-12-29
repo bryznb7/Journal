@@ -1,7 +1,7 @@
-import { moveOldStorage } from "../lib/old-names";
+import { moveOldStorageScript } from "../lib/old-names";
 
 export const themeBootstrap = `(() => {
-  ${moveOldStorage}
+  ${moveOldStorageScript}
   try {
     const saved = JSON.parse(localStorage.getItem("nowment:theme") ?? "null");
     if (["light", "dark", "system"].includes(saved?.appearanceMode)) {

@@ -6,9 +6,12 @@ For the reasons, read [Writing without a connection](../explanation/offline-writ
 ## Drafts
 
 - Autosave drafts live in `localStorage` under `nowment:${userId}:journal:<date>` and `nowment:${userId}:thought:<id|new>`, with `:base` and `:created` siblings, as plain text on the device, and are excluded from backups.
-- The first script of every page and of the offline page (`moveOldStorage` in `lib/old-names.ts`) moves `daybook:*` keys of `localStorage` and `sessionStorage` to `nowment:*` before anything reads them (ADR 0098).
+- The first script of every page and of the offline page (`moveOldStorageScript` in `lib/old-names.ts`) moves `daybook:*` keys of `localStorage` and `sessionStorage` to `nowment:*` before anything reads them (ADR 0098).
   A draft moves together with its `:base` and `:created`, and only when none of the three exists under the new name; otherwise it stays, and moves on a later load once the newer one is saved.
   For any other key the value under the new name wins, and a value that cannot be written stays under its old name.
+- `daybook:offline-user` is copied but kept, with the id also under `nowment:old-tab-user`: a tab that still runs the previous version removes only the old key when someone signs out or deletes the account there.
+  The next first script that finds the marker without the old key removes that account's `nowment:` drafts and offline id, and its entries in `nowment-keys`.
+  That tab warns about unsaved writing only for drafts under old names, so a draft that has already moved is removed without a warning.
 - `userDraftKeys` lists a user's drafts under both names, so signing out warns about, and clears, a draft that has not moved yet.
 - A restored draft saves on its own unless the server copy changed, in which case a conflict notice shows.
 - A draft with no `:base` (written by the offline page) saves on its own only onto a blank day (`restoredDraftState` gets the server text); otherwise it is a conflict, and on a day with saved text the journal's notice also offers "Add this device's text below", which saves the saved text, a blank line and the draft as one save.

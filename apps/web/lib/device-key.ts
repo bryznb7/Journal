@@ -18,7 +18,7 @@ function openDb(idb: Factory): Promise<IDBDatabase> {
 
 const moves = new WeakMap<Factory, Promise<void>>();
 
-function moved(idb: Factory): Promise<void> {
+function oldKeysMoved(idb: Factory): Promise<void> {
   const move = moves.get(idb) ?? moveOldKeys(idb, () => openDb(idb));
   moves.set(idb, move);
   return move;
@@ -26,7 +26,7 @@ function moved(idb: Factory): Promise<void> {
 
 async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest, idb = factory()): Promise<T | null> {
   if (!idb) return null;
-  await moved(idb);
+  await oldKeysMoved(idb);
   const db = await openDb(idb);
   try {
     return await new Promise<T>((resolve, reject) => {
