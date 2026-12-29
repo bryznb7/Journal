@@ -13,6 +13,7 @@ Use this page to look up what `scripts/test-api.sh` runs, on which databases, an
 
 - `scripts/test-api.sh` then runs staticcheck (`honnef.co/go/tools` pinned to `v0.8.2` in the script and bumped by hand, since Dependabot does not see it; ST1005 is off because the API's error strings are its user-facing messages; it runs before the tests' network is cut, because `go run` fetches it), `go vet` and every Go test with the Go image from `apps/api/Dockerfile`, fails if any database test skipped, and removes the containers on exit.
 - Go modules download first on Docker's default network; `go vet` and the tests then run on the internal network, with no internet access.
+- The Go module and build caches live in the Docker volumes `daybook-gomod` and `daybook-gocache`, or in the folder `DAYBOOK_GO_CACHE` names, which CI sets so that it can keep them between runs.
 - `PKG` limits the packages, and extra arguments pass through to `go test`.
 - Only a run of every package with no extra arguments writes the Go coverage profile (`coverage.out` in `apps/api`); every run that reaches the tests first deletes the old one.
 - `scripts/test-api.sh` also fails when `gofmt` would change a Go file, and prints the Docker command that formats them; it reads each file with carriage returns removed, because `core.autocrlf` gives a Windows checkout CRLF and plain `gofmt -l` would flag every file.

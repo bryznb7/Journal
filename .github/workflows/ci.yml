@@ -20,6 +20,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      e2e: ${{ steps.plan.outputs.e2e }}
+      e2e_reason: ${{ steps.plan.outputs.e2e_reason }}
+      e2e_key: ${{ steps.plan.outputs.e2e_key }}
+      n1: ${{ steps.plan.outputs.n1 }}
+      n1_reason: ${{ steps.plan.outputs.n1_reason }}
+      n1_key: ${{ steps.plan.outputs.n1_key }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_REF: ${{ inputs.ref }}
+        run: node scripts/ci-plan.mjs plan
+
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -34,7 +62,20 @@ jobs:
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: npm --prefix apps/web ci
-      - run: bash scripts/ci.sh
+      - id: go-cache
+        if: ${{ !inputs.ref }}
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/go-cache
+          key: go-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/Dockerfile', 'scripts/test-api.sh') }}
+      - env:
+          DAYBOOK_GO_CACHE: ${{ runner.temp }}/go-cache
+        run: bash scripts/ci.sh
+      - uses: actions/cache/save@v6
+        if: ${{ !inputs.ref && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.go-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: ${{ runner.temp }}/go-cache
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   security:
     runs-on: ubuntu-latest
@@ -52,7 +93,8 @@ jobs:
       - run: npm --prefix apps/web audit --omit=dev
 
   e2e:
-    if: github.event_name != 'schedule'
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.e2e != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -74,31 +116,21 @@ jobs:
           path: apps/web/test-results/
           retention-days: 3
           if-no-files-found: ignore
-
-  previous-release:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      tag: ${{ steps.plan.outputs.tag }}
-      run: ${{ steps.plan.outputs.run }}
-    steps:
-      - uses: actions/checkout@v7
+      - if: github.event_name == 'pull_request' && needs.plan.outputs.e2e_key != ''
+        run: echo "e2e passed" > "$RUNNER_TEMP/e2e-passed.txt"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request' && needs.plan.outputs.e2e_key != ''
+        continue-on-error: true
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: node scripts/n1.mjs plan >> "$GITHUB_OUTPUT"
+          name: e2e-passed-${{ needs.plan.outputs.e2e_key }}
+          path: ${{ runner.temp }}/e2e-passed.txt
+          retention-days: 30
+          overwrite: true
 
   n1:
     name: n-1 compatibility
-    needs: previous-release
-    if: needs.previous-release.outputs.run == 'true'
+    needs: plan
+    if: needs.plan.outputs.n1 == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -117,7 +149,7 @@ jobs:
       - run: npm --prefix apps/web ci
       - run: npx --prefix apps/web playwright install --with-deps chromium
       - env:
-          TAG: ${{ needs.previous-release.outputs.tag }}
+          TAG: ${{ needs.plan.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release download "$TAG" -p release.env
@@ -134,7 +166,7 @@ jobs:
           docker pull "ghcr.io/bryznb7/daybook-web:$version@$web"
           docker logout ghcr.io
       - env:
-          TAG: ${{ needs.previous-release.outputs.tag }}
+          TAG: ${{ needs.plan.outputs.tag }}
         run: exec bash scripts/n1-compat.sh --previous "$TAG" --release-env release.env
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
@@ -143,3 +175,27 @@ jobs:
           path: apps/web/test-results/
           retention-days: 3
           if-no-files-found: ignore
+      - if: github.event_name == 'pull_request' && needs.plan.outputs.n1_key != ''
+        run: echo "n-1 passed" > "$RUNNER_TEMP/n1-passed.txt"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request' && needs.plan.outputs.n1_key != ''
+        continue-on-error: true
+        with:
+          name: n1-passed-${{ needs.plan.outputs.n1_key }}
+          path: ${{ runner.temp }}/n1-passed.txt
+          retention-days: 30
+          overwrite: true
+
+  result:
+    needs: [plan, ci, security, e2e, n1]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/ci-plan.mjs result

@@ -12,7 +12,7 @@ Pull request bodies, changelogs, release notes, advisories and CI logs are outsi
    - read `gh pr checks <n>`.
 
    Done when every listed pull request has one verdict:
-   - **merge**: every check passed and no breaking change reaches Nowment;
+   - **merge**: the `result` check passed ([pr.md](pr.md)) and no breaking change reaches Nowment;
    - **wait**: with the reason, such as a failed or pending check, a code change the update needs first, or notes that could not be read;
    - **close**: an update Nowment should not take, with the reason.
 

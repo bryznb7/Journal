@@ -43,7 +43,7 @@ For how the lifecycle fits together and why, read [How a change travels](../expl
 
 ## Verify, review and pull request
 
-- The paths share `.claude/skills/sdlc/references/verify.md` (`scripts/ci.sh`, and `scripts/e2e-ci.sh` with a screenshot for visible changes, each reported passed, failed or unverified), `.claude/skills/sdlc/references/review.md` (Matt's `code-review` against `CODING_STANDARDS.md`, the `claude-security` scan for security-relevant diffs, and an "Owner reads this diff" mark for encryption, sign-in, sessions, migrations and `deploy/`) and `.claude/skills/sdlc/references/pr.md` (push, a body from Matt's `pr` with a rollback line, and ready only when `gh pr checks` shows every check passed).
+- The paths share `.claude/skills/sdlc/references/verify.md` (`scripts/ci.sh`, and `scripts/e2e-ci.sh` with a screenshot for visible changes, each reported passed, failed or unverified), `.claude/skills/sdlc/references/review.md` (Matt's `code-review` against `CODING_STANDARDS.md`, the `claude-security` scan for security-relevant diffs, and an "Owner reads this diff" mark for encryption, sign-in, sessions, migrations and `deploy/`) and `.claude/skills/sdlc/references/pr.md` (push, a body from Matt's `pr` with a rollback line, and ready only when CI's `result` check passed, with each skipped job reported as skipped).
 
 ## Release and hotfix
 
