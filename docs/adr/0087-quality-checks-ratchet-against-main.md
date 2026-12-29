@@ -3,6 +3,7 @@
 Status: Accepted.
 Recorded: 2026-12-23.
 Amended: 2026-12-24, the accessibility scan covers the dark theme and open dialogs, menus and forms, and the e2e projects run on full Chromium (issues #83 and #125).
+Amended: 2026-12-29, the N-1 job is also skipped for a change that cannot affect the running app, and when its exact inputs already passed ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
 Related: [0001](0001-code-carries-no-comments.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0085](0085-sdlc-plans-run-as-a-session-chain.md).
 Spec: [the SDLC design](../superpowers/specs/2026-12-21-nowment-sdlc-design.md), sections Gap fillers, The seven additions (items 2 and 3), Accessibility, Merge protection and Documentation.
 
@@ -41,7 +42,7 @@ The Markdown linter the design lists waits for the move to Diátaxis pages, whic
 
 ## Consequences
 
-While `main` holds a migration that the previous release lacks, every pull request spends about 10 more Actions minutes on the N-1 job.
+While `main` holds a migration that the previous release lacks, the N-1 job takes about 18 more Actions minutes each time its inputs change (ADR 0100).
 The N-1 path that pulls release images is unverified until `v1.0.0` is released.
 Web coverage counts only the files the unit tests load, so it shows drops and overstates how much of the app is tested.
 The accessibility scan sees only the listed pages and surfaces, not every state a page can reach, and a scanner catches only part of WCAG, so the design's quarterly manual pass stays.
@@ -61,5 +62,5 @@ A change that has to loosen a ratchet fails these checks, and only the owner can
 - `apps/web/e2e/a11y.spec.ts`, `apps/web/e2e/a11y-routes.ts`, `apps/web/e2e/a11y-baseline.json` and `apps/web/test/a11y-routes.test.ts`.
 - `apps/web/playwright.config.ts` and the reminder tests in `apps/web/e2e/daybook.spec.ts`.
 - `scripts/n1.mjs`, `scripts/n1-compat.sh`, `deploy/compose.release.yaml`, `scripts/e2e-ci.sh` and `test/n1.test.js`.
-- `.github/workflows/ci.yml`: the jobs `e2e`, `previous-release` and `n1`; `.github/workflows/images.yml`: the `checks` job's `packages: read`.
+- `.github/workflows/ci.yml`: the jobs `e2e`, `plan` and `n1`; `.github/workflows/images.yml`: the `checks` job's `packages: read`.
 - `apps/web/test/operations.test.ts`: "ci.sh scans the whole git history for secrets, redacted" and "the e2e release overlay runs only the release images by digest".

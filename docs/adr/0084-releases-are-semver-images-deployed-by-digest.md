@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-21.
+Amended: 2026-12-29, `main` does not repeat e2e for app files that passed it ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
 Related: [0068](0068-postgres-major-upgrades-by-hand.md), [0079](0079-home-deploy-pulls.md), [0082](0082-changes-go-through-sdlc.md).
 Spec: `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.md`, sections Releases, Incidents (step 2), Measuring the lifecycle (the deploy log) and Merge protection.
 
@@ -44,7 +45,7 @@ Deploys and rollbacks are recorded as GitHub Deployments in the environment `pro
 ## Consequences
 
 Each release runs CI twice on its commit, once for the push to `main` and once in the images workflow.
-A fix PR into a hotfix branch runs CI on `pull_request`, and the merged commit runs it again on the push to the hotfix branch, as on `main`.
+A fix PR into a hotfix branch runs CI on `pull_request`, and the merged commit runs it again on the push to the hotfix branch, where e2e always runs; `main` can skip it (ADR 0100).
 Those runs spend Actions minutes: GitHub Free gives private repositories 2,000 Linux minutes a month, reported as a $12 pool from 2026-10-28, which GitHub's docs did not yet confirm on 2026-12-21.
 Container registry storage and bandwidth are free today, with at least a month's notice before that changes; if GitHub starts billing them, prune old versions with `actions/delete-package-versions`, keeping those a rollback may need.
 A hotfix's fix can appear again in `main`'s next changelog.
