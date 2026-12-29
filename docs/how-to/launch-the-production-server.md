@@ -89,7 +89,7 @@ Pre-migration:
   With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists.
   With `DAYBOOK_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1.
   With `DAYBOOK_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
-- [ ] AC-13: `dc config | grep -c daybook-local` prints `0`.
+- [ ] AC-13: `dc config | grep -c nowment-local` prints `0`.
 - [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .DAYBOOK_ORIGIN, .DAYBOOK_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address, or `open`.
 - [ ] AC-13: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start.
   Re-run it after every load test.

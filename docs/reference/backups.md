@@ -1,6 +1,6 @@
 # Backups
 
-Use this page to look up what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run on the server, and what `scripts/backup-postgres.ps1` does on a Windows PC.
+Use this page to look up what `scripts/backup-postgres.sh` does in a nightly run and in a `--check` run on the server, and what `scripts/backup-postgres.ps1` and `scripts/move-to-nowment.ps1` do on a Windows PC.
 `dc` is the production Compose command; see [The `dc` command](../how-to/launch-the-production-server.md#the-dc-command).
 
 ## The nightly run
@@ -38,7 +38,7 @@ The script never starts a stopped database or api: `dc exec` fails, and so does 
 
 1. Starts the db image, read from the `postgres:` line of `docker compose -f deploy/compose.yaml config --images`, with `--network none`.
 2. Waits for `pg_isready -h 127.0.0.1` (the entrypoint's temporary init server answers only on the socket).
-3. Streams the dump over stdin: `docker exec -i <c> pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl < <dump>`.
+3. Streams the dump over stdin: `docker exec -i <c> pg_restore -U nowment -d nowment --exit-on-error --no-owner --no-acl < <dump>`.
 4. Runs `db-counts.sql` on the restored copy and diffs the result with `<dump>.counts`.
 5. Prints `counts match` or the diff, removes the container, and exits 0 or 1.
 
@@ -69,7 +69,7 @@ A failed ping adds a `WARNING` line and does not fail the run.
 | --- | --- | --- |
 | `-Destination` | None, required | An existing folder outside the repository |
 | `-Setup` | Off | Creates the password, if there is none, and the restic repository, then stops |
-| `-Project` | `daybook-self` | The Compose project whose containers are backed up |
+| `-Project` | `nowment-self`, or `daybook-self` when only that project has a `db` container | The Compose project whose containers are backed up |
 | `-ConfigDir` | `%USERPROFILE%\.nowment` | The folder of the two files below |
 
 | File in `-ConfigDir` | Content |
@@ -78,3 +78,34 @@ A failed ping adds a `WARNING` line and does not fail the run.
 | `ping-url` | Optional: the Healthchecks.io ping URL, on the first line |
 
 [Back up the local database](../how-to/back-up-the-local-database.md) has the setup, the daily schedule and the restore steps.
+
+## The data move
+
+`scripts/move-to-nowment.ps1 -Destination <folder>` moves a Windows PC's stack from the `daybook-self` names to the `nowment-self` names; [ADR 0099](../adr/0099-the-pc-stack-moves-by-restoring-its-own-backup.md) gives the reasons, and [Move the PC to the Nowment names](../how-to/move-the-pc-to-the-nowment-names.md) the steps around it.
+It does the following, in order:
+
+1. Refuses unless Docker answers, the old `db` and `api` containers run, the old database is at migration 21, and Docker's disk and the Windows drives have room for twice the old data and 3 GB more.
+   It also refuses when a container or volume of the new project, or a saved settings copy, already exists.
+2. Builds the new images while the old stack still serves.
+3. Stops the old proxy, web app and api.
+4. Runs `scripts/backup-postgres.ps1` on the old project, and checks the dump against the hash of its `OK` line.
+5. Copies `deploy/.env` to `data/<old project>.env`, then renames each `DAYBOOK_` setting in the original to `NOWMENT_` and sets `POSTGRES_DB` and `POSTGRES_USER` to `nowment`.
+   A `NOWMENT_` setting that already has a value wins over the old one.
+6. Starts only the new database and restores the dump into it.
+7. Copies the media volume, with owners and modes.
+8. Compares both sides with `scripts/move-compare.sql`: the row count and a hash of every table, and the state of every sequence.
+   It also compares the SHA-256, owner and mode of every photo and audio file.
+9. Removes the old containers and keeps their volumes.
+
+It prints the steps, counts, and `match` or `mismatch`; it discards what its own Docker commands print, so a failed build shows its reason only when you run `docker compose build` yourself.
+A failure in steps 3 to 8, or Ctrl+C, removes the new containers and volumes, puts the settings file back and starts the old containers that were running.
+A failure in step 9 undoes nothing, because the data has moved.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `-Destination` | None, required without `-Rollback` | The backup folder, as for the backup script |
+| `-ConfigDir` | `%USERPROFILE%\.nowment` | The folder of the backup script's password file |
+| `-Rollback` | Off | Takes the new stack down, keeps its volumes, puts the saved settings file back, then stops; it refuses when the old volumes are gone |
+| `-OldProject`, `-NewProject` | `daybook-self`, `nowment-self` | The two Compose projects, so that a rehearsal never touches the real ones |
+
+The ports come from the settings file, and the script itself publishes none.

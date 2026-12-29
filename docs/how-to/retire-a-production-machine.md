@@ -30,5 +30,5 @@ In PowerShell, at the repository root on the PC:
    Then empty the synced service's recycle bin, or wait the 30 days in which it empties itself.
 4. Delete the local copies, with any half-written file a stopped run left: `Remove-Item -Recurse data\backups`.
    Delete any `daybook-*.dump` files in `$destination` too ([Remove the older unencrypted copies](back-up-the-local-database.md#remove-the-older-unencrypted-copies)).
-5. Delete the cold copy, with its volumes: `& $docker compose -p daybook-self -f deploy\compose.yaml -f deploy\compose.self.yaml down -v`.
+5. Delete the cold copy, with its volumes: `& $docker compose -p nowment-self -f deploy\compose.yaml -f deploy\compose.self.yaml down -v`.
 6. Empty the Windows recycle bin.

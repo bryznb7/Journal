@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Destination,
     [switch]$Setup,
-    [string]$Project = 'daybook-self',
+    [string]$Project,
     [string]$ConfigDir = (Join-Path $HOME '.nowment')
 )
 
@@ -20,8 +20,6 @@ $mediaPrevious = "$media.previous"
 $verifyPartial = Join-Path $backupDir 'verify.partial'
 $passwordFile = Join-Path $ConfigDir 'restic-password'
 $pingFile = Join-Path $ConfigDir 'ping-url'
-$db = "$Project-db-1"
-$api = "$Project-api-1"
 $stampFormat = 'yyyyMMdd-HHmmssfff'
 $name = "nowment-$([DateTime]::UtcNow.ToString($stampFormat)).dump"
 $dump = Join-Path $backupDir $name
@@ -41,6 +39,12 @@ function Invoke-Checked([string]$Failure, [scriptblock]$Command) {
     $output = & $Command
     if ($LASTEXITCODE -ne 0) { throw $Failure }
     $output
+}
+
+function Find-Project {
+    $names = @(Invoke-Checked 'Docker did not list its containers.' { & $docker ps -a --format '{{.Names}}' })
+    if ($names -notcontains 'nowment-self-db-1' -and $names -contains 'daybook-self-db-1') { return 'daybook-self' }
+    'nowment-self'
 }
 
 function Find-Restic {
@@ -195,6 +199,9 @@ $started = $false
 $cleaning = $false
 try {
     $docker = Find-Tool 'docker' 'Programs/DockerDesktop/resources/bin/docker.exe'
+    if (-not $Project) { $Project = Find-Project }
+    $db = "$Project-db-1"
+    $api = "$Project-api-1"
     $running = Invoke-Checked 'The Nowment database container was not found.' { & $docker inspect --format '{{.State.Running}}' $db }
     if ("$running".Trim() -ne 'true') {
         Invoke-Checked 'Could not start the Nowment database.' { & $docker start $db } | Out-Null

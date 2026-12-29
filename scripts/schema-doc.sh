@@ -13,7 +13,7 @@ page="$root/docs/reference/database-schema.md"
 postgres_image=$(grep -m1 -oE 'postgres:[^[:space:]]+' "$root/deploy/compose.yaml")
 migrate_image=$(grep -m1 -oE 'migrate/migrate:[^[:space:]]+' "$root/deploy/compose.yaml")
 
-name="daybook-schema-$$-$RANDOM"
+name="nowment-schema-$$-$RANDOM"
 fresh=$(mktemp)
 current=$(mktemp)
 cleanup() {
@@ -25,14 +25,14 @@ trap cleanup EXIT
 
 docker network create --internal "$name" >/dev/null
 docker run -d --name "$name-db" --network "$name" --tmpfs /var/lib/postgresql \
-  -e POSTGRES_USER=daybook -e POSTGRES_PASSWORD=daybook-test -e POSTGRES_DB=daybook_schema "$postgres_image" >/dev/null
+  -e POSTGRES_USER=nowment -e POSTGRES_PASSWORD=nowment-test -e POSTGRES_DB=nowment_schema "$postgres_image" >/dev/null
 for _ in $(seq 1 60); do
-  docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_schema >/dev/null 2>&1 && break
+  docker exec "$name-db" pg_isready -h 127.0.0.1 -U nowment -d nowment_schema >/dev/null 2>&1 && break
   sleep 1
 done
-docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_schema >/dev/null || { echo "schema database did not start" >&2; exit 1; }
+docker exec "$name-db" pg_isready -h 127.0.0.1 -U nowment -d nowment_schema >/dev/null || { echo "schema database did not start" >&2; exit 1; }
 out=$(docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
-  -path=/migrations -database "postgres://daybook:daybook-test@$name-db:5432/daybook_schema?sslmode=disable" up 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+  -path=/migrations -database "postgres://nowment:nowment-test@$name-db:5432/nowment_schema?sslmode=disable" up 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
 
 {
   cat <<'PAGE'
@@ -44,7 +44,7 @@ What each migration added is in [Migrations](migrations.md), and which columns h
 
 ## Tables
 PAGE
-  docker exec -i "$name-db" psql -v ON_ERROR_STOP=1 -X -U daybook -d daybook_schema < "$root/scripts/schema-doc.sql"
+  docker exec -i "$name-db" psql -v ON_ERROR_STOP=1 -X -U nowment -d nowment_schema < "$root/scripts/schema-doc.sql"
 } | tr -d '\r' > "$fresh"
 
 if [ "$mode" = write ]; then

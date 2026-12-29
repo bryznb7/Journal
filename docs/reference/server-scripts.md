@@ -5,14 +5,15 @@ What a backup run does step by step, on the server and on a Windows PC, is in [B
 
 ## Backup scripts
 
-- Full database backups use custom-format `pg_dump` from `daybook-self-db-1` into ignored `data/backups/`.
+- Full database backups use custom-format `pg_dump` from `nowment-self-db-1` into ignored `data/backups/`.
 - `scripts/backup-postgres.sh` is the Linux server job (run from cron): one exported-snapshot dump plus a `.counts` file taken from `scripts/db-counts.sql` (read-only row counts, no emails, six per-user table counts including `journal_versions`, and global counts of sessions, account tokens, push subscriptions and `media` rows), then the media volume streamed out of the api container (`dc exec -T api tar -C /data/media -cf - .`) into `data/backups/media.tar`, replaced each night, a `restic backup` of the dump, its counts and `media.tar`, `restic forget` keeping 14 daily and 8 weekly snapshots, then deletion of local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS` (default 7) only after the copy succeeded, a disk check against `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85), the `OK` line in `data/backups/backup.log` last, and a heartbeat ping to `DAYBOOK_BACKUP_PING_URL`.
 - Any failure appends a `FAILED` line and pings `/fail` through an exit trap; a failed media copy logs `FAILED media`, leaves no `media.tar.partial`, and copies nothing to restic.
-- The tar holds only ciphertext and is taken after the dump, so every row in the dump has its file unless the item was deleted in between; it is restored with `tar -xf` in the api container as the `daybook` user ([Restore production](../how-to/restore-production.md)).
+- The tar holds only ciphertext and is taken after the dump, so every row in the dump has its file unless the item was deleted in between; it is restored with `tar -xf` in the api container as the `nowment` user ([Restore production](../how-to/restore-production.md)).
 - `--dump-only DIR` writes only the dump and counts (no `media.tar`), and `--check DUMP` restores into a throwaway PostgreSQL container and compares counts.
 - `scripts/backup-postgres.ps1` is the job for a stack on a Windows PC: a dump and every photo and audio file into `data/backups/`, an encrypted restic copy of both in an operator-specified folder, a check of that copy, then the removal of expired copies, with the server job's retention.
 - [Back up the local database](../how-to/back-up-the-local-database.md) records its setup, a daily Windows Task Scheduler task, an isolated restore check using an ephemeral, network-isolated PostgreSQL 18 container, and a full restore.
 - Full dumps include the push endpoints and reminder columns, so keep the `deploy/.env` VAPID keys with the backups, or run `DELETE FROM push_subscriptions` after restoring onto a stack with other keys.
+- `scripts/move-to-nowment.ps1` moves the stack on a Windows PC to the Nowment names, once ([The data move](backups.md#the-data-move)).
 - The `.ps1` script's second folder must be on another drive or sync off the computer for drive-loss protection.
 
 ## Alert check

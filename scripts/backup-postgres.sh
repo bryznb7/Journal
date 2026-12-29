@@ -64,16 +64,16 @@ case $mode in
   check)
     reason="check"
     img=$(docker compose -f deploy/compose.yaml config --images | grep -m1 '^postgres:') || { echo "no postgres image in deploy/compose.yaml" >&2; exit 1; }
-    c=daybook-check-$$
-    docker run -d --name "$c" --network none -e POSTGRES_USER=daybook -e POSTGRES_PASSWORD=check -e POSTGRES_DB=daybook "$img" >/dev/null
+    c=nowment-check-$$
+    docker run -d --name "$c" --network none -e POSTGRES_USER=nowment -e POSTGRES_PASSWORD=check -e POSTGRES_DB=nowment "$img" >/dev/null
     for _ in $(seq 1 60); do
-      docker exec "$c" pg_isready -h 127.0.0.1 -U daybook -d daybook >/dev/null 2>&1 && break
+      docker exec "$c" pg_isready -h 127.0.0.1 -U nowment -d nowment >/dev/null 2>&1 && break
       sleep 1
     done
-    docker exec "$c" pg_isready -h 127.0.0.1 -U daybook -d daybook >/dev/null || { echo "check database did not start" >&2; exit 1; }
-    docker exec -i "$c" pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl < "$2"
+    docker exec "$c" pg_isready -h 127.0.0.1 -U nowment -d nowment >/dev/null || { echo "check database did not start" >&2; exit 1; }
+    docker exec -i "$c" pg_restore -U nowment -d nowment --exit-on-error --no-owner --no-acl < "$2"
     got=$(mktemp)
-    docker exec -i "$c" psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > "$got"
+    docker exec -i "$c" psql -U nowment -d nowment -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > "$got"
     if diff <(tr -d '\r' < "$2.counts") <(tr -d '\r' < "$got"); then echo "counts match"; else exit 1; fi
     ;;
 

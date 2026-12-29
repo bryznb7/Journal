@@ -5,15 +5,16 @@ For the reasons, read [Why the stack and proxy are arranged this way](../explana
 
 ## The base stack
 
-- `start.cmd` starts Docker Compose project `daybook-self` from `deploy/compose.yaml` and `deploy/compose.self.yaml`, stopping the older `daybook-local` project first without deleting its volume.
+- `start.cmd` starts Docker Compose project `nowment-self` from `deploy/compose.yaml` and `deploy/compose.self.yaml`, stopping the older `daybook-local` project first without deleting its volume.
+  It starts nothing and names the [data move](../how-to/move-the-pc-to-the-nowment-names.md) while a `daybook-self` container exists, or while that project's database or media volume exists without both new ones.
 - `deploy/compose.self.yaml` sets `restart: unless-stopped` on db, api, web, proxy and Mailpit, so Docker starts them again when Docker Desktop or the PC restarts, unless they were stopped by hand; the one-shot migration has no restart policy ([ADR 0094](../adr/0094-the-pc-stack-starts-again-with-docker.md)).
 - `deploy/compose.yaml` sets no restart policy, so the e2e, throwaway and design stacks built from it stay stopped after a restart.
 - The active browser origin defaults to `http://127.0.0.1:4318`.
 - `deploy/compose.yaml` runs PostgreSQL 18 (started with `-c log_error_verbosity=terse -c log_min_error_statement=panic`, so error logs drop DETAIL lines such as `Key (email)=(...)` and the failing statement), a one-shot SQL migration container, the Go API, Next.js, Caddy, and Mailpit.
 - Caddy routes `/api/*` to Go and all other paths to Next.js.
-- Compose sets the api's `DAYBOOK_MEDIA_DIR` to `/data/media` and mounts the `daybook-media` named volume there; `apps/api/Dockerfile` creates `/data/media` owned by the `daybook` user with mode 700, and Docker copies that owner and mode into a new, empty volume, so the api can write photos and audio there.
+- Compose sets the api's `DAYBOOK_MEDIA_DIR` to `/data/media` and mounts the `nowment-media` named volume there; `apps/api/Dockerfile` creates `/data/media` owned by the `nowment` user (100, group 101, the numbers the `daybook` user had) with mode 700, and Docker copies that owner and mode into a new, empty volume, so the api can write photos and audio there.
 - Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
-- The active PostgreSQL data (`daybook-postgres`), the photo and audio files (`daybook-media`) and the Mailpit data (`daybook-mail`) have separate named volumes.
+- The active PostgreSQL data (`nowment-postgres`), the photo and audio files (`nowment-media`) and the Mailpit data (`nowment-mail`) have separate named volumes.
 
 ## Production overlay
 

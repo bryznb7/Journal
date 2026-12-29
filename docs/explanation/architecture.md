@@ -62,7 +62,7 @@ C4Container
   Container(nextServer, "Web server", "Next.js", "Renders pages and serves the app's code")
   Container(api, "API", "Go", "Accounts, sessions, journal storage, reminders, mail")
   ContainerDb(postgres, "Database", "PostgreSQL", "Accounts, envelopes, dates and word counts")
-  ContainerDb(media, "Media volume", "daybook-media", "Encrypted photos and audio")
+  ContainerDb(media, "Media volume", "nowment-media", "Encrypted photos and audio")
   Container(backupJob, "Backup job", "Bash, cron, restic", "Nightly dump, media archive and off-server copy")
 
   System_Ext(email, "Email provider", "SMTP")

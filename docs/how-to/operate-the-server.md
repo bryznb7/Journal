@@ -13,7 +13,7 @@ The 14 days come from the owner's `/etc/systemd/journald.conf.d/dearo.conf`, whi
 
 Run `docker image prune -a -f`, which removes every image no container uses (a rollback pulls its release's images again), then check `df -h /`.
 Until a second release from the registry is deployed, do not run that prune, which would delete the images built on this server that a rollback to the version before the registry needs (see [Rollback](roll-back-a-release.md#choose-the-previous-version)); remove other unused images by name with `docker image rm` instead, keeping `daybook-api:<old sha12>` and `daybook-web:<old sha12>`.
-Photos and audio live on the `daybook-self_daybook-media` volume (up to 1 GiB per account), and `data/backups/media.tar` takes as much space again.
+Photos and audio live on the `nowment-self_nowment-media` volume (up to 1 GiB per account), and `data/backups/media.tar` takes as much space again.
 
 ## Site notice
 
@@ -65,14 +65,14 @@ Monthly, run `/sdlc measures` in Claude Code with the lowest 30-day uptime of th
 ## Usage
 
 A daily line of sign-ups, verified accounts and people who wrote, in Asia/Taipei days, with counts only.
-The crontab line is `30 16 * * * cd ~/daybook && cat scripts/usage-counts.sql | docker exec -i daybook-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' >> data/backups/usage.log`; it appends yesterday's numbers.
+The crontab line is `30 16 * * * cd ~/daybook && cat scripts/usage-counts.sql | docker exec -i nowment-self-db-1 sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' >> data/backups/usage.log`; it appends yesterday's numbers.
 Add `-v day=YYYY-MM-DD` to the `psql` command to count another day.
 Check the log with `node scripts/ops-check.mjs --usage <file>`.
 `usage.log` stays on the server.
 
 ## Storage
 
-Before a release that changes the cap, and monthly, run `dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql`.
+Before a release that changes the cap, and monthly, run `dc exec -T db psql -U nowment -d nowment -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql`.
 It prints one line, `storage|<largest account bytes>|<accounts over 42 MiB>|<largest account's version bytes>`, with no ids.
 If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageMiB` in `apps/api/internal/postgres/storage.go`, delete `apps/api/internal/postgres/testdata/storage-cap.json` and run the API tests twice to write it again, then fix each copy `npm test` names (the Help storage sentence, [Storage cap](../reference/storage-cap.md) and ADR 0020), and move the 42 MiB in this section, `scripts/storage-bytes.sql` and their tests by hand, all in one release.
 

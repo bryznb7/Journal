@@ -6,7 +6,7 @@ How the invite list, backups and time zones behave at their edges is in [Product
 ## Where settings live
 
 - `deploy/.env.example` lists every setting with its local default, including the three `VAPID_*` values for reminders (all empty to disable them); [Send real email from a local stack](../how-to/send-real-email-from-a-local-stack.md) says how to fill in the mail settings, and [Launch the production server](../how-to/launch-the-production-server.md) for production.
-- The `POSTGRES_PASSWORD` of `deploy/.env.example` is empty, so the base file's `daybook-local` default applies locally and the production overlay refuses to load until it is set: its guard sits on the `db` service, and a failed guard stops the whole project loading, so `migrate` and `api` cannot start with the local default either.
+- The `POSTGRES_PASSWORD` of `deploy/.env.example` is empty, so the base file's `nowment-local` default applies locally and the production overlay refuses to load until it is set: its guard sits on the `db` service, and a failed guard stops the whole project loading, so `migrate` and `api` cannot start with the local default either.
 - Real secret values (a production `POSTGRES_PASSWORD`, `SMTP_PASSWORD`, `VAPID_PRIVATE_KEY` and `TURNSTILE_SECRET_KEY`) go only in the ignored `deploy/.env`, never in `deploy/.env.example` or Git.
 - `deploy/.env` and `data/` are ignored.
 

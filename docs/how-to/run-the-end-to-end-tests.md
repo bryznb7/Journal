@@ -9,7 +9,7 @@ What the tests cover is in [End-to-end tests](../reference/end-to-end-tests.md).
 - Start Docker, and have Node installed.
 - Run `npm --prefix apps/web ci`, then `npx --prefix apps/web playwright install --with-deps chromium`.
 - Ports 4318 and 8025 must be free.
-  The script refuses to start while the `daybook-self` stack runs, and stopping that stack is up to its owner.
+  The script refuses to start while the `nowment-self` or `daybook-self` stack runs, and stopping that stack is up to its owner.
 
 ## Steps
 

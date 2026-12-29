@@ -20,7 +20,7 @@ Use this page to deploy a new Nowment release to the production server.
    They live in `.env`, never on the command line, so a later `dc up -d api` cannot quietly run an older image.
    Pull and run the images only by these digests, never by a `vX.Y.Z` or commit tag: a rerun of the release build can move a tag to new images before `release.env` is uploaded, and the digests in `release.env` are the release.
    Then check that the checkout and the images are the same release: `test "$(git rev-parse HEAD | cut -c1-12)" = "$(grep '^DAYBOOK_VERSION=' deploy/.env | cut -d= -f2)" && echo same release` must print `same release`.
-5. Check the size of what the release's migrations rewrite: `000014` rewrites `daily_entries` and `thoughts` at about half a second per MB of their text (`dc exec -T db psql -U daybook -d daybook -At -c 'SELECT (sum(octet_length(content)) / 1048576)::int FROM daily_entries'` prints the MB), and requests wait while it runs, so above a few MB treat that release as not additive.
+5. Check the size of what the release's migrations rewrite: `000014` rewrites `daily_entries` and `thoughts` at about half a second per MB of their text (`dc exec -T db psql -U nowment -d nowment -At -c 'SELECT (sum(octet_length(content)) / 1048576)::int FROM daily_entries'` prints the MB), and requests wait while it runs, so above a few MB treat that release as not additive.
    Then run `dc pull api web`: the release images download while the old containers keep serving.
    If the release adds a migration that the previous api image cannot run against (anything not additive: a dropped or renamed table or column, a new NOT NULL without a default), run `dc stop api web`, then `dc up -d`, accepting the longer downtime.
    Otherwise (additive) run `dc up -d`: migrate runs while the old api still serves, then api and web are recreated.
@@ -30,7 +30,7 @@ Use this page to deploy a new Nowment release to the production server.
 6. If the db image changed, run the stored-zone check, which clears a reminder whose time zone the new image does not know:
 
    ```sh
-   dc exec -T db psql -U daybook -d daybook -c 'UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)'
+   dc exec -T db psql -U nowment -d nowment -c 'UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)'
    ```
 
 7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page has no nonce policy, so roll back the release), sign in and save an entry (the save catches a wrong `DAYBOOK_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console.

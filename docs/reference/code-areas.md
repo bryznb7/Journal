@@ -116,6 +116,7 @@ Code:
 
 - `deploy/`: the Compose files, the Caddyfile and `deploy/.env.example`.
 - `start.cmd`: starts the local stack.
+- `scripts/move-to-nowment.ps1` and `scripts/move-compare.sql`: the data move to the Nowment names on a Windows PC.
 - `scripts/backup-postgres.sh`, `scripts/backup-postgres.ps1`, `scripts/db-counts.sql`, `scripts/ops-alert.sh`, `scripts/storage-bytes.sql` and `scripts/usage-counts.sql`: backups, alerts and counts.
 - `apps/web/proxy.ts`: the page security headers.
 - `apps/api/internal/auth/mail.go`: the daily mail count.
@@ -133,6 +134,7 @@ Pages:
 - [Why the stack and proxy are arranged this way](../explanation/stack-and-proxy.md)
 - [Why Nowment is built this way](../explanation/architecture.md)
 - [Back up the local database](../how-to/back-up-the-local-database.md)
+- [Move the PC to the Nowment names](../how-to/move-the-pc-to-the-nowment-names.md)
 - [Launch the production server](../how-to/launch-the-production-server.md)
 - [Migrate the PC data to the server](../how-to/migrate-the-pc-data-to-the-server.md)
 - [Deploy a release](../how-to/deploy-a-release.md)

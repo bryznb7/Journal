@@ -82,21 +82,21 @@ It restores into a disposable database and never touches your journal.
 2. Load the dump into a disposable database and count the photo and audio files:
 
    ```powershell
-   & $docker run --rm -d --name nowment-recovery-check --network none -e POSTGRES_PASSWORD=temporary-recovery-check -e POSTGRES_USER=daybook -e POSTGRES_DB=daybook postgres:18.6-alpine3.24
+   & $docker run --rm -d --name nowment-recovery-check --network none -e POSTGRES_PASSWORD=temporary-recovery-check -e POSTGRES_USER=nowment -e POSTGRES_DB=nowment postgres:18.6-alpine3.24
    if ($LASTEXITCODE -ne 0) { throw 'Disposable database failed to start' }
    try {
      $ready = $false
      for ($attempt = 0; $attempt -lt 30; $attempt++) {
-       & $docker exec nowment-recovery-check pg_isready -h 127.0.0.1 -U daybook -d daybook | Out-Null
+       & $docker exec nowment-recovery-check pg_isready -h 127.0.0.1 -U nowment -d nowment | Out-Null
        if ($LASTEXITCODE -eq 0) { $ready = $true; break }
        Start-Sleep -Seconds 1
      }
      if (-not $ready) { throw 'Disposable database did not become ready' }
      & $docker cp $dump nowment-recovery-check:/tmp/nowment.dump
      if ($LASTEXITCODE -ne 0) { throw 'docker cp failed' }
-     & $docker exec nowment-recovery-check pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl /tmp/nowment.dump
+     & $docker exec nowment-recovery-check pg_restore -U nowment -d nowment --exit-on-error --no-owner --no-acl /tmp/nowment.dump
      if ($LASTEXITCODE -ne 0) { throw 'pg_restore failed' }
-     & $docker exec nowment-recovery-check psql -U daybook -d daybook -At -c 'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM daily_entries), (SELECT count(*) FROM media)'
+     & $docker exec nowment-recovery-check psql -U nowment -d nowment -At -c 'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM daily_entries), (SELECT count(*) FROM media)'
      if ($LASTEXITCODE -ne 0) { throw 'Restore verification failed' }
      "Photo and audio files, thumbnails included: $(@(Get-ChildItem "$restored\media" -Recurse -File).Count)"
    } finally {
@@ -125,20 +125,20 @@ On the PC that still has the damaged stack, first run `Disable-ScheduledTask -Ta
 3. Set `$destination` to the folder that holds `restic`, then run steps 1 and 2 of [Check that a backup restores](#check-that-a-backup-restores), and keep the restored folder.
    When the damage is older than the newest copy, choose an earlier one: `& $restic snapshots -r "$destination\restic" --password-file "$HOME\.nowment\restic-password"` lists the copies with their dates, and `$snapshot` takes the ID of one in place of `latest`.
 4. The database must be empty.
-   On a PC that still has a damaged stack, first run `& $docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml down`, then `& $docker volume rm daybook-self_daybook-postgres`.
+   On a PC that still has a damaged stack, first run `& $docker compose -p nowment-self -f deploy/compose.yaml -f deploy/compose.self.yaml down`, then `& $docker volume rm nowment-self_nowment-postgres`.
    **The second command deletes the current database for good**, so run it only when step 3 loaded the dump and its counts look right.
 5. Load the database, then the photos and recordings:
 
    ```powershell
-   & $docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml up -d --wait db
-   & $docker cp $dump daybook-self-db-1:/tmp/nowment.dump
-   & $docker exec daybook-self-db-1 sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner --no-acl /tmp/nowment.dump && rm /tmp/nowment.dump'
+   & $docker compose -p nowment-self -f deploy/compose.yaml -f deploy/compose.self.yaml up -d --wait db
+   & $docker cp $dump nowment-self-db-1:/tmp/nowment.dump
+   & $docker exec nowment-self-db-1 sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner --no-acl /tmp/nowment.dump && rm /tmp/nowment.dump'
    if ($LASTEXITCODE -ne 0) { throw 'pg_restore failed' }
-   & $docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml up -d --build --wait api
+   & $docker compose -p nowment-self -f deploy/compose.yaml -f deploy/compose.self.yaml up -d --build --wait api
    if ($LASTEXITCODE -ne 0) { throw 'The app did not start' }
-   & $docker cp "$restored\media\." daybook-self-api-1:/data/media
+   & $docker cp "$restored\media\." nowment-self-api-1:/data/media
    if ($LASTEXITCODE -ne 0) { throw 'Copying the photo and audio files failed' }
-   & $docker exec -u root daybook-self-api-1 sh -c 'chown -R daybook:daybook /data/media && chmod -R u=rwX,go= /data/media'
+   & $docker exec -u root nowment-self-api-1 sh -c 'chown -R nowment:nowment /data/media && chmod -R u=rwX,go= /data/media'
    if ($LASTEXITCODE -ne 0) { throw 'Setting the owner of the photo and audio files failed' }
    ```
 

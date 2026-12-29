@@ -65,7 +65,7 @@ test("the how-to pages hold the production runbook", () => {
   assert.ok(readme.includes("## Production server"));
   for (const page of RUNBOOK) assert.ok(readme.includes(`](docs/${page})`), page);
   const pages = RUNBOOK.map(readDoc).join("\n");
-  for (const s of ["compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm daybook-self_daybook-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(pages.includes(s), s);
+  for (const s of ["compose.prod.yaml", "DAYBOOK_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm nowment-self_nowment-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "DAYBOOK_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "DAYBOOK_LEGAL_EFFECTIVE_DATE"]) assert.ok(pages.includes(s), s);
   const report = readFileSync(new URL("../../../docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md", import.meta.url), "utf8");
   assert.equal(report.split(/\r?\n/)[0], "Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md");
 });
@@ -119,7 +119,7 @@ test("the runbook pages cover release, rollback and patching", () => {
   for (const s of ["dc build", "builder prune"]) assert.ok(!runbook.includes(s), s);
   const rollback = section("roll-back-a-release", "Roll back");
   has(rollback, ["--no-build", "keep the new checkout", "release.env", "/sdlc"]);
-  const storageCommand = "dc exec -T db psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql";
+  const storageCommand = "dc exec -T db psql -U nowment -d nowment -At -v ON_ERROR_STOP=1 < scripts/storage-bytes.sql";
   has(section("operate-the-server", "Monthly"), ["govulncheck", "npm audit", "golang:", "Dependabot"]);
   has(section("operate-the-server", "Alerts"), ["ops-alert.sh", "Dependabot"]);
   has(section("operate-the-server", "Usage"), ["usage-counts.sql"]);

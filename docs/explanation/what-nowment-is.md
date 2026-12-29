@@ -12,7 +12,7 @@ Users can also give a day or a thought one place: a typed name, a position the b
 ## What the server can read
 
 The journal is end-to-end encrypted: the browser seals every entry, version, thought, thought type, goal text and place with a journal key that only the password or the recovery key unlocks, so the server stores and backs up only envelopes, and search runs in the browser.
-Photos and audio are sealed with the same key, kept as files on the `daybook-media` volume with one database row each, and backed up as ciphertext.
+Photos and audio are sealed with the same key, kept as files on the `nowment-media` volume with one database row each, and backed up as ciphertext.
 [Why Nowment is built this way](architecture.md) draws where that boundary runs.
 
 ## Why internal names keep daybook
@@ -25,5 +25,5 @@ Four of them live in people's browsers, where a new name would lose something:
 - the `daybook-` service worker cache prefix: renaming it strands old caches;
 - the `daybook-keys` IndexedDB database: renaming it locks every device until the password is typed again.
 
-The Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext` keep the name too.
+The `DAYBOOK_*` settings and `useDaybook`/`DaybookContext` keep the name too.
 [ADR 0081](../adr/0081-product-name-is-display-text.md) records the decision.

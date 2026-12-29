@@ -270,7 +270,7 @@ test('n1-compat keeps the traces when it is interrupted or terminated', { skip }
 
 const goodReleaseEnv = `DAYBOOK_VERSION=0123456789ab\nDAYBOOK_API_DIGEST=sha256:${'a'.repeat(64)}\nDAYBOOK_WEB_DIGEST=sha256:${'b'.repeat(64)}\n`;
 
-function e2e(t, releaseEnv, releaseEnvPath) {
+function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   const dir = mkdtempSync(path.join(tmpdir(), 'n1-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['scripts', 'deploy', 'stubs']) mkdirSync(path.join(dir, sub));
@@ -278,9 +278,9 @@ function e2e(t, releaseEnv, releaseEnvPath) {
   for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
     copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
   }
-  const stub = '#!/usr/bin/env bash\necho "$* version=${DAYBOOK_VERSION:-} api=${DAYBOOK_API_DIGEST:-} web=${DAYBOOK_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; esac\nexit 0\n';
+  const stub = '#!/usr/bin/env bash\necho "$* version=${DAYBOOK_VERSION:-} api=${DAYBOOK_API_DIGEST:-} web=${DAYBOOK_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
   writeFileSync(path.join(dir, 'stubs', 'docker'), stub, { mode: 0o755 });
-  const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log` };
+  const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running };
   if (releaseEnv !== undefined) {
     writeFileSync(path.join(dir, 'release.env'), releaseEnv);
     env.DAYBOOK_E2E_RELEASE_ENV = `${fwd(dir)}/release.env`;
@@ -297,6 +297,15 @@ test('e2e-ci builds from source without a release.env', { skip }, (t) => {
   assert.ok(up, r.out);
   assert.match(up, /up -d --build --wait/);
   assert.ok(!up.includes('compose.release.yaml'));
+});
+
+test('e2e-ci refuses to start while either self-hosted stack holds its ports', { skip }, (t) => {
+  for (const project of ['daybook-self', 'nowment-self']) {
+    const r = e2e(t, undefined, undefined, `other-db-1\n${project}-db-1`);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, new RegExp(`The ${project} stack is running`));
+    assert.ok(!/ up /.test(r.log), r.log);
+  }
 });
 
 test('e2e-ci runs the release images named by a valid release.env', { skip }, (t) => {

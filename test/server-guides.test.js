@@ -11,8 +11,8 @@ test('the move to the server carries the photo and audio files and counts them o
   const doc = read(MIGRATE);
   assert.match(numberedStep(doc, 1), /tar -C data\\backups\\media -cf <outside-repo>\\media\.tar \./);
   assert.match(numberedStep(doc, 2), /pc-media\.tar/);
-  assert.match(numberedStep(doc, 3), /docker volume rm daybook-self_daybook-postgres daybook-self_daybook-media/);
-  assert.match(numberedStep(doc, 7), /dc exec -T -u daybook api tar -C \/data\/media -xf - < data\/backups\/pc-media\.tar/);
+  assert.match(numberedStep(doc, 3), /docker volume rm nowment-self_nowment-postgres nowment-self_nowment-media/);
+  assert.match(numberedStep(doc, 7), /dc exec -T -u nowment api tar -C \/data\/media -xf - < data\/backups\/pc-media\.tar/);
   assert.match(numberedStep(doc, 7), /dc exec -T api find \/data\/media -type f \| wc -l/);
   assert.match(numberedStep(doc, 7), /media=/);
   assert.match(numberedStep(doc, 7), /dc exec -T api chmod -R u=rwX,go= \/data\/media/);
@@ -25,7 +25,7 @@ test('a machine that stops being production has its off-site backups forgotten a
   assert.match(doc, /restic forget --host <old host> --group-by host --unsafe-allow-remove-all --prune/);
   assert.match(doc, /restic snapshots --host <old host>/);
   assert.match(doc, /Remove-Item -Recurse "\$destination\\restic"/);
-  assert.match(doc, /compose -p daybook-self -f deploy\\compose\.yaml -f deploy\\compose\.self\.yaml down -v/);
+  assert.match(doc, /compose -p nowment-self -f deploy\\compose\.yaml -f deploy\\compose\.self\.yaml down -v/);
 });
 
 test('the pages where a machine stops being production send the owner to the retirement page', () => {
