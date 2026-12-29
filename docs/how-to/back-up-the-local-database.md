@@ -125,16 +125,16 @@ On the PC that still has the damaged stack, first run `Disable-ScheduledTask -Ta
 3. Set `$destination` to the folder that holds `restic`, then run steps 1 and 2 of [Check that a backup restores](#check-that-a-backup-restores), and keep the restored folder.
    When the damage is older than the newest copy, choose an earlier one: `& $restic snapshots -r "$destination\restic" --password-file "$HOME\.nowment\restic-password"` lists the copies with their dates, and `$snapshot` takes the ID of one in place of `latest`.
 4. The database must be empty.
-   On a PC that still has a damaged stack, first run `& $docker compose -p daybook-self -f deploy/compose.yaml down`, then `& $docker volume rm daybook-self_daybook-postgres`.
+   On a PC that still has a damaged stack, first run `& $docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml down`, then `& $docker volume rm daybook-self_daybook-postgres`.
    **The second command deletes the current database for good**, so run it only when step 3 loaded the dump and its counts look right.
 5. Load the database, then the photos and recordings:
 
    ```powershell
-   & $docker compose -p daybook-self -f deploy/compose.yaml up -d --wait db
+   & $docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml up -d --wait db
    & $docker cp $dump daybook-self-db-1:/tmp/nowment.dump
    & $docker exec daybook-self-db-1 sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner --no-acl /tmp/nowment.dump && rm /tmp/nowment.dump'
    if ($LASTEXITCODE -ne 0) { throw 'pg_restore failed' }
-   & $docker compose -p daybook-self -f deploy/compose.yaml up -d --build --wait api
+   & $docker compose -p daybook-self -f deploy/compose.yaml -f deploy/compose.self.yaml up -d --build --wait api
    if ($LASTEXITCODE -ne 0) { throw 'The app did not start' }
    & $docker cp "$restored\media\." daybook-self-api-1:/data/media
    if ($LASTEXITCODE -ne 0) { throw 'Copying the photo and audio files failed' }

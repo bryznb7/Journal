@@ -3,7 +3,7 @@ cd /d "%~dp0"
 set "DOCKER=docker"
 where docker >nul 2>nul || set "DOCKER=%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe"
 "%DOCKER%" compose -p daybook-local -f deploy\compose.yaml stop >nul 2>nul
-"%DOCKER%" compose -p daybook-self -f deploy\compose.yaml up -d --build
+"%DOCKER%" compose -p daybook-self -f deploy\compose.yaml -f deploy\compose.self.yaml up -d --build
 if errorlevel 1 (
   echo Could not start Daybook. Check that Docker Desktop is running.
   pause

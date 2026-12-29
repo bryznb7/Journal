@@ -5,7 +5,9 @@ For the reasons, read [Why the stack and proxy are arranged this way](../explana
 
 ## The base stack
 
-- `start.cmd` starts Docker Compose project `daybook-self`, stopping the older `daybook-local` project first without deleting its volume.
+- `start.cmd` starts Docker Compose project `daybook-self` from `deploy/compose.yaml` and `deploy/compose.self.yaml`, stopping the older `daybook-local` project first without deleting its volume.
+- `deploy/compose.self.yaml` sets `restart: unless-stopped` on db, api, web, proxy and Mailpit, so Docker starts them again when Docker Desktop or the PC restarts, unless they were stopped by hand; the one-shot migration has no restart policy ([ADR 0094](../adr/0094-the-pc-stack-starts-again-with-docker.md)).
+- `deploy/compose.yaml` sets no restart policy, so the e2e, throwaway and design stacks built from it stay stopped after a restart.
 - The active browser origin defaults to `http://127.0.0.1:4318`.
 - `deploy/compose.yaml` runs PostgreSQL 18 (started with `-c log_error_verbosity=terse -c log_min_error_statement=panic`, so error logs drop DETAIL lines such as `Key (email)=(...)` and the failing statement), a one-shot SQL migration container, the Go API, Next.js, Caddy, and Mailpit.
 - Caddy routes `/api/*` to Go and all other paths to Next.js.
