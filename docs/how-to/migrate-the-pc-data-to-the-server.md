@@ -40,6 +40,7 @@ This reads the owner's live data, so ask before running it.
    Migrate is a no-op.
    Then run `dc exec -T -u daybook api tar -C /data/media -xf - < data/backups/pc-media.tar`, and straight after it `dc exec -T api find /data/media -type f | wc -l`.
    The number must equal the `media=` number on the `OK` line of step 1.
+   Windows `tar` stores loose permissions, so close them again: `dc exec -T api chmod -R u=rwX,go= /data/media`.
    Step 6 can't catch missing files, because its `global|media` line counts rows.
    On a difference, run `dc down` and start again from step 3.
 8. **Owner checks:**
@@ -54,7 +55,7 @@ This reads the owner's live data, so ask before running it.
      Keep the volume cold as the rollback copy, and do not run `start.cmd` again: it would bring the old copy back at `127.0.0.1:4318`.
    - After the first nightly server backup is `OK`, delete the migration dump in `data/backups/`, `media.tar` and both `local-counts*.txt` on the PC, and `pc-media.tar`, `local-counts.txt` and `prod-counts.txt` on the server.
      The server's copy of the dump is pruned by the nightly `daybook-*.dump*` pattern.
-   - 8 weeks after this move, [retire the PC](retire-a-production-machine.md#the-pc): its encrypted copies and the cold volume hold accounts that `/privacy` says are gone by then.
+   - 8 weeks after the PC's last backup, [retire the PC](retire-a-production-machine.md#the-pc): its encrypted copies and the cold volume hold accounts that `/privacy` says are gone by then.
 10. **Fallback** (step 0 still applies first):
     - Sign up in production (your email is on the allowlist).
     - Use Settings > Export backup locally, then Restore in production.
