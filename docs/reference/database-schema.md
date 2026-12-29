@@ -52,6 +52,10 @@ Constraints:
 - `app_settings_appearance_mode_check`: `CHECK ((appearance_mode = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text])))`
 - `app_settings_reminder_pair`: `CHECK (((reminder_time IS NULL) = (reminder_time_zone IS NULL)))`
 
+Triggers:
+
+- `app_settings_content_rev_update`: `AFTER UPDATE OF appearance_mode, accent_color, birth_date FOR EACH ROW WHEN ((((old.appearance_mode IS DISTINCT FROM new.appearance_mode) OR (old.accent_color IS DISTINCT FROM new.accent_color)) OR (old.birth_date IS DISTINCT FROM new.birth_date))) EXECUTE FUNCTION move_content_rev_on_settings()`
+
 ### `daily_entries`
 
 | Column | Type | Null | Default |
@@ -429,5 +433,6 @@ Triggers:
 - `count_media_bytes()` returns `trigger`
 - `count_storage_bytes()` returns `trigger`
 - `is_envelope(body text)` returns `boolean`
+- `move_content_rev_on_settings()` returns `trigger`
 - `plain_excerpt(body text)` returns `text`
 - `plain_word_count(body text)` returns `integer`

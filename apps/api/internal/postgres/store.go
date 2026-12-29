@@ -53,12 +53,16 @@ func (s *Store) UpdateSettings(ctx context.Context, userID int64, update Setting
 	if err != nil {
 		return Settings{}, err
 	}
-	settings, err := gen.New(s.db).UpdateSettings(ctx, gen.UpdateSettingsParams{
-		UserID:         userID,
-		AppearanceMode: update.AppearanceMode,
-		AccentColor:    update.AccentColor,
-		BirthDate:      birthDate,
-		SetBirthDate:   update.SetBirthDate,
+	var settings gen.UpdateSettingsRow
+	err = s.withUserLock(ctx, userID, func(queries *gen.Queries) error {
+		settings, err = queries.UpdateSettings(ctx, gen.UpdateSettingsParams{
+			UserID:         userID,
+			AppearanceMode: update.AppearanceMode,
+			AccentColor:    update.AccentColor,
+			BirthDate:      birthDate,
+			SetBirthDate:   update.SetBirthDate,
+		})
+		return err
 	})
 	if err != nil {
 		return Settings{}, err
