@@ -1,4 +1,4 @@
-# 0094. The PC stack starts again with Docker, and no other stack does
+# 0094. The PC stack starts again with Docker, and the stacks built from the base file alone do not
 
 Status: Accepted.
 Recorded: 2026-12-29.
@@ -36,5 +36,5 @@ The first `start.cmd` after this change recreates the containers to give them th
 ## Code
 
 - `deploy/compose.self.yaml` and `start.cmd`.
-- `apps/web/test/operations.test.ts`: the policy on each service, none in the base and release files, and the overlay in every documented `daybook-self` command.
+- `apps/web/test/operations.test.ts`: the policy on each service and none in the base and release files, and, in a second test, the overlay in every documented `daybook-self` command.
 - `docs/reference/compose-stack.md` and `docs/how-to/run-the-local-stack.md`.

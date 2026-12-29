@@ -70,8 +70,7 @@ Reload the page, and your words are still there.
 2. Stop the group named `daybook-self`, the internal name Nowment keeps.
 
 Your journal stays on the computer, and Nowment stays stopped, even after the computer restarts.
-Double-click `start.cmd` whenever you want to go on writing.
-Until you stop it, Nowment starts again by itself whenever Docker Desktop starts.
+Double-click `start.cmd` whenever you want to go on writing; from then on, Nowment starts again by itself whenever Docker Desktop starts, until you stop it again.
 
 ## What you have done
 

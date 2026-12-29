@@ -9,12 +9,13 @@ Double-click `start.cmd`, or run `npm start`, with Docker Desktop running.
 It stops the containers of the older `daybook-local` project if there are any, then builds and starts the `daybook-self` project and opens <http://127.0.0.1:4318/>.
 It deletes neither the older project's PostgreSQL volume nor the ignored `data/` backups.
 
-## After a restart
+## Come back after a restart
 
-Once `start.cmd` has started it, Nowment starts again by itself whenever Docker Desktop starts, after Docker Desktop or the computer restarts.
-The API may restart a few times while the database starts; the site answers within about a minute.
-Docker Desktop starts when you sign in to Windows only while **Start Docker Desktop when you sign in to your computer** is on in its **General** settings, so after a computer restart Nowment comes back when you sign in.
-A stack you stopped stays stopped through a restart, until you run `start.cmd` again.
+1. In Docker Desktop, open **Settings**, then **General**, and turn on **Start Docker Desktop when you sign in to your computer**.
+2. Start the stack once with `start.cmd`.
+
+After Docker Desktop or the computer restarts, the stack then starts again when you sign in to Windows, and answers within about a minute.
+A stack you stopped stays stopped, until you run `start.cmd` again.
 
 ## Read account mail
 
