@@ -44,6 +44,7 @@ Each page here lists facts to look up, not steps to follow.
 
 ## API and storage
 
+- [HTTP API](openapi.yaml): every route as an OpenAPI 3.1 document, with its parameters, bodies, answers and whether it needs a session.
 - [API process and jobs](api-process-and-jobs.md): what the API starts, which package owns what, and the background jobs.
 - [Product routes](product-routes.md): health, the private routes, memories, reviews and version history.
 - [Reminders](reminders.md): when a reminder is sent, and how the scheduler claims and retries it.

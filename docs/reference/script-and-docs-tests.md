@@ -30,6 +30,9 @@ Use this page to look up what the tests under `test/` cover, and how the docs an
   It also fails when a page is under no area of `docs/reference/code-areas.md`, because `docs-drift` would then never check it.
   It also checks that `SECURITY.md` names `/.well-known/security.txt`, the 7 days and the supported versions, links the breach plan and holds no email address.
 - `apps/web/test/markdown-lint.test.ts` lints the tracked maintained Markdown (`README.md`, `AGENTS.md`, `CODING_STANDARDS.md`, `SECURITY.md` and `docs/` except `docs/superpowers/`) with `.markdownlint.json`, which turns off only MD013 (line length), and ignores inline disable comments.
+- `apps/web/test/openapi.test.ts` reads every `Handle` and `HandleFunc` registration in the non-test Go files of `apps/api/internal/auth` and `apps/api/internal/httpapi` and checks that `docs/reference/openapi.yaml` lists the same methods and paths, each public or behind a session as the code registers it (ADR 0095).
+  A route is public when its handler is wrapped in `s.public(...)` or registered on the `public` mux other than through `authenticated`; the catch-alls `/` and `/api/` are skipped, and any other registration that is not one `"METHOD /path"` literal fails the test.
+  It also checks that the document is OpenAPI 3.1 with a session default, that every operation has a unique `operationId` of letters and digits starting lower case, a summary and answers, that path parameters match the path, and that every `$ref` resolves; it does not check bodies.
 - `test/architecture.test.js` checks that `docs/explanation/architecture.md` holds a C4 context diagram with the outside parties and a container diagram whose encryption boundary holds only the browser app and the service worker; it does not render the Mermaid.
 
 ## Comments

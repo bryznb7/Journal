@@ -73,6 +73,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - The maintained Markdown passes markdownlint, line length aside: `apps/web/test/markdown-lint.test.ts`, run by `npm test`.
 - Every docs page is in its folder's index and under a code area: `apps/web/test/docs.test.ts`.
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
+- The OpenAPI document lists exactly the API's routes and which of them are public: `apps/web/test/openapi.test.ts`, run by `npm test` (ADR 0095).
 - Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0087).
 - No secrets in git history: the gitleaks step in `scripts/ci.sh`.
 - Coverage stays at or above its floor, and a floor only goes up: `scripts/coverage.mjs`, run by `scripts/ci.sh`.

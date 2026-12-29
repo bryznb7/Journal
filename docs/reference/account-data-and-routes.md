@@ -1,6 +1,6 @@
 # Account data and routes
 
-Use this page to look up where account data is stored, which routes the accounts area answers, and the limits on their bodies.
+Use this page to look up where account data is stored, where the account routes are registered, and the limits on their bodies.
 The routes live in `apps/api/internal/auth/`.
 
 ## Stored data
@@ -13,12 +13,9 @@ The routes live in `apps/api/internal/auth/`.
 
 ## Routes
 
-- Public account endpoints are `POST /api/auth/register`, `/verify`, `/resend-verification`, `/sign-in`, `/forgot-password`, `/reset-password` and `/reset-password/key`.
-- `POST /api/auth/sign-out` and `GET /api/auth/me` require a session.
-- Authenticated account endpoints are `PUT /api/account/name`, `/password`, `/email`, `PUT /api/encryption/recovery` (registered by `internal/auth`, in `keys.go`), and `DELETE /api/account`.
-- The signed-in devices endpoints are `GET /api/account/sessions`, `DELETE /api/account/sessions/{id}` and `POST /api/account/sessions/revoke-others` (`internal/auth/sessions.go`).
-  The two-factor endpoints are `GET /api/account/two-factor` and `POST /api/account/two-factor/setup`, `/enable`, `/disable` and `/recovery-codes` (`internal/auth/twofactor.go`).
-- The passkey endpoints are the public `POST /api/auth/passkey/begin` and `/finish`, and, behind a session, `GET /api/account/passkeys`, `POST /api/account/passkeys/begin` and `/finish`, and `PUT` and `DELETE /api/account/passkeys/{id}` (`internal/auth/passkeys.go`).
+- Every account route, with its body, its answers and whether it needs a session, is in the [HTTP API reference](openapi.yaml), under the tags `auth` and `account`.
+- `Service.Register` in `apps/api/internal/auth/routes.go` registers them all, `PUT /api/encryption/recovery` included; a route wrapped in `public` needs no session, and one wrapped in `Middleware` does.
+- The handlers of the signed-in devices are in `apps/api/internal/auth/sessions.go`, of two-factor sign-in in `apps/api/internal/auth/twofactor.go`, of passkeys in `apps/api/internal/auth/passkeys.go`, and of the recovery key in `apps/api/internal/auth/keys.go`.
 
 ## Limits and account deletion
 
