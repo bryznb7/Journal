@@ -71,7 +71,7 @@ A gate is a stop where the owner answers before the run moves on:
 - every release and deploy;
 - confirming a deploy or rollback before it is recorded.
 
-In an unattended run, the **mandate** the owner gives with the ticket breakdown answers two of these ahead of time, for the tickets it names: the security scan's cost and the merge of each ticket's pull request ([references/unattended.md](references/unattended.md)). Every other gate stands.
+In an unattended run, the **mandate** the owner gives with the ticket breakdown can answer two of these ahead of time, for the tickets whose scan or merge it grants: the security scan's cost and merging the ticket's pull request ([references/unattended.md](references/unattended.md)). Every other gate stands.
 
 Pushing, and opening a pull request from, any branch other than `main` needs no gate.
 

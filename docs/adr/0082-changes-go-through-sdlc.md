@@ -21,8 +21,8 @@ Every change goes through one user-invoked skill, `/sdlc`, which sizes it (tiny,
 `/sdlc` reads Matt's user-invoked skills from the installed plugin and follows them, and invokes the model-invoked ones directly; it forks none of them.
 The plugin version is pinned at 1.3.1, and `/sdlc` stops when the installed version differs, so a plugin update is accepted on purpose.
 The state of issue-based work lives in GitHub labels (`stage:*`, `size:*`, `p1` to `p3`, `privacy-impact`), defined in one script.
-The owner approves the size and the plan of a change, merges every pull request, and owns every release and deploy; pushing and opening a pull request from any branch other than `main` is pre-approved.
-Merge-on-green is held by `/sdlc`, which calls a pull request ready only when CI's `result` check passed, so when every job passed or was skipped by the plan, and by the owner merging only such pull requests.
+The owner approves the size and the plan of a change, merges every pull request, or approves the merges of a large change's tickets ahead of time, and owns every release and deploy; pushing and opening a pull request from any branch other than `main` is pre-approved.
+Merge-on-green is held by `/sdlc`, which calls a pull request ready only when CI's `result` check passed, so when every job passed or was skipped by the plan, and by merging only such pull requests.
 Script-based orchestration (the retired approach) and a mix of a skill with Workflow scripts were both rejected: the first needed its own test harness and was hard to repair, and the second meant two systems to maintain.
 
 ## Consequences

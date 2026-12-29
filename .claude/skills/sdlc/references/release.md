@@ -33,6 +33,7 @@ The release PR is ready when every one of these holds:
   - `apps/web/lib/backup.ts`, the backup format;
   - `apps/web/lib/crypto.ts` (including the `dearo-*` encryption labels) and `apps/web/lib/vault.ts`, the encrypted data format.
 - **Privacy-impact changes are complete**: for each issue in `gh issue list --label stage:release --label privacy-impact --state open --json number`, find its merged PRs as step 4 does. When none of them changes the files [privacy.md](privacy.md) names under "Before release", the release PR is not ready: name the issue and the files it left unchanged.
+- **Unattended merges are read**: when a listed commit comes from a ticket that an [unattended run](unattended.md) merged, the owner has confirmed reading the files its morning report, on the ticket's parent, lists for them. Until then the release PR is not ready: name the files.
 - **Google Play follow-ups are named**:
   - a listed commit that changes what people see in the app needs new store screenshots (`npm --prefix apps/web run build`, then `node scripts/store-assets.mjs`), the owner's call;
   - a change to the name, icons, `start_url` or theme colours in `apps/web/app/manifest.ts`, or to `apps/web/app/.well-known/assetlinks.json/` or `apps/web/app/delete-account/`, touches the Play listing.

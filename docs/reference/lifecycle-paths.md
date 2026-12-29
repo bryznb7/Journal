@@ -25,7 +25,7 @@ For how the lifecycle fits together and why, read [How a change travels](../expl
 - An unattended run, `.claude/skills/sdlc/references/unattended.md`, builds and merges the tickets of one large change while the owner is away, inside Orca only (ADR 0101).
   It starts from the owner's mandate, which the ticket breakdown's question asks for after a check of the PC, GitHub and the Actions minutes left.
   The mandate can cover the cost of the security scans, the throwaway projects the tests may delete, an early start on a blocked ticket, and the merge of each named ticket once its reviews and CI's `result` check have passed.
-  A ticket that needs the owner is parked with its question, and the run ends with a report on the parent issue.
+  A ticket that needs the owner is parked with its question, and the run ends with a report on the parent issue, whose list of files the owner reads before the release PR counts as ready.
   Releases, deploys, data moves, stacks with real data, deleting the only copy of data, repository settings and every other pull request stay the owner's.
 - When users must not see a large change until it is whole, its first ticket creates a flag in `apps/web/lib/flags.json` with `"on": false`, its last ticket sets `"on": true`, and a follow-up ticket removes it (`CODING_STANDARDS.md` standard 10).
 

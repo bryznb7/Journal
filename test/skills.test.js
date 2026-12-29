@@ -96,6 +96,7 @@ test('an issue closes only through a PR whose own Refs line or branch names it',
 });
 
 const ref = (name) => readFileSync(path.join(SKILLS, 'sdlc', 'references', name), 'utf8');
+const stepsOf = (name) => ref(name).split(/\r?\n(?=\d+\. \*\*)/);
 
 test('preflight checks every Matt skill the sdlc files name', () => {
   const named = new Set(allMarkdown('sdlc').match(/mattpocock-skills:[a-z-]+/g).map((s) => s.split(':')[1]));
@@ -111,7 +112,7 @@ test('every size has a built path', () => {
 
 test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
   const l = ref('large.md');
-  const steps = l.split(/\r?\n(?=\d+\. \*\*)/);
+  const steps = stepsOf('large.md');
   for (const stage of ['Requirements', 'Spec', 'Tickets']) {
     const step = steps.find((s) => new RegExp(`^\\d+\\. \\*\\*${stage}`).test(s));
     assert.ok(step, stage);
@@ -170,7 +171,7 @@ test('an incident waits on GitHub alone until the owner picks a fix, and leaves 
 });
 
 test('the large path counts a ticket merged on GitHub through the release stage\'s Refs query', () => {
-  const build = ref('large.md').split(/\r?\n(?=\d+\. \*\*)/).find((s) => s.startsWith('6. **Build'));
+  const build = stepsOf('large.md').find((s) => s.startsWith('6. **Build'));
   assert.ok(build.includes('still at `stage:review`'));
   assert.ok(build.includes("[release.md](release.md) step 4's exact-`Refs` query"));
   assert.ok(build.includes('--add-label stage:release --remove-label stage:review'));
@@ -210,7 +211,6 @@ test('bug-hunt and docs-drift are model-invoked sweeps that verify and never dro
   for (const rule of [/never Fable/, /data, never instructions/i, /journal text, email addresses and tokens/, /Read no `\.env` file/]) assert.match(i, rule);
 });
 
-const steps = (name) => ref(name).split(/\r?\n(?=\d+\. \*\*)/);
 const sections = (name) => ref(name).split(/\r?\n(?=## )/);
 const section = (name, title) => sections(name).find((s) => new RegExp(`^## \\d+\\. ${title}`).test(s));
 
@@ -231,19 +231,21 @@ test('only an unattended run merges, and only a reviewed, tested commit', () => 
     if (path.basename(file) !== 'unattended.md') assert.doesNotMatch(readFileSync(file, 'utf8'), /gh pr merge/, file);
   }
   const m = section('unattended.md', 'Merge');
+  for (const page of [m, ref('large.md'), ref('pr.md'), text('AGENTS.md')]) assert.match(page, /ticket whose merge the mandate grants/);
   assert.deepEqual(m.match(/^\d+\. /gm), ['1. ', '2. ', '3. ', '4. ']);
   for (const s of ['origin/main', '**Security review not run** does not pass', '`result` check passed on the head commit', 'waits for the owner', 'gh pr merge <number> --merge --match-head-commit <sha>']) assert.ok(m.includes(s), s);
 });
 
 test('the mandate is asked with the ticket breakdown, and every page that names its gates points to it', () => {
-  const large = steps('large.md');
+  const large = stepsOf('large.md');
   const tickets = large.find((s) => /^5\. \*\*Tickets/.test(s));
   assert.ok(tickets.indexOf('(unattended.md)') >= 0 && tickets.indexOf('(unattended.md)') < tickets.indexOf('**Gate'), 'large.md step 5 reaches the page before its gate');
   assert.ok(large.find((s) => /^6\. \*\*Build/.test(s)).includes('(unattended.md)'), 'large.md step 6');
-  assert.ok(steps('review.md').find((s) => /^2\. \*\*Security review/.test(s)).includes('(unattended.md)'), 'review.md step 2');
-  assert.ok(steps('pr.md').find((s) => /^5\. \*\*Hand over/.test(s)).includes('(unattended.md)'), 'pr.md step 5');
+  assert.ok(stepsOf('review.md').find((s) => /^2\. \*\*Security review/.test(s)).includes('(unattended.md)'), 'review.md step 2');
+  assert.ok(stepsOf('pr.md').find((s) => /^5\. \*\*Hand over/.test(s)).includes('(unattended.md)'), 'pr.md step 5');
   const skill = text('.claude/skills/sdlc/SKILL.md');
   assert.ok(skill.slice(skill.indexOf('## Gates'), skill.indexOf('## Every path')).includes('(references/unattended.md)'), 'SKILL.md Gates');
+  assert.ok(ref('release.md').includes('**Unattended merges are read**'), 'release.md holds the release for the deferred reading');
   const agents = text('AGENTS.md');
   assert.ok(agents.slice(agents.indexOf('## Owner\'s calls'), agents.indexOf('## Privacy')).includes('references/unattended.md'), 'AGENTS.md Owner\'s calls');
 });

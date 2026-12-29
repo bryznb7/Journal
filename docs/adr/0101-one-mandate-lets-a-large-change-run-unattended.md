@@ -18,7 +18,7 @@ Claude Code's safety check refused to delete throwaway stacks whose names the ow
 The owner can answer some gates of a large change once, ahead of time.
 That answer is the mandate: it is asked in the same question as the ticket breakdown, recorded in the owner's words on the parent issue, and ends with the run.
 It can cover the cost of the security scans, the named throwaway projects the tests may delete, an early start on a blocked ticket, and merging the pull requests of the named tickets.
-Approving the breakdown without the mandate leaves every gate where ADR 0082 put it.
+What the owner does not grant stays at the gate where ADR 0082 put it.
 
 The coordinator checks the PC, GitHub and the Actions minutes before it asks, so the question promises only what can happen.
 It merges a ticket only when the branch holds the current `main`, verify passed, the reviews left no confirmed finding above low, CI's `result` check passed on that commit, and nothing waits for the owner.
@@ -30,7 +30,7 @@ GitHub's auto-merge was left out: it waits for required checks, `main` has none,
 
 ## Consequences
 
-Code that no person has read can reach `main`, though not production: the files marked "Owner reads this diff" are read together before the release.
+Code that no person has read can reach `main`, though not production: the files marked "Owner reads this diff" are read together before the release, which the release stage checks.
 The conditions are prose, so keeping them depends on the coordinator, and GitHub does not enforce them.
 The mandate is a comment on the parent, so a session that is cut off can go on under it, and the morning report posted there ends it.
 A ticket still parked at the end, for example because the minutes ran out, needs the owner's merge or a new mandate.
@@ -40,6 +40,6 @@ No run had reached the merge step when this was recorded, so that step is untrie
 ## Code
 
 - `.claude/skills/sdlc/references/unattended.md`: the run, from its readiness checks to the morning report.
-- `.claude/skills/sdlc/SKILL.md` (Gates), and `large.md` (Tickets, Build), `review.md` (Security review) and `pr.md` (Hand over) under `.claude/skills/sdlc/references/`: where the mandate applies.
+- `.claude/skills/sdlc/SKILL.md` (Gates), and `large.md` (Tickets, Build), `review.md` (Security review), `pr.md` (Hand over) and `release.md` (Release PR ready check) under `.claude/skills/sdlc/references/`: where the mandate applies.
 - `AGENTS.md`: Owner's calls.
 - `test/skills.test.js`: the order of the steps, what always stays the owner's, and that no other page of the skill merges.

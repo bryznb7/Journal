@@ -14,7 +14,7 @@ Pre-approved: pushing, and opening a pull request from, any branch other than `m
 
 The owner's alone, done only on their explicit request in the conversation: merging any pull request (including the release pull request), deploying, pushing to `main`, force-pushing, `start.cmd` or a migration against a stack with real data, and anything on the production server. Otherwise list it as waiting for approval.
 
-One exception, for merging only: the mandate the owner gives for an unattended run of a large change lets that run's coordinator merge the pull requests of the tickets it names, under the conditions in [`unattended.md`](.claude/skills/sdlc/references/unattended.md) ([ADR 0101](docs/adr/0101-one-mandate-lets-a-large-change-run-unattended.md)). The release pull request and every other pull request stay the owner's.
+One exception, for merging only: the mandate the owner gives for an unattended run of a large change lets that run's coordinator merge the pull request of each ticket whose merge the mandate grants, under the conditions in [`unattended.md`](.claude/skills/sdlc/references/unattended.md) ([ADR 0101](docs/adr/0101-one-mandate-lets-a-large-change-run-unattended.md)). The release pull request and every other pull request stay the owner's.
 
 ## Privacy
 
