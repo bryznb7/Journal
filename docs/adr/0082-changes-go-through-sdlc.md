@@ -2,6 +2,7 @@
 
 Status: Accepted; amended by [0085](0085-sdlc-plans-run-as-a-session-chain.md) for the SDLC Plans 3 to 5, retired 2026-12-25 once they were done.
 Recorded: 2026-12-21.
+Amended: 2026-12-29, CI's `result` check says whether a pull request is ready ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
 Related: [0001](0001-code-carries-no-comments.md), [0083](0083-documentation-is-code-in-four-kinds.md); retires the process of [0052](0052-runtime-contract.md) to [0055](0055-spec-review-depth.md).
 Spec: `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.md`.
 
@@ -20,7 +21,7 @@ Every change goes through one user-invoked skill, `/sdlc`, which sizes it (tiny,
 The plugin version is pinned at 1.3.1, and `/sdlc` stops when the installed version differs, so a plugin update is accepted on purpose.
 The state of issue-based work lives in GitHub labels (`stage:*`, `size:*`, `p1` to `p3`, `privacy-impact`), defined in one script.
 The owner approves the size and the plan of a change, merges every pull request, and owns every release and deploy; pushing and opening a pull request from any branch other than `main` is pre-approved.
-Merge-on-green is held by `/sdlc`, which calls a pull request ready only when `gh pr checks` shows every check passed, and by the owner merging only such pull requests.
+Merge-on-green is held by `/sdlc`, which calls a pull request ready only when CI's `result` check passed, so when every job passed or was skipped by the plan, and by the owner merging only such pull requests.
 Script-based orchestration (the retired approach) and a mix of a skill with Workflow scripts were both rejected: the first needed its own test harness and was hard to repair, and the second meant two systems to maintain.
 
 ## Consequences

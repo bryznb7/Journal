@@ -22,13 +22,15 @@ The list names what may skip and never what must run, so a new or forgotten path
 Nothing under `apps/` is on it, because the e2e specs read fixtures from `apps/web/test/` and `apps/api/`.
 Both sides of a moved file count, so moving a file out of the app is a change to the app.
 
-A push to `main` skips `e2e` when the same git tree passed it on a pull request.
+A push to `main` skips `e2e` when every file that can affect the app is the same as in a version that passed on a pull request.
+Those are the tracked files that are not on the list, by path, mode and content, so merging a docs change does not test an unchanged app again.
+The whole git tree would be stricter, but no run tests the tree of a docs change, so `main` would run `e2e` after each one.
 `n-1 compatibility` is skipped when its exact inputs passed on a pull request: the previous release's commit, the migrations folder, and the workflow and scripts that run it.
 The job's own `npm ci` and Playwright install only prepare the runner, so the web lockfile is not one of those inputs.
-A passing job records itself as an artifact named after the tree or the inputs, kept 30 days.
+A passing job records itself as an artifact named after its inputs, kept 30 days.
 The plan accepts a record only from this repository's own `pull_request` run of `ci.yml` whose job succeeded, never from a fork.
 Artifacts hold the record because a cache saved on a pull request cannot be read from `main`.
-An earlier failure of the same tree does not cancel its pass, as with any rerun.
+An earlier failure with the same inputs does not cancel a pass, as with any rerun.
 
 When the plan cannot tell, it runs the job: a checkout that is not a merge commit, a failed diff, a failed lookup or an unknown event.
 When the plan itself fails, `e2e` still runs.
@@ -47,7 +49,7 @@ These were measured and left out:
 - Two e2e shards would take about 24 billed minutes instead of 20, and three about 27, because each repeats the setup.
 - Caching Playwright's browser would save less than 0.4 minutes a job, which the rounding to whole minutes hides.
 - Caching Docker layers for e2e would save about 0.8 minutes a job and need more actions.
-- A merge queue does the work of the tree record, but GitHub offers it for private repositories only on its Enterprise plan.
+- A merge queue does the work of the e2e record, but GitHub offers it for private repositories only on its Enterprise plan.
 
 ## Consequences
 

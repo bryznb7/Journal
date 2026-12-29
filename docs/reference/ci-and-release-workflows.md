@@ -20,18 +20,19 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 | --- | --- | --- |
 | Pull request that changes only paths on the skip list | skipped | skipped |
 | Any other pull request | runs | runs when the migrations differ from the previous release's and these inputs have not passed yet |
-| Push to `main` | skipped when the same git tree passed it on a pull request, otherwise runs | skipped |
+| Push to `main` | skipped when the same app files passed it on a pull request, otherwise runs | skipped |
 | Push to `hotfix/**` | runs | skipped |
 | Weekly run | skipped | skipped |
 | Release tag | runs | skipped |
 
 - The skip list is `skipFolders` and `skipFiles` in `scripts/ci-plan.mjs`, and every Markdown file at the root; a path that is not on it runs everything.
 - When the plan cannot list the changed files or look up an earlier pass, the job runs; when `plan` fails, `e2e` still runs and `result` fails.
-- After passing on a pull request, `e2e` uploads the artifact `e2e-passed-<tree>` and `n-1 compatibility` uploads `n1-passed-<inputs>`, each one line long and kept for 30 days.
+- The app files are every tracked file that is not on the skip list, compared by path, mode and content.
+- After passing on a pull request, `e2e` uploads the artifact `e2e-passed-<app files>` and `n-1 compatibility` uploads `n1-passed-<inputs>`, each one line long and kept for 30 days.
 - Only a record from this repository's own `pull_request` run of `ci.yml`, in which that job succeeded, counts as an earlier pass.
 - `result` runs `node scripts/ci-plan.mjs result` after every other job, and its log and summary list each job as passed, failed, cancelled or skipped with the reason.
 - On a pull request, the last line of `result` is `may merge: yes` or `may merge: no`; a failed or cancelled job, a failed plan, or a skip that the plan did not decide makes it `no` and fails the job.
-- `ci` restores the Go module and build caches that the last push to `main` with the same `go.sum`, API Dockerfile and `scripts/test-api.sh` saved; a release does not use them.
+- `ci` restores the Go module and build caches for the same `go.sum`, API Dockerfile and `scripts/test-api.sh`, which the first push to `main` that lacks them saves; a release does not use them.
 
 ## Compatibility with the previous release
 

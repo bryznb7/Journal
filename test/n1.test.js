@@ -166,10 +166,10 @@ test('the n-1 job runs the previous release only when migrations changed', () =>
 test('the n-1 jobs keep their permissions narrow and pass inputs through env', () => {
   const ci = text('.github/workflows/ci.yml');
   assert.match(ci, /^permissions:\n  contents: read\n\n/m);
-  const previous = block(ci, 'plan');
-  assert.match(previous, /fetch-depth: 0/);
-  assert.match(previous, /GH_TOKEN: \$\{\{ github\.token \}\}/);
-  assert.ok(!/write|packages:/.test(previous));
+  const planJob = block(ci, 'plan');
+  assert.match(planJob, /fetch-depth: 0/);
+  assert.match(planJob, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.ok(!/write|packages:/.test(planJob));
   const n1 = block(ci, 'n1');
   assert.match(n1, /name: n-1 compatibility/);
   assert.match(n1, /needs: plan/);
@@ -179,7 +179,7 @@ test('the n-1 jobs keep their permissions narrow and pass inputs through env', (
   assert.match(n1, /gh release download "\$TAG" -p release\.env/);
   assert.match(n1, /--release-env release\.env/);
   assert.match(n1, /- uses: actions\/upload-artifact@v7\n        if: failure\(\) \|\| cancelled\(\)\n        with:\n          name: n1-traces\n          path: apps\/web\/test-results\/\n          retention-days: 3\n          if-no-files-found: ignore\n/);
-  const bodies = runBodies(n1 + previous);
+  const bodies = runBodies(n1 + planJob);
   assert.ok(bodies.some((b) => b.includes('n1-compat.sh')) && bodies.some((b) => b.includes('ci-plan.mjs plan')));
   for (const body of bodies) assert.ok(!body.includes('${{'), body);
   const checks = block(text('.github/workflows/images.yml'), 'checks');

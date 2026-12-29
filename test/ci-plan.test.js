@@ -61,7 +61,7 @@ function mergedApp() {
   if (!shared) {
     shared = repo({ after: () => {} });
     shared.mergeFiles('apps/web/app/page.tsx');
-    shared.tree = shared.git('rev-parse', 'HEAD^{tree}');
+    shared.key = decide({ event: 'schedule', ref: 'refs/heads/main', release: false, repository: 'o/r' }, runner(shared.dir).run).e2eKey;
   }
   return shared;
 }
@@ -160,13 +160,13 @@ function recorded(name, { artifact = {}, run = {}, job = {} } = {}) {
 }
 
 function pushPlan(options, context = push) {
-  const { dir, tree } = mergedApp();
-  const name = `e2e-passed-${tree}`;
+  const { dir, key } = mergedApp();
+  const name = `e2e-passed-${key}`;
   const { run, calls } = runner(dir, { call: typeof options === 'function' ? options : recorded(name, options) });
-  return { ...decide(context, run), calls, tree };
+  return { ...decide(context, run), calls };
 }
 
-test('a push to main skips e2e when the same tree passed it on a pull request, and names that run', () => {
+test('a push to main skips e2e when the same app files passed it on a pull request, and names that run', () => {
   const { e2e, n1 } = pushPlan({});
   assert.equal(e2e.run, false);
   assert.match(e2e.reason, /https:\/\/github\.test\/runs\/42/);
@@ -175,8 +175,8 @@ test('a push to main skips e2e when the same tree passed it on a pull request, a
 });
 
 for (const [name, options] of [
-  ['no pass is recorded for the tree', () => json({ artifacts: [] })],
-  ['the record is for another tree', { artifact: { name: 'e2e-passed-0000' } }],
+  ['no pass is recorded for these files', () => json({ artifacts: [] })],
+  ['the record is for other files', { artifact: { name: 'e2e-passed-0000' } }],
   ['the record expired', { artifact: { expired: true } }],
   ['the record has no run', { artifact: { workflow_run: null } }],
   ['the record comes from a fork', { artifact: { workflow_run: { id: 42, repository_id: 1, head_repository_id: 2 } } }],
@@ -219,9 +219,36 @@ test('the weekly run checks only ci and security', () => {
   assert.equal(n1.run, false);
 });
 
-test('the plan names the tree a passing e2e run is recorded under', () => {
-  const { e2eKey, tree } = pushPlan({}, pullRequest);
-  assert.equal(e2eKey, tree);
+test('main skips e2e after a docs-only merge onto a tested app, and runs it when an app file differs from what passed', (t) => {
+  const { dir, mergeFiles } = repo(t);
+  const { run } = runner(dir);
+  mergeFiles('apps/web/app/page.tsx');
+  const passed = recorded(`e2e-passed-${decide(pullRequest, run).e2eKey}`);
+  const main = () => decide(push, (command, args) => (args[0] === 'api' ? passed(args[1]) : run(command, args))).e2e;
+  assert.equal(main().run, false);
+  mergeFiles('docs/a.md', 'README.md', 'scripts/sdlc-labels.mjs');
+  assert.equal(main().run, false);
+  mergeFiles('docs/b.md', 'deploy/compose.yaml');
+  assert.equal(main().run, true);
+});
+
+test('the e2e key moves when an app file is added, changed, moved, removed or made executable', (t) => {
+  const { dir, git, write, merge } = repo(t);
+  const key = () => decide(push, runner(dir).run).e2eKey;
+  const keys = [key()];
+  for (const change of [
+    () => write('apps/web/new.ts', 'new\n'),
+    () => write('apps/web/new.ts', 'changed\n'),
+    () => git('mv', 'apps/web/new.ts', 'apps/web/moved.ts'),
+    () => git('mv', 'apps/web/moved.ts', 'unknown.ts'),
+    () => git('update-index', '--chmod=+x', 'unknown.ts'),
+    () => git('rm', '-q', 'unknown.ts', 'apps/web/old.ts'),
+  ]) {
+    merge(change);
+    keys.push(key());
+  }
+  assert.match(keys[0], /^[0-9a-f]{64}$/);
+  assert.equal(new Set(keys).size, keys.length);
 });
 
 function migrationPlan(t) {
@@ -330,7 +357,7 @@ function command(t, name, env) {
 test('the plan command writes the outputs, a notice for each skip and a summary', (t) => {
   const r = command(t, 'plan', { GITHUB_EVENT_NAME: 'schedule', GITHUB_REF: 'refs/heads/main' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.output, /^e2e=false\ne2e_reason=the weekly run .*\ne2e_key=[0-9a-f]{40}\nn1=false\nn1_reason=.*\nn1_key=\ntag=\n$/);
+  assert.match(r.output, /^e2e=false\ne2e_reason=the weekly run .*\ne2e_key=[0-9a-f]{64}\nn1=false\nn1_reason=.*\nn1_key=\ntag=\n$/);
   assert.match(r.stdout, /::notice title=e2e skipped::the weekly run/);
   assert.match(r.summary, /\| e2e \| skip \| the weekly run/);
 });
@@ -350,6 +377,7 @@ test('the result command ends with whether the pull request may merge, and fails
   assert.equal(no.status, 1);
   assert.match(no.stdout, /\nmay merge: no\n$/);
   assert.equal(command(t, 'result', { GITHUB_EVENT_NAME: 'pull_request', NEEDS: 'null' }).status, 1);
+  assert.match(command(t, 'result', { GITHUB_EVENT_NAME: 'push', NEEDS: JSON.stringify(needs()) }).stdout, /\nall checks accounted for: yes\n$/);
 });
 
 test('a file name cannot add an output, a table cell or a workflow command', (t) => {
@@ -392,6 +420,10 @@ test('nothing that e2e or n-1 runs names a path on the skip list', () => {
 
 test('every entry of the skip list exists', () => {
   for (const entry of [...skipFolders, ...skipFiles]) assert.ok(existsSync(new URL(`../${entry}`, import.meta.url)), entry);
+});
+
+test('the root package.json only runs tests, so a change to it cannot change what npm installs for the app', () => {
+  assert.deepEqual(Object.keys(JSON.parse(text('package.json'))).sort(), ['engines', 'name', 'private', 'scripts', 'type']);
 });
 
 test('e2e runs unless the plan says no, and n-1 only when it says yes', () => {
