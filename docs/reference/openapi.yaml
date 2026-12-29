@@ -2933,7 +2933,7 @@ paths:
           description: The full backup document, or the days-only document when `markdown=1`.
           headers:
             ETag:
-              description: The quoted content revision. Full backup only.
+              description: The quoted backup format version and content revision, as in `"6-42"`. Full backup only.
               schema:
                 type: string
             Content-Disposition:
@@ -2951,7 +2951,7 @@ paths:
                   - $ref: "#/components/schemas/BackupDocument"
                   - $ref: "#/components/schemas/BackupJournalExport"
         "304":
-          description: The content revision still matches If-None-Match; no body.
+          description: The ETag still matches If-None-Match; no body.
           headers:
             ETag:
               schema:

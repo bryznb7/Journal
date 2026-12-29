@@ -51,7 +51,7 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			writeStorageError(response, request, options.Logger, err)
 			return
 		}
-		tag := `"` + strconv.FormatInt(rev, 10) + `"`
+		tag := `"` + strconv.Itoa(postgres.BackupSchemaVersion) + "-" + strconv.FormatInt(rev, 10) + `"`
 		if request.Header.Get("If-None-Match") == tag {
 			response.Header().Set("ETag", tag)
 			response.Header().Set("Cache-Control", "no-store")
