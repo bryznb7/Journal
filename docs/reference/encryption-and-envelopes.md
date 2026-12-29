@@ -38,4 +38,4 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 ## Sealed fields and the content counter
 
 - A field counts as sealed when the SQL function `is_envelope` (migration `000019`) matches `^e1\.[A-Za-z0-9_-]{38,}$`, so plain text that happens to match stays as it is (ADR 0076).
-- `users.content_rev` grows with every write to the five content tables (in `count_storage_bytes`) and with a restore's recount (`SetStorageBytes`), and `GET /api/backup` answers it as its `ETag` (see [Backup and restore in the API](backup-and-restore-in-the-api.md)); a media write does not move it.
+- `users.content_rev` grows with every write to the five content tables (in `count_storage_bytes`), with every change to the appearance, accent or birth date in `app_settings` (`count_settings_change`, migration `000022`), and with a restore's recount (`SetStorageBytes`), and `GET /api/backup` answers it as its `ETag` (see [Backup and restore in the API](backup-and-restore-in-the-api.md)); a media write does not move it.

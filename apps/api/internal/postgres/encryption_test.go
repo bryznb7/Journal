@@ -604,6 +604,65 @@ func TestContentRevMovesWithEveryContentWriteOfItsAccount(t *testing.T) {
 	}
 }
 
+func TestContentRevMovesWithEverySettingTheBackupHolds(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	alice, bob := newTestUser(t, tx), newTestUser(t, tx)
+	stamp := time.Date(2026, 9, 1, 9, 0, 0, 0, time.UTC)
+	birth := "1990-04-02"
+	rev := contentRev(t, store, alice)
+	bobRev := contentRev(t, store, bob)
+	for _, step := range []struct {
+		name   string
+		update SettingsUpdate
+	}{
+		{"change the appearance", SettingsUpdate{AppearanceMode: "dark", AccentColor: "green"}},
+		{"change the accent", SettingsUpdate{AppearanceMode: "dark", AccentColor: "plum"}},
+		{"set the birth date", SettingsUpdate{AppearanceMode: "dark", AccentColor: "plum", BirthDate: &birth, SetBirthDate: true}},
+		{"clear the birth date", SettingsUpdate{AppearanceMode: "dark", AccentColor: "plum", SetBirthDate: true}},
+	} {
+		saved, err := store.UpdateSettings(ctx, alice, step.update)
+		if err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		document, err := store.ExportBackup(ctx, alice, stamp)
+		if err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if !reflect.DeepEqual(document.Settings, saved) {
+			t.Fatalf("%s: backup settings = %+v, want %+v", step.name, document.Settings, saved)
+		}
+		next := contentRev(t, store, alice)
+		if next <= rev {
+			t.Fatalf("%s: content_rev = %d, was %d", step.name, next, rev)
+		}
+		rev = next
+	}
+	for _, step := range []struct {
+		name  string
+		write func() error
+	}{
+		{"save the same settings", func() error {
+			_, err := store.UpdateSettings(ctx, alice, SettingsUpdate{AppearanceMode: "dark", AccentColor: "plum", SetBirthDate: true})
+			return err
+		}},
+		{"keep the birth date unsent", func() error {
+			_, err := store.UpdateSettings(ctx, alice, SettingsUpdate{AppearanceMode: "dark", AccentColor: "plum"})
+			return err
+		}},
+		{"clear the reminder", func() error { return store.ClearReminder(ctx, alice) }},
+	} {
+		if err := step.write(); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		if got := contentRev(t, store, alice); got != rev {
+			t.Fatalf("%s moved content_rev from %d to %d", step.name, rev, got)
+		}
+	}
+	if got := contentRev(t, store, bob); got != bobRev {
+		t.Fatalf("Alice's settings moved Bob's content_rev from %d to %d", bobRev, got)
+	}
+}
+
 func goWordCount(text string) int {
 	return len(strings.FieldsFunc(text, daily.IsBlank))
 }
