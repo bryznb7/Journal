@@ -62,26 +62,7 @@ export function plan(run) {
   return { tag, run: changed, notes };
 }
 
-function runCommand(command, args) {
+export function runCommand(command, args) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   return spawnSync(command, args, { cwd: root, env, encoding: 'utf8' });
 }
-
-function main(args) {
-  if (args.length !== 1 || args[0] !== 'plan') {
-    console.error('usage: node scripts/n1.mjs plan');
-    return 2;
-  }
-  try {
-    const result = plan(runCommand);
-    for (const note of result.notes) console.error(note);
-    console.log(`tag=${result.tag}`);
-    console.log(`run=${result.run}`);
-    return 0;
-  } catch (error) {
-    console.error(error.message);
-    return 1;
-  }
-}
-
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));

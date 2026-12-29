@@ -8,4 +8,4 @@ Run the checks locally, then report each one as **passed**, **failed** or **unve
 A failed check is fixed before the run moves on.
 Only the throwaway stacks these scripts create are test targets.
 
-On the pull request, CI's `ci`, `security`, `e2e` and `previous-release` jobs, and `n-1 compatibility` when it runs, are the checks that decide readiness ([pr.md](pr.md)).
+On the pull request, CI's `result` check decides readiness: it passes only when every other job passed or was skipped by the `plan` job's decision ([pr.md](pr.md)).

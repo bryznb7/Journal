@@ -24,6 +24,7 @@ jobs:
     with:
       ref: ${{ inputs.tag }}
     permissions:
+      actions: read
       contents: read
       packages: read
 

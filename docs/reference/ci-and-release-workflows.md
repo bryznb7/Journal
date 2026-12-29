@@ -4,17 +4,41 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 
 ## CI jobs
 
-- `.github/workflows/ci.yml` has five jobs, two of them on pull requests only; the other three run on every pull request and on pushes to `main` and `hotfix/**`, and every Monday at 03:17 UTC `ci` and `security` run again: `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 26, after `npm --prefix apps/web ci`).
+- `.github/workflows/ci.yml` runs on every pull request, on pushes to `main` and `hotfix/**`, every Monday at 03:17 UTC, and for a release tag.
+- Its six jobs are `plan`, `ci`, `security`, `e2e`, `n-1 compatibility` and `result`; `plan` decides whether `e2e` and `n-1 compatibility` run, and the other four always run (ADR 0100).
+- `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 26, after `npm --prefix apps/web ci`).
 - Every job sets up the Node major that `apps/web/Dockerfile` pins, and `apps/web/test/operations.test.ts` fails when a job names another one, so CI tests on the Node major that production runs.
 - `security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
-- `e2e` (not on the weekly run) installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
+- `e2e`, when the plan does not skip it, installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
 - A failed, timed-out or cancelled `e2e` job uploads `apps/web/test-results/` as `e2e-traces` for 3 days, which holds only synthetic data and the throwaway account's credentials.
+
+## What runs and what is skipped
+
+`plan` runs `node scripts/ci-plan.mjs plan`, which prints a notice for each skipped job and writes every decision with its reason to the run summary.
+
+| Event | `e2e` | `n-1 compatibility` |
+| --- | --- | --- |
+| Pull request that changes only paths on the skip list | skipped | skipped |
+| Any other pull request | runs | runs when the migrations differ from the previous release's and these inputs have not passed yet |
+| Push to `main` | skipped when the same git tree passed it on a pull request, otherwise runs | skipped |
+| Push to `hotfix/**` | runs | skipped |
+| Weekly run | skipped | skipped |
+| Release tag | runs | skipped |
+
+- The skip list is `skipFolders` and `skipFiles` in `scripts/ci-plan.mjs`, and every Markdown file at the root; a path that is not on it runs everything.
+- When the plan cannot list the changed files or look up an earlier pass, the job runs; when `plan` fails, `e2e` still runs and `result` fails.
+- After passing on a pull request, `e2e` uploads the artifact `e2e-passed-<tree>` and `n-1 compatibility` uploads `n1-passed-<inputs>`, each one line long and kept for 30 days.
+- Only a record from this repository's own `pull_request` run of `ci.yml`, in which that job succeeded, counts as an earlier pass.
+- `result` runs `node scripts/ci-plan.mjs result` after every other job, and its log and summary list each job as passed, failed, cancelled or skipped with the reason.
+- On a pull request, the last line of `result` is `may merge: yes` or `may merge: no`; a failed or cancelled job, a failed plan, or a skip that the plan did not decide makes it `no` and fails the job.
+- `ci` restores the Go module and build caches that the last push to `main` with the same `go.sum`, API Dockerfile and `scripts/test-api.sh` saved; a release does not use them.
 
 ## Compatibility with the previous release
 
-- On pull requests only, two more jobs check that the previous release still works on this branch's migrations (N-1 compatibility).
-- `previous-release` runs `node scripts/n1.mjs plan`, which reads the releases with `gh release list` and `gh release view`, picks the newest published `vX.Y.Z` release that has a `release.env` asset (newer ones without it are named as skipped on stderr), and prints `tag=` and `run=` for `$GITHUB_OUTPUT`.
-- `run` is `true` only when `git diff` shows a change under `apps/api/db/migrations` between that tag and the pull request, so before the first release, and when no migration changed, the `n-1 compatibility` job is skipped; any `gh` or `git` failure fails the job and names the command.
+- On pull requests, `n-1 compatibility` checks that the previous release still works on this branch's migrations.
+- `plan` in `scripts/n1.mjs`, which the `plan` job calls, reads the releases with `gh release list` and `gh release view`, picks the newest published `vX.Y.Z` release that has a `release.env` asset (newer ones without it are named as skipped in the reason).
+- The job runs only when `git diff` shows a change under `apps/api/db/migrations` between that tag and the pull request, so it is skipped before the first release and when no migration changed; any `gh` or `git` failure there fails `plan` and names the command.
+- It is also skipped when the previous release's commit, `apps/api/db/migrations`, `ci.yml`, `scripts/n1-compat.sh`, `scripts/n1.mjs` and `scripts/ci-plan.mjs` are all the same as in a run that passed.
 - Newest means latest by `publishedAt`, not highest version, so a hotfix published later can be the previous release for a pull request into `main`.
 - `n-1 compatibility` (job `n1`, with `packages: read` to pull the private images, which is why `images.yml` grants its `checks` job `packages: read` too) downloads that release's `release.env`, logs in to `ghcr.io`, pulls the two images it names by digest, logs out, and only then runs `bash scripts/n1-compat.sh --previous <tag> --release-env release.env`.
   Its checkout keeps no credentials and that last step gets no `GH_TOKEN`, so the previous release's code runs without the job's token or registry login.
@@ -27,5 +51,6 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 
 - `.github/workflows/release.yml` (`Release`) runs release-please on every push to `main` and `hotfix/**`, which keeps one release pull request per branch; when that pull request is merged and the release is created, it calls `.github/workflows/images.yml` with the new tag, because a tag made with `GITHUB_TOKEN` starts no workflow of its own.
 - `.github/workflows/images.yml` (`Images`, also started by hand with a tag) refuses a tag that is not `vX.Y.Z` and a release that already has a `release.env` asset, so a rerun never changes a release's digests.
-- The `Images` workflow first calls `ci.yml` through `workflow_call`, with the release tag as `ref`, so the three jobs that also run outside pull requests run on the tag, and builds only after they pass.
+- The `Images` workflow first calls `ci.yml` through `workflow_call`, with the release tag as `ref`, so `ci`, `security` and `e2e` run on the tag, and builds only after they pass.
+  `images.yml` and `release.yml` grant that call `actions: read`, which `plan` asks for.
   Then it builds `apps/api` and `apps/web` once for `linux/amd64`, pushes them to `ghcr.io/bryznb7/daybook-api` and `ghcr.io/bryznb7/daybook-web` tagged with the release tag and the 12-character commit, and attaches `release.env` to the release: exactly the three lines `DAYBOOK_VERSION=<12-character commit>`, `DAYBOOK_API_DIGEST=sha256:<64 hex>` and `DAYBOOK_WEB_DIGEST=sha256:<64 hex>`.

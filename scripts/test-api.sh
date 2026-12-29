@@ -52,9 +52,16 @@ version=$(migrate daybook_rollback version)
 [ "$version" = 5 ] || { echo "FAIL: after rollback to 5, migrate version is '$version'" >&2; exit 1; }
 out=$(migrate daybook_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
 
+gomod=daybook-gomod
+gocache=daybook-gocache
+if [ -n "${DAYBOOK_GO_CACHE:-}" ]; then
+  gomod=$DAYBOOK_GO_CACHE/mod
+  gocache=$DAYBOOK_GO_CACHE/build
+  mkdir -p "$gomod" "$gocache"
+fi
 go_opts=()
 go_run() {
-  docker run --rm "${go_opts[@]}" -v "$root/apps/api:/src" -v daybook-gomod:/go/pkg/mod -v daybook-gocache:/root/.cache/go-build -w /src "$go_image" "$@"
+  docker run --rm "${go_opts[@]}" -v "$root/apps/api:/src" -v "$gomod:/go/pkg/mod" -v "$gocache:/root/.cache/go-build" -w /src "$go_image" "$@"
 }
 go_run go mod download
 go_run go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -checks inherit,-ST1005 "$packages"

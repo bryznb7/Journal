@@ -111,3 +111,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0095](0095-the-http-api-reference-is-written-by-hand-and-checked-against-the-routes.md) | Repository | The HTTP API reference is written by hand and checked against the routes |
 | [0096](0096-backed-up-settings-move-the-backup-etag.md) | API | The settings a backup holds move its ETag, through a trigger, under the account's row lock |
 | [0097](0097-the-backup-etag-names-the-backup-format.md) | API | The backup ETag names the backup format, so a format change invalidates every saved copy |
+| [0100](0100-ci-runs-only-what-a-change-can-affect.md) | Repository | CI runs only what a change can affect, and skips a job whose exact inputs already passed |
