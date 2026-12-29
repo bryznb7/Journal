@@ -34,7 +34,7 @@ on_exit() {
 trap on_exit EXIT
 
 snapshot_dump() {
-  dump=$1/daybook-$(date -u +%Y%m%d-%H%M%S).dump
+  dump=$1/nowment-$(date -u +%Y%m%d-%H%M%S).dump
   coproc PSQL { dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -q -v ON_ERROR_STOP=1'; }
   local pid=$PSQL_PID wfd=${PSQL[1]} rfd=${PSQL[0]} snap line end=
   printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&"$wfd"
@@ -94,7 +94,7 @@ case $mode in
     restic backup "$dump" "$dump.counts" data/backups/media.tar
     restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune
     reason="prune"
-    find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +"$KEEP" -delete
+    find data/backups -maxdepth 1 \( -name 'daybook-*.dump*' -o -name 'nowment-*.dump*' \) -mtime +"$KEEP" -delete
     reason="disk"
     used=$(df -P / | awk 'NR==2{sub("%","",$5); print $5}')
     [ "$used" -le "$MAX" ] || { reason="disk over $MAX% ($used%)"; exit 1; }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -37,7 +37,9 @@ esac`,
 echo '/dev/sda1 100 40 60 40% /'`,
 };
 
-const oldDump = 'daybook-20200101-000000.dump';
+const aged = ['daybook-20200101-000000.dump', 'daybook-20200101-000000.dump.counts', 'nowment-20200102-000000.dump', 'nowment-20200102-000000.dump.counts'];
+const kept = ['daybook-20200103-000000.dump', 'nowment-20200103-000000.dump'];
+const other = 'before-upgrade.dump';
 
 function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'backup-postgres-'));
@@ -46,10 +48,9 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
     copyFileSync(script, path.join(dir, 'scripts', 'backup-postgres.sh'));
     writeFileSync(path.join(dir, 'scripts', 'db-counts.sql'), 'SELECT 1;\n');
     for (const [name, body] of Object.entries(stubs)) writeFileSync(path.join(dir, 'stubs', name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
-    const old = path.join(dir, 'data', 'backups', oldDump);
-    writeFileSync(old, 'old');
-    const aged = new Date(Date.now() - 30 * 86400000);
-    utimesSync(old, aged, aged);
+    for (const name of [...aged, ...kept, other]) writeFileSync(path.join(dir, 'data', 'backups', name), 'old');
+    const month = new Date(Date.now() - 30 * 86400000);
+    for (const name of [...aged, other]) utimesSync(path.join(dir, 'data', 'backups', name), month, month);
     const d = fwd(dir);
     const env = {
       ...process.env,
@@ -64,7 +65,7 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
     if (repo === null) delete env.RESTIC_REPOSITORY;
     const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${d}/scripts/backup-postgres.sh`], { cwd: dir, encoding: 'utf8', env });
     const read = (p) => (existsSync(path.join(dir, p)) ? readFileSync(path.join(dir, p), 'utf8').trim().split(/\r?\n/) : []);
-    return { status: r.status, stderr: r.stderr, media: read('data/backups/media.tar'), partial: existsSync(path.join(dir, 'data', 'backups', 'media.tar.partial')), log: read('data/backups/backup.log'), curl: read('curl.log'), restic: read('restic.log'), oldExists: existsSync(old) };
+    return { status: r.status, stderr: r.stderr, media: read('data/backups/media.tar'), partial: existsSync(path.join(dir, 'data', 'backups', 'media.tar.partial')), log: read('data/backups/backup.log'), curl: read('curl.log'), restic: read('restic.log'), files: readdirSync(path.join(dir, 'data', 'backups')) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -72,14 +73,15 @@ function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0 } = {}) {
 
 const ping = 'https://hc.example.test/backup';
 
-test('AC-11 a good run copies, prunes the aged dump, logs OK last and pings', { skip }, () => {
+test('AC-11 a good run copies, prunes the aged dumps of both names, logs OK last and pings', { skip }, () => {
   const r = run();
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.log.at(-1), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ OK daybook-\d{8}-\d{6}\.dump [0-9a-f]{64}$/);
+  assert.match(r.log.at(-1), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ OK nowment-\d{8}-\d{6}\.dump [0-9a-f]{64}$/);
   assert.equal(r.restic.length, 2);
   assert.match(r.restic[0], /^backup .*\.dump .*\.dump\.counts data\/backups\/media\.tar$/);
   assert.deepEqual(r.media, ['media-bytes']);
-  assert.ok(!r.oldExists);
+  const dump = r.log.at(-1).split(' ')[2];
+  assert.deepEqual(r.files.sort(), [...kept, other, dump, `${dump}.counts`, 'backup.log', 'media.tar'].sort());
   assert.equal(r.curl.length, 1);
   assert.ok(r.curl[0].endsWith(` ${ping}`), r.curl[0]);
 });
@@ -89,7 +91,7 @@ test('AC-11 without RESTIC_REPOSITORY it logs FAILED, pings /fail and exits 1', 
   assert.equal(r.status, 1);
   assert.match(r.log.at(-1), / FAILED config$/);
   assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), [`${ping}/fail`]);
-  assert.ok(r.oldExists);
+  for (const name of aged) assert.ok(r.files.includes(name), name);
 });
 
 test('AC-11 a failed restic copy keeps the aged dump', { skip }, () => {
@@ -98,7 +100,7 @@ test('AC-11 a failed restic copy keeps the aged dump', { skip }, () => {
   assert.match(r.log.at(-1), / FAILED restic$/);
   assert.ok(!r.log.some((l) => l.includes(' OK ')));
   assert.deepEqual(r.curl.map((l) => l.split(' ').pop()), [`${ping}/fail`]);
-  assert.ok(r.oldExists);
+  for (const name of aged) assert.ok(r.files.includes(name), name);
 });
 
 test('a failed media copy logs FAILED media, leaves no partial file and keeps the aged dump', { skip }, () => {
@@ -107,5 +109,5 @@ test('a failed media copy logs FAILED media, leaves no partial file and keeps th
   assert.match(r.log.at(-1), / FAILED media$/);
   assert.equal(r.restic.length, 0);
   assert.ok(!r.partial);
-  assert.ok(r.oldExists);
+  for (const name of aged) assert.ok(r.files.includes(name), name);
 });

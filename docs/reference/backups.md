@@ -9,7 +9,7 @@ Use this page to look up what `scripts/backup-postgres.sh` does in a nightly run
 Times use `date -u +%FT%TZ`.
 A run does the following:
 
-1. Dump and counts from one snapshot: one `psql` session opens `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY` and runs `SELECT pg_export_snapshot()`; `dc exec -T db pg_dump -Fc --snapshot=<id>` writes `daybook-<UTC yyyyMMdd-HHmmss>.dump.partial`; `db-counts.sql` then runs in the same transaction into `<dump>.counts.partial`, which commits.
+1. Dump and counts from one snapshot: one `psql` session opens `BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY` and runs `SELECT pg_export_snapshot()`; `dc exec -T db pg_dump -Fc --snapshot=<id>` writes `nowment-<UTC yyyyMMdd-HHmmss>.dump.partial`; `db-counts.sql` then runs in the same transaction into `<dump>.counts.partial`, which commits.
    Both are renamed on success.
 2. Photos and audio: `dc exec -T api tar -C /data/media -cf - .` streams the media volume (ciphertext only) out of the api container into `data/backups/media.tar.partial`, which is renamed to `media.tar` on success, replacing the previous night's.
    Taken after the dump, it holds the file of every row in the dump unless the item was deleted in between.
@@ -17,7 +17,8 @@ A run does the following:
 3. Runs `restic backup <dump> <dump>.counts data/backups/media.tar`, then `restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune`.
    Every dump has a new path, so restic's default grouping would never forget anything.
    The rules count from each host's newest snapshot, so a server that stops backing up keeps its last copies until [Retire a production machine](../how-to/retire-a-production-machine.md) removes them.
-4. Deletes local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS`, only now that the copy succeeded: `find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +$KEEP -delete`.
+4. Deletes local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS`, only now that the copy succeeded: `find data/backups -maxdepth 1 \( -name 'daybook-*.dump*' -o -name 'nowment-*.dump*' \) -mtime +$KEEP -delete`.
+   The `daybook-` name is the one the script gave its dumps before version 1.1.0, so the last of those still expire.
    It never touches `backup.log`, `media.tar` or other files.
 5. Fails when `/` is more than `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85) used.
 6. Appends `<UTC time> OK <dump> <sha256>`, as the last line of a good run.

@@ -85,7 +85,7 @@ An unpassed gate is a no-go.
 Pre-migration:
 
 - [ ] AC-11: run `scripts/backup-postgres.sh` four ways.
-  It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK daybook-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump.
+  It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK nowment-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump.
   With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists.
   With `DAYBOOK_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1.
   With `DAYBOOK_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.

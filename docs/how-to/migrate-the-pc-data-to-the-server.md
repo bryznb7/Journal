@@ -22,7 +22,7 @@ This reads the owner's live data, so ask before running it.
      They are ciphertext, like the files in the volume.
    - Repeat the counts into `local-counts-after.txt`; `Compare-Object (Get-Content <a>) (Get-Content <b>)` must print nothing.
 2. **Copy:** `ssh <host> 'mkdir -p ~/daybook/data/backups && chmod 700 ~/daybook/data/backups'`, then `scp` these there and `chmod 600` each:
-   - the newest `data/backups/nowment-*.dump`, renamed to `daybook-<stamp>.dump` so that the server's nightly prune finds it;
+   - the newest `data/backups/nowment-*.dump`, under its own name, which the server's nightly prune finds;
    - `media.tar`, renamed to `pc-media.tar`, because the server's nightly backup writes its own `media.tar` in that folder;
    - `local-counts.txt` (ids and numbers only).
 
@@ -54,7 +54,7 @@ This reads the owner's live data, so ask before running it.
    - Run `& $docker compose -p nowment-self -f deploy\compose.yaml -f deploy\compose.self.yaml stop`.
      Keep the volume cold as the rollback copy, and do not run `start.cmd` again: it would bring the old copy back at `127.0.0.1:4318`.
    - After the first nightly server backup is `OK`, delete the migration dump in `data/backups/`, `media.tar` and both `local-counts*.txt` on the PC, and `pc-media.tar`, `local-counts.txt` and `prod-counts.txt` on the server.
-     The server's copy of the dump is pruned by the nightly `daybook-*.dump*` pattern.
+     The server's copy of the dump is pruned by the nightly `nowment-*.dump*` pattern.
    - 8 weeks after the PC's last backup, [retire the PC](retire-a-production-machine.md#the-pc): its encrypted copies and the cold volume hold accounts that `/privacy` says are gone by then.
 10. **Fallback** (step 0 still applies first):
     - Sign up in production (your email is on the allowlist).
