@@ -1,4 +1,6 @@
-const DB_NAME = "daybook-keys";
+import { forgetOldKeys, moveOldKeys } from "./old-names";
+
+const DB_NAME = "nowment-keys";
 const STORE = "keys";
 
 type Factory = Pick<IDBFactory, "open" | "deleteDatabase">;
@@ -14,8 +16,17 @@ function openDb(idb: Factory): Promise<IDBDatabase> {
   });
 }
 
+const moves = new WeakMap<Factory, Promise<void>>();
+
+function moved(idb: Factory): Promise<void> {
+  const move = moves.get(idb) ?? moveOldKeys(idb, () => openDb(idb));
+  moves.set(idb, move);
+  return move;
+}
+
 async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest, idb = factory()): Promise<T | null> {
   if (!idb) return null;
+  await moved(idb);
   const db = await openDb(idb);
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -50,6 +61,7 @@ export async function forgetDeviceKey(userId: number, idb = factory()): Promise<
   cache.delete(userId);
   await run("readwrite", (store) => store.delete(userId), idb).catch(() => undefined);
   await run("readwrite", (store) => store.delete(`snapshot:${userId}`), idb).catch(() => undefined);
+  if (idb) await forgetOldKeys(idb, [userId, `snapshot:${userId}`]).catch(() => undefined);
 }
 
 const snapshotKey = (userId: number) => `snapshot:${userId}`;

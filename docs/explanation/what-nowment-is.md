@@ -15,15 +15,19 @@ The journal is end-to-end encrypted: the browser seals every entry, version, tho
 Photos and audio are sealed with the same key, kept as files on the `daybook-media` volume with one database row each, and backed up as ciphertext.
 [Why Nowment is built this way](architecture.md) draws where that boundary runs.
 
-## Why internal names keep daybook
+## Why some old names still work
 
-The product name is Nowment (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), but internal names keep `daybook` on purpose.
-Four of them live in people's browsers, where a new name would lose something:
+The product name is Nowment (`PRODUCT_NAME` in `apps/web/lib/brand.ts`), and internal names follow it.
+Browsers that were open before the names changed still hold the old ones, so Nowment accepts them for a transition window of 90 days after the production deploy:
 
-- the `daybook_session` cookie: renaming it signs every user out;
-- the `daybook:*` `localStorage` keys: renaming them drops unsent drafts;
-- the `daybook-` service worker cache prefix: renaming it strands old caches;
-- the `daybook-keys` IndexedDB database: renaming it locks every device until the password is typed again.
+- the `daybook_session` cookie: the API swaps it for `nowment_session`, so nobody signs in again;
+- the `X-Daybook-*` request headers: the API reads them, so a tab from before the update keeps saving;
+- the `daybook:*` storage keys: the first script of every page moves them, so no unsent draft is lost;
+- the `daybook-keys` IndexedDB database: the web app copies it, so the journal stays unlocked;
+- the `daybook-` service worker caches: the new worker deletes them.
 
-The Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext` keep the name too.
-[ADR 0081](../adr/0081-product-name-is-display-text.md) records the decision.
+Only a few modules know an old name, so ending the window is a deletion: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` with its copy in `apps/web/public/offline-theme.js`, the cache cleanup in `apps/web/public/sw.js`, and the database function `count_storage_bytes`.
+
+The Compose project and containers, the `DAYBOOK_*` settings, and `useDaybook`/`DaybookContext` still have the old name; other tickets of [#177](https://github.com/bryznb7/Journal/issues/177) change them.
+The encryption labels keep a name older than both, `dearo`, because changing one makes every journal unreadable.
+[ADR 0098](../adr/0098-internal-names-are-nowment.md) records the decision.

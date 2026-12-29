@@ -44,10 +44,12 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
    A test exercises what a caller or a person observes, through the highest seam available, so a refactor that keeps the behaviour keeps the test green.
    Source: Matt Pocock's `tdd` skill.
 
-8. **The product name is display text.**
-   User-facing text says Nowment; existing identifiers keep the name they were created with (`daybook` in infrastructure, `dearo` in encryption labels).
-   Why: renaming an identifier signs people out, drops drafts or makes journals unreadable.
-   Source: ADR 0081.
+8. **One product name: Nowment.**
+   User-facing text and identifiers say Nowment, and a new identifier never says `daybook`.
+   An old name that a client, a device or a settings file may still hold is accepted until the transition window ends, only in the modules that exist for it: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` and its copies in `apps/web/public/`.
+   The encryption labels stay `dearo` byte for byte.
+   Why: a search finds everything, ending the window is a deletion, and changing a label makes journals unreadable.
+   Source: ADR 0098.
 
 9. **Docs read plainly.**
    Docs follow the Google developer documentation style guide, in plain words.

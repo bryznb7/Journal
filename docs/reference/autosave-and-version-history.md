@@ -5,7 +5,11 @@ For the reasons, read [Writing without a connection](../explanation/offline-writ
 
 ## Drafts
 
-- Autosave drafts live in `localStorage` under `daybook:${userId}:journal:<date>` and `daybook:${userId}:thought:<id|new>`, with `:base` and `:created` siblings, as plain text on the device, and are excluded from backups.
+- Autosave drafts live in `localStorage` under `nowment:${userId}:journal:<date>` and `nowment:${userId}:thought:<id|new>`, with `:base` and `:created` siblings, as plain text on the device, and are excluded from backups.
+- The first script of every page and of the offline page (`moveOldStorage` in `lib/old-names.ts`) moves `daybook:*` keys of `localStorage` and `sessionStorage` to `nowment:*` before anything reads them (ADR 0098).
+  A draft moves together with its `:base` and `:created`, and only when none of the three exists under the new name; otherwise it stays, and moves on a later load once the newer one is saved.
+  For any other key the value under the new name wins, and a value that cannot be written stays under its old name.
+- `userDraftKeys` lists a user's drafts under both names, so signing out warns about, and clears, a draft that has not moved yet.
 - A restored draft saves on its own unless the server copy changed, in which case a conflict notice shows.
 - A draft with no `:base` (written by the offline page) saves on its own only onto a blank day (`restoredDraftState` gets the server text); otherwise it is a conflict, and on a day with saved text the journal's notice also offers "Add this device's text below", which saves the saved text, a blank line and the draft as one save.
 - A save that succeeds after the editor moved to another day still removes that day's draft and `:base` when storage holds exactly the saved text; when another tab wrote a different draft to the same key during the save, the saving tab reports "Saved securely" and leaves that draft's `:base` alone, so it still opens as a conflict; the shell lists unsaved writing.

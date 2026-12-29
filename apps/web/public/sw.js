@@ -1,5 +1,5 @@
-// precache-hash: 8cb5513d3c885eb437288df20f2dc08e17a0ea01100637fc7a53df0e7b8ce530
-const CACHE = "daybook-static-v13";
+// precache-hash: 0e3ae5e4e1f62069c09b800933154aca80010cc241b93ac3fa5945ffbc477d3d
+const CACHE = "nowment-static-v14";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 self.addEventListener("install", (event) => {
@@ -7,7 +7,7 @@ self.addEventListener("install", (event) => {
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((key) => key.startsWith("daybook-") && key !== CACHE).map((key) => caches.delete(key))))
+    .then((keys) => Promise.all(keys.filter((key) => ["nowment-", "daybook-"].some((prefix) => key.startsWith(prefix)) && key !== CACHE).map((key) => caches.delete(key))))
     .then(() => self.clients.claim()));
 });
 const offline = () => caches.match("/offline.html").then((page) => page ?? Response.error());

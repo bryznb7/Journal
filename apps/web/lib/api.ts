@@ -63,9 +63,9 @@ export function createApiClient(options: {
     if (!userId) throw fail("You are signed out.", 0, "signed_out");
 
     const headers = new Headers(init?.headers);
-    headers.set("X-Daybook-Contract", String(API_CONTRACT));
+    headers.set("X-Nowment-Contract", String(API_CONTRACT));
     const timeZone = browserTimeZone();
-    if (timeZone) headers.set("X-Daybook-Time-Zone", timeZone);
+    if (timeZone) headers.set("X-Nowment-Time-Zone", timeZone);
     const response = await readWithLimit(request, path, { ...init, headers });
     if (options.getUserId() !== userId) throw fail("Your account changed. Reload to continue.", 0, "account_changed");
 

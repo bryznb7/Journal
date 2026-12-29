@@ -163,7 +163,7 @@ func TestRestoreTakesHeavySlots(t *testing.T) {
 	send := func(user, method, path, body string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(method, path, strings.NewReader(body))
 		request.Header.Set("X-Test-User", user)
-		request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
+		request.Header.Set("X-Nowment-Contract", strconv.Itoa(minWebContract))
 		if body != "" {
 			request.Header.Set("Content-Type", "application/json")
 		}

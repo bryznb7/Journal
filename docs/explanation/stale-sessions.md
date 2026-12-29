@@ -5,7 +5,7 @@ It uses the session cookie as a hint, and the hint can be wrong.
 
 ## What the visitor sees
 
-With the `daybook_session` cookie, `/` shows "Opening Nowment…" and redirects on the client to the mapped legacy hash or `/dashboard`; the cookie is only a hint and the shell still verifies the session.
+With the `nowment_session` cookie, `/` shows "Opening Nowment…" and redirects on the client to the mapped legacy hash or `/dashboard`; the cookie is only a hint and the shell still verifies the session.
 Signed-out visitors with a legacy hash are mapped the same way and then sent to sign-in.
 
 ## Why the cookie is not cleared

@@ -35,4 +35,4 @@ Use this page to look up how the sign-up, sign-in, verification and reset forms 
 
 ## Appearance
 
-- The public toggle writes only `localStorage["daybook:theme"] = {appearanceMode}` through `savePublicTheme` in `lib/theme.ts`, and the signed-in shell overwrites that key at sign-in.
+- The public toggle writes only `localStorage["nowment:theme"] = {appearanceMode}` through `savePublicTheme` in `lib/theme.ts`, and the signed-in shell overwrites that key at sign-in.

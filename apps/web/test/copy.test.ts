@@ -20,7 +20,7 @@ function walk(dirs: string[]): [string, string][] {
 
 test("AC-1: no Daybook in web sources", () => {
   for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
-    assert.doesNotMatch(text.replaceAll("useDaybook", "").replaceAll("DaybookContext", "").replaceAll("X-Daybook-Contract", "").replaceAll("X-Daybook-Time-Zone", ""), /Daybook/, file);
+    assert.doesNotMatch(text.replaceAll("useDaybook", "").replaceAll("DaybookContext", ""), /Daybook/, file);
   }
 });
 
@@ -47,11 +47,12 @@ test("AC-2: Go mail and README intro say Nowment", () => {
   for (const text of [routes, read("public/offline.html"), read("public/sw.js")]) assert.ok(text.includes("Nowment"));
 });
 
-test("AC-5: internal names stay", () => {
-  assert.ok(read("app/page.tsx").includes("daybook_session") || read("app/not-found.tsx").includes("daybook_session"));
-  assert.ok(read("features/journal/day-editor.tsx").includes("daybook:${userId}:journal-onboarding-dismissed"));
-  assert.ok(read("lib/theme.ts").includes("daybook:theme"));
-  assert.ok(read("public/sw.js").includes('key.startsWith("daybook-")'));
+test("only the modules that accept old names know the old cookie, storage and header names", () => {
+  const accepting = ["lib/old-names.ts", "public/offline-theme.js", "public/sw.js"];
+  for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
+    if (accepting.some((name) => file.replaceAll("\\", "/").endsWith(name))) assert.match(text, /daybook[:_-]/, file);
+    else assert.doesNotMatch(text, /daybook[:_-]|[Xx]-[Dd]aybook/, file);
+  }
 });
 
 test("AC-9: AGE_RULE wording", () => {

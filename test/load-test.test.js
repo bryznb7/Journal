@@ -45,7 +45,7 @@ async function stack({ register = 202, verify = 'ok', journal = 200, health = 20
       const input = JSON.parse(body);
       const user = [...users.values()].find((u) => `ab+cd${u.n}` === input.token);
       const good = verify === 'ok' && Object.keys(input).join() === 'token,password' && user && user.password === input.password;
-      return good ? send(res, 200, { id: '1' }, { 'set-cookie': `daybook_session=s${user.n}; Path=/; HttpOnly` }) : send(res, 401);
+      return good ? send(res, 200, { id: '1' }, { 'set-cookie': `nowment_session=s${user.n}; Path=/; HttpOnly` }) : send(res, 401);
     }
     if (req.method === 'PUT' && req.url.startsWith('/api/journal/')) return send(res, journal);
     if (req.method === 'POST' && req.url === '/api/encryption/setup') return send(res, 204);
@@ -121,7 +121,7 @@ test('load test drives register, verify and journal traffic through the fakes', 
       assert.ok([...passwords.values()].includes(body.currentPassword));
       assert.match(body.password, /^e1\.[A-Za-z0-9_-]{80}$/);
       assert.match(body.recovery, /^e1\.[A-Za-z0-9_-]{80}$/);
-      assert.equal(q.headers['x-daybook-contract'], '1');
+      assert.equal(q.headers['x-nowment-contract'], '1');
     }
     for (const password of passwords.values()) assert.match(password, /^[A-Za-z0-9_-]{43}$/);
 
@@ -131,17 +131,17 @@ test('load test drives register, verify and journal traffic through the fakes', 
       const body = JSON.parse(q.body);
       assert.deepEqual(Object.keys(body), ['content', 'excerpt', 'words']);
       assert.match(body.content, /^e1\.[A-Za-z0-9_-]{38,}$/);
-      assert.match(q.headers.cookie, /daybook_session=s\d+/);
+      assert.match(q.headers.cookie, /nowment_session=s\d+/);
       assert.equal(q.headers.origin, origin);
       assert.equal(q.headers['content-type'], 'application/json');
       assert.ok(q.headers['x-real-ip']);
     }
     assert.ok(s.api.reqs.some((q) => q.method === 'GET' && q.url === `/api/journal/${today()}` && q.headers.cookie));
-    assert.ok(s.api.reqs.some((q) => q.method === 'GET' && q.url === `/api/dashboard?month=${today().slice(0, 7)}` && /daybook_session=/.test(q.headers.cookie)));
+    assert.ok(s.api.reqs.some((q) => q.method === 'GET' && q.url === `/api/dashboard?month=${today().slice(0, 7)}` && /nowment_session=/.test(q.headers.cookie)));
     assert.equal(s.api.reqs.filter((q) => q.url === '/api/health').length, 1);
     const pages = s.web.reqs.filter((q) => q.url === '/journal');
     assert.ok(pages.length >= 1);
-    assert.match(pages[0].headers.cookie, /daybook_session=/);
+    assert.match(pages[0].headers.cookie, /nowment_session=/);
     assert.ok(!s.api.reqs.some((q) => q.url.includes('/api/auth/sign-in')));
   } finally {
     await s.close();
@@ -205,7 +205,7 @@ test('AC-18 every journal PUT carries the web API contract', async () => {
     assert.equal(r.code, 0, r.stderr + r.stdout);
     const put = s.api.reqs.filter((q) => q.method === 'PUT' && q.url.startsWith('/api/journal/'));
     assert.ok(put.length >= 1);
-    for (const q of put) assert.equal(q.headers['x-daybook-contract'], contract);
+    for (const q of put) assert.equal(q.headers['x-nowment-contract'], contract);
   } finally {
     await s.close();
   }

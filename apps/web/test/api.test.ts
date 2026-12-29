@@ -137,11 +137,11 @@ test("AC-16 every call sends the contract and keeps caller headers", async () =>
   await client("/y");
   assert.equal(API_CONTRACT, 1);
   const put = new Headers(seen[0].headers);
-  assert.equal(put.get("X-Daybook-Contract"), "1");
+  assert.equal(put.get("X-Nowment-Contract"), "1");
   assert.equal(put.get("content-type"), "application/json");
   assert.equal(seen[0].method, "PUT");
-  assert.equal(new Headers(seen[1].headers).get("X-Daybook-Contract"), "1");
-  assert.equal(put.get("X-Daybook-Time-Zone"), Intl.DateTimeFormat().resolvedOptions().timeZone);
+  assert.equal(new Headers(seen[1].headers).get("X-Nowment-Contract"), "1");
+  assert.equal(put.get("X-Nowment-Time-Zone"), Intl.DateTimeFormat().resolvedOptions().timeZone);
 });
 
 test("AC-16 errors carry status and code", async () => {

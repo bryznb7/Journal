@@ -579,7 +579,7 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 	}
 	var session *http.Cookie
 	for _, c := range w.Result().Cookies() {
-		if c.Name == "daybook_session" {
+		if c.Name == "nowment_session" {
 			session = c
 		}
 	}
