@@ -114,3 +114,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0098](0098-internal-names-are-nowment.md) | Repository | Internal names are Nowment; old names are accepted for 90 days; encryption labels stay dearo |
 | [0099](0099-the-pc-stack-moves-by-restoring-its-own-backup.md) | Operations | The PC stack moves to its new names by restoring its own backup, and the old volumes stay at most 8 days |
 | [0100](0100-ci-runs-only-what-a-change-can-affect.md) | Repository | CI runs only what a change can affect, and skips a job whose inputs already passed |
+| [0101](0101-one-mandate-lets-a-large-change-run-unattended.md) | Repository | One mandate, given with the ticket breakdown, lets a large change build and merge its tickets unattended; releases and real data stay the owner's |
