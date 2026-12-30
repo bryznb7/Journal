@@ -75,18 +75,18 @@
     "why": "The encryption labels stay byte for byte, because changing one makes every journal unreadable (ADR 0098).",
     "endsWithWindow": false,
     "places": {
-      ".claude/skills/sdlc/references/release.md": ["dearo-"],
-      "AGENTS.md": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
-      "apps/web/lib/crypto.ts": ["dearo", "dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
-      "apps/web/test/crypto-labels.test.ts": ["dearo", "dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
-      "apps/web/test/crypto.test.ts": ["dearo-auth-v1", "dearo-kdf-v1"],
+      ".claude/skills/sdlc/references/release.md": ["dearo-*"],
+      "AGENTS.md": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1"],
+      "apps/web/lib/crypto.ts": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1", "dearo/e1/journal-key"],
+      "apps/web/test/crypto-labels.test.ts": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1", "dearo/e1/journal-key"],
+      "apps/web/test/crypto.test.ts": ["dearo-auth-v1", "dearo-kdf-v1:ann@example.test"],
       "docs/explanation/what-nowment-is.md": ["dearo"],
-      "docs/reference/encryption-and-envelopes.md": ["dearo"],
-      "docs/reference/photos-and-audio-in-the-api.md": ["dearo"],
-      "docs/reference/places-in-the-api.md": ["dearo"],
+      "docs/reference/encryption-and-envelopes.md": ["dearo/e1"],
+      "docs/reference/photos-and-audio-in-the-api.md": ["dearo/e1"],
+      "docs/reference/places-in-the-api.md": ["dearo/e1"],
       "docs/reference/sign-in-and-sessions.md": ["dearo-auth-v1", "dearo-kdf-v1"],
-      "scripts/e2e-account.mjs": ["dearo", "dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
-      "test/docs-paths.test.js": ["dearo"]
+      "scripts/e2e-account.mjs": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1", "dearo/e1/journal-key"],
+      "test/docs-paths.test.js": ["dearo/e1"]
     }
   },
   {
@@ -112,7 +112,7 @@
     }
   },
   {
-    "why": "A file the owner made on the server, outside this repository.",
+    "why": "The name the runbooks give a settings file on a server, outside this repository.",
     "endsWithWindow": false,
     "places": {
       "docs/how-to/operate-the-server.md": ["dearo.conf"],
@@ -120,16 +120,18 @@
     }
   },
   {
-    "why": "Things that may still exist on the owner's PC: an earlier scheduled task, unencrypted dump files and the daybook-local project.",
+    "why": "Things that may still exist on the owner's PC: an earlier scheduled task, unencrypted dump files that no script deletes, and the daybook-local project.",
     "endsWithWindow": false,
     "places": {
-      "docs/how-to/back-up-the-local-database.md": ["Daybook", "daybook-"],
-      "docs/how-to/retire-a-production-machine.md": ["Daybook", "daybook-"],
+      "docs/how-to/back-up-the-local-database.md": ["Daybook", "daybook-*.dump"],
+      "docs/how-to/retire-a-production-machine.md": ["Daybook", "daybook-*.dump"],
       "docs/how-to/run-the-local-stack.md": ["daybook-local"],
+      "docs/reference/backups.md": ["daybook-*.dump"],
       "docs/reference/compose-stack.md": ["daybook-local"],
       "docs/reference/migrations.md": ["daybook-local"],
-      "docs/reference/personal-data.md": ["daybook-"],
-      "start.cmd": ["daybook-local"]
+      "docs/reference/personal-data.md": ["daybook-*.dump"],
+      "start.cmd": ["daybook-local"],
+      "test/backup-postgres-windows.test.js": ["daybook-20200101-000000000.dump"]
     }
   },
   {
@@ -148,16 +150,16 @@
     "why": "The web app moves or clears the old browser storage, key database and caches, and counts the old cookie.",
     "endsWithWindow": true,
     "places": {
-      "apps/web/e2e/old-names.spec.ts": ["daybook", "daybook-keys", "daybook-static-v13", "daybook_session"],
-      "apps/web/lib/old-names.ts": ["daybook", "daybook-keys", "daybook_session"],
-      "apps/web/public/offline-theme.js": ["daybook"],
+      "apps/web/e2e/old-names.spec.ts": ["daybook", "daybook-keys", "daybook-static-v13", "daybook:offline-user", "daybook:sidebar-collapsed", "daybook:text-size", "daybook:theme", "daybook_session"],
+      "apps/web/lib/old-names.ts": ["daybook", "daybook-keys", "daybook:offline-user", "daybook:theme", "daybook_session"],
+      "apps/web/public/offline-theme.js": ["daybook", "daybook:offline-user"],
       "apps/web/public/sw.js": ["daybook-"],
-      "apps/web/test/old-names.test.ts": ["daybook", "daybook-keys", "daybook_session"],
+      "apps/web/test/old-names.test.ts": ["daybook", "daybook-keys", "daybook:7:journal-onboarding-dismissed", "daybook:7:journal:2026-11-05", "daybook:7:journal:2026-11-05:base", "daybook:7:journal:2026-11-06", "daybook:7:prompt-shuffle", "daybook:7:thought:42", "daybook:7:thought:new", "daybook:7:thought:new:created", "daybook:8:thought:1", "daybook:offline-user", "daybook:sidebar-collapsed", "daybook:text-size", "daybook:theme", "daybook_session"],
       "apps/web/test/service-worker.test.ts": ["daybook-static-v1", "daybook-static-v13"],
       "docs/explanation/stale-sessions.md": ["daybook_session"],
-      "docs/reference/autosave-and-version-history.md": ["daybook"],
+      "docs/reference/autosave-and-version-history.md": ["daybook:*", "daybook:offline-user"],
       "docs/reference/encryption-in-the-app.md": ["daybook-keys"],
-      "docs/reference/installed-app.md": ["daybook-"],
+      "docs/reference/installed-app.md": ["daybook-", "daybook-*"],
       "docs/reference/personal-data.md": ["daybook", "daybook-keys"],
       "docs/reference/public-pages.md": ["daybook_session"]
     }
@@ -174,12 +176,12 @@
       "deploy/compose.prod.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_ORIGIN", "DAYBOOK_SIGNUP_ALLOWLIST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],
       "deploy/compose.release.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],
       "deploy/compose.yaml": ["DAYBOOK_ANDROID_CERT_SHA256", "DAYBOOK_ANDROID_PACKAGE", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_EMAIL_DAILY_LIMIT", "DAYBOOK_FLAGS", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_NOTICE", "DAYBOOK_ORIGIN", "DAYBOOK_PORT"],
-      "docs/how-to/check-by-hand.md": ["DAYBOOK_"],
-      "docs/how-to/deploy-a-release.md": ["DAYBOOK_"],
+      "docs/how-to/check-by-hand.md": ["DAYBOOK_*"],
+      "docs/how-to/deploy-a-release.md": ["DAYBOOK_*"],
       "docs/how-to/operate-the-server.md": ["DAYBOOK_NOTICE"],
-      "docs/reference/compose-stack.md": ["DAYBOOK_"],
-      "docs/reference/server-scripts.md": ["DAYBOOK_"],
-      "docs/reference/settings.md": ["DAYBOOK_"],
+      "docs/reference/compose-stack.md": ["DAYBOOK_*"],
+      "docs/reference/server-scripts.md": ["DAYBOOK_*"],
+      "docs/reference/settings.md": ["DAYBOOK_*"],
       "scripts/backup-postgres.sh": ["DAYBOOK_BACKUP_KEEP_DAYS", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_BACKUP_PING_URL"],
       "scripts/ops-alert.sh": ["DAYBOOK_ALERT_PING_URL", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_ORIGIN"],
       "test/backup-postgres.test.js": ["DAYBOOK", "DAYBOOK_BACKUP_KEEP_DAYS", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_BACKUP_PING_URL"],
@@ -201,8 +203,8 @@
     "places": {
       "docs/how-to/deploy-a-release.md": ["DAYBOOK_VERSION", "daybook-api"],
       "docs/how-to/operate-the-server.md": ["daybook-api", "daybook-web"],
-      "docs/how-to/roll-back-a-release.md": ["DAYBOOK_", "DAYBOOK_VERSION", "daybook"],
-      "docs/reference/ci-and-release-workflows.md": ["DAYBOOK_", "DAYBOOK_E2E_RELEASE_ENV", "daybook-"],
+      "docs/how-to/roll-back-a-release.md": ["DAYBOOK_*", "DAYBOOK_VERSION", "daybook"],
+      "docs/reference/ci-and-release-workflows.md": ["DAYBOOK_*", "DAYBOOK_E2E_RELEASE_ENV", "daybook-*"],
       "docs/reference/local-gate.md": ["daybook"],
       "scripts/ci.sh": ["daybook"],
       "scripts/n1-compat.sh": ["DAYBOOK", "DAYBOOK_E2E_RELEASE_ENV"],
@@ -218,19 +220,19 @@
       "docs/how-to/move-the-pc-to-the-nowment-names.md": ["daybook-self", "daybook-self.env", "daybook-self_", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "docs/how-to/run-the-end-to-end-tests.md": ["daybook-self"],
       "docs/how-to/run-the-local-stack.md": ["daybook-self"],
-      "docs/reference/backups.md": ["DAYBOOK_", "daybook-", "daybook-self"],
+      "docs/reference/backups.md": ["DAYBOOK_", "daybook-", "daybook-*.dump*", "daybook-self"],
       "docs/reference/compose-stack.md": ["daybook", "daybook-self"],
       "docs/reference/end-to-end-tests.md": ["daybook-self"],
       "docs/reference/personal-data.md": ["daybook-self.env", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "docs/reference/script-and-docs-tests.md": ["daybook-self"],
       "scripts/backup-postgres.ps1": ["daybook-self", "daybook-self-db-1"],
-      "scripts/backup-postgres.sh": ["daybook-"],
+      "scripts/backup-postgres.sh": ["daybook-*.dump*"],
       "scripts/e2e-ci.sh": ["daybook-self"],
       "scripts/move-to-nowment.ps1": ["DAYBOOK_", "_daybook-media", "_daybook-postgres", "daybook-self"],
       "start.cmd": ["daybook-self", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
-      "test/backup-postgres-windows.test.js": ["daybook", "daybook-20200101-000000000.dump", "daybook-self", "daybook-self-api-1", "daybook-self-db-1"],
+      "test/backup-postgres-windows.test.js": ["daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1"],
       "test/backup-postgres.test.js": ["daybook-20200101-000000.dump", "daybook-20200101-000000.dump.counts", "daybook-20200103-000000.dump"],
-      "test/move-to-nowment.test.js": ["DAYBOOK_", "DAYBOOK_LEGAL_HOST", "DAYBOOK_NOTE", "DAYBOOK_NOTICE", "DAYBOOK_PORT", "_daybook-", "daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1", "daybook-self-proxy-1", "daybook-self-web-1", "daybook-self.env", "daybook-self_", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
+      "test/move-to-nowment.test.js": ["DAYBOOK_/m.test", "DAYBOOK_LEGAL_HOST", "DAYBOOK_NOTE", "DAYBOOK_NOTICE", "DAYBOOK_PORT", "_daybook-", "daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1", "daybook-self-proxy-1", "daybook-self-web-1", "daybook-self.env", "daybook-self_", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "test/start.test.js": ["daybook-self", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres", "x_daybook-self_daybook-postgres"]
     }
   },
@@ -241,7 +243,7 @@
       "GLOSSARY.md": ["Daybook", "daybook"],
       "docs/CODEBASE.md": ["daybook"],
       "docs/explanation/README.md": ["daybook"],
-      "docs/explanation/what-nowment-is.md": ["DAYBOOK_", "X-Daybook-", "daybook", "daybook-", "daybook-keys", "daybook_session"],
+      "docs/explanation/what-nowment-is.md": ["DAYBOOK_*", "X-Daybook-*", "daybook", "daybook-", "daybook-keys", "daybook:*", "daybook:offline-user", "daybook_session"],
       "docs/reference/code-areas.md": ["daybook"]
     }
   }

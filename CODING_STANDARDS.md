@@ -46,7 +46,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 
 8. **One product name: Nowment.**
    User-facing text and identifiers say Nowment.
-   An old name that a client, a device or a settings file may still hold is accepted until the transition window ends, only in the modules that exist for it: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts`, its copy in `apps/web/public/offline-theme.js`, `apps/web/public/sw.js`, and the database function `count_storage_bytes`.
+   An old name that a client, a device or a settings file may still hold is accepted until the transition window ends, only in the places `test/old-names.json` marks `endsWithWindow`, chiefly the modules that exist for it: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts`, its copy in `apps/web/public/offline-theme.js`, `apps/web/public/sw.js`, and the database function `count_storage_bytes`.
    The encryption labels stay `dearo` byte for byte.
    Why: a search finds everything, ending the window is a deletion, and changing a label makes journals unreadable.
    Source: ADR 0098.

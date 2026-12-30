@@ -48,8 +48,10 @@ Three things keep their names:
 
 Each name changes in the ticket of #177 that carries it; until that ticket merges, the code still uses the old one.
 
-`test/old-names.test.js` keeps old names out: `test/old-names.json` lists each place that may still say `daybook` or `dearo`, the exact names it may say, the reason, and whether it ends with the transition window.
+`test/old-names.test.js` keeps old names out: `test/old-names.json` lists each place that may still say `daybook` or `dearo`, the names it may say, the reason, and whether it ends with the transition window.
+Records of the past, the list and its test may use any form of a name, and every other place only the exact names listed for it.
 A name outside the list fails, and so does an entry that matches nothing, so the follow-up issue finds its work in the entries marked `endsWithWindow`.
+The list also keeps the few other places that said `dearo` before #177, such as the import of old backup files, a placeholder URL and hosts in tests: renaming them gains nothing, and `dearo` may appear nowhere new.
 
 ## Consequences
 

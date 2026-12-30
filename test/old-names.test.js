@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LIST = 'test/old-names.json';
-const NAME = /[\w.-]*(?:daybook|dearo)[\w.-]*/gi;
+const NAME = /[\w.-]*(?:daybook|dearo)[\w.*-]*(?:[:/@]+[\w*][\w.*-]*)*/gi;
 const ANY = ['*daybook*', '*dearo*'];
 
 const namesIn = (text) => [...new Set((text.replaceAll('\0', '').replace(/\\[nrt]/g, ' ').match(NAME) ?? []).map((name) => name.replace(/^\.+|\.+$/g, '')))];
@@ -25,6 +25,7 @@ function problems(files, list) {
   for (const { why, endsWithWindow, places } of list) {
     if (!why?.trim() || typeof endsWithWindow !== 'boolean') stale.push(`${LIST}: every entry needs a why and endsWithWindow`);
     for (const [place, pins] of Object.entries(places)) {
+      if (!pins.length) stale.push(`${LIST} names nothing for ${place}`);
       for (const pin of pins) {
         const key = `${place} ${pin}`;
         if (seen.has(key)) stale.push(`${LIST} lists ${pin} for ${place} twice`);
@@ -65,6 +66,9 @@ test('an old name fails in any letter case, in a file name, and in a file whose 
 
 test('an allowed name covers only that exact name, and dearo is not allowed by a daybook entry', () => {
   assert.deepEqual(problems(new Map([['x', 'daybook-self daybook-self-2']]), entry({ x: ['daybook-self'] })), ['x says daybook-self-2']);
+  for (const name of ['daybook:new-key', 'daybook/web', 'daybook@example.test', 'daybook-*.dump']) {
+    assert.deepEqual(problems(new Map([['x', `daybook daybook- "${name}"`]]), entry({ x: ['daybook', 'daybook-'] })), [`x says ${name}`]);
+  }
   assert.deepEqual(problems(new Map([['old/a', 'Daybook'], ['old/b', 'dearo']]), entry({ 'old/': ['*daybook*'] })), ['old/b says dearo']);
 });
 
@@ -75,6 +79,7 @@ test('an entry that matches nothing, a repeated entry and an entry without a rea
     `${LIST} allows daybook in gone, which no longer says it`,
   ]);
   assert.deepEqual(problems(files, [...entry({ x: ['daybook-self'] }), ...entry({ x: ['daybook-self'] })]), [`${LIST} lists daybook-self for x twice`]);
+  assert.deepEqual(problems(files, entry({ x: ['daybook-self'], gone: [] })), [`${LIST} names nothing for gone`]);
   assert.deepEqual(problems(files, [{ why: ' ', endsWithWindow: true, places: { x: ['daybook-self'] } }]), [`${LIST}: every entry needs a why and endsWithWindow`]);
 });
 
