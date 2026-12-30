@@ -6,7 +6,8 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 ## The gate
 
 - `scripts/ci.sh`, which CI's `ci` job runs, is also the local gate.
-  It runs `npm test`, then (with Docker) actionlint over `.github/workflows/`, the Vale prose lint, the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check, the schema reference check and the web production build, stopping at the first failure, and `--fast` runs only `npm test` and the web coverage floor.
+  It needs Docker, and runs the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), `npm test`, actionlint over `.github/workflows/`, the Vale prose lint, the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check, the schema reference check and the web production build, stopping at the first failure, and `--fast` runs only the gitleaks scan of the commits that no tag or remote-tracking ref holds yet, `npm test` and the web coverage floor.
+  Without Docker, `--fast` says that it did not scan, and goes on.
 
 ## Prose lint
 
