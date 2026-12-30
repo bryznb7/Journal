@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHead } from "../../components/page-head";
 import { useResetOn } from "../../components/use-reset-on";
@@ -19,7 +19,7 @@ const settingsLink = "/settings#life";
 const YEARS_AHEAD = 10;
 
 export function LifePage() {
-  const { api, today } = useDaybook();
+  const { api, today } = useNowment();
   const [data, setData] = useState<{ birthDate: string | null; dates: string[] } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);

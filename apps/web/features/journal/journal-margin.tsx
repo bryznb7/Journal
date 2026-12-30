@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { calendarMonthDays, dayTime, localDateString, longDay, monthName, monthYear } from "../../lib/dates";
 import { thoughtLabel } from "../../lib/search";
@@ -61,7 +61,7 @@ export function MonthCalendar({ prefix, month, date, today, marked, onMonth }: {
 type DayThoughts = { list: Thought[] } | null;
 
 function ThisDay({ prefix, thoughts, tags }: { prefix: string; thoughts: DayThoughts; tags: string[] }) {
-  const { openSearch } = useDaybook();
+  const { openSearch } = useNowment();
   return <>
     <div className={styles.group}>
       <h3 id={`${prefix}-thoughts`} className={styles.groupTitle}>Thoughts</h3>

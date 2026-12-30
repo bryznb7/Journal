@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { browserTimeZone } from "../../lib/api";
 import { appendMemoryPage, memoriesHref, memoryDateParam, memoryRequestPath, onThisDayPath, otherDaysBefore } from "../../lib/memories";
 import type { MemoryItem, MemoryPage, OnThisDay } from "../../lib/types";
@@ -15,7 +15,7 @@ export function MemoriesPage() {
 }
 
 function Memories() {
-  const { api, setStatus, today } = useDaybook();
+  const { api, setStatus, today } = useNowment();
   const router = useRouter();
   const params = useSearchParams();
   const date = memoryDateParam(params.get("date"), today);

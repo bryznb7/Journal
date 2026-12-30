@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { browserTimeZone } from "../../lib/api";
 import { isIosDevice, isStandaloneApp } from "../../lib/install";
 import { localSubscription, reminderCardState, reminderMode, saveReminder, turnOffReminder } from "../../lib/push";
@@ -25,7 +25,7 @@ function readEnv() {
 type Loaded = { reminder: Reminder; sub: PushSubscription | null };
 
 export function ReminderCard({ restoring }: { restoring: boolean }) {
-  const { api, setStatus } = useDaybook();
+  const { api, setStatus } = useNowment();
   const { reportReminder } = useSettingsSummary();
   const ios = useSyncExternalStore(never, isIos, () => false);
   const standalone = useSyncExternalStore(never, isStandaloneApp, () => false);

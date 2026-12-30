@@ -131,7 +131,7 @@ test("the shell's today re-checks on wake and pages read it from the shell", () 
   for (const file of ["features/dashboard/dashboard-page.tsx", "features/review/week-page.tsx", "features/memories/memories-page.tsx"]) {
     const source = read(file);
     assert.ok(!source.includes("localDateString()"), `${file} must not read the clock once on mount`);
-    assert.match(source, /\btoday\b[^;]*= useDaybook\(\)|\{[^}]*\btoday\b[^}]*\} = useDaybook\(\)/, file);
+    assert.match(source, /\btoday\b[^;]*= useNowment\(\)|\{[^}]*\btoday\b[^}]*\} = useNowment\(\)/, file);
   }
 });
 
@@ -149,7 +149,7 @@ test("components the shell renders outside its unlocked page only mount once the
   const unlocked = provider.slice(provider.indexOf(": ready && unlocked"), provider.indexOf("<ShellSkeleton"));
   const outside = provider.replace(unlocked, "");
   for (const file of readdirSync(new URL("../components/", import.meta.url)).filter((name) => name.endsWith(".tsx"))) {
-    if (file === "app-shell.tsx" || !read(`components/${file}`).includes("useDaybook()")) continue;
+    if (file === "app-shell.tsx" || !read(`components/${file}`).includes("useNowment()")) continue;
     for (const name of [...read(`components/${file}`).matchAll(/export function (\w+)/g)].map((match) => match[1])) {
       for (const use of outside.matchAll(new RegExp(`\\{([^{}]*)<${name}\\b`, "g"))) assert.match(use[1], /\bsignedIn && userId && vault &&\s*$/, `<${name}> renders before the shell has a context`);
     }

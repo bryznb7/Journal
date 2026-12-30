@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
 import { PageHeading } from "../../components/page-heading";
@@ -47,7 +47,7 @@ export function PrintProblemView({ problem }: { problem: PrintProblem }) {
 }
 
 function PrintView({ from, to }: { from: string; to: string }) {
-  const { api, plainApi, vault } = useDaybook();
+  const { api, plainApi, vault } = useNowment();
   const router = useRouter();
   const sheet = useRef<HTMLElement>(null);
   const [doc, setDoc] = useState<BackupDocument | null>(null);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { icons } from "../../components/icons";
@@ -29,7 +29,7 @@ export function weekTextDates(week: Week): string[] {
 }
 
 export function WeekPage() {
-  const { api, today, claimDay, setTodayWritten } = useDaybook();
+  const { api, today, claimDay, setTodayWritten } = useNowment();
   const [week, setWeek] = useState<Week | null>(null);
   const [texts, setTexts] = useState<{ week: Week; texts: Record<string, string> } | null>(null);
   const [error, setError] = useState(false);

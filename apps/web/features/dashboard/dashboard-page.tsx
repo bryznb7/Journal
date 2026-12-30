@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { PageHeading } from "../../components/page-heading";
 import { browserTimeZone } from "../../lib/api";
 import { withSavedDay, type SavedDay } from "../../lib/dashboard-stats";
@@ -13,7 +13,7 @@ import { HomeView } from "./home-view";
 import styles from "./dashboard-page.module.css";
 
 export function DashboardPage() {
-  const { api, today } = useDaybook();
+  const { api, today } = useNowment();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [memories, setMemories] = useState<MemoryItem[] | null | undefined>(undefined);
   const [goals, setGoals] = useState<WishlistItem[] | null | undefined>(undefined);

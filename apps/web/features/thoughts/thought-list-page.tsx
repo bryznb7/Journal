@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { thoughtMatches } from "../../lib/local-search";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHead } from "../../components/page-head";
 import { useResetOn } from "../../components/use-reset-on";
@@ -61,7 +61,7 @@ type ThoughtScreenEditor =(props: { types: ThoughtType[]; typesVersion: number; 
 
 export function ThoughtsScreen({ selectedId, editor }: { selectedId: number | null; editor?: ThoughtScreenEditor }) {
   const capture = !editor;
-  const { api, today } = useDaybook();
+  const { api, today } = useNowment();
   const router = useRouter();
   const pathname = usePathname();
   const filters = useThoughtFilters();

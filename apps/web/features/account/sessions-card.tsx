@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { deviceName, lastActiveText, onlyCurrent, signedInText, withoutSession, type DeviceSession } from "../../lib/sessions";
 import { Pane, frameStyles, glyphs, useSettingsSummary } from "../settings/settings-frame";
@@ -10,7 +10,7 @@ import styles from "./account.module.css";
 const handheld = /android|ios|iphone|ipad/i;
 
 export function SessionsCard() {
-  const { api, signOut } = useDaybook();
+  const { api, signOut } = useNowment();
   const { sessions, sessionsError, sessionsAt: now, setSessions } = useSettingsSummary();
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
 import { forgetDeviceKey } from "../../lib/device-key";
 import { fullPageLoad } from "../../lib/full-page-load";
@@ -32,7 +32,7 @@ async function submit(event: FormEvent, setPending: (value: boolean) => void, se
 type OpenForm = "email" | "delete";
 
 function ProfilePane() {
-  const { userId, account, updateAccount } = useDaybook();
+  const { userId, account, updateAccount } = useNowment();
   const [open, setOpen] = useState<OpenForm | null>(null);
   const [name, setName] = useState(account.name);
   const [nameState, setNameState] = useState<SaveState>(null);
@@ -107,7 +107,7 @@ function ProfilePane() {
 }
 
 function PasswordBlock() {
-  const { account } = useDaybook();
+  const { account } = useNowment();
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -138,7 +138,7 @@ function PasswordBlock() {
 }
 
 function RecoveryBlock() {
-  const { account, userId } = useDaybook();
+  const { account, userId } = useNowment();
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   return <section className={styles.block} aria-labelledby="account-recovery-heading">

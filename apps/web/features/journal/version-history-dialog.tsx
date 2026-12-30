@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useDaybook, type DaybookContext } from "../../components/app-shell";
+import { useNowment, type NowmentContext } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useResetOn } from "../../components/use-reset-on";
 import { dayTime } from "../../lib/dates";
@@ -12,14 +12,14 @@ import { plural } from "./leaf-date";
 import styles from "./version-history-dialog.module.css";
 
 export function VersionHistoryDialog({ api, date, initial = null, canRestore, onRestore, onClose }: {
-  api: DaybookContext["api"];
+  api: NowmentContext["api"];
   date: string;
   initial?: number | null;
   canRestore: boolean;
   onRestore(content: string): Promise<void>;
   onClose(): void;
 }) {
-  const { today } = useDaybook();
+  const { today } = useNowment();
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const textId = useId();

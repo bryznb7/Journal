@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode, type Ref } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHead } from "../../components/page-head";
 import type { DeviceSession, DeviceSessions } from "../../lib/sessions";
@@ -94,7 +94,7 @@ const sub = "Your writing space, your account and how you sign in.";
 const plainClick = (event: MouseEvent) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 export function SettingsFrame({ children }: { children(open: CategoryKey): ReactNode }) {
-  const { api, account, settings } = useDaybook();
+  const { api, account, settings } = useNowment();
   const hash = useSyncExternalStore(subscribeHash, readHash, serverHash);
   const wide = useSyncExternalStore(subscribeWide, readWide, serverWide);
   const chosen = categoryFromHash(hash);

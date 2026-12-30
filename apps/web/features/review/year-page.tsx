@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { useResetOn } from "../../components/use-reset-on";
 import { PageHead } from "../../components/page-head";
 import { icons } from "../../components/icons";
@@ -24,7 +24,7 @@ const initials = [["M", ""], ["T", ""], ["W", ""], ["T", ""], ["F", ""], ["S", "
 const dayOfYear = (date: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${date.slice(0, 4)}-01-01T00:00:00Z`)) / 86_400_000) + 1;
 
 export function YearPage({ year }: { year: number }) {
-  const { api, today } = useDaybook();
+  const { api, today } = useNowment();
   const [data, setData] = useState<{ review: YearReview; goals: WishlistItem[]; first: string | null } | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);

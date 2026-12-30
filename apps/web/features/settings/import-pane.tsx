@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useClientValue } from "../../components/use-client-value";
 import { localDateString } from "../../lib/dates";
@@ -52,7 +52,7 @@ function Lines({ lines }: { lines: string[] }) {
 }
 
 export function ImportPane({ restoring }: { restoring: boolean }) {
-  const { plainApi, vault, setStatus, setTodayWritten, today } = useDaybook();
+  const { plainApi, vault, setStatus, setTodayWritten, today } = useNowment();
   const filesInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement | null>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);

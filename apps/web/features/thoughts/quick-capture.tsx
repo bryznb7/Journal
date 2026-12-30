@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { useClientValue } from "../../components/use-client-value";
 import { saveFailureMessage } from "../../lib/autosave";
 import { longDay } from "../../lib/dates";
@@ -29,7 +29,7 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
   firstRun: boolean;
   onSaved(thought: Thought): void;
 }) {
-  const { api, userId, today } = useDaybook();
+  const { api, userId, today } = useNowment();
   const draftKey = `nowment:${userId}:thought:new`;
   const input = useRef<HTMLTextAreaElement>(null);
   const rawDraft = useClientValue(() => { try { return localStorage.getItem(draftKey); } catch { return null; } }, null);

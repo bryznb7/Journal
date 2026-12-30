@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { useDaybook, type DaybookContext } from "../../components/app-shell";
+import { useNowment, type NowmentContext } from "../../components/app-shell";
 import { useIsClient } from "../../components/use-client-value";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { createTypeRenamer } from "../../lib/settings";
@@ -13,8 +13,8 @@ import styles from "./thought-types-dialog.module.css";
 function ThoughtTypeRow({ type, types, api, setStatus, onSaved, onDelete, disabled }: {
   type: ThoughtType;
   types: ThoughtType[];
-  api: DaybookContext["api"];
-  setStatus: DaybookContext["setStatus"];
+  api: NowmentContext["api"];
+  setStatus: NowmentContext["setStatus"];
   onSaved(type: ThoughtType): void;
   onDelete(type: ThoughtType): void;
   disabled: boolean;
@@ -56,7 +56,7 @@ export function ThoughtTypesDialog({ types, onTypesChange, onClosed }: {
   onTypesChange(update: (current: ThoughtType[]) => ThoughtType[]): void;
   onClosed(): void;
 }) {
-  const { api, settingsLocked, setStatus } = useDaybook();
+  const { api, settingsLocked, setStatus } = useNowment();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const addInput = useRef<HTMLInputElement>(null);

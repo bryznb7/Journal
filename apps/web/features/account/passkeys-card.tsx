@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useClientValue } from "../../components/use-client-value";
 import {
@@ -33,7 +33,7 @@ export function PasskeysCard() {
 }
 
 function PasskeysBlock({ canAdd }: { canAdd: boolean }) {
-  const { api, account } = useDaybook();
+  const { api, account } = useNowment();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [now, setNow] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState("");
