@@ -181,7 +181,7 @@ describe('scripts/backup-postgres.ps1', { concurrency: Math.min(8, availablePara
     const s = stack(t, { setUp: false });
     const r = await s.run();
     assert.notEqual(r.status, 0);
-    assert.match(r.log.at(-1), /-Setup/);
+    assert.match(r.log.at(-1), /Run scripts\\backup-postgres\.ps1 once with -Setup\./);
     assert.deepEqual(s.files('cloud'), []);
     assert.equal(s.files('app/data/backups').filter((name) => name.endsWith('.dump')).length, 1);
     assert.deepEqual(s.files('app/data/backups/media'), ['7', '8']);
