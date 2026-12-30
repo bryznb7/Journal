@@ -315,7 +315,7 @@ func serveWithContentType(handler http.Handler, method, path, contentType, body,
 	if origin != "" {
 		request.Header.Set("Origin", origin)
 	}
-	request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
+	request.Header.Set("X-Nowment-Contract", strconv.Itoa(minWebContract))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response
@@ -395,7 +395,7 @@ func contractRequest(handler http.Handler, method, path, body, origin, contract 
 		request.Header.Set("Origin", origin)
 	}
 	if set {
-		request.Header.Set("X-Daybook-Contract", contract)
+		request.Header.Set("X-Nowment-Contract", contract)
 	}
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)

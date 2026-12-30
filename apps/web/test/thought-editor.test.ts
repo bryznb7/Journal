@@ -12,7 +12,7 @@ import type { Thought } from "../lib/types";
 type Call = { method: string; path: string; body: unknown };
 type Answer = (call: Call) => unknown;
 
-const newDraft = "daybook:1:thought:new";
+const newDraft = "nowment:1:thought:new";
 const saved: Thought = { id: 42, typeId: null, typeName: "Uncategorized", title: null, content: "Basil needs water", createdAt: "2026-12-24T01:00:00.000Z", updatedAt: "2026-12-24T01:00:00.000Z" };
 
 let root: Root;

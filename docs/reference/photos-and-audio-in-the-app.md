@@ -29,7 +29,7 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 ## Viewing and deleting
 
 - A photo's thumbnail button opens the full picture in a modal `dialog` with Close, and an audio clip's "Play …" button (with its name and length) fetches and opens the clip, then shows an `audio` player that starts playing.
-- Files are read by `fetchBytes`, a plain `fetch` that sends `X-Daybook-Contract` and `X-Daybook-Time-Zone`, opened with `vault.openFile`, and shown through `blob:` URLs, which the strip revokes when it unmounts or the viewer closes.
+- Files are read by `fetchBytes`, a plain `fetch` that sends `X-Nowment-Contract` and `X-Nowment-Time-Zone`, opened with `vault.openFile`, and shown through `blob:` URLs, which the strip revokes when it unmounts or the viewer closes.
 - Delete takes the item out of the strip and shows "Photo deleted." or "Audio deleted." with Undo for 6 s before `DELETE /api/media/{id}` is sent; another delete or the strip unmounting (leaving the day or thought) sends it at once, and a failed delete puts the item back with "Nowment couldn't delete that. Try again.".
 
 ## Download

@@ -416,3 +416,71 @@ func TestDeletesWaitForTheUserLockBeforeTheirRows(t *testing.T) {
 		}
 	}
 }
+
+func TestTheStorageCounterPausesUnderTheOldAndTheNewSettingName(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	user := newTestUser(t, tx)
+	stamp := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
+	day := 0
+	counts := func(setting string) bool {
+		t.Helper()
+		before, _ := storageCounter(t, tx, user)
+		if setting != "" {
+			if _, err := tx.Exec(ctx, "SET LOCAL "+setting+" = on"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		day++
+		if _, err := store.SaveDailyEntry(ctx, user, time.Date(2026, 9, day, 0, 0, 0, 0, time.UTC).Format(time.DateOnly), daily.Sealed{Content: "text", Words: 1}, nil, false, stamp); err != nil {
+			t.Fatal(err)
+		}
+		if setting != "" {
+			if _, err := tx.Exec(ctx, "SET LOCAL "+setting+" = off"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		after, _ := storageCounter(t, tx, user)
+		return after != before
+	}
+	run := func(name string) {
+		t.Helper()
+		body, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, string(body)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	function := func() (source string) {
+		t.Helper()
+		if err := tx.QueryRow(ctx, "SELECT replace(prosrc, E'\\r', '') FROM pg_proc WHERE proname = 'count_storage_bytes'").Scan(&source); err != nil {
+			t.Fatal(err)
+		}
+		return source
+	}
+	type settings map[string]bool
+	expect := func(step string, want settings) {
+		t.Helper()
+		for setting, counted := range want {
+			if got := counts(setting); got != counted {
+				t.Errorf("%s: with %q on, a new day is counted: %v, want %v", step, setting, got, counted)
+			}
+		}
+	}
+
+	expect("after the migration", settings{"": true, "daybook.recount_storage": false, "nowment.recount_storage": false})
+
+	run("000023_count_storage_under_both_names.down.sql")
+	expect("after its down migration", settings{"": true, "daybook.recount_storage": false, "nowment.recount_storage": true})
+	place, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", "000021_add_place.up.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if original := strings.Split(strings.ReplaceAll(string(place), "\r", ""), "$$")[1]; function() != original {
+		t.Errorf("the down migration left a different count_storage_bytes than migration 000021 made")
+	}
+
+	run("000023_count_storage_under_both_names.up.sql")
+	expect("after the migration again", settings{"": true, "daybook.recount_storage": false, "nowment.recount_storage": false})
+}

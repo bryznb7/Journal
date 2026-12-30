@@ -17,6 +17,6 @@ test("readPromptOffset ignores anything but today's valid offset", () => {
 test("writePromptOffset stores date and offset and never throws", () => {
   const saved: string[] = [];
   writePromptOffset({ setItem: (k, v) => saved.push(k, v) }, 7, today, 4);
-  assert.deepEqual(saved, ["daybook:7:prompt-shuffle", '{"date":"2026-11-04","offset":4}']);
+  assert.deepEqual(saved, ["nowment:7:prompt-shuffle", '{"date":"2026-11-04","offset":4}']);
   writePromptOffset({ setItem: () => { throw new Error("x"); } }, 7, today, 4);
 });

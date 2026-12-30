@@ -30,7 +30,7 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
   onSaved(thought: Thought): void;
 }) {
   const { api, userId, today } = useDaybook();
-  const draftKey = `daybook:${userId}:thought:new`;
+  const draftKey = `nowment:${userId}:thought:new`;
   const input = useRef<HTMLTextAreaElement>(null);
   const rawDraft = useClientValue(() => { try { return localStorage.getItem(draftKey); } catch { return null; } }, null);
   const rawMarker = useClientValue(() => { try { return localStorage.getItem(`${draftKey}:created`); } catch { return null; } }, null);

@@ -11,9 +11,9 @@ The decisions are [ADR 0020](../adr/0020-storage-cap.md) for the cap and [ADR 00
 ## How size is counted
 
 - An account's size is `users.storage_bytes`: the byte length of the stored envelopes, which are `daily_entries` content, excerpt and place, `journal_versions` content and excerpt, thought title, content, excerpt and place, wishlist title, notes and category, and thought type names, plus 256 bytes per row.
-- The statement-level triggers of `count_storage_bytes` (migration `000017`, extended by `000019` and `000021`) on those five tables add each insert, update and delete to the counter in the writer's transaction, cascades included (ADR 0067).
+- The statement-level triggers of `count_storage_bytes` (migration `000017`, extended by `000019`, `000021` and `000023`) on those five tables add each insert, update and delete to the counter in the writer's transaction, cascades included (ADR 0067).
 - `UserStorageBytes` in `db/queries/storage.sql` computes the same sum from the rows, and `TestStorageBytesCounterMatchesTheSum` compares the two after every step of a randomized run of every write kind except a place, restores and account deletions included; the place tests in `internal/postgres/place_test.go` compare them after each place write, and `TestEncryptionMigrationBackfillsPreviewsAndKeepsTheCounter` after running every down file from the newest to `000019` and every up file again, with a place stored.
-- Restore sets `daybook.recount_storage` for its transaction, so the triggers skip its row-by-row inserts, and then sets the counter once from `UserStorageBytes`.
+- Restore sets `nowment.recount_storage` for its transaction, so the triggers skip its row-by-row inserts, and then sets the counter once from `UserStorageBytes`; the triggers accept `daybook.recount_storage` too, which the previous API sets (ADR 0098).
 
 ## Checked writes
 

@@ -76,7 +76,7 @@ function mapStorage() {
   };
 }
 
-const draftKey = "daybook:7:thought:new";
+const draftKey = "nowment:7:thought:new";
 const createdKey = `${draftKey}:created`;
 const draftValue = '{"typeId":null,"title":null,"content":"First"}';
 
@@ -84,8 +84,8 @@ test("revisiting a new draft after its POST completes updates the created though
   const calls: string[] = [];
   const storage = mapStorage();
   const request = async (path: string) => { calls.push(path); return { id: 21 }; };
-  const first = createThoughtSave(request, null, "daybook:one:thought:new", storage);
-  const revisit = createThoughtSave(request, null, "daybook:one:thought:new", storage);
+  const first = createThoughtSave(request, null, "nowment:one:thought:new", storage);
+  const revisit = createThoughtSave(request, null, "nowment:one:thought:new", storage);
   await first('{"typeId":null,"title":null,"content":"First"}');
   await revisit('{"typeId":null,"title":null,"content":"Second"}');
   assert.deepEqual(calls, ["/api/thoughts", "/api/thoughts/21"]);
@@ -398,7 +398,7 @@ const captureSource = () => readFileSync(new URL("../features/thoughts/quick-cap
 
 test("quick capture saves through createThoughtSave on the new-thought draft key, Enter saves and Shift+Enter adds a line", () => {
   const source = captureSource();
-  assert.match(source, /const draftKey = `daybook:\$\{userId\}:thought:new`;/);
+  assert.match(source, /const draftKey = `nowment:\$\{userId\}:thought:new`;/);
   assert.match(source, /createThoughtSave\(\(path, init\) => api<Thought>\(path, init\), null, draftKey\);/);
   assert.match(source, /event\.key === "Enter" && !event\.shiftKey && !event\.nativeEvent\.isComposing/);
   assert.match(source, /aria-keyshortcuts="N"/);

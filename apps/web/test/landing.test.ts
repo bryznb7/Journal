@@ -37,7 +37,7 @@ test("savePublicTheme sets the theme and stores only the appearance mode", (t) =
   savePublicTheme("dark");
   assert.equal(doc.documentElement.dataset.theme, "dark");
   assert.deepEqual(doc.metas.map((meta) => meta.content), ["#121417"]);
-  assert.deepEqual(store, { "daybook:theme": '{"appearanceMode":"dark"}' });
+  assert.deepEqual(store, { "nowment:theme": '{"appearanceMode":"dark"}' });
 });
 
 test("savePublicTheme survives blocked storage", (t) => {
@@ -330,7 +330,7 @@ test("not-found uses the public shell and the cookie hint", () => {
   const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
   const view = readFileSync(new URL("../features/not-found/not-found-view.tsx", import.meta.url), "utf8");
   assert.ok(!src.includes("use client") && !src.includes("redirect("));
-  for (const s of ['.has("daybook_session")', "<title>Page not found – Nowment</title>", "<LazyNotFound signedIn={signedIn} />"]) assert.ok(src.includes(s), s);
+  for (const s of ["hasSessionCookie(await cookies())", "<title>Page not found – Nowment</title>", "<LazyNotFound signedIn={signedIn} />"]) assert.ok(src.includes(s), s);
   for (const s of ["import { PublicShell }", 'href="/dashboard"', 'href="/"']) assert.ok(view.includes(s), s);
 });
 
@@ -338,7 +338,7 @@ test("the root not-found boundary loads its stylesheets only when it renders", (
   const src = readFileSync(new URL("../app/not-found.tsx", import.meta.url), "utf8");
   const lazy = readFileSync(new URL("../features/not-found/lazy-not-found.tsx", import.meta.url), "utf8");
   const imports = [...src.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(imports, ["next/headers", "../features/not-found/lazy-not-found"]);
+  assert.deepEqual(imports, ["next/headers", "../features/not-found/lazy-not-found", "../lib/session-cookie"]);
   assert.ok(lazy.includes('"use client"') && lazy.includes('dynamic(() => import("./not-found-view")'));
 });
 
@@ -406,11 +406,11 @@ test("root route branches on the session cookie hint", () => {
   const src = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.ok(!src.includes('"use client"') && !src.includes("redirect("));
   assert.match(src, /import \{[^}]*\bcookies\b[^}]*\} from "next\/headers"/);
-  for (const s of ['.has("daybook_session")', 'fallback="/dashboard"', "fallback={null}", "opening-status"]) {
+  for (const s of ["hasSessionCookie(await cookies())", 'fallback="/dashboard"', "fallback={null}", "opening-status"]) {
     assert.ok(src.includes(s), s);
   }
   const auth = readFileSync(new URL("../../api/internal/auth/auth.go", import.meta.url), "utf8");
-  assert.equal(auth.match(/const sessionCookie = "([^"]+)"/)?.[1], "daybook_session");
+  assert.equal(auth.match(/const sessionCookie = "([^"]+)"/)?.[1], "nowment_session");
 });
 
 test("legacy hash redirect uses only its fallback", () => {
@@ -424,7 +424,7 @@ test("legacy hash redirect uses only its fallback", () => {
 test("the reference pages describe the public pages", () => {
   const doc = readdirSync(new URL("../../../docs/reference/", import.meta.url)).map((name) => readFileSync(new URL(`../../../docs/reference/${name}`, import.meta.url), "utf8")).join("\n");
   assert.ok(!doc.includes("there is no separate public landing page"));
-  for (const s of ["features/landing", "daybook:theme", "SMTP_", "password reset"]) assert.ok(doc.includes(s), s);
+  for (const s of ["features/landing", "nowment:theme", "SMTP_", "password reset"]) assert.ok(doc.includes(s), s);
 });
 
 test("AC-29 landing states the basics", async () => {

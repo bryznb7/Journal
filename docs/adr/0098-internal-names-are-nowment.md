@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-29.
+Amended: 2026-12-30, signing out in a tab from before the update also deletes the drafts that have already moved.
 Related: [0081](0081-product-name-is-display-text.md), [0076](0076-end-to-end-encryption.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0099](0099-the-pc-stack-moves-by-restoring-its-own-backup.md).
 Issue: [#177](https://github.com/bryznb7/Journal/issues/177).
 
@@ -22,6 +23,8 @@ Every `daybook` identifier takes the matching `nowment` name, and what a running
   On first load the web app moves the `daybook:*` keys and the `daybook-keys` database to their new names.
   It never overwrites a value already stored under the new name, and deletes an old one only after the new one is written.
   The service worker deletes outdated caches under both prefixes.
+  Signing out in a tab from before the update clears only the old names, so the next page to load clears that account's drafts, key and journal copy under the new names as well.
+  That tab cannot warn about a draft that has already moved; the alternative was to leave readable drafts on a signed-out device.
 - **Request headers.**
   The web sends only `X-Nowment-Contract` and `X-Nowment-Time-Zone`; the api accepts both names and prefers the new one.
 - **Settings.**

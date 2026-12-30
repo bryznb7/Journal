@@ -13,7 +13,10 @@ For the reasons, read [Plaintext stays inside the boundary](../explanation/archi
 
 ## The device key
 
-- `lib/device-key.ts` keeps the journal key as a non-extractable `CryptoKey` in the IndexedDB database `daybook-keys` (store `keys`) under the account id, and the last sealed backup and its tag under `snapshot:<id>`; `forgetDeviceKey` deletes both.
+- `lib/device-key.ts` keeps the journal key as a non-extractable `CryptoKey` in the IndexedDB database `nowment-keys` (store `keys`) under the account id, and the last sealed backup and its tag under `snapshot:<id>`; `forgetDeviceKey` deletes both.
+- Before the first read or write of a page, `moveOldKeys` in `lib/old-names.ts` copies each entry of the old `daybook-keys` database that `nowment-keys` does not hold yet, each in its own transaction, and deletes the old database once every copy is committed; if one fails, the others are kept and the old database stays for the next load.
+  `forgetDeviceKey` also deletes the account's entries from an old database that is still there (ADR 0098).
+  After a sign-out in a tab that still runs the previous version, the first script of the next page deletes them ([drafts](autosave-and-version-history.md#drafts)).
 
 ## Unlocking the journal
 
@@ -48,7 +51,7 @@ For the reasons, read [Plaintext stays inside the boundary](../explanation/archi
 
 ## Losing a session
 
-- Sign-out, deleting the account, and a 401 from the session check or the API client (`signedOutElsewhere`, which falls back to the `daybook:offline-user` id) forget the device key and snapshot.
+- Sign-out, deleting the account, and a 401 from the session check or the API client (`signedOutElsewhere`, which falls back to the `nowment:offline-user` id) forget the device key and snapshot.
 - A 401 from the session check sends the browser to `/sign-in` once: the shell stays unloaded while it leaves, so its signed-out redirect effect does not start a second navigation that would abort the first (ADR 0088).
 
 ## Backup and restore

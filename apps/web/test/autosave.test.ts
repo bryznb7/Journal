@@ -19,7 +19,7 @@ function setup(save: (value: string) => Promise<void>, extra: { verify?: () => P
   const delays: number[] = [];
   const statuses: string[] = [];
   const errors: unknown[] = [];
-  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  const draftKey = "nowment:user_alice:journal:2026-09-07";
   const saver = createAutosaver({
     draftKey, save, storage: extra.storage ?? fallback, verify: extra.verify, base: extra.base,
     onStatus: (value, error) => { statuses.push(value); errors.push(error); },
@@ -101,7 +101,7 @@ test("cancel prevents a queued value from saving", async () => {
 });
 
 test("revisiting the same draft waits for its canceled in-flight write", async () => {
-  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  const draftKey = "nowment:user_alice:journal:2026-09-07";
   const values = new Map<string, string>();
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
@@ -357,7 +357,7 @@ test("a verify that gets no answer in time goes Offline and backs off like an un
 });
 
 test("an adopted session draft is pending and flushes", async () => {
-  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  const draftKey = "nowment:user_alice:journal:2026-09-07";
   const session = mapStorage(new Map([[draftKey, "adopted"]]));
   const local = mapStorage();
   adoptSessionDraft(draftKey, session, local);

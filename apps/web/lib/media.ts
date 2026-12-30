@@ -163,9 +163,9 @@ export async function openMeta(vault: Vault, item: MediaItem): Promise<MediaMeta
 export type FetchBytes = (path: string, signal?: AbortSignal) => Promise<Uint8Array>;
 
 export const fetchBytes: FetchBytes = async (path, signal) => {
-  const headers = new Headers({ "X-Daybook-Contract": String(API_CONTRACT) });
+  const headers = new Headers({ "X-Nowment-Contract": String(API_CONTRACT) });
   const zone = browserTimeZone();
-  if (zone) headers.set("X-Daybook-Time-Zone", zone);
+  if (zone) headers.set("X-Nowment-Time-Zone", zone);
   const response = await fetch(path, { headers, signal, credentials: "same-origin" });
   if (!response.ok) throw Object.assign(new MediaError(response.status === 404 ? "This attachment was deleted." : "Nowment couldn't load this attachment."), { status: response.status });
   return new Uint8Array(await response.arrayBuffer());

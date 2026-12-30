@@ -126,8 +126,8 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   const isToday = today === date;
   const home = variant === "home";
   const restorePending = otherDevice?.date === date && otherDevice.text !== false;
-  const onboardingKey = `daybook:${userId}:journal-onboarding-dismissed`;
-  const draftKey = `daybook:${userId}:journal:${date}`;
+  const onboardingKey = `nowment:${userId}:journal-onboarding-dismissed`;
+  const draftKey = `nowment:${userId}:journal:${date}`;
 
   const saver = useAutosave(
     draftKey,

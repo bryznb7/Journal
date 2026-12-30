@@ -10,7 +10,7 @@ Use this page to look up what the landing page, Help, the account deletion page,
 
 ## Landing page
 
-- Without a `daybook_session` cookie, `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie; `LandingPage` reads no owner settings, so it never answers 500 for them.
+- Without a session cookie (`hasSessionCookie` in `lib/session-cookie.ts`, which also counts the old `daybook_session`), `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie; `LandingPage` reads no owner settings, so it never answers 500 for them.
 - `app/page.tsx` calls `await connection()` and, for a signed-out visitor, renders `SiteNotice` (`features/landing/site-notice.tsx`) above the landing page with `DAYBOOK_NOTICE`, the owner's outage notice, read on each request.
 - `noticeText` makes it one line of at most 280 characters (a longer one ends in `…`); an unset or blank value renders nothing, the text is never read as markup, and a signed-in visitor does not get it.
 - The landing page (`features/landing/landing-page.tsx`) is the marketing page, kept to five short sections.
@@ -29,7 +29,7 @@ Use this page to look up what the landing page, Help, the account deletion page,
 
 ## 404 pages
 
-- The 404 page (`app/not-found.tsx`) answers unknown URLs with HTTP 404; it is built on `PublicShell` with "Back to home", and with the `daybook_session` cookie hint "Go to dashboard" as the primary link.
+- The 404 page (`app/not-found.tsx`) answers unknown URLs with HTTP 404; it is built on `PublicShell` with "Back to home", and with the same session cookie hint "Go to dashboard" as the primary link.
 - An invalid param of a signed-in route (`/journal/{date}`, `/year/{year}`, `/thoughts/{id}`) renders `app/(authenticated)/not-found.tsx` inside the app shell instead: one leaf with the focused h1 "Page not found.", "Go to Home" as the primary link and "Open today’s page".
   Its HTTP 404 comes from `proxy.ts`, which checks those params with `invalidRouteParam` (`lib/route-params.ts`, the same validators the pages use) before rendering starts, because the shell has streamed before the page's `notFound()` runs; a client navigation's RSC request keeps its 200, so the router does not fall back to a full page load (ADR 0074).
 - Next.js sends each not-found boundary with every route under its segment, so neither `app/not-found.tsx` nor `app/(authenticated)/not-found.tsx` imports a stylesheet: each renders its `<title>` and a `next/dynamic` view (`LazyNotFound` and `LazyAppNotFound` in `features/not-found/lazy-not-found.tsx`, loading `NotFoundView` and `AppNotFoundView`), whose stylesheets load only when a 404 renders, so no page preloads a stylesheet it does not apply (ADR 0073).

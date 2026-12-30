@@ -185,7 +185,7 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 	if _, err := queries.LockBackupUser(ctx, userID); err != nil {
 		return BackupCounts{}, err
 	}
-	if _, err := tx.Exec(ctx, "SET LOCAL daybook.recount_storage = on"); err != nil {
+	if _, err := tx.Exec(ctx, "SET LOCAL nowment.recount_storage = on"); err != nil {
 		return BackupCounts{}, err
 	}
 	for _, clear := range []func(context.Context, int64) error{
@@ -286,7 +286,7 @@ func (s *Store) RestoreBackup(ctx context.Context, userID int64, document Backup
 	}); err != nil {
 		return BackupCounts{}, err
 	}
-	if _, err := tx.Exec(ctx, "SET LOCAL daybook.recount_storage = off"); err != nil {
+	if _, err := tx.Exec(ctx, "SET LOCAL nowment.recount_storage = off"); err != nil {
 		return BackupCounts{}, err
 	}
 	bytes, err := queries.UserStorageBytes(ctx, userID)

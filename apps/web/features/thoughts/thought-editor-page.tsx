@@ -39,7 +39,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
 function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | null; typesVersion: number; filters: ThoughtFilters; onSaved(thought: Thought): void }) {
   const { api, userId, setStatus, today } = useDaybook();
   const router = useRouter();
-  const draftKey = `daybook:${userId}:thought:${id ?? "new"}`;
+  const draftKey = `nowment:${userId}:thought:${id ?? "new"}`;
   const createdId = useRef<number | null>(null);
   const [types, setTypes] = useState<ThoughtType[]>([]);
   const [value, setValue] = useState<ThoughtDraft>(emptyThought);

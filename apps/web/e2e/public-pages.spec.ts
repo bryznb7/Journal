@@ -42,7 +42,7 @@ test("GET / depends on the session cookie and is never cached", async ({ baseURL
   expect(signedOut.body).not.toContain("[owner to set");
   expect(signedOut.cacheControl).toContain("no-store");
 
-  const hinted = await getRoot(baseURL, { cookie: "daybook_session=x" });
+  const hinted = await getRoot(baseURL, { cookie: "nowment_session=x" });
   expect(hinted.status).toBe(200);
   expect(hinted.body).toContain("Opening Nowment");
   expect(hinted.body).not.toContain(HERO);
@@ -65,7 +65,7 @@ test("unknown and invalid routes return the branded 404", async ({ baseURL }) =>
   expect(anonymous.body).toContain('href="/"');
   expect(anonymous.body).not.toContain('href="/dashboard"');
 
-  const hinted = await get("/no-such-page", { cookie: "daybook_session=x" });
+  const hinted = await get("/no-such-page", { cookie: "nowment_session=x" });
   expect(hinted.status).toBe(404);
   expect(hinted.body).toContain('href="/dashboard"');
 
@@ -75,7 +75,7 @@ test("unknown and invalid routes return the branded 404", async ({ baseURL }) =>
 
   for (const path of ["/journal/not-a-date", "/journal/2026-13-45", "/year/12", "/thoughts/abc"]) {
     expect((await get(path)).status, path).toBe(404);
-    expect((await get(path, { cookie: "daybook_session=x" })).status, `${path} with the cookie hint`).toBe(404);
+    expect((await get(path, { cookie: "nowment_session=x" })).status, `${path} with the cookie hint`).toBe(404);
   }
   for (const path of ["/journal/2026-12-08", "/year/2026", "/thoughts/new"]) expect((await get(path)).status, path).toBe(200);
 });
@@ -124,7 +124,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
       document.addEventListener("securitypolicyviolation", (e) => (window as unknown as Probe).__csp.push(e.violatedDirective));
     });
     await page.goto("/sign-in");
-    await page.evaluate(() => localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" })));
+    await page.evaluate(() => localStorage.setItem("nowment:theme", JSON.stringify({ appearanceMode: "dark" })));
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await context.setOffline(true);
     await page.goto("/sign-in");
@@ -154,7 +154,7 @@ test("the worker caches only the offline page, its icon, its two scripts and its
     }
     const cached = await page.evaluate(async () => {
       const paths: string[] = [];
-      for (const name of (await caches.keys()).filter((key) => key.startsWith("daybook-"))) {
+      for (const name of (await caches.keys()).filter((key) => key.startsWith("nowment-"))) {
         for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname);
       }
       return paths.sort();
@@ -185,7 +185,7 @@ test("signed-in visitors keep legacy deep links and reach the dashboard", async 
 });
 
 test("stale cookie on / lands on sign-in without a loop", async ({ context, page, baseURL }) => {
-  await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  await context.addCookies([{ name: "nowment_session", value: "stale", url: baseURL }]);
   const signIns: string[] = [];
   page.on("request", (sent) => {
     if (sent.isNavigationRequest() && sent.frame() === page.mainFrame() && new URL(sent.url()).pathname === "/sign-in") signIns.push(sent.url());
@@ -204,7 +204,7 @@ test("stale cookie on / lands on sign-in without a loop", async ({ context, page
 });
 
 test("stale cookie never redirects an auth page", async ({ context, page, baseURL }) => {
-  await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  await context.addCookies([{ name: "nowment_session", value: "stale", url: baseURL }]);
   for (const [route, h1] of AUTH_PAGES) {
     await page.goto(route);
     await settle(page, route);
@@ -237,7 +237,7 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
 test("security.txt is served without a session and with a stale one", async ({ context, request, baseURL }) => {
   const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
   test.skip(!email, "DAYBOOK_E2E_EXPECT_CONTACT is unset");
-  await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
+  await context.addCookies([{ name: "nowment_session", value: "stale", url: baseURL }]);
   for (const api of [request, context.request]) {
     const response = await api.get("/.well-known/security.txt", { maxRedirects: 0 });
     expect(response.status()).toBe(200);
@@ -274,7 +274,7 @@ const PHONE = { width: 360, height: 740 };
 
 async function open(browser: Browser, baseURL: string | undefined, viewport: { width: number; height: number }, mode?: Mode, colorScheme?: "dark") {
   const context = await browser.newContext({ baseURL, viewport, colorScheme, storageState: { cookies: [], origins: [] } });
-  if (mode) await context.addInitScript((m) => localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: m })), mode);
+  if (mode) await context.addInitScript((m) => localStorage.setItem("nowment:theme", JSON.stringify({ appearanceMode: m })), mode);
   return { context, page: await context.newPage() };
 }
 
@@ -434,7 +434,7 @@ test("toggle is local, persistent and keyboard-operable", async ({ browser, base
     await radio("Dark").click();
     expect(await theme()).toBe("dark");
     await expect(radio("Dark")).toHaveAttribute("aria-checked", "true");
-    expect(await page.evaluate(() => localStorage.getItem("daybook:theme"))).toBe('{"appearanceMode":"dark"}');
+    expect(await page.evaluate(() => localStorage.getItem("nowment:theme"))).toBe('{"appearanceMode":"dark"}');
     expect(urls.filter((u) => u.includes("/api/"))).toEqual([]);
     await page.reload();
     expect(await theme()).toBe("dark");
@@ -601,7 +601,7 @@ test("dotted unknown paths render the nonced 404 page in the stored theme", asyn
     await context.addInitScript(() => {
       (window as unknown as Probe).__csp = [];
       document.addEventListener("securitypolicyviolation", (e) => (window as unknown as Probe).__csp.push(e.violatedDirective));
-      localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" }));
+      localStorage.setItem("nowment:theme", JSON.stringify({ appearanceMode: "dark" }));
       document.addEventListener("DOMContentLoaded", () => { (window as unknown as Probe).__theme = document.documentElement.dataset.theme; });
     });
     const page = await context.newPage();
@@ -642,7 +642,7 @@ test("each /sign-in load has its own nonce and a stored dark theme applies befor
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
     await context.addInitScript(() => {
-      localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "dark" }));
+      localStorage.setItem("nowment:theme", JSON.stringify({ appearanceMode: "dark" }));
       document.addEventListener("DOMContentLoaded", () => { (window as unknown as Probe).__theme = document.documentElement.dataset.theme; });
     });
     const page = await context.newPage();

@@ -192,7 +192,7 @@ test("journal draft recovery and thought create then update", async ({ context, 
 });
 
 test("a reload after an uncertain new-thought POST sends no second POST", async ({ page }) => {
-  const key = `daybook:${await userIdOf(page)}:thought:new`;
+  const key = `nowment:${await userIdOf(page)}:thought:new`;
   await page.goto("/thoughts/new");
   await seed(page, { [key]: JSON.stringify({ typeId: null, title: null, content: "Synthetic uncertain thought" }), [`${key}:created`]: "sending" });
   let posts = 0;
@@ -207,7 +207,7 @@ test("a reload after an uncertain new-thought POST sends no second POST", async 
 
 test("offline autosave retries on reconnect", async ({ context, page }) => {
   await page.goto("/journal/2026-09-02");
-  const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
+  const key = `nowment:${await userIdOf(page)}:journal:2026-09-02`;
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
   await expect(editor).toBeEnabled();
   await page.clock.install();
@@ -224,7 +224,7 @@ test("offline autosave retries on reconnect", async ({ context, page }) => {
 
 test("stale draft shows a conflict and sends nothing until the user chooses", async ({ page }) => {
   await page.goto("/dashboard");
-  const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
+  const key = `nowment:${await userIdOf(page)}:journal:2026-09-02`;
   const stale = { [key]: "device text", [`${key}:base`]: STALE_BASE };
   const puts: string[] = [];
   page.on("request", (request) => {
@@ -404,7 +404,7 @@ test("the word count and save status stay in view while writing on a phone", asy
 test("offline, conflict and unsaved writing notices fit the phone width on a journal day", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
   await page.goto("/dashboard");
-  const prefix = `daybook:${await userIdOf(page)}:journal:`;
+  const prefix = `nowment:${await userIdOf(page)}:journal:`;
   await seed(page, { [`${prefix}2026-09-01`]: "Synthetic earlier draft", [`${prefix}2026-09-02`]: "device text", [`${prefix}2026-09-02:base`]: STALE_BASE });
   const shellNotice = page.getByRole("status").filter({ hasText: "Unsaved writing on this device:" });
   const offlineLabel = page.getByRole("status").filter({ hasText: OFFLINE });
@@ -428,7 +428,7 @@ test("offline, conflict and unsaved writing notices fit the phone width on a jou
 test("offline and unsaved writing notices fit the phone width on a new thought", async ({ context, page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile", "checks the 390 px layout");
   await page.goto("/dashboard");
-  await seed(page, { [`daybook:${await userIdOf(page)}:journal:2026-09-01`]: "Synthetic earlier draft" });
+  await seed(page, { [`nowment:${await userIdOf(page)}:journal:2026-09-01`]: "Synthetic earlier draft" });
   const shellNotice = page.getByRole("status").filter({ hasText: "Unsaved writing on this device:" });
   const offlineLabel = page.getByRole("status").filter({ hasText: OFFLINE });
   const thought = page.getByRole("textbox", { name: "Thought", exact: true });
@@ -1348,9 +1348,9 @@ test("sign-out confirms and deletes only after success", async ({ browser, baseU
     await trustDevice(page);
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-    const key = `daybook:${await userIdOf(page)}:journal:2026-09-02`;
-    await seed(page, { [key]: "Synthetic unsaved writing", "daybook:theme": JSON.stringify({ appearanceMode: "dark" }) });
-    const stored = () => page.evaluate((k) => ({ draft: localStorage.getItem(k), theme: localStorage.getItem("daybook:theme") !== null }), key);
+    const key = `nowment:${await userIdOf(page)}:journal:2026-09-02`;
+    await seed(page, { [key]: "Synthetic unsaved writing", "nowment:theme": JSON.stringify({ appearanceMode: "dark" }) });
+    const stored = () => page.evaluate((k) => ({ draft: localStorage.getItem(k), theme: localStorage.getItem("nowment:theme") !== null }), key);
     const signOut = async () => {
       await page.getByRole("button", { name: /^Account menu for / }).click();
       await page.getByRole("button", { name: "Sign out" }).click();

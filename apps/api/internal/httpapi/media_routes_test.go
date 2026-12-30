@@ -122,7 +122,7 @@ func mediaBody(t *testing.T, parts map[string][]byte, order ...string) (*bytes.B
 func uploadMedia(handler http.Handler, query string, body *bytes.Buffer, contentType string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, "/api/media?"+query, body)
 	request.Header.Set("Content-Type", contentType)
-	request.Header.Set("X-Daybook-Contract", "1")
+	request.Header.Set("X-Nowment-Contract", "1")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response
@@ -212,7 +212,7 @@ func TestMediaUploadRefusesAFileOverTheLimitBeforeReadingIt(t *testing.T) {
 	handler, _ := mediaHandler(t, store, "on")
 	request := httptest.NewRequest(http.MethodPost, "/api/media?id="+mediaID+"&kind=audio&date=2026-12-09", strings.NewReader(""))
 	request.Header.Set("Content-Type", "multipart/form-data; boundary=x")
-	request.Header.Set("X-Daybook-Contract", "1")
+	request.Header.Set("X-Nowment-Contract", "1")
 	request.ContentLength = media.MaxUploadBytes + 1
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
@@ -292,7 +292,7 @@ func TestMediaListFiltersAndDeleteRemovesFiles(t *testing.T) {
 		}
 	}
 	request := httptest.NewRequest(http.MethodDelete, "/api/media/"+mediaID, nil)
-	request.Header.Set("X-Daybook-Contract", "1")
+	request.Header.Set("X-Nowment-Contract", "1")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusNoContent || len(store.deleted) != 1 {
