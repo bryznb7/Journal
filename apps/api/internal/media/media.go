@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"time"
 
-	"daybook/api/internal/envelope"
+	"nowment/api/internal/envelope"
 )
 
 const (

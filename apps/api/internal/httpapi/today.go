@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"daybook/api/internal/readmodels"
+	"nowment/api/internal/readmodels"
 )
 
 const TimeZoneHeader = "X-Nowment-Time-Zone"

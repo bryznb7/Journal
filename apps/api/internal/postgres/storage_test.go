@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/postgres/gen"
-	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/postgres/gen"
+	"nowment/api/internal/thoughts"
+	"nowment/api/internal/wishlist"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"

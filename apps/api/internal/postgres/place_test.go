@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/thoughts"
 )
 
 func TestDayPlaceIsStoredCountedAndScoped(t *testing.T) {

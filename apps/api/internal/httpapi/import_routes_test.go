@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/daily"
-	"daybook/api/internal/envelope"
-	"daybook/api/internal/journalimport"
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/envelope"
+	"nowment/api/internal/journalimport"
+	"nowment/api/internal/postgres"
 )
 
 func (*fakeSettingsStore) PreviewImport(context.Context, int64, []journalimport.Entry) (journalimport.Room, error) {
@@ -183,7 +183,7 @@ func TestImportRouteAnswersStoreErrorsWithoutLoggingText(t *testing.T) {
 			Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 		})
 		for _, dryRun := range []bool{true, false} {
-			response := serve(handler, http.MethodPost, "/api/import", importBody(dryRun, importDay("2026-12-01", "merge", "secret journal text", 3)), "https://daybook.test")
+			response := serve(handler, http.MethodPost, "/api/import", importBody(dryRun, importDay("2026-12-01", "merge", "secret journal text", 3)), "https://nowment.test")
 			if response.Code != test.status || response.Body.String() != test.body {
 				t.Fatalf("%v dryRun=%v = %d %q", test.err, dryRun, response.Code, response.Body.String())
 			}
@@ -296,7 +296,7 @@ func TestTheLargestSealedDayImportsAndSavesFromTheEditor(t *testing.T) {
 		Store: journal, Authenticate: testAuth, Now: func() time.Time { return importClock }, Today: func() string { return "2026-12-07" },
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	if response := serve(handler, http.MethodPut, "/api/journal/2026-12-01", string(save), "https://daybook.test"); response.Code != http.StatusOK || journal.entry.Content != content || journal.sealed.Excerpt != excerpt || journal.sealed.Words != envelope.MaxWordsInDay {
+	if response := serve(handler, http.MethodPut, "/api/journal/2026-12-01", string(save), "https://nowment.test"); response.Code != http.StatusOK || journal.entry.Content != content || journal.sealed.Excerpt != excerpt || journal.sealed.Words != envelope.MaxWordsInDay {
 		t.Fatalf("editor save of the largest imported day = %d %.200q", response.Code, response.Body.String())
 	}
 	day["content"] = content + "AAAA"
@@ -305,7 +305,7 @@ func TestTheLargestSealedDayImportsAndSavesFromTheEditor(t *testing.T) {
 		t.Fatal(err)
 	}
 	calls := journal.calls
-	if response := serve(handler, http.MethodPut, "/api/journal/2026-12-01", string(over), "https://daybook.test"); response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid_entry") || journal.calls != calls {
+	if response := serve(handler, http.MethodPut, "/api/journal/2026-12-01", string(over), "https://nowment.test"); response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid_entry") || journal.calls != calls {
 		t.Fatalf("a day past the limit = %d %.200q", response.Code, response.Body.String())
 	}
 	day["content"], day["words"] = content, envelope.MaxWordsInDay+1
@@ -313,7 +313,7 @@ func TestTheLargestSealedDayImportsAndSavesFromTheEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if response := serve(handler, http.MethodPut, "/api/journal/2026-12-01", string(tooMany), "https://daybook.test"); response.Code != http.StatusBadRequest || journal.calls != calls {
+	if response := serve(handler, http.MethodPut, "/api/journal/2026-12-01", string(tooMany), "https://nowment.test"); response.Code != http.StatusBadRequest || journal.calls != calls {
 		t.Fatalf("a word count past the limit = %d %.200q", response.Code, response.Body.String())
 	}
 }

@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/postgres"
-	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
 	"github.com/jackc/pgx/v5/pgconn"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/postgres"
+	"nowment/api/internal/thoughts"
+	"nowment/api/internal/wishlist"
 )
 
 type fakeSettingsStore struct {
@@ -86,11 +86,11 @@ func TestSettingsRoutes(t *testing.T) {
 		t.Fatalf("GET = %d %q user=%d", get.Code, get.Body.String(), store.userID)
 	}
 
-	put := serve(handler, http.MethodPut, "/api/settings", `{"appearanceMode":"dark","accentColor":"blue"}`, "https://daybook.test")
+	put := serve(handler, http.MethodPut, "/api/settings", `{"appearanceMode":"dark","accentColor":"blue"}`, "https://nowment.test")
 	if put.Code != http.StatusOK || put.Body.String() != `{"appearanceMode":"dark","accentColor":"blue","birthDate":"2000-01-02"}`+"\n" {
 		t.Fatalf("PUT = %d %q", put.Code, put.Body.String())
 	}
-	clear := serve(handler, http.MethodPut, "/api/settings", `{"appearanceMode":"light","accentColor":"gold","birthDate":null}`, "https://daybook.test")
+	clear := serve(handler, http.MethodPut, "/api/settings", `{"appearanceMode":"light","accentColor":"gold","birthDate":null}`, "https://nowment.test")
 	if clear.Code != http.StatusOK || clear.Body.String() != `{"appearanceMode":"light","accentColor":"gold","birthDate":null}`+"\n" {
 		t.Fatalf("clear = %d %q", clear.Code, clear.Body.String())
 	}
@@ -104,8 +104,8 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 		code, message                    string
 	}{
 		{name: "origin first", method: http.MethodPut, path: "/api/settings", body: `{`, status: 403, code: "FORBIDDEN_ORIGIN", message: "Request origin is not allowed."},
-		{name: "invalid json", method: http.MethodPut, path: "/api/settings", body: `{`, origin: "https://daybook.test", status: 400, code: "invalid_json", message: "Request body must be valid JSON object."},
-		{name: "invalid setting", method: http.MethodPut, path: "/api/settings", body: `{"appearanceMode":"night","accentColor":"green"}`, origin: "https://daybook.test", status: 400, code: "invalid_input", message: "Invalid appearance mode."},
+		{name: "invalid json", method: http.MethodPut, path: "/api/settings", body: `{`, origin: "https://nowment.test", status: 400, code: "invalid_json", message: "Request body must be valid JSON object."},
+		{name: "invalid setting", method: http.MethodPut, path: "/api/settings", body: `{"appearanceMode":"night","accentColor":"green"}`, origin: "https://nowment.test", status: 400, code: "invalid_input", message: "Invalid appearance mode."},
 		{name: "unknown", method: http.MethodGet, path: "/api/missing", status: 404, code: "NOT_FOUND", message: "Not found"},
 	}
 	for _, test := range tests {
@@ -119,13 +119,13 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 		})
 	}
 
-	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/settings", `{}`, "https://daybook.test")
+	missingContentType := serveWithoutContentType(handler, http.MethodPut, "/api/settings", `{}`, "https://nowment.test")
 	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
 		t.Fatalf("missing content type = %d %q, want 400 %q", missingContentType.Code, missingContentType.Body.String(), want)
 	}
 	assertHeaders(t, missingContentType, "application/json; charset=utf-8")
 
-	tooLarge := serve(handler, http.MethodPut, "/api/settings", strings.Repeat(" ", 2*1024*1024+1), "https://daybook.test")
+	tooLarge := serve(handler, http.MethodPut, "/api/settings", strings.Repeat(" ", 2*1024*1024+1), "https://nowment.test")
 	if tooLarge.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversize status = %d", tooLarge.Code)
 	}
@@ -287,7 +287,7 @@ func testHandler(store store, authenticate func(http.Handler) http.Handler) http
 
 func testAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPut && r.Header.Get("Origin") != "https://daybook.test" {
+		if r.Method == http.MethodPut && r.Header.Get("Origin") != "https://nowment.test" {
 			writeError(w, apiError{Status: 403, Code: "FORBIDDEN_ORIGIN", Message: "Request origin is not allowed."})
 			return
 		}
@@ -372,7 +372,7 @@ func TestQuotaAndBusyErrors(t *testing.T) {
 					Store: store, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
 					Now: func() time.Time { return time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC) }, Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 				})
-				response := serve(handler, route.method, route.path, route.body, "https://daybook.test")
+				response := serve(handler, route.method, route.path, route.body, "https://nowment.test")
 				if response.Code != c.status || response.Body.String() != c.body {
 					t.Fatalf("response = %d %q", response.Code, response.Body.String())
 				}
@@ -433,7 +433,7 @@ func TestRequireContract(t *testing.T) {
 		Store: &fakeSettingsStore{}, Authenticate: testAuth,
 		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	if response := contractRequest(defaults, http.MethodPut, "/api/settings", `{"appearanceMode":"system","accentColor":"green"}`, "https://daybook.test", "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
+	if response := contractRequest(defaults, http.MethodPut, "/api/settings", `{"appearanceMode":"system","accentColor":"green"}`, "https://nowment.test", "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
 		t.Fatalf("headerless PUT with the default options = %d %q", response.Code, response.Body.String())
 	}
 
@@ -452,7 +452,7 @@ func TestRequireContract(t *testing.T) {
 			writeError(w, apiError{Status: http.StatusUnauthorized, Code: "UNAUTHENTICATED", Message: "Sign in required."})
 		})
 	}
-	if response := contractRequest(newHandler(unauthorized), http.MethodPut, "/api/settings", body, "https://daybook.test", "", false); response.Code != http.StatusUnauthorized {
+	if response := contractRequest(newHandler(unauthorized), http.MethodPut, "/api/settings", body, "https://nowment.test", "", false); response.Code != http.StatusUnauthorized {
 		t.Fatalf("signed out = %d %q", response.Code, response.Body.String())
 	}
 }
@@ -468,7 +468,7 @@ func TestContractScope(t *testing.T) {
 		},
 		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	good := "https://daybook.test"
+	good := "https://nowment.test"
 	day := `{` + sealedDay("x", 1) + `}`
 	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", day, good, "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
 		t.Fatalf("journal PUT = %d %q", response.Code, response.Body.String())

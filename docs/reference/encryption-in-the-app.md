@@ -26,7 +26,7 @@ For the reasons, read [Plaintext stays inside the boundary](../explanation/archi
 
 ## The sealed API client
 
-- `DaybookContext` exists only with a key and carries `vault` (`createVault` in `lib/vault.ts`: `seal`, `open`, `sealFile` and `openFile` bound to the key and the account id), `api`, the API client wrapped by `createSealedApi`, and `plainApi`, the bare client that restore, import, the encryption routes and the media routes use.
+- `NowmentContext` exists only with a key and carries `vault` (`createVault` in `lib/vault.ts`: `seal`, `open`, `sealFile` and `openFile` bound to the key and the account id), `api`, the API client wrapped by `createSealedApi`, and `plainApi`, the bare client that restore, import, the encryption routes and the media routes use.
 - `createSealedApi` seals the bodies sent to `/api/journal/{date}`, `/api/journal/{date}/place`, `/api/thoughts[/{id}]`, `/api/thoughts/{id}/place`, `/api/thought-types[/{id}]` and `/api/wishlist[/{id}]`, and opens the answers of those routes, the version previews and texts, the dashboard's `recentThoughts`, the days of `GET /api/backup` and the memories; other routes pass through, `Uncategorized` stays plain, and a text that does not open raises `DecryptError` ("This text could not be unlocked.").
 - `openEntry` and `openThought` in `lib/vault.ts` also open the `place` of an answer that has that key (see [Places in the app](places-in-the-app.md)).
 

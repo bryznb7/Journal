@@ -199,7 +199,7 @@ test("browser errors read as plain words, and an abort says nothing", () => {
   for (const action of ["add", "sign-in"] as const) {
     for (const name of ["NotAllowedError", "InvalidStateError", "SecurityError", "NotSupportedError", "UnknownError"]) {
       const message = passkeyMessage(new DOMException("x", name), action);
-      assert.doesNotMatch(message, /!|Daybook|WebAuthn/, `${action} ${name}`);
+      assert.doesNotMatch(message, /!|WebAuthn/, `${action} ${name}`);
     }
   }
 });

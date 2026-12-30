@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"daybook/api/internal/postgres"
-	"daybook/api/internal/reminder"
+	"nowment/api/internal/postgres"
+	"nowment/api/internal/reminder"
 )
 
 type pushStore interface {

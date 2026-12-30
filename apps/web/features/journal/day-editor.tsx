@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useDaybook, useLocalToday } from "../../components/app-shell";
+import { useNowment, useLocalToday } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { FormatGuide } from "../../components/format-guide";
@@ -97,7 +97,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   onSettled?: (date: string) => void;
   margin?: (details: DayDetails) => ReactNode;
 }) {
-  const { api, userId, setStatus, setTodayWritten, claimDay } = useDaybook();
+  const { api, userId, setStatus, setTodayWritten, claimDay } = useNowment();
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedKeys = useRef(new Set<string>());
   const today = useLocalToday(null);

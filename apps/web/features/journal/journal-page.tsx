@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { useDaybook, useLocalToday } from "../../components/app-shell";
+import { useNowment, useLocalToday } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
 import { calendarMonthDays, isValidDate, localDayRange, longDay } from "../../lib/dates";
@@ -51,7 +51,7 @@ function MonthToggle({ children }: { children: ReactNode }) {
 }
 
 export function JournalPage({ date }: { date: string }) {
-  const { api, setStatus } = useDaybook();
+  const { api, setStatus } = useNowment();
   const router = useRouter();
   const today = useLocalToday(null);
   const [monthChoice, setMonthChoice] = useState({ date, month: date.slice(0, 7) });

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/thoughts"
 )
 
 type fakeThoughtStore struct {
@@ -166,11 +166,11 @@ func TestThoughtRoutesPreserveTheLegacyContract(t *testing.T) {
 	handler := thoughtTestHandler(store, now)
 
 	work := seal("Work")
-	createdType := serve(handler, http.MethodPost, "/api/thought-types", `{"name":"`+work+`"}`, "https://daybook.test")
+	createdType := serve(handler, http.MethodPost, "/api/thought-types", `{"name":"`+work+`"}`, "https://nowment.test")
 	if createdType.Code != 201 || createdType.Body.String() != `{"id":1,"name":"`+work+`"}`+"\n" {
 		t.Fatalf("create type = %d %q", createdType.Code, createdType.Body.String())
 	}
-	created := serve(handler, http.MethodPost, "/api/thoughts", `{"typeId":1,"title":"`+seal("Planning")+`",`+sealedDay("Case insensitive", 2)+`}`, "https://daybook.test")
+	created := serve(handler, http.MethodPost, "/api/thoughts", `{"typeId":1,"title":"`+seal("Planning")+`",`+sealedDay("Case insensitive", 2)+`}`, "https://nowment.test")
 	if created.Code != 201 || !strings.Contains(created.Body.String(), `"createdAt":"2026-09-02T10:11:12.345Z"`) || !strings.Contains(created.Body.String(), `"title":"`+seal("Planning")+`","content":"`+seal("Case insensitive")+`"`) {
 		t.Fatalf("create thought = %d %q", created.Code, created.Body.String())
 	}
@@ -178,7 +178,7 @@ func TestThoughtRoutesPreserveTheLegacyContract(t *testing.T) {
 		store.input.Content != seal("Case insensitive") || store.input.Excerpt != seal("excerpt of Case insensitive") || store.input.Words != 2 {
 		t.Fatalf("store received user=%d now=%s input=%+v", store.userID, store.now, store.input)
 	}
-	untitled := serve(handler, http.MethodPut, "/api/thoughts/1", `{"typeId":null,"title":null,`+sealedDay("Later", 1)+`}`, "https://daybook.test")
+	untitled := serve(handler, http.MethodPut, "/api/thoughts/1", `{"typeId":null,"title":null,`+sealedDay("Later", 1)+`}`, "https://nowment.test")
 	if untitled.Code != 200 || !strings.Contains(untitled.Body.String(), `"typeId":null,"typeName":"Work","title":null,"content":"`+seal("Later")+`"`) || store.input.Title != nil || store.input.TypeID != nil || store.input.Words != 1 {
 		t.Fatalf("update thought = %d %q input=%+v", untitled.Code, untitled.Body.String(), store.input)
 	}
@@ -189,14 +189,14 @@ func TestThoughtRoutesPreserveTheLegacyContract(t *testing.T) {
 	if response := serve(handler, http.MethodGet, "/api/thoughts", "", ""); response.Code != 200 || store.typeID != nil {
 		t.Fatalf("list all = %d %q type=%v", response.Code, response.Body.String(), store.typeID)
 	}
-	renamed := serve(handler, http.MethodPut, "/api/thought-types/1", `{"name":"`+seal("Career")+`"}`, "https://daybook.test")
+	renamed := serve(handler, http.MethodPut, "/api/thought-types/1", `{"name":"`+seal("Career")+`"}`, "https://nowment.test")
 	if renamed.Code != 200 || renamed.Body.String() != `{"id":1,"name":"`+seal("Career")+`"}`+"\n" {
 		t.Fatalf("rename = %d %q", renamed.Code, renamed.Body.String())
 	}
-	if response := serve(handler, http.MethodDelete, "/api/thought-types/1", "", "https://daybook.test"); response.Code != 204 {
+	if response := serve(handler, http.MethodDelete, "/api/thought-types/1", "", "https://nowment.test"); response.Code != 204 {
 		t.Fatalf("delete type = %d", response.Code)
 	}
-	if response := serve(handler, http.MethodDelete, "/api/thoughts/1", "", "https://daybook.test"); response.Code != 204 {
+	if response := serve(handler, http.MethodDelete, "/api/thoughts/1", "", "https://nowment.test"); response.Code != 204 {
 		t.Fatalf("delete thought = %d", response.Code)
 	}
 	if response := serve(handler, http.MethodGet, "/api/thoughts/1", "", ""); response.Code != 404 {
@@ -247,20 +247,20 @@ func TestThoughtRouteErrorsMatchNode(t *testing.T) {
 		status                           int
 		code, message                    string
 	}{
-		{"blank type", http.MethodPost, "/api/thought-types", `{"name":" "}`, "https://daybook.test", 400, "invalid_input", "Invalid thought type."},
-		{"plain type", http.MethodPost, "/api/thought-types", `{"name":"Work"}`, "https://daybook.test", 400, "invalid_input", "Invalid thought type."},
-		{"padded type", http.MethodPost, "/api/thought-types", `{"name":" ` + seal("Work") + ` "}`, "https://daybook.test", 400, "invalid_input", "Invalid thought type."},
-		{"long type", http.MethodPost, "/api/thought-types", `{"name":"` + seal(strings.Repeat("w", 201)) + `"}`, "https://daybook.test", 400, "invalid_input", "Invalid thought type."},
-		{"plain rename", http.MethodPut, "/api/thought-types/1", `{"name":"Career"}`, "https://daybook.test", 400, "invalid_input", "Invalid thought type."},
-		{"missing content", http.MethodPost, "/api/thoughts", `{"extra":true}`, "https://daybook.test", 400, "invalid_input", "Invalid thought."},
-		{"plain content", http.MethodPost, "/api/thoughts", `{"content":"ok","excerpt":"` + seal("ok") + `","words":1}`, "https://daybook.test", 400, "invalid_input", "Invalid thought."},
-		{"missing excerpt", http.MethodPost, "/api/thoughts", `{"content":"` + seal("ok") + `","words":1}`, "https://daybook.test", 400, "invalid_input", "Invalid thought."},
-		{"missing words", http.MethodPost, "/api/thoughts", `{"content":"` + seal("ok") + `","excerpt":"` + seal("ok") + `"}`, "https://daybook.test", 400, "invalid_input", "Invalid thought."},
-		{"negative words", http.MethodPost, "/api/thoughts", `{` + sealedDay("ok", -1) + `}`, "https://daybook.test", 400, "invalid_input", "Invalid thought."},
-		{"bad title", http.MethodPost, "/api/thoughts", `{"title":7,` + sealedDay("ok", 1) + `}`, "https://daybook.test", 400, "invalid_input", "Invalid title."},
-		{"plain title", http.MethodPost, "/api/thoughts", `{"title":"Planning",` + sealedDay("ok", 1) + `}`, "https://daybook.test", 400, "invalid_input", "Invalid title."},
-		{"empty title", http.MethodPost, "/api/thoughts", `{"title":"",` + sealedDay("ok", 1) + `}`, "https://daybook.test", 400, "invalid_input", "Invalid title."},
-		{"bad type", http.MethodPost, "/api/thoughts", `{"typeId":0,` + sealedDay("ok", 1) + `}`, "https://daybook.test", 400, "invalid_input", "Invalid thought type."},
+		{"blank type", http.MethodPost, "/api/thought-types", `{"name":" "}`, "https://nowment.test", 400, "invalid_input", "Invalid thought type."},
+		{"plain type", http.MethodPost, "/api/thought-types", `{"name":"Work"}`, "https://nowment.test", 400, "invalid_input", "Invalid thought type."},
+		{"padded type", http.MethodPost, "/api/thought-types", `{"name":" ` + seal("Work") + ` "}`, "https://nowment.test", 400, "invalid_input", "Invalid thought type."},
+		{"long type", http.MethodPost, "/api/thought-types", `{"name":"` + seal(strings.Repeat("w", 201)) + `"}`, "https://nowment.test", 400, "invalid_input", "Invalid thought type."},
+		{"plain rename", http.MethodPut, "/api/thought-types/1", `{"name":"Career"}`, "https://nowment.test", 400, "invalid_input", "Invalid thought type."},
+		{"missing content", http.MethodPost, "/api/thoughts", `{"extra":true}`, "https://nowment.test", 400, "invalid_input", "Invalid thought."},
+		{"plain content", http.MethodPost, "/api/thoughts", `{"content":"ok","excerpt":"` + seal("ok") + `","words":1}`, "https://nowment.test", 400, "invalid_input", "Invalid thought."},
+		{"missing excerpt", http.MethodPost, "/api/thoughts", `{"content":"` + seal("ok") + `","words":1}`, "https://nowment.test", 400, "invalid_input", "Invalid thought."},
+		{"missing words", http.MethodPost, "/api/thoughts", `{"content":"` + seal("ok") + `","excerpt":"` + seal("ok") + `"}`, "https://nowment.test", 400, "invalid_input", "Invalid thought."},
+		{"negative words", http.MethodPost, "/api/thoughts", `{` + sealedDay("ok", -1) + `}`, "https://nowment.test", 400, "invalid_input", "Invalid thought."},
+		{"bad title", http.MethodPost, "/api/thoughts", `{"title":7,` + sealedDay("ok", 1) + `}`, "https://nowment.test", 400, "invalid_input", "Invalid title."},
+		{"plain title", http.MethodPost, "/api/thoughts", `{"title":"Planning",` + sealedDay("ok", 1) + `}`, "https://nowment.test", 400, "invalid_input", "Invalid title."},
+		{"empty title", http.MethodPost, "/api/thoughts", `{"title":"",` + sealedDay("ok", 1) + `}`, "https://nowment.test", 400, "invalid_input", "Invalid title."},
+		{"bad type", http.MethodPost, "/api/thoughts", `{"typeId":0,` + sealedDay("ok", 1) + `}`, "https://nowment.test", 400, "invalid_input", "Invalid thought type."},
 		{"bad filter", http.MethodGet, "/api/thoughts?typeId=1.5", "", "", 400, "invalid_input", "Invalid thought type."},
 		{"bad path", http.MethodGet, "/api/thoughts/not-an-id", "", "", 404, "NOT_FOUND", "Not found"},
 	}
@@ -279,7 +279,7 @@ func TestThoughtRouteErrorsMatchNode(t *testing.T) {
 
 	work := seal("Work")
 	for range 2 {
-		if response := serve(handler, http.MethodPost, "/api/thought-types", `{"name":"`+work+`"}`, "https://daybook.test"); response.Code != 201 {
+		if response := serve(handler, http.MethodPost, "/api/thought-types", `{"name":"`+work+`"}`, "https://nowment.test"); response.Code != 201 {
 			t.Fatalf("a type with the same sealed name = %d %q", response.Code, response.Body.String())
 		}
 	}

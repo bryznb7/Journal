@@ -196,7 +196,8 @@ test('n1.mjs images prints the two images of a release.env, or fails without pri
     return spawnSync(process.execPath, [n1Script, 'images', file], { encoding: 'utf8' });
   };
   const good = images(releaseEnv('DAYBOOK'));
-  assert.deepEqual([good.status, good.stdout], [0, `ghcr.io/bryznb7/daybook-api:0123456789ab@${digests.api}\nghcr.io/bryznb7/daybook-web:0123456789ab@${digests.web}\n`]);
+  const tag = '0123456789ab';
+  assert.deepEqual([good.status, good.stdout], [0, `ghcr.io/bryznb7/daybook-api:${tag}@${digests.api}\nghcr.io/bryznb7/daybook-web:${tag}@${digests.web}\n`]);
   const bad = images(releaseEnv('NOWMENT').replace('0123456789ab', 'secretvalue'));
   assert.deepEqual([bad.status, bad.stdout], [1, '']);
   assert.match(bad.stderr, /release\.env line 1 /);

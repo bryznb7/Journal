@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strconv"
 
-	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"nowment/api/internal/postgres/gen"
 )
 
 const maxUserStorageMiB = 56

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { useIsClient } from "../../components/use-client-value";
 import { dayRange } from "../../lib/dates";
 import type { WishlistItem } from "../../lib/types";
@@ -18,7 +18,7 @@ export function WishlistDialog({ item, initialTitle = "", focusField = "title", 
   onSaved(item: WishlistItem): void;
   onDelete(item: WishlistItem): void;
 }) {
-  const { api, today } = useDaybook();
+  const { api, today } = useNowment();
   const dialog = useRef<HTMLDialogElement>(null);
   const invoker = useRef<HTMLElement | null>(null);
   const closeAction = useRef(onClose);

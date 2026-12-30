@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { useDaybook } from "./app-shell";
+import { useNowment } from "./app-shell";
 import { icons } from "./icons";
 import { usePopover } from "./use-popover";
 import { useResetOn } from "./use-reset-on";
@@ -25,7 +25,7 @@ const ownerOf = (key: string): MediaOwner => key.startsWith("d:") ? { date: key.
 type Pending = { entry: Shown; index: number; timer: ReturnType<typeof setTimeout> };
 
 export function MediaStrip({ owner, subject, editable = true, compact = false }: { owner: MediaOwner; subject: string; editable?: boolean; compact?: boolean }) {
-  const { plainApi, vault } = useDaybook();
+  const { plainApi, vault } = useNowment();
   const ids = useId();
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, rootRef: menuRoot, buttonRef: menuButton } = usePopover();
   const stopButton = useRef<HTMLButtonElement>(null);

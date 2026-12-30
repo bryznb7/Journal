@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/thoughts"
 )
 
 const memoriesPageSize = 20

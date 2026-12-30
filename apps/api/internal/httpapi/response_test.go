@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"daybook/api/internal/daily"
+	"nowment/api/internal/daily"
 )
 
 func TestReadJSONObjectContract(t *testing.T) {

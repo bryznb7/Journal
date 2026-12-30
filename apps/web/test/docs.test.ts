@@ -17,7 +17,7 @@ test("the map and the reference and explanation pages document each feature's ke
   assert.ok(!doc.includes("last-write-wins"));
   assert.ok(!doc.includes("There is no service worker"));
   assert.ok(!doc.includes("local multi-user"));
-  for (const s of ["four section colours", "dashboard week strip", "DAYBOOK_DEV_API", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11", "daybook-static-v12", "daybook-static-v13", "#e9eef2", "is the only cross-tenant statement", "Can't reach Daybook", "Can't reach Dearo"]) assert.ok(!doc.includes(s), s);
+  for (const s of ["four section colours", "dashboard week strip", "#e9eef2", "is the only cross-tenant statement", "Can't reach Dearo"]) assert.ok(!doc.includes(s), s);
 });
 
 test("the docs state the storage cap the API enforces", () => {
@@ -123,7 +123,7 @@ test("the runbook pages cover release, rollback and patching", () => {
   has(section("operate-the-server", "Monthly"), ["govulncheck", "npm audit", "golang:", "Dependabot"]);
   has(section("operate-the-server", "Alerts"), ["ops-alert.sh", "Dependabot"]);
   has(section("operate-the-server", "Usage"), ["usage-counts.sql"]);
-  has(section("operate-the-server", "Load test"), ["daybook-1d-load", "compose.load.yaml"]);
+  has(section("operate-the-server", "Load test"), ["nowment-1d-load", "compose.load.yaml"]);
   has(section("operate-the-server", "Storage"), [storageCommand, "42 MiB"]);
   const proxy = "dc up -d --no-deps --force-recreate proxy";
   for (const bullet of ["- **No migration in the release:**", "- **Additive migrations in the release:**"]) {

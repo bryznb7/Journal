@@ -146,7 +146,7 @@ test('the Play Data safety answers name what the server collects and reads', () 
 
 test('the incident path stabilises from the deployed tag, tells users and writes a postmortem', () => {
   const i = ref('incident.md');
-  for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'DAYBOOK_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
+  for (const s of ['scripts/sdlc-release.mjs deployed', '(hotfix.md)', '(release.md)', 'scripts/ops-check.mjs', 'NOWMENT_NOTICE', 'Breach plan', 'postmortem', 'size:incident', 'p1']) assert.ok(i.includes(s), s);
   assert.match(i, /\*\*Gate: the owner chooses/);
   assert.match(ref('release.md'), /skip any labelled `size:incident`/);
 });

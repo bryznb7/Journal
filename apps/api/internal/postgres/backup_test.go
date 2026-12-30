@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/wishlist"
 )
 
 func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {

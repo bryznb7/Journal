@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
@@ -152,7 +152,7 @@ export function LifePane({ birthDate, ready, disabled, change }: { birthDate: st
 }
 
 export function SettingsPage() {
-  const { api, settings, settingsWriter, settingsLocked, acceptSettings, resumeSettings } = useDaybook();
+  const { api, settings, settingsWriter, settingsLocked, acceptSettings, resumeSettings } = useNowment();
   const latestLoad = useRef<AbortController | null>(null);
   const [settingsReady, setSettingsReady] = useState(false);
   const [loadingError, setLoadingError] = useState("");
@@ -223,7 +223,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   load(): Promise<void>;
   setLoadingError(message: string): void;
 }) {
-  const { plainApi, vault, userId, today, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useDaybook();
+  const { plainApi, vault, userId, today, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useNowment();
   const fileRead = useRef(0);
   const restoreFile = useRef<HTMLInputElement>(null);
   const [selectedBackup, setSelectedBackup] = useState<PlainBackup | null>(null);
@@ -308,7 +308,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
 }
 
 function MediaDownloadRow() {
-  const { plainApi, vault, today } = useDaybook();
+  const { plainApi, vault, today } = useNowment();
   const [usage, setUsage] = useState<{ used: number; cap: number } | null>(null);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -344,7 +344,7 @@ function MediaDownloadRow() {
 }
 
 function MarkdownPane() {
-  const { api } = useDaybook();
+  const { api } = useNowment();
   const [markdownDoc, setMarkdownDoc] = useState<BackupDocument | null>(null);
   const [markdownState, setMarkdownState] = useState<"idle" | "loading" | "error">("idle");
   const [markdownError, setMarkdownError] = useState("");

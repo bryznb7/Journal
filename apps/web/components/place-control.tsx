@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useDaybook } from "./app-shell";
+import { useNowment } from "./app-shell";
 import { usePopover } from "./use-popover";
 import { locate, makePlace, savePlace, mapUrl, PLACE_LABEL_MAX, placeText, coordinatesText, type Place, type Position } from "../lib/place";
 import styles from "./place-control.module.css";
@@ -11,7 +11,7 @@ const failure = (cause: unknown, fallback: string) => (cause instanceof Error &&
 const pin = <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>;
 
 export function PlaceControl({ path, initial, subject, compact = false }: { path: string; initial: Place | null; subject: string; compact?: boolean }) {
-  const { api, setStatus } = useDaybook();
+  const { api, setStatus } = useNowment();
   const ids = useId();
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, rootRef: menuRoot, buttonRef: menuButton } = usePopover();
   const addButton = useRef<HTMLButtonElement>(null);

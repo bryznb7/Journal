@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { test as base } from "./browser";
-import backup from "./fixtures/daybook-backup.json";
+import backup from "./fixtures/nowment-backup.json";
 import { API_CONTRACT } from "../lib/api";
 import { readPlainBackup, sealBackup } from "../lib/backup";
 import { deriveSecrets, importJournalKey, type Field } from "../lib/crypto";

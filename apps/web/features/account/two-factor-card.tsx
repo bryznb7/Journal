@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { passwordSecret } from "../../lib/journal-keys";
 import { qrMatrix, qrPath } from "../../lib/qr";
 import { cleanCode, groupedKey, recoveryCodesFile, type RecoveryCodes, type TwoFactorSetup } from "../../lib/two-factor";
@@ -28,7 +28,7 @@ function QrCode({ uri }: { uri: string }) {
 }
 
 export function TwoFactorCard() {
-  const { account } = useDaybook();
+  const { account } = useNowment();
   const { twoFactor: status, twoFactorError, setTwoFactor: setStatus } = useSettingsSummary();
   const [step, setStep] = useState<Step>("idle");
   const [password, setPassword] = useState("");

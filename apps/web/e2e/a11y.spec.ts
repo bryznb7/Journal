@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { baselineKey, PUBLIC_ROUTES, SCHEMES, SIGNED_IN_ROUTES, SURFACES, surfacesFor, type SurfaceName } from "./a11y-routes";
 import { test as anonymous } from "./browser";
-import backup from "./fixtures/daybook-backup.json";
+import backup from "./fixtures/nowment-backup.json";
 import { expect, restoreBackup, saveDay, test as signedIn } from "./journal";
 import { oneOf } from "./today";
 

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/postgres"
 )
 
 func ParseUpdate(object map[string]json.RawMessage, today string) (postgres.SettingsUpdate, error) {

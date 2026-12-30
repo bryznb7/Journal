@@ -48,7 +48,7 @@ The merge tags `vX.Y.Z` and starts the `Release` workflow on the merge commit: `
 Find that run with `gh run list --workflow Release --commit <sha> --json databaseId,status,conclusion`; when it lists no run yet, wait a minute and check again.
 Then `gh run watch <id> --exit-status`.
 Report the `checks` and `build` jobs by name with their results (`gh run view <id> --json jobs`).
-On success, confirm `gh release view <tag> --json assets` lists `release.env`, and report its three lines from `gh release download <tag> --pattern release.env --output -`: `DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST`.
+On success, confirm `gh release view <tag> --json assets` lists `release.env`, and report its three lines from `gh release download <tag> --pattern release.env --output -`: `NOWMENT_VERSION`, `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST`.
 
 A failed run means this release cannot reach the server.
 Read the failed job's log (`gh run view <id> --log-failed`), and propose the way out that fits its cause:

@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/encryption"
-	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/encryption"
+	"nowment/api/internal/thoughts"
+	"nowment/api/internal/wishlist"
 )
 
 func (*fakeSettingsStore) EncryptionKeys(context.Context, int64) (encryption.Keys, bool, error) {

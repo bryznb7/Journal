@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/postgres/gen"
 )
 
 func TestReminderMigrationPairConstraint(t *testing.T) {

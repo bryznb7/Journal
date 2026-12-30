@@ -1,28 +1,28 @@
 # Launch the production server
 
 Use this page to set up Nowment on a new production server, check it, move the PC data in and check it again.
-This runbook moves Daybook to one small Linux VPS on a real HTTPS domain, with invite-only sign-up and a nightly off-server backup.
+This runbook moves Nowment to one small Linux VPS on a real HTTPS domain, with invite-only sign-up and a nightly off-server backup.
 The design is `docs/superpowers/specs/2026-11-06-private-production-launch-design.md`.
 The Windows sections of the [README](../../README.md) and [Back up the local database](back-up-the-local-database.md) are for your own PC.
 
 ## The `dc` command
 
-In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml`, run in `~/daybook`.
+In the commands below, `dc` means `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml`, run in `~/nowment`.
 Never paste full `dc config` output anywhere: it prints every secret in `deploy/.env`.
 
 ## Launch, in order
 
 1. **O1: domain and DNS.**
    Buy the VPS and the domain.
-   Add an A record for one host, `daybook.<domain>`, and no AAAA record (IPv6 stays off: Docker's IPv4-only network would merge every IPv6 visitor into one rate-limit bucket).
+   Add an A record for one host, `nowment.<domain>`, and no AAAA record (IPv6 stays off: Docker's IPv4-only network would merge every IPv6 visitor into one rate-limit bucket).
    An AAAA record needs `enable_ipv6` on the Compose network first.
    Make it DNS-only, with no CDN proxy, and TTL 300.
    `dig +short <host>` must return the VPS IP before step 5; until it does, ACME validation fails and Let's Encrypt rate-limits the retries.
 2. **O2: harden the server.**
-   - Run `adduser daybook` and `usermod -aG sudo,docker daybook`.
+   - Run `adduser nowment` and `usermod -aG sudo,docker nowment`.
      The docker group is root-equivalent, which is accepted for a single operator.
    - Set up SSH keys.
-     Add `/etc/ssh/sshd_config.d/10-daybook.conf` with `PasswordAuthentication no`, `KbdInteractiveAuthentication no` and `PermitRootLogin no`.
+     Add `/etc/ssh/sshd_config.d/10-nowment.conf` with `PasswordAuthentication no`, `KbdInteractiveAuthentication no` and `PermitRootLogin no`.
      Run `systemctl reload ssh` only after a second key-based session works.
    - Firewall: `ufw default deny incoming`, `ufw allow 22/tcp`, `ufw allow 80/tcp`, `ufw allow 443`, `ufw enable`.
    - Run `timedatectl set-timezone Etc/UTC`, so cron and log times are UTC.
@@ -31,7 +31,7 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    - Install Docker Engine from Docker's apt repository (Compose 2.24.4 or later).
    - ufw does not filter ports that Docker publishes, so only `proxy` may publish ports.
 3. **O3: code and config.**
-   - Clone the repo with a read-only deploy key into `~/daybook`, then run `git checkout vX.Y.Z`, the tag of the release you launch.
+   - Clone the repo with a read-only deploy key into `~/nowment`, then run `git checkout vX.Y.Z`, the tag of the release you launch.
    - Run `cp deploy/.env.example deploy/.env && chmod 600 deploy/.env`.
    - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`; `compose.prod.yaml` refuses to start without it.
      Use hex because the password goes unencoded into `DATABASE_URL`.
@@ -71,9 +71,9 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    - All alert you.
 7. **O6: backups.**
    - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
-   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `NOWMENT_BACKUP_PING_URL`, and optionally `NOWMENT_BACKUP_KEEP_DAYS` (default 7; keep it at 7, because `/privacy` and `/delete-account` say local dumps are kept about 8 days, which is what 7 gives, and another value makes those texts wrong) and `NOWMENT_BACKUP_MAX_DISK_PCT` (default 85).
+   - Create `~/.nowment-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `NOWMENT_BACKUP_PING_URL`, and optionally `NOWMENT_BACKUP_KEEP_DAYS` (default 7; keep it at 7, because `/privacy` and `/delete-account` say local dumps are kept about 8 days, which is what 7 gives, and another value makes those texts wrong) and `NOWMENT_BACKUP_MAX_DISK_PCT` (default 85).
    - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
-   - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`.
+   - Add this crontab line: `30 19 * * * . "$HOME/.nowment-backup.env" && bash "$HOME/nowment/scripts/backup-postgres.sh" >> "$HOME/nowment-backup-cron.log" 2>&1`.
      The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
 8. **Pre-migration gates:** AC-11, AC-13 to AC-15, AC-17 to AC-20, AC-22 and AC-23.
    AC-20 includes the "[Restore production](restore-production.md)" rehearsal.
@@ -115,4 +115,4 @@ Post-migration:
   Then install the PWA, save the reminder, and the reminder arrives.
 - [ ] AC-21: [data-migration step 6](migrate-the-pc-data-to-the-server.md) matches `local-counts.txt` (before and after counts equal, only your `user|` line), with zero sessions, tokens and push rows, and step 7's file count equals the `media=` number of step 1.
   The local app was stopped before the dump, and after the pass the PC's scheduled backup task is disabled and its stack stopped.
-- [ ] AC-24: `deploy/.env` and the restic password are in your password manager, `stat -c %a ~/.restic-password ~/.daybook-backup.env` prints `600` twice, and `curl -s https://<host>/privacy` contains `mailto:`.
+- [ ] AC-24: `deploy/.env` and the restic password are in your password manager, `stat -c %a ~/.restic-password ~/.nowment-backup.env` prints `600` twice, and `curl -s https://<host>/privacy` contains `mailto:`.

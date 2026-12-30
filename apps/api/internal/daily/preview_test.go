@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"daybook/api/internal/daily"
+	"nowment/api/internal/daily"
 )
 
 func collapsedExcerpt(value string) string {

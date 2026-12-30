@@ -5,7 +5,7 @@ import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/a
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ShellContext, type DaybookContext } from "../components/app-shell";
+import { ShellContext, type NowmentContext } from "../components/app-shell";
 import { ThoughtEditorPage } from "../features/thoughts/thought-editor-page";
 import type { Thought } from "../lib/types";
 
@@ -38,7 +38,7 @@ async function openEditor(id: number | null, answer: Answer) {
     return answer(call);
   };
   const router = { replace: (href: string) => { visits.push(href); }, push() {}, prefetch() {}, refresh() {}, back() {}, forward() {} } as unknown as AppRouterInstance;
-  const shell = { userId: "1", api, setStatus() {}, today: "2026-12-24" } as unknown as DaybookContext;
+  const shell = { userId: "1", api, setStatus() {}, today: "2026-12-24" } as unknown as NowmentContext;
   const page = createElement(ShellContext.Provider, { value: shell }, createElement(ThoughtEditorPage, { id }));
   await act(async () => root.render(
     createElement(AppRouterContext.Provider, { value: router },

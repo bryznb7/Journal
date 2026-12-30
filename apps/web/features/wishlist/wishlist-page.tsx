@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { icons } from "../../components/icons";
 import { useResetOn } from "../../components/use-reset-on";
@@ -20,7 +20,7 @@ const undoDelay = 8000;
 type Undo = { item: WishlistItem; message: string };
 
 export function WishlistPage() {
-  const { api, setStatus } = useDaybook();
+  const { api, setStatus } = useNowment();
   const router = useRouter();
   const params = useSearchParams();
   const queryItem = params.get("item");

@@ -54,7 +54,7 @@ test('a backtick line whose info string holds a backtick opens no fence', () => 
 });
 
 test('headingAnchors keeps underscores and gives a repeat the next free suffix', () => {
-  assert.deepEqual(headingAnchors('## DAYBOOK_ORIGIN and co-op\n## Deploy\n## Deploy\n## Deploy-1'), ['daybook_origin-and-co-op', 'deploy', 'deploy-1', 'deploy-1-1']);
+  assert.deepEqual(headingAnchors('## NOWMENT_ORIGIN and co-op\n## Deploy\n## Deploy\n## Deploy-1'), ['nowment_origin-and-co-op', 'deploy', 'deploy-1', 'deploy-1-1']);
 });
 
 test('a missing path passes only when it is a listed runtime path', () => {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/media"
-	"daybook/api/internal/postgres/gen"
+	"nowment/api/internal/media"
+	"nowment/api/internal/postgres/gen"
 )
 
 func mediaBytes(t *testing.T, db gen.DBTX, user int64) int64 {

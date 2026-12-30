@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"daybook/api/internal/daily"
+	"nowment/api/internal/daily"
 )
 
 const MaxEntries = 5000

@@ -95,7 +95,7 @@ test("the Open Planner token names are gone from globals.css and every module", 
 
 test("globals.css keeps no screen styles that moved into modules", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  for (const prefix of ["dx-", "landing-", "public-", "account-", "settings-", "two-factor-", "review-", "year-", "life", "heat", "spread", "journal-", "paper", "thought-card", "thought-list", "thought-editor", "memory", "timeline", "wishlist-card", "daybook-auth-form", "legal-draft", "brand"]) {
+  for (const prefix of ["dx-", "landing-", "public-", "account-", "settings-", "two-factor-", "review-", "year-", "life", "heat", "spread", "journal-", "paper", "thought-card", "thought-list", "thought-editor", "memory", "timeline", "wishlist-card", "legal-draft", "brand"]) {
     assert.doesNotMatch(css, new RegExp(`\\.${prefix}`), prefix);
   }
 });

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useDaybook } from "./app-shell";
+import { useNowment } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
 import { addDays } from "../lib/activity";
 import { browserTimeZone } from "../lib/api";
@@ -26,7 +26,7 @@ function itemIcon(item: PaletteItem, dark: boolean): ReactNode {
 }
 
 export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme }: { open: boolean; initialQuery: string; dark: boolean; onClose(): void; onToggleTheme(): void }) {
-  const { api, vault, todayWritten } = useDaybook();
+  const { api, vault, todayWritten } = useNowment();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);

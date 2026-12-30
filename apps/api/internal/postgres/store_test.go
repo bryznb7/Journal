@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/envelope"
-	"daybook/api/internal/postgres/gen"
-	"daybook/api/internal/thoughts"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/envelope"
+	"nowment/api/internal/postgres/gen"
+	"nowment/api/internal/thoughts"
 )
 
 func TestSettingsAreTenantScoped(t *testing.T) {

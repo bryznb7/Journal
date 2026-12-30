@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/thoughts"
 )
 
 type thoughtStore interface {

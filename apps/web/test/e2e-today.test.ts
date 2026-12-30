@@ -24,11 +24,11 @@ test("oneOf matches any of the values exactly, and pathDay reads a date from a U
 
 test("e2e specs read today around the navigation that shows it, not once at the start", () => {
   const read = (name: string) => readFileSync(new URL(`../e2e/${name}`, import.meta.url), "utf8");
-  const daybook = read("daybook.spec.ts");
-  const focus = daybook.slice(daybook.indexOf('test("client navigation focuses each page h1"'), daybook.indexOf('test("Home is a spread'));
+  const spec = read("nowment.spec.ts");
+  const focus = spec.slice(spec.indexOf('test("client navigation focuses each page h1"'), spec.indexOf('test("Home is a spread'));
   assert.ok(!focus.includes("const today = localDateString();"));
   assert.match(focus, /daysDuring\(/);
-  assert.ok(!/`\/journal\/\$\{localDateString\(\)\}\$`/.test(daybook));
-  assert.ok(!/reviewYear\(today\)/.test(daybook));
+  assert.ok(!/`\/journal\/\$\{localDateString\(\)\}\$`/.test(spec));
+  assert.ok(!/reviewYear\(today\)/.test(spec));
   assert.match(read("life.spec.ts"), /const state = lifeWeeks\(backup\.settings\.birthDate, shownToday,/);
 });

@@ -7,7 +7,7 @@ import { localDateString } from "../lib/dates";
 import { reviewYear } from "../lib/dashboard-stats";
 import { otherDaysBefore } from "../lib/memories";
 import { goalEndsOn } from "../lib/wishlist";
-import backup from "./fixtures/daybook-backup.json";
+import backup from "./fixtures/nowment-backup.json";
 import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, sealWishes, test, trustDevice } from "./journal";
 import { daysDuring, oneOf, pathDay } from "./today";
 

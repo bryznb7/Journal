@@ -3,7 +3,7 @@
 For an incident: the live site down or degraded (failing saves, failing sign-in, a bad deploy), or personal data suspected exposed.
 Stabilise first; the cause can wait until users are safe.
 
-Deploying, rolling back, setting `DAYBOOK_NOTICE` on the server and emailing users are the owner's: propose each one and guide it.
+Deploying, rolling back, setting `NOWMENT_NOTICE` on the server and emailing users are the owner's: propose each one and guide it.
 Every Breach plan step on the server is the owner's too: taking the stack down and rotating the `deploy/.env` secrets, the sessions and the ping URLs, with `deploy/.env` unread by the run. The run tracks the plan's order and deadlines, and drafts the record and the email.
 Each step that decides or confirms something is recorded as a `/sdlc` comment on the incident issue (`gh issue comment <n> --body-file -`), so `/sdlc #<n>` goes on at the first step not recorded.
 Keep journal text, email addresses and tokens out of the issue and its comments.
@@ -24,6 +24,6 @@ Keep journal text, email addresses and tokens out of the issue and its comments.
    - **Fix**: verify as usual ([verify.md](verify.md)). When waiting for e2e would prolong the outage, the owner may decide to merge the fix pull request while CI's `e2e` is still pending: [pr.md](pr.md)'s ready check then reports e2e **unverified** instead of waiting, and the pull request body says that it was the owner's decision. The release still runs e2e before the image build, and the base branch's CI runs it too unless the same app files already passed on the pull request, so rollback stays the fast way back. The pull request carries `Refs #<n>`, and it reaches production by [release.md](release.md), with its deploy gate; release.md leaves the incident issue open for steps 5 to 7.
 5. **Confirm recovery**: ask the owner for the host, run `node scripts/ops-check.mjs https://<host>`, and ask the owner whether what users saw is gone. While either says no, go back to step 3.
 6. **Tell users**.
-   - **Outage**: give the owner the text for `DAYBOOK_NOTICE` and the steps in [Site notice](../../../../docs/how-to/operate-the-server.md#site-notice). While it lasts it says what is affected, that drafts stay on the device and retry, and when it is expected back. Then a short "resolved" note replaces it for a day.
+   - **Outage**: give the owner the text for `NOWMENT_NOTICE` and the steps in [Site notice](../../../../docs/how-to/operate-the-server.md#site-notice). While it lasts it says what is affected, that drafts stay on the device and retry, and when it is expected back. Then a short "resolved" note replaces it for a day.
    - **Data breach**: draft the email to affected users, by the Breach plan's rules and deadlines; the owner sends it.
 7. **Write the postmortem**, blameless, within two days, as a comment on the incident issue: what users saw, the timeline, the root cause, why no check caught it, and the follow-ups. Each follow-up (a check, a test, a runbook change) gets its own issue. When the postmortem is posted and every follow-up has its issue, set `stage:done` in place of the current stage (`gh issue edit <n> --add-label stage:done --remove-label <current stage>`) and close the issue (`gh issue close <n>`).

@@ -7,8 +7,8 @@ import (
 	"mime"
 	"net/http"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/thoughts"
 )
 
 type apiError struct {

@@ -38,7 +38,7 @@ import { ShellSkeleton } from "./shell-skeleton";
 import { useClientValue } from "./use-client-value";
 import styles from "./app-shell.module.css";
 
-export type DaybookContext = {
+export type NowmentContext = {
   userId: string;
   account: Account;
   updateAccount(account: Account): void;
@@ -63,7 +63,7 @@ export type DaybookContext = {
   openSearch(query?: string): void;
 };
 
-export const ShellContext = createContext<DaybookContext | null>(null);
+export const ShellContext = createContext<NowmentContext | null>(null);
 const defaultSettings: Settings = { appearanceMode: "system", accentColor: "green", birthDate: null };
 const appearanceModes: AppearanceMode[] = ["light", "dark", "system"];
 const accentColors: AccentColor[] = ["green", "blue", "plum", "terracotta", "gold"];
@@ -77,9 +77,9 @@ const navigation: [string, string, Section][] = [
 ];
 const themeChoices: [AppearanceMode, string, keyof typeof icons][] = [["light", "Light", "sun"], ["dark", "Dark", "moon"], ["system", "System", "system"]];
 
-export function useDaybook(): DaybookContext {
+export function useNowment(): NowmentContext {
   const value = useContext(ShellContext);
-  if (!value) throw new Error("useDaybook must be used inside AppShell.");
+  if (!value) throw new Error("useNowment must be used inside AppShell.");
   return value;
 }
 

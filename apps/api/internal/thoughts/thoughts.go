@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"daybook/api/internal/envelope"
+	"nowment/api/internal/envelope"
 )
 
 const maxSafeInteger = int64(9007199254740991)

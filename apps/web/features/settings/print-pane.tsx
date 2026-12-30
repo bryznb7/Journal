@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { printChoiceRange, printHref, type PrintChoice, type PrintField } from "../../lib/print";
 import { Pane, frameStyles } from "./settings-frame";
 import { monthNames, partsDate, type DateParts } from "./settings-model";
@@ -13,7 +13,7 @@ const blankDate: DateParts = { day: "", month: "", year: "" };
 const firstField: Record<PrintField, string> = { year: "print-year", from: "print-from-day", to: "print-to-day" };
 
 export function PrintPane() {
-  const { today } = useDaybook();
+  const { today } = useNowment();
   const router = useRouter();
   const [choice, setChoice] = useState<PrintChoice>("this-year");
   const [year, setYear] = useState("");

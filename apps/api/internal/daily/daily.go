@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"daybook/api/internal/envelope"
+	"nowment/api/internal/envelope"
 )
 
 var (

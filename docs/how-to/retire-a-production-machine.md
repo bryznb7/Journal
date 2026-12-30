@@ -7,9 +7,9 @@ Start 8 weeks after the old machine's last backup: until then its copies are the
 
 ## A server
 
-On the new server, in `~/daybook`:
+On the new server, in `~/nowment`:
 
-1. Load the backup settings: `. ~/.daybook-backup.env`.
+1. Load the backup settings: `. ~/.nowment-backup.env`.
 2. Run `restic snapshots --group-by host` and find the old host: its newest snapshot is from before the move, and the new server's host has the ones since.
    When only one host is listed, both servers share a host name and the nightly job already expires the old copies with the new ones, so go to step 5.
 3. Run `restic forget --host <old host> --group-by host --unsafe-allow-remove-all --prune`.

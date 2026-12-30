@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/postgres/gen"
 )
 
 type Settings struct {

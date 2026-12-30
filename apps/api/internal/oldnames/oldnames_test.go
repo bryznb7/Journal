@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/httpapi"
-	"daybook/api/internal/oldnames"
-	"daybook/api/internal/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/httpapi"
+	"nowment/api/internal/oldnames"
+	"nowment/api/internal/postgres"
 )
 
 const (

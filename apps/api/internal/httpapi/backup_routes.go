@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"daybook/api/internal/backup"
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/backup"
+	"nowment/api/internal/postgres"
 )
 
 const maxRestoreBodyBytes = 72 * 1024 * 1024

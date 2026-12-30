@@ -21,7 +21,7 @@ This reads the owner's live data, so ask before running it.
    - Pack those files: `tar -C data\backups\media -cf <outside-repo>\media.tar .`.
      They are ciphertext, like the files in the volume.
    - Repeat the counts into `local-counts-after.txt`; `Compare-Object (Get-Content <a>) (Get-Content <b>)` must print nothing.
-2. **Copy:** `ssh <host> 'mkdir -p ~/daybook/data/backups && chmod 700 ~/daybook/data/backups'`, then `scp` these there and `chmod 600` each:
+2. **Copy:** `ssh <host> 'mkdir -p ~/nowment/data/backups && chmod 700 ~/nowment/data/backups'`, then `scp` these there and `chmod 600` each:
    - the newest `data/backups/nowment-*.dump`, under its own name, which the server's nightly prune finds;
    - `media.tar`, renamed to `pc-media.tar`, because the server's nightly backup writes its own `media.tar` in that folder;
    - `local-counts.txt` (ids and numbers only).

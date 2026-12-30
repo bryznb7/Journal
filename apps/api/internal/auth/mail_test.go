@@ -21,8 +21,8 @@ import (
 
 func TestMessageHeaders(t *testing.T) {
 	date := time.Date(2026, 11, 17, 8, 30, 0, 0, time.UTC)
-	got := message(mail.Address{Name: "Nowment", Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc")
-	if !strings.HasPrefix(got, "From: \"Nowment\" <daybook@dearo.app>\r\n") {
+	got := message(mail.Address{Name: "Nowment", Address: "nowment@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc")
+	if !strings.HasPrefix(got, "From: \"Nowment\" <nowment@dearo.app>\r\n") {
 		t.Fatalf("From line wrong in %q", got)
 	}
 	for _, want := range []string{"\r\nDate: Tue, 17 Nov 2026 08:30:00 +0000\r\n", "\r\nMessage-ID: <abc@dearo.app>\r\n", "\r\nMIME-Version: 1.0\r\n"} {
@@ -36,7 +36,7 @@ func TestMessageHeaders(t *testing.T) {
 	if strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") {
 		t.Errorf("bare LF in %q", got)
 	}
-	if bare := message(mail.Address{Address: "daybook@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc"); !strings.HasPrefix(bare, "From: <daybook@dearo.app>\r\n") {
+	if bare := message(mail.Address{Address: "nowment@dearo.app"}, "a@example.test", "Subj", "Body", date, "abc"); !strings.HasPrefix(bare, "From: <nowment@dearo.app>\r\n") {
 		t.Errorf("From line without a name wrong in %q", bare)
 	}
 }
@@ -254,7 +254,7 @@ func TestDailyCountDayIsUTC(t *testing.T) {
 }
 
 func TestDailyCountKeepsCountingWhenTheTableFails(t *testing.T) {
-	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/none")
+	pool, err := pgxpool.New(context.Background(), "postgres://nowment@127.0.0.1:1/none")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestSendIgnoresQuitFailureAfterDelivery(t *testing.T) {
 		}
 	}()
 	port := listener.Addr().(*net.TCPAddr).Port
-	err = SMTP{Host: "127.0.0.1", Port: port, From: "daybook@example.test"}.Send("a@example.test", "Subj", "Body")
+	err = SMTP{Host: "127.0.0.1", Port: port, From: "nowment@example.test"}.Send("a@example.test", "Subj", "Body")
 	if err != nil {
 		t.Fatalf("Send = %v after the server accepted the message", err)
 	}

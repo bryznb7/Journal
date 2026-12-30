@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strconv"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/envelope"
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/envelope"
+	"nowment/api/internal/postgres"
 )
 
 var ErrInvalidBackup = errors.New("invalid backup")

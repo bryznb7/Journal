@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useDaybook } from "../../components/app-shell";
+import { useNowment } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
@@ -37,7 +37,7 @@ export function ThoughtEditorPage({ id }: { id: number | null }) {
 }
 
 function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | null; typesVersion: number; filters: ThoughtFilters; onSaved(thought: Thought): void }) {
-  const { api, userId, setStatus, today } = useDaybook();
+  const { api, userId, setStatus, today } = useNowment();
   const router = useRouter();
   const draftKey = `nowment:${userId}:thought:${id ?? "new"}`;
   const createdId = useRef<number | null>(null);
