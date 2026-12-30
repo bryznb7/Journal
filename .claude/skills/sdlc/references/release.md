@@ -61,14 +61,15 @@ A rerun or a dispatch works only while the release has no `release.env`; once on
 
 ## 3. Deploy
 
-**Gate: the owner deploys** the tag by the [Deploy](../../../../docs/how-to/deploy-a-release.md) steps.
+**Gate: the owner deploys** the tag where `PRODUCT.md` says production runs: on the Windows PC by [Update to a new release](../../../../docs/how-to/run-the-local-stack.md#update-to-a-new-release), on a Linux server by the [Deploy](../../../../docs/how-to/deploy-a-release.md) steps.
 When the owner asks for a guided script for those steps, invoke `mattpocock-skills:wizard`.
 
 ## 4. Record
 
 Once the owner confirms the deploy, ask the time it happened unless it was just now, then record it:
 `node scripts/sdlc-release.mjs record deploy <tag> --at <YYYY-MM-DDTHH:MMZ>` (UTC; leave out `--at` for now).
-Ask the owner for the host, run `node scripts/ops-check.mjs https://<host>`, and report its result.
+On a Linux server, ask the owner for the host, run `node scripts/ops-check.mjs https://<host>`, and report its result.
+On the PC, which that script cannot check, ask the owner for the result of the update's last step, and report it as the owner's check.
 
 Then close the shipped issues.
 Run `git fetch origin --tags` first, so the new tag exists locally.
