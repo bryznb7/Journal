@@ -17,11 +17,11 @@ Photos and audio live on the `daybook-self_daybook-media` volume (up to 1 GiB pe
 
 ## Site notice
 
-To tell visitors about an outage, set `DAYBOOK_NOTICE` in `deploy/.env` and run `dc up -d --no-deps web`; no rebuild or deploy is needed.
+To tell visitors about an outage, set `NOWMENT_NOTICE` in `deploy/.env` and run `dc up -d --no-deps web`; no rebuild or deploy is needed.
 Put the text in single quotes, so `$` and `#` stay as typed, and write an apostrophe as `\'`.
 During an outage, say what is affected, that drafts stay on the device and retry, and when you expect it back.
 When it is fixed, replace it with a short "resolved" note for a day.
-To clear it, empty the setting and run the same command.
+To clear it, empty the setting, under its old name `DAYBOOK_NOTICE` too when the file has that line, and run the same command.
 Only signed-out visitors to the landing page see it, as one line of plain text cut at 280 characters.
 
 ## Email health
@@ -36,9 +36,9 @@ Three Healthchecks.io checks: "ops-alert" (period 10 min, grace 5 min), "backup"
 Three UptimeRobot monitors at 5-minute intervals: a keyword GET on `https://<host>/api/health` that requires `"ok":true`, a keyword GET on the same URL that alerts when `mailNearLimit` appears, and an HTTP check on `https://<host>/`.
 Use GET for both health monitors, because `/api/health` answers HEAD with 401.
 Alerts reach you by email and as phone push: the UptimeRobot app, and ntfy or Telegram for the Healthchecks checks.
-`DAYBOOK_ALERT_PING_URL` (the "ops-alert" check URL) lives in `~/.daybook-backup.env`.
+`NOWMENT_ALERT_PING_URL` (the "ops-alert" check URL) lives in `~/.daybook-backup.env`.
 The crontab line is `*/10 * * * * cd ~/daybook && . ~/.daybook-backup.env && bash scripts/ops-alert.sh >/dev/null 2>&1`.
-`ops-alert.sh` pings the check, or its `/fail` URL when the api log of the last 11 minutes has an ERROR line or the near-limit warning, the api holds a Cloudflare Turnstile test secret, a container was restarted by Docker, the certificate has under 14 days left, or the disk is above `DAYBOOK_BACKUP_MAX_DISK_PCT`.
+`ops-alert.sh` pings the check, or its `/fail` URL when the api log of the last 11 minutes has an ERROR line or the near-limit warning, the api holds a Cloudflare Turnstile test secret, a container was restarted by Docker, the certificate has under 14 days left, or the disk is above `NOWMENT_BACKUP_MAX_DISK_PCT`.
 It prints counts only.
 Turn on GitHub Dependabot security alerts (email): they cover Go and npm, and the version-update pull requests in `.github/dependabot.yml` cover the Docker images weekly and the Go modules, npm packages and GitHub Actions monthly.
 Before the first public post, compare the email plan's daily limit with the sign-ups you expect, and upgrade first when the post could exceed it.
@@ -79,13 +79,13 @@ If any account is above 42 MiB or version bytes dominate, raise `maxUserStorageM
 ## Load test
 
 In a quiet window, never against the live stack, and only as the throwaway project `daybook-1d-load`.
-Write `~/daybook-load.env` with the three lines of the deployed release's `release.env` (`DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST`) and Cloudflare's test key pair, `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, and nothing else; that secret accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX` the load test sends, and production keys reject it.
+Write `~/nowment-load.env` with the three lines of the deployed release's `release.env` (`NOWMENT_VERSION`, `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST`) and Cloudflare's test key pair, `TURNSTILE_SITE_KEY=1x00000000000000000000AA` and `TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA`, and nothing else; that secret accepts only the dummy token `XXXX.DUMMY.TOKEN.XXXX` the load test sends, and production keys reject it.
 Then run these three commands from `~/daybook` (`deploy/compose.load.yaml` runs the release images by digest and publishes no ports; `down` needs the env file too, or the required release values fail):
 
 ```sh
-docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env up -d --no-build
+docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/nowment-load.env up -d --no-build
 docker run --rm --network daybook-1d-load_default -v "$PWD/scripts:/s:ro" node:26-alpine node /s/load-test.mjs --api http://api:8080 --web http://web:3000 --mailpit http://mailpit:8025 --origin http://127.0.0.1:4318
-docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/daybook-load.env down -v
+docker compose -p daybook-1d-load -f deploy/compose.yaml -f deploy/compose.load.yaml --env-file ~/nowment-load.env down -v
 ```
 
 Watch the live `/api/health` meanwhile.

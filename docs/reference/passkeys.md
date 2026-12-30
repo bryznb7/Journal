@@ -7,8 +7,8 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 ## Origin and storage
 
 - Passkeys are WebAuthn discoverable credentials, verified by `github.com/go-webauthn/webauthn` in `internal/auth/passkeys.go` (ADR 0071).
-- The relying party ID is the host of `DAYBOOK_ORIGIN`, and the only accepted origin is `DAYBOOK_ORIGIN` exactly, so a passkey made for one host never signs in on another.
-- WebAuthn refuses an IP address as a relying party ID, so when `DAYBOOK_ORIGIN`'s host is an IP address (the local default `http://127.0.0.1:4318`) passkeys are off: the api logs `passkeys off` at Info on start, the four ceremony routes answer 404 `passkeys_unavailable`, and the web shows no passkey control; `http://localhost:4318` and any domain name work.
+- The relying party ID is the host of `NOWMENT_ORIGIN`, and the only accepted origin is `NOWMENT_ORIGIN` exactly, so a passkey made for one host never signs in on another.
+- WebAuthn refuses an IP address as a relying party ID, so when `NOWMENT_ORIGIN`'s host is an IP address (the local default `http://127.0.0.1:4318`) passkeys are off: the api logs `passkeys off` at Info on start, the four ceremony routes answer 404 `passkeys_unavailable`, and the web shows no passkey control; `http://localhost:4318` and any domain name work.
 - Migration `000018` adds `users.passkey_handle` (32 random bytes made on the first registration: the WebAuthn user handle, never the account id or the email, kept when the last passkey goes), the `passkeys` table (credential id, COSE public key, signature counter, AAGUID, transports, backup-eligible and backed-up flags, a name of 1 to 64 characters, `created_at`, `last_used_at`) and `passkey_ceremonies` (the SHA-256 of a random ceremony id, the purpose, the user for a registration, the library's session data as JSON, `expires_at` five minutes on), both cascading on account deletion.
 
 ## Account routes

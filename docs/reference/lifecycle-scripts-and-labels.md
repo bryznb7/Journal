@@ -8,7 +8,7 @@ Use this page to look up what the scripts behind `/sdlc` print, how they exit, a
 
 ## Flags
 
-- `node scripts/flags.mjs all` prints every registered flag name, comma-separated, which `scripts/e2e-ci.sh` passes as `DAYBOOK_FLAGS` so the e2e stack turns every flag on; `stale [--today YYYY-MM-DD]` prints each flag older than 60 days with its issue; `check` prints each entry whose name, `since` date, `issue` number or `on` value is invalid, and exits 1 when there is one; bad usage exits 2.
+- `node scripts/flags.mjs all` prints every registered flag name, comma-separated, which `scripts/e2e-ci.sh` passes as `NOWMENT_FLAGS` so the e2e stack turns every flag on; `stale [--today YYYY-MM-DD]` prints each flag older than 60 days with its issue; `check` prints each entry whose name, `since` date, `issue` number or `on` value is invalid, and exits 1 when there is one; bad usage exits 2.
 
 ## Deploy log
 

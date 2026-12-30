@@ -46,7 +46,7 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	origin, err := webURL(getenv, "DAYBOOK_ORIGIN")
+	origin, err := webURL(getenv, "NOWMENT_ORIGIN")
 	if err != nil {
 		return Config{}, err
 	}
@@ -102,34 +102,34 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, errors.New("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must both be set or both be empty")
 	}
 	emailDailyLimit := 0
-	if v := strings.TrimSpace(getenv("DAYBOOK_EMAIL_DAILY_LIMIT")); v != "" {
+	if v := strings.TrimSpace(getenv("NOWMENT_EMAIL_DAILY_LIMIT")); v != "" {
 		emailDailyLimit, err = strconv.Atoi(v)
 		if err != nil || emailDailyLimit < 1 {
-			return Config{}, errors.New("DAYBOOK_EMAIL_DAILY_LIMIT must be a positive whole number")
+			return Config{}, errors.New("NOWMENT_EMAIL_DAILY_LIMIT must be a positive whole number")
 		}
 	}
 	compatibilityZone, err := time.LoadLocation("Asia/Taipei")
 	if err != nil {
 		return Config{}, fmt.Errorf("load compatibility zone: %w", err)
 	}
-	mediaDir := strings.TrimSpace(getenv("DAYBOOK_MEDIA_DIR"))
+	mediaDir := strings.TrimSpace(getenv("NOWMENT_MEDIA_DIR"))
 	if mediaDir != "" && !filepath.IsAbs(mediaDir) {
-		return Config{}, errors.New("DAYBOOK_MEDIA_DIR must be an absolute path")
+		return Config{}, errors.New("NOWMENT_MEDIA_DIR must be an absolute path")
 	}
-	apiAddress := strings.TrimSpace(getenv("DAYBOOK_API_ADDRESS"))
+	apiAddress := strings.TrimSpace(getenv("NOWMENT_API_ADDRESS"))
 	if apiAddress == "" {
 		apiAddress = ":8080"
 	}
 	trustProxy := false
-	if v := strings.TrimSpace(getenv("DAYBOOK_TRUST_PROXY")); v != "" {
+	if v := strings.TrimSpace(getenv("NOWMENT_TRUST_PROXY")); v != "" {
 		trustProxy, err = strconv.ParseBool(v)
 		if err != nil {
-			return Config{}, errors.New("DAYBOOK_TRUST_PROXY must be true or false")
+			return Config{}, errors.New("NOWMENT_TRUST_PROXY must be true or false")
 		}
 	}
 	var signupAllowlist []string
 	explicitOpen := false
-	raw := getenv("DAYBOOK_SIGNUP_ALLOWLIST")
+	raw := getenv("NOWMENT_SIGNUP_ALLOWLIST")
 	if raw != "" && strings.EqualFold(strings.TrimSpace(raw), "open") {
 		explicitOpen = true
 	} else if raw != "" {
@@ -137,23 +137,23 @@ func Load(getenv func(string) string) (Config, error) {
 			v := strings.ToLower(strings.TrimSpace(part))
 			address, err := mail.ParseAddress(v)
 			if v == "" || len(v) > 254 || strings.ContainsAny(v, "\r\n") || err != nil || address.Address != v {
-				return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses")
+				return Config{}, errors.New("NOWMENT_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses")
 			}
 			signupAllowlist = append(signupAllowlist, v)
 		}
 	}
 	if explicitOpen && turnstileSecret == "" {
-		return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY")
+		return Config{}, errors.New("NOWMENT_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY")
 	}
 	if explicitOpen {
 		for _, name := range legalValueNames {
 			v := strings.TrimSpace(getenv(name))
 			if v == "" || utf8.RuneCountInString(v) > 120 || strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '<' || r == '>' }) {
-				return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs a valid " + name)
+				return Config{}, errors.New("NOWMENT_SIGNUP_ALLOWLIST=open needs a valid " + name)
 			}
 		}
-		if _, err := time.Parse("2006-01-02", strings.TrimSpace(getenv("DAYBOOK_LEGAL_EFFECTIVE_DATE"))); err != nil {
-			return Config{}, errors.New("DAYBOOK_SIGNUP_ALLOWLIST=open needs a valid DAYBOOK_LEGAL_EFFECTIVE_DATE")
+		if _, err := time.Parse("2006-01-02", strings.TrimSpace(getenv("NOWMENT_LEGAL_EFFECTIVE_DATE"))); err != nil {
+			return Config{}, errors.New("NOWMENT_SIGNUP_ALLOWLIST=open needs a valid NOWMENT_LEGAL_EFFECTIVE_DATE")
 		}
 	}
 	return Config{
@@ -181,7 +181,7 @@ func Load(getenv func(string) string) (Config, error) {
 	}, nil
 }
 
-var legalValueNames = []string{"DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_EFFECTIVE_DATE"}
+var legalValueNames = []string{"NOWMENT_LEGAL_OPERATOR", "NOWMENT_LEGAL_REGION", "NOWMENT_LEGAL_HOST", "NOWMENT_LEGAL_BACKUP_PROVIDER", "NOWMENT_LEGAL_EMAIL_PROVIDER", "NOWMENT_LEGAL_GOVERNING_LAW", "NOWMENT_LEGAL_EFFECTIVE_DATE"}
 
 func required(getenv func(string) string, name string) (string, error) {
 	value := strings.TrimSpace(getenv(name))

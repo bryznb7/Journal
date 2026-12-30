@@ -28,9 +28,9 @@ func (mail *captureMail) Send(_, subject, body string) error {
 }
 
 func TestLocalAccountFlow(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -236,9 +236,9 @@ func TestLocalAccountFlow(t *testing.T) {
 }
 
 func TestRegisterInviteGateIntegration(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -284,9 +284,9 @@ func TestRegisterInviteGateIntegration(t *testing.T) {
 }
 
 func TestRegisterWithBotCheck(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -313,9 +313,9 @@ func TestRegisterWithBotCheck(t *testing.T) {
 }
 
 func TestBotCheckPassSendsMail(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -360,9 +360,9 @@ func TestBotCheckPassSendsMail(t *testing.T) {
 }
 
 func TestCredentialChangeRevokesTokens(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -470,9 +470,9 @@ func TestCredentialChangeRevokesTokens(t *testing.T) {
 }
 
 func TestVerificationNeedsSignUpPassword(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -612,9 +612,9 @@ func TestVerificationNeedsSignUpPassword(t *testing.T) {
 
 func purgeFixture(t *testing.T) (ctx context.Context, pool *pgxpool.Pool, service *Service, now time.Time, stamp int64, insert func(age time.Duration, email string, verified bool) int64, exists func(table, column string, id int64) bool) {
 	t.Helper()
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	ctx = context.Background()
 	pool, err := pgxpool.New(ctx, databaseURL)
@@ -676,9 +676,9 @@ func TestPurgeUnverified(t *testing.T) {
 }
 
 func TestRegisterLeavesKeysAndTypesToTheBrowser(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, databaseURL)
@@ -723,9 +723,9 @@ func TestRegisterLeavesKeysAndTypesToTheBrowser(t *testing.T) {
 }
 
 func TestReRegisterSharesMailBudget(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -788,9 +788,9 @@ func (mail *flakyMail) Send(to, subject, body string) error {
 }
 
 func TestMailFailureIsClear(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -861,9 +861,9 @@ func TestMailFailureIsClear(t *testing.T) {
 }
 
 func TestMailErrorsAreRedacted(t *testing.T) {
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {
@@ -1149,9 +1149,9 @@ func verifiedAccount(t *testing.T, pool *pgxpool.Pool, email, password string) i
 
 func accountMux(t *testing.T) (*pgxpool.Pool, *Service, *captureMail, func(method, path, ip string, body any, cookie *http.Cookie) *httptest.ResponseRecorder) {
 	t.Helper()
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {

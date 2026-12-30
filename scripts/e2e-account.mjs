@@ -78,5 +78,5 @@ const state = {
 };
 mkdirSync(dirname(opts.out), { recursive: true });
 writeFileSync(opts.out, JSON.stringify(state));
-if (opts["env-out"]) appendFileSync(opts["env-out"], `DAYBOOK_E2E_EMAIL=${email}\nDAYBOOK_E2E_PASSWORD=${password}\nDAYBOOK_E2E_USER_ID=${id}\nDAYBOOK_E2E_JOURNAL_KEY=${b64(journalRaw)}\n`);
+if (opts["env-out"]) appendFileSync(opts["env-out"], `NOWMENT_E2E_EMAIL=${email}\nNOWMENT_E2E_PASSWORD=${password}\nNOWMENT_E2E_USER_ID=${id}\nNOWMENT_E2E_JOURNAL_KEY=${b64(journalRaw)}\n`);
 console.log(`signed in a throwaway account; storage state in ${opts.out}`);

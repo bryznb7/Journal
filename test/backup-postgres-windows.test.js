@@ -130,7 +130,7 @@ describe('scripts/backup-postgres.ps1', { concurrency: 4 }, () => {
   test('the retention numbers are the ones the public pages take from the server script', { skip }, async (t) => {
     const server = readFileSync(source('backup-postgres.sh'), 'utf8');
     const [, daily, weekly] = server.match(/--keep-daily (\d+) --keep-weekly (\d+)/);
-    const keep = Number(server.match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)[1]);
+    const keep = Number(server.match(/BACKUP_KEEP_DAYS:-(\d+)/)[1]);
     const s = stack(t);
     const [gone, kept] = [dumpName(keep + 1.01), dumpName(keep + 0.9)];
     for (const name of [gone, kept]) writeFileSync(s.at('app/data/backups', name), 'old');

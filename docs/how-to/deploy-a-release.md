@@ -15,11 +15,12 @@ Use this page to deploy a new Nowment release to the production server.
    Bump both numbers, and `CONTRACT` in `scripts/load-test.mjs`, together, in the release that stops accepting the old writes; reads are never refused, so response shapes still follow expand-then-contract.
 3. Run `git fetch --tags && git checkout vX.Y.Z`, the release's tag.
    The images hold the code, but the server still needs the tag's checkout for `deploy/`, the Caddyfile and the migrations, which must match the images.
-4. Open the release on the repository's Releases page and replace the `DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST` lines in `deploy/.env` with the three lines of its `release.env` asset.
+4. Open the release on the repository's Releases page and replace the `NOWMENT_VERSION`, `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST` lines in `deploy/.env` with the three lines of its `release.env` asset.
+   When the file still has these lines under their old `DAYBOOK_*` names, add the new ones and leave the old ones: the new ones win, and a rollback to v1.0.3 needs the old ones (see [Old names](../reference/settings.md#old-names)).
    On the first deploy from the registry, note the old `DAYBOOK_VERSION` value first (a rollback needs it; `docker image ls daybook-api` also shows it as the tag), add the two digest lines, which are new, and set up registry access as in [O3](launch-the-production-server.md#launch-in-order) first.
    They live in `.env`, never on the command line, so a later `dc up -d api` cannot quietly run an older image.
    Pull and run the images only by these digests, never by a `vX.Y.Z` or commit tag: a rerun of the release build can move a tag to new images before `release.env` is uploaded, and the digests in `release.env` are the release.
-   Then check that the checkout and the images are the same release: `test "$(git rev-parse HEAD | cut -c1-12)" = "$(grep '^DAYBOOK_VERSION=' deploy/.env | cut -d= -f2)" && echo same release` must print `same release`.
+   Then check that the checkout and the images are the same release: `test "$(git rev-parse HEAD | cut -c1-12)" = "$(grep '^NOWMENT_VERSION=' deploy/.env | cut -d= -f2)" && echo same release` must print `same release`.
 5. Check the size of what the release's migrations rewrite: `000014` rewrites `daily_entries` and `thoughts` at about half a second per MB of their text (`dc exec -T db psql -U daybook -d daybook -At -c 'SELECT (sum(octet_length(content)) / 1048576)::int FROM daily_entries'` prints the MB), and requests wait while it runs, so above a few MB treat that release as not additive.
    Then run `dc pull api web`: the release images download while the old containers keep serving.
    If the release adds a migration that the previous api image cannot run against (anything not additive: a dropped or renamed table or column, a new NOT NULL without a default), run `dc stop api web`, then `dc up -d`, accepting the longer downtime.
@@ -33,7 +34,7 @@ Use this page to deploy a new Nowment release to the production server.
    dc exec -T db psql -U daybook -d daybook -c 'UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)'
    ```
 
-7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page has no nonce policy, so roll back the release), sign in and save an entry (the save catches a wrong `DAYBOOK_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console.
+7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page has no nonce policy, so roll back the release), sign in and save an entry (the save catches a wrong `NOWMENT_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console.
    If the page policy fails (a CSP error in the console) or the bot check does not appear, roll back the release ([Rollback](roll-back-a-release.md)), because the page policy now comes from the web image.
    Then watch the next `ops-alert.sh` ping turn green in Healthchecks.
 8. Tell `/sdlc` the deploy is done, with the tag and the time, so it records the deploy and runs `ops-check`.

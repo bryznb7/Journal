@@ -12,7 +12,7 @@ services:
     logging: *logging
 
   api:
-    image: ghcr.io/bryznb7/daybook-api:${DAYBOOK_VERSION:?set it from the release's release.env in deploy/.env}@${DAYBOOK_API_DIGEST:?set it from the release's release.env in deploy/.env}
+    image: ghcr.io/bryznb7/nowment-api:${NOWMENT_VERSION:-${DAYBOOK_VERSION:?set NOWMENT_VERSION from the release's release.env in deploy/.env}}@${NOWMENT_API_DIGEST:-${DAYBOOK_API_DIGEST:?set NOWMENT_API_DIGEST from the release's release.env in deploy/.env}}
     build: !reset null
     pull_policy: missing
     restart: unless-stopped
@@ -21,11 +21,11 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      DAYBOOK_ORIGIN: ${DAYBOOK_ORIGIN:?set DAYBOOK_ORIGIN in deploy/.env}
-      DAYBOOK_SIGNUP_ALLOWLIST: ${DAYBOOK_SIGNUP_ALLOWLIST:?set DAYBOOK_SIGNUP_ALLOWLIST in deploy/.env}
+      NOWMENT_ORIGIN: ${NOWMENT_ORIGIN:-${DAYBOOK_ORIGIN:?set NOWMENT_ORIGIN in deploy/.env}}
+      NOWMENT_SIGNUP_ALLOWLIST: ${NOWMENT_SIGNUP_ALLOWLIST:-${DAYBOOK_SIGNUP_ALLOWLIST:?set NOWMENT_SIGNUP_ALLOWLIST in deploy/.env}}
 
   web:
-    image: ghcr.io/bryznb7/daybook-web:${DAYBOOK_VERSION:?set it from the release's release.env in deploy/.env}@${DAYBOOK_WEB_DIGEST:?set it from the release's release.env in deploy/.env}
+    image: ghcr.io/bryznb7/nowment-web:${NOWMENT_VERSION:-${DAYBOOK_VERSION:?set NOWMENT_VERSION from the release's release.env in deploy/.env}}@${NOWMENT_WEB_DIGEST:-${DAYBOOK_WEB_DIGEST:?set NOWMENT_WEB_DIGEST from the release's release.env in deploy/.env}}
     build: !reset null
     pull_policy: missing
     restart: unless-stopped
@@ -42,7 +42,7 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     environment:
-      DAYBOOK_SITE_ADDRESS: ${DAYBOOK_ORIGIN:?set DAYBOOK_ORIGIN in deploy/.env}
+      NOWMENT_SITE_ADDRESS: ${NOWMENT_ORIGIN:-${DAYBOOK_ORIGIN:?set NOWMENT_ORIGIN in deploy/.env}}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
 

@@ -10,9 +10,9 @@ notice="Saving is slow right now. Your writing stays on this device and saves wh
 compose_files=(-f "$root/deploy/compose.yaml")
 up_args=(up -d --build --wait)
 
-if [ -n "${DAYBOOK_E2E_RELEASE_ENV:-}" ]; then
-  if [ ! -f "$DAYBOOK_E2E_RELEASE_ENV" ]; then
-    echo "DAYBOOK_E2E_RELEASE_ENV does not name a file" >&2
+if [ -n "${NOWMENT_E2E_RELEASE_ENV:-}" ]; then
+  if [ ! -f "$NOWMENT_E2E_RELEASE_ENV" ]; then
+    echo "NOWMENT_E2E_RELEASE_ENV does not name a file" >&2
     exit 1
   fi
   seen=" "
@@ -21,10 +21,10 @@ if [ -n "${DAYBOOK_E2E_RELEASE_ENV:-}" ]; then
     number=$((number + 1))
     line=${line%$'\r'}
     case "$line" in
-      DAYBOOK_VERSION=*) shape='^[0-9a-f]{12}$' ;;
-      DAYBOOK_API_DIGEST=* | DAYBOOK_WEB_DIGEST=*) shape='^sha256:[0-9a-f]{64}$' ;;
+      NOWMENT_VERSION=*) shape='^[0-9a-f]{12}$' ;;
+      NOWMENT_API_DIGEST=* | NOWMENT_WEB_DIGEST=*) shape='^sha256:[0-9a-f]{64}$' ;;
       *)
-        echo "release.env line $number is not DAYBOOK_VERSION, DAYBOOK_API_DIGEST or DAYBOOK_WEB_DIGEST" >&2
+        echo "release.env line $number is not NOWMENT_VERSION, NOWMENT_API_DIGEST or NOWMENT_WEB_DIGEST" >&2
         exit 1
         ;;
     esac
@@ -40,8 +40,8 @@ if [ -n "${DAYBOOK_E2E_RELEASE_ENV:-}" ]; then
     fi
     seen+="$key "
     export "$key=$value"
-  done < "$DAYBOOK_E2E_RELEASE_ENV"
-  for key in DAYBOOK_VERSION DAYBOOK_API_DIGEST DAYBOOK_WEB_DIGEST; do
+  done < "$NOWMENT_E2E_RELEASE_ENV"
+  for key in NOWMENT_VERSION NOWMENT_API_DIGEST NOWMENT_WEB_DIGEST; do
     if [[ $seen != *" $key "* ]]; then
       echo "release.env lacks $key" >&2
       exit 1
@@ -67,16 +67,16 @@ if docker ps --format '{{.Names}}' | grep -q '^daybook-self-'; then
   exit 1
 fi
 
-export DAYBOOK_LEGAL_OPERATOR="Example Operator" DAYBOOK_LEGAL_REGION="Example Region" DAYBOOK_LEGAL_HOST="Example Host" \
-  DAYBOOK_LEGAL_BACKUP_PROVIDER="Example Backups" DAYBOOK_LEGAL_EMAIL_PROVIDER="Mailpit" \
-  DAYBOOK_LEGAL_GOVERNING_LAW="the laws of Example" DAYBOOK_LEGAL_EFFECTIVE_DATE=2026-12-01
-DAYBOOK_FLAGS="$(node scripts/flags.mjs all)"
-export DAYBOOK_FLAGS
-export DAYBOOK_NOTICE=$notice
-DAYBOOK_ORIGIN=$origin DAYBOOK_CONTACT_EMAIL=$contact compose "${up_args[@]}"
+export NOWMENT_LEGAL_OPERATOR="Example Operator" NOWMENT_LEGAL_REGION="Example Region" NOWMENT_LEGAL_HOST="Example Host" \
+  NOWMENT_LEGAL_BACKUP_PROVIDER="Example Backups" NOWMENT_LEGAL_EMAIL_PROVIDER="Mailpit" \
+  NOWMENT_LEGAL_GOVERNING_LAW="the laws of Example" NOWMENT_LEGAL_EFFECTIVE_DATE=2026-12-01
+NOWMENT_FLAGS="$(node scripts/flags.mjs all)"
+export NOWMENT_FLAGS
+export NOWMENT_NOTICE=$notice
+NOWMENT_ORIGIN=$origin NOWMENT_CONTACT_EMAIL=$contact compose "${up_args[@]}"
 node scripts/e2e-account.mjs --origin "$origin" --mailpit http://127.0.0.1:8025 --out apps/web/.auth/e2e.json --env-out "$env_file"
 set -a; . "$env_file"; set +a
 
 cd apps/web
-DAYBOOK_E2E_ALLOW_RESTORE=1 DAYBOOK_E2E_BASE_URL="$origin" DAYBOOK_E2E_STORAGE_STATE=.auth/e2e.json DAYBOOK_E2E_EXPECT_CONTACT=$contact DAYBOOK_E2E_EXPECT_NOTICE="$notice" \
+NOWMENT_E2E_ALLOW_RESTORE=1 NOWMENT_E2E_BASE_URL="$origin" NOWMENT_E2E_STORAGE_STATE=.auth/e2e.json NOWMENT_E2E_EXPECT_CONTACT=$contact NOWMENT_E2E_EXPECT_NOTICE="$notice" \
   npx playwright test "$@"

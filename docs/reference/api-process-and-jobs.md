@@ -26,9 +26,9 @@ Use this page to look up what the API starts, which package owns what, and which
 
 ## Media sweep
 
-- When `DAYBOOK_MEDIA_DIR` is set, `main.go` builds the `media.Files` for that directory, passes it to the handler as `Options.Media` and starts `runMediaSweep`, which runs `media.Files.Sweep` once at start and then every hour until the server context ends.
+- When `NOWMENT_MEDIA_DIR` is set, `main.go` builds the `media.Files` for that directory, passes it to the handler as `Options.Media` and starts `runMediaSweep`, which runs `media.Files.Sweep` once at start and then every hour until the server context ends.
 - The sweep reads each numeric user folder under the directory, asks `Store.KnownMediaIDs` for that user's `media` ids, deletes every file older than `media.OrphanAge` (one hour) that has no row, staged `.tmp-` files included, and removes the folder of an account that no longer exists once it is empty; it logs `sweep media files` at Error when it fails and `swept media files` with a count when it removed something.
-- When `DAYBOOK_MEDIA_DIR` is unset, `main.go` logs the warning `DAYBOOK_MEDIA_DIR is not set: photos and audio are turned off`, starts no sweep, and the media routes that touch files answer 503 `media_unavailable`.
+- When `NOWMENT_MEDIA_DIR` is unset, `main.go` logs the warning `NOWMENT_MEDIA_DIR is not set: photos and audio are turned off`, starts no sweep, and the media routes that touch files answer 503 `media_unavailable`.
 
 ## Statements that cross tenants
 

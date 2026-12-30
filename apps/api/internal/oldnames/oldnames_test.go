@@ -42,9 +42,9 @@ type journal struct {
 
 func open(t *testing.T, origin string) *journal {
 	t.Helper()
-	url := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	url := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {

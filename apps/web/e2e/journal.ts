@@ -7,10 +7,10 @@ import { deriveSecrets, importJournalKey, type Field } from "../lib/crypto";
 import type { MemoryItem } from "../lib/types";
 import { createVault, openEntry, sealDay, sealWish, UNCATEGORIZED, type Vault } from "../lib/vault";
 
-const origin = () => process.env.DAYBOOK_E2E_BASE_URL!;
+const origin = () => process.env.NOWMENT_E2E_BASE_URL!;
 export const writeHeaders = () => ({ origin: origin(), "X-Nowment-Contract": String(API_CONTRACT) });
-const journalKey = () => new Uint8Array(Buffer.from(process.env.DAYBOOK_E2E_JOURNAL_KEY ?? "", "base64url"));
-const userId = () => Number(process.env.DAYBOOK_E2E_USER_ID);
+const journalKey = () => new Uint8Array(Buffer.from(process.env.NOWMENT_E2E_JOURNAL_KEY ?? "", "base64url"));
+const userId = () => Number(process.env.NOWMENT_E2E_USER_ID);
 
 let vault: Promise<Vault> | undefined;
 export const journalVault = () => (vault ??= importJournalKey(journalKey()).then((key) => createVault(key, userId())));

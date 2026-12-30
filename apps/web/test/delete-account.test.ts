@@ -15,7 +15,7 @@ test("the deletion page Play links to is a dynamic server page", () => {
   const page = read("app/delete-account/page.tsx");
   assert.ok(!page.includes('"use client"'));
   assert.ok(page.includes("await connection()"));
-  assert.ok(page.includes("contactEmail(process.env.DAYBOOK_CONTACT_EMAIL)"));
+  assert.ok(page.includes("contactEmail(process.env.NOWMENT_CONTACT_EMAIL)"));
 });
 
 test("it names the app, gives the steps and says what is deleted and kept", () => {
@@ -61,7 +61,7 @@ test("the deletion page and Help cover every kind of data the account holds", ()
 test("the deletion page names every copy that is kept", () => {
   const html = render(null);
   const kept = html.slice(html.indexOf('<section aria-labelledby="kept"'), html.indexOf('<section aria-labelledby="no-access"'));
-  const keep = root("scripts/backup-postgres.sh").match(/DAYBOOK_BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
+  const keep = root("scripts/backup-postgres.sh").match(/BACKUP_KEEP_DAYS:-(\d+)/)?.[1];
   for (const s of [`about ${Number(keep) + 1} days, or longer while the encrypted backup fails`, "email address, name, birth date and two-factor sign-in key", "Unsent drafts", "journal key", "copy of your journal", "unless it was saved before encryption was turned on", "browser’s cache", "up to a year"]) assert.ok(kept.includes(s), s);
 });
 

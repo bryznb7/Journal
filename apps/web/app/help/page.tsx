@@ -7,5 +7,5 @@ export const metadata = { title: `Help – ${PRODUCT_NAME}` };
 
 export default async function HelpPage() {
   await connection();
-  return <HelpText email={contactEmail(process.env.DAYBOOK_CONTACT_EMAIL)} />;
+  return <HelpText email={contactEmail(process.env.NOWMENT_CONTACT_EMAIL)} />;
 }

@@ -15,14 +15,14 @@ import (
 func TestLocalAccountConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	config, err := Load(get)
-	if err != nil || config.SMTPRequireTLS || config.SMTPPort != 1025 || config.Origin != values["DAYBOOK_ORIGIN"] {
+	if err != nil || config.SMTPRequireTLS || config.SMTPPort != 1025 || config.Origin != values["NOWMENT_ORIGIN"] {
 		t.Fatalf("local config = %+v, %v", config, err)
 	}
 	values["SMTP_HOST"] = "smtp.example.test"
@@ -35,7 +35,7 @@ func TestLocalAccountConfig(t *testing.T) {
 		t.Fatal("invalid SMTP port accepted")
 	}
 	values["SMTP_PORT"] = "1025"
-	values["DAYBOOK_ORIGIN"] = "http://127.0.0.1:4318/path"
+	values["NOWMENT_ORIGIN"] = "http://127.0.0.1:4318/path"
 	if _, err := Load(get); err == nil {
 		t.Fatal("origin with a path accepted")
 	}
@@ -44,25 +44,25 @@ func TestLocalAccountConfig(t *testing.T) {
 func TestTrustProxyConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for _, c := range []struct {
 		value string
 		want  bool
 	}{{"", false}, {"true", true}, {"false", false}} {
-		values["DAYBOOK_TRUST_PROXY"] = c.value
+		values["NOWMENT_TRUST_PROXY"] = c.value
 		config, err := Load(get)
 		if err != nil || config.TrustProxy != c.want {
-			t.Fatalf("DAYBOOK_TRUST_PROXY=%q gave %v, %v", c.value, config.TrustProxy, err)
+			t.Fatalf("NOWMENT_TRUST_PROXY=%q gave %v, %v", c.value, config.TrustProxy, err)
 		}
 	}
-	values["DAYBOOK_TRUST_PROXY"] = "yes"
+	values["NOWMENT_TRUST_PROXY"] = "yes"
 	if _, err := Load(get); err == nil {
-		t.Fatal("invalid DAYBOOK_TRUST_PROXY accepted")
+		t.Fatal("invalid NOWMENT_TRUST_PROXY accepted")
 	}
 }
 
@@ -77,10 +77,10 @@ func TestVAPIDConfig(t *testing.T) {
 	}
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	set := func(pub, priv, subject string) {
@@ -121,22 +121,22 @@ func TestVAPIDConfig(t *testing.T) {
 func TestSignupAllowlistConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	config, err := Load(get)
 	if err != nil || config.SignupAllowlist != nil {
 		t.Fatalf("unset allowlist gave %v, %v", config.SignupAllowlist, err)
 	}
-	values["DAYBOOK_SIGNUP_ALLOWLIST"] = ""
+	values["NOWMENT_SIGNUP_ALLOWLIST"] = ""
 	config, err = Load(get)
 	if err != nil || config.SignupAllowlist != nil {
 		t.Fatalf("empty allowlist gave %v, %v", config.SignupAllowlist, err)
 	}
-	values["DAYBOOK_SIGNUP_ALLOWLIST"] = " Ann@Example.com , bob@example.com "
+	values["NOWMENT_SIGNUP_ALLOWLIST"] = " Ann@Example.com , bob@example.com "
 	config, err = Load(get)
 	if err != nil || !slices.Equal(config.SignupAllowlist, []string{"ann@example.com", "bob@example.com"}) {
 		t.Fatalf("allowlist = %v, %v", config.SignupAllowlist, err)
@@ -144,14 +144,14 @@ func TestSignupAllowlistConfig(t *testing.T) {
 	values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"] = "site", "secret"
 	setLegal(values)
 	for _, open := range []string{"open", " OPEN ", "Open"} {
-		values["DAYBOOK_SIGNUP_ALLOWLIST"] = open
+		values["NOWMENT_SIGNUP_ALLOWLIST"] = open
 		if config, err = Load(get); err != nil || config.SignupAllowlist != nil {
 			t.Fatalf("allowlist %q gave %v, %v", open, config.SignupAllowlist, err)
 		}
 	}
-	const want = "DAYBOOK_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses"
+	const want = "NOWMENT_SIGNUP_ALLOWLIST must be a comma-separated list of email addresses"
 	for _, bad := range []string{"ann@example.com,", "Ann <ann@example.com>", "nope", "  ", "open,ann@example.com", strings.Repeat("a", 243) + "@example.com"} {
-		values["DAYBOOK_SIGNUP_ALLOWLIST"] = bad
+		values["NOWMENT_SIGNUP_ALLOWLIST"] = bad
 		if _, err := Load(get); err == nil || err.Error() != want {
 			t.Fatalf("allowlist %q gave error %v", bad, err)
 		}
@@ -163,7 +163,7 @@ func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 		"DATABASE_URL": "postgres://daybook:secret@db/daybook",
 		"SMTP_HOST":    "mailpit",
 		"SMTP_PORT":    "1025",
-		"SMTP_FROM":    "daybook@localhost",
+		"SMTP_FROM":    "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for _, c := range []struct{ value, want string }{
@@ -171,16 +171,16 @@ func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 		{"http://localhost:80", "http://localhost"},
 		{"https://x.com:8443", "https://x.com:8443"},
 	} {
-		values["DAYBOOK_ORIGIN"] = c.value
+		values["NOWMENT_ORIGIN"] = c.value
 		config, err := Load(get)
 		if err != nil || config.Origin != c.want {
-			t.Fatalf("DAYBOOK_ORIGIN=%q gave %q, %v; want %q", c.value, config.Origin, err, c.want)
+			t.Fatalf("NOWMENT_ORIGIN=%q gave %q, %v; want %q", c.value, config.Origin, err, c.want)
 		}
 	}
 	for _, value := range []string{"https://x.com:", "https://x.com:0443", "https://x.com:00", "https://x.com:65536"} {
-		values["DAYBOOK_ORIGIN"] = value
+		values["NOWMENT_ORIGIN"] = value
 		if config, err := Load(get); err == nil {
-			t.Errorf("DAYBOOK_ORIGIN=%q accepted as %q", value, config.Origin)
+			t.Errorf("NOWMENT_ORIGIN=%q accepted as %q", value, config.Origin)
 		}
 	}
 }
@@ -189,14 +189,14 @@ func setLegal(values map[string]string) {
 	for _, name := range legalValueNames {
 		values[name] = "x"
 	}
-	values["DAYBOOK_LEGAL_EFFECTIVE_DATE"] = "2026-12-01"
+	values["NOWMENT_LEGAL_EFFECTIVE_DATE"] = "2026-12-01"
 }
 
 func TestOpenSignupNeedsLegalValues(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL": "postgres://daybook:secret@db/daybook", "DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
-		"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "daybook@localhost",
-		"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "DAYBOOK_SIGNUP_ALLOWLIST": "open",
+		"DATABASE_URL": "postgres://daybook:secret@db/daybook", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
+		"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "nowment@localhost",
+		"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "NOWMENT_SIGNUP_ALLOWLIST": "open",
 	}
 	get := func(key string) string { return values[key] }
 	setLegal(values)
@@ -207,19 +207,19 @@ func TestOpenSignupNeedsLegalValues(t *testing.T) {
 		for _, bad := range []string{"", "  ", "a<b", "a>b", "a\x01b", strings.Repeat("x", 121)} {
 			setLegal(values)
 			values[name] = bad
-			if _, err := Load(get); err == nil || err.Error() != "DAYBOOK_SIGNUP_ALLOWLIST=open needs a valid "+name {
+			if _, err := Load(get); err == nil || err.Error() != "NOWMENT_SIGNUP_ALLOWLIST=open needs a valid "+name {
 				t.Fatalf("%s %q: err = %v", name, bad, err)
 			}
 		}
 	}
 	for _, bad := range []string{"2026/12/01", "2026-02-30", "2026-1-1"} {
 		setLegal(values)
-		values["DAYBOOK_LEGAL_EFFECTIVE_DATE"] = bad
+		values["NOWMENT_LEGAL_EFFECTIVE_DATE"] = bad
 		if _, err := Load(get); err == nil {
 			t.Fatalf("date %q accepted", bad)
 		}
 	}
-	values["DAYBOOK_SIGNUP_ALLOWLIST"] = "a@example.com"
+	values["NOWMENT_SIGNUP_ALLOWLIST"] = "a@example.com"
 	if _, err := Load(get); err != nil {
 		t.Fatalf("allowlist does not need legal values: %v", err)
 	}
@@ -243,9 +243,9 @@ func TestLegalValuesMatchTheWebFixture(t *testing.T) {
 	}
 	opens := func(name, value string) bool {
 		values := map[string]string{
-			"DATABASE_URL": "postgres://daybook:secret@db/daybook", "DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
-			"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "daybook@localhost",
-			"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "DAYBOOK_SIGNUP_ALLOWLIST": "open",
+			"DATABASE_URL": "postgres://daybook:secret@db/daybook", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
+			"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "nowment@localhost",
+			"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "NOWMENT_SIGNUP_ALLOWLIST": "open",
 		}
 		setLegal(values)
 		values[name] = value
@@ -254,13 +254,13 @@ func TestLegalValuesMatchTheWebFixture(t *testing.T) {
 	}
 	for _, c := range fixture.Values {
 		for _, name := range legalValueNames {
-			if name != "DAYBOOK_LEGAL_EFFECTIVE_DATE" && opens(name, c.Value) != c.Valid {
+			if name != "NOWMENT_LEGAL_EFFECTIVE_DATE" && opens(name, c.Value) != c.Valid {
 				t.Errorf("%s %q: open sign-up allowed = %v, want %v", name, c.Value, !c.Valid, c.Valid)
 			}
 		}
 	}
 	for _, c := range fixture.Dates {
-		if opens("DAYBOOK_LEGAL_EFFECTIVE_DATE", c.Value) != c.Valid {
+		if opens("NOWMENT_LEGAL_EFFECTIVE_DATE", c.Value) != c.Valid {
 			t.Errorf("date %q: open sign-up allowed = %v, want %v", c.Value, !c.Valid, c.Valid)
 		}
 	}
@@ -269,15 +269,15 @@ func TestLegalValuesMatchTheWebFixture(t *testing.T) {
 func TestTurnstileConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	setLegal(values)
 	set := func(site, secret, allowlist string) {
-		values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"], values["DAYBOOK_SIGNUP_ALLOWLIST"] = site, secret, allowlist
+		values["TURNSTILE_SITE_KEY"], values["TURNSTILE_SECRET_KEY"], values["NOWMENT_SIGNUP_ALLOWLIST"] = site, secret, allowlist
 	}
 
 	set("", "", "")
@@ -301,7 +301,7 @@ func TestTurnstileConfig(t *testing.T) {
 		}
 	}
 	set("", "", "open")
-	if _, err := Load(get); err == nil || err.Error() != "DAYBOOK_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY" {
+	if _, err := Load(get); err == nil || err.Error() != "NOWMENT_SIGNUP_ALLOWLIST=open needs TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY" {
 		t.Fatalf("open without keys: err = %v", err)
 	}
 	set("site", "secret", " OPEN ")
@@ -317,10 +317,10 @@ func TestTurnstileConfig(t *testing.T) {
 func TestSMTPFromNameConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for value, want := range map[string]string{"": "", " Nowment ": "Nowment", strings.Repeat("日", 64): strings.Repeat("日", 64)} {
@@ -340,21 +340,21 @@ func TestSMTPFromNameConfig(t *testing.T) {
 func TestEmailDailyLimitConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for value, want := range map[string]int{"": 0, "100": 100} {
-		values["DAYBOOK_EMAIL_DAILY_LIMIT"] = value
+		values["NOWMENT_EMAIL_DAILY_LIMIT"] = value
 		if config, err := Load(get); err != nil || config.EmailDailyLimit != want {
-			t.Fatalf("DAYBOOK_EMAIL_DAILY_LIMIT %q = %d, %v", value, config.EmailDailyLimit, err)
+			t.Fatalf("NOWMENT_EMAIL_DAILY_LIMIT %q = %d, %v", value, config.EmailDailyLimit, err)
 		}
 	}
 	for _, value := range []string{"0", "-5", "abc"} {
-		values["DAYBOOK_EMAIL_DAILY_LIMIT"] = value
-		if _, err := Load(get); err == nil || err.Error() != "DAYBOOK_EMAIL_DAILY_LIMIT must be a positive whole number" {
+		values["NOWMENT_EMAIL_DAILY_LIMIT"] = value
+		if _, err := Load(get); err == nil || err.Error() != "NOWMENT_EMAIL_DAILY_LIMIT must be a positive whole number" {
 			t.Errorf("%q: err = %v", value, err)
 		}
 	}
@@ -363,21 +363,21 @@ func TestEmailDailyLimitConfig(t *testing.T) {
 func TestMediaDirConfig(t *testing.T) {
 	values := map[string]string{
 		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
-		"DAYBOOK_ORIGIN": "http://127.0.0.1:4318",
+		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
-		"SMTP_FROM":      "daybook@localhost",
+		"SMTP_FROM":      "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	if config, err := Load(get); err != nil || config.MediaDir != "" {
 		t.Fatalf("unset media dir = %q, %v", config.MediaDir, err)
 	}
-	values["DAYBOOK_MEDIA_DIR"] = " /data/media "
+	values["NOWMENT_MEDIA_DIR"] = " /data/media "
 	if config, err := Load(get); err != nil || config.MediaDir != "/data/media" {
 		t.Fatalf("media dir = %q, %v", config.MediaDir, err)
 	}
-	values["DAYBOOK_MEDIA_DIR"] = "data/media"
-	if _, err := Load(get); err == nil || !strings.Contains(err.Error(), "DAYBOOK_MEDIA_DIR") {
+	values["NOWMENT_MEDIA_DIR"] = "data/media"
+	if _, err := Load(get); err == nil || !strings.Contains(err.Error(), "NOWMENT_MEDIA_DIR") {
 		t.Fatalf("relative media dir accepted: %v", err)
 	}
 }

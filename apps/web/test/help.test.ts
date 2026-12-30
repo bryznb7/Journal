@@ -17,7 +17,7 @@ test("AC-25 help page is a server page", () => {
   const page = read("app/help/page.tsx");
   assert.ok(!page.includes('"use client"'));
   assert.ok(page.includes("await connection()"));
-  assert.ok(page.includes("contactEmail(process.env.DAYBOOK_CONTACT_EMAIL)"));
+  assert.ok(page.includes("contactEmail(process.env.NOWMENT_CONTACT_EMAIL)"));
   const html = render(null);
   for (const id of IDS) {
     assert.ok(html.includes(`<section aria-labelledby="${id}"`), `section ${id}`);

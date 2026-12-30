@@ -31,7 +31,7 @@ For how the lifecycle fits together and why, read [How a change travels](../expl
 
 ## Incidents
 
-- The incident path, `.claude/skills/sdlc/references/incident.md` (`/sdlc incident <what is broken>`), opens a `size:incident`, `p1` issue, has the owner choose between a rollback and the smallest fix (or, for a data breach, guides the owner through the [Breach plan](../how-to/respond-to-a-breach.md), whose steps on the server are all the owner's), confirms recovery with `scripts/ops-check.mjs`, drafts what users are told (for an outage the text of `DAYBOOK_NOTICE`, the landing-page site notice the owner sets on the server; for a breach the email the owner sends) and ends with a blameless postmortem, after which it closes the issue, which the release stage leaves open.
+- The incident path, `.claude/skills/sdlc/references/incident.md` (`/sdlc incident <what is broken>`), opens a `size:incident`, `p1` issue, has the owner choose between a rollback and the smallest fix (or, for a data breach, guides the owner through the [Breach plan](../how-to/respond-to-a-breach.md), whose steps on the server are all the owner's), confirms recovery with `scripts/ops-check.mjs`, drafts what users are told (for an outage the text of `NOWMENT_NOTICE`, the landing-page site notice the owner sets on the server; for a breach the email the owner sends) and ends with a blameless postmortem, after which it closes the issue, which the release stage leaves open.
   Each of its decisions is a `/sdlc` comment on the issue, so `/sdlc #<n>` goes on at the first step not recorded, and an incident fix the owner chose to merge before CI's `e2e` finished is reported with e2e unverified by `.claude/skills/sdlc/references/pr.md`.
 
 ## Dependencies, improvements and measures

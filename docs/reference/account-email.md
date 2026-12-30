@@ -27,5 +27,5 @@ To receive real mail while developing, follow [Send real email from a local stac
 - Mailpit is a local capture inbox; no real mail is delivered with defaults.
 - Resend returns the same accepted response even on mail failure and logs that failure in the API.
 - Forgot-password and resend-verification answer 202 after their rate limits and bot check, and look the account up, issue the link and send it in the background (`mailLinkLater` in `routes.go`), so an existing account is answered as fast as an unknown address.
-- Links retain `DAYBOOK_ORIGIN`; the default localhost origin works only on the host computer.
-- New accounts must verify by email, so `/` must not be publicised until the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`) and a non-localhost `DAYBOOK_ORIGIN` are set.
+- Links retain `NOWMENT_ORIGIN`; the default localhost origin works only on the host computer.
+- New accounts must verify by email, so `/` must not be publicised until the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`) and a non-localhost `NOWMENT_ORIGIN` are set.

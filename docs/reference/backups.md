@@ -17,11 +17,11 @@ A run does the following:
 3. Runs `restic backup <dump> <dump>.counts data/backups/media.tar`, then `restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune`.
    Every dump has a new path, so restic's default grouping would never forget anything.
    The rules count from each host's newest snapshot, so a server that stops backing up keeps its last copies until [Retire a production machine](../how-to/retire-a-production-machine.md) removes them.
-4. Deletes local dumps older than `DAYBOOK_BACKUP_KEEP_DAYS`, only now that the copy succeeded: `find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +$KEEP -delete`.
+4. Deletes local dumps older than `NOWMENT_BACKUP_KEEP_DAYS`, only now that the copy succeeded: `find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +$KEEP -delete`.
    It never touches `backup.log`, `media.tar` or other files.
-5. Fails when `/` is more than `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85) used.
+5. Fails when `/` is more than `NOWMENT_BACKUP_MAX_DISK_PCT` (default 85) used.
 6. Appends `<UTC time> OK <dump> <sha256>`, as the last line of a good run.
-7. Pings `DAYBOOK_BACKUP_PING_URL`.
+7. Pings `NOWMENT_BACKUP_PING_URL`.
 
 The crontab line is in [launch step O6](../how-to/launch-the-production-server.md#launch-in-order):
 

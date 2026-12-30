@@ -57,5 +57,5 @@ Use this page to look up what surrounds every signed-in page: the session check,
 ## Feature flags
 
 - Feature flags are listed in the registry `lib/flags.json`, one `{since, issue, on}` entry per lower-case name, checked and reported on by `scripts/flags.mjs`.
-- A server component asks `flagOn(name)` (`lib/flags.ts`), which reads `DAYBOOK_FLAGS` on each request and is true when the entry has `on` or the comma-separated setting names it.
+- A server component asks `flagOn(name)` (`lib/flags.ts`), which reads `NOWMENT_FLAGS` on each request and is true when the entry has `on` or the comma-separated setting names it.
 - A client component never reads a flag itself: a server component passes it the boolean as a prop.

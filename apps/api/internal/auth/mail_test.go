@@ -59,9 +59,9 @@ func (m *countedMail) Send(to, subject, body string) error {
 
 func mailCountDB(t *testing.T, days ...time.Time) *pgxpool.Pool {
 	t.Helper()
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {

@@ -3,6 +3,7 @@
 Status: Accepted.
 Recorded: 2026-12-21.
 Amended: 2026-12-29, `main` does not repeat e2e for app files that passed it ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
+Amended: 2026-12-30, the images are `nowment-api` and `nowment-web`, and `release.env` holds `NOWMENT_*` keys ([0098](0098-internal-names-are-nowment.md)).
 Related: [0068](0068-postgres-major-upgrades-by-hand.md), [0079](0079-home-deploy-pulls.md), [0082](0082-changes-go-through-sdlc.md).
 Spec: `docs/superpowers/specs/2026-12-21-nowment-sdlc-design.md`, sections Releases, Incidents (step 2), Measuring the lifecycle (the deploy log) and Merge protection.
 

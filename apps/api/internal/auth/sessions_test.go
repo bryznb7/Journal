@@ -41,9 +41,9 @@ func newSessionsFixture(t *testing.T) *sessionsFixture {
 
 func newSessionsFixtureAt(t *testing.T, origin string) *sessionsFixture {
 	t.Helper()
-	databaseURL := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
 	}
 	pool, err := pgxpool.New(context.Background(), databaseURL)
 	if err != nil {

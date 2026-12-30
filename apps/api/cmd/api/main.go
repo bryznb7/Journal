@@ -75,7 +75,7 @@ func main() {
 		defer sweepTicker.Stop()
 		go runMediaSweep(ctx, sweepTicker.C, mediaFiles, store, logger)
 	} else {
-		logger.Warn("DAYBOOK_MEDIA_DIR is not set: photos and audio are turned off")
+		logger.Warn("NOWMENT_MEDIA_DIR is not set: photos and audio are turned off")
 	}
 	schedulerDone := make(chan struct{})
 	go accounts.RunPrune(ctx)

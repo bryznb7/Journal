@@ -125,5 +125,5 @@ test("a run that writes the baseline cannot pass", () => {
   const spec = readFileSync(resolve(web, "e2e/a11y.spec.ts"), "utf8").replaceAll("\r\n", "\n");
   assert.match(spec, /if \(WRITING && process\.env\.CI\) throw new Error\(/);
   assert.match(spec, /record\(key, counts\);\n      continue;/);
-  assert.match(spec, /if \(WRITING\) throw new Error\("baseline written; rerun without DAYBOOK_A11Y_WRITE_BASELINE to compare"\);/);
+  assert.match(spec, /if \(WRITING\) throw new Error\("baseline written; rerun without NOWMENT_A11Y_WRITE_BASELINE to compare"\);/);
 });
