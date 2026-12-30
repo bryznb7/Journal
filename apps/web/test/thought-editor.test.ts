@@ -1,12 +1,15 @@
 import "./dom";
 import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
+import { runInThisContext } from "node:vm";
 import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ShellContext, type NowmentContext } from "../components/app-shell";
 import { ThoughtEditorPage } from "../features/thoughts/thought-editor-page";
+import { pendingDraftLinks, userDraftKeys } from "../lib/drafts";
+import { moveOldStorageScript, oldDraftPrefixes } from "../lib/old-names";
 import type { Thought } from "../lib/types";
 
 type Call = { method: string; path: string; body: unknown };
@@ -18,17 +21,26 @@ const saved: Thought = { id: 42, typeId: null, typeName: "Uncategorized", title:
 let root: Root;
 let calls: Call[];
 let visits: string[];
+let account: () => Response;
+const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   localStorage.clear();
   calls = [];
   visits = [];
+  account = () => Response.json({ id: "1" });
+  globalThis.fetch = (async (url) => {
+    assert.equal(url, "/api/auth/me");
+    return account();
+  }) as typeof fetch;
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
 
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.replaceChildren();
+  globalThis.fetch = realFetch;
+  Reflect.deleteProperty(navigator, "clipboard");
 });
 
 async function openEditor(id: number | null, answer: Answer) {
@@ -143,4 +155,163 @@ test("a late answer for a thought already left does not disturb the one now open
 
   assert.doesNotMatch(document.body.textContent ?? "", /Thought not found\./);
   assert.equal(field("Thought").disabled, false);
+});
+
+const deletedElsewhere: Answer = (call) => {
+  if (/^\/api\/thoughts\/\d+$/.test(call.path)) throw Object.assign(new Error("Request failed."), { status: 404 });
+  return emptyJournal(call);
+};
+
+test("a thought deleted on another device still shows the unsent changes this device holds", async () => {
+  const draft = JSON.stringify({ typeId: null, title: "Balcony", content: "Basil needs more water" });
+  localStorage.setItem("nowment:1:thought:42", draft);
+  await openEditor(42, deletedElsewhere);
+
+  assert.match(document.body.textContent ?? "", /This thought no longer exists\./);
+  assert.equal(document.querySelector("pre")?.textContent, "Balcony\n\nBasil needs more water");
+  assert.equal(localStorage.getItem("nowment:1:thought:42"), draft, "the draft is kept");
+});
+
+const goneDraft = "nowment:1:thought:42";
+const unsent = JSON.stringify({ typeId: 7, title: "Balcony", content: "Basil needs more water" });
+const gardenType = { id: 7, name: "Garden", createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" };
+const pendingLinks = () => pendingDraftLinks(userDraftKeys(localStorage, "1"), "1", "2026-12-24");
+const writes = () => calls.filter((call) => call.method !== "GET");
+
+function holdUnsent(value = unsent) {
+  localStorage.setItem(goneDraft, value);
+  localStorage.setItem(`${goneDraft}:base`, saved.updatedAt);
+}
+
+test("the unsent changes to a deleted thought can be copied, and copying keeps them", async () => {
+  holdUnsent();
+  const copied: string[] = [];
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { copied.push(text); } }, configurable: true });
+  await openEditor(42, deletedElsewhere);
+  await press("Copy text");
+
+  assert.deepEqual(copied, ["Balcony\n\nBasil needs more water"]);
+  assert.match(document.querySelector("section [role=status]")?.textContent ?? "", /Copied\./);
+  assert.equal(localStorage.getItem(goneDraft), unsent);
+
+  Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+  await press("Copy text");
+  assert.match(document.body.textContent ?? "", /Copy failed\. Select the text and copy it yourself\./);
+});
+
+test("discarding the unsent changes to a deleted thought removes them and their link", async () => {
+  holdUnsent();
+  assert.deepEqual(pendingLinks().map((link) => link.href), ["/thoughts/42"]);
+  await openEditor(42, deletedElsewhere);
+  assert.deepEqual(pendingLinks().map((link) => link.href), ["/thoughts/42"], "opening the thought discards nothing");
+  await press("Discard draft");
+
+  assert.deepEqual(pendingLinks(), []);
+  assert.equal(localStorage.length, 0);
+  assert.match(document.body.textContent ?? "", /Thought not found\./);
+  assert.deepEqual(writes(), []);
+  await until(() => document.activeElement?.id === "thought-leaf-title", "focus moves to the heading");
+});
+
+test("discarding shows, and keeps, text that another tab wrote meanwhile", async () => {
+  holdUnsent();
+  await openEditor(42, deletedElsewhere);
+  const newer = JSON.stringify({ typeId: null, title: null, content: "Written in the other tab" });
+  localStorage.setItem(goneDraft, newer);
+  await press("Discard draft");
+
+  assert.equal(localStorage.getItem(goneDraft), newer);
+  assert.equal(document.querySelector("pre")?.textContent, "Written in the other tab");
+});
+
+test("the unsent changes to a deleted thought can be saved as a new thought, with their type while it exists", async () => {
+  for (const [types, typeId] of [[[gardenType], 7], [[], null]] as const) {
+    calls = [];
+    visits = [];
+    holdUnsent();
+    await openEditor(42, (call) => {
+      if (call.method === "POST" && call.path === "/api/thoughts") {
+        assert.equal(localStorage.getItem(goneDraft), unsent, "the draft is kept until the save lands");
+        return { ...saved, id: 77 };
+      }
+      return call.path === "/api/thought-types" ? types : deletedElsewhere(call);
+    });
+    await press("Save as new thought");
+    await until(() => visits.length > 0, "the page leaves for the new thought");
+
+    assert.deepEqual(writes(), [{ method: "POST", path: "/api/thoughts", body: { typeId, title: "Balcony", content: "Basil needs more water" } }]);
+    assert.deepEqual(visits, ["/thoughts/77"]);
+    assert.equal(localStorage.length, 0);
+    await openEditor(null, emptyJournal);
+  }
+});
+
+test("a failed save as a new thought keeps the text, says why, and can be tried again", async () => {
+  holdUnsent();
+  const answers: (() => unknown)[] = [
+    () => { throw Object.assign(new Error("Nowment is full."), { status: 413, code: "storage_full" }); },
+    () => { throw new Error("The answer was lost."); },
+    () => ({ ...saved, id: 77 })
+  ];
+  await openEditor(42, (call) => call.method === "POST" ? answers.shift()!() : deletedElsewhere(call));
+
+  account = () => Response.json({ id: "2" });
+  await press("Save as new thought");
+  await until(() => /Your account changed\. Reload to continue\./.test(document.body.textContent ?? ""), "the changed account is reported");
+  assert.deepEqual(writes(), [], "nothing is sent for another account");
+
+  account = () => Response.json({ id: "1" });
+  for (const problem of [/Nowment is full\./, /It may already be saved as a new thought\./]) {
+    await press("Save as new thought");
+    await until(() => problem.test(document.body.textContent ?? ""), `the page says ${problem}`);
+    assert.equal(localStorage.getItem(goneDraft), unsent);
+    assert.deepEqual(visits, []);
+  }
+
+  await press("Save as new thought");
+  await until(() => visits.length > 0, "the third save lands");
+  assert.equal(writes().length, 3);
+  assert.equal(localStorage.length, 0);
+});
+
+test("a new thought that was already created from the unsent changes is not created twice", async () => {
+  holdUnsent();
+  localStorage.setItem(`${goneDraft}:created`, "77");
+  await openEditor(42, (call) => call.method === "PUT" && call.path === "/api/thoughts/77" ? { ...saved, id: 77 } : deletedElsewhere(call));
+  await press("Save as new thought");
+  await until(() => visits.length > 0, "the page leaves for the thought already created");
+
+  assert.deepEqual(writes().map((call) => `${call.method} ${call.path}`), ["PUT /api/thoughts/77"]);
+  assert.deepEqual(visits, ["/thoughts/77"]);
+});
+
+test("unreadable or empty changes to a deleted thought can only be discarded or copied", async () => {
+  holdUnsent("{not a draft");
+  await openEditor(42, deletedElsewhere);
+  assert.equal(document.querySelector("pre")?.textContent, "{not a draft");
+  assert.ok(button("Copy text"));
+  assert.ok(!button("Save as new thought"));
+  await press("Discard draft");
+  assert.equal(localStorage.length, 0);
+
+  await openEditor(null, emptyJournal);
+  holdUnsent(JSON.stringify({ typeId: null, title: null, content: "" }));
+  await openEditor(42, deletedElsewhere);
+  assert.equal(document.querySelectorAll("pre").length, 0);
+  assert.ok(!button("Copy text") && !button("Save as new thought"));
+  await press("Discard draft");
+  assert.equal(localStorage.length, 0);
+});
+
+test("unsent changes stored under the old name are shown for a deleted thought too", async () => {
+  const oldDraft = `${oldDraftPrefixes("1")[1]}42`;
+  localStorage.setItem(oldDraft, unsent);
+  localStorage.setItem(`${oldDraft}:base`, saved.updatedAt);
+  runInThisContext(moveOldStorageScript);
+  await openEditor(42, deletedElsewhere);
+
+  assert.match(document.body.textContent ?? "", /This thought no longer exists\./);
+  assert.equal(document.querySelector("pre")?.textContent, "Balcony\n\nBasil needs more water");
+  await press("Discard draft");
+  assert.equal(localStorage.length, 0);
 });

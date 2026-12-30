@@ -26,6 +26,9 @@ Two devices can hold the same day open, and neither knows about the other.
 Nowment lets the later save win and keeps the replaced text as a version, so neither text is lost ([ADR 0021](../adr/0021-journal-version-history.md)).
 A draft that was started from an older text is different, since saving it would undo newer writing, so the page asks.
 
+A thought can also be deleted on one device while another still holds changes to it.
+Those changes have no thought left to be saved into, so the page shows them and lets the writer save them as a new thought, copy them or discard them ([ADR 0102](../adr/0102-unsent-changes-outlive-a-deleted-thought.md)).
+
 ## Starting with no connection at all
 
 The journal's pages come from the server, so they cannot open offline.

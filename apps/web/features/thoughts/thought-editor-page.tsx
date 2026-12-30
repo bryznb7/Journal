@@ -17,13 +17,14 @@ import { checkAccount } from "../../lib/api";
 import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
-import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, thoughtDeletes, type ThoughtDraft } from "../../lib/thoughts";
+import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, thoughtDeletes, thoughtDraftText, type ThoughtDraft } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 import { useAutosave } from "../journal/use-autosave";
 import { ThoughtsScreen } from "./thought-list-page";
 import { ThoughtMissing } from "./thought-missing";
 import { addTagToLine, createdLabel, dropTag, joinTagLine, savedAtLabel, splitTagLine, thoughtsHref, type ThoughtFilters } from "./thought-view";
 import { TypeDot } from "./type-dot";
+import { UnsentThought } from "./unsent-thought";
 import styles from "./thought-editor.module.css";
 
 const emptyThought: ThoughtDraft = { typeId: null, title: null, content: "" };
@@ -48,7 +49,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   const [place, setPlace] = useState<Place | null>(null);
   const [loadedKey, setLoadedKey] = useState("");
   const [error, setError] = useState("");
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<{ unsent: string | null } | null>(null);
   const [corruptDraft, setCorruptDraft] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState("");
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -85,7 +86,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     if (!saver) return;
     setLoadedKey("");
     setError("");
-    setMissing(false);
+    setMissing(null);
     setCorruptDraft(null);
     setConflict(null);
   });
@@ -127,7 +128,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
       if (resume) void saver.flush();
     }).catch((cause: Error) => {
       if (!controller.signal.aborted && cause.name !== "AbortError") {
-        if (id !== null && (cause as Error & { status?: number }).status === 404) setMissing(true);
+        if (id !== null && (cause as Error & { status?: number }).status === 404) setMissing({ unsent: saver.restore() });
         else setError(cause.message || "Unable to load thought.");
       }
     });
@@ -203,6 +204,11 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     });
     router.push(thoughtsHref("/thoughts", filters));
   };
+  if (missing && missing.unsent !== null) return <UnsentThought key={missing.unsent} draftKey={draftKey} stored={missing.unsent} filters={filters} onSaved={onSaved}
+    onDiscarded={(left) => {
+      setMissing({ unsent: left });
+      window.requestAnimationFrame(() => document.getElementById("thought-leaf-title")?.focus());
+    }} />;
   if (missing) return <ThoughtMissing filters={filters} />;
 
   const saveText = saveStatus === "Saving" ? "Saving…" : saveStatus === "Saved securely" ? (savedFresh || !savedAt ? "Saved just now" : savedAtLabel(savedAt)) : saveStatus === "Save failed" ? "Not saved" : saveStatus === "Offline" ? "Can't reach Nowment. Kept on this device, will retry" : saveStatus === "Account changed" ? accountChanged : saveStatus === "Outdated" ? "Reload to continue" : "";
@@ -237,7 +243,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     </div>
     {error && <div role="alert" className={styles.notice}><p>{error}</p><button type="button" className="secondary" onClick={() => setRevision((value) => value + 1)}>Retry thought</button></div>}
     {corruptDraft !== null && <div role="alert" className={styles.notice}><p>Your saved draft could not be read. It remains in this browser. Copy what you need from it below, then discard it to keep editing this thought.</p><pre>{corruptDraft}</pre><button type="button" onClick={discardCorruptDraft}>Discard draft</button></div>}
-    {conflict !== null && <DraftConflict text={[conflict.draft.title, conflict.draft.content].filter(Boolean).join("\n\n")}
+    {conflict !== null && <DraftConflict text={thoughtDraftText(conflict.draft)}
       onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
       onUse={() => {
         setValue(conflict.draft);

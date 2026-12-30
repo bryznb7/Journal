@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import type { BrowserContext, Page, Request, Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ import { reviewYear } from "../lib/dashboard-stats";
 import { otherDaysBefore } from "../lib/memories";
 import { goalEndsOn } from "../lib/wishlist";
 import backup from "./fixtures/nowment-backup.json";
-import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, sealWishes, test, trustDevice } from "./journal";
+import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, sealWishes, test, trustDevice, writeHeaders } from "./journal";
 import { daysDuring, oneOf, pathDay } from "./today";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
@@ -784,6 +785,56 @@ test("a tagged row shows its tag once, and a missing thought offers a way back",
   await expect(page.getByRole("link", { name: "Back to thoughts" })).toHaveAttribute("href", "/thoughts");
   await expect(page.getByRole("button", { name: "Retry thought" })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveCount(0);
+});
+
+test("unsent changes to a thought deleted on another device can be copied, saved as a new thought or discarded", async ({ context, page }, testInfo) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const user = await userIdOf(page);
+  const thoughtId = () => new URL(page.url()).pathname.split("/").pop()!;
+  const drafts = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes(":thought:")));
+  const text = "Synthetic shared title\n\nSynthetic unsent words";
+  const openDeleted = async () => {
+    await expect(page).toHaveURL(/\/thoughts\/\d+$/);
+    const id = thoughtId();
+    await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveValue("Synthetic shared title");
+    await page.goto("/dashboard");
+    await seed(page, {
+      [`nowment:${user}:thought:${id}`]: JSON.stringify({ typeId: null, title: "Synthetic shared title", content: "Synthetic unsent words" }),
+      [`nowment:${user}:thought:${id}:base`]: STALE_BASE
+    });
+    expect((await page.request.delete(`/api/thoughts/${id}`, { headers: writeHeaders() })).ok()).toBe(true);
+    await page.reload();
+    await page.getByRole("link", { name: `Thought ${id}`, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "This thought no longer exists." })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Unsaved text" })).toHaveText(text);
+    return id;
+  };
+
+  await page.goto("/thoughts");
+  await page.getByRole("textbox", { name: "Your thought" }).fill("Synthetic shared title\nSynthetic saved words");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: /Synthetic shared title/ }).click();
+  const first = await openDeleted();
+  await page.screenshot({ path: testInfo.outputPath("after.png") });
+  await fits(page, "the deleted thought");
+  expect((await new AxeBuilder({ page }).include("section[aria-labelledby=thought-leaf-title]").analyze()).violations).toEqual([]);
+
+  await page.getByRole("button", { name: "Copy text" }).click();
+  await expect(page.getByText("Copied.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+
+  await page.getByRole("button", { name: "Save as new thought" }).click();
+  await expect(page).not.toHaveURL(new RegExp(`/thoughts/${first}$`));
+  await expect(page.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Synthetic unsent words");
+  await expect.poll(drafts).toEqual([]);
+
+  const second = await openDeleted();
+  await page.getByRole("button", { name: "Discard draft" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Thought not found." })).toBeFocused();
+  expect(await drafts()).toEqual([]);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: `Thought ${second}`, exact: true })).toHaveCount(0);
 });
 
 test("a captured thought is deleted with Undo from its page", async ({ page }) => {
