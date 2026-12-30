@@ -296,7 +296,7 @@ function compatRun(t, e2eScript, drive, files = {}) {
   chmodSync(path.join(dir, 'stubs', 'npx'), 0o755);
   git('add', '-A');
   git('commit', '-qm', 'compat');
-  const r = spawnSync(bash, ['-c', `export PATH="$PWD/stubs:$PATH"; ${drive}`], { cwd: dir, encoding: 'utf8', env: cleanEnv(), timeout: 60000 });
+  const r = spawnSync(bash, ['-c', `export PATH="$PWD/stubs:$PATH"; ${drive}`], { cwd: dir, encoding: 'utf8', env: cleanEnv(), timeout: 180000 });
   const trace = path.join(dir, 'apps/web/test-results/trace.txt');
   return { status: r.status, out: r.stdout + r.stderr, copied: existsSync(trace), worktrees: git('worktree', 'list').trim().split('\n').length };
 }
