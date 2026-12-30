@@ -203,6 +203,7 @@
     "places": {
       "docs/how-to/deploy-a-release.md": ["DAYBOOK_VERSION", "daybook-api"],
       "docs/how-to/operate-the-server.md": ["daybook-api", "daybook-web"],
+      "docs/how-to/restore-production.md": ["daybook", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "docs/how-to/roll-back-a-release.md": ["DAYBOOK_*", "DAYBOOK_VERSION", "daybook"],
       "docs/reference/ci-and-release-workflows.md": ["DAYBOOK_*", "DAYBOOK_E2E_RELEASE_ENV", "daybook-*"],
       "docs/reference/local-gate.md": ["daybook"],
@@ -232,7 +233,7 @@
       "start.cmd": ["daybook-self", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "test/backup-postgres-windows.test.js": ["daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1"],
       "test/backup-postgres.test.js": ["daybook-20200101-000000.dump", "daybook-20200101-000000.dump.counts", "daybook-20200103-000000.dump"],
-      "test/move-to-nowment.test.js": ["DAYBOOK_/m.test", "DAYBOOK_LEGAL_HOST", "DAYBOOK_NOTE", "DAYBOOK_NOTICE", "DAYBOOK_PORT", "_daybook-", "daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1", "daybook-self-proxy-1", "daybook-self-web-1", "daybook-self.env", "daybook-self_", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
+      "test/move-to-nowment.test.js": ["DAYBOOK_/m.test", "DAYBOOK_FLAGS", "DAYBOOK_LEGAL_HOST", "DAYBOOK_NOTE", "DAYBOOK_NOTICE", "DAYBOOK_ORIGIN", "DAYBOOK_PORT", "_daybook-", "daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1", "daybook-self-mailpit-1", "daybook-self-proxy-1", "daybook-self-web-1", "daybook-self.env", "daybook-self_", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "test/start.test.js": ["daybook-self", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres", "x_daybook-self_daybook-postgres"]
     }
   },
