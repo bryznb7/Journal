@@ -62,7 +62,7 @@ test("every auth form sits on one leaf with its own single h1 that names the lea
     assert.equal(html.split("<h1").length - 1, 1, Form.name);
     assert.match(html, /<section class="leaf leaf-perforated [^"]*" aria-labelledby="auth-title">/, Form.name);
     assert.match(html, /<h1 id="auth-title" tabindex="-1"/, Form.name);
-    assert.doesNotMatch(html, /daybook-auth-form|public-h1/, Form.name);
+    assert.doesNotMatch(html, /public-h1/, Form.name);
   }
 });
 

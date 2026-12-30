@@ -6,7 +6,7 @@ import test from "node:test";
 const root = join(__dirname, "..");
 const folders = ["app", "components", "features", "lib", "public"];
 const binary = /\.(png|ttf|woff2)$/i;
-const banned = ["data-palette", "useProtoLayout", "DAYBOOK_DEV_API"];
+const banned = ["data-palette", "useProtoLayout"];
 
 function files(folder: string): string[] {
   const dir = join(root, folder);

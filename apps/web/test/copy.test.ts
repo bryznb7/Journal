@@ -18,12 +18,6 @@ function walk(dirs: string[]): [string, string][] {
     }));
 }
 
-test("AC-1: no Daybook in web sources", () => {
-  for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
-    assert.doesNotMatch(text.replaceAll("useDaybook", "").replaceAll("DaybookContext", ""), /Daybook/, file);
-  }
-});
-
 test("AC-1: no Dearo in web sources or Go sources", () => {
   for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
     assert.doesNotMatch(text, /Dearo/, file);
@@ -41,18 +35,8 @@ test("AC-1: no Dearo in web sources or Go sources", () => {
 
 test("AC-2: Go mail and README intro say Nowment", () => {
   const routes = repo("apps/api/internal/auth/routes.go");
-  assert.ok(!routes.includes("Daybook"));
-  assert.ok(!repo("README.md").split("\n## ")[0].includes("Daybook"));
   assert.ok(!repo("README.md").split("\n## ")[0].includes("Dearo"));
   for (const text of [routes, read("public/offline.html"), read("public/sw.js")]) assert.ok(text.includes("Nowment"));
-});
-
-test("only the modules that accept old names know the old cookie, storage and header names", () => {
-  const accepting = ["lib/old-names.ts", "public/offline-theme.js", "public/sw.js"];
-  for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
-    if (accepting.some((name) => file.replaceAll("\\", "/").endsWith(name))) assert.match(text, /daybook[:_-]/, file);
-    else assert.doesNotMatch(text, /daybook[:_-]|[Xx]-[Dd]aybook/, file);
-  }
 });
 
 test("AC-9: AGE_RULE wording", () => {

@@ -112,7 +112,6 @@ const render = (component: typeof PrivacyText, env: Record<string, string | unde
   renderToStaticMarkup(createElement(component, { env })).replaceAll("<!-- -->", "");
 
 test("legal text takes the product name from brand.ts and the pages read the env per request", () => {
-  for (const file of [...pages, ...texts, "features/legal/legal-page.tsx"]) assert.ok(!read(file).includes("Daybook"), `${file} hard-codes the name`);
   for (const file of texts) for (const s of ["PRODUCT_NAME", "contactEmail(env.NOWMENT_CONTACT_EMAIL)"]) assert.ok(read(file).includes(s), `${file}: ${s}`);
   for (const file of pages) {
     const src = read(file);

@@ -42,7 +42,7 @@ const aged = ['daybook-20200101-000000.dump', 'daybook-20200101-000000.dump.coun
 const kept = ['daybook-20200103-000000.dump', 'nowment-20200103-000000.dump'];
 const other = 'before-upgrade.dump';
 
-function run({ repo = 'b2:bucket:daybook', resticExit = 0, tarExit = 0, names = { NOWMENT_BACKUP_PING_URL: ping } } = {}) {
+function run({ repo = 'b2:bucket:nowment', resticExit = 0, tarExit = 0, names = { NOWMENT_BACKUP_PING_URL: ping } } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'backup-postgres-'));
   try {
     for (const d of ['stubs', 'scripts', 'data/backups']) mkdirSync(path.join(dir, d), { recursive: true });

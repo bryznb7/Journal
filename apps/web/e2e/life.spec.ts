@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import backup from "./fixtures/daybook-backup.json";
+import backup from "./fixtures/nowment-backup.json";
 import { lifeRowLabel, lifeSummary, lifeWeeks, type LifeWeeks } from "../lib/life-weeks";
 import { expect, restoreBackup, test, writeHeaders } from "./journal";
 import { pathDay } from "./today";

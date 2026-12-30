@@ -150,7 +150,7 @@ test('counts parses the documented format', () => {
 });
 
 test('counts rejects a stray line and never echoes it', () => {
-  const text = `${PASTE}owner@example.com\ndaybook=#\n`;
+  const text = `${PASTE}owner@example.com\nnowment=#\n`;
   assert.deepEqual(checkCounts(text), { ok: false, badLines: 2 });
   const file = join(mkdtempSync(join(tmpdir(), 'ops-check-')), 'paste.txt');
   writeFileSync(file, text);
