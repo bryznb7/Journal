@@ -183,7 +183,7 @@ Pages:
 
 Code:
 
-- `.claude/skills/`: the `sdlc`, `bug-hunt`, `docs-drift` and `delete-comment` skills.
+- `.claude/skills/`: the `sdlc`, `bug-hunt`, `docs-drift` and `delete-comment` skills, and `run-nowment`, which runs the app on its own throwaway stack and drives it in a browser.
 - `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs`, `scripts/sdlc-measures.mjs` and `scripts/flags.mjs`: labels, the deploy log, the monthly measures and feature flags.
 - `scripts/ops-check.mjs`: the checks from outside the server.
 - `docs/agents/`: the settings Matt's skills read.
