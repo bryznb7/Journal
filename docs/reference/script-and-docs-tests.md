@@ -27,8 +27,9 @@ Use this page to look up what the tests under `test/` cover, and how the docs an
 ## Docs
 
 - `test/docs-paths.test.js` checks that every relative link in `README.md`, `AGENTS.md`, `CODING_STANDARDS.md`, `SECURITY.md` and `docs/` (except `docs/superpowers/`) resolves to a file git tracks, anchors included, with `scripts/docs-check.mjs`.
-- It also checks the paths named in `docs/CODEBASE.md` and the pages under `docs/tutorials/`, `docs/how-to/`, `docs/reference/` and `docs/explanation/`: each backticked token outside a fenced block that contains a `/`, does not start with one, and holds only letters, digits, `_`, `.`, `@`, `-`, `/`, parentheses and square brackets, after a trailing `:line` is dropped.
-  It skips packages that start with `@` or `next/`, media types, `linux/` platforms, `.com`, `.co` and `.io` hosts, `origin/` and `bryznb7/` git refs, and tokens that hold `vX.Y.Z` or `YYYY`.
+- It also checks the paths named in `docs/CODEBASE.md`, the pages under `docs/tutorials/`, `docs/how-to/`, `docs/reference/` and `docs/explanation/`, and what agents read first: `README.md`, `AGENTS.md`, `CODING_STANDARDS.md`, `SECURITY.md`, `PRODUCT.md`, `docs/agents/` and `.claude/skills/`.
+  A path is each backticked token outside a fenced block that contains a `/`, does not start with one, and holds only letters, digits, `_`, `.`, `@`, `-`, `/`, parentheses and square brackets, after a trailing `:line` is dropped.
+  It skips packages that start with `@` or `next/`, media types, `linux/` platforms, `.com`, `.co` and `.io` hosts, `origin/` and `bryznb7/` git refs, and tokens that hold `vX.Y.Z`, `YYYY` or `...`.
 - Each remaining path must be tracked by git under the repository root, `apps/web/`, `apps/api/` or `apps/api/db/`, except the run-time paths `deploy/.env`, `data/`, `apps/web/.auth/` and `apps/web/test-results/`.
 - An ignored or not yet added file on disk does not count, so the check gives the same answer locally as on a clean CI checkout.
 - A third check fails when a maintained doc or a skill names a section that moved out of the README into `docs/how-to/` or `docs/reference/`.
