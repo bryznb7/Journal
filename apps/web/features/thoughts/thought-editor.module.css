@@ -228,7 +228,8 @@ section.leaf {
   text-wrap: pretty;
 }
 
-.notice pre {
+.notice pre,
+.unsentText {
   width: 100%;
   max-height: 20rem;
   margin: 0;
@@ -260,6 +261,15 @@ section.leaf {
   margin: 0;
   color: var(--ink-2);
   text-wrap: pretty;
+}
+
+section.leaf.unsent {
+  padding-bottom: 16px;
+}
+
+.unsentText {
+  margin-top: 8px;
+  font-family: var(--reading);
 }
 
 .missingActions {

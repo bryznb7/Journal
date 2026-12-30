@@ -10,6 +10,20 @@ It stops the containers of the older `daybook-local` project if there are any, t
 On a PC whose data is still in the `daybook-self` stack, it starts nothing and asks for the data move first; follow [Move the PC to the Nowment names](move-the-pc-to-the-nowment-names.md).
 It deletes neither the older project's PostgreSQL volume nor the ignored `data/` backups.
 
+## Update to a new release
+
+1. [Make a backup now](back-up-the-local-database.md#make-a-backup-now), and go on only when the last line of `data/backups/backup.log` says `OK`.
+2. In PowerShell, from the folder of the main checkout, switch to the release's tag, such as `v1.2.0`:
+
+   ```powershell
+   git fetch --tags
+   git checkout v1.2.0
+   ```
+
+3. Run `start.cmd`.
+   It builds the release and applies its migrations.
+4. Check that you can open a recent day and a day with a photo, and that a new line saves.
+
 ## Come back after a restart
 
 1. In Docker Desktop, open **Settings**, then **General**, and turn on **Start Docker Desktop when you sign in to your computer**.

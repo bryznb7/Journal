@@ -17,7 +17,7 @@ Nowment is a self-hosted multi-user journal: daily entries, thoughts, wishlist, 
 
 ## Operating Context
 
-- Production is a VPS reached over SSH by the owner only. `scripts/ops-check.mjs` checks it from outside.
+- Production is the `nowment-self` stack on the owner's Windows PC. No Linux server runs Nowment yet; the server runbook and `scripts/ops-check.mjs` are for when one does.
 
 ## Evidence on Hand
 

@@ -184,9 +184,10 @@ test("ci.sh scans the whole git history for secrets, redacted", () => {
   const ci = root("scripts/ci.sh");
   assert.match(ci, /step "secret scan \(gitleaks\)"/);
   assert.match(ci, /ghcr\.io\/gitleaks\/gitleaks:v\d+\.\d+\.\d+/);
-  for (const s of ["--redact", "--exit-code 1", '"--log-opts=$head --tags --remotes"', "head=$(git rev-parse HEAD)", "git rev-parse --git-common-dir"]) assert.ok(ci.includes(s), s);
+  for (const s of ["--redact", "--exit-code 1", 'scan_range="$head --tags --remotes"', 'scan_range="$head --not --tags --remotes"', '"--log-opts=$scan_range"', "head=$(git rev-parse HEAD)", "git rev-parse --git-common-dir"]) assert.ok(ci.includes(s), s);
   assert.match(ci, /git rev-parse --is-shallow-repository\)" = true/, "a shallow clone must fail");
   assert.ok(ci.includes("[1-9][0-9]* commits scanned"), "a scan that read nothing must fail");
+  assert.ok(ci.indexOf('step "secret scan') < ci.indexOf('step "npm test'), "the scan runs before the slow steps");
   assert.match(root(".gitleaks.toml"), /useDefault = true/);
   assert.match(block(root(".github/workflows/ci.yml"), "ci"), /fetch-depth: 0/);
 });

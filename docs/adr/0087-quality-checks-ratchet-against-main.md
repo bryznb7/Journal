@@ -4,6 +4,7 @@ Status: Accepted.
 Recorded: 2026-12-23.
 Amended: 2026-12-24, the accessibility scan covers the dark theme and open dialogs, menus and forms, and the e2e projects run on full Chromium (issues #83 and #125).
 Amended: 2026-12-29, the N-1 job is also skipped for a change that cannot affect the running app, and when its exact inputs already passed ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
+Amended: 2026-12-30, the secret scan runs first, and before every push it scans the new commits.
 Related: [0001](0001-code-carries-no-comments.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0085](0085-sdlc-plans-run-as-a-session-chain.md).
 Spec: [the SDLC design](../superpowers/specs/2026-12-21-nowment-sdlc-design.md), sections Gap fillers, The seven additions (items 2 and 3), Accessibility, Merge protection and Documentation.
 
@@ -17,7 +18,8 @@ Agents write the commits, so a check that an agent can loosen or regenerate in t
 ## Decision
 
 `npm test` checks that relative links in the maintained docs resolve and that paths named in the codebase docs exist, opens the decrypt fixtures, and checks the accessibility scan's page list and baseline.
-`scripts/ci.sh` scans the git history with gitleaks and holds the coverage floors, and `--fast`, which the pre-push hook runs, checks only the web floor and skips the scan.
+`scripts/ci.sh` scans the git history with gitleaks and holds the coverage floors, and `--fast`, which the pre-push hook runs, checks only the web floor and scans only the commits that no tag or remote-tracking ref holds yet.
+The scan runs before the other steps, because a finding means rewriting a commit, which is easy only until it is pushed or built on.
 The e2e run scans pages, and the dialogs, menus and forms opened on them, with axe against WCAG 2.0 to 2.2 levels A and AA, in the light and the dark theme.
 Both Playwright projects run on `channel: "chromium"`, the full browser in its headless mode, because the default headless shell reports `Notification.permission` as `denied` whatever a test grants, so the reminder card could only be tested against an override.
 On pull requests, the `n-1 compatibility` job runs the previous release against this branch's migrations.
@@ -48,7 +50,7 @@ Web coverage counts only the files the unit tests load, so it shows drops and ov
 The accessibility scan sees only the listed pages and surfaces, not every state a page can reach, and a scanner catches only part of WCAG, so the design's quarterly manual pass stays.
 The baseline started empty, with no violation on any scanned page in either project.
 A trace holds synthetic text and the throwaway account's credentials and journal key, for a stack that is deleted when the run ends.
-The secret scan does not run before a push, so it first sees a commit on a full local run or in CI.
+Without Docker, or in a clone without the hook, the secret scan does not run before a push, so it first sees a commit on a full local run or in CI.
 A change that has to loosen a ratchet fails these checks, and only the owner can decide to merge it anyway.
 
 ## Code

@@ -249,3 +249,42 @@ test('the mandate is asked with the ticket breakdown, and every page that names 
   const agents = text('AGENTS.md');
   assert.ok(agents.slice(agents.indexOf('## Owner\'s calls'), agents.indexOf('## Privacy')).includes('references/unattended.md'), 'AGENTS.md Owner\'s calls');
 });
+
+test('verify stages the whole change before its first check', () => {
+  const [stage, checks] = stepsOf('verify.md').slice(1);
+  assert.match(stage, /^1\. \*\*Stage the change\*\*/);
+  for (const s of ['`git add`', '`git status --porcelain --untracked-files=all`', 'by name', 'no `??` or ` D` line', '`git ls-files`', 'never staged', 'Each time verify runs', 'after this step']) assert.ok(stage.includes(s), s);
+  assert.doesNotMatch(stage, /npm test|scripts\//);
+  assert.match(checks, /^2\. \*\*[^*]*checks/);
+});
+
+test('verify runs the same tiers as the AGENTS.md verification gate', () => {
+  const agents = text('AGENTS.md');
+  const gate = agents.slice(agents.indexOf('## Verification gate'), agents.indexOf('## Where things are'));
+  const checks = stepsOf('verify.md').find((s) => s.startsWith('2. '));
+  assert.ok(checks.includes('(../../../../AGENTS.md#verification-gate)'), 'links the gate');
+  const commands = (source, start) => {
+    const line = source.split(/\r?\n/).find((l) => l.trimStart().startsWith(start));
+    assert.ok(line, start);
+    return ['bash scripts/ci.sh', 'npm test', 'bash scripts/prose.sh'].filter((c) => line.split(' passes (')[0].includes(`\`${c}\``));
+  };
+  for (const [tier, wanted] of [
+    ['- A change under `apps/`', ['bash scripts/ci.sh']],
+    ['- A change to the docs', ['npm test', 'bash scripts/prose.sh']],
+    ['- Any other change', ['npm test']],
+  ]) {
+    assert.deepEqual(commands(gate, tier), wanted, `AGENTS.md: ${tier}`);
+    assert.deepEqual(commands(checks, tier), wanted, `verify.md: ${tier}`);
+  }
+  assert.match(checks, /every tier the change touches/);
+  assert.ok(checks.includes("**unverified (left to CI's `ci` job)**"), 'a check outside the tier is reported');
+});
+
+test('verify leaves n-1 compatibility to CI for every path its CI result depends on', () => {
+  const inputs = text('scripts/ci-plan.mjs').match(/^const n1Inputs = \[([^\]]*)\];$/m);
+  assert.ok(inputs, 'scripts/ci-plan.mjs lists the inputs of the n-1 job');
+  const paths = inputs[1].replace(/\bworkflow\b/, "'.github/workflows/ci.yml'").match(/'[^']+'/g).map((s) => s.slice(1, -1));
+  assert.ok(paths.includes('apps/api/db/migrations') && paths.length >= 5, paths.join());
+  const step = stepsOf('verify.md').find((s) => s.startsWith('4. ')) ?? '';
+  for (const s of ['`n-1 compatibility`', '**unverified (left to CI)**', '`plan` job decides', 'Do not run it locally', '(unattended.md)', ...paths.map((p) => `\`${p}\``)]) assert.ok(step.includes(s), s);
+});

@@ -21,6 +21,10 @@ export function parseThoughtDraft(value: string): ThoughtDraft {
   return { typeId: item.typeId as number | null, title: item.title as string | null, content: item.content };
 }
 
+export function thoughtDraftText(draft: ThoughtDraft): string {
+  return [draft.title, draft.content].filter(Boolean).join("\n\n");
+}
+
 export function createThoughtSave<T extends Pick<Thought, "id">>(request: (path: string, init: RequestInit) => Promise<T>, initialId: number | null, draftKey?: string, storage?: DraftStorage) {
   let id = initialId;
   let created = false;
