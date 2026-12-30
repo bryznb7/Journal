@@ -1,0 +1,4 @@
+services:
+  mailpit:
+    ports: !override
+      - 127.0.0.1:${NOWMENT_RUN_MAIL_PORT}:8025
