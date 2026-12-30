@@ -8,6 +8,7 @@ Use for an unsafe rollback, a damaged database or a lost VPS.
 2. Get the dump and the `media.tar` taken with it: from `data/backups/` (whose `media.tar` belongs to the latest dump only), or `d=$(mktemp -d)`, `restic restore <snapshot> --target "$d"`, which restores both.
 3. Check out the release tag whose migrations match the dump's `migration|` line, and put the three lines of that release's `release.env` in `deploy/.env` (as in [Deploy step 4](deploy-a-release.md#steps)).
    For v1.0.3 or earlier, first put every setting under its old name too (see [Choose the previous version](roll-back-a-release.md#choose-the-previous-version)).
+   Their Compose file uses the old names too, so in the steps below write `daybook-self_daybook-postgres` and `daybook-self_daybook-media` for the volumes, and `daybook` for the database, its user and the api container's user.
 4. Run `scripts/backup-postgres.sh --check <dump>`; it must print `counts match`.
 5. Run `dc down` (never `-v`), `docker volume rm nowment-self_nowment-postgres`, then `dc up -d db`.
    Keep the `nowment-self_nowment-media` volume; step 8 restores its files.

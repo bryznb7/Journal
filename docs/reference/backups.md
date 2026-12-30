@@ -87,18 +87,19 @@ It does the following, in order:
 
 1. Refuses unless Docker answers, the old `db` and `api` containers run, the old database is at migration 21, and Docker's disk and the Windows drives have room for twice the old data and 3 GB more.
    It also refuses when a container or volume of the new project, or a saved settings copy, already exists.
+   When the old stack is stopped, it prints the `docker start` command for it, without the `migrate` container, which would apply newer migrations to the old database.
 2. Builds the new images while the old stack still serves.
 3. Stops the old proxy, web app and api.
 4. Runs `scripts/backup-postgres.ps1` on the old project, and checks the dump against the hash of its `OK` line.
 5. Copies `deploy/.env` to `data/<old project>.env`, then renames each `DAYBOOK_` setting in the original to `NOWMENT_` and sets `POSTGRES_DB` and `POSTGRES_USER` to `nowment`.
-   A `NOWMENT_` setting that already has a value wins over the old one.
+   A `NOWMENT_` setting that already has a value wins over the old one, and a blank one does not.
 6. Starts only the new database and restores the dump into it.
 7. Copies the media volume, with owners and modes.
 8. Compares both sides with `scripts/move-compare.sql`: the row count and a hash of every table, and the state of every sequence.
    It also compares the SHA-256, owner and mode of every photo and audio file.
 9. Removes the old containers and keeps their volumes.
 
-It prints the steps, counts, and `match` or `mismatch`; it discards what its own Docker commands print, so a failed build shows its reason only when you run `docker compose build` yourself.
+It prints the steps, counts, and `match` or `mismatch`; it discards what its own Docker commands print, so when the build fails, it names the command that shows the reason.
 A failure in steps 3 to 8, or Ctrl+C, removes the new containers and volumes, puts the settings file back and starts the old containers that were running.
 A failure in step 9 undoes nothing, because the data has moved.
 

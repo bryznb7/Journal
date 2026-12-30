@@ -213,6 +213,19 @@ describe('scripts/move-to-nowment.ps1', { concurrency: Math.min(8, availablePara
     ]);
   });
 
+  test('blank settings lose no line, and count as blank exactly when Compose reads them so', { skip }, async (t) => {
+    const s = stack(t, { settings: [
+      'POSTGRES_DB=', 'POSTGRES_USER= ', `POSTGRES_PASSWORD=${PASSWORD}`, 'DAYBOOK_ORIGIN=', 'DAYBOOK_PORT=14318',
+      'NOWMENT_NOTICE=""  # later', 'DAYBOOK_NOTICE=old notice', 'NOWMENT_FLAGS= # Compose reads this as a value', 'DAYBOOK_FLAGS=old', 'SMTP_FROM_NAME=', '',
+    ].join('\r\n') });
+    const r = await s.run();
+    assert.equal(r.status, 0, r.output);
+    assert.deepEqual(s.settings().split('\r\n'), [
+      'POSTGRES_DB=nowment', 'POSTGRES_USER=nowment', `POSTGRES_PASSWORD=${PASSWORD}`, 'NOWMENT_ORIGIN=', 'NOWMENT_PORT=14318',
+      'NOWMENT_NOTICE=old notice', 'NOWMENT_FLAGS= # Compose reads this as a value', 'SMTP_FROM_NAME=', '',
+    ]);
+  });
+
   test('Git ignores the saved settings', () => {
     assert.equal(spawnSync('git', ['check-ignore', '-q', 'data/daybook-self.env'], { cwd: root }).status, 0);
   });
@@ -240,9 +253,10 @@ describe('scripts/move-to-nowment.ps1', { concurrency: Math.min(8, availablePara
     'the last migration did not finish': { options: { migration: '21|t' }, message: /migration 21/ },
     'a new volume exists': { change: (s) => s.write((state) => state.volumes.push('nowment-self_nowment-mail')), message: /docker volume rm nowment-self_nowment-mail/ },
     'a new container exists': { change: (s) => s.write((state) => { state.containers['nowment-self-db-1'] = { project: 'nowment-self', running: false }; }), message: /nowment-self already has containers/ },
-    'the old stack does not run': { change: (s) => s.write((state) => { state.containers['daybook-self-api-1'].running = false; }), message: /daybook-self is not running/ },
+    'the old stack does not run': { change: (s) => s.write((state) => { state.containers['daybook-self-api-1'].running = false; }), message: /daybook-self is not running\. Start it first: docker start daybook-self-db-1 daybook-self-api-1 daybook-self-web-1 daybook-self-proxy-1 daybook-self-mailpit-1\n/ },
+    'the old stack has no containers': { change: (s) => s.write((state) => { state.containers = {}; }), message: /daybook-self has no containers\. Check out v1\.0\.3/ },
     'an old volume is missing': { change: (s) => s.write((state) => { state.volumes = state.volumes.filter((v) => v !== 'daybook-self_daybook-media'); }), message: /daybook-self_daybook-media was not found/ },
-    'an earlier copy of the settings exists': { change: (s) => { mkdirSync(s.at('app/data')); writeFileSync(s.savedFile, 'earlier'); }, message: /earlier move/ },
+    'an earlier copy of the settings exists': { change: (s) => { mkdirSync(s.at('app/data')); writeFileSync(s.savedFile, 'earlier'); }, message: /did not finish\. Run this script with -Rollback/ },
   })) {
     test(`the move refuses when ${name}, before it changes anything`, { skip }, async (t) => {
       const s = stack(t);
@@ -263,7 +277,7 @@ describe('scripts/move-to-nowment.ps1', { concurrency: Math.min(8, availablePara
     const s = stack(t);
     const r = await s.run({ fail: 'build' });
     assert.equal(r.status, 1, r.output);
-    assert.match(r.output, /Step 2 failed/);
+    assert.match(r.output, /Step 2 failed.*docker compose -p nowment-self -f deploy\/compose\.yaml build/);
     assert.deepEqual(stages(r.calls), ['build images']);
     assert.deepEqual(s.read(), s.start);
   });
@@ -322,6 +336,27 @@ describe('scripts/move-to-nowment.ps1', { concurrency: Math.min(8, availablePara
     assert.equal(s.settings(), SETTINGS);
     assert.equal(s.saved(), null);
     assert.match(r.output, /v1\.0\.3/);
+  });
+
+  test('a move that was cut off after the settings changed can be rolled back and run again', { skip }, async (t) => {
+    const s = stack(t);
+    mkdirSync(s.at('app/data'));
+    writeFileSync(s.savedFile, SETTINGS, 'latin1');
+    writeFileSync(s.settingsFile, 'NOWMENT_PORT=14318\r\n');
+    assert.equal((await s.run()).status, 1);
+    assert.equal((await s.run({ args: ['-Rollback'] })).status, 0);
+    assert.equal(s.settings(), SETTINGS);
+    assert.equal((await s.run()).status, 0);
+  });
+
+  test('the rollback says so when no saved settings are left', { skip }, async (t) => {
+    const s = stack(t);
+    assert.equal((await s.run()).status, 0);
+    rmSync(s.savedFile);
+    const r = await s.run({ args: ['-Rollback'] });
+    assert.equal(r.status, 0, r.output);
+    assert.match(r.output, /daybook-self\.env was not found/);
+    assert.match(s.settings(), /^NOWMENT_PORT/m);
   });
 
   test('the rollback refuses when the old volumes are gone', { skip }, async (t) => {
