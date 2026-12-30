@@ -28,7 +28,7 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 ## Production overlay check
 
 - The production overlay check writes a temporary env file with dummy values and passes it with `--env-file`, so it never reads `deploy/.env`, and runs only `config --images` and `config -q`, which print no secrets.
-  It fails unless `config --images` lists the api and web `ghcr.io` images by tag and digest and no other `daybook` image, and unless `config -q` fails with `DAYBOOK_API_DIGEST` empty.
+  It fails unless `config --images` lists the api and web `ghcr.io` images by tag and digest and no other `nowment` or `daybook` image, and unless `config -q` fails with `NOWMENT_API_DIGEST` empty.
 
 ## Schema reference check
 

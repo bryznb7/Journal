@@ -18,6 +18,6 @@ test('a flag older than 60 days is stale', () => {
 
 test('the committed registry is valid, and e2e and compose pass the setting', () => {
   assert.deepEqual(registryProblems(JSON.parse(text('apps/web/lib/flags.json'))), []);
-  assert.match(text('scripts/e2e-ci.sh'), /DAYBOOK_FLAGS="\$\(node scripts\/flags\.mjs all\)"/);
-  assert.match(text('deploy/compose.yaml'), /DAYBOOK_FLAGS: \$\{DAYBOOK_FLAGS:-\}/);
+  assert.match(text('scripts/e2e-ci.sh'), /NOWMENT_FLAGS="\$\(node scripts\/flags\.mjs all\)"/);
+  assert.match(text('deploy/compose.yaml'), /NOWMENT_FLAGS: \$\{NOWMENT_FLAGS:-/);
 });

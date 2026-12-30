@@ -9,6 +9,11 @@ The previous version is the newest release production ran that is older than the
 Its images are pulled again by the digests in its `release.env`, never by tag, so no old images need keeping on the server.
 The exception is the version deployed before the first release from the registry: it has no `release.env`, so roll back to it the old way, with `git checkout <its sha>` and `DAYBOOK_VERSION` set back to its 12 characters, which runs its image built on this server; keep that image (no `docker image prune -a`) until a second release from the registry is deployed.
 
+v1.0.3 and earlier read only the old `DAYBOOK_*` names, and their `release.env` holds those names.
+Before you roll back to one of them, check that `deploy/.env` and `~/.daybook-backup.env` have every setting production uses under its old name too, with the current value; the new lines can stay.
+A setting that is there only under its new name counts as not set in those versions: only the required ones stop Compose, and without the old ping URLs the nightly backup and the alert check do not run.
+The version check in [Deploy step 4](deploy-a-release.md#steps) reads `NOWMENT_VERSION`, so run it with `DAYBOOK_VERSION` for these versions.
+
 ## Roll back
 
 After any of the cases below, tell `/sdlc` the rollback is done, with the tag and the time, so it records the rollback.

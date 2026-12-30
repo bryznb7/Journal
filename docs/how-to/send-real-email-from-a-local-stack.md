@@ -13,7 +13,7 @@ You need an email provider that offers SMTP with STARTTLS, and a sender address 
    - **Resend:** `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend` and `SMTP_PASSWORD=<API key>`.
    - **Postmark:** `SMTP_HOST=smtp.postmarkapp.com`, `SMTP_PORT=587`, and the Server API token as both `SMTP_USERNAME` and `SMTP_PASSWORD`.
 3. Optionally, set `SMTP_FROM_NAME`, the sender name inboxes show, at most 64 characters (`Nowment` in `deploy/.env.example`).
-4. Keep `DAYBOOK_ORIGIN=http://127.0.0.1:4318`, then restart Nowment with `start.cmd`, or `npm start` if npm is installed, so the API receives the new settings.
+4. Keep `NOWMENT_ORIGIN=http://127.0.0.1:4318`, then restart Nowment with `start.cmd`, or `npm start` if npm is installed, so the API receives the new settings.
    Docker Desktop must be running.
 5. For an account that is still unverified, sign in with its email and password, then select **Resend verification email** when the message appears.
 6. Check the real inbox and the spam folder.

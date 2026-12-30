@@ -20,4 +20,4 @@ What the tests cover is in [End-to-end tests](../reference/end-to-end-tests.md).
 ## Lower the accessibility baseline
 
 After you fix a violation, the scan fails until its count is lowered.
-Run `DAYBOOK_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts`, which writes the new counts and fails on purpose, then run the scan again without the setting.
+Run `NOWMENT_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts`, which writes the new counts and fails on purpose, then run the scan again without the setting.

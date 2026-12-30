@@ -62,9 +62,9 @@ func TestSettingsAreTenantScoped(t *testing.T) {
 
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("DAYBOOK_TEST_DATABASE_URL")
+	url := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("DAYBOOK_TEST_DATABASE_URL is not set")
+		t.Skip("NOWMENT_TEST_DATABASE_URL is not set")
 	}
 
 	pool, err := pgxpool.New(context.Background(), url)

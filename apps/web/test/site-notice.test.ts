@@ -29,5 +29,5 @@ test("a notice is plain text, one line, at most 280 characters", () => {
 test("the landing page reads the notice per request", () => {
   const page = read("app/page.tsx");
   assert.ok(page.includes("await connection()"));
-  assert.ok(page.includes("noticeText(process.env.DAYBOOK_NOTICE)"));
+  assert.ok(page.includes("noticeText(process.env.NOWMENT_NOTICE)"));
 });

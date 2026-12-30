@@ -144,7 +144,7 @@ test("an email-change link still verifies on load with no password field",async 
 });
 
 test.describe("bot check", () => {
-  test.skip(process.env.DAYBOOK_E2E_TURNSTILE !== "1", "needs the app started with the Turnstile test site key");
+  test.skip(process.env.NOWMENT_E2E_TURNSTILE !== "1", "needs the app started with the Turnstile test site key");
 
   test("bot check token is sent and renewed after an error", async ({ browser, baseURL }) => {
     const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });

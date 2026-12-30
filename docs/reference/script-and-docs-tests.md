@@ -9,12 +9,12 @@ Use this page to look up what the tests under `test/` cover, and how the docs an
 - `test/start.test.js` covers when `start.cmd` refuses and names the data move; it runs on Windows only.
 - These two and `test/backup-postgres-windows.test.js` run one after another, after the other root tests, because their processes would disturb the request spacing that the load test checks.
 - `test/coverage.test.js` covers `scripts/coverage.mjs` in throwaway repositories.
-- `test/n1.test.js` covers `scripts/n1.mjs` with a fake `gh` and a throwaway repository, the N-1 job in `ci.yml`, and the `release.env` checks in `scripts/e2e-ci.sh` with a stub `docker` on the `PATH`.
+- `test/n1.test.js` covers `scripts/n1.mjs` with a fake `gh` and a throwaway repository, reading a `release.env` with the old or the new names, the N-1 job in `ci.yml`, and the `release.env` checks in `scripts/e2e-ci.sh` with a stub `docker` on the `PATH`.
 - `test/ci-plan.test.js` covers `scripts/ci-plan.mjs` the same way: which changes and events skip `e2e` and N-1, which records of an earlier pass count, what the N-1 key covers, and the verdict of the `result` job.
   It also checks the wiring in `ci.yml`, and fails when something that `e2e` or N-1 runs names a path on the skip list.
 - `test/sdlc-labels.test.js` pins the 27 labels in `scripts/sdlc-labels.mjs`, their colours and description lengths, and the `gh label create --force` arguments.
 - `test/sdlc-measures.test.js` covers the error budget, the DORA definitions, the `none yet` report and the usage errors of `scripts/sdlc-measures.mjs`.
-- `test/flags.test.js` covers `scripts/flags.mjs` (a registry entry's name, date, issue and `on`, and a flag older than 60 days), checks the committed `apps/web/lib/flags.json`, and checks that `scripts/e2e-ci.sh` and `deploy/compose.yaml` pass `DAYBOOK_FLAGS`.
+- `test/flags.test.js` covers `scripts/flags.mjs` (a registry entry's name, date, issue and `on`, and a flag older than 60 days), checks the committed `apps/web/lib/flags.json`, and checks that `scripts/e2e-ci.sh` and `deploy/compose.yaml` pass `NOWMENT_FLAGS`.
 
 ## Skills
 

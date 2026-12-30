@@ -20,7 +20,7 @@ const AUTH_PAGES = [
 
 const WIDGET_PAGES = ["/sign-up", "/forgot-password", "/verify-email"];
 async function settle(page: Page, path: string) {
-  if (process.env.DAYBOOK_E2E_TURNSTILE !== "1" || !WIDGET_PAGES.includes(path)) return page.waitForLoadState("networkidle");
+  if (process.env.NOWMENT_E2E_TURNSTILE !== "1" || !WIDGET_PAGES.includes(path)) return page.waitForLoadState("networkidle");
   await expect.poll(() => page.evaluate(() => (window as unknown as Probe).turnstile?.getResponse() ?? ""), { message: `${path} bot check token` }).not.toBe("");
 }
 
@@ -93,7 +93,7 @@ test("expired verification link offers a new one", async ({ page }) => {
   await page.getByLabel("Email", { exact: true }).fill("synthetic@example.test");
   await page.getByRole("button", { name: "Send a new link" }).click();
   await expect(page.getByText("If that address is waiting for verification, a new link is on its way. It lasts 24 hours.")).toBeVisible();
-  const botCheckToken = process.env.DAYBOOK_E2E_TURNSTILE === "1" ? "XXXX.DUMMY.TOKEN.XXXX" : "";
+  const botCheckToken = process.env.NOWMENT_E2E_TURNSTILE === "1" ? "XXXX.DUMMY.TOKEN.XXXX" : "";
   expect(bodies).toEqual([{ email: "synthetic@example.test", botCheckToken }]);
 
   await page.goto("about:blank");
@@ -143,7 +143,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
 });
 
 test("the worker caches only the offline page, its icon, its two scripts and its two fonts", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+  const context = await browser.newContext({ baseURL, storageState: process.env.NOWMENT_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
     await page.goto("/dashboard");
@@ -172,7 +172,7 @@ test("legacy hash without a session goes to sign-in with the deep link", async (
 });
 
 test("signed-in visitors keep legacy deep links and reach the dashboard", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+  const context = await browser.newContext({ baseURL, storageState: process.env.NOWMENT_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
     await page.goto("/#/journal/2026-09-07");
@@ -214,7 +214,7 @@ test("stale cookie never redirects an auth page", async ({ context, page, baseUR
 });
 
 test("legal pages render and show the contact or its fallback", async ({ baseURL }) => {
-  const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
+  const email = (process.env.NOWMENT_E2E_EXPECT_CONTACT ?? "").trim();
   for (const [route, h1] of [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service"]] as const) {
     const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
     try {
@@ -235,8 +235,8 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
 });
 
 test("security.txt is served without a session and with a stale one", async ({ context, request, baseURL }) => {
-  const email = (process.env.DAYBOOK_E2E_EXPECT_CONTACT ?? "").trim();
-  test.skip(!email, "DAYBOOK_E2E_EXPECT_CONTACT is unset");
+  const email = (process.env.NOWMENT_E2E_EXPECT_CONTACT ?? "").trim();
+  test.skip(!email, "NOWMENT_E2E_EXPECT_CONTACT is unset");
   await context.addCookies([{ name: "daybook_session", value: "stale", url: baseURL }]);
   for (const api of [request, context.request]) {
     const response = await api.get("/.well-known/security.txt", { maxRedirects: 0 });
@@ -394,8 +394,8 @@ test("the landing header shows the N mark with its dot in each theme's red", asy
 });
 
 test("the signed-out landing page shows the site notice in both themes", async ({ browser, baseURL }, testInfo) => {
-  const notice = process.env.DAYBOOK_E2E_EXPECT_NOTICE;
-  test.skip(!notice, "DAYBOOK_E2E_EXPECT_NOTICE is unset");
+  const notice = process.env.NOWMENT_E2E_EXPECT_NOTICE;
+  test.skip(!notice, "NOWMENT_E2E_EXPECT_NOTICE is unset");
   for (const [mode, file] of [["light", "after.png"], ["dark", "after-dark.png"]] as const) {
     const { context, page } = await open(browser, baseURL, DESKTOP, mode);
     try {
@@ -570,7 +570,7 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
     await signedOut.close();
   }
 
-  const signedIn = await browser.newContext({ baseURL, viewport, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+  const signedIn = await browser.newContext({ baseURL, viewport, storageState: process.env.NOWMENT_E2E_STORAGE_STATE });
   try {
     await signedIn.addInitScript(watch);
     const page = await signedIn.newPage();

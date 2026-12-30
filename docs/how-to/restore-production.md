@@ -7,6 +7,7 @@ Use for an unsafe rollback, a damaged database or a lost VPS.
    8 weeks later, [retire the old server](retire-a-production-machine.md#a-server).
 2. Get the dump and the `media.tar` taken with it: from `data/backups/` (whose `media.tar` belongs to the latest dump only), or `d=$(mktemp -d)`, `restic restore <snapshot> --target "$d"`, which restores both.
 3. Check out the release tag whose migrations match the dump's `migration|` line, and put the three lines of that release's `release.env` in `deploy/.env` (as in [Deploy step 4](deploy-a-release.md#steps)).
+   For v1.0.3 or earlier, first put every setting under its old name too (see [Choose the previous version](roll-back-a-release.md#choose-the-previous-version)).
 4. Run `scripts/backup-postgres.sh --check <dump>`; it must print `counts match`.
 5. Run `dc down` (never `-v`), `docker volume rm nowment-self_nowment-postgres`, then `dc up -d db`.
    Keep the `nowment-self_nowment-media` volume; step 8 restores its files.

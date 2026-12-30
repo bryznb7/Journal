@@ -36,23 +36,23 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    - Set `POSTGRES_PASSWORD=$(openssl rand -hex 24)`; `compose.prod.yaml` refuses to start without it.
      Use hex because the password goes unencoded into `DATABASE_URL`.
      Set it before the first `up`, because Postgres reads it only when the volume is initialised.
-   - Set `DAYBOOK_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
-   - Set `DAYBOOK_SIGNUP_ALLOWLIST` to the invitees' emails.
-   - Set the seven `DAYBOOK_LEGAL_*` values (see `deploy/.env.example`): `DAYBOOK_LEGAL_OPERATOR`, `DAYBOOK_LEGAL_REGION`, `DAYBOOK_LEGAL_HOST`, `DAYBOOK_LEGAL_BACKUP_PROVIDER`, `DAYBOOK_LEGAL_EMAIL_PROVIDER`, `DAYBOOK_LEGAL_GOVERNING_LAW` and `DAYBOOK_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`).
+   - Set `NOWMENT_ORIGIN=https://<host>`, byte-identical to the browser origin: no slash, no `:443`, no www.
+   - Set `NOWMENT_SIGNUP_ALLOWLIST` to the invitees' emails.
+   - Set the seven `NOWMENT_LEGAL_*` values (see `deploy/.env.example`): `NOWMENT_LEGAL_OPERATOR`, `NOWMENT_LEGAL_REGION`, `NOWMENT_LEGAL_HOST`, `NOWMENT_LEGAL_BACKUP_PROVIDER`, `NOWMENT_LEGAL_EMAIL_PROVIDER`, `NOWMENT_LEGAL_GOVERNING_LAW` and `NOWMENT_LEGAL_EFFECTIVE_DATE` (`YYYY-MM-DD`).
      The legal pages have no draft state: until all seven are set, `/privacy` and `/terms` answer 500.
      A value that does not apply gets explicit text, such as `none; backups stay with <host name>`, never a blank.
      Each value is at most 120 characters and has no `<` or `>`.
-   - Open sign-up checklist, in order: set all seven `DAYBOOK_LEGAL_*` values and restart `web` and `api`; open `/privacy` and `/terms` and check that both answer 200 and name your values; only then add the production Turnstile keys and set `DAYBOOK_SIGNUP_ALLOWLIST=open` and restart the api, after plans 1a-1e are done.
+   - Open sign-up checklist, in order: set all seven `NOWMENT_LEGAL_*` values and restart `web` and `api`; open `/privacy` and `/terms` and check that both answer 200 and name your values; only then add the production Turnstile keys and set `NOWMENT_SIGNUP_ALLOWLIST=open` and restart the api, after plans 1a-1e are done.
      The api refuses `open` without the seven legal values and the Turnstile keys.
    - Set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from the Cloudflare Turnstile widget (Managed mode, hostname `<host>`), together with the 1c privacy text that names Cloudflare; `open` refuses to start without them.
-   - Set the release lines: open that release on the repository's Releases page and copy the three lines of its `release.env` asset (`DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST`) over the empty ones.
+   - Set the release lines: open that release on the repository's Releases page and copy the three lines of its `release.env` asset (`NOWMENT_VERSION`, `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST`) over the empty ones.
    - Give the server read access to the images: on GitHub, create a personal access token (classic) with only the `read:packages` scope.
      Run `docker login ghcr.io -u <GitHub user> --password-stdin`, paste the token, then press Enter and Ctrl-D.
      Docker keeps the token in `~/.docker/config.json`: run `chmod 600 ~/.docker/config.json`, and keep a copy of the token in your password manager.
    - Set the five required `SMTP_*` values (plus the optional `SMTP_FROM_NAME`), with port 587.
-   - Set `DAYBOOK_EMAIL_DAILY_LIMIT`.
+   - Set `NOWMENT_EMAIL_DAILY_LIMIT`.
    - Generate new VAPID keys with `dc run --rm --no-deps api vapid-keys`, and set `VAPID_SUBJECT=mailto:<contact>`.
-   - Set `DAYBOOK_CONTACT_EMAIL`.
+   - Set `NOWMENT_CONTACT_EMAIL`.
    - Store a copy of the file in your password manager.
 4. **O4: mail records.**
    Create the account with the provider chosen in stage 0 (Resend or Postmark).
@@ -71,7 +71,7 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    - All alert you.
 7. **O6: backups.**
    - Write the restic password to `~/.restic-password` (chmod 600) and keep a copy in your password manager for disaster recovery.
-   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `DAYBOOK_BACKUP_PING_URL`, and optionally `DAYBOOK_BACKUP_KEEP_DAYS` (default 7; keep it at 7, because `/privacy` and `/delete-account` say local dumps are kept about 8 days, which is what 7 gives, and another value makes those texts wrong) and `DAYBOOK_BACKUP_MAX_DISK_PCT` (default 85).
+   - Create `~/.daybook-backup.env` (chmod 600) with `export` lines for `RESTIC_REPOSITORY`, `RESTIC_PASSWORD_FILE=$HOME/.restic-password`, the backend credentials, `NOWMENT_BACKUP_PING_URL`, and optionally `NOWMENT_BACKUP_KEEP_DAYS` (default 7; keep it at 7, because `/privacy` and `/delete-account` say local dumps are kept about 8 days, which is what 7 gives, and another value makes those texts wrong) and `NOWMENT_BACKUP_MAX_DISK_PCT` (default 85).
    - Set up the bucket's deletion protection (bucket versioning plus object lock, or the provider's equivalent, with at least 30 days of retention; the server's key may write and delete current objects but not object versions or retention), then run `restic init`.
    - Add this crontab line: `30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1`.
      The server runs on UTC (O2), so 19:30 is 03:30 Asia/Taipei.
@@ -87,14 +87,14 @@ Pre-migration:
 - [ ] AC-11: run `scripts/backup-postgres.sh` four ways.
   It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK nowment-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump.
   With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists.
-  With `DAYBOOK_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1.
-  With `DAYBOOK_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
+  With `NOWMENT_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1.
+  With `NOWMENT_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
 - [ ] AC-13: `dc config | grep -c nowment-local` prints `0`.
-- [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .DAYBOOK_ORIGIN, .DAYBOOK_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address, or `open`.
-- [ ] AC-13: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start.
+- [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .NOWMENT_ORIGIN, .NOWMENT_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address, or `open`.
+- [ ] AC-13: when `NOWMENT_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start.
   Re-run it after every load test.
-- [ ] AC-13: when `DAYBOOK_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.DAYBOOK_EMAIL_DAILY_LIMIT'` is a positive number, because an empty value turns the alert off without any warning.
-- [ ] AC-13: `dc config --images` shows `ghcr.io/bryznb7/daybook-api:<sha12>@<api digest>` and `ghcr.io/bryznb7/daybook-web:<sha12>@<web digest>`, with the `DAYBOOK_VERSION`, `DAYBOOK_API_DIGEST` and `DAYBOOK_WEB_DIGEST` of the deployed release's `release.env`.
+- [ ] AC-13: when `NOWMENT_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.NOWMENT_EMAIL_DAILY_LIMIT'` is a positive number, because an empty value turns the alert off without any warning.
+- [ ] AC-13: `dc config --images` shows `ghcr.io/bryznb7/nowment-api:<sha12>@<api digest>` and `ghcr.io/bryznb7/nowment-web:<sha12>@<web digest>`, with the `NOWMENT_VERSION`, `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST` of the deployed release's `release.env`.
 - [ ] AC-14: `sudo ss -tlnup` shows no listener on a non-loopback address other than sshd 22/tcp, docker-proxy 80/tcp, 443/tcp and 443/udp, and the DHCP client 68/udp.
 - [ ] AC-14: from outside, `nmap -Pn <host>` shows only 22, 80 and 443, `nmap -sU -p 5432,8025,1025 <host>` shows none open, and `dc ps` lists no mailpit.
 - [ ] AC-14: from address A, run the AC-17 command 31 times: 403 thirty times, then 429.

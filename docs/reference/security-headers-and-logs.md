@@ -4,7 +4,7 @@ Use this page to look up which security headers a response carries, who sets the
 
 ## Security headers
 
-- Caddy's site address is `{$DAYBOOK_SITE_ADDRESS::8080}` (plain `:8080` when unset) and every response carries a one-year `Strict-Transport-Security` and an enforcing `Content-Security-Policy`.
+- Caddy's site address is `{$NOWMENT_SITE_ADDRESS::8080}` (plain `:8080` when unset) and every response carries a one-year `Strict-Transport-Security` and an enforcing `Content-Security-Policy`.
 - Page responses get theirs from `apps/web/proxy.ts`, which mints a per-request nonce for `script-src` (`'unsafe-eval'` only in development); its matcher lists the real static files (`public/` and the three metadata routes), so an unknown dotted path such as `/index.html` renders the 404 page with a nonce, and a new `public/` file must be added to the matcher (`proxy.test.ts` fails otherwise).
 - The proxy also answers 404 for an invalid signed-in route param (see [404 pages](public-pages.md#404-pages) and ADR 0074).
 - Caddy's `?Content-Security-Policy` is only the default for responses without one (the API, static files and `offline.html`), so a page never gets two.

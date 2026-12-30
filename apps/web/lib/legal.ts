@@ -1,11 +1,11 @@
 const LEGAL_ENV = {
-  operator: "DAYBOOK_LEGAL_OPERATOR",
-  region: "DAYBOOK_LEGAL_REGION",
-  host: "DAYBOOK_LEGAL_HOST",
-  backupProvider: "DAYBOOK_LEGAL_BACKUP_PROVIDER",
-  emailProvider: "DAYBOOK_LEGAL_EMAIL_PROVIDER",
-  governingLaw: "DAYBOOK_LEGAL_GOVERNING_LAW",
-  effectiveDate: "DAYBOOK_LEGAL_EFFECTIVE_DATE",
+  operator: "NOWMENT_LEGAL_OPERATOR",
+  region: "NOWMENT_LEGAL_REGION",
+  host: "NOWMENT_LEGAL_HOST",
+  backupProvider: "NOWMENT_LEGAL_BACKUP_PROVIDER",
+  emailProvider: "NOWMENT_LEGAL_EMAIL_PROVIDER",
+  governingLaw: "NOWMENT_LEGAL_GOVERNING_LAW",
+  effectiveDate: "NOWMENT_LEGAL_EFFECTIVE_DATE",
 } as const;
 
 type LegalKey = keyof typeof LEGAL_ENV;

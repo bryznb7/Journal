@@ -43,7 +43,7 @@ test('namedPaths finds backticked repo paths, not routes or globs', () => {
 });
 
 test('namedPaths skips placeholders, packages, media types, hosts, git refs and fenced code', () => {
-  const skipped = ['hotfix/**', 'dearo/e1/<user id>/media', 'hotfix/vX.Y.Z', 'YYYY/MM/DD.txt', '~/daybook-load.env', '@playwright/test', 'next/image', 'multipart/form-data', 'audio/webm;codecs=opus', 'linux/amd64', 'github.com/go-webauthn/webauthn', 'ghcr.io/bryznb7/daybook-api', 'honnef.co/go/tools', 'http://127.0.0.1:4318', 'origin/main', 'bryznb7/merge-back'];
+  const skipped = ['hotfix/**', 'dearo/e1/<user id>/media', 'hotfix/vX.Y.Z', 'YYYY/MM/DD.txt', '~/nowment-load.env', '@playwright/test', 'next/image', 'multipart/form-data', 'audio/webm;codecs=opus', 'linux/amd64', 'github.com/go-webauthn/webauthn', 'ghcr.io/bryznb7/nowment-api', 'honnef.co/go/tools', 'http://127.0.0.1:4318', 'origin/main', 'bryznb7/merge-back'];
   assert.deepEqual(namedPaths(skipped.map((token) => `\`${token}\``).join(' ')), []);
   assert.deepEqual(namedPaths('```\n`a/b.md`\n```\n~~~~\n~~~\n`c/d.md`\n~~~~\n`e/f.md`'), ['e/f.md']);
 });

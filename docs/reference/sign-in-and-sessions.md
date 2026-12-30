@@ -34,7 +34,7 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 ## Origin
 
 - API mutations require the configured exact `Origin`, including registration and account operations.
-- `DAYBOOK_ORIGIN` is kept in the browser's form (lowercase host, default port removed); an empty, zero-padded or out-of-range port fails startup, because no browser would ever send that origin.
+- `NOWMENT_ORIGIN` is kept in the browser's form (lowercase host, default port removed); an empty, zero-padded or out-of-range port fails startup, because no browser would ever send that origin.
 
 ## Signed-in devices
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { pickPrevious, plan } from '../scripts/n1.mjs';
+import { pickPrevious, plan, releaseImages } from '../scripts/n1.mjs';
 
 const text = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -155,6 +155,55 @@ test('plan fails naming the command when gh or git fails', (t) => {
   assert.throws(() => plan(fakeRunner(dir, [release('v1.0.0', '2027-01-01T00:00:00Z')]).run), /`gh release view v1\.0\.0 --json assets` failed/);
 });
 
+const digests = { api: `sha256:${'a'.repeat(64)}`, web: `sha256:${'b'.repeat(64)}` };
+const releaseEnv = (prefix) => `${prefix}_VERSION=0123456789ab\n${prefix}_API_DIGEST=${digests.api}\n${prefix}_WEB_DIGEST=${digests.web}\n`;
+const n1Script = fileURLToPath(new URL('../scripts/n1.mjs', import.meta.url));
+
+test('a past release is read under the names it was published with', () => {
+  for (const [prefix, name] of [['DAYBOOK', 'daybook'], ['NOWMENT', 'nowment']]) {
+    const expected = [`ghcr.io/bryznb7/${name}-api:0123456789ab@${digests.api}`, `ghcr.io/bryznb7/${name}-web:0123456789ab@${digests.web}`];
+    assert.deepEqual(releaseImages(releaseEnv(prefix)), expected);
+    assert.deepEqual(releaseImages(releaseEnv(prefix).replaceAll('\n', '\r\n')), expected);
+    assert.deepEqual(releaseImages(releaseEnv(prefix).trimEnd()), expected);
+  }
+});
+
+test('a malformed release.env is refused by line number, without its value', () => {
+  for (const prefix of ['DAYBOOK', 'NOWMENT']) {
+    const good = releaseEnv(prefix);
+    const cases = [
+      [good.replace('0123456789ab', '0123456789aZ'), /line 1 does not hold a valid \w+_VERSION$/],
+      [good.replace(digests.web, digests.web.slice(0, -1)), /line 3 does not hold a valid \w+_WEB_DIGEST$/],
+      [good.replace(digests.api, `${digests.api} --privileged`), /line 2 does not hold a valid \w+_API_DIGEST$/],
+      [`${good}EXTRA=secretvalue\n`, /line 4 is not a release setting$/],
+      [`${good}${prefix}_VERSION=0123456789ab\n`, /line 4 repeats \w+_VERSION$/],
+      [`\n${good}`, /line 1 is not a release setting$/],
+      [good.split('\n').slice(0, 2).join('\n'), /lacks \w+_WEB_DIGEST$/],
+      ['', /line 1 is not a release setting$/],
+    ];
+    for (const [body, message] of cases) assert.throws(() => releaseImages(body), { message }, JSON.stringify(body));
+  }
+  const mixed = releaseEnv('NOWMENT').replace('NOWMENT_WEB', 'DAYBOOK_WEB');
+  assert.throws(() => releaseImages(mixed), { message: /line 3 mixes old and new names$/ });
+});
+
+test('n1.mjs images prints the two images of a release.env, or fails without printing any', (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'n1-images-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'release.env');
+  const images = (body) => {
+    writeFileSync(file, body);
+    return spawnSync(process.execPath, [n1Script, 'images', file], { encoding: 'utf8' });
+  };
+  const good = images(releaseEnv('DAYBOOK'));
+  assert.deepEqual([good.status, good.stdout], [0, `ghcr.io/bryznb7/daybook-api:0123456789ab@${digests.api}\nghcr.io/bryznb7/daybook-web:0123456789ab@${digests.web}\n`]);
+  const bad = images(releaseEnv('NOWMENT').replace('0123456789ab', 'secretvalue'));
+  assert.deepEqual([bad.status, bad.stdout], [1, '']);
+  assert.match(bad.stderr, /release\.env line 1 /);
+  assert.ok(!bad.stderr.includes('secretvalue'));
+  assert.equal(spawnSync(process.execPath, [n1Script, 'images']).status, 2);
+});
+
 test('the n-1 job runs the previous release only when migrations changed', () => {
   const ci = text('.github/workflows/ci.yml');
   assert.match(ci, /run: node scripts\/ci-plan\.mjs plan/);
@@ -196,7 +245,7 @@ test('the previous release runs with no token and no registry login', () => {
   const pull = at(/docker pull /);
   const compat = at(/n1-compat\.sh/);
   assert.ok(download >= 0 && download < login && login < pull && pull < compat, `${download} ${login} ${pull} ${compat}`);
-  for (const image of ['api', 'web']) assert.ok(steps[pull].includes(`docker pull "ghcr.io/bryznb7/daybook-${image}:$version@$${image}"`), image);
+  assert.match(steps[pull], /images=\$\(node scripts\/n1\.mjs images release\.env\)\n/);
   assert.ok(steps[pull].indexOf('docker logout ghcr.io') > steps[pull].lastIndexOf('docker pull '));
   assert.ok(!/TOKEN|secrets\.|github\.token/.test(steps[compat]), steps[compat]);
   assert.ok(!/^    env:/m.test(n1));
@@ -219,7 +268,6 @@ test('n1-compat runs the previous code from a removed temporary worktree', () =>
   assert.match(sh, /worktree prune/);
   assert.match(sh, /apps\/api\/db\/migrations/);
   assert.match(sh, /building \$previous from source: it predates release overlays/);
-  assert.match(sh, /DAYBOOK_E2E_RELEASE_ENV=/);
   assert.match(sh, /cp -R "\$tree\/apps\/web\/test-results\/\." apps\/web\/test-results\//);
   assert.match(sh, /exit "\$e2e_status"/);
 });
@@ -235,11 +283,12 @@ const findBash = () => {
 const bash = findBash();
 const skip = bash ? false : 'bash not found';
 
-function compatRun(t, e2eScript, drive) {
+function compatRun(t, e2eScript, drive, files = {}) {
   const { dir, git, write } = repo(t);
   write('scripts/n1-compat.sh', text('scripts/n1-compat.sh'));
   write('scripts/e2e-ci.sh', e2eScript);
   write('apps/web/package.json', '{}\n');
+  for (const [name, body] of Object.entries(files)) write(name, body);
   write('stubs/npm', '#!/usr/bin/env bash\nexit 0\n');
   write('stubs/npx', '#!/usr/bin/env bash\nexit 0\n');
   chmodSync(path.join(dir, 'stubs', 'npm'), 0o755);
@@ -268,7 +317,19 @@ test('n1-compat keeps the traces when it is interrupted or terminated', { skip }
   }
 });
 
-const goodReleaseEnv = `DAYBOOK_VERSION=0123456789ab\nDAYBOOK_API_DIGEST=sha256:${'a'.repeat(64)}\nDAYBOOK_WEB_DIGEST=sha256:${'b'.repeat(64)}\n`;
+test('n1-compat hands release.env to the previous code under the name that code reads', { skip }, (t) => {
+  const drive = 'bash scripts/n1-compat.sh --previous HEAD --release-env release.env';
+  const files = { 'release.env': releaseEnv('DAYBOOK') };
+  for (const name of ['DAYBOOK_E2E_RELEASE_ENV', 'NOWMENT_E2E_RELEASE_ENV']) {
+    const r = compatRun(t, `echo "given: $(head -n 1 "$${name}")"\n`, drive, files);
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /^given: DAYBOOK_VERSION=0123456789ab$/m, name);
+  }
+  const older = compatRun(t, 'exit 0\n', drive, files);
+  assert.match(older.out, /it predates release overlays/);
+});
+
+const goodReleaseEnv = releaseEnv('NOWMENT');
 
 function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   const dir = mkdtempSync(path.join(tmpdir(), 'n1-e2e-'));
@@ -278,14 +339,14 @@ function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
     copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
   }
-  const stub = '#!/usr/bin/env bash\necho "$* version=${DAYBOOK_VERSION:-} api=${DAYBOOK_API_DIGEST:-} web=${DAYBOOK_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
+  const stub = '#!/usr/bin/env bash\necho "$* version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
   writeFileSync(path.join(dir, 'stubs', 'docker'), stub, { mode: 0o755 });
   const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running };
   if (releaseEnv !== undefined) {
     writeFileSync(path.join(dir, 'release.env'), releaseEnv);
-    env.DAYBOOK_E2E_RELEASE_ENV = `${fwd(dir)}/release.env`;
+    env.NOWMENT_E2E_RELEASE_ENV = `${fwd(dir)}/release.env`;
   }
-  if (releaseEnvPath) env.DAYBOOK_E2E_RELEASE_ENV = releaseEnvPath;
+  if (releaseEnvPath) env.NOWMENT_E2E_RELEASE_ENV = releaseEnvPath;
   const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${fwd(dir)}/scripts/e2e-ci.sh`], { cwd: dir, encoding: 'utf8', env });
   const log = existsSync(path.join(dir, 'docker.log')) ? readFileSync(path.join(dir, 'docker.log'), 'utf8') : '';
   return { status: r.status, out: r.stdout + r.stderr, log };
@@ -322,8 +383,8 @@ test('e2e-ci refuses a malformed release.env, naming the line and not the value'
     [goodReleaseEnv.replace('0123456789ab', '0123456789aZ'), 1],
     [goodReleaseEnv.replace(`sha256:${'b'.repeat(64)}`, `sha256:${'b'.repeat(63)}`), 3],
     [`${goodReleaseEnv}EXTRA=secretvalue\n`, 4],
-    [`${goodReleaseEnv}DAYBOOK_VERSION=0123456789ab\n`, 4],
-    [goodReleaseEnv.replace('DAYBOOK_API_DIGEST', 'export DAYBOOK_API_DIGEST'), 2],
+    [`${goodReleaseEnv}NOWMENT_VERSION=0123456789ab\n`, 4],
+    [goodReleaseEnv.replace('NOWMENT_API_DIGEST', 'export NOWMENT_API_DIGEST'), 2],
     [`\n${goodReleaseEnv}`, 1],
   ];
   for (const [body, line] of cases) {
@@ -335,9 +396,9 @@ test('e2e-ci refuses a malformed release.env, naming the line and not the value'
   }
   const missing = e2e(t, goodReleaseEnv.split('\n').slice(0, 2).join('\n'));
   assert.equal(missing.status, 1, missing.out);
-  assert.match(missing.out, /release\.env lacks DAYBOOK_WEB_DIGEST/);
+  assert.match(missing.out, /release\.env lacks NOWMENT_WEB_DIGEST/);
   const absent = e2e(t, undefined, '/nonexistent/release.env');
   assert.equal(absent.status, 1, absent.out);
-  assert.match(absent.out, /DAYBOOK_E2E_RELEASE_ENV does not name a file/);
+  assert.match(absent.out, /NOWMENT_E2E_RELEASE_ENV does not name a file/);
   assert.equal(absent.log, '');
 });

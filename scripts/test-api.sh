@@ -52,11 +52,11 @@ version=$(migrate nowment_rollback version)
 [ "$version" = 5 ] || { echo "FAIL: after rollback to 5, migrate version is '$version'" >&2; exit 1; }
 out=$(migrate nowment_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
 
-gomod=daybook-gomod
-gocache=daybook-gocache
-if [ -n "${DAYBOOK_GO_CACHE:-}" ]; then
-  gomod=$DAYBOOK_GO_CACHE/mod
-  gocache=$DAYBOOK_GO_CACHE/build
+gomod=nowment-gomod
+gocache=nowment-gocache
+if [ -n "${NOWMENT_GO_CACHE:-}" ]; then
+  gomod=$NOWMENT_GO_CACHE/mod
+  gocache=$NOWMENT_GO_CACHE/build
   mkdir -p "$gomod" "$gocache"
 fi
 go_opts=()
@@ -71,7 +71,7 @@ if [ -n "$unformatted" ]; then
   exit 1
 fi
 
-go_opts=(--network "$name" -e DAYBOOK_TEST_DATABASE_URL="$(url nowment_test)")
+go_opts=(--network "$name" -e NOWMENT_TEST_DATABASE_URL="$(url nowment_test)")
 rm -f "$root/apps/api/coverage.out"
 profile=()
 if [ "$packages" = ./... ] && [ "$#" -eq 0 ]; then profile=(-coverprofile=coverage.out); fi

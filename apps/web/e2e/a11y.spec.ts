@@ -12,7 +12,7 @@ type Counts = Record<string, number>;
 type Baseline = Record<string, Counts>;
 
 const BASELINE = join(__dirname, "a11y-baseline.json");
-const WRITING = process.env.DAYBOOK_A11Y_WRITE_BASELINE === "1";
+const WRITING = process.env.NOWMENT_A11Y_WRITE_BASELINE === "1";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const HEADINGS: Record<string, string | RegExp> = {
   "/": "A private daily journal, one page a day.",
@@ -79,7 +79,7 @@ function record(key: string, counts: Counts) {
 }
 
 async function openPage(page: Page, route: string, url = route) {
-  if (WRITING && process.env.CI) throw new Error("DAYBOOK_A11Y_WRITE_BASELINE cannot be used in CI");
+  if (WRITING && process.env.CI) throw new Error("NOWMENT_A11Y_WRITE_BASELINE cannot be used in CI");
   await page.goto(url);
   await expect(page.getByRole("heading", { name: HEADINGS[route], exact: true }).first()).toBeAttached();
   await page.waitForLoadState("networkidle");
@@ -117,7 +117,7 @@ async function scan(page: Page, project: string, route: string, surface?: { name
       if ((counts[rule] ?? 0) < count) failures.push(`${key}: ${rule}: lower the baseline to ${counts[rule] ?? 0}`);
     }
   }
-  if (WRITING) throw new Error("baseline written; rerun without DAYBOOK_A11Y_WRITE_BASELINE to compare");
+  if (WRITING) throw new Error("baseline written; rerun without NOWMENT_A11Y_WRITE_BASELINE to compare");
   expect(failures.join("\n"), "axe").toBe("");
 }
 
@@ -262,7 +262,7 @@ signedIn.describe("signed in", () => {
   let thoughtPath = "";
   const urlOf = (route: string) => (route === "/thoughts/:id" ? thoughtPath : route);
   signedIn.beforeAll(async ({ playwright, baseURL }) => {
-    const request = await playwright.request.newContext({ baseURL, storageState: process.env.DAYBOOK_E2E_STORAGE_STATE });
+    const request = await playwright.request.newContext({ baseURL, storageState: process.env.NOWMENT_E2E_STORAGE_STATE });
     try {
       await restoreBackup(request, { ...backup, settings: { ...backup.settings, appearanceMode: "system" } });
       for (const text of ["Synthetic first version", "Synthetic second version"]) {

@@ -92,11 +92,11 @@ e2e_status=0
 if [ -z "$release_env" ]; then
   echo "building $previous from source: no release.env was given"
   run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
-elif ! grep -q DAYBOOK_E2E_RELEASE_ENV "$tree/scripts/e2e-ci.sh"; then
+elif ! grep -qE '(NOWMENT|DAYBOOK)_E2E_RELEASE_ENV' "$tree/scripts/e2e-ci.sh"; then
   echo "building $previous from source: it predates release overlays"
   run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
 else
-  DAYBOOK_E2E_RELEASE_ENV=$release_env run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
+  NOWMENT_E2E_RELEASE_ENV=$release_env DAYBOOK_E2E_RELEASE_ENV=$release_env run_e2e bash "$tree/scripts/e2e-ci.sh" || e2e_status=$?
 fi
 
 if [ "$e2e_status" -eq 0 ]; then

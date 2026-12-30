@@ -37,7 +37,7 @@ test("Caddy and the web proxy send the same Permissions-Policy", () => {
 
 test("AC-7 Caddy drops proxy error logs", () => {
   const caddy = root("deploy/Caddyfile");
-  const at = caddy.indexOf("{$DAYBOOK_SITE_ADDRESS");
+  const at = caddy.indexOf("{$NOWMENT_SITE_ADDRESS");
   assert.ok(at > 0);
   assert.ok(!/^\s*log\b/m.test(caddy.slice(at)));
   const exclude = caddy.slice(0, at).split(/\r?\n/).find((l) => /exclude .*http\.log\.error/.test(l)) ?? "";
@@ -88,31 +88,31 @@ test("production runs the release images by digest and cannot build", () => {
     const f = root(file);
     for (const app of ["api", "web"]) {
       const b = block(f, app);
-      assert.ok(b.includes(`ghcr.io/bryznb7/daybook-${app}:\${DAYBOOK_VERSION:?`), `${file} ${app}`);
-      assert.ok(b.includes(`@\${DAYBOOK_${app.toUpperCase()}_DIGEST:?`), `${file} ${app}`);
+      assert.ok(b.includes(`ghcr.io/bryznb7/nowment-${app}:\${NOWMENT_VERSION:-\${DAYBOOK_VERSION:?`), `${file} ${app}`);
+      assert.ok(b.includes(`@\${NOWMENT_${app.toUpperCase()}_DIGEST:-\${DAYBOOK_${app.toUpperCase()}_DIGEST:?`), `${file} ${app}`);
       assert.match(b, /build: !reset null/);
       assert.match(b, /pull_policy: missing/);
     }
   }
   const images = root(".github/workflows/images.yml");
-  for (const app of ["api", "web"]) assert.ok(images.includes(`ghcr.io/bryznb7/daybook-${app}`));
+  for (const app of ["api", "web"]) assert.ok(images.includes(`ghcr.io/bryznb7/nowment-${app}`));
   const example = root("deploy/.env.example");
-  for (const k of ["DAYBOOK_API_DIGEST=", "DAYBOOK_WEB_DIGEST="]) assert.ok(example.includes(k), k);
+  for (const k of ["NOWMENT_API_DIGEST=", "NOWMENT_WEB_DIGEST="]) assert.ok(example.includes(k), k);
 });
 
 test("the e2e release overlay runs only the release images by digest", () => {
   const f = root("deploy/compose.release.yaml");
   for (const app of ["api", "web"]) {
     const b = block(f, app);
-    assert.ok(b.includes(`ghcr.io/bryznb7/daybook-${app}:\${DAYBOOK_VERSION:?`), app);
-    assert.ok(b.includes(`@\${DAYBOOK_${app.toUpperCase()}_DIGEST:?`), app);
+    assert.ok(b.includes(`ghcr.io/bryznb7/nowment-${app}:\${NOWMENT_VERSION:-\${DAYBOOK_VERSION:?`), app);
+    assert.ok(b.includes(`@\${NOWMENT_${app.toUpperCase()}_DIGEST:-\${DAYBOOK_${app.toUpperCase()}_DIGEST:?`), app);
     assert.match(b, /build: !reset null/);
     assert.match(b, /pull_policy: missing/);
   }
   const services = f.split(/\r?\n/).filter((l) => /^  \S/.test(l)).map((l) => l.trim());
   assert.deepEqual(services, ["api:", "web:"]);
   const e2e = root("scripts/e2e-ci.sh");
-  assert.ok(e2e.includes("DAYBOOK_E2E_RELEASE_ENV"));
+  assert.ok(e2e.includes("NOWMENT_E2E_RELEASE_ENV"));
   assert.ok(e2e.includes("compose.release.yaml"));
 });
 
@@ -128,7 +128,7 @@ test("AC-9 web code has no console calls", () => {
 
 test("AC-11 the alert script greps the real log strings", () => {
   const script = root("scripts/ops-alert.sh");
-  for (const s of ['"level":"ERROR"', "email sending near daily limit", "--since 11m", "DAYBOOK_ALERT_PING_URL", "DAYBOOK_ORIGIN", "RestartCount", "StartedAt", "docker inspect -f '{{range .Config.Env}}"]) assert.ok(script.includes(s), s);
+  for (const s of ['"level":"ERROR"', "email sending near daily limit", "--since 11m", "NOWMENT_ALERT_PING_URL", "NOWMENT_ORIGIN", "RestartCount", "StartedAt", "docker inspect -f '{{range .Config.Env}}"]) assert.ok(script.includes(s), s);
   assert.ok(!script.includes("Turnstile test secret in use"));
   const mail = root("apps/api/internal/auth/mail.go");
   for (const s of ['"email sending near daily limit"', '"email daily limit reached"']) assert.ok(mail.includes(s), s);

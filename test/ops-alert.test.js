@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -40,10 +40,10 @@ exit "\${DOCKER_EXIT:-0}"`,
   df: `echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
 echo "/dev/sda1 100 40 60 \${DISK}% /"`,
   curl: 'echo "$*" >> "$CURL_LOG"',
-  openssl: 'echo "notAfter=$CERT_END"',
+  openssl: 'echo "$*" >> "$OPENSSL_LOG"; echo "notAfter=$CERT_END"',
 };
 
-function run({ window = '', env = 'PATH=/usr/bin\n', restart = `0 ${new Date().toISOString()}\n`, disk = 40, dockerExit = 0, origin = 'https://daybook.example.test', cert = 60 } = {}) {
+function run({ window = '', env = 'PATH=/usr/bin\n', restart = `0 ${new Date().toISOString()}\n`, disk = 40, dockerExit = 0, origin = 'https://nowment.example.test', settings = origin ? `NOWMENT_ORIGIN=${origin}\n` : 'OTHER=1\n', names = { NOWMENT_ALERT_PING_URL: 'https://hc.example.test/abc', NOWMENT_BACKUP_MAX_DISK_PCT: '85' }, cert = 60 } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'ops-alert-'));
   try {
     mkdirSync(path.join(dir, 'stubs'));
@@ -54,19 +54,19 @@ function run({ window = '', env = 'PATH=/usr/bin\n', restart = `0 ${new Date().t
     writeFileSync(path.join(dir, 'window'), window);
     writeFileSync(path.join(dir, 'env'), env);
     writeFileSync(path.join(dir, 'restart'), restart);
-    writeFileSync(path.join(dir, 'deploy', '.env'), origin ? `DAYBOOK_ORIGIN=${origin}\n` : 'OTHER=1\n');
+    writeFileSync(path.join(dir, 'deploy', '.env'), settings);
     const d = fwd(dir);
     const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${d}/scripts/ops-alert.sh`], {
       cwd: dir,
       encoding: 'utf8',
       env: {
         ...process.env,
-        DAYBOOK_ALERT_PING_URL: 'https://hc.example.test/abc',
-        DAYBOOK_BACKUP_MAX_DISK_PCT: '85',
+        ...names,
         FIX_WINDOW: `${d}/window`,
         FIX_ENV: `${d}/env`,
         FIX_RESTART: `${d}/restart`,
         CURL_LOG: `${d}/curl.log`,
+        OPENSSL_LOG: `${d}/openssl.log`,
         DISK: String(disk),
         DOCKER_EXIT: String(dockerExit),
         CERT_END: certEnd(cert),
@@ -77,7 +77,8 @@ function run({ window = '', env = 'PATH=/usr/bin\n', restart = `0 ${new Date().t
     assert.ok(!r.stdout.includes('secret-msg-text'));
     assert.ok(!r.stdout.includes('1x000'));
     assert.equal(curl.length, 1, r.stderr);
-    return { out: r.stdout, last: curl[0].split(' ').pop() };
+    const host = existsSync(path.join(dir, 'openssl.log')) ? readFileSync(path.join(dir, 'openssl.log'), 'utf8').match(/-connect (\S+)/)[1] : undefined;
+    return { out: r.stdout, last: curl[0].split(' ').pop(), host };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -130,6 +131,27 @@ test('AC-12 a recent restart fails and a recent start without restarts passes', 
   assert.match(bad.out, /^restarted=1$/m);
   assert.equal(run({ restart: `0 ${recent}\n` }).last, ok);
   assert.equal(run({ restart: `3 ${new Date(Date.now() - 3600000).toISOString()}\n` }).last, ok);
+});
+
+test('the site address comes from the new name first, then the old one, and a blank one counts as not set', { skip }, () => {
+  const [now, old] = ['https://new.example.test', 'https://old.example.test'];
+  for (const [settings, host] of [
+    [`DAYBOOK_ORIGIN=${old}\n`, 'old.example.test:443'],
+    [`DAYBOOK_ORIGIN=${old}\nNOWMENT_ORIGIN=${now}\n`, 'new.example.test:443'],
+    [`NOWMENT_ORIGIN=\nDAYBOOK_ORIGIN=${old}\n`, 'old.example.test:443'],
+    [`NOWMENT_ORIGIN=''\nDAYBOOK_ORIGIN='${old}'\n`, 'old.example.test:443'],
+    [`NOWMENT_ORIGIN=" "\r\nDAYBOOK_ORIGIN="${old}"\r\n`, 'old.example.test:443'],
+  ]) {
+    const r = run({ settings });
+    assert.deepEqual([r.host, r.last], [host, ok], settings);
+  }
+});
+
+test('the ping URL and the disk limit come from the new name first, then the old one', { skip }, () => {
+  const old = { DAYBOOK_ALERT_PING_URL: 'https://hc.example.test/old', DAYBOOK_BACKUP_MAX_DISK_PCT: '30' };
+  assert.equal(run({ names: old }).last, 'https://hc.example.test/old/fail');
+  assert.equal(run({ names: { ...old, NOWMENT_ALERT_PING_URL: ok, NOWMENT_BACKUP_MAX_DISK_PCT: '85' } }).last, ok);
+  assert.equal(run({ names: { ...old, NOWMENT_ALERT_PING_URL: '', NOWMENT_BACKUP_MAX_DISK_PCT: '' } }).last, 'https://hc.example.test/old/fail');
 });
 
 test('AC-12 a certificate near expiry or an unreadable origin fails', { skip }, () => {

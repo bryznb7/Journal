@@ -4,7 +4,7 @@ This page is Nowment's record of processing activities, the record that Article 
 Nowment also answers to Taiwan's Personal Data Protection Act.
 For each kind of personal data, the page gives its purpose, where it is stored, who can read it, how long it is kept and how it is deleted.
 
-The controller is the operator named in the `DAYBOOK_LEGAL_OPERATOR` setting, which the `/privacy` page shows.
+The controller is the operator named in the `NOWMENT_LEGAL_OPERATOR` setting, which the `/privacy` page shows.
 This page describes what the code does.
 Where `/privacy`, `/delete-account` or the Google Play Data safety answers in [Publish on Google Play](../how-to/publish-on-google-play.md) say something else, this page follows the code, and [Known differences](#known-differences) lists the difference with its issue.
 A `privacy-impact` change updates this page in its own pull request, as the [privacy check](../../.claude/skills/sdlc/references/privacy.md) requires.
@@ -82,7 +82,7 @@ The tables and columns it names are described in [Database schema](database-sche
 | On the same PC: the settings file as it was before the data move, with the invite list, the contact address and the server's passwords | Going back to v1.0.3 | `data/daybook-self.env` on the PC, ignored by Git | The operator; other administrators of the PC | From the data move until the operator deletes it, at most 8 days | By hand ([steps](../how-to/move-the-pc-to-the-nowment-names.md#delete-the-old-volumes-and-the-saved-settings)) | `scripts/move-to-nowment.ps1` |
 | Operator logs: `backup.log` (dump names and hashes) and `usage.log` (daily counts) in `data/backups/`, and the backup cron log | Run the service | The server's disk | The operator | Not rotated | By hand | `scripts/backup-postgres.sh`, `scripts/usage-counts.sql` |
 | Invite list of email addresses, and the contact address | Invite-only sign-up; the contact on `/privacy`, `/help`, `/delete-account` and `security.txt` | `deploy/.env` on the server, and the operator's copy in a password manager | The operator; the password manager provider | Until the operator edits it | By hand | `apps/api/internal/config/config.go` |
-| Requests people send to the contact address: help, access, deletion | Answer requests and rights | The operator's mailbox for `DAYBOOK_CONTACT_EMAIL` | The operator; the mailbox provider | Not set | By hand | `apps/web/features/help/delete-account-text.tsx` |
+| Requests people send to the contact address: help, access, deletion | Answer requests and rights | The operator's mailbox for `NOWMENT_CONTACT_EMAIL` | The operator; the mailbox provider | Not set | By hand | `apps/web/features/help/delete-account-text.tsx` |
 
 ## In the browser
 
@@ -102,10 +102,10 @@ The service worker caches only static files, no personal data (`apps/web/public/
 
 | Party | What it receives | When | Code |
 | --- | --- | --- | --- |
-| Hosting provider (`DAYBOOK_LEGAL_HOST`) | Everything on the server's disk and in its memory | Always | `deploy/compose.prod.yaml` |
-| Email provider (`DAYBOOK_LEGAL_EMAIL_PROVIDER`), over SMTP with STARTTLS | The recipient address, subject and a body with a one-time link; the verification link also carries the address in its fragment | Verification, reset and email-change mail | `apps/api/internal/auth/mail.go`, `apps/api/internal/auth/routes.go` |
+| Hosting provider (`NOWMENT_LEGAL_HOST`) | Everything on the server's disk and in its memory | Always | `deploy/compose.prod.yaml` |
+| Email provider (`NOWMENT_LEGAL_EMAIL_PROVIDER`), over SMTP with STARTTLS | The recipient address, subject and a body with a one-time link; the verification link also carries the address in its fragment | Verification, reset and email-change mail | `apps/api/internal/auth/mail.go`, `apps/api/internal/auth/routes.go` |
 | Cloudflare Turnstile | The IP address and browser signals, from its script and frame; from the server only the site secret and the token, never an IP address or email | Sign-up, resend and reset forms, and the sign-in form after many failed attempts for one email | `apps/web/features/account/bot-check.tsx`, `apps/api/internal/auth/turnstile.go` |
-| Backup store (`DAYBOOK_LEGAL_BACKUP_PROVIDER`) | restic ciphertext of the dump and the photo and audio files | Each night | `scripts/backup-postgres.sh`, `scripts/backup-postgres.ps1` |
+| Backup store (`NOWMENT_LEGAL_BACKUP_PROVIDER`) | restic ciphertext of the dump and the photo and audio files | Each night | `scripts/backup-postgres.sh`, `scripts/backup-postgres.ps1` |
 | Browser push services (Apple, Google, Mozilla, Microsoft) | An empty push to the endpoint they issued, from the server's IP address, with a VAPID token that names the operator's `VAPID_SUBJECT` | When a reminder is due | `apps/api/internal/push/push.go` |
 | OpenStreetMap | The position and the person's IP address, with no referrer | Only when the person opens the place link | `apps/web/lib/place.ts`, `apps/web/components/place-control.tsx` |
 | Places lookup (ADR 0078) | Nothing: there is no geocoder; the position comes from the browser's own location service, which is outside the app | Never | `apps/web/lib/place.ts` |

@@ -4,7 +4,7 @@
 	}
 }
 
-{$DAYBOOK_SITE_ADDRESS::8080} {
+{$NOWMENT_SITE_ADDRESS::8080} {
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin

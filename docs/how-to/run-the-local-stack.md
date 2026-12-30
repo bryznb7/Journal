@@ -31,8 +31,8 @@ It holds every verification, password reset and email-change message, and delive
 
 ## Change the port
 
-1. Copy `deploy/.env.example` to `deploy/.env`, if it does not exist yet, and set `DAYBOOK_PORT` in it.
-2. Change `DAYBOOK_ORIGIN` with it: it must match the address in the browser, port included.
+1. Copy `deploy/.env.example` to `deploy/.env`, if it does not exist yet, and set `NOWMENT_PORT` in it.
+2. Change `NOWMENT_ORIGIN` with it: it must match the address in the browser, port included.
 3. Start the stack again.
    `start.cmd` always opens the default port 4318, so open your own port by hand.
 

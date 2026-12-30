@@ -9,9 +9,9 @@ function httpsOrigin(raw: string | undefined): string | null {
 }
 
 export function securityTxt(env: Record<string, string | undefined>, now: Date): string | null {
-  const email = contactEmail(env.DAYBOOK_CONTACT_EMAIL);
+  const email = contactEmail(env.NOWMENT_CONTACT_EMAIL);
   if (!email) return null;
-  const origin = httpsOrigin(env.DAYBOOK_ORIGIN);
+  const origin = httpsOrigin(env.NOWMENT_ORIGIN);
   return [
     `Contact: mailto:${email}`,
     `Expires: ${new Date((Math.floor(now.getTime() / DAY) + 30) * DAY).toISOString()}`,

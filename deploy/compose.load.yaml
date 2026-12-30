@@ -1,11 +1,11 @@
 services:
   api:
-    image: "ghcr.io/bryznb7/daybook-api:${DAYBOOK_VERSION:?set it from the release's release.env in ~/daybook-load.env}@${DAYBOOK_API_DIGEST:?set it from the release's release.env in ~/daybook-load.env}"
+    image: "ghcr.io/bryznb7/nowment-api:${NOWMENT_VERSION:-${DAYBOOK_VERSION:?set NOWMENT_VERSION from the release's release.env in ~/nowment-load.env}}@${NOWMENT_API_DIGEST:-${DAYBOOK_API_DIGEST:?set NOWMENT_API_DIGEST from the release's release.env in ~/nowment-load.env}}"
     build: !reset null
     pull_policy: missing
 
   web:
-    image: "ghcr.io/bryznb7/daybook-web:${DAYBOOK_VERSION:?set it from the release's release.env in ~/daybook-load.env}@${DAYBOOK_WEB_DIGEST:?set it from the release's release.env in ~/daybook-load.env}"
+    image: "ghcr.io/bryznb7/nowment-web:${NOWMENT_VERSION:-${DAYBOOK_VERSION:?set NOWMENT_VERSION from the release's release.env in ~/nowment-load.env}}@${NOWMENT_WEB_DIGEST:-${DAYBOOK_WEB_DIGEST:?set NOWMENT_WEB_DIGEST from the release's release.env in ~/nowment-load.env}}"
     build: !reset null
     pull_policy: missing
 

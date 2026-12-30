@@ -11,8 +11,8 @@ For the containers, ports and volumes themselves, read [Compose stack](../refere
 
 Rate limits count by address, so the API has to know whose request it is answering.
 Behind a proxy that is not obvious, because every connection the API sees comes from Caddy.
-`DAYBOOK_TRUST_PROXY` defaults to off, so the API uses the connection's `RemoteAddr` and ignores forwarded headers, the right setting for a directly exposed API.
-Compose hard-codes `DAYBOOK_TRUST_PROXY` on (the API publishes no port, so Caddy is its only client): Caddy sets `X-Real-IP` from `{client_ip}`, overwriting any client value, and the API reads that header for its rate limits.
+`NOWMENT_TRUST_PROXY` defaults to off, so the API uses the connection's `RemoteAddr` and ignores forwarded headers, the right setting for a directly exposed API.
+Compose hard-codes `NOWMENT_TRUST_PROXY` on (the API publishes no port, so Caddy is its only client): Caddy sets `X-Real-IP` from `{client_ip}`, overwriting any client value, and the API reads that header for its rate limits.
 Trusting that header is safe only because nothing but Caddy can reach the API ([ADR 0007](../adr/0007-client-address.md)).
 Adding another layer in front moves the problem one step out:
 A CDN or tunnel in front of Caddy needs a global `servers { trusted_proxies static <its ranges> }` block in `deploy/Caddyfile`, plus `client_ip_headers` when it sends the visitor's address in a header other than `X-Forwarded-For`; without them `{client_ip}` is the CDN's address and every visitor shares one bucket.
