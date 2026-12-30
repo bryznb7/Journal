@@ -12,7 +12,7 @@ Users can also give a day or a thought one place: a typed name, a position the b
 ## What the server can read
 
 The journal is end-to-end encrypted: the browser seals every entry, version, thought, thought type, goal text and place with a journal key that only the password or the recovery key unlocks, so the server stores and backs up only envelopes, and search runs in the browser.
-Photos and audio are sealed with the same key, kept as files on the `daybook-media` volume with one database row each, and backed up as ciphertext.
+Photos and audio are sealed with the same key, kept as files on the `nowment-media` volume with one database row each, and backed up as ciphertext.
 [Why Nowment is built this way](architecture.md) draws where that boundary runs.
 
 ## Why some old names still work
@@ -32,8 +32,9 @@ That is why the old `daybook:offline-user` value stays when it is copied: once i
 The owner's settings files get the same window: a line that still says `DAYBOOK_*` works when its `NOWMENT_*` line is missing or blank ([Old names](../reference/settings.md#old-names)).
 New images are published as `nowment-api` and `nowment-web`.
 
-Only a few places know an old name, so ending the window is a deletion: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` with its copy in `apps/web/public/offline-theme.js`, the cache cleanup in `apps/web/public/sw.js`, the database function `count_storage_bytes`, the fallbacks in the Compose files of `deploy/`, and those in `scripts/backup-postgres.sh` and `scripts/ops-alert.sh`.
+Only a few places know an old name, so ending the window is a deletion: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` with its copy in `apps/web/public/offline-theme.js`, the cache cleanup in `apps/web/public/sw.js`, the database function `count_storage_bytes`, the fallbacks in the Compose files of `deploy/`, those in `scripts/backup-postgres.sh`, `scripts/backup-postgres.ps1` and `scripts/ops-alert.sh`, the checks for the old stack in `start.cmd` and `scripts/e2e-ci.sh`, and the data move, `scripts/move-to-nowment.ps1`.
 
-The Compose project and containers and `useDaybook`/`DaybookContext` still have the old name; other tickets of [#177](https://github.com/bryznb7/Journal/issues/177) change them.
+The stack on the owner's PC, its volumes, its database and the database user are named after Nowment too, and [the data move](../how-to/move-the-pc-to-the-nowment-names.md) carries the journal over once.
+`useDaybook`/`DaybookContext` still have the old name; another ticket of [#177](https://github.com/bryznb7/Journal/issues/177) changes them.
 The encryption labels keep a name older than both, `dearo`, because changing one makes every journal unreadable.
 [ADR 0098](../adr/0098-internal-names-are-nowment.md) records the decision.

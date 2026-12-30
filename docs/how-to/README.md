@@ -6,6 +6,7 @@ Each page here walks through one task, step by step.
 
 - [Check the server from outside](check-the-server-from-outside.md): check the public site, the database counts and the usage log.
 - [Back up the local database](back-up-the-local-database.md): back up every account on the stack on your own Windows PC, with its photos and recordings, and restore it.
+- [Move the PC to the Nowment names](move-the-pc-to-the-nowment-names.md): move the data on your own Windows PC to the new names, go back, and delete the old copy.
 - [Launch the production server](launch-the-production-server.md): set up a new production server and pass the go/no-go gates.
 - [Migrate the PC data to the server](migrate-the-pc-data-to-the-server.md): move the journal data from your PC to the production server, once, at launch.
 - [Deploy a release](deploy-a-release.md): put a new release on the production server.

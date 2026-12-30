@@ -35,7 +35,7 @@ on_exit() {
 trap on_exit EXIT
 
 snapshot_dump() {
-  dump=$1/daybook-$(date -u +%Y%m%d-%H%M%S).dump
+  dump=$1/nowment-$(date -u +%Y%m%d-%H%M%S).dump
   coproc PSQL { dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -q -v ON_ERROR_STOP=1'; }
   local pid=$PSQL_PID wfd=${PSQL[1]} rfd=${PSQL[0]} snap line end=
   printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&"$wfd"
@@ -65,16 +65,16 @@ case $mode in
   check)
     reason="check"
     img=$(docker compose -f deploy/compose.yaml config --images | grep -m1 '^postgres:') || { echo "no postgres image in deploy/compose.yaml" >&2; exit 1; }
-    c=daybook-check-$$
-    docker run -d --name "$c" --network none -e POSTGRES_USER=daybook -e POSTGRES_PASSWORD=check -e POSTGRES_DB=daybook "$img" >/dev/null
+    c=nowment-check-$$
+    docker run -d --name "$c" --network none -e POSTGRES_USER=nowment -e POSTGRES_PASSWORD=check -e POSTGRES_DB=nowment "$img" >/dev/null
     for _ in $(seq 1 60); do
-      docker exec "$c" pg_isready -h 127.0.0.1 -U daybook -d daybook >/dev/null 2>&1 && break
+      docker exec "$c" pg_isready -h 127.0.0.1 -U nowment -d nowment >/dev/null 2>&1 && break
       sleep 1
     done
-    docker exec "$c" pg_isready -h 127.0.0.1 -U daybook -d daybook >/dev/null || { echo "check database did not start" >&2; exit 1; }
-    docker exec -i "$c" pg_restore -U daybook -d daybook --exit-on-error --no-owner --no-acl < "$2"
+    docker exec "$c" pg_isready -h 127.0.0.1 -U nowment -d nowment >/dev/null || { echo "check database did not start" >&2; exit 1; }
+    docker exec -i "$c" pg_restore -U nowment -d nowment --exit-on-error --no-owner --no-acl < "$2"
     got=$(mktemp)
-    docker exec -i "$c" psql -U daybook -d daybook -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > "$got"
+    docker exec -i "$c" psql -U nowment -d nowment -At -v ON_ERROR_STOP=1 < scripts/db-counts.sql > "$got"
     if diff <(tr -d '\r' < "$2.counts") <(tr -d '\r' < "$got"); then echo "counts match"; else exit 1; fi
     ;;
 
@@ -95,7 +95,7 @@ case $mode in
     restic backup "$dump" "$dump.counts" data/backups/media.tar
     restic forget --group-by host --keep-daily 14 --keep-weekly 8 --prune
     reason="prune"
-    find data/backups -maxdepth 1 -name 'daybook-*.dump*' -mtime +"$KEEP" -delete
+    find data/backups -maxdepth 1 \( -name 'daybook-*.dump*' -o -name 'nowment-*.dump*' \) -mtime +"$KEEP" -delete
     reason="disk"
     used=$(df -P / | awk 'NR==2{sub("%","",$5); print $5}')
     [ "$used" -le "$MAX" ] || { reason="disk over $MAX% ($used%)"; exit 1; }

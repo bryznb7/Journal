@@ -6,7 +6,7 @@ Use this page to look up what `scripts/test-api.sh` runs, on which databases, an
 
 - Run the Go checks from Git Bash with `bash scripts/test-api.sh`; it needs only Docker, not a host Go install.
 - The script starts a disposable PostgreSQL from the Compose image (tmpfs, internal network), waits for `pg_isready -h 127.0.0.1` (the image's temporary init server answers only on the socket, so a socket check passes too early) and creates one database, migrated with Compose's migrate image (`up`, then `down 1`, then `up` again, so the newest down file is exercised), for `NOWMENT_TEST_DATABASE_URL` (the store tests and the local account flow).
-- A second database, `daybook_rollback`, is migrated `up`, given one local account, rolled back with `goto 5`, which must be refused while the account exists (credentials and tables intact); after the account is removed `goto 5` must succeed, restore `NOT NULL` and leave version `5`, and `up` runs again, so the older down files run against a real `users` row.
+- A second database, `nowment_rollback`, is migrated `up`, given one local account, rolled back with `goto 5`, which must be refused while the account exists (credentials and tables intact); after the account is removed `goto 5` must succeed, restore `NOT NULL` and leave version `5`, and `up` runs again, so the older down files run against a real `users` row.
 - The refused `goto 5` has already run `000007`'s down and leaves the database marked dirty, so the script runs `force 6` (the schema is at version 6) before the second `goto 5`.
 
 ## Linters and tests

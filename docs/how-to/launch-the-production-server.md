@@ -85,11 +85,11 @@ An unpassed gate is a no-go.
 Pre-migration:
 
 - [ ] AC-11: run `scripts/backup-postgres.sh` four ways.
-  It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK daybook-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump.
+  It exits 0 and the last `data/backups/backup.log` line is `<UTC time> OK nowment-<stamp>.dump <64 hex>`, and `restic snapshots` lists the dump.
   With `RESTIC_REPOSITORY` unset it appends `FAILED`, pings `/fail` and exits 1, and a dump aged with `touch -d '30 days ago'` beforehand still exists.
   With `NOWMENT_BACKUP_MAX_DISK_PCT=1` it appends `FAILED`, pings `/fail` and exits 1.
   With `NOWMENT_BACKUP_PING_URL` unset it still appends `FAILED` and exits 1.
-- [ ] AC-13: `dc config | grep -c daybook-local` prints `0`.
+- [ ] AC-13: `dc config | grep -c nowment-local` prints `0`.
 - [ ] AC-13: `dc config --format json | jq -r '.services.api.environment | .SMTP_HOST, .NOWMENT_ORIGIN, .NOWMENT_SIGNUP_ALLOWLIST'` shows a host that is not `mailpit`, exactly `https://<host>`, and at least one valid address, or `open`.
 - [ ] AC-13: when `NOWMENT_SIGNUP_ALLOWLIST` is `open`, `dc config --format json | jq -r '.services.api.environment.TURNSTILE_SECRET_KEY'` is set and does not start with `1x000`, `2x000` or `3x000`, and `dc logs api` has no `Turnstile test secret in use` line since the last start.
   Re-run it after every load test.

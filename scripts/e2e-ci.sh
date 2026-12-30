@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
 
-project=daybook-e2e
+project=nowment-e2e
 origin=http://localhost:4318
 contact=help@example.test
 notice="Saving is slow right now. Your writing stays on this device and saves when it can."
@@ -62,10 +62,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if docker ps --format '{{.Names}}' | grep -q '^daybook-self-'; then
-  echo "The daybook-self stack is running and holds ports 4318 and 8025; stop it first." >&2
-  exit 1
-fi
+names=$(docker ps --format '{{.Names}}')
+for self in nowment-self daybook-self; do
+  if grep -q "^$self-" <<<"$names"; then
+    echo "The $self stack is running and holds ports 4318 and 8025; stop it first." >&2
+    exit 1
+  fi
+done
 
 export NOWMENT_LEGAL_OPERATOR="Example Operator" NOWMENT_LEGAL_REGION="Example Region" NOWMENT_LEGAL_HOST="Example Host" \
   NOWMENT_LEGAL_BACKUP_PROVIDER="Example Backups" NOWMENT_LEGAL_EMAIL_PROVIDER="Mailpit" \

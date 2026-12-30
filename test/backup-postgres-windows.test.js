@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +24,7 @@ appendFileSync(process.env.STUB_LOG, tool + ' ' + args.join(' ') + '\\n');
 const stop = (name) => { if (fail.includes(name)) { console.error('stub failure: ' + name); process.exit(1); } };
 const after = (flag) => args[args.indexOf(flag) + 1];
 if (tool === 'docker') {
+  if (args[0] === 'ps') { stop('ps'); console.log(process.env.STUB_CONTAINERS); }
   if (args[0] === 'inspect') { stop('inspect'); if (fail.includes('slow')) await new Promise((resolve) => setTimeout(resolve, 5000)); console.log(process.env.STUB_RUNNING ?? 'true'); }
   if (args[0] === 'exec' && args.join(' ').includes('pg_dump')) stop('dump');
   if (args[0] === 'exec' && args.join(' ').includes('FROM media')) console.log(fail.includes('lost-media') ? '5' : '2');
@@ -88,9 +89,9 @@ function stack(t, { setUp = true } = {}) {
   const files = (...parts) => (existsSync(at(...parts)) ? readdirSync(at(...parts)).sort() : []);
   const lines = (...parts) => (existsSync(at(...parts)) ? readFileSync(at(...parts), 'utf8').trim().split(/\r?\n/) : []);
   const logLines = () => { try { return lines('app/data/backups/backup.log'); } catch { return []; } };
-  const run = ({ fail = '', running = 'true', args = [], destination = at('cloud') } = {}) =>
+  const run = ({ fail = '', running = 'true', containers = 'nowment-self-db-1', args = [], destination = at('cloud') } = {}) =>
     new Promise((resolve, reject) => {
-      const env = { ...process.env, STUB_LOG: at('stub.log'), STUB_FAIL: fail, STUB_RUNNING: running, LOCALAPPDATA: at('appdata') };
+      const env = { ...process.env, STUB_LOG: at('stub.log'), STUB_FAIL: fail, STUB_RUNNING: running, STUB_CONTAINERS: containers, LOCALAPPDATA: at('appdata') };
       const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH');
       env[key] = `${at('stubs')}${path.delimiter}${env[key]}`;
       const child = spawn(shell, ['-NoProfile', ...(windows ? ['-ExecutionPolicy', 'Bypass'] : []), '-File', at('app/scripts/backup-postgres.ps1'), '-Destination', destination, '-ConfigDir', at('config'), ...args], { env });
@@ -110,7 +111,7 @@ const seedOldCopies = (s) => {
   return names;
 };
 
-describe('scripts/backup-postgres.ps1', { concurrency: 4 }, () => {
+describe('scripts/backup-postgres.ps1', { concurrency: Math.min(8, availableParallelism()) }, () => {
   test('a good run backs up the dump and every media file, encrypts both, then removes expired copies', { skip }, async (t) => {
     const s = stack(t);
     const old = seedOldCopies(s);
@@ -180,7 +181,7 @@ describe('scripts/backup-postgres.ps1', { concurrency: 4 }, () => {
     const s = stack(t, { setUp: false });
     const r = await s.run();
     assert.notEqual(r.status, 0);
-    assert.match(r.log.at(-1), /-Setup/);
+    assert.match(r.log.at(-1), /Run scripts\\backup-postgres\.ps1 once with -Setup\./);
     assert.deepEqual(s.files('cloud'), []);
     assert.equal(s.files('app/data/backups').filter((name) => name.endsWith('.dump')).length, 1);
     assert.deepEqual(s.files('app/data/backups/media'), ['7', '8']);
@@ -215,7 +216,28 @@ describe('scripts/backup-postgres.ps1', { concurrency: 4 }, () => {
     assert.equal(r.status, 0, r.output);
     assert.ok(r.calls.includes('docker start other-db-1'));
     assert.ok(r.calls.includes('docker stop other-db-1'));
-    assert.ok(!r.calls.some((line) => line.includes('daybook-self')));
+    assert.ok(!r.calls.some((line) => /(daybook|nowment)-self/.test(line)));
+  });
+
+  for (const [name, containers, project] of [
+    ['the new stack, once it exists', 'daybook-self-db-1\nnowment-self-db-1', 'nowment-self'],
+    ['the old stack, while only that one exists', 'daybook-self-db-1\ndaybook-self-api-1', 'daybook-self'],
+    ['the new stack, when neither exists', 'other-db-1', 'nowment-self'],
+  ]) {
+    test(`without -Project a run backs up ${name}`, { skip }, async (t) => {
+      const s = stack(t);
+      const r = await s.run({ containers });
+      assert.equal(r.status, 0, r.output);
+      const used = new Set(r.calls.flatMap((line) => [...line.matchAll(/(\S+)-(?:db|api)-1/g)].map((m) => m[1])));
+      assert.deepEqual([...used], [project]);
+    });
+  }
+
+  test('a Docker that lists no containers fails the run instead of choosing a stack', { skip }, async (t) => {
+    const s = stack(t);
+    const r = await s.run({ fail: 'ps' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.log.at(-1), /FAILED .*did not list its containers/);
   });
 
   test('a destination inside the repository is refused', { skip }, async (t) => {

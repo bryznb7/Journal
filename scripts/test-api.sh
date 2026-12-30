@@ -8,7 +8,7 @@ migrate_image=$(grep -m1 -oE 'migrate/migrate:[^[:space:]]+' "$root/deploy/compo
 go_image=$(grep -m1 -oE 'golang:[^[:space:]]+' "$root/apps/api/Dockerfile")
 packages=${PKG:-./...}
 
-name="daybook-test-$$-$RANDOM"
+name="nowment-test-$$-$RANDOM"
 cleanup() {
   docker rm -f "$name-db" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
@@ -17,40 +17,40 @@ trap cleanup EXIT
 
 docker network create --internal "$name" >/dev/null
 docker run -d --name "$name-db" --network "$name" --tmpfs /var/lib/postgresql \
-  -e POSTGRES_USER=daybook -e POSTGRES_PASSWORD=daybook-test -e POSTGRES_DB=daybook_test "$postgres_image" >/dev/null
+  -e POSTGRES_USER=nowment -e POSTGRES_PASSWORD=nowment-test -e POSTGRES_DB=nowment_test "$postgres_image" >/dev/null
 
 for _ in $(seq 1 60); do
-  docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_test >/dev/null 2>&1 && break
+  docker exec "$name-db" pg_isready -h 127.0.0.1 -U nowment -d nowment_test >/dev/null 2>&1 && break
   sleep 1
 done
-docker exec "$name-db" pg_isready -h 127.0.0.1 -U daybook -d daybook_test >/dev/null || { echo "test database did not start" >&2; exit 1; }
+docker exec "$name-db" pg_isready -h 127.0.0.1 -U nowment -d nowment_test >/dev/null || { echo "test database did not start" >&2; exit 1; }
 
-url() { echo "postgres://daybook:daybook-test@$name-db:5432/$1?sslmode=disable"; }
+url() { echo "postgres://nowment:nowment-test@$name-db:5432/$1?sslmode=disable"; }
 migrate() {
   docker run --rm --network "$name" -v "$root/apps/api/db/migrations:/migrations:ro" "$migrate_image" \
     -path=/migrations -database "$(url "$1")" "${@:2}" 2>&1
 }
-psql_in() { docker exec "$name-db" psql -v ON_ERROR_STOP=1 -q -U daybook -d "$@"; }
+psql_in() { docker exec "$name-db" psql -v ON_ERROR_STOP=1 -q -U nowment -d "$@"; }
 for step in up "down 1" up; do
-  out=$(migrate daybook_test $step) || { printf '%s\n' "$out" >&2; exit 1; }
+  out=$(migrate nowment_test $step) || { printf '%s\n' "$out" >&2; exit 1; }
 done
 
-psql_in daybook_test -c 'CREATE DATABASE daybook_rollback'
-out=$(migrate daybook_rollback up) || { printf '%s\n' "$out" >&2; exit 1; }
-psql_in daybook_rollback -c "INSERT INTO users (created_at, email, display_name, password_hash) VALUES (now(), 'r@example.test', 'R', 'hash-r')"
-if out=$(migrate daybook_rollback goto 5); then echo "FAIL: rollback to 5 succeeded with a local account" >&2; exit 1; fi
+psql_in nowment_test -c 'CREATE DATABASE nowment_rollback'
+out=$(migrate nowment_rollback up) || { printf '%s\n' "$out" >&2; exit 1; }
+psql_in nowment_rollback -c "INSERT INTO users (created_at, email, display_name, password_hash) VALUES (now(), 'r@example.test', 'R', 'hash-r')"
+if out=$(migrate nowment_rollback goto 5); then echo "FAIL: rollback to 5 succeeded with a local account" >&2; exit 1; fi
 printf '%s\n' "$out" | grep -q 'delete their credentials' || { printf 'FAIL: refusal lacks the credentials message:\n%s\n' "$out" >&2; exit 1; }
-kept=$(psql_in daybook_rollback -At -c "SELECT email || '/' || password_hash FROM users")
+kept=$(psql_in nowment_rollback -At -c "SELECT email || '/' || password_hash FROM users")
 [ "$kept" = 'r@example.test/hash-r' ] || { echo "FAIL: refused rollback changed the local account: '$kept'" >&2; exit 1; }
-psql_in daybook_rollback -c 'SELECT 1 FROM sessions, account_tokens' >/dev/null || { echo "FAIL: refused rollback dropped sessions or account_tokens" >&2; exit 1; }
-psql_in daybook_rollback -c 'TRUNCATE users CASCADE'
-out=$(migrate daybook_rollback force 6) || { printf '%s\n' "$out" >&2; exit 1; }
-out=$(migrate daybook_rollback goto 5) || { printf 'FAIL: rollback to 5 without local accounts:\n%s\n' "$out" >&2; exit 1; }
-nullable=$(psql_in daybook_rollback -At -c "SELECT is_nullable FROM information_schema.columns WHERE table_name='users' AND column_name='clerk_user_id'")
+psql_in nowment_rollback -c 'SELECT 1 FROM sessions, account_tokens' >/dev/null || { echo "FAIL: refused rollback dropped sessions or account_tokens" >&2; exit 1; }
+psql_in nowment_rollback -c 'TRUNCATE users CASCADE'
+out=$(migrate nowment_rollback force 6) || { printf '%s\n' "$out" >&2; exit 1; }
+out=$(migrate nowment_rollback goto 5) || { printf 'FAIL: rollback to 5 without local accounts:\n%s\n' "$out" >&2; exit 1; }
+nullable=$(psql_in nowment_rollback -At -c "SELECT is_nullable FROM information_schema.columns WHERE table_name='users' AND column_name='clerk_user_id'")
 [ "$nullable" = NO ] || { echo "FAIL: clerk_user_id nullable after rollback to 5: '$nullable'" >&2; exit 1; }
-version=$(migrate daybook_rollback version)
+version=$(migrate nowment_rollback version)
 [ "$version" = 5 ] || { echo "FAIL: after rollback to 5, migrate version is '$version'" >&2; exit 1; }
-out=$(migrate daybook_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
+out=$(migrate nowment_rollback up) || { printf 'FAIL: up after rollback:\n%s\n' "$out" >&2; exit 1; }
 
 gomod=nowment-gomod
 gocache=nowment-gocache
@@ -71,7 +71,7 @@ if [ -n "$unformatted" ]; then
   exit 1
 fi
 
-go_opts=(--network "$name" -e NOWMENT_TEST_DATABASE_URL="$(url daybook_test)")
+go_opts=(--network "$name" -e NOWMENT_TEST_DATABASE_URL="$(url nowment_test)")
 rm -f "$root/apps/api/coverage.out"
 profile=()
 if [ "$packages" = ./... ] && [ "$#" -eq 0 ]; then profile=(-coverprofile=coverage.out); fi

@@ -59,7 +59,7 @@ test("AC-8 journald logs, terse db logs and the load overlay", () => {
 });
 
 test("the stack start.cmd starts comes back after a restart, and the stacks built from the base file alone do not", () => {
-  const startLine = root("start.cmd").split(/\r?\n/).find((l) => / -p daybook-self .* up /.test(l)) ?? "";
+  const startLine = root("start.cmd").split(/\r?\n/).find((l) => / -p nowment-self .* up /.test(l)) ?? "";
   assert.deepEqual([...startLine.matchAll(/-f (\S+)/g)].map((m) => m[1].replace(/\\/g, "/")), ["deploy/compose.yaml", "deploy/compose.self.yaml"]);
   const overlay = root("deploy/compose.self.yaml");
   for (const name of ["db", "api", "web", "proxy", "mailpit"]) assert.match(block(overlay, name), /^ {4}restart: unless-stopped$/m, name);
@@ -68,11 +68,19 @@ test("the stack start.cmd starts comes back after a restart, and the stacks buil
   assert.ok(!root("scripts/e2e-ci.sh").includes("compose.self.yaml"));
 });
 
-test("every documented daybook-self command loads the restart overlay", () => {
+test("every documented nowment-self command loads the restart overlay", () => {
   const pages = ["README.md", ...["how-to", "tutorials", "reference", "explanation"].flatMap((dir) => readdirSync(new URL(`../../../docs/${dir}`, import.meta.url)).filter((f) => f.endsWith(".md")).map((f) => `docs/${dir}/${f}`))];
-  const commands = pages.flatMap((page) => [...root(page).matchAll(/compose -p daybook-self[^`\r\n]*/g)].map((m) => `${page}: ${m[0]}`));
+  const commands = pages.flatMap((page) => [...root(page).matchAll(/compose -p nowment-self[^`\r\n]*/g)].map((m) => `${page}: ${m[0]}`));
   assert.ok(commands.length > 0);
   for (const command of commands) assert.ok(command.includes("compose.self.yaml"), command);
+});
+
+test("the stack's project, volumes, database and role are named nowment, and the container user keeps its number", () => {
+  const base = root("deploy/compose.yaml");
+  assert.match(base, /^name: nowment-self\r?$/m);
+  assert.deepEqual([...base.slice(base.search(/^volumes:/m)).matchAll(/^ {2}(\S+):/gm)].map((m) => m[1]), ["nowment-postgres", "nowment-media", "nowment-mail"]);
+  for (const key of ["POSTGRES_DB", "POSTGRES_USER"]) assert.deepEqual([...new Set([...base.matchAll(new RegExp(`\\$\\{${key}:-(\\w+)\\}`, "g"))].map((m) => m[1]))], ["nowment"], key);
+  assert.match(root("apps/api/Dockerfile"), /addgroup -S -g 101 nowment && adduser -S -u 100 -G nowment nowment /);
 });
 
 test("production runs the release images by digest and cannot build", () => {

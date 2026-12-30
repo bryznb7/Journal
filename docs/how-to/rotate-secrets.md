@@ -4,7 +4,7 @@ Use this page to replace a production secret or end every session, after a leak 
 `dc` is the production Compose command; see [The `dc` command](launch-the-production-server.md#the-dc-command).
 
 - **SMTP:** edit `.env`, then `dc up -d api`.
-- **DB password:** run `dc exec db psql -U daybook -d daybook` and, inside it, `\password daybook`; edit `.env`, then `dc up -d`.
+- **DB password:** run `dc exec db psql -U nowment -d nowment` and, inside it, `\password nowment`; edit `.env`, then `dc up -d`.
   This recreates db, migrate and api, and keeps the volume.
 - **Turnstile:** create a new secret in Cloudflare, edit `.env`, then `dc up -d api web`.
 - **VAPID:** generate new keys and run `DELETE FROM push_subscriptions`.
