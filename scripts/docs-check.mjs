@@ -7,7 +7,7 @@ const NOT_PATHS = [
   /^linux\//,
   /^[\w-]+(\.[\w-]+)*\.(co|com|io)\//,
   /^(origin|bryznb7)\//,
-  /vX\.Y\.Z|YYYY/,
+  /vX\.Y\.Z|YYYY|\.\.\./,
 ];
 
 export function proseLines(text) {

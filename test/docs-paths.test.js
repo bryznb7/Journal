@@ -22,6 +22,7 @@ function markdownUnder(dir) {
 
 const maintainedDocs = () => ['README.md', 'AGENTS.md', 'CODING_STANDARDS.md', 'SECURITY.md', ...markdownUnder('docs')];
 const currentPages = () => ['docs/CODEBASE.md', ...['tutorials', 'how-to', 'reference', 'explanation'].flatMap((dir) => markdownUnder(`docs/${dir}`))];
+const pagesNamingPaths = () => [...currentPages(), 'README.md', 'AGENTS.md', 'CODING_STANDARDS.md', 'SECURITY.md', 'PRODUCT.md', ...markdownUnder('docs/agents'), ...markdownUnder('.claude/skills')];
 const RUNTIME_PATHS = [/^deploy\/\.env$/, /^data\//, /^apps\/web\/\.auth\//, /^apps\/web\/test-results\//];
 const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 const TRACKED = new Set(
@@ -43,7 +44,7 @@ test('namedPaths finds backticked repo paths, not routes or globs', () => {
 });
 
 test('namedPaths skips placeholders, packages, media types, hosts, git refs and fenced code', () => {
-  const skipped = ['hotfix/**', 'dearo/e1/<user id>/media', 'hotfix/vX.Y.Z', 'YYYY/MM/DD.txt', '~/nowment-load.env', '@playwright/test', 'next/image', 'multipart/form-data', 'audio/webm;codecs=opus', 'linux/amd64', 'github.com/go-webauthn/webauthn', 'ghcr.io/bryznb7/nowment-api', 'honnef.co/go/tools', 'http://127.0.0.1:4318', 'origin/main', 'bryznb7/merge-back'];
+  const skipped = ['hotfix/**', 'dearo/e1/<user id>/media', 'dearo/e1/...', 'hotfix/vX.Y.Z', 'YYYY/MM/DD.txt', '~/nowment-load.env', '@playwright/test', 'next/image', 'multipart/form-data', 'audio/webm;codecs=opus', 'linux/amd64', 'github.com/go-webauthn/webauthn', 'ghcr.io/bryznb7/nowment-api', 'honnef.co/go/tools', 'http://127.0.0.1:4318', 'origin/main', 'bryznb7/merge-back'];
   assert.deepEqual(namedPaths(skipped.map((token) => `\`${token}\``).join(' ')), []);
   assert.deepEqual(namedPaths('```\n`a/b.md`\n```\n~~~~\n~~~\n`c/d.md`\n~~~~\n`e/f.md`'), ['e/f.md']);
 });
@@ -84,9 +85,9 @@ test('every relative link in the maintained docs resolves, anchors included', ()
   assert.deepEqual(broken, []);
 });
 
-test('every path named in the docs pages exists', () => {
+test('every path named in the docs pages, the root files and the skills exists', () => {
   const missing = [];
-  for (const doc of currentPages()) {
+  for (const doc of pagesNamingPaths()) {
     proseLines(read(doc)).forEach((line, i) => {
       for (const named of namedPaths(line)) {
         if (!pathExists(named)) missing.push(`${doc}:${i + 1} names missing path ${named}`);
