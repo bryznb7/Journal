@@ -32,7 +32,7 @@ Whether a page is the right kind is a review judgement, not a folder check.
 
 - `CODING_STANDARDS.md`: standards 1 (docs move with the code), 2 (one kind per page) and 9 (plain docs).
 - `apps/web/test/docs.test.ts`: the one-sentence-per-line check on `docs/CODEBASE.md` and the tutorial, how-to, reference and explanation pages.
-- `test/docs-paths.test.js`: relative links, named paths in `docs/CODEBASE.md` and the four folders, and pointers to a moved README section.
+- `test/docs-paths.test.js`: relative links, named paths in `docs/CODEBASE.md`, the four folders, the root files and the skills, and pointers to a moved README section.
 - `apps/web/test/markdown-lint.test.ts` and `.markdownlint.json`: the Markdown linter (ADR 0091).
 - `test/architecture.test.js`: the C4 diagrams in `docs/explanation/architecture.md`.
 - `docs/reference/openapi.yaml` and `apps/web/test/openapi.test.ts`: the HTTP API, checked against the real routes (ADR 0095).
