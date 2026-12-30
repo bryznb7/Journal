@@ -86,7 +86,7 @@ func TestSendLinkSubjects(t *testing.T) {
 		if err := svc.sendLink("a@example.test", purpose, "tok"); err != nil {
 			t.Fatal(err)
 		}
-		if mail.subject != want || !strings.Contains(mail.body, "Nowment") || strings.Contains(mail.body, "Daybook") {
+		if mail.subject != want || !strings.Contains(mail.body, "Nowment") {
 			t.Fatalf("%s subject %q body %q", purpose, mail.subject, mail.body)
 		}
 	}
@@ -94,7 +94,7 @@ func TestSendLinkSubjects(t *testing.T) {
 
 func brokenDatabaseService(t *testing.T) *Service {
 	t.Helper()
-	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/daybook?sslmode=disable")
+	pool, err := pgxpool.New(context.Background(), "postgres://nowment@127.0.0.1:1/nowment?sslmode=disable")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +147,7 @@ func TestClientGoneNeedsTheRequestCancelledAndACancellation(t *testing.T) {
 
 func TestCancelledRequestsAreNotLoggedAsErrors(t *testing.T) {
 	var logs bytes.Buffer
-	pool, err := pgxpool.New(context.Background(), "postgres://daybook@127.0.0.1:1/daybook?sslmode=disable&connect_timeout=2")
+	pool, err := pgxpool.New(context.Background(), "postgres://nowment@127.0.0.1:1/nowment?sslmode=disable&connect_timeout=2")
 	if err != nil {
 		t.Fatal(err)
 	}

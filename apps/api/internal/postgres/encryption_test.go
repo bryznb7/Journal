@@ -11,12 +11,12 @@ import (
 	"time"
 	"unicode"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/encryption"
-	"daybook/api/internal/postgres/gen"
-	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
 	"github.com/jackc/pgx/v5"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/encryption"
+	"nowment/api/internal/postgres/gen"
+	"nowment/api/internal/thoughts"
+	"nowment/api/internal/wishlist"
 )
 
 func wrappedKey(mark byte) string { return sealWith(mark, strings.Repeat(string(mark), 32)) }

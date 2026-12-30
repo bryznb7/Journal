@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"daybook/api/internal/push"
+	"nowment/api/internal/push"
 
 	_ "time/tzdata"
 )

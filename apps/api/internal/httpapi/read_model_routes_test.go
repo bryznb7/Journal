@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/readmodels"
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/readmodels"
+	"nowment/api/internal/thoughts"
 )
 
 type fakeReadModelStore struct {
@@ -211,7 +211,7 @@ func TestWrittenDaysRouteReadsTheSessionUser(t *testing.T) {
 	store.err = nil
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
 		calls := store.calls
-		if response := serve(handler, method, "/api/review/written-days", "", "https://daybook.test"); response.Code < 400 || store.calls != calls {
+		if response := serve(handler, method, "/api/review/written-days", "", "https://nowment.test"); response.Code < 400 || store.calls != calls {
 			t.Fatalf("%s = %d calls=%d", method, response.Code, store.calls)
 		}
 	}

@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 
-	"daybook/api/internal/envelope"
+	"nowment/api/internal/envelope"
 )
 
 type placeBody struct {

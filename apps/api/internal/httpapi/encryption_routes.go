@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/encryption"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/encryption"
 )
 
 type encryptionStore interface {

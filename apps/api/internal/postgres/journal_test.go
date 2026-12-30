@@ -10,12 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/envelope"
-	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/envelope"
+	"nowment/api/internal/postgres/gen"
 )
 
 const blankText = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"

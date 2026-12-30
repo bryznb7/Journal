@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strconv"
 
-	"daybook/api/internal/encryption"
-	"daybook/api/internal/envelope"
 	"github.com/jackc/pgx/v5"
+	"nowment/api/internal/encryption"
+	"nowment/api/internal/envelope"
 )
 
 type WrappedKeys struct {

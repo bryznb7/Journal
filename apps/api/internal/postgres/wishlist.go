@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/postgres/gen"
-	"daybook/api/internal/wishlist"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/postgres/gen"
+	"nowment/api/internal/wishlist"
 )
 
 func (s *Store) GetWishlistItem(ctx context.Context, userID, id int64, today string) (wishlist.WishlistItem, error) {

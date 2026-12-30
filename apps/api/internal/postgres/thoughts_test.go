@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/thoughts"
 )
 
 func TestThoughtsAreTenantScopedAndOrdered(t *testing.T) {

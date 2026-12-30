@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"daybook/api/internal/journalimport"
+	"nowment/api/internal/journalimport"
 )
 
 const (

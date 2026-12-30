@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/postgres"
 )
 
 type fakeBackupStore struct {
@@ -82,12 +82,12 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 	}
 	assertHeaders(t, download, "application/json; charset=utf-8")
 
-	restore := serve(handler, http.MethodPost, "/api/restore", minimalBackupJSON, "https://daybook.test")
+	restore := serve(handler, http.MethodPost, "/api/restore", minimalBackupJSON, "https://nowment.test")
 	if restore.Code != 200 || restore.Body.String() != `{"dailyEntries":1,"thoughtTypes":2,"thoughts":3,"wishlistItems":4}`+"\n" || store.userID != 7 || store.restored.SchemaVersion != 6 {
 		t.Fatalf("restore = %d %q store=%#v", restore.Code, restore.Body.String(), store)
 	}
 
-	full := serve(handler, http.MethodPost, "/api/restore", sealedBackupJSON, "https://daybook.test")
+	full := serve(handler, http.MethodPost, "/api/restore", sealedBackupJSON, "https://nowment.test")
 	day, thought, wish := store.restored.DailyEntries, store.restored.Thoughts, store.restored.WishlistItems
 	if full.Code != 200 || len(day) != 1 || day[0].Content != seal("day") || day[0].Excerpt != seal("excerpt of day") || day[0].Words != 1 ||
 		len(store.restored.ThoughtTypes) != 1 || store.restored.ThoughtTypes[0].Name != seal("Work") ||
@@ -240,14 +240,14 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			response := serve(handler, http.MethodPost, "/api/restore", test.body, "https://daybook.test")
+			response := serve(handler, http.MethodPost, "/api/restore", test.body, "https://nowment.test")
 			want := `{"error":{"code":"` + test.code + `","message":"` + test.message + `"}}` + "\n"
 			if response.Code != test.status || response.Body.String() != want {
 				t.Fatalf("response = %d %q", response.Code, response.Body.String())
 			}
 		})
 	}
-	missingContentType := serveWithoutContentType(handler, http.MethodPost, "/api/restore", `{}`, "https://daybook.test")
+	missingContentType := serveWithoutContentType(handler, http.MethodPost, "/api/restore", `{}`, "https://nowment.test")
 	if want := `{"error":{"code":"invalid_content_type","message":"Requests must use application/json."}}` + "\n"; missingContentType.Code != http.StatusBadRequest || missingContentType.Body.String() != want {
 		t.Fatalf("missing content type = %d %q", missingContentType.Code, missingContentType.Body.String())
 	}
@@ -262,7 +262,7 @@ func TestBackupRestoreRejectsOriginBeforeReadingBody(t *testing.T) {
 		Store: store,
 		Authenticate: func(next http.Handler) http.Handler {
 			return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-				if request.Method == http.MethodPost && request.Header.Get("Origin") != "https://daybook.test" {
+				if request.Method == http.MethodPost && request.Header.Get("Origin") != "https://nowment.test" {
 					writeError(response, apiError{Status: 403, Code: "FORBIDDEN_ORIGIN", Message: "Request origin is not allowed."})
 					return
 				}

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/daily"
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/postgres"
 )
 
 type blockingStore struct {

@@ -10,11 +10,11 @@ import (
 	"sync"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/media"
-	"daybook/api/internal/postgres"
-	"daybook/api/internal/settings"
 	"github.com/jackc/pgx/v5/pgconn"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/media"
+	"nowment/api/internal/postgres"
+	"nowment/api/internal/settings"
 )
 
 const maxBodyBytes = 2 * 1024 * 1024

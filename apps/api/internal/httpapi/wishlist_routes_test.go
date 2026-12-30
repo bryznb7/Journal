@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/wishlist"
 )
 
 type fakeWishlistStore struct {
@@ -109,7 +109,7 @@ func TestWishlistRoutesPreserveTheLegacyContract(t *testing.T) {
 	store := &fakeWishlistStore{items: map[int64]wishlist.WishlistItem{}}
 	handler := wishlistTestHandler(store, now)
 	task, other := seal("Today task"), seal("Uncategorized")
-	created := serve(handler, http.MethodPost, "/api/wishlist", `{"title":"`+task+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test")
+	created := serve(handler, http.MethodPost, "/api/wishlist", `{"title":"`+task+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://nowment.test")
 	if created.Code != 201 || !strings.Contains(created.Body.String(), `"title":"`+task+`","notes":"","category":"`+other+`","progress":0`) || !strings.Contains(created.Body.String(), `"state":"active"`) {
 		t.Fatalf("created = %d %q", created.Code, created.Body.String())
 	}
@@ -122,14 +122,14 @@ func TestWishlistRoutesPreserveTheLegacyContract(t *testing.T) {
 	}
 	completedAt := "2026-09-03T09:30:00.000Z"
 	notes := seal("Some notes")
-	updated := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"`+task+`","notes":"`+notes+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"`+completedAt+`"}`, "https://daybook.test")
+	updated := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"`+task+`","notes":"`+notes+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"`+completedAt+`"}`, "https://nowment.test")
 	if updated.Code != 200 || !strings.Contains(updated.Body.String(), `"completedAt":"`+completedAt+`"`) || !strings.Contains(updated.Body.String(), `"notes":"`+notes+`"`) {
 		t.Fatalf("updated = %d %q", updated.Code, updated.Body.String())
 	}
-	if response := serve(handler, http.MethodDelete, "/api/wishlist/1", "", "https://daybook.test"); response.Code != 204 {
+	if response := serve(handler, http.MethodDelete, "/api/wishlist/1", "", "https://nowment.test"); response.Code != 204 {
 		t.Fatalf("delete = %d", response.Code)
 	}
-	if response := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"`+seal("Gone")+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://daybook.test"); response.Code != 404 {
+	if response := serve(handler, http.MethodPut, "/api/wishlist/1", `{"title":"`+seal("Gone")+`","category":"`+other+`","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, "https://nowment.test"); response.Code != 404 {
 		t.Fatalf("missing update = %d", response.Code)
 	}
 }
@@ -156,7 +156,7 @@ func TestWishlistRouteErrorsMatchNode(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			response := serve(handler, http.MethodPost, test.path, test.body, "https://daybook.test")
+			response := serve(handler, http.MethodPost, test.path, test.body, "https://nowment.test")
 			want := `{"error":{"code":"` + test.code + `","message":"` + test.message + `"}}` + "\n"
 			if response.Code != test.status || response.Body.String() != want {
 				t.Fatalf("response = %d %q, want %d %q", response.Code, response.Body.String(), test.status, want)
@@ -177,7 +177,7 @@ func TestWishlistRouteErrorsMatchNode(t *testing.T) {
 	if response := serve(handler, http.MethodHead, "/api/wishlist", "", ""); response.Code != 404 || store.calls != calls {
 		t.Fatalf("HEAD = %d calls=%d", response.Code, store.calls)
 	}
-	if response := serve(handler, http.MethodDelete, "/api/wishlist/not-an-id", "", "https://daybook.test"); response.Code != 404 {
+	if response := serve(handler, http.MethodDelete, "/api/wishlist/not-an-id", "", "https://nowment.test"); response.Code != 404 {
 		t.Fatalf("invalid ID = %d", response.Code)
 	}
 }

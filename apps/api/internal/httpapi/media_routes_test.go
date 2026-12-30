@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/envelope"
-	"daybook/api/internal/media"
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/envelope"
+	"nowment/api/internal/media"
+	"nowment/api/internal/postgres"
 )
 
 func (*fakeSettingsStore) AddMedia(_ context.Context, _ int64, item postgres.NewMedia) (media.Item, error) {

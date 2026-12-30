@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"daybook/api/internal/envelope"
-	"daybook/api/internal/media"
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/envelope"
+	"nowment/api/internal/media"
+	"nowment/api/internal/postgres"
 )
 
 type mediaStore interface {

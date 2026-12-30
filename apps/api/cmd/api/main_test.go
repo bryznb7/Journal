@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/config"
+	"nowment/api/internal/config"
 )
 
 func TestServerTimeouts(t *testing.T) {

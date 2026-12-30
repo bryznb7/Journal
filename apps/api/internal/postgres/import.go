@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"daybook/api/internal/journalimport"
-	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/journalimport"
+	"nowment/api/internal/postgres/gen"
 )
 
 func (s *Store) PreviewImport(ctx context.Context, userID int64, entries []journalimport.Entry) (journalimport.Room, error) {

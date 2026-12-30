@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/thoughts"
+	"nowment/api/internal/thoughts"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

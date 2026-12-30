@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/encryption"
+	"nowment/api/internal/encryption"
 )
 
 var responseShapes = map[string]any{

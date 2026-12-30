@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/daily"
+	"nowment/api/internal/daily"
 )
 
 func sealed(text string) string {

@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"time"
 
-	"daybook/api/internal/encryption"
-	"daybook/api/internal/postgres/gen"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/encryption"
+	"nowment/api/internal/postgres/gen"
 )
 
 func (s *Store) inTransaction(ctx context.Context, run func(*gen.Queries) error) error {

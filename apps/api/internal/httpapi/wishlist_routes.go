@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/wishlist"
 )
 
 type wishlistStore interface {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/journalimport"
-	"daybook/api/internal/postgres/gen"
+	"nowment/api/internal/journalimport"
+	"nowment/api/internal/postgres/gen"
 )
 
 func dayRow(t *testing.T, db gen.DBTX, user int64, date string) (string, time.Time, time.Time) {

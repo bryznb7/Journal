@@ -6,8 +6,8 @@ import (
 	"errors"
 	"math"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/envelope"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/envelope"
 )
 
 var (

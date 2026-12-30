@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"daybook/api/internal/postgres"
+	"nowment/api/internal/postgres"
 )
 
 func (*fakeSettingsStore) GetReminder(context.Context, int64, *string) (postgres.Reminder, error) {
@@ -69,7 +69,7 @@ func b64url(n int) string { return base64.RawURLEncoding.EncodeToString(make([]b
 
 var validPut = `{"time":"20:00","timeZone":"Europe/London","subscription":{"endpoint":"https://fcm.googleapis.com/fcm/send/abc","keys":{"p256dh":"` + b64url(65) + `","auth":"` + b64url(16) + `"}},"previousEndpoint":"https://fcm.googleapis.com/fcm/send/old"}`
 
-const origin = "https://daybook.test"
+const origin = "https://nowment.test"
 
 func TestReminderRoutesReportServerSetup(t *testing.T) {
 	store := &fakePushStore{}

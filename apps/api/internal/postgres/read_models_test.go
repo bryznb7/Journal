@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/readmodels"
-	"daybook/api/internal/thoughts"
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/readmodels"
+	"nowment/api/internal/thoughts"
+	"nowment/api/internal/wishlist"
 )
 
 func TestDashboardAggregatesTenantData(t *testing.T) {

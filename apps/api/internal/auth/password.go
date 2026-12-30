@@ -7,8 +7,8 @@ import (
 	"errors"
 	"strings"
 
-	"daybook/api/internal/envelope"
 	"golang.org/x/crypto/argon2"
+	"nowment/api/internal/envelope"
 )
 
 const passwordPrefix = "$argon2id$v=19$m=65536,t=3,p=1$"
@@ -47,5 +47,5 @@ func verifyPassword(password, encoded string) bool {
 }
 
 func dummyPasswordCheck(password string) {
-	_ = argon2.IDKey([]byte(password), []byte("daybook-fake-salt"), 3, 64*1024, 1, 32)
+	_ = argon2.IDKey([]byte(password), []byte("nowment-fake-salt"), 3, 64*1024, 1, 32)
 }

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"daybook/api/internal/daily"
+	"nowment/api/internal/daily"
 )
 
 type journalStore interface {

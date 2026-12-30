@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/push"
+	"nowment/api/internal/push"
 )
 
 type oneUserStore struct {

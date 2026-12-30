@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"daybook/api/internal/postgres"
-	"daybook/api/internal/readmodels"
+	"nowment/api/internal/postgres"
+	"nowment/api/internal/readmodels"
 )
 
 var (

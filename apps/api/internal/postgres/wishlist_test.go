@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"daybook/api/internal/wishlist"
+	"nowment/api/internal/wishlist"
 )
 
 func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {

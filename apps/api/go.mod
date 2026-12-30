@@ -1,4 +1,4 @@
-module daybook/api
+module nowment/api
 
 go 1.27.5
 

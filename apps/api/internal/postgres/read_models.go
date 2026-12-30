@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"daybook/api/internal/daily"
-	"daybook/api/internal/postgres/gen"
-	"daybook/api/internal/readmodels"
-	"daybook/api/internal/thoughts"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/daily"
+	"nowment/api/internal/postgres/gen"
+	"nowment/api/internal/readmodels"
+	"nowment/api/internal/thoughts"
 )
 
 func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today string) (readmodels.Dashboard, error) {

@@ -12,14 +12,14 @@ import (
 	"syscall"
 	"time"
 
-	"daybook/api/internal/auth"
-	"daybook/api/internal/config"
-	"daybook/api/internal/httpapi"
-	"daybook/api/internal/media"
-	"daybook/api/internal/oldnames"
-	"daybook/api/internal/postgres"
-	"daybook/api/internal/push"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"nowment/api/internal/auth"
+	"nowment/api/internal/config"
+	"nowment/api/internal/httpapi"
+	"nowment/api/internal/media"
+	"nowment/api/internal/oldnames"
+	"nowment/api/internal/postgres"
+	"nowment/api/internal/push"
 )
 
 func main() {

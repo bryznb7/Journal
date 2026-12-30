@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"daybook/api/internal/readmodels"
+	"nowment/api/internal/readmodels"
 )
 
 type readModelStore interface {

@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"daybook/api/internal/push"
+	"nowment/api/internal/push"
 )
 
 func TestLocalAccountConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -43,7 +43,7 @@ func TestLocalAccountConfig(t *testing.T) {
 
 func TestTrustProxyConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -76,7 +76,7 @@ func TestVAPIDConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -91,7 +91,7 @@ func TestVAPIDConfig(t *testing.T) {
 	if config, err := Load(get); err != nil || config.VAPIDKey != nil {
 		t.Fatalf("empty VAPID config = %+v, %v", config, err)
 	}
-	for _, subject := range []string{"mailto:ops@example.test", "https://daybook.example"} {
+	for _, subject := range []string{"mailto:ops@example.test", "https://nowment.example"} {
 		set(" "+public+" ", private, subject)
 		config, err := Load(get)
 		if err != nil || config.VAPIDKey == nil || config.VAPIDPublicKey != public || config.VAPIDSubject != subject {
@@ -120,7 +120,7 @@ func TestVAPIDConfig(t *testing.T) {
 
 func TestSignupAllowlistConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -160,14 +160,14 @@ func TestSignupAllowlistConfig(t *testing.T) {
 
 func TestOriginIsNormalizedToBrowserForm(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL": "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL": "postgres://nowment:secret@db/nowment",
 		"SMTP_HOST":    "mailpit",
 		"SMTP_PORT":    "1025",
 		"SMTP_FROM":    "nowment@localhost",
 	}
 	get := func(key string) string { return values[key] }
 	for _, c := range []struct{ value, want string }{
-		{"https://Daybook.Example.com:443", "https://daybook.example.com"},
+		{"https://Nowment.Example.com:443", "https://nowment.example.com"},
 		{"http://localhost:80", "http://localhost"},
 		{"https://x.com:8443", "https://x.com:8443"},
 	} {
@@ -194,7 +194,7 @@ func setLegal(values map[string]string) {
 
 func TestOpenSignupNeedsLegalValues(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL": "postgres://daybook:secret@db/daybook", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
+		"DATABASE_URL": "postgres://nowment:secret@db/nowment", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "nowment@localhost",
 		"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "NOWMENT_SIGNUP_ALLOWLIST": "open",
 	}
@@ -243,7 +243,7 @@ func TestLegalValuesMatchTheWebFixture(t *testing.T) {
 	}
 	opens := func(name, value string) bool {
 		values := map[string]string{
-			"DATABASE_URL": "postgres://daybook:secret@db/daybook", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
+			"DATABASE_URL": "postgres://nowment:secret@db/nowment", "NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 			"SMTP_HOST": "mailpit", "SMTP_PORT": "1025", "SMTP_FROM": "nowment@localhost",
 			"TURNSTILE_SITE_KEY": "site", "TURNSTILE_SECRET_KEY": "secret", "NOWMENT_SIGNUP_ALLOWLIST": "open",
 		}
@@ -268,7 +268,7 @@ func TestLegalValuesMatchTheWebFixture(t *testing.T) {
 
 func TestTurnstileConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -316,7 +316,7 @@ func TestTurnstileConfig(t *testing.T) {
 
 func TestSMTPFromNameConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -339,7 +339,7 @@ func TestSMTPFromNameConfig(t *testing.T) {
 
 func TestEmailDailyLimitConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",
@@ -362,7 +362,7 @@ func TestEmailDailyLimitConfig(t *testing.T) {
 
 func TestMediaDirConfig(t *testing.T) {
 	values := map[string]string{
-		"DATABASE_URL":   "postgres://daybook:secret@db/daybook",
+		"DATABASE_URL":   "postgres://nowment:secret@db/nowment",
 		"NOWMENT_ORIGIN": "http://127.0.0.1:4318",
 		"SMTP_HOST":      "mailpit",
 		"SMTP_PORT":      "1025",

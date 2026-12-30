@@ -5,11 +5,11 @@ import (
 	"errors"
 	"time"
 
-	"daybook/api/internal/postgres/gen"
-	"daybook/api/internal/thoughts"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/postgres/gen"
+	"nowment/api/internal/thoughts"
 )
 
 func (s *Store) ListThoughtTypes(ctx context.Context, userID int64) ([]thoughts.ThoughtType, error) {
