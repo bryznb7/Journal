@@ -17,7 +17,7 @@ One person keeping a private daily journal, usually in the evening, on a laptop 
 
 ## Constraints
 
-Keep every behaviour, route, autosave/draft/conflict rule, accessibility contract and the `daybook` internal names. Light and dark are both shipped and follow the Appearance choice. No image generation: code-led build.
+Keep every behaviour, route, autosave/draft/conflict rule, accessibility contract and the `nowment` internal names. Light and dark are both shipped and follow the Appearance choice. No image generation: code-led build.
 
 ## Direction contract
 

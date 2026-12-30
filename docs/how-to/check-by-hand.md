@@ -5,7 +5,7 @@ Use this guide when a change touches printing, the offline page, reminders, the 
 ## Printing
 
 Open the browser's print preview and check the print view's paper: margins, page numbers, page breaks and the saved PDF.
-`daybook.spec.ts` checks the rest: the print view on screen and under emulated print media, with `window.print` stubbed.
+`nowment.spec.ts` checks the rest: the print view on screen and under emulated print media, with `window.print` stubbed.
 
 ## Offline page
 
@@ -22,5 +22,5 @@ Check push delivery on real devices over HTTPS.
 ## Deployment files and the backup script
 
 - `docker compose -f deploy/compose.yaml -f deploy/compose.prod.yaml config -q` must pass with the six overlay variables set (`NOWMENT_SIGNUP_ALLOWLIST=open` counts) and fail with any of them empty and its old `DAYBOOK_*` line empty or absent, such as `NOWMENT_SIGNUP_ALLOWLIST=` or `POSTGRES_PASSWORD=`; the `scripts/ci.sh` production overlay check covers the digests.
-- `caddy validate` runs on `deploy/Caddyfile` both with the default address and with `-e NOWMENT_SITE_ADDRESS=https://daybook.example.test`.
+- `caddy validate` runs on `deploy/Caddyfile` both with the default address and with `-e NOWMENT_SITE_ADDRESS=https://nowment.example.test`.
 - Run `bash -n scripts/backup-postgres.sh`, and exercise `--dump-only` then `--check` against a throwaway project such as `nowment-backup-test` (kill the insert loop with `kill -9` in Git Bash, then `down -v`).

@@ -27,7 +27,7 @@ A run does the following:
 The crontab line is in [launch step O6](../how-to/launch-the-production-server.md#launch-in-order):
 
 ```sh
-30 19 * * * . "$HOME/.daybook-backup.env" && bash "$HOME/daybook/scripts/backup-postgres.sh" >> "$HOME/daybook-backup-cron.log" 2>&1
+30 19 * * * . "$HOME/.nowment-backup.env" && bash "$HOME/nowment/scripts/backup-postgres.sh" >> "$HOME/nowment-backup-cron.log" 2>&1
 ```
 
 `--dump-only <dir>` runs step 1 only, into `<dir>`, with no `media.tar`, log, restic, prune or ping.

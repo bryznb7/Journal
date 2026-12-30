@@ -29,5 +29,5 @@ Use this page to look up what `npm --prefix apps/web test` runs and what its not
 - `apps/web/test/compose-settings.test.ts` resolves the Compose files with `docker compose config` and made-up settings files, never `deploy/.env`: old names, new names, both and none, a blank new value, and each required setting of the production, load and end-to-end release overlays missing under both names.
   It needs the Docker command but not a running Docker, and is skipped without it, except in CI.
 - `apps/web/test/site-notice.test.ts` checks that an unset or blank `NOWMENT_NOTICE` shows nothing, that a notice is one line of plain text cut at 280 characters with `…` (markup shows as text), and that the landing page reads it per request.
-- `apps/web/test/offline-shell.test.ts` fails when `AppShell` renders a component that calls `useDaybook()` outside its unlocked page without `context &&` in front of it.
+- `apps/web/test/offline-shell.test.ts` fails when `AppShell` renders a component that calls `useNowment()` outside its unlocked page without `context &&` in front of it.
 - `apps/web/test/security-txt.test.ts` covers the `security.txt` fields and the cases that give no file, and checks that the route reads the settings per request and that `deploy/compose.yaml` passes `NOWMENT_CONTACT_EMAIL` and `NOWMENT_ORIGIN` to the `web` service.
