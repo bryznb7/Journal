@@ -128,12 +128,18 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
       if (resume) void saver.flush();
     }).catch((cause: Error) => {
       if (!controller.signal.aborted && cause.name !== "AbortError") {
-        if (id !== null && (cause as Error & { status?: number }).status === 404) setMissing({ unsent: saver.restore() });
+        if (id !== null && (cause as Error & { status?: number }).status === 404) {
+          if (saver.restore() === null) setMissing({ unsent: null });
+          else checkAccount(userId).then(
+            () => { if (!controller.signal.aborted) setMissing({ unsent: saver.restore() }); },
+            (failure: Error) => { if (!controller.signal.aborted) setError(failure.message || "Unable to load thought."); }
+          );
+        }
         else setError(cause.message || "Unable to load thought.");
       }
     });
     return () => controller.abort();
-  }, [api, draftKey, id, revision, saver, setStatus]);
+  }, [api, draftKey, id, revision, saver, setStatus, userId]);
 
   useEffect(() => {
     if (typesVersion === 0) return;
@@ -205,7 +211,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
     router.push(thoughtsHref("/thoughts", filters));
   };
   if (missing && missing.unsent !== null) return <UnsentThought key={missing.unsent} draftKey={draftKey} stored={missing.unsent} filters={filters} onSaved={onSaved}
-    onDiscarded={(left) => {
+    onChanged={(left) => {
       setMissing({ unsent: left });
       window.requestAnimationFrame(() => document.getElementById("thought-leaf-title")?.focus());
     }} />;

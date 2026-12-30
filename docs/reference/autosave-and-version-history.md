@@ -29,16 +29,16 @@ For the reasons, read [Writing without a connection](../explanation/offline-writ
 ## New thoughts
 
 - A new thought is retried automatically only when nothing was sent or its POST got a 503 `busy`; a 4xx or busy POST created nothing, so it keeps its error and clears the `:created` marker, and a busy one is then retried like an unreachable save.
-  Its created id survives a kill; while the `:created` marker reads "sending" no save posts again, and only "Retry save" clears it.
+  Its created id survives a kill; while the `:created` marker reads "sending" no save posts again, and only "Retry save", or "Save as new thought" on a deleted thought's page, clears it.
 - Once a new thought is saved, the editor clears the `:created` marker and stays disabled until `/thoughts/{id}` replaces it, so no keystroke can leave a new-thought draft that the next visit would post again.
 - A thought draft that cannot be read is shown as text with a "Discard draft" button, which removes the draft with its `:base` and `:created` siblings and unlocks the editor.
 
 ## Drafts of deleted thoughts
 
 - A draft of a thought that was deleted elsewhere stays until the person saves it as a new thought or discards it, and nothing sends it on its own.
-- "Save as new thought" first checks the account (`checkAccount`), then posts the draft through `createThoughtSave` under the old thought's draft key, without its type when that type no longer exists (the API answers 404 to an unknown type).
+- "Save as new thought" checks the account (`checkAccount`) and that storage still holds the text that is shown, then posts the draft through `createThoughtSave` under the old thought's draft key, without its type when that type no longer exists (the API answers 404 to an unknown type).
 - The draft and its siblings are removed only after that save succeeds, and only when storage still holds the text that was shown; "Discard draft" makes the same comparison and shows the newer text when another tab wrote one.
-- A save with no answer says that the thought may already be saved, and clears the `:created` marker, so pressing the button again posts again.
+- After a save with no answer the `:created` marker stays "sending", so the page says that the thought may already be saved, also on a later visit; pressing the button again clears the marker and posts again.
 
 ## Leaving and deleting
 

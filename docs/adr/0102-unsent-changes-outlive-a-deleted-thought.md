@@ -17,7 +17,9 @@ The person chooses between "Save as new thought", "Copy text" and "Discard draft
 The owner decided on 30 December 2026 that the text can be saved as a new thought, instead of only copied.
 The deleted thought is never created again without a click, because its deletion was also the person's choice.
 
-"Save as new thought" checks the account first, as every save of a restored draft does, so the text cannot land in another account.
+A 404 can also mean that another account is signed in, so the page checks the account before it calls the thought deleted.
+"Save as new thought" checks the account again just before it posts, as every save of a restored draft does, so the text cannot land in another account.
+It posts only while storage still holds the text that is shown, so a page left open after another tab saved the text does not save it again.
 It uses `createThoughtSave` under the deleted thought's own draft key, so the `:created` marker of ADR 0035 also protects this POST, and an existing `new` draft is never touched.
 The API answers 404 to an unknown type, so the types are read first and a type that is gone is left out.
 A draft is removed only after the save succeeds or on "Discard draft", and only when storage still holds the text that was shown, because another tab may have written newer text.
@@ -25,7 +27,7 @@ A draft is removed only after the save succeeds or on "Discard draft", and only 
 ## Consequences
 
 The deleted thought's photos, audio and place do not come back with its text.
-After a lost answer the page says the thought may already be saved; pressing the button again can create a duplicate, as "Retry save" can (ADR 0035).
+After a lost answer the page says the thought may already be saved, also on a later visit, because the marker stays until the next press; pressing the button again can create a duplicate, as "Retry save" can (ADR 0035).
 Signing out still removes these drafts after its warning.
 
 ## Code

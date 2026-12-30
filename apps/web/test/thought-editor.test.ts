@@ -166,8 +166,8 @@ test("a thought deleted on another device still shows the unsent changes this de
   const draft = JSON.stringify({ typeId: null, title: "Balcony", content: "Basil needs more water" });
   localStorage.setItem("nowment:1:thought:42", draft);
   await openEditor(42, deletedElsewhere);
+  await until(() => /This thought no longer exists\./.test(document.body.textContent ?? ""), "the page says the thought is gone");
 
-  assert.match(document.body.textContent ?? "", /This thought no longer exists\./);
   assert.equal(document.querySelector("pre")?.textContent, "Balcony\n\nBasil needs more water");
   assert.equal(localStorage.getItem("nowment:1:thought:42"), draft, "the draft is kept");
 });
@@ -268,10 +268,55 @@ test("a failed save as a new thought keeps the text, says why, and can be tried 
     assert.deepEqual(visits, []);
   }
 
+  await openEditor(null, emptyJournal);
+  await openEditor(42, (call) => call.method === "POST" ? answers.shift()!() : deletedElsewhere(call));
+  assert.match(document.body.textContent ?? "", /It may already be saved as a new thought\./, "a second visit still warns");
+
   await press("Save as new thought");
   await until(() => visits.length > 0, "the third save lands");
   assert.equal(writes().length, 3);
   assert.equal(localStorage.length, 0);
+});
+
+test("text already saved or discarded in another tab is not saved again, and can still be copied", async () => {
+  holdUnsent();
+  await openEditor(42, deletedElsewhere);
+  localStorage.clear();
+  await press("Save as new thought");
+  await until(() => /This text was already saved or discarded/.test(document.body.textContent ?? ""), "the page says so");
+
+  assert.deepEqual(writes(), []);
+  assert.equal(document.querySelector("pre")?.textContent, "Balcony\n\nBasil needs more water");
+  assert.ok(button("Copy text"));
+});
+
+test("while the save is on its way the buttons keep focus and do nothing more", async () => {
+  holdUnsent();
+  let land: (thought: Thought) => void = () => {};
+  const sent = new Promise<Thought>((resolve) => { land = resolve; });
+  await openEditor(42, (call) => call.method === "POST" ? sent : deletedElsewhere(call));
+  button("Save as new thought")?.focus();
+  await press("Save as new thought");
+  await until(() => writes().length === 1, "the save is sent");
+  await press("Save as new thought");
+  await press("Discard draft");
+
+  assert.equal(document.activeElement?.textContent, "Save as new thought");
+  assert.equal(writes().length, 1);
+  assert.equal(localStorage.getItem(goneDraft), unsent);
+  await act(async () => land({ ...saved, id: 77 }));
+  await until(() => visits.length > 0, "the page leaves for the new thought");
+});
+
+test("another account's answer does not call a thought deleted while this device holds changes to it", async () => {
+  holdUnsent();
+  account = () => Response.json({ id: "2" });
+  await openEditor(42, deletedElsewhere);
+  await until(() => /Your account changed\. Reload to continue\./.test(document.body.textContent ?? ""), "the changed account is reported");
+
+  assert.doesNotMatch(document.body.textContent ?? "", /no longer exists/);
+  assert.ok(!button("Discard draft"));
+  assert.equal(localStorage.getItem(goneDraft), unsent);
 });
 
 test("a new thought that was already created from the unsent changes is not created twice", async () => {

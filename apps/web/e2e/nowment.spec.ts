@@ -821,7 +821,7 @@ test("unsent changes to a thought deleted on another device can be copied, saved
 
   await page.getByRole("button", { name: "Copy text" }).click();
   await expect(page.getByText("Copied.", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n")).toBe(text);
 
   await page.getByRole("button", { name: "Save as new thought" }).click();
   await expect(page).not.toHaveURL(new RegExp(`/thoughts/${first}$`));

@@ -263,8 +263,13 @@ section.leaf {
   text-wrap: pretty;
 }
 
+section.leaf.unsent {
+  padding-bottom: 16px;
+}
+
 .unsentText {
   margin-top: 8px;
+  font-family: var(--reading);
 }
 
 .missingActions {
