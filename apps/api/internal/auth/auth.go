@@ -21,7 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const sessionCookie = "daybook_session"
+const sessionCookie = "nowment_session"
 
 const (
 	sessionLifetime = 30 * 24 * time.Hour
@@ -271,8 +271,33 @@ func (s *Service) setCookie(w http.ResponseWriter, token string, expires time.Ti
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, Expires: expires, MaxAge: int(expires.Sub(s.now()).Seconds())})
 }
 
+func (s *Service) ReissueCookie(w http.ResponseWriter, r *http.Request) error {
+	hash, ok := cookieDigest(r)
+	if !ok {
+		return nil
+	}
+	var expires time.Time
+	err := s.db.QueryRow(r.Context(), `SELECT expires_at FROM sessions WHERE token_hash = $1 AND expires_at > $2`, hash[:], s.now()).Scan(&expires)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return err
+	}
+	s.setCookie(w, cookie.Value, expires)
+	return nil
+}
+
 func (s *Service) clearCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	s.ClearCookie(w, sessionCookie)
+}
+
+func (s *Service) ClearCookie(w http.ResponseWriter, name string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Path: "/", HttpOnly: true, Secure: strings.HasPrefix(s.origin, "https://"), SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
 func (s *Service) clientIP(r *http.Request) string {

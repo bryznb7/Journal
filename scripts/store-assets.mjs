@@ -115,9 +115,9 @@ try {
   try {
     await featureGraphic(browser);
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: "light", timezoneId: "Europe/London", locale: "en-GB" });
-    await context.addCookies([{ name: "daybook_session", value: "store-screenshot", url: ORIGIN }]);
+    await context.addCookies([{ name: "nowment_session", value: "store-screenshot", url: ORIGIN }]);
     await context.route("**/api/**", (route) => route.fulfill(answer(new URL(route.request().url()))));
-    await context.addInitScript(() => { try { localStorage.setItem("daybook:theme", JSON.stringify({ appearanceMode: "light" })); } catch {} });
+    await context.addInitScript(() => { try { localStorage.setItem("nowment:theme", JSON.stringify({ appearanceMode: "light" })); } catch {} });
     const page = await context.newPage();
     for (const shot of SHOTS) {
       await page.goto(`${ORIGIN}${shot.path}`);

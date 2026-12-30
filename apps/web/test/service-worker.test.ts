@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { moveOldStorageScript } from "../lib/old-names";
 
 const read = (name: string) => readFileSync(new URL(`../public/${name}`, import.meta.url));
 const ORIGIN = "http://127.0.0.1:4318";
@@ -122,20 +123,20 @@ test("AC-3: the icon is served cache-first and never written", async () => {
   assert.equal(nav.log.put.length, 0);
 });
 
-test("AC-4: install precaches then activates; activate drops only old daybook caches", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11", "daybook-static-v12", "daybook-static-v13", "other-cache"] });
+test("AC-4: install precaches then activates; activate drops outdated caches under the old and the new name", async () => {
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([PRECACHE]));
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v2", "daybook-static-v3", "daybook-static-v4", "daybook-static-v5", "daybook-static-v6", "daybook-static-v7", "daybook-static-v8", "daybook-static-v9", "daybook-static-v10", "daybook-static-v11", "daybook-static-v12"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of PRECACHE.map((entry) => entry.slice(1))) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("AC-4: cache name is daybook-static-v13 and PRECACHE is exact", () => {
+test("AC-4: cache name is nowment-static-v14 and PRECACHE is exact", () => {
   const source = read("sw.js").toString();
-  assert.match(source, /const CACHE = "daybook-static-v13"/);
+  assert.match(source, /const CACHE = "nowment-static-v14"/);
   assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/.exec(source)?.[1] ?? "null"), PRECACHE);
 });
 
@@ -148,7 +149,8 @@ test("AC-11 offline page has no inline script", () => {
   assert.ok(script > html.indexOf("Try again"));
   for (const text of ["Can't reach Nowment", 'role="alert"', "Try again"]) assert.ok(html.includes(text), text);
   assert.ok(!html.includes("/api/"));
-  assert.ok(read("offline-theme.js").toString().includes("daybook:theme"));
+  assert.ok(read("offline-theme.js").toString().startsWith(`${moveOldStorageScript}\n`), "offline-theme.js begins with moveOldStorageScript from lib/old-names.ts");
+  assert.ok(read("offline-theme.js").toString().includes("nowment:theme"));
   const js = read("offline.js").toString();
   assert.ok(js.includes('addEventListener("online"') && js.includes("const reload"));
 });

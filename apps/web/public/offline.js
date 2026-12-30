@@ -7,8 +7,8 @@ const pad = (n) => String(n).padStart(2, "0");
 const now = new Date();
 const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 let user = null;
-try { const id = localStorage.getItem("daybook:offline-user"); if (/^\d+$/.test(id ?? "")) user = id; } catch {}
-const key = user && `daybook:${user}:journal:${today}`;
+try { const id = localStorage.getItem("nowment:offline-user"); if (/^\d+$/.test(id ?? "")) user = id; } catch {}
+const key = user && `nowment:${user}:journal:${today}`;
 const fullPageLoad = (path) => location.assign(path);
 
 const reload = () => {

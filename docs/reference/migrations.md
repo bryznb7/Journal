@@ -34,6 +34,8 @@ What they add up to is in [Database schema](database-schema.md).
   It is additive; its down subtracts every place's bytes from `users.storage_bytes`, restores the function of `000019` and drops both columns, so a rollback by `down` loses every place.
 - Migration `000022` adds `move_content_rev_on_settings` and its trigger `app_settings_content_rev_update`, which moves `users.content_rev` when an update changes `appearance_mode`, `accent_color` or `birth_date`, so a backup downloaded after a settings-only change holds the new settings.
   It is additive, and its down drops both and loses nothing; after a rollback by `down`, a settings-only change again leaves a browser's cached backup in use until the next content write.
+- Migration `000023` makes `count_storage_bytes` pause for `nowment.recount_storage` as well as `daybook.recount_storage`, because the previous API can run on this schema and sets the old name during a restore (ADR 0098).
+  It is additive, and its down restores the function of `000021` and loses nothing; after a rollback by `down`, only an API that sets the old name may restore a backup, because any other counts the restored rows twice.
 
 ## Old data
 

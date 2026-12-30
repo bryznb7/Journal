@@ -5,7 +5,7 @@ Source and tests are authoritative when they disagree with these pages.
 
 - [Code areas](reference/code-areas.md): which pages hold the facts of the code you are about to change.
   Read the pages of each area you touch first.
-- [What Nowment is](explanation/what-nowment-is.md): what people do with it, what the server can read, and why internal names keep `daybook`.
+- [What Nowment is](explanation/what-nowment-is.md): what people do with it, what the server can read, and why some `daybook` names still work.
 - [Why Nowment is built this way](explanation/architecture.md): the parts and the end-to-end encryption boundary, in two C4 diagrams.
 - [Personal data register](reference/personal-data.md): what is held, why, where, who can read it, how long, how it is deleted, the outside parties and the known differences with the public texts.
   A `privacy-impact` change updates it, by `.claude/skills/sdlc/references/privacy.md`.

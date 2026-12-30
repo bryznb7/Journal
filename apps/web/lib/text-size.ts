@@ -1,6 +1,6 @@
 export type TextSize = "standard" | "large" | "largest";
 
-const key = "daybook:text-size";
+const key = "nowment:text-size";
 
 export const textSizes: { value: TextSize; label: string }[] = [
   { value: "standard", label: "Standard" },

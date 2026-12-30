@@ -149,7 +149,7 @@ test("a confirmed choice leaves no saving mark", async () => {
   void page.saver.update({ appearanceMode: "dark" });
   await settle();
   await world.sent[0].land();
-  assert.equal(world.storage.getItem("daybook:theme"), '{"appearanceMode":"dark"}');
+  assert.equal(world.storage.getItem("nowment:theme"), '{"appearanceMode":"dark"}');
 });
 
 for (const [name, copyLandsFirst] of [["its read already matched", true], ["its own save was answered", false]] as const) {
@@ -276,9 +276,9 @@ test("the server wins when the saving mark is settled, old, from the future, som
   await kept(async (world) => { await leaveSaving(world); world.clock.now += THEME_SAVE_WAIT_MS; });
   await kept(async (world) => { await leaveSaving(world); world.clock.now -= 1; });
   await kept(leaveSaving, "8");
-  await kept((world) => { world.device.set("daybook:theme", JSON.stringify({ appearanceMode: "sepia", saving: { userId: "7", at: world.clock.now } })); });
-  await kept((world) => { world.device.set("daybook:theme", "null"); });
-  await kept((world) => { world.device.set("daybook:theme", "{broken"); });
+  await kept((world) => { world.device.set("nowment:theme", JSON.stringify({ appearanceMode: "sepia", saving: { userId: "7", at: world.clock.now } })); });
+  await kept((world) => { world.device.set("nowment:theme", "null"); });
+  await kept((world) => { world.device.set("nowment:theme", "{broken"); });
 });
 
 test("a birth date change alone leaves no saving mark for the appearance", async () => {
@@ -286,7 +286,7 @@ test("a birth date change alone leaves no saving mark for the appearance", async
   const page = world.openPage();
   void page.saver.update({ birthDate: "1990-04-12" });
   await settle();
-  assert.equal(world.storage.getItem("daybook:theme"), '{"appearanceMode":"system"}');
+  assert.equal(world.storage.getItem("nowment:theme"), '{"appearanceMode":"system"}');
 });
 
 test("a refused save clears the saving mark and shows the stored choice", async () => {
@@ -297,7 +297,7 @@ test("a refused save clears the saving mark and shows the stored choice", async 
   await world.sent[0].fail();
   assert.equal(page.shown(), "system");
   assert.deepEqual(page.errors, ["offline"]);
-  assert.equal(world.storage.getItem("daybook:theme"), '{"appearanceMode":"system"}');
+  assert.equal(world.storage.getItem("nowment:theme"), '{"appearanceMode":"system"}');
 });
 
 test("signing out takes the user id off the device and keeps the appearance", async () => {
@@ -305,17 +305,17 @@ test("signing out takes the user id off the device and keeps the appearance", as
   const page = world.openPage();
   void page.saver.update({ appearanceMode: "dark" });
   await settle();
-  assert.match(world.storage.getItem("daybook:theme")!, /"userId":"7"/);
+  assert.match(world.storage.getItem("nowment:theme")!, /"userId":"7"/);
   forgetOfflineUser(world.storage);
-  assert.equal(world.storage.getItem("daybook:theme"), '{"appearanceMode":"dark"}');
+  assert.equal(world.storage.getItem("nowment:theme"), '{"appearanceMode":"dark"}');
   for (const untouched of ["{broken", "null", '{"appearanceMode":"light"}']) {
-    world.device.set("daybook:theme", untouched);
+    world.device.set("nowment:theme", untouched);
     forgetOfflineUser(world.storage);
-    assert.equal(world.storage.getItem("daybook:theme"), untouched);
+    assert.equal(world.storage.getItem("nowment:theme"), untouched);
   }
-  world.device.delete("daybook:theme");
+  world.device.delete("nowment:theme");
   forgetOfflineUser(world.storage);
-  assert.equal(world.storage.getItem("daybook:theme"), null);
+  assert.equal(world.storage.getItem("nowment:theme"), null);
 });
 
 test("the shell sends queued settings when the page is left and marks the appearance while it saves", () => {

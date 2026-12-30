@@ -35,9 +35,9 @@ type Cached = { etag: string; doc: SealedBackup };
 
 export async function fetchSealedBackup(userId: number, request: typeof fetch = globalThis.fetch): Promise<Cached | { etag: null; doc: SealedBackup }> {
   const cached = await readDeviceSnapshot<Cached>(userId);
-  const headers = new Headers({ "X-Daybook-Contract": String(API_CONTRACT) });
+  const headers = new Headers({ "X-Nowment-Contract": String(API_CONTRACT) });
   const zone = browserTimeZone();
-  if (zone) headers.set("X-Daybook-Time-Zone", zone);
+  if (zone) headers.set("X-Nowment-Time-Zone", zone);
   if (cached) headers.set("If-None-Match", cached.etag);
   const response = await request("/api/backup", { headers, cache: "no-store" });
   if (response.status === 304 && cached) return cached;

@@ -162,7 +162,7 @@ func requireContract(minimum int, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		switch request.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-			value, err := strconv.Atoi(request.Header.Get("X-Daybook-Contract"))
+			value, err := strconv.Atoi(request.Header.Get("X-Nowment-Contract"))
 			if err != nil {
 				value = 0
 			}

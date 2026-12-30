@@ -63,7 +63,7 @@ export async function setUpKeys(options: { userId: number; email: string; passwo
   const wrapped = await wrapForBoth(raw, wrapKey, options.recovery);
   const key = await importJournalKey(raw);
   const types = await Promise.all(DEFAULT_THOUGHT_TYPES.map((name) => seal(key, aad(options.userId, "type"), name)));
-  const headers = { "X-Daybook-Contract": String(API_CONTRACT) };
+  const headers = { "X-Nowment-Contract": String(API_CONTRACT) };
   let state: Encryption = "on";
   try {
     await postJSON("/api/encryption/setup", { currentPassword: authSecret, ...wrapped, types }, "POST", headers);
@@ -115,5 +115,5 @@ export async function emailChange(email: string, newEmail: string, password: str
 export async function renewRecoveryKey(email: string, password: string, recovery: Uint8Array): Promise<void> {
   const { raw, authSecret } = await journalKeyFor(email, password);
   const wrapped = await wrapJournalKey(raw, await recoveryWrapKey(recovery));
-  await postJSON("/api/encryption/recovery", { currentPassword: authSecret, recovery: wrapped }, "PUT", { "X-Daybook-Contract": String(API_CONTRACT) });
+  await postJSON("/api/encryption/recovery", { currentPassword: authSecret, recovery: wrapped }, "PUT", { "X-Nowment-Contract": String(API_CONTRACT) });
 }

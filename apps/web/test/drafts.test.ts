@@ -14,7 +14,7 @@ function memoryStorage(entries: Record<string, string> = {}) {
   };
 }
 
-const key = "daybook:7:journal:2026-11-05";
+const key = "nowment:7:journal:2026-11-05";
 
 test("adoptSessionDraft copies, dedupes and never clobbers", () => {
   const empty = { from: memoryStorage({ [key]: "a" }), to: memoryStorage() };
@@ -34,20 +34,20 @@ test("adoptSessionDraft copies, dedupes and never clobbers", () => {
 });
 
 const userKeys = [
-  "daybook:7:journal:2026-11-05",
-  "daybook:7:journal:2026-11-05:base",
-  "daybook:7:thought:new",
-  "daybook:7:thought:new:created"
+  "nowment:7:journal:2026-11-05",
+  "nowment:7:journal:2026-11-05:base",
+  "nowment:7:thought:new",
+  "nowment:7:thought:new:created"
 ];
 
 test("userDraftKeys returns only this user's draft keys and siblings", () => {
   const storage = memoryStorage(Object.fromEntries([
     ...userKeys,
-    "daybook:70:journal:2026-11-05",
-    "daybook:7:journal-onboarding-dismissed",
-    "daybook:7:prompt-shuffle",
-    "daybook:theme",
-    "daybook:sidebar-collapsed"
+    "nowment:70:journal:2026-11-05",
+    "nowment:7:journal-onboarding-dismissed",
+    "nowment:7:prompt-shuffle",
+    "nowment:theme",
+    "nowment:sidebar-collapsed"
   ].map((k) => [k, "x"])));
   assert.deepEqual(userDraftKeys(storage, "7").sort(), [...userKeys].sort());
 });
@@ -61,7 +61,7 @@ test("restoredDraftState resumes only on a matching base", () => {
 
 test("pendingDraftLinks maps drafts to editor links", () => {
   assert.deepEqual(pendingDraftLinks([
-    key, `${key}:base`, "daybook:7:thought:42", "daybook:7:thought:42:created", "daybook:7:thought:new", "daybook:7:thought:abc"
+    key, `${key}:base`, "nowment:7:thought:42", "nowment:7:thought:42:created", "nowment:7:thought:new", "nowment:7:thought:abc"
   ], "7", "2026-12-02"), [
     { href: "/journal/2026-11-05", label: "Journal, 5 November" },
     { href: "/thoughts/42", label: "Thought 42" },
@@ -71,7 +71,7 @@ test("pendingDraftLinks maps drafts to editor links", () => {
 
 test("signOutDevice removes drafts only after a confirmed sign-out", async () => {
   const message = "Could not sign out. Check your connection and try again.";
-  const seed = () => memoryStorage(Object.fromEntries([...userKeys, "daybook:theme", "daybook:8:journal:2026-11-05"].map((k) => [k, "x"])));
+  const seed = () => memoryStorage(Object.fromEntries([...userKeys, "nowment:theme", "nowment:8:journal:2026-11-05"].map((k) => [k, "x"])));
   const stub = (respond: () => Response): typeof fetch => (async (input: RequestInfo | URL, init?: RequestInit) => {
     assert.equal(String(input), "/api/auth/sign-out");
     assert.equal(init?.method, "POST");
@@ -86,6 +86,6 @@ test("signOutDevice removes drafts only after a confirmed sign-out", async () =>
   for (const status of [200, 204, 401]) {
     const storage = seed();
     await signOutDevice(stub(() => new Response(status === 204 ? null : "{}", { status })), storage, "7");
-    assert.deepEqual([...storage.values.keys()].sort(), ["daybook:8:journal:2026-11-05", "daybook:theme"]);
+    assert.deepEqual([...storage.values.keys()].sort(), ["nowment:8:journal:2026-11-05", "nowment:theme"]);
   }
 });

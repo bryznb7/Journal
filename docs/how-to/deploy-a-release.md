@@ -11,7 +11,7 @@ Use this page to deploy a new Nowment release to the production server.
 2. Follow expand-then-contract for every schema or API change: the new API must accept the previous web build's requests, because old browser tabs keep running the old web code until they reload.
    A contract step (dropping a column or table, removing or renaming a route or field) ships at least two releases and 30 days after its expand step.
    Check the release against this before going on.
-   A write the previous web build can no longer send is a contract step for writes, which has its own switch: the web client sends the contract number in `X-Daybook-Contract` (`API_CONTRACT` in `apps/web/lib/api.ts`), and the API refuses a write below `minWebContract` (`apps/api/internal/httpapi/handler.go`) with 426 `client_outdated`.
+   A write the previous web build can no longer send is a contract step for writes, which has its own switch: the web client sends the contract number in `X-Nowment-Contract` (`API_CONTRACT` in `apps/web/lib/api.ts`), and the API refuses a write below `minWebContract` (`apps/api/internal/httpapi/handler.go`) with 426 `client_outdated`.
    Bump both numbers, and `CONTRACT` in `scripts/load-test.mjs`, together, in the release that stops accepting the old writes; reads are never refused, so response shapes still follow expand-then-contract.
 3. Run `git fetch --tags && git checkout vX.Y.Z`, the release's tag.
    The images hold the code, but the server still needs the tag's checkout for `deploy/`, the Caddyfile and the migrations, which must match the images.

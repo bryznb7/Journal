@@ -1,4 +1,5 @@
 import { dayMonth } from "./dates";
+import { forgetOldUser, oldDraftPrefixes } from "./old-names";
 import { forgetThemeSaver } from "./theme";
 import { isThoughtId } from "./thoughts";
 
@@ -6,7 +7,7 @@ type KeyStorage =Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "l
 type ValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export function userDraftKeys(storage: KeyStorage, userId: string): string[] {
-  const prefixes = [`daybook:${userId}:journal:`, `daybook:${userId}:thought:`];
+  const prefixes = [`nowment:${userId}:journal:`, `nowment:${userId}:thought:`, ...oldDraftPrefixes(userId)];
   const keys: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
@@ -19,8 +20,8 @@ export function pendingDraftLinks(keys: string[], userId: string, today: string)
   const links: { href: string; label: string }[] = [];
   for (const key of keys) {
     if (key.endsWith(":base") || key.endsWith(":created")) continue;
-    const journal = key.startsWith(`daybook:${userId}:journal:`) && key.slice(`daybook:${userId}:journal:`.length);
-    const thought = key.startsWith(`daybook:${userId}:thought:`) && key.slice(`daybook:${userId}:thought:`.length);
+    const journal = key.startsWith(`nowment:${userId}:journal:`) && key.slice(`nowment:${userId}:journal:`.length);
+    const thought = key.startsWith(`nowment:${userId}:thought:`) && key.slice(`nowment:${userId}:thought:`.length);
     if (journal && /^\d{4}-\d{2}-\d{2}$/.test(journal)) {
       const date = new Date(`${journal}T00:00:00Z`);
       if (!Number.isNaN(date.getTime())) links.push({ href: `/journal/${journal}`, label: `Journal, ${dayMonth(journal, today)}` });
@@ -38,7 +39,7 @@ export function restoredDraftState(storedBase: string | null, serverUpdatedAt: s
   return storedBase === (serverUpdatedAt ?? "") ? "resume" : "conflict";
 }
 
-export const OFFLINE_USER_KEY = "daybook:offline-user";
+export const OFFLINE_USER_KEY = "nowment:offline-user";
 
 export function rememberOfflineUser(storage: ValueStorage, userId: string): void {
   if (/^\d+$/.test(userId)) storage.setItem(OFFLINE_USER_KEY, userId);
@@ -47,6 +48,7 @@ export function rememberOfflineUser(storage: ValueStorage, userId: string): void
 export function forgetOfflineUser(storage: ValueStorage): void {
   storage.removeItem(OFFLINE_USER_KEY);
   forgetThemeSaver(storage);
+  forgetOldUser(storage);
 }
 
 export function adoptSessionDraft(key: string, from: ValueStorage, to: ValueStorage): void {

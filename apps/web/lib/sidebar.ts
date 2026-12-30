@@ -1,4 +1,4 @@
-const key = "daybook:sidebar-collapsed";
+const key = "nowment:sidebar-collapsed";
 
 export function readCollapsed(storage: Pick<Storage, "getItem"> | null): boolean {
   try { return storage?.getItem(key) === "1"; } catch { return false; }

@@ -210,7 +210,7 @@ func TestJournalRouteErrorsMatchNode(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPut, "/api/journal/2026-09-02", strings.NewReader(strings.Repeat(" ", maxSealedBodyBytes+1)))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Origin", "https://daybook.test")
-	request.Header.Set("X-Daybook-Contract", "1")
+	request.Header.Set("X-Nowment-Contract", "1")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusRequestEntityTooLarge {
