@@ -1,0 +1,248 @@
+[
+  {
+    "why": "Records of the past: the changelog, earlier specs and plans, the bodies of accepted ADRs and their index rows.",
+    "endsWithWindow": false,
+    "places": {
+      "CHANGELOG.md": ["*daybook*"],
+      "docs/adr/0007-client-address.md": ["*daybook*"],
+      "docs/adr/0018-local-day-time-zone.md": ["*daybook*"],
+      "docs/adr/0020-storage-cap.md": ["*daybook*"],
+      "docs/adr/0029-runtime-settings-per-request.md": ["*daybook*"],
+      "docs/adr/0031-owner-values-public-pages.md": ["*daybook*"],
+      "docs/adr/0036-offline-page.md": ["*daybook*"],
+      "docs/adr/0037-browser-local-day.md": ["*daybook*"],
+      "docs/adr/0039-appearance-before-first-paint.md": ["*daybook*"],
+      "docs/adr/0046-e2e-prove-the-named-path.md": ["*daybook*"],
+      "docs/adr/0047-e2e-shared-throwaway-account.md": ["*daybook*"],
+      "docs/adr/0048-e2e-turnstile-test-key.md": ["*daybook*"],
+      "docs/adr/0052-runtime-contract.md": ["*daybook*"],
+      "docs/adr/0053-commit-only-own-work.md": ["*daybook*"],
+      "docs/adr/0054-no-silent-all-clear.md": ["*daybook*"],
+      "docs/adr/0055-spec-review-depth.md": ["*daybook*"],
+      "docs/adr/0056-ceo-eval-plain-code-grading.md": ["*daybook*"],
+      "docs/adr/0062-thought-delete-undo-and-flush.md": ["*daybook*"],
+      "docs/adr/0067-storage-counter.md": ["*daybook*"],
+      "docs/adr/0068-postgres-major-upgrades-by-hand.md": ["*daybook*"],
+      "docs/adr/0071-passkeys.md": ["*daybook*"],
+      "docs/adr/0073-instant-shell-and-settled-regions.md": ["*daybook*"],
+      "docs/adr/0074-signed-in-route-params-404-in-proxy.md": ["*daybook*"],
+      "docs/adr/0076-end-to-end-encryption.md": ["*dearo*"],
+      "docs/adr/0077-photos-and-audio.md": ["*daybook*", "*dearo*"],
+      "docs/adr/0078-places.md": ["*dearo*"],
+      "docs/adr/0080-text-size-in-rem.md": ["*daybook*"],
+      "docs/adr/0081-product-name-is-display-text.md": ["*daybook*", "*dearo*"],
+      "docs/adr/0082-changes-go-through-sdlc.md": ["*daybook*"],
+      "docs/adr/0084-releases-are-semver-images-deployed-by-digest.md": ["*daybook*"],
+      "docs/adr/0087-quality-checks-ratchet-against-main.md": ["*daybook*"],
+      "docs/adr/0089-settings-saves-outlive-the-page.md": ["*daybook*"],
+      "docs/adr/0090-wider-lifecycle-tickets-flags-and-measures.md": ["*daybook*"],
+      "docs/adr/0091-documentation-starts-with-a-security-contact-a-register-and-the-runbook.md": ["*daybook*"],
+      "docs/adr/0093-windows-backups-use-restic-in-the-synced-folder.md": ["*daybook*"],
+      "docs/adr/0094-the-pc-stack-starts-again-with-docker.md": ["*daybook*"],
+      "docs/adr/0098-internal-names-are-nowment.md": ["*daybook*", "*dearo*"],
+      "docs/adr/0099-the-pc-stack-moves-by-restoring-its-own-backup.md": ["*daybook*"],
+      "docs/adr/0100-ci-runs-only-what-a-change-can-affect.md": ["*daybook*"],
+      "docs/adr/README.md": ["daybook-ceo-eval", "daybook-spec", "dearo"],
+      "docs/superpowers/": ["*daybook*", "*dearo*"]
+    }
+  },
+  {
+    "why": "Applied migrations are never edited.",
+    "endsWithWindow": false,
+    "places": {
+      "apps/api/db/migrations/000017_add_storage_bytes.up.sql": ["*daybook*"],
+      "apps/api/db/migrations/000019_end_to_end_encryption.down.sql": ["*daybook*"],
+      "apps/api/db/migrations/000019_end_to_end_encryption.up.sql": ["*daybook*"],
+      "apps/api/db/migrations/000021_add_place.down.sql": ["*daybook*"],
+      "apps/api/db/migrations/000021_add_place.up.sql": ["*daybook*"],
+      "apps/api/db/migrations/000023_count_storage_under_both_names.down.sql": ["*daybook*"],
+      "apps/api/db/migrations/000023_count_storage_under_both_names.up.sql": ["*daybook*"]
+    }
+  },
+  {
+    "why": "The rule itself: the pages that state it, this list and its test.",
+    "endsWithWindow": false,
+    "places": {
+      "AGENTS.md": ["Dearo", "daybook", "dearo"],
+      "CODING_STANDARDS.md": ["daybook", "dearo"],
+      "apps/web/test/copy.test.ts": ["Dearo", "dearo-"],
+      "apps/web/test/docs.test.ts": ["Dearo"],
+      "test/old-names.json": ["*daybook*", "*dearo*"],
+      "test/old-names.test.js": ["*daybook*", "*dearo*"]
+    }
+  },
+  {
+    "why": "The encryption labels stay byte for byte, because changing one makes every journal unreadable (ADR 0098).",
+    "endsWithWindow": false,
+    "places": {
+      ".claude/skills/sdlc/references/release.md": ["dearo-"],
+      "AGENTS.md": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
+      "apps/web/lib/crypto.ts": ["dearo", "dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
+      "apps/web/test/crypto-labels.test.ts": ["dearo", "dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
+      "apps/web/test/crypto.test.ts": ["dearo-auth-v1", "dearo-kdf-v1"],
+      "docs/explanation/what-nowment-is.md": ["dearo"],
+      "docs/reference/encryption-and-envelopes.md": ["dearo"],
+      "docs/reference/photos-and-audio-in-the-api.md": ["dearo"],
+      "docs/reference/places-in-the-api.md": ["dearo"],
+      "docs/reference/sign-in-and-sessions.md": ["dearo-auth-v1", "dearo-kdf-v1"],
+      "scripts/e2e-account.mjs": ["dearo", "dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1"],
+      "test/docs-paths.test.js": ["dearo"]
+    }
+  },
+  {
+    "why": "Backup files saved under the oldest name still import, and Help says so.",
+    "endsWithWindow": false,
+    "places": {
+      "apps/web/features/help/help-text.tsx": ["dearo"],
+      "apps/web/lib/journal-import.ts": ["dearo", "dearo.days", "dearo.files", "found.sources.dearo.days", "found.sources.dearo.files"],
+      "apps/web/test/journal-import.test.ts": ["dearo-2026-12-01.json", "dearo-2026-12-09.json"],
+      "docs/reference/encryption-in-the-app.md": ["dearo-"]
+    }
+  },
+  {
+    "why": "Hosts, addresses and an Android package in tests and in a placeholder URL, kept as they were (#194).",
+    "endsWithWindow": false,
+    "places": {
+      "apps/api/internal/auth/mail_test.go": ["dearo.app"],
+      "apps/api/internal/auth/passkeys_test.go": ["dearo.example"],
+      "apps/web/lib/vault.ts": ["dearo.invalid"],
+      "apps/web/test/assetlinks.test.ts": ["app.1dearo", "app.dearo.twa", "dearo"],
+      "apps/web/test/passkeys.test.ts": ["dearo.example"],
+      "apps/web/test/print.test.ts": ["dearo.test"]
+    }
+  },
+  {
+    "why": "A file the owner made on the server, outside this repository.",
+    "endsWithWindow": false,
+    "places": {
+      "docs/how-to/operate-the-server.md": ["dearo.conf"],
+      "docs/reference/security-headers-and-logs.md": ["dearo.conf"]
+    }
+  },
+  {
+    "why": "Things that may still exist on the owner's PC: an earlier scheduled task, unencrypted dump files and the daybook-local project.",
+    "endsWithWindow": false,
+    "places": {
+      "docs/how-to/back-up-the-local-database.md": ["Daybook", "daybook-"],
+      "docs/how-to/retire-a-production-machine.md": ["Daybook", "daybook-"],
+      "docs/how-to/run-the-local-stack.md": ["daybook-local"],
+      "docs/reference/compose-stack.md": ["daybook-local"],
+      "docs/reference/migrations.md": ["daybook-local"],
+      "docs/reference/personal-data.md": ["daybook-"],
+      "start.cmd": ["daybook-local"]
+    }
+  },
+  {
+    "why": "The api accepts the old cookie and headers.",
+    "endsWithWindow": true,
+    "places": {
+      "apps/api/internal/oldnames/oldnames.go": ["X-Daybook-Contract", "X-Daybook-Time-Zone", "daybook_session"],
+      "apps/api/internal/oldnames/oldnames_test.go": ["X-Daybook-Contract", "X-Daybook-Time-Zone", "daybook_session"],
+      "docs/reference/openapi.yaml": ["X-Daybook-Contract", "X-Daybook-Time-Zone", "daybook_session"],
+      "docs/reference/personal-data.md": ["daybook_session"],
+      "docs/reference/request-conventions.md": ["X-Daybook-Contract", "X-Daybook-Time-Zone", "daybook_session"],
+      "docs/reference/sign-in-and-sessions.md": ["daybook_session"]
+    }
+  },
+  {
+    "why": "The web app moves or clears the old browser storage, key database and caches, and counts the old cookie.",
+    "endsWithWindow": true,
+    "places": {
+      "apps/web/e2e/old-names.spec.ts": ["daybook", "daybook-keys", "daybook-static-v13", "daybook_session"],
+      "apps/web/lib/old-names.ts": ["daybook", "daybook-keys", "daybook_session"],
+      "apps/web/public/offline-theme.js": ["daybook"],
+      "apps/web/public/sw.js": ["daybook-"],
+      "apps/web/test/old-names.test.ts": ["daybook", "daybook-keys", "daybook_session"],
+      "apps/web/test/service-worker.test.ts": ["daybook-static-v1", "daybook-static-v13"],
+      "docs/explanation/stale-sessions.md": ["daybook_session"],
+      "docs/reference/autosave-and-version-history.md": ["daybook"],
+      "docs/reference/encryption-in-the-app.md": ["daybook-keys"],
+      "docs/reference/installed-app.md": ["daybook-"],
+      "docs/reference/personal-data.md": ["daybook", "daybook-keys"],
+      "docs/reference/public-pages.md": ["daybook_session"]
+    }
+  },
+  {
+    "why": "Compose files and scripts read a setting under its old name when the new one is missing or blank.",
+    "endsWithWindow": true,
+    "places": {
+      "apps/web/test/compose-settings.test.ts": ["DAYBOOK", "DAYBOOK_"],
+      "apps/web/test/docs.test.ts": ["DAYBOOK_EMAIL_DAILY_LIMIT"],
+      "apps/web/test/legal.test.ts": ["DAYBOOK_CONTACT_EMAIL"],
+      "apps/web/test/operations.test.ts": ["DAYBOOK_", "DAYBOOK_VERSION"],
+      "deploy/compose.load.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],
+      "deploy/compose.prod.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_ORIGIN", "DAYBOOK_SIGNUP_ALLOWLIST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],
+      "deploy/compose.release.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],
+      "deploy/compose.yaml": ["DAYBOOK_ANDROID_CERT_SHA256", "DAYBOOK_ANDROID_PACKAGE", "DAYBOOK_CONTACT_EMAIL", "DAYBOOK_EMAIL_DAILY_LIMIT", "DAYBOOK_FLAGS", "DAYBOOK_LEGAL_BACKUP_PROVIDER", "DAYBOOK_LEGAL_EFFECTIVE_DATE", "DAYBOOK_LEGAL_EMAIL_PROVIDER", "DAYBOOK_LEGAL_GOVERNING_LAW", "DAYBOOK_LEGAL_HOST", "DAYBOOK_LEGAL_OPERATOR", "DAYBOOK_LEGAL_REGION", "DAYBOOK_NOTICE", "DAYBOOK_ORIGIN", "DAYBOOK_PORT"],
+      "docs/how-to/check-by-hand.md": ["DAYBOOK_"],
+      "docs/how-to/deploy-a-release.md": ["DAYBOOK_"],
+      "docs/how-to/operate-the-server.md": ["DAYBOOK_NOTICE"],
+      "docs/reference/compose-stack.md": ["DAYBOOK_"],
+      "docs/reference/server-scripts.md": ["DAYBOOK_"],
+      "docs/reference/settings.md": ["DAYBOOK_"],
+      "scripts/backup-postgres.sh": ["DAYBOOK_BACKUP_KEEP_DAYS", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_BACKUP_PING_URL"],
+      "scripts/ops-alert.sh": ["DAYBOOK_ALERT_PING_URL", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_ORIGIN"],
+      "test/backup-postgres.test.js": ["DAYBOOK", "DAYBOOK_BACKUP_KEEP_DAYS", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_BACKUP_PING_URL"],
+      "test/ops-alert.test.js": ["DAYBOOK_ALERT_PING_URL", "DAYBOOK_BACKUP_MAX_DISK_PCT", "DAYBOOK_ORIGIN"]
+    }
+  },
+  {
+    "why": "The storage counter accepts the old database setting, which the previous api version sets.",
+    "endsWithWindow": true,
+    "places": {
+      "apps/api/internal/postgres/storage_counter_test.go": ["daybook.recount_storage"],
+      "docs/reference/migrations.md": ["daybook.recount_storage"],
+      "docs/reference/storage-cap.md": ["daybook.recount_storage"]
+    }
+  },
+  {
+    "why": "Releases up to v1.0.3 were published, and are rolled back to, under the old image names and keys.",
+    "endsWithWindow": true,
+    "places": {
+      "docs/how-to/deploy-a-release.md": ["DAYBOOK_VERSION", "daybook-api"],
+      "docs/how-to/operate-the-server.md": ["daybook-api", "daybook-web"],
+      "docs/how-to/roll-back-a-release.md": ["DAYBOOK_", "DAYBOOK_VERSION", "daybook"],
+      "docs/reference/ci-and-release-workflows.md": ["DAYBOOK_", "DAYBOOK_E2E_RELEASE_ENV", "daybook-"],
+      "docs/reference/local-gate.md": ["daybook"],
+      "scripts/ci.sh": ["daybook"],
+      "scripts/n1-compat.sh": ["DAYBOOK", "DAYBOOK_E2E_RELEASE_ENV"],
+      "scripts/n1.mjs": ["DAYBOOK"],
+      "test/n1.test.js": ["DAYBOOK", "DAYBOOK_E2E_RELEASE_ENV", "DAYBOOK_VERSION", "DAYBOOK_WEB", "daybook", "daybook-api", "daybook-self", "daybook-web"]
+    }
+  },
+  {
+    "why": "The data move, the guards for a stack that has not moved, and the old dump names that backups still prune.",
+    "endsWithWindow": true,
+    "places": {
+      ".claude/skills/sdlc/references/verify.md": ["daybook-self"],
+      "docs/how-to/move-the-pc-to-the-nowment-names.md": ["daybook-self", "daybook-self.env", "daybook-self_", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
+      "docs/how-to/run-the-end-to-end-tests.md": ["daybook-self"],
+      "docs/how-to/run-the-local-stack.md": ["daybook-self"],
+      "docs/reference/backups.md": ["DAYBOOK_", "daybook-", "daybook-self"],
+      "docs/reference/compose-stack.md": ["daybook", "daybook-self"],
+      "docs/reference/end-to-end-tests.md": ["daybook-self"],
+      "docs/reference/personal-data.md": ["daybook-self.env", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
+      "docs/reference/script-and-docs-tests.md": ["daybook-self"],
+      "scripts/backup-postgres.ps1": ["daybook-self", "daybook-self-db-1"],
+      "scripts/backup-postgres.sh": ["daybook-"],
+      "scripts/e2e-ci.sh": ["daybook-self"],
+      "scripts/move-to-nowment.ps1": ["DAYBOOK_", "_daybook-media", "_daybook-postgres", "daybook-self"],
+      "start.cmd": ["daybook-self", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
+      "test/backup-postgres-windows.test.js": ["daybook", "daybook-20200101-000000000.dump", "daybook-self", "daybook-self-api-1", "daybook-self-db-1"],
+      "test/backup-postgres.test.js": ["daybook-20200101-000000.dump", "daybook-20200101-000000.dump.counts", "daybook-20200103-000000.dump"],
+      "test/move-to-nowment.test.js": ["DAYBOOK_", "DAYBOOK_LEGAL_HOST", "DAYBOOK_NOTE", "DAYBOOK_NOTICE", "DAYBOOK_PORT", "_daybook-", "daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1", "daybook-self-proxy-1", "daybook-self-web-1", "daybook-self.env", "daybook-self_", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
+      "test/start.test.js": ["daybook-self", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres", "x_daybook-self_daybook-postgres"]
+    }
+  },
+  {
+    "why": "Pages that explain the old names while they are accepted.",
+    "endsWithWindow": true,
+    "places": {
+      "GLOSSARY.md": ["Daybook", "daybook"],
+      "docs/CODEBASE.md": ["daybook"],
+      "docs/explanation/README.md": ["daybook"],
+      "docs/explanation/what-nowment-is.md": ["DAYBOOK_", "X-Daybook-", "daybook", "daybook-", "daybook-keys", "daybook_session"],
+      "docs/reference/code-areas.md": ["daybook"]
+    }
+  }
+]

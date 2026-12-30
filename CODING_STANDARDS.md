@@ -45,7 +45,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
    Source: Matt Pocock's `tdd` skill.
 
 8. **One product name: Nowment.**
-   User-facing text and identifiers say Nowment, and a new identifier never says `daybook`.
+   User-facing text and identifiers say Nowment.
    An old name that a client, a device or a settings file may still hold is accepted until the transition window ends, only in the modules that exist for it: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts`, its copy in `apps/web/public/offline-theme.js`, `apps/web/public/sw.js`, and the database function `count_storage_bytes`.
    The encryption labels stay `dearo` byte for byte.
    Why: a search finds everything, ending the window is a deletion, and changing a label makes journals unreadable.
@@ -77,6 +77,7 @@ Rules a tool can enforce are checks instead; they are listed at the end so a rev
 - Doc links resolve and named paths exist: `test/docs-paths.test.js`, run by `npm test`.
 - The OpenAPI document lists exactly the API's routes and which of them are public: `apps/web/test/openapi.test.ts`, run by `npm test` (ADR 0095).
 - Old journals still decrypt: `apps/web/test/decrypt-fixtures.test.ts`, run by `npm test` (ADR 0087).
+- No `daybook` or `dearo` name outside the places that `test/old-names.json` lists with a reason: `test/old-names.test.js`, run by `npm test` (ADR 0098).
 - No secrets in git history: the gitleaks step in `scripts/ci.sh`.
 - Coverage stays at or above its floor, and a floor only goes up: `scripts/coverage.mjs`, run by `scripts/ci.sh`.
 - No new accessibility violations, and the baseline only goes down: `apps/web/e2e/a11y.spec.ts` in the e2e run, and `apps/web/test/a11y-routes.test.ts`.

@@ -2,7 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-29.
-Amended: 2026-12-30, signing out in a tab from before the update also deletes the drafts that have already moved.
+Amended: 2026-12-30, signing out in a tab from before the update also deletes the drafts that have already moved; the last ticket of #177 adds the check that keeps old names out.
 Related: [0081](0081-product-name-is-display-text.md), [0076](0076-end-to-end-encryption.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0099](0099-the-pc-stack-moves-by-restoring-its-own-backup.md).
 Issue: [#177](https://github.com/bryznb7/Journal/issues/177).
 
@@ -47,6 +47,9 @@ Three things keep their names:
 - **Records of the past:** the bodies of accepted ADRs, `CHANGELOG.md` and `docs/superpowers/`.
 
 Each name changes in the ticket of #177 that carries it; until that ticket merges, the code still uses the old one.
+
+`test/old-names.test.js` keeps old names out: `test/old-names.json` lists each place that may still say `daybook` or `dearo`, the exact names it may say, the reason, and whether it ends with the transition window.
+A name outside the list fails, and so does an entry that matches nothing, so the follow-up issue finds its work in the entries marked `endsWithWindow`.
 
 ## Consequences
 

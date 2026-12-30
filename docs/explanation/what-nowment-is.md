@@ -33,8 +33,8 @@ The owner's settings files get the same window: a line that still says `DAYBOOK_
 New images are published as `nowment-api` and `nowment-web`.
 
 Only a few places know an old name, so ending the window is a deletion: `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` with its copy in `apps/web/public/offline-theme.js`, the cache cleanup in `apps/web/public/sw.js`, the database function `count_storage_bytes`, the fallbacks in the Compose files of `deploy/`, those in `scripts/backup-postgres.sh`, `scripts/backup-postgres.ps1` and `scripts/ops-alert.sh`, the checks for the old stack in `start.cmd` and `scripts/e2e-ci.sh`, and the data move, `scripts/move-to-nowment.ps1`.
+`test/old-names.json` lists every place that may still say an old name, with the reason and whether it ends with the window, and `npm test` fails on any other.
 
 The stack on the owner's PC, its volumes, its database and the database user are named after Nowment too, and [the data move](../how-to/move-the-pc-to-the-nowment-names.md) carries the journal over once.
-`useDaybook`/`DaybookContext` still have the old name; another ticket of [#177](https://github.com/bryznb7/Journal/issues/177) changes them.
 The encryption labels keep a name older than both, `dearo`, because changing one makes every journal unreadable.
 [ADR 0098](../adr/0098-internal-names-are-nowment.md) records the decision.
