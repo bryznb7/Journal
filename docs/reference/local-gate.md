@@ -17,7 +17,7 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 ## Secret scan
 
 - The gitleaks scan leaves out other local branches, the stash and Orca checkpoint refs, because other sessions' work there is not this change's; it redacts what it finds, and also fails when it cannot read the history or scanned no commit.
-- `.gitleaks.toml` extends the default rules with allowlists of one rule and one file each, and `.gitleaksignore` ignores one historical finding by fingerprint.
+- `.gitleaks.toml` extends the default rules with allowlists of one rule and one file each, and `.gitleaksignore` ignores two historical findings, each by the fingerprint of its commit, file, rule and line.
 
 ## Coverage floors
 
