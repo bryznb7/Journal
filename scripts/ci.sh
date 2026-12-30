@@ -16,6 +16,42 @@ if [ ! -d apps/web/node_modules ]; then
   exit 1
 fi
 
+if ! docker info >/dev/null 2>&1; then
+  if ! $fast; then
+    echo "Docker is not reachable; start Docker Desktop (workflow lint, prose lint, the Go tests, sqlc drift, the schema reference and the production overlay check need it)." >&2
+    exit 1
+  fi
+  echo "Docker is not reachable, so the new commits are not scanned for secrets." >&2
+else
+  step "secret scan (gitleaks)"
+  if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+    echo "this clone is shallow, so the secret scan would miss history; run: git fetch --unshallow" >&2
+    exit 1
+  fi
+  repo_dir=$(pwd -W 2>/dev/null || pwd)
+  git_dir=$(cd "$(git rev-parse --git-common-dir)" && (pwd -W 2>/dev/null || pwd))
+  head=$(git rev-parse HEAD)
+  scan_range="$head --tags --remotes"
+  scanned=" [1-9][0-9]* commits scanned"
+  if $fast; then
+    scan_range="$head --not --tags --remotes"
+    scanned=" [0-9]+ commits scanned"
+  fi
+  gitleaks_args=(git /gitdir "--log-opts=$scan_range" --redact --no-banner --no-color --verbose --exit-code 1)
+  if [ -f .gitleaks.toml ]; then gitleaks_args+=(--config /repo/.gitleaks.toml); fi
+  if [ -f .gitleaksignore ]; then gitleaks_args+=(--gitleaks-ignore-path /repo/.gitleaksignore); fi
+  scan_status=0
+  scan=$(MSYS_NO_PATHCONV=1 docker run --rm -v "$repo_dir:/repo:ro" -v "$git_dir:/gitdir:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 "${gitleaks_args[@]}" 2>&1) || scan_status=$?
+  printf '%s\n' "$scan"
+  if [ "$scan_status" != 0 ]; then
+    exit 1
+  fi
+  if grep -q ' ERR ' <<<"$scan" || ! grep -qE "$scanned" <<<"$scan"; then
+    echo "gitleaks did not read every commit it was given" >&2
+    exit 1
+  fi
+fi
+
 step "npm test (root + web unit tests)"
 COVERAGE_SINCE=$(date +%s)
 export COVERAGE_SINCE
@@ -28,38 +64,11 @@ if $fast; then
   exit 0
 fi
 
-if ! docker info >/dev/null 2>&1; then
-  echo "Docker is not reachable; start Docker Desktop (workflow lint, prose lint, the Go tests, sqlc drift, the schema reference and the production overlay check need it)." >&2
-  exit 1
-fi
-
 step "workflow lint (actionlint)"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/repo" -w /repo rhysd/actionlint:1.7.12
 
 step "prose lint (vale)"
 bash scripts/prose.sh
-
-step "secret scan (gitleaks)"
-if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
-  echo "this clone is shallow, so the secret scan would miss history; run: git fetch --unshallow" >&2
-  exit 1
-fi
-repo_dir=$(pwd -W 2>/dev/null || pwd)
-git_dir=$(cd "$(git rev-parse --git-common-dir)" && (pwd -W 2>/dev/null || pwd))
-head=$(git rev-parse HEAD)
-gitleaks_args=(git /gitdir "--log-opts=$head --tags --remotes" --redact --no-banner --no-color --verbose --exit-code 1)
-if [ -f .gitleaks.toml ]; then gitleaks_args+=(--config /repo/.gitleaks.toml); fi
-if [ -f .gitleaksignore ]; then gitleaks_args+=(--gitleaks-ignore-path /repo/.gitleaksignore); fi
-scan_status=0
-scan=$(MSYS_NO_PATHCONV=1 docker run --rm -v "$repo_dir:/repo:ro" -v "$git_dir:/gitdir:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 "${gitleaks_args[@]}" 2>&1) || scan_status=$?
-printf '%s\n' "$scan"
-if [ "$scan_status" != 0 ]; then
-  exit 1
-fi
-if grep -q ' ERR ' <<<"$scan" || ! grep -qE ' [1-9][0-9]* commits scanned' <<<"$scan"; then
-  echo "gitleaks did not read the whole history" >&2
-  exit 1
-fi
 
 step "production overlay"
 overlay_env=$(mktemp)
