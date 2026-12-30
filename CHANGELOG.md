@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1](https://github.com/bryznb7/Journal/compare/v1.1.0...v1.1.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* keep the duplicate warning and check the account for unsent changes ([c193113](https://github.com/bryznb7/Journal/commit/c19311332dd6a965fe0ed9ee7976229e330bf558)), refs [#196](https://github.com/bryznb7/Journal/issues/196)
+* show, copy, save or discard unsent changes to a deleted thought ([a1b6ce9](https://github.com/bryznb7/Journal/commit/a1b6ce9c9a1e080dd86df23ef00b99288987a05b))
+* show, copy, save or discard unsent changes to a deleted thought ([096722a](https://github.com/bryznb7/Journal/commit/096722a08c2b64fa3a47036cc712fe1edcd0b3aa)), refs [#196](https://github.com/bryznb7/Journal/issues/196)
+
 ## [1.1.0](https://github.com/bryznb7/Journal/compare/v1.0.3...v1.1.0) (2026-12-30)
 
 
