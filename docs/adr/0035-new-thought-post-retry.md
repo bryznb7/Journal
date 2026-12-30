@@ -12,7 +12,7 @@ A `PUT` to an existing thought is idempotent.
 ## Decision
 
 Before the POST, `createThoughtSave` sets the draft's `:created` marker to `sending`; on success it stores the new id there, so the id survives a kill and later saves `PUT` to it.
-While the marker reads `sending`, no save posts again; only the editor's "Retry save" clears it.
+While the marker reads `sending`, no save posts again; only the person clears it, with the editor's "Retry save" or, for the changes of a deleted thought, another "Save as new thought" ([ADR 0102](0102-unsent-changes-outlive-a-deleted-thought.md)).
 A 4xx or a 503 `busy` answer created nothing, because the capped transaction rolled back, so the marker is removed and the error passes through; autosave then retries the busy one like an unreachable save.
 Any other failure may have created the thought, so it becomes "Save failed." and is never retried automatically.
 `PUT` errors pass through unchanged and stay auto-retryable.

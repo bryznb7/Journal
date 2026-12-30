@@ -11,7 +11,7 @@ Use this page to look up what `npm --prefix apps/web test` runs and what its not
 
 ## Tests that need a DOM
 
-- `apps/web/test/thought-editor.test.ts` renders `ThoughtEditorPage` in jsdom with a stub router, a `ShellContext` provider and a fake `api`, and drives it as a person would: the editor stays locked while it leaves for a newly created thought, a corrupt draft can be discarded, a missing thought shows the not-found leaf while any other failure offers a retry, and a late answer for a thought already left changes nothing.
+- `apps/web/test/thought-editor.test.ts` renders `ThoughtEditorPage` in jsdom with a stub router, a `ShellContext` provider and a fake `api`, and drives it as a person would: the editor stays locked while it leaves for a newly created thought, a corrupt draft can be discarded, a missing thought shows the not-found leaf while any other failure offers a retry, unsent changes to a deleted thought can be copied, saved as a new thought or discarded and are never lost or saved twice without a click, and a late answer for a thought already left changes nothing.
 - A test that needs a DOM imports `apps/web/test/dom.ts` before anything else, because React looks for `window` when it loads, and sits in its own file, so the other tests still run without a DOM.
   It compares text, counts or booleans, never a DOM element, because a failed comparison prints the whole jsdom tree and can run out of memory.
 
