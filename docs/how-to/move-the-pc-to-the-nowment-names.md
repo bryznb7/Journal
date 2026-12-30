@@ -48,17 +48,20 @@ Nowment is down from step 3 of the script until you run `start.cmd`.
 
 ## Go back to version 1.0.3
 
-Do this only while you check the new stack, before anyone writes in it: going back loses everything written after the move.
-Everyone signs in and unlocks their journal again, unsent drafts are gone, and Nowment no longer starts again by itself after a restart of the PC.
+Do this only while you check the new stack, before anyone writes in it: going back loses everything written or saved after the move.
+Everyone is signed out and unlocks their journal again, and Nowment no longer starts again by itself after a restart of the PC.
+Version 1.0.3 also hides unsent drafts that the new version has already moved to its own names in the browser ([ADR 0098](../adr/0098-internal-names-are-nowment.md)).
 
-1. Take the new stack down and put the old settings back:
+1. On every device that shows an unsent draft, copy its text into a file outside Nowment.
+   Saving it in Nowment is not enough, because the new stack's database stays behind.
+2. Take the new stack down and put the old settings back:
 
    ```powershell
    & .\scripts\move-to-nowment.ps1 -Rollback
    ```
 
-2. Run `git checkout v1.0.3`, then `start.cmd`.
-3. Open Nowment, sign in and open a recent day.
+3. Run `git checkout v1.0.3`, then `start.cmd`.
+4. Open Nowment, sign in, open a recent day, and paste the copied drafts back.
 
 To try the move again later, delete the new volumes first, then start again from [Move the data](#move-the-data):
 
