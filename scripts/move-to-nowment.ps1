@@ -100,9 +100,13 @@ function Confirm-Start {
     if (Get-Containers $NewProject -All) { throw "$NewProject already has containers, so a move has started before. Follow the rollback steps first." }
     $made = @($newPostgres, $newMedia, $newMail | Where-Object { $volumes -contains $_ })
     if ($made) { throw "New volumes already exist. When they are left from a move you rolled back, delete them first: docker volume rm $($made -join ' ')" }
-    if (Test-Path -LiteralPath $savedSettings) { throw "$savedSettings is left from an earlier move. Check which settings file is the right one, then move this copy away." }
+    if (Test-Path -LiteralPath $savedSettings) { throw "$savedSettings is left from a move that did not finish. Run this script with -Rollback, which puts the old settings back, then start again." }
     $script:running = Get-Containers $OldProject
-    if ($running -notcontains $oldDb -or $running -notcontains $oldApi) { throw "$OldProject is not running. Start it first." }
+    if ($running -notcontains $oldDb -or $running -notcontains $oldApi) {
+        $stopped = @(Get-Containers $OldProject -All | Where-Object { $_ -ne "$OldProject-migrate-1" })
+        if (-not $stopped) { throw "$OldProject has no containers. Check out v1.0.3 and run start.cmd, then check out the new release and start again." }
+        throw "$OldProject is not running. Start it first: docker start $($stopped -join ' ')"
+    }
     $version = Invoke-Docker 'Could not read the migration of the old database.' @('exec', $oldDb, 'sh', '-c', 'psql -X -U $POSTGRES_USER -d $POSTGRES_DB -At -c ''SELECT version, dirty FROM schema_migrations''')
     if ("$version".Trim() -ne '21|f') { throw 'The old database is not at migration 21, the last one of v1.0.3, so there would be no way back.' }
     Confirm-FreeSpace
@@ -124,14 +128,15 @@ function Save-Backup {
 }
 
 function Convert-Settings([string]$Text) {
-    $shape = '^((?:\u00EF\u00BB\u00BF)?\s*(?:export\s+)?)(DAYBOOK_|NOWMENT_|POSTGRES_)(\w+)(\s*=\s*)([^\r\n]*)'
+    $shape = '^((?:\u00EF\u00BB\u00BF)?[ \t]*(?:export[ \t]+)?)(DAYBOOK_|NOWMENT_|POSTGRES_)(\w+)([ \t]*=[ \t]*)([^\r\n]*)'
+    $blank = '^\s*(?:(?:""|'''')\s*(?:#.*)?)?$'
     $lines = $Text -split '(?<=\n)'
     $old = @{}
     $new = @{}
     foreach ($line in $lines) {
         if ($line -cnotmatch $shape) { continue }
         if ($Matches[2] -ceq 'DAYBOOK_') { $old[$Matches[3]] = $true }
-        if ($Matches[2] -ceq 'NOWMENT_' -and $Matches[5].Trim(' ', "`t", '"', "'")) { $new[$Matches[3]] = $true }
+        if ($Matches[2] -ceq 'NOWMENT_') { $key = $Matches[3]; if ($Matches[5] -notmatch $blank) { $new[$key] = $true } }
     }
     $converted = foreach ($line in $lines) {
         if ($line -cnotmatch $shape) { $line; continue }
@@ -240,6 +245,7 @@ if ($Rollback) {
         Connect-Docker
         Confirm-OldVolumes (Get-Volumes)
         Invoke-Compose "Could not take $NewProject down." $NewProject @('down', '--remove-orphans') | Out-Null
+        if ((Test-Path -LiteralPath $settings) -and -not (Test-Path -LiteralPath $savedSettings)) { Write-Host "$savedSettings was not found, so $settings stays as it is. v1.0.3 needs the old names in it." }
         Restore-Settings
     } catch {
         Write-Host "The rollback failed. $($_.Exception.Message)"
@@ -251,7 +257,7 @@ if ($Rollback) {
 
 try {
     Invoke-Step { Confirm-Start }
-    Invoke-Step { Invoke-Compose 'Could not build the new images.' $NewProject @('build') | Out-Null }
+    Invoke-Step { Invoke-Compose "Could not build the new images. To see why, run: docker compose -p $NewProject -f deploy/compose.yaml build" $NewProject @('build') | Out-Null }
     $undo = $true
     Invoke-Step { Stop-OldApp }
     Invoke-Step { Save-Backup }

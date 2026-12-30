@@ -15,6 +15,8 @@ Use this page to deploy a new Nowment release to the production server.
    Bump both numbers, and `CONTRACT` in `scripts/load-test.mjs`, together, in the release that stops accepting the old writes; reads are never refused, so response shapes still follow expand-then-contract.
 3. Run `git fetch --tags && git checkout vX.Y.Z`, the release's tag.
    The images hold the code, but the server still needs the tag's checkout for `deploy/`, the Caddyfile and the migrations, which must match the images.
+   Stop here when the server still runs version 1.0.3 or earlier: 1.1.0 renamed the Compose project, its volumes, the database and the database user, so `dc up -d` would start an empty stack beside the old one.
+   No page covers that move for a server, because the only production stack of that time is a Windows PC, which [has its own page](move-the-pc-to-the-nowment-names.md).
 4. Open the release on the repository's Releases page and replace the `NOWMENT_VERSION`, `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST` lines in `deploy/.env` with the three lines of its `release.env` asset.
    When the file still has these lines under their old `DAYBOOK_*` names, add the new ones and leave the old ones: the new ones win, and a rollback to v1.0.3 needs the old ones (see [Old names](../reference/settings.md#old-names)).
    On the first deploy from the registry, note the old `DAYBOOK_VERSION` value first (a rollback needs it; `docker image ls daybook-api` also shows it as the tag), add the two digest lines, which are new, and set up registry access as in [O3](launch-the-production-server.md#launch-in-order) first.

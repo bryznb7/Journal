@@ -38,6 +38,9 @@ Nowment is down from step 3 of the script until you run `start.cmd`.
    It names each of its nine steps, and ends with "The data move is done".
    When a step fails, it names that step and starts the old stack again; solve the problem it names, then run it again.
    When only step 9 fails, your journal has moved: run the command it prints, and go on.
+   When the PC restarts or the window closes during the move, run the script with `-Rollback` in place of `-Destination $destination`, then run it again as above.
+   When it says that `daybook-self` is not running, run the `docker start` command it prints.
+   Do not start the whole old stack in Docker Desktop instead: that also runs its `migrate` container, which applies the new release's migrations to the old database and ends the way back.
 3. Run `start.cmd`.
    It applies the new migrations.
 4. Check these before anyone writes anything, because writing ends the way back:
