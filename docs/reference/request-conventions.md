@@ -5,7 +5,8 @@ For the reasons behind the version handshake, read [How releases stay compatible
 
 ## Requests and responses
 
-- Every web API request also carries `X-Daybook-Time-Zone` (the browser's IANA zone, `browserTimeZone` in `apps/web/lib/api.ts`); `Options.today` (`internal/httpapi/today.go`) uses it for "today" in wishlist state, the streak, the dashboard month summary, the birth-date check, restore, the import's future-date check and the export file name, and falls back to `Options.Today` (the date in Asia/Taipei) when it is missing or not `UTC` or an Area/City name.
+- Every web API request also carries `X-Nowment-Time-Zone` (the browser's IANA zone, `browserTimeZone` in `apps/web/lib/api.ts`); `Options.today` (`internal/httpapi/today.go`) uses it for "today" in wishlist state, the streak, the dashboard month summary, the birth-date check, restore, the import's future-date check and the export file name, and falls back to `Options.Today` (the date in Asia/Taipei) when it is missing or not `UTC` or an Area/City name.
+- Until the transition window of ADR 0098 ends, `oldnames.Accept` (`apps/api/internal/oldnames/`), wrapped around the whole API in `main.go`, turns `X-Daybook-Contract`, `X-Daybook-Time-Zone` and the `daybook_session` cookie into the new names before any handler runs; when a request sends both names, the new one wins.
 - A thought create or update whose type another device deleted after the type check gets the same 400 as an unknown type.
 - PostgreSQL text cannot store NUL: the content fields take only envelopes, whose alphabet has none, and the reminder's push endpoint rejects a NUL character before any store call with 400 `invalid_input`.
 - `writeJSON` (`internal/httpapi/response.go`) encodes without HTML escaping, so `<`, `>` and `&` stay one byte each.
@@ -22,7 +23,7 @@ For the reasons behind the version handshake, read [How releases stay compatible
 
 ## Version handshake
 
-- Every web request carries `X-Daybook-Contract` (`API_CONTRACT` in `apps/web/lib/api.ts`).
+- Every web request carries `X-Nowment-Contract` (`API_CONTRACT` in `apps/web/lib/api.ts`).
 - A POST, PUT, PATCH or DELETE on the protected routes whose header is below `max(Options.MinWebContract, minWebContract)` (`handler.go`; a missing or unparseable header counts as 0) gets 426 `client_outdated` ("Nowment has been updated. Reload to continue."), after the Origin and session checks; health, auth and account routes and every read are never refused.
 - Bump `minWebContract`, `API_CONTRACT` and `CONTRACT` in `scripts/load-test.mjs` together, in the release that stops accepting the previous web build's writes; all three are 1 today, raised with end-to-end encryption so that a tab from before it cannot write plain text.
 - `test/load-test.test.js` fails `npm test` when `minWebContract` differs from `API_CONTRACT` or the load test's journal writes send another number.

@@ -16,6 +16,7 @@ import (
 	"daybook/api/internal/config"
 	"daybook/api/internal/httpapi"
 	"daybook/api/internal/media"
+	"daybook/api/internal/oldnames"
 	"daybook/api/internal/postgres"
 	"daybook/api/internal/push"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -91,7 +92,7 @@ func main() {
 		close(schedulerDone)
 	}
 
-	server := newServer(cfg, httpapi.New(httpapi.Options{
+	server := newServer(cfg, oldnames.Accept(accounts, httpapi.New(httpapi.Options{
 		Store: store, Authenticate: accounts.Middleware, RegisterAuth: accounts.Register,
 		Now:            time.Now,
 		Today:          func() string { return time.Now().In(cfg.CompatibilityZone).Format(time.DateOnly) },
@@ -101,7 +102,7 @@ func main() {
 		DBPing:         pool.Ping,
 		CheckPassword:  accounts.CheckPassword,
 		Media:          mediaFiles,
-	}), logger)
+	})), logger)
 	errorsFromServer := make(chan error, 1)
 	go func() {
 		logger.Info("API listening", "address", cfg.Address)

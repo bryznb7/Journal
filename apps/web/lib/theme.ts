@@ -14,17 +14,17 @@ const PAGE_LIGHT = "#f3f4f6";
 const PAGE_DARK = "#121417";
 
 export function applyThemeColor(mode: AppearanceMode, doc: Document = document) {
-  doc.getElementById("daybook-theme-color")?.remove();
+  doc.getElementById("nowment-theme-color")?.remove();
   if (mode === "system") return;
   const meta = doc.createElement("meta");
-  meta.id = "daybook-theme-color";
+  meta.id = "nowment-theme-color";
   meta.name = "theme-color";
   meta.content = mode === "dark" ? PAGE_DARK : PAGE_LIGHT;
-  meta.setAttribute("property", "daybook-theme-color");
+  meta.setAttribute("property", "nowment-theme-color");
   doc.head.prepend(meta);
 }
 
-const THEME_KEY = "daybook:theme";
+const THEME_KEY = "nowment:theme";
 const modes: AppearanceMode[] = ["light", "dark", "system"];
 export const THEME_SAVE_WAIT_MS = 60_000;
 export type ThemeMark = { appearanceMode: AppearanceMode; at: number };

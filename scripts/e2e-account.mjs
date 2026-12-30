@@ -60,20 +60,20 @@ if (!token) throw new Error("no verification email arrived in Mailpit");
 
 const verify = await fetch(`${origin}/api/auth/verify`, { method: "POST", headers, body: JSON.stringify({ token, password: authSecret }) });
 if (verify.status !== 200) throw new Error(`verify answered ${verify.status}`);
-const cookie = verify.headers.getSetCookie().map((line) => /^daybook_session=([^;]+)/.exec(line)?.[1]).find(Boolean);
+const cookie = verify.headers.getSetCookie().map((line) => /^nowment_session=([^;]+)/.exec(line)?.[1]).find(Boolean);
 if (!cookie) throw new Error("verify set no session cookie");
 const { id } = await verify.json();
 
 const types = await Promise.all(["Gratitude", "Idea", "Question"].map((name) => sealBytes(journalKey, `dearo/e1/${id}/type`, text.encode(name))));
 const setup = await fetch(`${origin}/api/encryption/setup`, {
   method: "POST",
-  headers: { ...headers, Cookie: `daybook_session=${cookie}`, "X-Daybook-Contract": "1" },
+  headers: { ...headers, Cookie: `nowment_session=${cookie}`, "X-Nowment-Contract": "1" },
   body: JSON.stringify({ currentPassword: authSecret, password: await sealBytes(wrapKey, "dearo/e1/journal-key", journalRaw), recovery: await sealBytes(recoveryKey, "dearo/e1/journal-key", journalRaw), types }),
 });
 if (setup.status !== 204) throw new Error(`encryption setup answered ${setup.status}`);
 
 const state = {
-  cookies: [{ name: "daybook_session", value: cookie, domain: hostname, path: "/", expires: Math.floor(Date.now() / 1000) + 29 * 24 * 3600, httpOnly: true, secure: false, sameSite: "Lax" }],
+  cookies: [{ name: "nowment_session", value: cookie, domain: hostname, path: "/", expires: Math.floor(Date.now() / 1000) + 29 * 24 * 3600, httpOnly: true, secure: false, sameSite: "Lax" }],
   origins: [],
 };
 mkdirSync(dirname(opts.out), { recursive: true });

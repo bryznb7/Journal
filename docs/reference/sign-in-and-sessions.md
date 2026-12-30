@@ -20,14 +20,17 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 
 ## Sessions
 
-- Sessions use 32 random bytes in an HttpOnly, SameSite=Lax cookie named `daybook_session`; only SHA-256 token digests are stored in PostgreSQL.
+- Sessions use 32 random bytes in an HttpOnly, SameSite=Lax cookie named `nowment_session`; only SHA-256 token digests are stored in PostgreSQL.
+- A request that carries only the old `daybook_session` cookie gets `nowment_session` with the same token and attributes and the end the session already had (`ReissueCookie` in `internal/auth/auth.go`), and the old cookie is cleared; the session row does not change.
+  An old cookie with no live session, or one sent beside the new cookie, is only cleared, and while the database cannot answer it is left alone (`apps/api/internal/oldnames/`, ADR 0098).
+- The web server treats either cookie as the signed-in hint (`hasSessionCookie` in `apps/web/lib/session-cookie.ts`), because the first page after the update loads before any API call.
 - Each session row also has an identity `id` (the only handle the browser sees), `created_at`, `last_seen_at` and `device_label` (migration `000012`).
 - `device_label` is a coarse "`<browser>` on `<system>`" label from `deviceLabel` in `internal/auth/device.go`, computed from the `User-Agent` when the session starts; the raw header is never stored, and sessions from before `000012` have an empty label, shown as "Unknown device".
 - The session lookup moves `last_seen_at` forward when it is at least an hour old (`sessionTouchInterval`), so a busy session writes its row at most once an hour.
 - `Middleware` looks the session up once and stores the account and the session's token digest in the request context next to the user ID, so the handlers behind it never look it up again.
 - The lookup finds only a session of a verified account with `auth_version` 1, and carries the account's `encryption_state` for the write gate (see [Encryption and envelopes](encryption-and-envelopes.md)).
   It answers 401 `UNAUTHENTICATED` only when there is no live session; when the lookup itself fails it logs `session lookup` and answers 503 `session_unavailable` ("We couldn't check your sign-in right now. Try again in a minute."), because the web app treats 401 as a lost session.
-- Sign-out deletes the session row by the cookie's digest and clears the cookie (204); when the delete fails it answers 500 `storage_error` and keeps the cookie.
+- Sign-out deletes the session row by the cookie's digest and clears the cookie under both names (204); when the delete fails it answers 500 `storage_error` and keeps the cookie.
 - Cookies are Secure for HTTPS origins.
 - Sessions expire after 30 days.
 

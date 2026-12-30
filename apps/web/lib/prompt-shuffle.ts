@@ -1,4 +1,4 @@
-const keyFor = (userId: string | number) => `daybook:${userId}:prompt-shuffle`;
+const keyFor = (userId: string | number) => `nowment:${userId}:prompt-shuffle`;
 
 export function readPromptOffset(storage: Pick<Storage, "getItem"> | null, userId: string | number, today: string): number {
   try {

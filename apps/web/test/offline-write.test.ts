@@ -45,7 +45,7 @@ function runPage(storage: ReturnType<typeof memoryStorage>) {
   return { elements, retry, windowListeners, location };
 }
 
-const KEY = "daybook:42:journal:2026-11-25";
+const KEY = "nowment:42:journal:2026-11-25";
 
 test("with no remembered account the offline page offers no writing", () => {
   const page = runPage(memoryStorage());
@@ -123,7 +123,7 @@ test("the remembered account is only a numeric id and goes at sign-out", async (
 
 test("offline.js and lib/drafts.ts agree on the keys, and the page wires them up", () => {
   assert.ok(script.includes(`"${OFFLINE_USER_KEY}"`));
-  assert.ok(script.includes("`daybook:${user}:journal:${today}`"));
+  assert.ok(script.includes("`nowment:${user}:journal:${today}`"));
   for (const id of ["offline-write", "offline-text", "offline-status", "offline-open"]) assert.ok(html.includes(`id="${id}"`), id);
   assert.ok(html.indexOf("Try again") < html.indexOf('id="offline-open"'), "Try again stays the first button");
   const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");

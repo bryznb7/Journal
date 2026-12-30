@@ -10,7 +10,7 @@ info:
 
     All routes need a session cookie unless they say `security: []`.
     A POST, PUT, PATCH or DELETE needs an `Origin` header equal to the configured origin, else 403 `FORBIDDEN_ORIGIN`.
-    A POST, PUT, PATCH or DELETE on a signed-in product route (all but `/api/auth/*`, `/api/account*` and `PUT /api/encryption/recovery`) also needs `X-Daybook-Contract` at or above the API's minimum, else 426 `client_outdated`.
+    A POST, PUT, PATCH or DELETE on a signed-in product route (all but `/api/auth/*`, `/api/account*` and `PUT /api/encryption/recovery`) also needs `X-Nowment-Contract` at or above the API's minimum, else 426 `client_outdated`.
     A write under `/api/journal/`, `/api/thought*`, `/api/wishlist`, `/api/restore`, `/api/import` or `/api/media` answers 409 `encryption_required` or `encryption_in_progress` unless the account's journal is encrypted.
     Journal text, thought text, titles, names, places and wishlist text travel only as envelopes the browser sealed (see `Envelope`); the answers type them as strings, because an account that is not encrypted yet still reads plain text.
     Any signed-in route can also answer 503 `session_unavailable` when the session cannot be read, and 499 `client_closed_request` when the browser went away first; not every route repeats them.
@@ -183,7 +183,7 @@ paths:
           description: "Purpose `verify`: the address is verified and the caller signed in."
           headers:
             Set-Cookie:
-              description: "The `daybook_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
+              description: "The `nowment_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
               schema:
                 type: string
           content:
@@ -296,7 +296,7 @@ paths:
           description: Signed in.
           headers:
             Set-Cookie:
-              description: "The `daybook_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
+              description: "The `nowment_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
               schema:
                 type: string
           content:
@@ -493,7 +493,7 @@ paths:
           description: Signed out.
           headers:
             Set-Cookie:
-              description: Expires the `daybook_session` cookie.
+              description: Expires the `nowment_session` cookie.
               schema:
                 type: string
         "401":
@@ -602,7 +602,7 @@ paths:
           description: Changed; sign in again.
           headers:
             Set-Cookie:
-              description: Expires the `daybook_session` cookie.
+              description: Expires the `nowment_session` cookie.
               schema:
                 type: string
         "400":
@@ -771,7 +771,7 @@ paths:
           description: Deleted.
           headers:
             Set-Cookie:
-              description: Expires the `daybook_session` cookie.
+              description: Expires the `nowment_session` cookie.
               schema:
                 type: string
         "400":
@@ -1243,7 +1243,7 @@ paths:
           description: Signed in.
           headers:
             Set-Cookie:
-              description: "The `daybook_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
+              description: "The `nowment_session` cookie: HttpOnly, SameSite=Lax, Path=/, 30 days, Secure when the origin is https."
               schema:
                 type: string
           content:
@@ -3631,22 +3631,22 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: daybook_session
-      description: The HttpOnly session cookie that sign-in, verification and passkey sign-in set.
+      name: nowment_session
+      description: The HttpOnly session cookie that sign-in, verification and passkey sign-in set. During the transition window of ADR 0098, a request with only the old `daybook_session` cookie works too, and its answer swaps the cookie.
   parameters:
     Contract:
-      name: X-Daybook-Contract
+      name: X-Nowment-Contract
       in: header
       required: true
-      description: The web build's API contract number; below the API's minimum, a write answers 426 `client_outdated`.
+      description: The web build's API contract number; below the API's minimum, a write answers 426 `client_outdated`. `X-Daybook-Contract` is accepted during the transition window of ADR 0098.
       schema:
         type: integer
         minimum: 1
     TimeZone:
-      name: X-Daybook-Time-Zone
+      name: X-Nowment-Time-Zone
       in: header
       required: false
-      description: The browser's IANA time zone, used for "today"; when missing or not `UTC` or an Area/City name, the API uses the date in Asia/Taipei.
+      description: The browser's IANA time zone, used for "today"; when missing or not `UTC` or an Area/City name, the API uses the date in Asia/Taipei. `X-Daybook-Time-Zone` is accepted during the transition window of ADR 0098.
       schema:
         type: string
         examples:

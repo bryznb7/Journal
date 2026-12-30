@@ -41,7 +41,7 @@ async function timed(url, init, expected) {
   let status = 'error';
   let headers;
   try {
-    const res = await fetch(url, { ...init, headers: { ...init?.headers, 'x-daybook-contract': CONTRACT } });
+    const res = await fetch(url, { ...init, headers: { ...init?.headers, 'x-nowment-contract': CONTRACT } });
     await res.arrayBuffer();
     status = res.status;
     headers = res.headers;
@@ -82,7 +82,7 @@ async function user(i) {
   const token = await mailToken(email);
   if (!token) { misses++; return; }
   const ver = await timed(`${api}/api/auth/verify`, { method: 'POST', headers: json, body: JSON.stringify({ token, password }) }, [200]);
-  const cookie = ver.headers?.getSetCookie().find((c) => c.startsWith('daybook_session='))?.split(';')[0];
+  const cookie = ver.headers?.getSetCookie().find((c) => c.startsWith('nowment_session='))?.split(';')[0];
   if (ver.status !== 200 || !cookie) { if (ver.status === 200) misses++; return; }
   const setup = await timed(`${api}/api/encryption/setup`, { method: 'POST', headers: { ...json, Cookie: cookie }, body: JSON.stringify({ currentPassword: password, password: sealed(32), recovery: sealed(32), types: [] }) }, [204]);
   if (setup.status !== 204) return;

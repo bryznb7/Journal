@@ -84,6 +84,7 @@ Code:
 
 - `apps/api/cmd/api/`: start-up, settings and background jobs.
 - `apps/api/internal/httpapi/`: the product routes and the request conventions.
+- `apps/api/internal/oldnames/`: the old cookie and header names the API still accepts.
 - `apps/api/internal/postgres/`: storage, tenant scoping, the storage cap and the counters, with the sqlc output in `apps/api/internal/postgres/gen/`.
 - `apps/api/internal/envelope/`, `apps/api/internal/media/`, `apps/api/internal/reminder/` and `apps/api/internal/push/`: envelopes, photo and audio files, and reminders.
 - `apps/api/internal/daily/`, `apps/api/internal/thoughts/`, `apps/api/internal/wishlist/`, `apps/api/internal/settings/` and `apps/api/internal/encryption/`: the rules of a day, a thought, a goal, the settings and the encryption state.

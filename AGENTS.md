@@ -1,6 +1,6 @@
 # Nowment agent instructions
 
-Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js app (`apps/web`) on PostgreSQL, run behind Caddy by Docker Compose (`deploy/`). User-facing text says Nowment. The repository and internal identifiers keep the older name `daybook`; leave them as they are, because renaming the session cookie, the `localStorage` keys or the cache prefix signs users out or drops their drafts. The encryption labels in `apps/web/lib/crypto.ts` keep the name before that, Dearo (`dearo-kdf-v1`, `dearo-auth-v1`, `dearo-wrap-v1`, `dearo-recovery-v1`, `dearo/e1/...`), because changing one makes every journal unreadable ([ADR 0081](docs/adr/0081-product-name-is-display-text.md)).
+Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js app (`apps/web`) on PostgreSQL, run behind Caddy by Docker Compose (`deploy/`). User-facing text and internal identifiers say Nowment ([ADR 0098](docs/adr/0098-internal-names-are-nowment.md)): give anything new a `nowment` name. A `daybook` name still in the code belongs to the ticket of #177 that renames it; rename it only there. Browsers can still hold the old cookie, headers and storage, so these are accepted for 90 days after the production deploy, only in `apps/api/internal/oldnames/`, `apps/web/lib/old-names.ts` and its copy in `apps/web/public/offline-theme.js`, `apps/web/public/sw.js`, and `count_storage_bytes`; removing one early signs people out or drops their drafts. The encryption labels in `apps/web/lib/crypto.ts` keep an older name, Dearo (`dearo-kdf-v1`, `dearo-auth-v1`, `dearo-wrap-v1`, `dearo-recovery-v1`, `dearo/e1/...`), because changing one makes every journal unreadable. The GitHub repository stays `Journal`.
 
 ## How work happens
 
@@ -13,6 +13,8 @@ Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js
 Pre-approved: pushing, and opening a pull request from, any branch other than `main`.
 
 The owner's alone, done only on their explicit request in the conversation: merging any pull request (including the release pull request), deploying, pushing to `main`, force-pushing, `start.cmd` or a migration against a stack with real data, and anything on the production server. Otherwise list it as waiting for approval.
+
+One exception, for merging only: the mandate the owner gives for an unattended run of a large change lets that run's coordinator merge the pull request of each ticket whose merge the mandate grants, under the conditions in [`unattended.md`](.claude/skills/sdlc/references/unattended.md) ([ADR 0101](docs/adr/0101-one-mandate-lets-a-large-change-run-unattended.md)). The release pull request and every other pull request stay the owner's.
 
 ## Privacy
 

@@ -23,4 +23,4 @@ Use this page to look up what Home shows, in which order, and where its numbers 
 
 ## Daily question
 
-- Today's question has an "Another question" button, on Home and on today's journal page alike, whose offset is kept per user in `localStorage` as `daybook:${userId}:prompt-shuffle` (`{date, offset}`, reset daily; the server renders offset 0); other days show "This day's question" without it.
+- Today's question has an "Another question" button, on Home and on today's journal page alike, whose offset is kept per user in `localStorage` as `nowment:${userId}:prompt-shuffle` (`{date, offset}`, reset daily; the server renders offset 0); other days show "This day's question" without it.

@@ -8,7 +8,7 @@ import type { MemoryItem } from "../lib/types";
 import { createVault, openEntry, sealDay, sealWish, UNCATEGORIZED, type Vault } from "../lib/vault";
 
 const origin = () => process.env.NOWMENT_E2E_BASE_URL!;
-export const writeHeaders = () => ({ origin: origin(), "X-Daybook-Contract": String(API_CONTRACT) });
+export const writeHeaders = () => ({ origin: origin(), "X-Nowment-Contract": String(API_CONTRACT) });
 const journalKey = () => new Uint8Array(Buffer.from(process.env.NOWMENT_E2E_JOURNAL_KEY ?? "", "base64url"));
 const userId = () => Number(process.env.NOWMENT_E2E_USER_ID);
 
@@ -17,12 +17,18 @@ export const journalVault = () => (vault ??= importJournalKey(journalKey()).then
 
 export const authSecret = async (email: string, password: string) => (await deriveSecrets(email, password)).authSecret;
 
+export const openOfflinePage = (page: Page) => page.goto("/offline.html");
+
 export async function trustDevice(page: Page) {
-  await page.goto("/offline.html");
-  await page.evaluate(async ({ raw, id }) => {
+  await openOfflinePage(page);
+  await storeJournalKey(page, "nowment-keys");
+}
+
+export async function storeJournalKey(page: Page, database: string) {
+  await page.evaluate(async ({ raw, id, name }) => {
     const key = await crypto.subtle.importKey("raw", new Uint8Array(raw), { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("daybook-keys", 1);
+      const request = indexedDB.open(name, 1);
       request.onupgradeneeded = () => request.result.createObjectStore("keys");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -34,7 +40,7 @@ export async function trustDevice(page: Page) {
       transaction.onerror = () => reject(transaction.error);
     });
     db.close();
-  }, { raw: [...journalKey()], id: userId() });
+  }, { raw: [...journalKey()], id: userId(), name: database });
 }
 
 export async function restoreBackup(request: APIRequestContext, plain: unknown = backup) {
@@ -81,4 +87,4 @@ export const test = base.extend({
   }
 });
 
-export { expect };
+export { expect, userId };

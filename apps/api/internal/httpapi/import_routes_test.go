@@ -73,7 +73,7 @@ func post(handler http.Handler, user, path, body string) *httptest.ResponseRecor
 	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("X-Test-User", user)
-	request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
+	request.Header.Set("X-Nowment-Contract", strconv.Itoa(minWebContract))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	return response
@@ -152,7 +152,7 @@ func TestImportRouteRefusesInvalidBodiesBeforeTheStore(t *testing.T) {
 		}
 	}
 	request := httptest.NewRequest(http.MethodPost, "/api/import", strings.NewReader(importBody(true, valid)))
-	request.Header.Set("X-Daybook-Contract", strconv.Itoa(minWebContract))
+	request.Header.Set("X-Nowment-Contract", strconv.Itoa(minWebContract))
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid_content_type") {

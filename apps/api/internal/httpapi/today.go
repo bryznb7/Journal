@@ -8,7 +8,7 @@ import (
 	"daybook/api/internal/readmodels"
 )
 
-const TimeZoneHeader = "X-Daybook-Time-Zone"
+const TimeZoneHeader = "X-Nowment-Time-Zone"
 
 var zones sync.Map
 

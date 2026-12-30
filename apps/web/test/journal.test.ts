@@ -56,7 +56,7 @@ test("a resumed draft forces a snapshot and a date change clears the flag", asyn
     setItem: (key: string, value: string) => { values.set(key, value); },
     removeItem: (key: string) => { values.delete(key); }
   };
-  const draftKey = "daybook:user_alice:journal:2026-11-07";
+  const draftKey = "nowment:user_alice:journal:2026-11-07";
   const timers = { setTimer: () => 0, clearTimer() {} };
   const flag1 = { current: false };
   const saver1 = createAutosaver({
@@ -121,7 +121,7 @@ test("daily prompt follows the legacy date rotation", () => {
 });
 
 test("a late false status cannot reopen onboarding after a successful save", async () => {
-  const draftKey = "daybook:user_alice:journal:2026-09-07";
+  const draftKey = "nowment:user_alice:journal:2026-09-07";
   let resolveStatus!: (value: { hasEntries: boolean }) => void;
   const status = new Promise<{ hasEntries: boolean }>((resolve) => { resolveStatus = resolve; });
   let visible = false;
@@ -161,7 +161,7 @@ test("Home and the journal share one day editor that offers another question, ke
   assert.ok(read("dashboard/dashboard-page.tsx").includes("<DayEditor"));
   assert.ok(read("journal/journal-page.tsx").includes("<DayEditor"));
   const journal = read("journal/day-editor.tsx");
-  for (const s of ["Another question", "`daybook:${userId}:journal:${date}`", "isToday &&"]) assert.ok(journal.includes(s), s);
+  for (const s of ["Another question", "`nowment:${userId}:journal:${date}`", "isToday &&"]) assert.ok(journal.includes(s), s);
 });
 
 test("the version history dialog and the conflict notice carry the version history copy", () => {

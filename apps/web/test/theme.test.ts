@@ -20,8 +20,8 @@ test("applyThemeColor keeps one leading theme-color tag for Light or Dark and re
     })
   } as unknown as Document;
   applyThemeColor("dark", doc);
-  assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["daybook-theme-color", "theme-color", "#121417"]]);
-  assert.equal(head[0].attrs.property, "daybook-theme-color");
+  assert.deepEqual(head.map((meta) => [meta.id, meta.name, meta.content]), [["nowment-theme-color", "theme-color", "#121417"]]);
+  assert.equal(head[0].attrs.property, "nowment-theme-color");
   applyThemeColor("light", doc);
   assert.deepEqual(head.map((meta) => meta.content), ["#f3f4f6"]);
   applyThemeColor("system", doc);
@@ -33,7 +33,7 @@ function runBootstrap(stored: string | null | Error) {
   const head: Record<string, string>[] = [];
   const getItem = (key: string) => {
     if (stored instanceof Error) throw stored;
-    return key === "daybook:theme" ? stored : null;
+    return key === "nowment:theme" ? stored : null;
   };
   const createElement = () => {
     const meta: Record<string, string> & { setAttribute?(name: string, value: string): void } = {};
@@ -45,7 +45,7 @@ function runBootstrap(stored: string | null | Error) {
 }
 
 test("the bootstrap applies a stored Light or Dark choice with one marked theme-color tag, and System with none", () => {
-  const tag = (content: string) => ({ id: "daybook-theme-color", name: "theme-color", content, property: "daybook-theme-color" });
+  const tag = (content: string) => ({ id: "nowment-theme-color", name: "theme-color", content, property: "nowment-theme-color" });
   assert.deepEqual(runBootstrap(JSON.stringify({ appearanceMode: "dark" })), { theme: "dark", head: [tag("#121417")] });
   assert.deepEqual(runBootstrap(JSON.stringify({ appearanceMode: "light" })), { theme: "light", head: [tag("#f3f4f6")] });
   assert.deepEqual(runBootstrap(JSON.stringify({ appearanceMode: "system" })), { theme: "system", head: [] });
