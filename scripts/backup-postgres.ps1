@@ -224,7 +224,7 @@ try {
     $files = @(Get-MediaFiles)
 
     $store = Get-Store
-    if (-not (Test-Path -LiteralPath $passwordFile) -or -not (Test-Path -LiteralPath (Join-Path $store 'config'))) { throw 'The encrypted store or its password was not found. Run this script once with -Setup.' }
+    if (-not (Test-Path -LiteralPath $passwordFile) -or -not (Test-Path -LiteralPath (Join-Path $store 'config'))) { throw 'The encrypted store or its password was not found. Run scripts\backup-postgres.ps1 once with -Setup.' }
     $restic = Find-Restic
     $snapshot = Save-EncryptedCopy $store
     Confirm-EncryptedCopy $store $snapshot $hash $files
