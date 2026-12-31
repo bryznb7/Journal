@@ -50,7 +50,7 @@ Hand out ready tickets as large.md step 6 says, with these additions to each wor
 - **One push**: commit locally, finish verify and review, then report. The coordinator reads the minutes again and says when to push, because every push is a CI run.
 - **One heavy step at a time**: the workers share a lock folder for the full checks, Compose stacks and Playwright. `mkdir` takes the lock, a file in it names the ticket, and a worker removes only its own lock, on failure too.
 - **Blocked means stop**: when a permission check refuses a command, report the command and the message. The owner answers it.
-- **Held ports**: `scripts/e2e-ci.sh`, and `scripts/n1-compat.sh` which runs it, refuse to start beside the owner's stack. Run the same suites on a throwaway project the mandate names, which is then a test target beside those [verify.md](verify.md) allows, and report the scripts themselves as unverified.
+- **Previous release beside the owner's stack**: `scripts/e2e-ci.sh` runs there, but `scripts/n1-compat.sh` runs the previous release's own copy of it, which refuses to start when that release is v1.1.1 or older. Run its suite on a throwaway project the mandate names, which is then a test target beside those [verify.md](verify.md) allows, and report the script itself as unverified.
 - **Leftovers**: name in the report what the ticket leaves for another one. The coordinator comments it on that ticket and puts it in its brief.
 
 A ticket whose blockers are still open may start early only when the mandate says so, and only in the way it says.

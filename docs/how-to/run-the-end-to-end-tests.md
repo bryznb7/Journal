@@ -8,9 +8,11 @@ What the tests cover is in [End-to-end tests](../reference/end-to-end-tests.md).
 
 - Start Docker, and have Node installed.
 - Run `npm --prefix apps/web ci`, then `npx --prefix apps/web playwright install --with-deps chromium`.
-- Ports 4318 and 8025 must be free.
-  The script refuses to start while the `nowment-self` or `daybook-self` stack runs, and stopping that stack is up to its owner.
-  To only look at a change while that stack runs, use the `run-nowment` skill (`.claude/skills/run-nowment/SKILL.md`), which has its own ports.
+- Ports 24318 and 24319 must be free.
+  Your own stack uses other ports, so leave it running.
+- Run one copy of the script at a time: a second one takes over the first one's stack and removes it at the end.
+
+To only look at a change, use the `run-nowment` skill (`.claude/skills/run-nowment/SKILL.md`) instead.
 
 ## Steps
 

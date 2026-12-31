@@ -4,10 +4,11 @@ cd "$(dirname "$0")/.."
 root=$PWD
 
 project=nowment-e2e
-origin=http://localhost:4318
+origin=http://localhost:24318
+mailpit=http://127.0.0.1:24319
 contact=help@example.test
 notice="Saving is slow right now. Your writing stays on this device and saves when it can."
-compose_files=(-f "$root/deploy/compose.yaml")
+compose_files=(-f "$root/deploy/compose.yaml" -f "$root/deploy/compose.e2e.yaml")
 up_args=(up -d --build --wait)
 
 if [ -n "${NOWMENT_E2E_RELEASE_ENV:-}" ]; then
@@ -51,6 +52,8 @@ if [ -n "${NOWMENT_E2E_RELEASE_ENV:-}" ]; then
   up_args=(up -d --wait)
 fi
 
+unset COMPOSE_ENV_FILES
+export COMPOSE_DISABLE_ENV_FILE=1
 env_file=$(mktemp)
 compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
 cleanup() {
@@ -62,14 +65,6 @@ cleanup() {
 }
 trap cleanup EXIT
 
-names=$(docker ps --format '{{.Names}}')
-for self in nowment-self daybook-self; do
-  if grep -q "^$self-" <<<"$names"; then
-    echo "The $self stack is running and holds ports 4318 and 8025; stop it first." >&2
-    exit 1
-  fi
-done
-
 export NOWMENT_LEGAL_OPERATOR="Example Operator" NOWMENT_LEGAL_REGION="Example Region" NOWMENT_LEGAL_HOST="Example Host" \
   NOWMENT_LEGAL_BACKUP_PROVIDER="Example Backups" NOWMENT_LEGAL_EMAIL_PROVIDER="Mailpit" \
   NOWMENT_LEGAL_GOVERNING_LAW="the laws of Example" NOWMENT_LEGAL_EFFECTIVE_DATE=2026-12-01
@@ -77,7 +72,7 @@ NOWMENT_FLAGS="$(node scripts/flags.mjs all)"
 export NOWMENT_FLAGS
 export NOWMENT_NOTICE=$notice
 NOWMENT_ORIGIN=$origin NOWMENT_CONTACT_EMAIL=$contact compose "${up_args[@]}"
-node scripts/e2e-account.mjs --origin "$origin" --mailpit http://127.0.0.1:8025 --out apps/web/.auth/e2e.json --env-out "$env_file"
+node scripts/e2e-account.mjs --origin "$origin" --mailpit "$mailpit" --out apps/web/.auth/e2e.json --env-out "$env_file"
 set -a; . "$env_file"; set +a
 
 cd apps/web
