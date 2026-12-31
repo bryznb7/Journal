@@ -9,6 +9,10 @@ Use this page to look up what `npm --prefix apps/web test` runs and what its not
 - No line in `apps/web` suppresses a rule: code that trips one is reshaped instead (ADR 0038 has the render rules, ADR 0033 the full page loads), and a suppression would count against the comments baseline, which allows none there.
 - Browser-only values use `useClientValue` (`components/use-client-value.ts`, `useSyncExternalStore` with a server snapshot), and per-load state is cleared with `useResetOn` (`components/use-reset-on.ts`) in the render that starts the load, not in the effect.
 
+## Workers of the browser tests
+
+- `apps/web/test/e2e-workers.test.ts` loads `playwright.config.ts` as each worker does, with made-up accounts: one worker per account, each with its own session, an error for a worker without one, and one worker when the accessibility baseline is written.
+
 ## Tests that need a DOM
 
 - `apps/web/test/thought-editor.test.ts` renders `ThoughtEditorPage` in jsdom with a stub router, a `ShellContext` provider and a fake `api`, and drives it as a person would: the editor stays locked while it leaves for a newly created thought, a corrupt draft can be discarded, a missing thought shows the not-found leaf while any other failure offers a retry, unsent changes to a deleted thought can be copied, saved as a new thought or discarded and are never lost or saved twice without a click, and a late answer for a thought already left changes nothing.

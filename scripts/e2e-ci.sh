@@ -54,13 +54,13 @@ fi
 
 unset COMPOSE_ENV_FILES
 export COMPOSE_DISABLE_ENV_FILE=1
-env_file=$(mktemp)
+auth=$root/apps/web/.auth
 compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then compose logs --no-color --tail 200 api web proxy >&2 || true; fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -f "$env_file"
+  rm -f "$auth"/e2e-*.env
   exit "$status"
 }
 trap cleanup EXIT
@@ -72,9 +72,14 @@ NOWMENT_FLAGS="$(node scripts/flags.mjs all)"
 export NOWMENT_FLAGS
 export NOWMENT_NOTICE=$notice
 NOWMENT_ORIGIN=$origin NOWMENT_CONTACT_EMAIL=$contact compose "${up_args[@]}"
-node scripts/e2e-account.mjs --origin "$origin" --mailpit "$mailpit" --out apps/web/.auth/e2e.json --env-out "$env_file"
-set -a; . "$env_file"; set +a
+mkdir -p "$auth"
+accounts=
+for worker in 0 1; do
+  echo "NOWMENT_E2E_STORAGE_STATE=.auth/e2e-$worker.json" > "$auth/e2e-$worker.env"
+  node scripts/e2e-account.mjs --origin "$origin" --mailpit "$mailpit" --out "apps/web/.auth/e2e-$worker.json" --env-out "apps/web/.auth/e2e-$worker.env"
+  accounts+=${accounts:+,}.auth/e2e-$worker.env
+done
 
 cd apps/web
-NOWMENT_E2E_ALLOW_RESTORE=1 NOWMENT_E2E_BASE_URL="$origin" NOWMENT_E2E_STORAGE_STATE=.auth/e2e.json NOWMENT_E2E_EXPECT_CONTACT=$contact NOWMENT_E2E_EXPECT_NOTICE="$notice" \
+NOWMENT_E2E_ALLOW_RESTORE=1 NOWMENT_E2E_BASE_URL="$origin" NOWMENT_E2E_ACCOUNTS="$accounts" NOWMENT_E2E_EXPECT_CONTACT=$contact NOWMENT_E2E_EXPECT_NOTICE="$notice" \
   npx playwright test "$@"
