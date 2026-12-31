@@ -11,10 +11,13 @@ const environment = Object.fromEntries(Object.entries(process.env).filter(([name
 const composeMissing = spawnSync("docker", ["compose", "version"], { env: environment }).status !== 0;
 const skip = composeMissing && !process.env.CI ? "docker compose not found" : false;
 
+const project = "nowment-settings-test";
+
 type Settings = Record<string, string>;
 type Service = { image?: string; environment?: Record<string, string | null>; ports?: { published: string }[] };
 
-type Resolved = { status: number; stderr: string; services: Record<string, Service> };
+type Named = Record<string, { name?: string; external?: boolean }>;
+type Resolved = { status: number; stderr: string; services: Record<string, Service>; volumes: Named; networks: Named };
 
 async function resolve(settings: Settings, ...overlays: string[]): Promise<Resolved> {
   const dir = mkdtempSync(path.join(tmpdir(), "compose-settings-"));
@@ -22,10 +25,11 @@ async function resolve(settings: Settings, ...overlays: string[]): Promise<Resol
     const envFile = path.join(dir, "settings.env");
     writeFileSync(envFile, Object.entries(settings).map(([name, value]) => `${name}=${value}\n`).join(""));
     const files = ["compose.yaml", ...overlays].flatMap((file) => ["-f", path.join(deploy, file)]);
-    const args = ["compose", "-p", "nowment-settings-test", "--env-file", envFile, ...files, "config", "--format", "json"];
+    const args = ["compose", "-p", project, "--env-file", envFile, ...files, "config", "--format", "json"];
     return await new Promise((done) => {
       execFile("docker", args, { env: environment, encoding: "utf8" }, (error, stdout, stderr) => {
-        done(error ? { status: 1, stderr, services: {} } : { status: 0, stderr, services: JSON.parse(stdout).services });
+        const { services = {}, volumes = {}, networks = {} } = error ? {} : JSON.parse(stdout);
+        done({ status: error ? 1 : 0, stderr, services, volumes, networks });
       });
     });
   } finally {
@@ -122,6 +126,17 @@ test("the e2e stack shares no port with the local stack, and its mail stays in i
   const script = readFileSync(path.join(deploy, "../scripts/e2e-ci.sh"), "utf8");
   assert.match(script, /^origin=http:\/\/localhost:24318\r?$/m);
   assert.match(script, /^mailpit=http:\/\/127\.0\.0\.1:24319\r?$/m);
+});
+
+test("every volume and network of the e2e stack belongs to its own project, so removing them cannot reach another stack", { skip }, async () => {
+  const { status, stderr, services, volumes, networks } = await resolve({}, "compose.e2e.yaml");
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(Object.keys(volumes).sort(), ["nowment-mail", "nowment-media", "nowment-postgres"]);
+  for (const [key, { name, external }] of Object.entries({ ...volumes, ...networks })) {
+    assert.equal(name, `${project}_${key}`);
+    assert.ok(!external, key);
+  }
+  for (const [name, service] of Object.entries(services)) assert.ok(!("container_name" in service), name);
 });
 
 const production: Settings = {

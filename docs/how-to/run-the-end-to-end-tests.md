@@ -10,8 +10,9 @@ What the tests cover is in [End-to-end tests](../reference/end-to-end-tests.md).
 - Run `npm --prefix apps/web ci`, then `npx --prefix apps/web playwright install --with-deps chromium`.
 - Ports 24318 and 24319 must be free.
   Your own stack uses other ports, so leave it running.
-- Run one copy of the script at a time, because every run uses the same Compose project.
-  To only look at a change, use the `run-nowment` skill (`.claude/skills/run-nowment/SKILL.md`).
+- Run one copy of the script at a time: a second one takes over the first one's stack and removes it at the end.
+
+To only look at a change, use the `run-nowment` skill (`.claude/skills/run-nowment/SKILL.md`) instead.
 
 ## Steps
 

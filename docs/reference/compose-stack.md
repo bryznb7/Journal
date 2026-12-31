@@ -15,7 +15,8 @@ For the reasons, read [Why the stack and proxy are arranged this way](../explana
 - Caddy routes `/api/*` to Go and all other paths to Next.js.
 - Compose sets the api's `NOWMENT_MEDIA_DIR` to `/data/media` and mounts the `nowment-media` named volume there; `apps/api/Dockerfile` creates `/data/media` owned by the `nowment` user (100, group 101, the numbers the `daybook` user had) with mode 700, and Docker copies that owner and mode into a new, empty volume, so the api can write photos and audio there.
   Keep these two numbers: a volume that was filled before holds files that only this owner can read, so another number would hide every photo and recording from the api.
-- Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file only (the overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
+- Mailpit's browser inbox is exposed only on `127.0.0.1:8025` in the base file (the production overlay publishes no Mailpit port); its SMTP port 1025 is internal to Compose.
+- `deploy/compose.e2e.yaml` is for the browser tests only: it moves the app to `127.0.0.1:24318` and the inbox to `127.0.0.1:24319`, and keeps the mail in that inbox ([End-to-end tests](end-to-end-tests.md#the-stack)).
 - The active PostgreSQL data (`nowment-postgres`), the photo and audio files (`nowment-media`) and the Mailpit data (`nowment-mail`) have separate named volumes.
 
 ## Production overlay

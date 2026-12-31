@@ -340,9 +340,9 @@ function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
     copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
   }
-  const stub = '#!/usr/bin/env bash\necho "$* envfile=${COMPOSE_DISABLE_ENV_FILE:-read} version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
+  const stub = '#!/usr/bin/env bash\necho "$* envfile=${COMPOSE_DISABLE_ENV_FILE:-read}${COMPOSE_ENV_FILES:-} version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
   writeFileSync(path.join(dir, 'stubs', 'docker'), stub, { mode: 0o755 });
-  const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running };
+  const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running, COMPOSE_ENV_FILES: 'real.env' };
   if (releaseEnv !== undefined) {
     writeFileSync(path.join(dir, 'release.env'), releaseEnv);
     env.NOWMENT_E2E_RELEASE_ENV = `${fwd(dir)}/release.env`;

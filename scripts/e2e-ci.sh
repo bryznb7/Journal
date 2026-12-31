@@ -52,6 +52,7 @@ if [ -n "${NOWMENT_E2E_RELEASE_ENV:-}" ]; then
   up_args=(up -d --wait)
 fi
 
+unset COMPOSE_ENV_FILES
 export COMPOSE_DISABLE_ENV_FILE=1
 env_file=$(mktemp)
 compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
