@@ -1,7 +1,14 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { parseEnv } from "node:util";
 import { defineConfig, type BrowserContext } from "@playwright/test";
+
+const accounts = (process.env.NOWMENT_E2E_ACCOUNTS ?? "").split(",").filter(Boolean);
+const worker = Number(process.env.TEST_PARALLEL_INDEX ?? 0);
+const workers = accounts.length || 1;
+if (worker >= workers) throw new Error(`E2E worker ${worker} has no account of its own; run at most ${workers}.`);
+if (accounts.length) Object.assign(process.env, parseEnv(readFileSync(accounts[worker], "utf8")));
 
 const baseURL = process.env.NOWMENT_E2E_BASE_URL;
 let loopback = false;
@@ -28,7 +35,7 @@ try {
 
 export default defineConfig({
   testDir: "./e2e",
-  workers: 1,
+  workers: process.env.NOWMENT_A11Y_WRITE_BASELINE === "1" ? 1 : workers,
   outputDir: "./test-results",
   use: { baseURL, storageState, trace: "retain-on-failure" },
   projects: [

@@ -61,7 +61,7 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0044](0044-keyboard-focus.md) | Web | Focus moves on purpose whenever the UI removes, disables or swaps the focused control |
 | [0045](0045-colour-never-only-signal.md) | Web | Colour is never the only signal |
 | [0046](0046-e2e-prove-the-named-path.md) | Web tests | An e2e test rules out every other path to the outcome it asserts |
-| [0047](0047-e2e-shared-throwaway-account.md) | Web tests | E2E tests share one throwaway account and leave it usable |
+| [0047](0047-e2e-shared-throwaway-account.md) | Web tests | E2E tests share one throwaway account per worker and leave it usable |
 | [0048](0048-e2e-turnstile-test-key.md) | Web tests | The bot check e2e tests work around Cloudflare's test key and widget |
 | [0049](0049-settings-write-keeps-accent-color.md) | Web tests | Every settings write still sends the legacy accentColor |
 | [0050](0050-db-counts-hash-pin.md) | Web tests | The web tests pin db-counts.sql by an LF-normalised hash |

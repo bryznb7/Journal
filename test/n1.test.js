@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -332,7 +332,7 @@ test('n1-compat hands release.env to the previous code under the name that code 
 
 const goodReleaseEnv = releaseEnv('NOWMENT');
 
-function e2e(t, releaseEnv, releaseEnvPath, running = '') {
+function e2e(t, { releaseEnv, releaseEnvPath, running = '', starts = false } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'n1-e2e-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['scripts', 'deploy', 'stubs']) mkdirSync(path.join(dir, sub));
@@ -340,9 +340,15 @@ function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
     copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
   }
-  const stub = '#!/usr/bin/env bash\necho "$* envfile=${COMPOSE_DISABLE_ENV_FILE:-read}${COMPOSE_ENV_FILES:-} version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
+  const stub = '#!/usr/bin/env bash\necho "$* envfile=${COMPOSE_DISABLE_ENV_FILE:-read}${COMPOSE_ENV_FILES:-} version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit "$UP";; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
   writeFileSync(path.join(dir, 'stubs', 'docker'), stub, { mode: 0o755 });
-  const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running, COMPOSE_ENV_FILES: 'real.env' };
+  const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running, UP: starts ? '0' : '1', NODE: fwd(process.execPath), COMPOSE_ENV_FILES: 'real.env' };
+  if (starts) {
+    const node = '#!/usr/bin/env bash\ncase "$1" in *e2e-account.mjs) echo "NOWMENT_E2E_EMAIL=signup-$(grep -c ^account "$DOCKER_LOG")" >> "${@: -1}"; echo "account $*" >> "$DOCKER_LOG";; *) exec "$NODE" "$@";; esac\n';
+    const npx = '#!/usr/bin/env bash\nfor f in ${NOWMENT_E2E_ACCOUNTS//,/ }; do echo "worker $(tr "\\n" " " < "$f")" >> "$DOCKER_LOG"; done\necho "npx $*" >> "$DOCKER_LOG"\n';
+    writeFileSync(path.join(dir, 'stubs', 'node'), node, { mode: 0o755 });
+    writeFileSync(path.join(dir, 'stubs', 'npx'), npx, { mode: 0o755 });
+  }
   if (releaseEnv !== undefined) {
     writeFileSync(path.join(dir, 'release.env'), releaseEnv);
     env.NOWMENT_E2E_RELEASE_ENV = `${fwd(dir)}/release.env`;
@@ -350,7 +356,8 @@ function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   if (releaseEnvPath) env.NOWMENT_E2E_RELEASE_ENV = releaseEnvPath;
   const r = spawnSync(bash, ['-c', 'export PATH="$PWD/stubs:$PATH"; bash "$0"', `${fwd(dir)}/scripts/e2e-ci.sh`], { cwd: dir, encoding: 'utf8', env });
   const log = existsSync(path.join(dir, 'docker.log')) ? readFileSync(path.join(dir, 'docker.log'), 'utf8') : '';
-  return { status: r.status, out: r.stdout + r.stderr, log };
+  const kept = existsSync(path.join(dir, 'apps/web/.auth')) ? readdirSync(path.join(dir, 'apps/web/.auth')) : [];
+  return { status: r.status, out: r.stdout + r.stderr, log, kept };
 }
 
 test('e2e-ci builds from source without a release.env', { skip }, (t) => {
@@ -362,15 +369,26 @@ test('e2e-ci builds from source without a release.env', { skip }, (t) => {
 });
 
 test('e2e-ci starts beside a running nowment-self, and every Compose command names its own project and skips deploy/.env', { skip }, (t) => {
-  const r = e2e(t, undefined, undefined, 'nowment-self-db-1\nnowment-self-proxy-1');
+  const r = e2e(t, { running: 'nowment-self-db-1\nnowment-self-proxy-1' });
   const commands = r.log.split('\n').filter((l) => l.startsWith('compose '));
   assert.ok(commands.some((l) => / up /.test(l)), r.out);
   assert.ok(commands.some((l) => / down -v /.test(l)), r.log);
   for (const command of commands) assert.match(command, /^compose -p nowment-e2e -f \S*deploy\/compose\.yaml -f \S*deploy\/compose\.e2e\.yaml .* envfile=1 /);
 });
 
+test('e2e-ci signs up one account for each of its two workers, and deletes their passwords afterwards', { skip }, (t) => {
+  const r = e2e(t, { starts: true });
+  assert.equal(r.status, 0, r.out);
+  assert.deepEqual(r.log.split('\n').filter((l) => l.startsWith('worker ')).map((l) => l.trim()), [
+    'worker NOWMENT_E2E_STORAGE_STATE=.auth/e2e-0.json NOWMENT_E2E_EMAIL=signup-0',
+    'worker NOWMENT_E2E_STORAGE_STATE=.auth/e2e-1.json NOWMENT_E2E_EMAIL=signup-1',
+  ]);
+  assert.match(r.log, /^npx playwright test/m);
+  assert.deepEqual(r.kept.filter((name) => name.endsWith('.env')), []);
+});
+
 test('e2e-ci runs the release images named by a valid release.env', { skip }, (t) => {
-  const r = e2e(t, goodReleaseEnv.replaceAll('\n', '\r\n'));
+  const r = e2e(t, { releaseEnv: goodReleaseEnv.replaceAll('\n', '\r\n') });
   const up = r.log.split('\n').find((l) => / up /.test(l));
   assert.ok(up, r.out);
   assert.match(up, /-f \S*deploy\/compose\.yaml -f \S*deploy\/compose\.e2e\.yaml -f \S*deploy\/compose\.release\.yaml up -d --wait /);
@@ -388,16 +406,16 @@ test('e2e-ci refuses a malformed release.env, naming the line and not the value'
     [`\n${goodReleaseEnv}`, 1],
   ];
   for (const [body, line] of cases) {
-    const r = e2e(t, body);
+    const r = e2e(t, { releaseEnv: body });
     assert.equal(r.status, 1, r.out);
     assert.match(r.out, new RegExp(`release\\.env line ${line} `), r.out);
     assert.ok(!/ up /.test(r.log), r.log);
     for (const value of ['secretvalue', '0123456789a', 'aaaaaaaa', 'bbbbbbbb']) assert.ok(!r.out.includes(value), r.out);
   }
-  const missing = e2e(t, goodReleaseEnv.split('\n').slice(0, 2).join('\n'));
+  const missing = e2e(t, { releaseEnv: goodReleaseEnv.split('\n').slice(0, 2).join('\n') });
   assert.equal(missing.status, 1, missing.out);
   assert.match(missing.out, /release\.env lacks NOWMENT_WEB_DIGEST/);
-  const absent = e2e(t, undefined, '/nonexistent/release.env');
+  const absent = e2e(t, { releaseEnvPath: '/nonexistent/release.env' });
   assert.equal(absent.status, 1, absent.out);
   assert.match(absent.out, /NOWMENT_E2E_RELEASE_ENV does not name a file/);
   assert.equal(absent.log, '');

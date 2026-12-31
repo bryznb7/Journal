@@ -5,7 +5,7 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 
 ## The stack
 
-- `scripts/e2e-ci.sh` is the end-to-end gate: it starts Compose project `nowment-e2e` from `deploy/compose.yaml` and `deploy/compose.e2e.yaml` (`up --build --wait`, with `NOWMENT_ORIGIN=http://localhost:24318`, so passkeys are on, and `NOWMENT_CONTACT_EMAIL=help@example.test`), signs up a fresh account with `scripts/e2e-account.mjs` (derive the auth secret from the email and password as the browser does, register and verify with it through the Mailpit link, then set up the journal keys with the three default thought types sealed; loopback origins only; it writes the ignored `apps/web/.auth/e2e.json` storage state, and the account's email, password, id and raw journal key for the specs), runs every Playwright test in both projects with `NOWMENT_E2E_BASE_URL` set to the origin without a trailing slash (the specs send it as the `Origin` header), prints the api, web and proxy logs on failure, and removes the project and its volumes.
+- `scripts/e2e-ci.sh` is the end-to-end gate: it starts Compose project `nowment-e2e` from `deploy/compose.yaml` and `deploy/compose.e2e.yaml` (`up --build --wait`, with `NOWMENT_ORIGIN=http://localhost:24318`, so passkeys are on, and `NOWMENT_CONTACT_EMAIL=help@example.test`), signs up two fresh accounts, one for each Playwright worker, with `scripts/e2e-account.mjs` (derive the auth secret from the email and password as the browser does, register and verify with it through the Mailpit link, then set up the journal keys with the three default thought types sealed; loopback origins only; it writes the ignored `apps/web/.auth/e2e-0.json` and `e2e-1.json` storage states, and each account's email, password, id and raw journal key for the specs), runs every Playwright test in both projects with `NOWMENT_E2E_BASE_URL` set to the origin without a trailing slash (the specs send it as the `Origin` header), prints the api, web and proxy logs on failure, and removes the project and its volumes.
 - `deploy/compose.e2e.yaml` publishes the app on port 24318 and the Mailpit inbox on 24319, so the run and the `nowment-self` stack share no port, and fixes the SMTP settings to Mailpit.
   The script also sets `COMPOSE_DISABLE_ENV_FILE` and unsets `COMPOSE_ENV_FILES`, because Compose otherwise reads `deploy/.env`, where a local stack can keep real SMTP settings.
 - Both Playwright projects use `channel: "chromium"`, the full Chromium in its headless mode, because the default headless shell reports `Notification.permission` as `denied` whatever a test grants; `playwright install chromium` downloads both.
@@ -13,7 +13,8 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 - Extra arguments go to `playwright test`; the Turnstile tests stay skipped because the stack has no site key.
 - With `NOWMENT_E2E_RELEASE_ENV` naming a `release.env` file, it adds `deploy/compose.release.yaml`, which runs the api and web `ghcr.io` images by tag and digest and cannot build, and starts the stack with `up -d --wait`, without `--build`.
   It first checks the file holds exactly `NOWMENT_VERSION` (12 hex characters), `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST` (`sha256:` and 64 hex characters), each once and nothing else, and otherwise exits 1 naming the line number, never the value; it reads the file rather than sourcing it.
-- `e2e-ci.sh` sources the `KEY=VALUE` file that `e2e-account.mjs --env-out` appends to, so the generated password stays hex, with no spaces.
+- `NOWMENT_E2E_ACCOUNTS` lists one `KEY=VALUE` file per account, which `e2e-account.mjs --env-out` appends to and the script deletes at the end; `playwright.config.ts` starts one worker for each and loads that worker's file, so two workers never change the same journal ([ADR 0047](../adr/0047-e2e-shared-throwaway-account.md)).
+  Playwright shares out whole files per project, so the tests of one file still run in order in one worker.
 
 ## Helpers the specs share
 
@@ -49,7 +50,7 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 - An existing thought is scanned under the key `/thoughts/:id` and the missing-thought page under `/thoughts/missing`.
 - `apps/web/e2e/a11y-baseline.json` holds the violating node count per project, theme, page, open surface and rule (`mobile dark /dashboard + account menu`; a light key names no theme), and is empty when nothing has a violation.
 - A higher or new count fails with the rule, its help text and up to three selectors, and a lower count fails until the baseline is lowered.
-- `NOWMENT_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing, and each scan then fails so that a write run never counts as a pass; with `CI` set, a write run fails before scanning.
+- `NOWMENT_A11Y_WRITE_BASELINE=1 bash scripts/e2e-ci.sh a11y.spec.ts` writes the counts instead of comparing, with one worker, and each scan then fails so that a write run never counts as a pass; with `CI` set, a write run fails before scanning.
 - `apps/web/test/a11y-routes.test.ts` fails when a `page.goto` call with a literal or template path in a spec opens a page the scan does not list (paths held in variables, as in loops, are not checked), and when a count is higher than at the merge base of `HEAD` and `origin/main`; when it cannot read that copy it prints `not compared:` with the reason.
 
 ## Tests that need a setting

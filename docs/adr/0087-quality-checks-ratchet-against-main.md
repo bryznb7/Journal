@@ -49,7 +49,7 @@ The N-1 path that pulls release images is unverified until `v1.0.0` is released.
 Web coverage counts only the files the unit tests load, so it shows drops and overstates how much of the app is tested.
 The accessibility scan sees only the listed pages and surfaces, not every state a page can reach, and a scanner catches only part of WCAG, so the design's quarterly manual pass stays.
 The baseline started empty, with no violation on any scanned page in either project.
-A trace holds synthetic text and the throwaway account's credentials and journal key, for a stack that is deleted when the run ends.
+A trace holds synthetic text and the throwaway accounts' credentials and journal key, for a stack that is deleted when the run ends.
 Without Docker, or in a clone without the hook, the secret scan does not run before a push, so it first sees a commit on a full local run or in CI.
 A change that has to loosen a ratchet fails these checks, and only the owner can decide to merge it anyway.
 
