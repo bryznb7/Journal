@@ -1,0 +1,17 @@
+services:
+  api:
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: nowment@localhost
+      SMTP_FROM_NAME: ""
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+
+  proxy:
+    ports: !override
+      - 127.0.0.1:24318:8080
+
+  mailpit:
+    ports: !override
+      - 127.0.0.1:24319:8025

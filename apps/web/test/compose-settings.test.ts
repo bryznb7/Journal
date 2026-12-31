@@ -110,6 +110,20 @@ test("mail comes from nowment@localhost unless the settings file names a sender"
   assert.match(readFileSync(path.join(deploy, ".env.example"), "utf8"), /^SMTP_FROM=nowment@localhost\r?$/m);
 });
 
+test("the e2e stack shares no port with the local stack, and its mail stays in its own inbox whatever the settings say", { skip }, async () => {
+  const ports = (services: Record<string, Service>) => Object.values(services).flatMap((service) => service.ports ?? []).map((port) => port.published).sort();
+  const real = { SMTP_HOST: "smtp.example.test", SMTP_PORT: "587", SMTP_FROM: "me@example.test", SMTP_FROM_NAME: "Me", SMTP_USERNAME: "me@example.test", SMTP_PASSWORD: "x", NOWMENT_PORT: "4318" };
+  const { status, stderr, services } = await resolve(real, "compose.e2e.yaml");
+  assert.equal(status, 0, stderr);
+  assert.deepEqual(ports(services), ["24318", "24319"]);
+  assert.deepEqual(ports((await resolve({})).services), ["4318", "8025"]);
+  const smtp = Object.fromEntries(Object.entries(services.api.environment ?? {}).filter(([name]) => name.startsWith("SMTP_")));
+  assert.deepEqual(smtp, { SMTP_HOST: "mailpit", SMTP_PORT: "1025", SMTP_FROM: "nowment@localhost", SMTP_FROM_NAME: "", SMTP_USERNAME: "", SMTP_PASSWORD: "" });
+  const script = readFileSync(path.join(deploy, "../scripts/e2e-ci.sh"), "utf8");
+  assert.match(script, /^origin=http:\/\/localhost:24318\r?$/m);
+  assert.match(script, /^mailpit=http:\/\/127\.0\.0\.1:24319\r?$/m);
+});
+
 const production: Settings = {
   ORIGIN: "https://nowment.example.test",
   SIGNUP_ALLOWLIST: "open",

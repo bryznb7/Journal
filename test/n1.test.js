@@ -340,7 +340,7 @@ function e2e(t, releaseEnv, releaseEnvPath, running = '') {
   for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
     copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
   }
-  const stub = '#!/usr/bin/env bash\necho "$* version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
+  const stub = '#!/usr/bin/env bash\necho "$* envfile=${COMPOSE_DISABLE_ENV_FILE:-read} version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit 1;; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';
   writeFileSync(path.join(dir, 'stubs', 'docker'), stub, { mode: 0o755 });
   const env = { ...cleanEnv(), DOCKER_LOG: `${fwd(dir)}/docker.log`, RUNNING: running };
   if (releaseEnv !== undefined) {
@@ -361,20 +361,19 @@ test('e2e-ci builds from source without a release.env', { skip }, (t) => {
   assert.ok(!up.includes('compose.release.yaml'));
 });
 
-test('e2e-ci refuses to start while either self-hosted stack holds its ports', { skip }, (t) => {
-  for (const project of ['daybook-self', 'nowment-self']) {
-    const r = e2e(t, undefined, undefined, `other-db-1\n${project}-db-1`);
-    assert.equal(r.status, 1, r.out);
-    assert.match(r.out, new RegExp(`The ${project} stack is running`));
-    assert.ok(!/ up /.test(r.log), r.log);
-  }
+test('e2e-ci starts beside a running nowment-self, and every Compose command names its own project and skips deploy/.env', { skip }, (t) => {
+  const r = e2e(t, undefined, undefined, 'nowment-self-db-1\nnowment-self-proxy-1');
+  const commands = r.log.split('\n').filter((l) => l.startsWith('compose '));
+  assert.ok(commands.some((l) => / up /.test(l)), r.out);
+  assert.ok(commands.some((l) => / down -v /.test(l)), r.log);
+  for (const command of commands) assert.match(command, /^compose -p nowment-e2e -f \S*deploy\/compose\.yaml -f \S*deploy\/compose\.e2e\.yaml .* envfile=1 /);
 });
 
 test('e2e-ci runs the release images named by a valid release.env', { skip }, (t) => {
   const r = e2e(t, goodReleaseEnv.replaceAll('\n', '\r\n'));
   const up = r.log.split('\n').find((l) => / up /.test(l));
   assert.ok(up, r.out);
-  assert.match(up, /-f \S*deploy\/compose\.yaml -f \S*deploy\/compose\.release\.yaml up -d --wait /);
+  assert.match(up, /-f \S*deploy\/compose\.yaml -f \S*deploy\/compose\.e2e\.yaml -f \S*deploy\/compose\.release\.yaml up -d --wait /);
   assert.ok(!up.includes('--build'));
   assert.match(up, new RegExp(`version=0123456789ab api=sha256:${'a'.repeat(64)} web=sha256:${'b'.repeat(64)}`));
 });

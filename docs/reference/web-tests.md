@@ -29,6 +29,7 @@ Use this page to look up what `npm --prefix apps/web test` runs and what its not
 - `backup.test.ts`, `local-search.test.ts`, `markdown-export.test.ts` and `print.test.ts` also cover places in the plain backup, search, the Markdown export and print.
 - `apps/web/test/flags.test.ts` checks that `NOWMENT_FLAGS` turns on registered names only, ignoring blanks, other cases and unknown names, and that `flagOn` reads it per request.
 - `apps/web/test/compose-settings.test.ts` resolves the Compose files with `docker compose config` and made-up settings files, never `deploy/.env`: old names, new names, both and none, a blank new value, and each required setting of the production, load and end-to-end release overlays missing under both names.
+  It also checks that the end-to-end stack shares no port with the local one and keeps its mail in its own inbox when the settings name a real mail server.
   It needs the Docker command but not a running Docker, and is skipped without it, except in CI.
 - `apps/web/test/site-notice.test.ts` checks that an unset or blank `NOWMENT_NOTICE` shows nothing, that a notice is one line of plain text cut at 280 characters with `…` (markup shows as text), and that the landing page reads it per request.
 - `apps/web/test/offline-shell.test.ts` fails when `AppShell` renders a component that calls `useNowment()` outside its unlocked page without `context &&` in front of it.

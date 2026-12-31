@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-01, from code comments.
+Amended: 2026-12-31, the e2e stack runs beside `nowment-self` on its own ports, and reads no settings file (issue #202).
 
 ## Context
 
@@ -16,7 +17,12 @@ Signing out revokes the session it runs in, so a sign-out test run on the shared
 The version history tests (`otherDevice`) write to 2026-09-05, 2026-09-06 and 2026-09-07, which the fixture leaves empty, so each starts from a blank day with no versions.
 The sign-out test signs in a session of its own in a fresh context, with the throwaway account's credentials (`DAYBOOK_E2E_EMAIL`, `DAYBOOK_E2E_PASSWORD`), and never uses the shared storage state, so its place in the file does not matter.
 
+The stack has ports of its own, 24318 and 24319, so the suite runs on the PC that also runs Nowment without stopping it.
+It never reads `deploy/.env` (`COMPOSE_DISABLE_ENV_FILE`), and `deploy/compose.e2e.yaml` fixes its SMTP settings to Mailpit: that file can hold a real mail account, and the sign-up mail of a test run would otherwise go out through it.
+
 ## Consequences
+
+Two runs at once on one PC are not supported, because they share the Compose project and the ports.
 
 The fixture must not gain rows for 2026-09-05 to 2026-09-07.
 A new test that revokes sessions, changes the password or deletes data the restore does not bring back gets a session or account of its own.
@@ -26,4 +32,5 @@ A new test that revokes sessions, changes the password or deletes data the resto
 - `apps/web/e2e/daybook.spec.ts`: `test.beforeEach`, `otherDevice`, test "sign-out confirms and deletes only after success"
 - `apps/web/e2e/life.spec.ts`: `test.beforeEach`, test "Life in weeks without a birth date explains the view and leads to Settings and back"
 - `apps/web/e2e/fixtures/daybook-backup.json`
+- `scripts/e2e-ci.sh`, `deploy/compose.e2e.yaml`
 - `scripts/e2e-account.mjs`

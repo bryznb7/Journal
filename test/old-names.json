@@ -210,25 +210,21 @@
       "scripts/ci.sh": ["daybook"],
       "scripts/n1-compat.sh": ["DAYBOOK", "DAYBOOK_E2E_RELEASE_ENV"],
       "scripts/n1.mjs": ["DAYBOOK"],
-      "test/n1.test.js": ["DAYBOOK", "DAYBOOK_E2E_RELEASE_ENV", "DAYBOOK_VERSION", "DAYBOOK_WEB", "daybook", "daybook-api", "daybook-self", "daybook-web"]
+      "test/n1.test.js": ["DAYBOOK", "DAYBOOK_E2E_RELEASE_ENV", "DAYBOOK_VERSION", "DAYBOOK_WEB", "daybook", "daybook-api", "daybook-web"]
     }
   },
   {
     "why": "The data move, the guards for a stack that has not moved, and the old dump names that backups still prune.",
     "endsWithWindow": true,
     "places": {
-      ".claude/skills/sdlc/references/verify.md": ["daybook-self"],
       "docs/how-to/move-the-pc-to-the-nowment-names.md": ["daybook-self", "daybook-self.env", "daybook-self_", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
-      "docs/how-to/run-the-end-to-end-tests.md": ["daybook-self"],
       "docs/how-to/run-the-local-stack.md": ["daybook-self"],
       "docs/reference/backups.md": ["DAYBOOK_", "daybook-", "daybook-*.dump*", "daybook-self"],
       "docs/reference/compose-stack.md": ["daybook", "daybook-self"],
-      "docs/reference/end-to-end-tests.md": ["daybook-self"],
       "docs/reference/personal-data.md": ["daybook-self.env", "daybook-self_daybook-mail", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "docs/reference/script-and-docs-tests.md": ["daybook-self"],
       "scripts/backup-postgres.ps1": ["daybook-self", "daybook-self-db-1"],
       "scripts/backup-postgres.sh": ["daybook-*.dump*"],
-      "scripts/e2e-ci.sh": ["daybook-self"],
       "scripts/move-to-nowment.ps1": ["DAYBOOK_", "_daybook-media", "_daybook-postgres", "daybook-self"],
       "start.cmd": ["daybook-self", "daybook-self_daybook-media", "daybook-self_daybook-postgres"],
       "test/backup-postgres-windows.test.js": ["daybook", "daybook-self", "daybook-self-api-1", "daybook-self-db-1"],

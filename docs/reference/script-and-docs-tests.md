@@ -9,7 +9,7 @@ Use this page to look up what the tests under `test/` cover, and how the docs an
 - `test/start.test.js` covers when `start.cmd` refuses and names the data move; it runs on Windows only.
 - These two and `test/backup-postgres-windows.test.js` run one after another, after the other root tests, because their processes would disturb the request spacing that the load test checks.
 - `test/coverage.test.js` covers `scripts/coverage.mjs` in throwaway repositories.
-- `test/n1.test.js` covers `scripts/n1.mjs` with a fake `gh` and a throwaway repository, reading a `release.env` with the old or the new names, the N-1 job in `ci.yml`, and the `release.env` checks in `scripts/e2e-ci.sh` with a stub `docker` on the `PATH`.
+- `test/n1.test.js` covers `scripts/n1.mjs` with a fake `gh` and a throwaway repository, reading a `release.env` with the old or the new names, the N-1 job in `ci.yml`, and, with a stub `docker` on the `PATH`, the `release.env` checks in `scripts/e2e-ci.sh` and that it starts beside a running `nowment-self` on its own project.
 - `test/ci-plan.test.js` covers `scripts/ci-plan.mjs` the same way: which changes and events skip `e2e` and N-1, which records of an earlier pass count, what the N-1 key covers, and the verdict of the `result` job.
   It also checks the wiring in `ci.yml`, and fails when something that `e2e` or N-1 runs names a path on the skip list.
 - `test/old-names.test.js` fails when a file git tracks says one of the two older product names, in its content or its path and in any letter case, where `test/old-names.json` does not allow that name.

@@ -38,7 +38,7 @@ The sign-in page starts a conditional request on load when the browser offers on
 
 ## Consequences
 
-`http://127.0.0.1:4318` cannot use passkeys: local testing needs `DAYBOOK_ORIGIN=http://localhost:4318`, which `scripts/e2e-ci.sh` sets, and `e2e/passkeys.spec.ts` skips on an IP-address base URL.
+`http://127.0.0.1:4318` cannot use passkeys: local testing needs `DAYBOOK_ORIGIN=http://localhost:4318`, `scripts/e2e-ci.sh` uses `http://localhost:24318`, and `e2e/passkeys.spec.ts` skips on an IP-address base URL.
 After a password change or reset the person adds their passkeys again; a passkey someone else added is gone with the rest.
 Until then, a passkey added by someone who knew the password works, which is why the Passkeys block shows every passkey with when it was added and last used.
 The name a password manager shows for a passkey is the email at the time it was added; an email change does not update it, because the WebAuthn Signal API is not used.
