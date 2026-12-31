@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2](https://github.com/bryznb7/Journal/compare/v1.1.1...v1.1.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* keep the cursor where you moved it when a thought finishes saving ([4fecffa](https://github.com/bryznb7/Journal/commit/4fecffaeb88199ba41a551390be6fd2195d92ae8))
+* keep the cursor where you moved it when a thought finishes saving ([d7f4693](https://github.com/bryznb7/Journal/commit/d7f4693815c8a6366e5a336e46d2e5049249da32)), refs [#207](https://github.com/bryznb7/Journal/issues/207)
+
 ## [1.1.1](https://github.com/bryznb7/Journal/compare/v1.1.0...v1.1.1) (2026-12-30)
 
 
