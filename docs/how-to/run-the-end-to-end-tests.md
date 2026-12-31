@@ -1,7 +1,7 @@
 # Run the end-to-end tests
 
 Use this guide to run the Playwright tests against a throwaway stack.
-The script creates the stack and its account, and removes both afterward; never point the tests at a stack with real journals.
+The script creates the stack and its accounts, and removes them afterward; never point the tests at a stack with real journals.
 What the tests cover is in [End-to-end tests](../reference/end-to-end-tests.md).
 
 ## Before you start

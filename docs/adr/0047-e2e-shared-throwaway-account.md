@@ -7,7 +7,7 @@ Amended: 2026-12-31, two workers run the tests, each with an account of its own 
 
 ## Context
 
-`scripts/e2e-ci.sh` signs up one throwaway account, and the signed-in Playwright tests of both projects run on its storage state (`DAYBOOK_E2E_STORAGE_STATE`), one worker at a time.
+The signed-in Playwright tests of a worker, in both projects, run one after another on the storage state of one throwaway account (`DAYBOOK_E2E_STORAGE_STATE`).
 Two workers on one account would overwrite each other, because `POST /api/restore` replaces the whole journal.
 A test that changes the account's data or its session changes the starting point of every later test.
 Signing out revokes the session it runs in, so a sign-out test run on the shared state would sign every later test out.
@@ -20,7 +20,7 @@ The version history tests (`otherDevice`) write to 2026-09-05, 2026-09-06 and 20
 The sign-out test signs in a session of its own in a fresh context, with the throwaway account's credentials (`DAYBOOK_E2E_EMAIL`, `DAYBOOK_E2E_PASSWORD`), and never uses the shared storage state, so its place in the file does not matter.
 
 `scripts/e2e-ci.sh` signs up two accounts, and `apps/web/playwright.config.ts` runs one worker for each: a worker process loads the config again, so the config gives it its own session, password and journal key before any spec reads them.
-A worker with no account of its own stops the run, so a higher `--workers` cannot make two workers share one.
+A worker with no account of its own fails its tests, so a higher `--workers` cannot make two workers share one, also when the account was made by hand.
 A run that writes the accessibility baseline uses one worker, because every scan rewrites the same file.
 
 The stack has ports of its own, 24318 and 24319, so the suite runs on the PC that also runs Nowment without stopping it.

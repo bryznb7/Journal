@@ -75,9 +75,10 @@ NOWMENT_ORIGIN=$origin NOWMENT_CONTACT_EMAIL=$contact compose "${up_args[@]}"
 mkdir -p "$auth"
 accounts=
 for worker in 0 1; do
-  echo "NOWMENT_E2E_STORAGE_STATE=.auth/e2e-$worker.json" > "$auth/e2e-$worker.env"
-  node scripts/e2e-account.mjs --origin "$origin" --mailpit "$mailpit" --out "apps/web/.auth/e2e-$worker.json" --env-out "apps/web/.auth/e2e-$worker.env"
-  accounts+=${accounts:+,}.auth/e2e-$worker.env
+  account=.auth/e2e-$worker
+  echo "NOWMENT_E2E_STORAGE_STATE=$account.json" > "apps/web/$account.env"
+  node scripts/e2e-account.mjs --origin "$origin" --mailpit "$mailpit" --out "apps/web/$account.json" --env-out "apps/web/$account.env"
+  accounts+=${accounts:+,}$account.env
 done
 
 cd apps/web

@@ -11,7 +11,7 @@ Use this page to look up what `npm --prefix apps/web test` runs and what its not
 
 ## Workers of the browser tests
 
-- `apps/web/test/e2e-workers.test.ts` loads `playwright.config.ts` as each worker does, with made-up accounts: one worker per account, each with its own session, an error for a worker without one, and one worker when the accessibility baseline is written.
+- `apps/web/test/e2e-workers.test.ts` loads `playwright.config.ts` as each worker does, with made-up accounts: one worker per account, each with its own session, an error for a worker without one, and one worker for a hand-made account or when the accessibility baseline is written.
 
 ## Tests that need a DOM
 
