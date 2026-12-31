@@ -71,7 +71,11 @@ export function QuickCapture({ types, defaultTypeId, firstRun, onSaved }: {
       setEdited("");
       setTypeChoice(typeId);
       onSaved(thought);
-      requestAnimationFrame(() => document.getElementById(captureInputId)?.focus());
+      requestAnimationFrame(() => {
+        const box = document.getElementById(captureInputId);
+        const focused = document.activeElement;
+        if (focused === document.body || box?.closest("form")?.contains(focused)) box?.focus();
+      });
     } catch (cause) {
       let sending = false;
       try { sending = localStorage.getItem(`${draftKey}:created`) === "sending"; } catch {}

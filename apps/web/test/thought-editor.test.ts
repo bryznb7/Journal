@@ -2,15 +2,13 @@ import "./dom";
 import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
 import { runInThisContext } from "node:vm";
-import { AppRouterContext, type AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ShellContext, type NowmentContext } from "../components/app-shell";
 import { ThoughtEditorPage } from "../features/thoughts/thought-editor-page";
 import { pendingDraftLinks, userDraftKeys } from "../lib/drafts";
 import { moveOldStorageScript, oldDraftPrefixes } from "../lib/old-names";
 import type { Thought } from "../lib/types";
+import { button, field, renderPage, setText } from "./page";
 
 type Call = { method: string; path: string; body: unknown };
 type Answer = (call: Call) => unknown;
@@ -49,14 +47,7 @@ async function openEditor(id: number | null, answer: Answer) {
     calls.push(call);
     return answer(call);
   };
-  const router = { replace: (href: string) => { visits.push(href); }, push() {}, prefetch() {}, refresh() {}, back() {}, forward() {} } as unknown as AppRouterInstance;
-  const shell = { userId: "1", api, setStatus() {}, today: "2026-12-24" } as unknown as NowmentContext;
-  const page = createElement(ShellContext.Provider, { value: shell }, createElement(ThoughtEditorPage, { id }));
-  await act(async () => root.render(
-    createElement(AppRouterContext.Provider, { value: router },
-      createElement(PathnameContext.Provider, { value: `/thoughts/${id ?? "new"}` },
-        createElement(SearchParamsContext.Provider, { value: new URLSearchParams() }, page)))
-  ));
+  await renderPage(root, createElement(ThoughtEditorPage, { id }), { path: `/thoughts/${id ?? "new"}`, today: "2026-12-24", api, replace: (href) => { visits.push(href); } });
 }
 
 const emptyJournal: Answer = ({ method, path }) => {
@@ -64,23 +55,10 @@ const emptyJournal: Answer = ({ method, path }) => {
   throw new Error(`Unexpected ${method} ${path}`);
 };
 
-function field(name: string): HTMLInputElement | HTMLTextAreaElement {
-  const label = [...document.querySelectorAll("label")].find((item) => item.textContent === name);
-  assert.ok(label, `a field named ${name}`);
-  return document.getElementById(label.htmlFor) as HTMLInputElement | HTMLTextAreaElement;
-}
-
 async function type(name: string, text: string) {
   const input = field(name);
   assert.equal(input.disabled, false, `${name} can be typed in`);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, text);
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  });
-}
-
-function button(name: string) {
-  return [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+  await setText(input, text);
 }
 
 async function press(name: string) {
