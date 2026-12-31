@@ -8,6 +8,7 @@ const globals = {
   document: window.document,
   localStorage: window.localStorage,
   sessionStorage: window.sessionStorage,
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true
 };
 

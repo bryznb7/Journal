@@ -25,6 +25,7 @@ Escape closes the search window wherever focus is: the window closes itself from
 Ctrl or Cmd K does nothing while a native modal dialog is open, because the page behind it is inert and the search window could not take focus.
 Escape closes the account menu and returns focus to the account button that opened it, in the sidebar or in the phone top bar (`AppShell`).
 The thought editor's popovers (the type, More, Formatting, the place pill and Add) close on Escape and return focus to their button (`usePopover`); the compact place control moves focus to its field when its form opens and back to the pill or Add place after a save, removal or Cancel, and the compact media row moves focus to "Stop recording" while it records and back to Add afterwards.
+After a quick capture saves, focus returns to "Your thought" only when it is still in the capture form or was dropped on `body`, so a save that finishes late never takes the cursor from the control the person moved to (`QuickCapture`).
 On the page of a deleted thought with unsent changes, the buttons stay focusable while a save runs (`aria-disabled`), and "Discard draft" moves focus to the heading of the view that replaces it (`UnsentThought`, `ThoughtEditor`).
 The journal page uses the same compact place control and media row, with the same focus moves.
 On Home, today's editor takes focus once its text has loaded, only on a fine pointer, so a touch screen opens no keyboard, and only on the first Home of a page load, so after client navigation focus stays on the new page's heading (`DayEditor`).
@@ -43,4 +44,5 @@ These handlers look redundant in isolation; removing one strands keyboard users.
 - `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`openHistory`, `closeHistory`, the Home focus effect)
 - `apps/web/features/settings/settings-frame.tsx`: `SettingsFrame` (`select`, the focus effect)
 - `apps/web/components/use-popover.ts`: `usePopover`, used by `components/editor-mode.tsx`, `components/place-control.tsx`, `components/media-strip.tsx` and `features/thoughts/thought-editor-page.tsx`
+- `apps/web/features/thoughts/quick-capture.tsx`: `QuickCapture` (`submit`)
 - `apps/web/components/search-palette.tsx`: `SearchPalette` (`onKeyDown`, the opener and scroll effects)
