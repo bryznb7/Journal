@@ -37,7 +37,7 @@ The N-1 job picks, among the published `vX.Y.Z` releases that have a `release.en
 It runs only when the migrations differ from that release's, and it is skipped, never passed, when they do not or before the first release.
 It runs that release's own e2e suite on its api and web images, and builds the release from source when its scripts predate the release overlay.
 The job pulls those images and logs out of the registry before it starts the previous release's code, which gets no token.
-A failed, timed-out or cancelled e2e run uploads its traces as `e2e-traces`, and such an N-1 run as `n1-traces`, both kept 3 days.
+A failed, timed-out or cancelled e2e run uploads its traces as `e2e-traces-desktop` or `e2e-traces-mobile`, and such an N-1 run as `n1-traces`, both kept 3 days.
 A test run from the pre-push hook inherited `GIT_DIR` and could rewrite the real repository, so `scripts/coverage.mjs`, `scripts/n1.mjs`, `test/coverage.test.js`, `test/n1.test.js` and `apps/web/test/a11y-routes.test.ts` run git with every `GIT_*` variable stripped and the working directory set.
 `scripts/n1-compat.sh` and `.githooks/pre-push` unset git's local environment variables, those `git rev-parse --local-env-vars` lists.
 The Markdown linter the design lists waits for the move to Diátaxis pages, which rewrites most of the docs it would reformat.

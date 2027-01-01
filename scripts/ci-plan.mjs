@@ -7,6 +7,8 @@ import { plan as planPrevious, runCommand } from './n1.mjs';
 const workflow = '.github/workflows/ci.yml';
 const jobNames = { plan: 'plan', ci: 'ci', security: 'security', e2e: 'e2e', n1: 'n-1 compatibility' };
 
+export const e2eProjects = ['desktop', 'mobile'];
+
 export const skipFolders = ['docs/', '.claude/', 'test/', 'store/', '.vale/', '.githooks/', '.impeccable/'];
 
 export const skipFiles = [
@@ -111,8 +113,10 @@ function decideE2e({ event, ref, release, repository }, key, run) {
   if (release) return go('a release runs every check');
   if (event === 'schedule') return skip('the weekly run checks only ci and security');
   if (event !== 'push' || ref !== 'refs/heads/main') return go(`a ${event} on ${ref} runs e2e`);
-  const { url, why } = findPass(run, repository, `e2e-passed-${key}`, jobNames.e2e);
-  return url ? skip(`the same app files passed e2e on a pull request: ${url}`) : go(`these app files have to run e2e: ${why}`);
+  const passes = e2eProjects.map((project) => findPass(run, repository, `e2e-passed-${key}-${project}`, `${jobNames.e2e} (${project})`));
+  const missing = passes.find(({ url }) => !url);
+  if (missing) return go(`these app files have to run e2e: ${missing.why}`);
+  return skip(`the same app files passed e2e on a pull request: ${[...new Set(passes.map(({ url }) => url))].join(', ')}`);
 }
 
 export function decide(context, run) {

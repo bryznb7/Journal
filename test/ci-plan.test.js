@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { decide, skipFiles, skipFolders, verdict } from '../scripts/ci-plan.mjs';
+import { decide, e2eProjects, skipFiles, skipFolders, verdict } from '../scripts/ci-plan.mjs';
 
 const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
 const pullRequest = { event: 'pull_request', ref: 'refs/pull/7/merge', release: false, repository: 'o/r' };
@@ -150,11 +150,11 @@ function recorded(name, { artifact = {}, run = {}, job = {} } = {}) {
   return (url) => {
     if (url.startsWith('repos/o/r/actions/artifacts?')) {
       const asked = new URLSearchParams(url.split('?')[1]).get('name');
-      const found = { name, expired: false, workflow_run: { id: 42, repository_id: 1, head_repository_id: 1 }, ...artifact };
-      return json({ artifacts: asked === name ? [found] : [] });
+      const found = { name: asked, expired: false, workflow_run: { id: 42, repository_id: 1, head_repository_id: 1 }, ...artifact };
+      return json({ artifacts: asked === name || e2eProjects.some((project) => asked === `${name}-${project}`) ? [found] : [] });
     }
     if (url === 'repos/o/r/actions/runs/42') return json({ event: 'pull_request', path: '.github/workflows/ci.yml', html_url: 'https://github.test/runs/42', ...run });
-    if (url.startsWith('repos/o/r/actions/runs/42/jobs?')) return json({ jobs: [{ name: 'ci', conclusion: 'success' }, { name: 'e2e', conclusion: 'success', ...job }] });
+    if (url.startsWith('repos/o/r/actions/runs/42/jobs?')) return json({ jobs: [{ name: 'ci', conclusion: 'success' }, { name: 'e2e (desktop)', conclusion: 'success' }, { name: 'e2e (mobile)', conclusion: 'success', ...job }] });
     throw new Error(`unexpected ${url}`);
   };
 }
@@ -182,7 +182,7 @@ for (const [name, options] of [
   ['the record comes from a fork', { artifact: { workflow_run: { id: 42, repository_id: 1, head_repository_id: 2 } } }],
   ['the record comes from a run that is not a pull request', { run: { event: 'push' } }],
   ['the record comes from another workflow', { run: { path: '.github/workflows/other.yml' } }],
-  ['the e2e job of that run failed', { job: { conclusion: 'failure' } }],
+  ['one half of e2e failed in that run', { job: { conclusion: 'failure' } }],
   ['the lookup fails', () => ({ status: 1, stdout: '' })],
   ['the lookup prints no JSON', () => ({ status: 0, stdout: 'oops' })],
   ['the lookup prints an unexpected shape', () => json({ message: 'moved' })],
@@ -191,6 +191,14 @@ for (const [name, options] of [
     assert.equal(pushPlan(options).e2e.run, true);
   });
 }
+
+test('a push to main runs e2e when only one half recorded a pass', () => {
+  const passed = recorded(`e2e-passed-${mergedApp().key}`);
+  for (const project of e2eProjects) {
+    const half = (url) => (url.includes('/artifacts?') && !url.includes(`-${project}&`) ? json({ artifacts: [] }) : passed(url));
+    assert.equal(pushPlan(half).e2e.run, true, project);
+  }
+});
 
 test('the reason tells a failed lookup from a missing record', () => {
   assert.match(pushPlan(() => ({ status: 1, stdout: '' })).e2e.reason, /lookup failed/);
@@ -434,6 +442,16 @@ test('e2e runs unless the plan says no, and n-1 only when it says yes', () => {
   assert.match(n1, /^    needs: plan$/m);
   assert.match(n1, /^    if: needs\.plan\.outputs\.n1 == 'true'$/m);
   assert.match(n1, /TAG: \$\{\{ needs\.plan\.outputs\.tag \}\}/);
+});
+
+test('the e2e job runs each Playwright project once, and one failure does not stop the other', () => {
+  const e2e = block(ci, 'e2e');
+  const projects = [...text('apps/web/playwright.config.ts').matchAll(/\{ name: "(\w+)", use:/g)].map((m) => m[1]);
+  assert.deepEqual(projects, e2eProjects);
+  assert.match(e2e, new RegExp(`^        project: \\[${e2eProjects.join(', ')}\\]$`, 'm'));
+  assert.match(e2e, /^      fail-fast: false$/m);
+  assert.match(e2e, /run: bash scripts\/e2e-ci\.sh --project=\$\{\{ matrix\.project \}\}\n/);
+  for (const name of ['traces', 'passed']) assert.match(e2e, new RegExp(`name: e2e-${name}\\S*.*-\\$\\{\\{ matrix\\.project \\}\\}\\n`));
 });
 
 test('ci and security run on every event', () => {
