@@ -2,21 +2,20 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { thoughtMatches } from "../../lib/local-search";
 import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageHead } from "../../components/page-head";
 import { useResetOn } from "../../components/use-reset-on";
-import { markdownToPlain } from "../../lib/markdown";
-import { thoughtLabel } from "../../lib/search";
 import { thoughtDeletes } from "../../lib/thoughts";
 import type { Thought, ThoughtType } from "../../lib/types";
 import { captureInputId, QuickCapture } from "./quick-capture";
 import { ThoughtFilterMenu } from "./thought-filters";
 import { ThoughtTypesDialog } from "./thought-types-dialog";
-import { countLine, endLine, filterCounts, groupByDay, newestTypeId, rowText, thoughtsHref, thoughtTags, upsertThought, type ThoughtFilters } from "./thought-view";
-import { TypeDot } from "./type-dot";
+import { ThoughtRows } from "./thought-rows";
+import { countLine, endLine, filterCounts, newestTypeId, thoughtsHref, thoughtTags, upsertThought, type ThoughtFilters } from "./thought-view";
+import { visit } from "./thought-window";
 import styles from "./thought-list.module.css";
 
 export function createThoughtFilterNavigation(
@@ -42,7 +41,8 @@ export function createThoughtFilterNavigation(
 
 function useThoughtFilters(): ThoughtFilters {
   const searchParams = useSearchParams();
-  return { q: searchParams.get("q") ?? "", typeId: searchParams.get("typeId") ?? "", tag: searchParams.get("tag") ?? "" };
+  const q = searchParams.get("q") ?? "", typeId = searchParams.get("typeId") ?? "", tag = searchParams.get("tag") ?? "";
+  return useMemo(() => ({ q, typeId, tag }), [q, typeId, tag]);
 }
 
 function ThoughtDeleteToast() {
@@ -81,10 +81,11 @@ export function ThoughtsScreen({ selectedId, editor }: { selectedId: number | nu
     const href = thoughtsHref(window.location.pathname, { q: nextQuery, typeId: nextType, tag: current.get("tag") ?? "" });
     if (`${window.location.pathname}${window.location.search}` !== href) router.replace(href, { scroll: false });
   }), [router]);
-  const linkGuard = { onPointerDown: navigation.prepareLink, onPointerUp: navigation.activateLink, onPointerCancel: navigation.activateLink, onClick: navigation.activateLink };
+  const linkGuard = useMemo(() => ({ onPointerDown: navigation.prepareLink, onPointerUp: navigation.activateLink, onPointerCancel: navigation.activateLink, onClick: navigation.activateLink }), [navigation]);
 
   useResetOn([query], () => setSearch(query));
   useEffect(() => () => navigation.cancel(), [navigation]);
+  useLayoutEffect(() => visit.enter(), []);
   useResetOn([api], () => { setError(""); setThoughts(null); setAll(null); });
   useResetOn([query, typeId, revision], () => setError(""));
   const listKey = `${query}\n${typeId}\n${revision}`;
@@ -134,10 +135,14 @@ export function ThoughtsScreen({ selectedId, editor }: { selectedId: number | nu
     else setRefresh((value) => value + 1);
   };
 
-  const hidden = (thought: Thought) => thought.id === deletes.pending || deletes.deleted.includes(thought.id);
-  const visibleAll = all?.filter((thought) => !hidden(thought)) ?? null;
-  const shown = thoughts?.filter((thought) => !hidden(thought) && (!tag || thoughtTags(thought).includes(tag))) ?? null;
-  const counts = filterCounts(visibleAll ?? []);
+  const { visibleAll, shown } = useMemo(() => {
+    const visible = (thought: Thought) => thought.id !== deletes.pending && !deletes.deleted.includes(thought.id);
+    return {
+      visibleAll: all?.filter(visible) ?? null,
+      shown: thoughts?.filter((thought) => visible(thought) && (!tag || thoughtTags(thought).includes(tag))) ?? null
+    };
+  }, [all, deletes, tag, thoughts]);
+  const counts = useMemo(() => filterCounts(visibleAll ?? []), [visibleAll]);
   const filtered = Boolean(query || typeId || tag);
   const firstRun = !editor && shown !== null && visibleAll !== null && visibleAll.length === 0 && !filtered;
   const activeType = types.find((type) => String(type.id) === typeId);
@@ -147,18 +152,13 @@ export function ThoughtsScreen({ selectedId, editor }: { selectedId: number | nu
     const href = thoughtsHref(pathname, { q: search, typeId, tag: next });
     router.replace(href, { scroll: false });
   };
-  const rowHref = (id: number) => thoughtsHref(`/thoughts/${id}`, filters);
-  const moveFocus = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const rows = [...event.currentTarget.querySelectorAll<HTMLAnchorElement>("a[data-thought-row]")];
-    const index = rows.indexOf(event.target as HTMLAnchorElement);
-    if (index < 0) return;
-    const next = rows[index + (event.key === "ArrowDown" ? 1 : -1)];
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-  };
   const captureLeaf = capture && <QuickCapture types={types} defaultTypeId={newestTypeId(visibleAll ?? [], types)} firstRun={firstRun} onSaved={onCaptured} />;
+  const listFoot = useMemo(() => shown?.length
+    ? <p className={styles.listEnd}>{endLine(shown.length)}</p>
+    : <div className={styles.empty}>
+        <p>{filtered ? `Nothing here matches${query ? ` “${query}”` : " these filters"}. Try fewer words, or clear the filters.` : "Nothing kept yet."}</p>
+        {filtered && <Link className="secondary button-link" href={pathname} {...linkGuard}>Clear filters</Link>}
+      </div>, [filtered, linkGuard, pathname, query, shown]);
   const editorNode = editor?.({ types, typesVersion, filters, onSaved });
 
   return <div className={`${styles.screen} ${editor ? styles.hasEditor : ""}`} data-section="thoughts">
@@ -189,37 +189,7 @@ export function ThoughtsScreen({ selectedId, editor }: { selectedId: number | nu
             <p className={styles.countLine}>{countLine(shown.length, filters, activeType)}</p>
           </div>
         </div>
-        <section className={styles.rowsScroll} aria-labelledby="thought-list-title" aria-busy={loadedKey !== listKey || undefined} onKeyDown={moveFocus}>
-          <h2 id="thought-list-title" className="visually-hidden">All thoughts</h2>
-          {groupByDay(shown, today).map((group) => <section key={group.date} className={styles.day} aria-labelledby={`thought-day-${group.date}`}>
-            <h3 id={`thought-day-${group.date}`} className={styles.dayHeading}><time dateTime={group.date}>{group.heading}</time></h3>
-            <ul className={styles.rows}>
-              {group.thoughts.map((thought) => {
-                const selected = thought.id === selectedId;
-                const tags = thoughtTags(thought);
-                const shownTags = tags.slice(0, 2);
-                const preview = thought.title ? rowText(thought.content, shownTags) : "";
-                return <li key={thought.id}>
-                  <Link href={rowHref(thought.id)} data-thought-row="" className={`${styles.row} ${selected ? styles.selected : ""}`} aria-current={selected ? "true" : undefined} aria-keyshortcuts="ArrowUp ArrowDown Enter" {...linkGuard}>
-                    <span className={styles.rowTop}>
-                      <TypeDot types={types} typeId={thought.typeId} className={styles.rowDot} />
-                      <span className={styles.rowTitle}>{rowText(thoughtLabel(thought), shownTags) || thoughtLabel(thought)}</span>
-                      <span className="visually-hidden">, {thought.typeName}</span>
-                      {shownTags.map((name) => <span key={name} className={styles.rowTag}>#{name}</span>)}
-                    </span>
-                    {preview && <span className={styles.rowPreview}>{markdownToPlain(preview)}</span>}
-                  </Link>
-                </li>;
-              })}
-            </ul>
-          </section>)}
-          {shown.length > 0
-            ? <p className={styles.listEnd}>{endLine(shown.length)}</p>
-            : <div className={styles.empty}>
-                <p>{filtered ? `Nothing here matches${query ? ` “${query}”` : " these filters"}. Try fewer words, or clear the filters.` : "Nothing kept yet."}</p>
-                {filtered && <Link className="secondary button-link" href={pathname} {...linkGuard}>Clear filters</Link>}
-              </div>}
-        </section>
+        <ThoughtRows thoughts={shown} types={types} today={today} selectedId={selectedId} filters={filters} busy={loadedKey !== listKey} linkGuard={linkGuard}>{listFoot}</ThoughtRows>
       </div> : null}
       {editorNode ?? (!capture && shown && visibleAll?.length ? <div className={`panel ${styles.placeholder}`}><p>Choose a thought to read and edit it here, or press <kbd>N</kbd> to jot a new one.</p></div> : null)}
     </div>}
