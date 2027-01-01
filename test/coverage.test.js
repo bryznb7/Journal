@@ -119,6 +119,12 @@ test('--web-only never reads the go report', (t) => {
   assert.match(r.out, /^coverage: web 50\.0% \(floor 40\)$/m);
 });
 
+test('--go-only never reads the web report', (t) => {
+  const r = run(repo(t, { web: false }), ['--go-only']);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /^coverage: go 75\.0% \(floor 70\)$/m);
+});
+
 test('it fails a floor lowered from the merge base', (t) => {
   const r = run(repo(t, { mainFloor: { go: 71, web: 40 } }));
   assert.equal(r.status, 1);
