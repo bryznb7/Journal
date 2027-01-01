@@ -131,7 +131,7 @@ The web server renders pages and never needs the journal, so the browser sends c
 
 The service worker caches only a static offline page with its scripts, fonts and icon, never app code or API responses ([ADR 0036](../adr/0036-offline-page.md)).
 A cache of private data would outlive sign-out, and cached code would go stale after a deploy.
-When a page cannot be reached, the worker serves that page, and on a device that remembers the signed-in account it can take today's entry.
+When a page cannot be reached, or an app page gives no answer within 4 seconds, the worker serves that page, and on a device that remembers the signed-in account it can take today's entry.
 The text is kept as a plain-text draft in the browser, not on the server.
 When the server is back, the app seals and saves it, and it never replaces saved text without the writer choosing.
 An app that was already open keeps drafts the same way and retries the save ([ADR 0034](../adr/0034-autosave-drafts.md)).
