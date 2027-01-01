@@ -34,7 +34,8 @@ export type PlainBackup = {
 type Cached = { etag: string; doc: SealedBackup };
 
 export async function fetchSealedBackup(userId: number, request: typeof fetch = globalThis.fetch): Promise<Cached | { etag: null; doc: SealedBackup }> {
-  const cached = await readDeviceSnapshot<Cached>(userId);
+  const saved = await readDeviceSnapshot<Cached>(userId);
+  const cached = saved?.doc ? saved : null;
   const headers = new Headers({ "X-Nowment-Contract": String(API_CONTRACT) });
   const zone = browserTimeZone();
   if (zone) headers.set("X-Nowment-Time-Zone", zone);
@@ -45,6 +46,7 @@ export async function fetchSealedBackup(userId: number, request: typeof fetch = 
   if (!response.ok) {
     throw Object.assign(new Error(body?.error?.message ?? "Nowment could not load your journal. Try again."), { status: response.status, code: body?.error?.code ?? "" });
   }
+  if (!body) throw Object.assign(new Error("Your journal did not finish downloading. Check your connection and try again."), { status: 0, code: "incomplete" });
   const etag = response.headers.get("ETag");
   if (etag) await saveDeviceSnapshot(userId, { etag, doc: body });
   return { etag, doc: body as SealedBackup };
