@@ -469,6 +469,7 @@ test('the e2e job waits for the images it builds beside its other setup, so a fa
   assert.equal(lines[0], 'bash scripts/e2e-ci.sh images &');
   assert.equal(lines[1], 'images=$!');
   assert.equal(lines.at(-1), 'wait "$images"');
+  assert.ok(!setup.includes('--with-deps'));
 });
 
 test('the e2e stack asks for its health often, and asks the database where its init server does not answer', () => {
