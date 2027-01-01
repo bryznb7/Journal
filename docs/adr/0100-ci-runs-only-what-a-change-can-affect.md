@@ -3,6 +3,7 @@
 Status: Accepted.
 Recorded: 2026-12-29.
 Amended: 2026-12-31, e2e runs with two Playwright workers (issue #189).
+Amended: 2027-01-02, e2e runs as two jobs, one for each Playwright project.
 Related: [0082](0082-changes-go-through-sdlc.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0087](0087-quality-checks-ratchet-against-main.md).
 
 ## Context
@@ -45,13 +46,18 @@ It uses `always()`, because a `result` skipped by a cancelled run would count as
 The `ci` job keeps the Go module and build caches between runs, saved only from `main`.
 The tests still run every time, with `-count=1`.
 
-`e2e` runs two Playwright workers in one job, each on an account of its own ([0047](0047-e2e-shared-throwaway-account.md)).
-On the CI runner the 354 tests took 6.5, 6.3 and 6.6 minutes in three runs in a row, where one worker took 11.7, and the job took a little over 8 minutes where it took 14.
+`e2e` runs as two jobs side by side, one for the desktop project and one for the mobile project, 177 tests each.
+Waiting for CI was one of the longest waits in the agents' sessions, and `e2e` was the longest job.
+On a pull request each job records its own pass, and a push to `main` skips `e2e` only when both are recorded, so half a pass never counts.
+A failure in one does not stop the other, so one run shows every failure.
+
+Each job runs two Playwright workers, each on an account of its own ([0047](0047-e2e-shared-throwaway-account.md)).
+In one job on the CI runner the 354 tests took 6.5, 6.3 and 6.6 minutes in three runs in a row, where one worker took 11.7, and the job took a little over 8 minutes where it took 14.
 None of the three had a failed or flaky test.
 
 These were measured and left out:
 
-- Two e2e shards would take about 24 billed minutes instead of 20, and three about 27, because each repeats the setup (measured with one worker).
+- Three or more e2e jobs: each repeats the setup of about 100 seconds, and the `ci` job would then be the longest.
 - Caching Playwright's browser would save less than 0.4 minutes a job, which the rounding to whole minutes hides.
 - Caching Docker layers for e2e would save about 0.8 minutes a job and need more actions.
 - A merge queue does the work of the e2e record, but GitHub offers it for private repositories only on its Enterprise plan.
