@@ -17,6 +17,14 @@ Trusting that header is safe only because nothing but Caddy can reach the API ([
 Adding another layer in front moves the problem one step out:
 A CDN or tunnel in front of Caddy needs a global `servers { trusted_proxies static <its ranges> }` block in `deploy/Caddyfile`, plus `client_ip_headers` when it sends the visitor's address in a header other than `X-Forwarded-For`; without them `{client_ip}` is the CDN's address and every visitor shares one bucket.
 
+## Why the proxy compresses only some answers
+
+The API's answers are JSON, and they shrink a lot: a list of dates to a fifth or less, a list of encrypted thoughts to two thirds.
+Caddy compresses them on the way out, so a person on a slow connection waits for fewer bytes.
+It leaves out everything under `/api/auth/`, `/api/account/` and `/api/encryption/`, and every answer to a write.
+The length of a compressed answer can reveal what is in it when an attacker can mix their own text into it, so an answer that can hold a secret is never compressed ([ADR 0104](../adr/0104-the-proxy-compresses-api-reads-that-hold-no-secret.md)).
+Photos and audio are encrypted bytes that would not shrink, so they pass through unchanged.
+
 ## Why the server never builds
 
 The images that run in production are the ones built for the release, after its checks passed.

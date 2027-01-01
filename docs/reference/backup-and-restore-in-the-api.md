@@ -11,6 +11,7 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 - The backup holds no photos or audio; a restore keeps the items of days and deletes those of thoughts (see [Photos and audio in the API](photos-and-audio-in-the-api.md)).
 - `POST /api/restore` accepts at most 72 MiB (`maxRestoreBodyBytes`), so `GET /api/backup` builds the indented document first and returns 413 `backup_too_large` instead of the document when it is larger; every exported backup is therefore restorable.
 - The document carries `ETag: "<BackupSchemaVersion>-<content_rev>"` (ADR 0097), and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read and without reading the rows; the 304 still takes the heavy-read slot.
+  Caddy adds the encoding to the tag when it compresses the document, as in `"6-42-zstd"`, and removes it from `If-None-Match` before the API reads it (ADR 0104).
 - `ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
 
 ## Restore
