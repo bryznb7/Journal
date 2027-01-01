@@ -14,7 +14,7 @@ To run them, follow [Run the end-to-end tests](../how-to/run-the-end-to-end-test
 - With `NOWMENT_E2E_RELEASE_ENV` naming a `release.env` file, it adds `deploy/compose.release.yaml`, which runs the api and web `ghcr.io` images by tag and digest and cannot build, and starts the stack with `up -d --wait`, without `--build`.
   It first checks the file holds exactly `NOWMENT_VERSION` (12 hex characters), `NOWMENT_API_DIGEST` and `NOWMENT_WEB_DIGEST` (`sha256:` and 64 hex characters), each once and nothing else, and otherwise exits 1 naming the line number, never the value; it reads the file rather than sourcing it.
 - `NOWMENT_E2E_ACCOUNTS` lists one `KEY=VALUE` file per account, which `e2e-account.mjs --env-out` appends to and the script deletes at the end; `playwright.config.ts` starts one worker for each and loads that worker's file, so two workers never change the same journal ([ADR 0047](../adr/0047-e2e-shared-throwaway-account.md)).
-  Playwright shares out whole files per project, so the tests of one file still run in order in one worker.
+  Playwright shares out single tests (`fullyParallel`), so a test cannot count on another test of its file having run before it, on the same account or at all.
 
 ## Helpers the specs share
 

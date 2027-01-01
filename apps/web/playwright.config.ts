@@ -35,6 +35,7 @@ try {
 
 export default defineConfig({
   testDir: "./e2e",
+  fullyParallel: true,
   workers: process.env.NOWMENT_A11Y_WRITE_BASELINE === "1" ? 1 : workers,
   outputDir: "./test-results",
   use: { baseURL, storageState, trace: "retain-on-failure" },

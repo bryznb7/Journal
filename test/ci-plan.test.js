@@ -154,7 +154,7 @@ function recorded(name, { artifact = {}, run = {}, job = {} } = {}) {
       return json({ artifacts: asked === name ? [found] : [] });
     }
     if (url === 'repos/o/r/actions/runs/42') return json({ event: 'pull_request', path: '.github/workflows/ci.yml', html_url: 'https://github.test/runs/42', ...run });
-    if (url.startsWith('repos/o/r/actions/runs/42/jobs?')) return json({ jobs: [{ name: 'ci', conclusion: 'success' }, { name: 'e2e', conclusion: 'success', ...job }] });
+    if (url.startsWith('repos/o/r/actions/runs/42/jobs?')) return json({ jobs: [{ name: 'ci', conclusion: 'success' }, ...[1, 2, 3].map((n) => ({ name: `e2e (${n}/3)`, conclusion: 'success', ...(n === 2 && job) }))] });
     throw new Error(`unexpected ${url}`);
   };
 }
@@ -182,7 +182,8 @@ for (const [name, options] of [
   ['the record comes from a fork', { artifact: { workflow_run: { id: 42, repository_id: 1, head_repository_id: 2 } } }],
   ['the record comes from a run that is not a pull request', { run: { event: 'push' } }],
   ['the record comes from another workflow', { run: { path: '.github/workflows/other.yml' } }],
-  ['the e2e job of that run failed', { job: { conclusion: 'failure' } }],
+  ['one e2e shard of that run failed', { job: { conclusion: 'failure' } }],
+  ['one e2e shard of that run is missing', { job: { name: 'other' } }],
   ['the lookup fails', () => ({ status: 1, stdout: '' })],
   ['the lookup prints no JSON', () => ({ status: 0, stdout: 'oops' })],
   ['the lookup prints an unexpected shape', () => json({ message: 'moved' })],
@@ -462,12 +463,22 @@ test('the result always runs and waits for every other job', () => {
   assert.match(result, /run: node scripts\/ci-plan\.mjs result/);
 });
 
-test('a pass is recorded last, on pull requests only, for 30 days', () => {
-  for (const [name, key, check] of [['e2e', 'e2e_key', 'scripts/e2e-ci.sh'], ['n1', 'n1_key', 'scripts/n1-compat.sh']]) {
-    const steps = block(ci, name).split(/^      - /m).slice(1);
+test('every e2e shard runs, under the name the plan looks up', () => {
+  const e2e = block(ci, 'e2e');
+  const shards = e2e.match(/^        shard: \[(.*)\]$/m)[1].split(', ').map(Number);
+  assert.deepEqual(shards, shards.map((_, i) => i + 1));
+  assert.match(e2e, /^    name: e2e \(\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}\)$/m);
+  assert.match(e2e, /run: bash scripts\/e2e-ci\.sh --shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}$/m);
+  assert.match(e2e, /fail-fast: false/);
+});
+
+test('a pass is recorded after its job, on pull requests only, for 30 days', () => {
+  for (const [name, job, key, when] of [['e2e', 'result', 'e2e_key', /if: github\.event_name == 'pull_request' && needs\.e2e\.result == 'success' && /], ['n1', 'n1', 'n1_key', /if: github\.event_name == 'pull_request' && /]]) {
+    const steps = block(ci, job).split(/^      - /m).slice(1);
     const at = steps.findIndex((step) => step.includes(`name: ${name}-passed-\${{ needs.plan.outputs.${key} }}`));
-    assert.ok(at > steps.findIndex((step) => step.includes(check)), name);
-    assert.match(steps[at], /if: github\.event_name == 'pull_request'/);
+    assert.ok(at >= 0, name);
+    if (job === name) assert.ok(at > steps.findIndex((step) => step.includes('scripts/n1-compat.sh')), name);
+    assert.match(steps[at], when);
     assert.ok(!/always\(\)|failure\(\)|cancelled\(\)/.test(steps[at]));
     assert.match(steps[at], /retention-days: 30\n/);
     assert.match(steps[at], /overwrite: true\n/);
