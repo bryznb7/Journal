@@ -12,6 +12,9 @@ Use this page to look up what `scripts/test-api.sh` runs, on which databases, an
 ## Linters and tests
 
 - `scripts/test-api.sh` then runs staticcheck (`honnef.co/go/tools` pinned to `v0.8.2` in the script and bumped by hand, since Dependabot does not see it; ST1005 is off because the API's error strings are its user-facing messages; it runs before the tests' network is cut, because `go run` fetches it), `go vet` and every Go test with the Go image from `apps/api/Dockerfile`, fails if any database test skipped, and removes the containers on exit.
+- A run of every package with no extra arguments uses three containers at once: the `internal/auth` tests in two halves, split by name with one pattern that the first half passes to `-run` and the second to `-skip` so that no test can fall between them, and every other package one at a time.
+  Each has a database of its own, copied from the migrated one, and the script joins their three coverage profiles.
+  The auth tests get two because most of them hash passwords with Argon2, which is slow on purpose.
 - Go modules download first on Docker's default network; `go vet` and the tests then run on the internal network, with no internet access.
 - The Go module and build caches live in the Docker volumes `nowment-gomod` and `nowment-gocache`, or in the folder `NOWMENT_GO_CACHE` names, which CI sets so that it can keep them between runs.
 - `PKG` limits the packages, and extra arguments pass through to `go test`.

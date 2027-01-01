@@ -487,3 +487,12 @@ test('the Go cache is saved only from main and never used for a release', () => 
   assert.match(steps.find((step) => step.includes('scripts/ci.sh')), /NOWMENT_GO_CACHE: \$\{\{ runner\.temp \}\}\/go-cache/);
   assert.match(text('scripts/test-api.sh'), /go test -count=1 /);
 });
+
+test('the Go tests that run at once leave no test and no package out', () => {
+  const script = text('scripts/test-api.sh');
+  const runs = [...script.matchAll(/^  start_tests (\S+) (\S+) (.*)$/gm)].map((m) => m.slice(1));
+  assert.deepEqual(runs.map(([, , what]) => what), ['$others', '-run "$first" ./internal/auth', '-skip "$first" ./internal/auth']);
+  assert.match(script, /others=\$\(go_run go list \.\/\.\.\. \| tr -d '\\r' \| grep -v '\/internal\/auth\$'\)/);
+  assert.equal(new Set(runs.map(([, database]) => database)).size, runs.length);
+  assert.ok(script.includes(`for run in ${runs.map(([name]) => name).join(' ')}; do`));
+});
