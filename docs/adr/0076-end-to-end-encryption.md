@@ -31,6 +31,7 @@ The journal key is kept on the device as a non-extractable `CryptoKey` so the jo
 A database, disk or backup leak no longer exposes journal text of an encrypted account; dates and word counts still show when and how much someone wrote.
 Forgetting both the password and the recovery key loses the journal, and `/privacy` and Help say so.
 Encrypted text is about a third larger, plus its excerpt, so the storage cap rose from 40 to 56 MiB (ADR 0020).
-The first search on a device downloads the whole encrypted journal; later searches send `If-None-Match` and usually get 304.
+The first search on a device downloads the whole encrypted journal, and so does the first search after any save, because every save moves the `ETag`; a search with nothing written since sends `If-None-Match` and gets 304.
+The search window therefore searches the snapshot saved on the device at once and swaps in the fresh one when it arrives, so its results can be out of date for the seconds the download takes; the import and the backup download always wait for the fresh one.
 Plain text written before encryption can stay in PostgreSQL free space, WAL and restic snapshots until they are reused or expire.
 A row whose plain text already looks like an envelope is treated as sealed and stays plain; the pattern needs 38 unbroken base64url characters after `e1.`, which journal text practically never is.
