@@ -8,10 +8,13 @@ Use this page to look up what `scripts/test-api.sh` runs, on which databases, an
 - The script starts a disposable PostgreSQL from the Compose image (tmpfs, internal network), waits for `pg_isready -h 127.0.0.1` (the image's temporary init server answers only on the socket, so a socket check passes too early) and creates one database, migrated with Compose's migrate image (`up`, then `down 1`, then `up` again, so the newest down file is exercised), for `NOWMENT_TEST_DATABASE_URL` (the store tests and the local account flow).
 - A second database, `nowment_rollback`, is migrated `up`, given one local account, rolled back with `goto 5`, which must be refused while the account exists (credentials and tables intact); after the account is removed `goto 5` must succeed, restore `NOT NULL` and leave version `5`, and `up` runs again, so the older down files run against a real `users` row.
 - The refused `goto 5` has already run `000007`'s down and leaves the database marked dirty, so the script runs `force 6` (the schema is at version 6) before the second `goto 5`.
+- A full run copies the migrated database to `nowment_store` for `internal/postgres`, so the store tests run beside the other packages, which keep the first database and run one after another.
+  The rollback rehearsal on `nowment_rollback` runs at the same time.
 
 ## Linters and tests
 
-- `scripts/test-api.sh` then runs staticcheck (`honnef.co/go/tools` pinned to `v0.8.2` in the script and bumped by hand, since Dependabot does not see it; ST1005 is off because the API's error strings are its user-facing messages; it runs before the tests' network is cut, because `go run` fetches it), `go vet` and every Go test with the Go image from `apps/api/Dockerfile`, fails if any database test skipped, and removes the containers on exit.
+- The static checks run while the databases are prepared, and both must pass before any test starts.
+- `scripts/test-api.sh` runs staticcheck (`honnef.co/go/tools` pinned to `v0.8.2` in the script and bumped by hand, since Dependabot does not see it; ST1005 is off because the API's error strings are its user-facing messages; it runs before the tests' network is cut, because `go run` fetches it), `go vet` and every Go test with the Go image from `apps/api/Dockerfile`, fails if any database test skipped, and removes the containers on exit.
 - Go modules download first on Docker's default network; `go vet` and the tests then run on the internal network, with no internet access.
 - The Go module and build caches live in the Docker volumes `nowment-gomod` and `nowment-gocache`, or in the folder `NOWMENT_GO_CACHE` names, which CI sets so that it can keep them between runs.
 - `PKG` limits the packages, and extra arguments pass through to `go test`.

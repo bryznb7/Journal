@@ -13,4 +13,5 @@ apps/web/playwright-report/
 apps/web/next-env.d.ts
 .claude/worktrees/
 apps/api/coverage.out
+apps/api/coverage.store.out
 apps/web/coverage/
