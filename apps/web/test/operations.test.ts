@@ -35,6 +35,15 @@ test("Caddy and the web proxy send the same Permissions-Policy", () => {
   assert.ok(root("apps/web/proxy.ts").includes(`"Permissions-Policy", "${policy}"`));
 });
 
+test("Caddy compresses only GET answers of the API, and never one that can hold a secret", () => {
+  const caddy = root("deploy/Caddyfile");
+  const api = caddy.match(/^\thandle @api \{\r?\n([\s\S]*?)^\t\}/m)?.[1] ?? "";
+  const body = (name: string) => (api.match(new RegExp(`^\\t\\t${name} \\{\\r?\\n([\\s\\S]*?)^\\t\\t\\}`, "m"))?.[1] ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  assert.deepEqual(body("@compress"), ["method GET", "not path /api/auth/* /api/account/* /api/encryption/*"]);
+  assert.deepEqual(body("encode @compress"), ["zstd fastest", "gzip 5"]);
+  assert.equal(caddy.match(/^\s*encode\b/gm)?.length, 1);
+});
+
 test("AC-7 Caddy drops proxy error logs", () => {
   const caddy = root("deploy/Caddyfile");
   const at = caddy.indexOf("{$NOWMENT_SITE_ADDRESS");

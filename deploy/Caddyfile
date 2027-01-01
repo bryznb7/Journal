@@ -16,6 +16,14 @@
 
 	@api path /api/*
 	handle @api {
+		@compress {
+			method GET
+			not path /api/auth/* /api/account/* /api/encryption/*
+		}
+		encode @compress {
+			zstd fastest
+			gzip 5
+		}
 		reverse_proxy api:8080 {
 			header_up X-Real-IP {client_ip}
 		}
