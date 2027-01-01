@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"nowment/api/internal/daily"
 	"nowment/api/internal/readmodels"
 	"nowment/api/internal/thoughts"
 )
@@ -22,7 +21,6 @@ type fakeReadModelStore struct {
 	written    readmodels.WrittenDays
 	err        error
 	userID     int64
-	month      string
 	today      string
 	timeZone   string
 	cursor     string
@@ -32,8 +30,8 @@ type fakeReadModelStore struct {
 	year            int
 }
 
-func (store *fakeReadModelStore) GetDashboard(_ context.Context, userID int64, month, today string) (readmodels.Dashboard, error) {
-	store.userID, store.month, store.today, store.calls = userID, month, today, store.calls+1
+func (store *fakeReadModelStore) GetDashboard(_ context.Context, userID int64, today string) (readmodels.Dashboard, error) {
+	store.userID, store.today, store.calls = userID, today, store.calls+1
 	return store.dashboard, store.err
 }
 
@@ -67,7 +65,7 @@ func (*fakeSettingsStore) GetYearReview(context.Context, int64, int) (readmodels
 func (*fakeSettingsStore) ListOnThisDay(context.Context, int64, readmodels.OnThisDayParams) (readmodels.OnThisDay, error) {
 	return readmodels.OnThisDay{Items: []readmodels.MemoryItem{}}, nil
 }
-func (*fakeSettingsStore) GetDashboard(context.Context, int64, string, string) (readmodels.Dashboard, error) {
+func (*fakeSettingsStore) GetDashboard(context.Context, int64, string) (readmodels.Dashboard, error) {
 	return readmodels.Dashboard{}, nil
 }
 func (*fakeSettingsStore) ListMemories(context.Context, int64, string, string) (readmodels.MemoryPage, error) {
@@ -75,20 +73,22 @@ func (*fakeSettingsStore) ListMemories(context.Context, int64, string, string) (
 }
 
 func TestReadModelRoutesPreserveTheLegacyContract(t *testing.T) {
-	endsOn := "2026-09-02"
 	journalDate, words := "2026-09-10", 2
 	store := &fakeReadModelStore{
 		dashboard: readmodels.Dashboard{
-			Month:  readmodels.MonthSummary{DaysWritten: 2, WordsWritten: 3, ElapsedDays: 7, CompletionPercent: 29},
-			Streak: daily.Streak{Count: 2, EndsOn: &endsOn}, RecentThoughts: []thoughts.Thought{},
-			Wishlist: readmodels.WishlistSummary{Active: 1, Completed: 2, Dropped: 1},
+			RecentThoughts: []thoughts.Thought{},
+			Wishlist:       readmodels.WishlistSummary{Active: 1, Completed: 2, Dropped: 1},
+			Activity:       []readmodels.DayActivity{{Date: "2026-09-02", Words: 3}},
 		},
 		memories: readmodels.MemoryPage{Items: []readmodels.MemoryItem{{Kind: "journal", Date: &journalDate, OccurredOn: journalDate, Excerpt: seal("Two words"), WordCount: &words}}},
 	}
 	handler := readModelTestHandler(store)
-	dashboard := serve(handler, http.MethodGet, "/api/dashboard?month=2026-09", "", "")
-	if dashboard.Code != 200 || !strings.Contains(dashboard.Body.String(), `"completionPercent":29`) || store.userID != 7 || store.month != "2026-09" || store.today != "2026-09-07" {
-		t.Fatalf("dashboard = %d %q store=%#v", dashboard.Code, dashboard.Body.String(), store)
+	for _, path := range []string{"/api/dashboard?month=2026-09", "/api/dashboard?month=2026-13", "/api/dashboard"} {
+		dashboard := serve(handler, http.MethodGet, path, "", "")
+		want := `{"recentThoughts":[],"wishlist":{"active":1,"completed":2,"dropped":1},"activity":[{"date":"2026-09-02","words":3}]}` + "\n"
+		if dashboard.Code != 200 || dashboard.Body.String() != want || store.userID != 7 || store.today != "2026-09-07" {
+			t.Fatalf("%s = %d %q store=%#v", path, dashboard.Code, dashboard.Body.String(), store)
+		}
 	}
 	calls := store.calls
 	if search := serve(handler, http.MethodGet, "/api/search?q=standup", "", ""); search.Code != 404 || search.Body.String() != `{"error":{"code":"NOT_FOUND","message":"Not found"}}`+"\n" || store.calls != calls {
@@ -122,7 +122,6 @@ func TestReadModelRouteErrorsMatchNode(t *testing.T) {
 		err        error
 		message    string
 	}{
-		{"missing month", "/api/dashboard", readmodels.ErrInvalidMonth, "Invalid month"},
 		{"invalid zone", "/api/memories?timeZone=Not%2FAZone", readmodels.ErrInvalidTimeZone, "Invalid time zone."},
 		{"invalid cursor", "/api/memories?timeZone=UTC&cursor=%25", readmodels.ErrInvalidCursor, "Invalid memories cursor."},
 	}

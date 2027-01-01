@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"math"
 	"sort"
 	"strings"
 	"time"
@@ -17,7 +16,6 @@ import (
 const memoriesPageSize = 20
 
 var (
-	ErrInvalidMonth    = errors.New("Invalid month")
 	ErrInvalidDate     = errors.New("Invalid date")
 	ErrInvalidTimeZone = errors.New("Invalid time zone.")
 	ErrInvalidCursor   = errors.New("Invalid memories cursor.")
@@ -38,13 +36,6 @@ type ThoughtRow struct {
 	CreatedAt string
 }
 
-type MonthSummary struct {
-	DaysWritten       int `json:"daysWritten"`
-	WordsWritten      int `json:"wordsWritten"`
-	ElapsedDays       int `json:"elapsedDays"`
-	CompletionPercent int `json:"completionPercent"`
-}
-
 type WishlistSummary struct {
 	Active    int `json:"active"`
 	Completed int `json:"completed"`
@@ -52,11 +43,8 @@ type WishlistSummary struct {
 }
 
 type Dashboard struct {
-	Month          MonthSummary       `json:"month"`
-	Streak         daily.Streak       `json:"streak"`
 	RecentThoughts []thoughts.Thought `json:"recentThoughts"`
 	Wishlist       WishlistSummary    `json:"wishlist"`
-	BirthDate      *string            `json:"birthDate"`
 	Activity       []DayActivity      `json:"activity"`
 }
 
@@ -156,56 +144,6 @@ func (params OnThisDayParams) daysIn(year int) []time.Time {
 		}
 	}
 	return days
-}
-
-func SummarizeMonth(month, today string, entries []JournalRow) (MonthSummary, error) {
-	start, end, err := MonthBounds(month)
-	if err != nil {
-		return MonthSummary{}, err
-	}
-	if _, err := daily.Date(today); err != nil {
-		return MonthSummary{}, ErrInvalidDate
-	}
-	elapsedDays := 0
-	switch current := today[:7]; {
-	case month < current:
-		elapsedDays = int(end.Sub(start).Hours() / 24)
-	case month == current:
-		elapsedDays = todayDateDay(today)
-	}
-	summary := MonthSummary{ElapsedDays: elapsedDays}
-	elapsedWritten := 0
-	for _, entry := range entries {
-		words := entry.Words
-		if words == 0 {
-			continue
-		}
-		summary.DaysWritten++
-		summary.WordsWritten += words
-		if entry.Date <= today {
-			elapsedWritten++
-		}
-	}
-	if elapsedDays > 0 {
-		summary.CompletionPercent = int(math.Round(float64(elapsedWritten) / float64(elapsedDays) * 100))
-	}
-	return summary, nil
-}
-
-func MonthBounds(month string) (time.Time, time.Time, error) {
-	if len(month) != 7 || month[4] != '-' {
-		return time.Time{}, time.Time{}, ErrInvalidMonth
-	}
-	for index, character := range month {
-		if index != 4 && (character < '0' || character > '9') {
-			return time.Time{}, time.Time{}, ErrInvalidMonth
-		}
-	}
-	start, end, err := daily.Month(month)
-	if err != nil {
-		return time.Time{}, time.Time{}, ErrInvalidDate
-	}
-	return start, end, nil
 }
 
 func EncodeCursor(timeZone string, positions Cursor) (string, error) {
@@ -348,10 +286,6 @@ func location(value string) (*time.Location, error) {
 		return nil, ErrInvalidTimeZone
 	}
 	return zone, nil
-}
-
-func todayDateDay(value string) int {
-	return int(value[8]-'0')*10 + int(value[9]-'0')
 }
 
 func base64URL(value string) bool {

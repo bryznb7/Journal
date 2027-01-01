@@ -53,16 +53,9 @@ func TestDashboardAggregatesTenantData(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	birthDate := "2000-01-02"
-	if _, err := store.UpdateSettings(ctx, userID, SettingsUpdate{AppearanceMode: "system", AccentColor: "green", BirthDate: &birthDate, SetBirthDate: true}); err != nil {
-		t.Fatal(err)
-	}
-	dashboard, err := store.GetDashboard(ctx, userID, "2026-09", "2026-09-03")
+	dashboard, err := store.GetDashboard(ctx, userID, "2026-09-03")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if dashboard.Month.DaysWritten != 3 || dashboard.Month.WordsWritten != 4 || dashboard.Month.ElapsedDays != 3 || dashboard.Month.CompletionPercent != 67 {
-		t.Fatalf("month = %#v", dashboard.Month)
 	}
 	if !reflect.DeepEqual(dashboard.Activity, []readmodels.DayActivity{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 1}}) {
 		t.Fatalf("activity = %#v", dashboard.Activity)
@@ -70,7 +63,7 @@ func TestDashboardAggregatesTenantData(t *testing.T) {
 	if len(dashboard.RecentThoughts) != 3 || dashboard.RecentThoughts[0].ID != created[0].ID || dashboard.RecentThoughts[1].ID != created[4].ID {
 		t.Fatalf("recent = %#v", dashboard.RecentThoughts)
 	}
-	if dashboard.Wishlist != (readmodels.WishlistSummary{Active: 3, Completed: 1, Dropped: 1}) || dashboard.BirthDate == nil || *dashboard.BirthDate != birthDate {
+	if dashboard.Wishlist != (readmodels.WishlistSummary{Active: 3, Completed: 1, Dropped: 1}) {
 		t.Fatalf("dashboard = %#v", dashboard)
 	}
 }

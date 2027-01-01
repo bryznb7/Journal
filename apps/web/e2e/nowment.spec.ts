@@ -1197,7 +1197,7 @@ test("Home is a spread: today's page with the editor, then the week, then the ye
 });
 
 test("Home empty, error, loading and optional states", async ({ page }) => {
-  const empty = { month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 1, completionPercent: 0 }, streak: { count: 0, endsOn: null }, recentThoughts: [], wishlist: { active: 0, completed: 0, dropped: 0 }, birthDate: null, activity: [] };
+  const empty = { recentThoughts: [], wishlist: { active: 0, completed: 0, dropped: 0 }, activity: [] };
   let answer: { status: number; json: unknown } = { status: 200, json: empty };
   let hold: Promise<void> | null = null;
   await page.route("**/api/dashboard*", async (route) => { if (hold) await hold; await route.fulfill(answer); });

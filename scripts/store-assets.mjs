@@ -54,7 +54,7 @@ function answer(url) {
   const path = url.pathname;
   if (path === "/api/auth/me") return json({ id: "1", email: "alex@example.com", name: "Alex" });
   if (path === "/api/settings") return json({ appearanceMode: "light", accentColor: "green", birthDate: null });
-  if (path === "/api/dashboard") return json({ month: { daysWritten: 19, wordsWritten: 4120, elapsedDays: Number(today.slice(8)), completionPercent: 76 }, streak: { count: 12, endsOn: today }, recentThoughts: thoughts.slice(0, 3), wishlist: { active: 2, completed: 1, dropped: 0 }, birthDate: null, activity });
+  if (path === "/api/dashboard") return json({ recentThoughts: thoughts.slice(0, 3), wishlist: { active: 2, completed: 1, dropped: 0 }, activity });
   if (path === "/api/memories/on-this-day") return json({ items: memoryItems.slice(0, 2) });
   if (path === "/api/memories") return json({ items: memoryItems, nextCursor: null });
   if (path === "/api/wishlist") return json(wishlist);

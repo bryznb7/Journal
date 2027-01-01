@@ -9,7 +9,7 @@ import (
 )
 
 type readModelStore interface {
-	GetDashboard(context.Context, int64, string, string) (readmodels.Dashboard, error)
+	GetDashboard(context.Context, int64, string) (readmodels.Dashboard, error)
 	ListMemories(context.Context, int64, string, string) (readmodels.MemoryPage, error)
 	ListOnThisDay(context.Context, int64, readmodels.OnThisDayParams) (readmodels.OnThisDay, error)
 	GetYearReview(context.Context, int64, int) (readmodels.YearReview, error)
@@ -19,7 +19,7 @@ type readModelStore interface {
 func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 	handleError := func(response http.ResponseWriter, request *http.Request, err error) {
 		switch {
-		case errors.Is(err, readmodels.ErrInvalidMonth), errors.Is(err, readmodels.ErrInvalidDate),
+		case errors.Is(err, readmodels.ErrInvalidDate),
 			errors.Is(err, readmodels.ErrInvalidTimeZone),
 			errors.Is(err, readmodels.ErrInvalidCursor), errors.Is(err, readmodels.ErrInvalidYear):
 			writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_input", Message: err.Error()})
@@ -33,7 +33,7 @@ func registerReadModelRoutes(mux *http.ServeMux, options Options) {
 		if !ok {
 			return
 		}
-		value, err := options.Store.GetDashboard(request.Context(), id, request.URL.Query().Get("month"), options.today(request))
+		value, err := options.Store.GetDashboard(request.Context(), id, options.today(request))
 		if err != nil {
 			handleError(response, request, err)
 			return

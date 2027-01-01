@@ -11,30 +11,12 @@ import (
 	"nowment/api/internal/thoughts"
 )
 
-func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today string) (readmodels.Dashboard, error) {
-	start, end, err := readmodels.MonthBounds(month)
-	if err != nil {
-		return readmodels.Dashboard{}, err
-	}
-	queries := gen.New(s.db)
-	entryRows, err := queries.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{
-		UserID: userID, Date: pgtype.Date{Time: start, Valid: true}, Date_2: pgtype.Date{Time: end, Valid: true},
-	})
-	if err != nil {
-		return readmodels.Dashboard{}, err
-	}
-	entries := make([]readmodels.JournalRow, len(entryRows))
-	for index, row := range entryRows {
-		entries[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words)}
-	}
-	monthSummary, err := readmodels.SummarizeMonth(month, today, entries)
-	if err != nil {
-		return readmodels.Dashboard{}, err
-	}
+func (s *Store) GetDashboard(ctx context.Context, userID int64, today string) (readmodels.Dashboard, error) {
 	todayDate, err := time.Parse(time.DateOnly, today)
 	if err != nil {
 		return readmodels.Dashboard{}, err
 	}
+	queries := gen.New(s.db)
 	yearRows, err := queries.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{
 		UserID: userID, Date: pgtype.Date{Time: todayDate.AddDate(0, 0, -370), Valid: true}, Date_2: pgtype.Date{Time: todayDate.AddDate(0, 0, 1), Valid: true},
 	})
@@ -44,10 +26,6 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 	activity := make([]readmodels.JournalRow, len(yearRows))
 	for index, row := range yearRows {
 		activity[index] = readmodels.JournalRow{Date: row.Date.Time.Format(time.DateOnly), Words: int(row.Words)}
-	}
-	streak, err := s.GetStreak(ctx, userID, today)
-	if err != nil {
-		return readmodels.Dashboard{}, err
 	}
 	recentRows, err := queries.ListRecentThoughts(ctx, userID)
 	if err != nil {
@@ -73,11 +51,7 @@ func (s *Store) GetDashboard(ctx context.Context, userID int64, month, today str
 			summary.Active++
 		}
 	}
-	settings, err := s.GetSettings(ctx, userID)
-	if err != nil {
-		return readmodels.Dashboard{}, err
-	}
-	return readmodels.Dashboard{Month: monthSummary, Streak: streak, RecentThoughts: recent, Wishlist: summary, BirthDate: settings.BirthDate, Activity: readmodels.Activity(activity)}, nil
+	return readmodels.Dashboard{RecentThoughts: recent, Wishlist: summary, Activity: readmodels.Activity(activity)}, nil
 }
 
 func (s *Store) ListMemories(ctx context.Context, userID int64, timeZone, cursor string) (readmodels.MemoryPage, error) {

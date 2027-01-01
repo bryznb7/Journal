@@ -59,11 +59,8 @@ test("weekdayName follows Go time.Weekday, Sunday first", () => {
 });
 
 const dashboardWith = (activity: { date: string; words: number }[]): Dashboard => ({
-  month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 1, completionPercent: 0 },
-  streak: { count: 0, endsOn: null },
   recentThoughts: [],
   wishlist: { active: 0, completed: 0, dropped: 0 },
-  birthDate: null,
   activity,
 });
 const goal = (id: number, over: Partial<WishlistItem> = {}): WishlistItem => ({

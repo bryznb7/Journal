@@ -10,32 +10,7 @@ import (
 	"time"
 )
 
-func TestSummarizeMonthUsesElapsedDaysAndUnicodeWords(t *testing.T) {
-	entries := []JournalRow{
-		{Date: "2026-09-01", Words: 2},
-		{Date: "2026-09-03", Words: 1},
-		{Date: "2026-09-04", Words: 1},
-		{Date: "2026-09-05", Words: 0},
-	}
-	tests := []struct {
-		today string
-		want  MonthSummary
-	}{
-		{"2026-09-01", MonthSummary{DaysWritten: 3, WordsWritten: 4, ElapsedDays: 1, CompletionPercent: 100}},
-		{"2026-09-02", MonthSummary{DaysWritten: 3, WordsWritten: 4, ElapsedDays: 2, CompletionPercent: 50}},
-		{"2026-09-04", MonthSummary{DaysWritten: 3, WordsWritten: 4, ElapsedDays: 4, CompletionPercent: 75}},
-		{"2026-10-01", MonthSummary{DaysWritten: 3, WordsWritten: 4, ElapsedDays: 30, CompletionPercent: 10}},
-		{"2026-08-31", MonthSummary{DaysWritten: 3, WordsWritten: 4, ElapsedDays: 0, CompletionPercent: 0}},
-	}
-	for _, test := range tests {
-		got, err := SummarizeMonth("2026-09", test.today, entries)
-		if err != nil || got != test.want {
-			t.Fatalf("SummarizeMonth(%s) = %#v, %v; want %#v", test.today, got, err, test.want)
-		}
-	}
-}
-
-func TestActivityCountsWordsLikeSummarizeMonth(t *testing.T) {
+func TestActivityListsDaysInOrderAndIsNeverNil(t *testing.T) {
 	got := Activity([]JournalRow{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}})
 	want := []DayActivity{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}}
 	if !reflect.DeepEqual(got, want) {

@@ -45,11 +45,8 @@ export type WishlistItem = {
 };
 
 export type Dashboard = {
-  month: { daysWritten: number; wordsWritten: number; elapsedDays: number; completionPercent: number };
-  streak: { count: number; endsOn: string | null };
   recentThoughts: Thought[];
   wishlist: { active: number; completed: number; dropped: number };
-  birthDate: string | null;
   activity: { date: string; words: number }[];
 };
 
