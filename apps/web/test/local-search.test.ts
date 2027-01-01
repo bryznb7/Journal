@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { searchJournal, thoughtMatches, wishState } from "../lib/local-search";
+import test, { before } from "node:test";
+import { indexJournal, searchJournal, thoughtMatches, wishState, type SearchIndex } from "../lib/local-search";
 import type { PlainBackup } from "../lib/snapshot";
 import type { Thought } from "../lib/types";
 
@@ -25,50 +25,53 @@ const journal: PlainBackup = {
   wishlistItems: [wish(1, "River cruise"), wish(2, "Learn Go", { notes: "by the river", completedAt: "2026-02-01T00:00:00Z" })]
 };
 
+let index: SearchIndex;
+before(async () => { index = await indexJournal(journal); });
 const filters = { section: null, from: null, timeZone: "UTC", today: "2026-12-09" };
 
 test("words match in any order by prefix, ranked by how often they appear", () => {
-  const result = searchJournal(journal, "riv", filters);
+  const result = searchJournal(index, "riv", filters);
   assert.deepEqual(result.journal.map((entry) => entry.date), ["2026-12-02", "2026-12-01", "2025-06-01"]);
-  assert.deepEqual(searchJournal(journal, "river walk", filters).journal.map((entry) => entry.date), ["2026-12-01"]);
+  assert.deepEqual(searchJournal(index, "river walk", filters).journal.map((entry) => entry.date), ["2026-12-01"]);
   assert.deepEqual(result.thoughts.map((thought) => [thought.id, thought.typeName]), [[1, "Idea"]]);
   assert.deepEqual(result.wishlist.map((item) => [item.title, item.state]), [["Learn Go", "complete"], ["River cruise", "active"]]);
 });
 
 test("a place name finds its day or thought", () => {
-  assert.deepEqual(searchJournal(journal, "kew", filters).journal.map((entry) => entry.date), ["2026-12-03"]);
-  assert.deepEqual(searchJournal(journal, "gardens kew", filters).journal.map((entry) => entry.date), ["2026-12-03"]);
-  assert.deepEqual(searchJournal(journal, "library", filters).thoughts.map((thought) => thought.id), [2]);
-  assert.deepEqual(searchJournal(journal, "#kew", filters).journal, []);
+  assert.deepEqual(searchJournal(index, "kew", filters).journal.map((entry) => entry.date), ["2026-12-03"]);
+  assert.deepEqual(searchJournal(index, "gardens kew", filters).journal.map((entry) => entry.date), ["2026-12-03"]);
+  assert.deepEqual(searchJournal(index, "library", filters).thoughts.map((thought) => thought.id), [2]);
+  assert.deepEqual(searchJournal(index, "#kew", filters).journal, []);
 });
 
 test("a tag matches the whole tag only and leaves the wishlist out", () => {
-  const result = searchJournal(journal, "#family", filters);
+  const result = searchJournal(index, "#family", filters);
   assert.deepEqual(result.journal.map((entry) => entry.date), ["2026-12-01"]);
   assert.deepEqual(result.thoughts.map((thought) => thought.id), [2]);
   assert.deepEqual(result.wishlist, []);
-  assert.deepEqual(searchJournal(journal, "#family walk", filters).journal.map((entry) => entry.date), ["2026-12-01"]);
+  assert.deepEqual(searchJournal(index, "#family walk", filters).journal.map((entry) => entry.date), ["2026-12-01"]);
 });
 
 test("a date range bounds days by date and thoughts by their local day", () => {
-  assert.deepEqual(searchJournal(journal, "river", { ...filters, from: "2026-01-01" }).journal.map((entry) => entry.date), ["2026-12-02", "2026-12-01"]);
-  assert.deepEqual(searchJournal(journal, "bridge", { ...filters, from: "2026-12-02" }).thoughts, []);
-  assert.deepEqual(searchJournal(journal, "bridge", { ...filters, from: "2026-12-02", timeZone: "Asia/Taipei" }).thoughts.map((thought) => thought.id), [1]);
+  assert.deepEqual(searchJournal(index, "river", { ...filters, from: "2026-01-01" }).journal.map((entry) => entry.date), ["2026-12-02", "2026-12-01"]);
+  assert.deepEqual(searchJournal(index, "bridge", { ...filters, from: "2026-12-02" }).thoughts, []);
+  assert.deepEqual(searchJournal(index, "bridge", { ...filters, from: "2026-12-02", timeZone: "Asia/Taipei" }).thoughts.map((thought) => thought.id), [1]);
 });
 
-test("a section shows up to 50 of one group and says when there are more", () => {
+test("a section shows up to 50 of one group and says when there are more", async () => {
   const many: PlainBackup = { ...journal, dailyEntries: Array.from({ length: 60 }, (_, index) => ({ date: `2024-01-${String((index % 28) + 1).padStart(2, "0")}`, content: `oak ${index}`, place: null, createdAt: "2024-01-01T00:00:00Z", updatedAt: `2024-01-01T00:00:${String(index % 60).padStart(2, "0")}Z` })) };
-  const all = searchJournal(many, "oak", filters);
+  const indexed = await indexJournal(many);
+  const all = searchJournal(indexed, "oak", filters);
   assert.equal(all.journal.length, 10);
   assert.equal(all.more.journal, true);
-  const section = searchJournal(many, "oak", { ...filters, section: "journal" });
+  const section = searchJournal(indexed, "oak", { ...filters, section: "journal" });
   assert.equal(section.journal.length, 50);
   assert.deepEqual(section.thoughts, []);
 });
 
 test("blank and overlong queries find nothing", () => {
-  assert.deepEqual(searchJournal(journal, "   ", filters).journal, []);
-  assert.deepEqual(searchJournal(journal, "x".repeat(201), filters).journal, []);
+  assert.deepEqual(searchJournal(index, "   ", filters).journal, []);
+  assert.deepEqual(searchJournal(index, "x".repeat(201), filters).journal, []);
 });
 
 test("the thoughts list filter matches the title, text or type name", () => {

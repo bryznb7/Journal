@@ -1,16 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNowment } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
 import { addDays } from "../lib/activity";
 import { browserTimeZone } from "../lib/api";
 import { localDateString } from "../lib/dates";
 import { tagQuery } from "../lib/tags";
-import { searchJournal } from "../lib/local-search";
+import { indexJournal, searchJournal, type SearchIndex } from "../lib/local-search";
 import { highlightRange, searchPaletteGroups, searchSection, type PaletteItem } from "../lib/search";
-import { loadJournal, type PlainBackup } from "../lib/snapshot";
+import { loadJournal } from "../lib/snapshot";
 import { useResetOn } from "./use-reset-on";
 
 function marked(text: string, query: string): ReactNode {
@@ -34,7 +34,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const results = useRef<HTMLDivElement>(null);
   const keyMoved = useRef(false);
   const [query, setQuery] = useState("");
-  const [journal, setJournal] = useState<PlainBackup | null>(null);
+  const [journal, setJournal] = useState<SearchIndex | null>(null);
   const [section, setSection] = useState<NonNullable<PaletteItem["filter"]> | null>(null);
   const [range, setRange] = useState<"any" | "month" | "year">("any");
   const [failed, setFailed] = useState(false);
@@ -86,13 +86,14 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     if (!searching) return;
     let live = true;
     loadJournal(vault)
+      .then(indexJournal)
       .then((loaded) => { if (live) setJournal(loaded); })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [vault, searching, retry]);
 
-  const found = journal && trimmed ? searchJournal(journal, trimmed, { section, from, timeZone, today }) : null;
-  const items = searchPaletteGroups(query, found, recent, { todayWritten, dark, today, section: activeSection });
+  const found = useMemo(() => journal && trimmed ? searchJournal(journal, trimmed, { section, from, timeZone, today }) : null, [journal, trimmed, section, from, timeZone, today]);
+  const items = useMemo(() => searchPaletteGroups(query, found, recent, { todayWritten, dark, today, section: activeSection }), [query, found, recent, todayWritten, dark, today, activeSection]);
   const current = items[Math.min(active, items.length - 1)];
   const emptyText = items.length || !trimmed ? "" : found ? `No matches for “${trimmed}”.` : failed ? "" : "Searching…";
 

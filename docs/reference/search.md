@@ -9,6 +9,8 @@ Use this page to look up what the search window finds, in which order, and how t
   It returns up to 10 results per section with a `more` flag each, or up to 50 in the section chosen with the window's Section button, keeps entries dated on or after the Date button's day and thoughts created on or after it in the device's zone, and finds nothing for a query over 200 characters or holding a NUL.
 - A hashtag is `#` plus a letter then up to 49 letters, digits, `_` or `-`, not preceded by a letter, digit, `_`, `/`, `&` or `#`, matched case-insensitively (`apps/web/test/tags.test.ts` checks `lib/tags.ts` against `apps/api/internal/readmodels/testdata/hashtags.json`).
 - A query that starts with a tag keeps the entries and thoughts containing it, combined with the rest of the query, and finds no goals; the `TagList` under Home's today page ("Tags in this entry") and the tag chips under "This day" in the journal margin open this window with `#tag` already typed, while a thought's tags link to `/thoughts?tag=` instead.
+- Before its first search the window numbers the words of the opened journal with `indexJournal` (`lib/local-search.ts`), in slices of about 10 ms so that the page stays usable, and `searchJournal` reads that index; a journal that replaces it is indexed again, while the results of the previous one stay.
+  Only a changed query, filter or journal searches, moving through the results does not, and the index (`lib/word-index.ts`) stays in memory with the opened journal ([ADR 0105](../adr/0105-search-reads-a-word-index-kept-in-memory.md)).
 
 ## The window
 
