@@ -110,7 +110,7 @@ jobs:
           bash scripts/e2e-ci.sh images &
           images=$!
           npm --prefix apps/web ci
-          npx --prefix apps/web playwright install --with-deps --no-shell chromium
+          npx --prefix apps/web playwright install --no-shell chromium
           wait "$images"
       - run: bash scripts/e2e-ci.sh
       - uses: actions/upload-artifact@v7
