@@ -587,7 +587,7 @@ func TestContentRevMovesWithEveryContentWriteOfItsAccount(t *testing.T) {
 	if _, err := store.GetDailyEntry(ctx, alice, "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.ExportBackup(ctx, alice, stamp); err != nil {
+	if _, err := exportBackup(ctx, store, alice, stamp); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := store.GetDashboard(ctx, alice, "2026-09", "2026-09-02"); err != nil {
@@ -624,7 +624,7 @@ func TestContentRevMovesWithEverySettingTheBackupHolds(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}
-		document, err := store.ExportBackup(ctx, alice, stamp)
+		document, err := exportBackup(ctx, store, alice, stamp)
 		if err != nil {
 			t.Fatalf("%s: %v", step.name, err)
 		}

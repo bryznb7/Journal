@@ -69,13 +69,6 @@ func writeJSONList[T any](response http.ResponseWriter, values []T) {
 	_, _ = io.WriteString(response, "]\n")
 }
 
-func writeJSONBytes(response http.ResponseWriter, status int, body []byte) {
-	response.Header().Set("Content-Type", "application/json; charset=utf-8")
-	response.Header().Set("Cache-Control", "no-store")
-	response.WriteHeader(status)
-	_, _ = response.Write(body)
-}
-
 func writeError(response http.ResponseWriter, err apiError) {
 	body := errorEnvelope{}
 	body.Error.Code = err.Code

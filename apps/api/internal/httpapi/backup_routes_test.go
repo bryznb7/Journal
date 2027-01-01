@@ -35,14 +35,34 @@ func (store *fakeBackupStore) ContentRev(_ context.Context, userID int64) (int64
 	return store.rev, store.revErr
 }
 
-func (store *fakeBackupStore) ExportBackup(_ context.Context, userID int64, _ time.Time) (postgres.BackupDocument, error) {
+func (store *fakeBackupStore) WriteBackup(_ context.Context, userID int64, _ time.Time, out io.Writer) (int64, error) {
 	store.userID, store.calls = userID, store.calls+1
-	return store.document, store.err
+	return store.rev, writeBackupDocument(out, store.document, store.err)
 }
 
-func (store *fakeBackupStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {
+func (store *fakeBackupStore) WriteJournal(_ context.Context, userID int64, out io.Writer) error {
 	store.userID, store.journalCalls = userID, store.journalCalls+1
-	return store.journal, store.err
+	return writeJournalDocument(out, store.journal, store.err)
+}
+
+func writeBackupDocument(out io.Writer, document postgres.BackupDocument, failure error) error {
+	body, err := json.MarshalIndent(document, "", "  ")
+	if err != nil {
+		return err
+	}
+	if _, err := out.Write(append(body, '\n')); err != nil {
+		return err
+	}
+	return failure
+}
+
+func writeJournalDocument(out io.Writer, journal postgres.JournalExport, failure error) error {
+	encoder := json.NewEncoder(out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(journal); err != nil {
+		return err
+	}
+	return failure
 }
 
 func (store *fakeBackupStore) RestoreBackup(_ context.Context, userID int64, document postgres.BackupDocument) (postgres.BackupCounts, error) {
@@ -50,12 +70,12 @@ func (store *fakeBackupStore) RestoreBackup(_ context.Context, userID int64, doc
 	return store.counts, store.err
 }
 
-func (*fakeSettingsStore) ExportBackup(context.Context, int64, time.Time) (postgres.BackupDocument, error) {
-	return postgres.BackupDocument{DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}, nil
+func (*fakeSettingsStore) WriteBackup(_ context.Context, _ int64, _ time.Time, out io.Writer) (int64, error) {
+	return 1, writeBackupDocument(out, postgres.BackupDocument{DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}, nil)
 }
 
-func (*fakeSettingsStore) ExportJournal(context.Context, int64) (postgres.JournalExport, error) {
-	return postgres.JournalExport{SchemaVersion: postgres.BackupSchemaVersion, DailyEntries: []postgres.BackupDailyEntry{}}, nil
+func (*fakeSettingsStore) WriteJournal(_ context.Context, _ int64, out io.Writer) error {
+	return writeJournalDocument(out, postgres.JournalExport{SchemaVersion: postgres.BackupSchemaVersion, DailyEntries: []postgres.BackupDailyEntry{}}, nil)
 }
 
 func (*fakeSettingsStore) ContentRev(context.Context, int64) (int64, error) { return 1, nil }
@@ -202,7 +222,7 @@ func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
 		t.Fatalf("body is escaped, indented or carries more than the journal")
 	}
 	if store.calls != 0 || store.journalCalls != 1 {
-		t.Fatalf("ExportBackup calls = %d, ExportJournal calls = %d", store.calls, store.journalCalls)
+		t.Fatalf("WriteBackup calls = %d, WriteJournal calls = %d", store.calls, store.journalCalls)
 	}
 	zero := newStore()
 	serve(backupTestHandler(zero), http.MethodGet, "/api/backup?markdown=0", "", "")

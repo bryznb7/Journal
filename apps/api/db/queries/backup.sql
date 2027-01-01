@@ -1,8 +1,9 @@
 -- name: BackupDailyEntries :many
 SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
-WHERE user_id = $1
-ORDER BY date;
+WHERE user_id = @user_id AND date > @after
+ORDER BY date
+LIMIT @batch_size;
 
 -- name: BackupThoughtTypes :many
 SELECT id, name
@@ -13,15 +14,17 @@ ORDER BY id;
 -- name: BackupThoughts :many
 SELECT id, type_id, title, content, words, excerpt, place, created_at, updated_at
 FROM thoughts
-WHERE user_id = $1
-ORDER BY id;
+WHERE user_id = @user_id AND id > @after
+ORDER BY id
+LIMIT @batch_size;
 
 -- name: BackupWishlistItems :many
 SELECT id, title, notes, timeframe, category, progress, starts_on, ends_on,
        completed_at, dropped_at, created_at, updated_at
 FROM wishlist_items
-WHERE user_id = $1
-ORDER BY id;
+WHERE user_id = @user_id AND id > @after
+ORDER BY id
+LIMIT @batch_size;
 
 -- name: LockBackupUser :one
 SELECT id
