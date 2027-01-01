@@ -8,6 +8,8 @@ What each step covers is in [Local gate](../reference/local-gate.md).
 1. In a new clone or worktree, install the web app's packages with `npm --prefix apps/web install`, or with `npm --prefix apps/web ci` to keep the lockfile as it is.
 2. Run `npm test` from the repository root.
    This is enough for a change that touches neither `apps/` nor the docs.
+   On Windows, start Docker Desktop first: the tests that start many Bash and git processes then run in a Linux container, which is far faster.
+   To run them in Git Bash instead, set `NOWMENT_TEST_NATIVE=1`.
    For a change to the docs, start Docker Desktop and run `bash scripts/prose.sh` too, because CI checks their writing style.
 3. For a change under `apps/`, start Docker Desktop and run `bash scripts/ci.sh` from Git Bash.
    It runs `npm test` too, so step 2 is only the quick first look.
