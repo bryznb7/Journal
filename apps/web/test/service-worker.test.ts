@@ -13,7 +13,7 @@ type Init = { url: string; method?: string; mode?: string; destination?: string;
 
 function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[]; windows?: unknown[] } = {}) {
   const handlers: Record<string, (event: unknown) => void> = {};
-  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], order: [] as string[], shown: [] as unknown[][], opened: [] as string[] };
+  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], cache: [] as unknown[], order: [] as string[], shown: [] as unknown[][], opened: [] as string[] };
   let now = 0;
   let timers: { at: number; run: () => void }[] = [];
   const pages: Record<string, unknown[]> = {};
@@ -36,8 +36,9 @@ function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (
     location: { origin: ORIGIN },
     registration: { unregister: async () => true, showNotification: (...args: unknown[]) => { log.shown.push(args); return shownMarker; } },
   };
-  const stub = async (request: unknown) => {
+  const stub = async (request: unknown, init?: RequestInit) => {
     log.fetch.push(request);
+    log.cache.push(init?.cache);
     if (!fetch) throw new TypeError("Failed to fetch");
     return fetch(request);
   };
@@ -267,6 +268,7 @@ test("an app page that gets no answer becomes the offline page after 4 seconds",
   await worker.pass(1);
   assert.equal(visit.answer(), page);
   assert.equal(worker.log.fetch.length, 1, "nothing is asked twice");
+  assert.deepEqual(worker.log.cache, ["no-store"], "a later try does not queue behind this request in the browser's cache");
   assert.equal(worker.log.put.length, 0);
 });
 

@@ -1,4 +1,4 @@
-// precache-hash: a5005161bf6cdf74033c0b7a0cac18386e14bd48300f2566a5eba4f9326a016a
+// precache-hash: 69014a8fedd5e6dbac8c1d83d697220e76eb731112fb36f4f90c1c8a67f44336
 const CACHE = "nowment-static-v15";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
@@ -15,7 +15,7 @@ self.addEventListener("activate", (event) => {
 });
 const offline = () => caches.match("/offline.html").then((page) => page ?? Response.error());
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const ask = (request) => fetch(request).then((response) => [502, 503, 504].includes(response.status) ? null : response, () => null);
+const ask = (request, init) => fetch(request, init).then((response) => [502, 503, 504].includes(response.status) ? null : response, () => null);
 async function handOver(event, answer) {
   const response = await answer;
   if (!response) return;
@@ -26,7 +26,7 @@ async function handOver(event, answer) {
   if (late === held) late = null;
 }
 async function openAppPage(event) {
-  const answer = ask(event.request);
+  const answer = ask(event.request, { cache: "no-store" });
   const first = await Promise.race([answer, pause(WAIT_MS).then(() => "stalled")]);
   if (first !== "stalled") return first ?? offline();
   const page = await caches.match("/offline.html");

@@ -35,6 +35,8 @@ Public pages, sign-in, and the links in email (`/verify-email`, `/reset-password
 The worker cannot read `localStorage`, so a signed-out visitor to an app page gets the offline page too, without the writing box.
 
 The browser's `online` event does not fire after a stall, so while `navigator.onLine` is true the page shows "Save to my journal" as soon as there is text.
+The worker asks for app pages with `cache: "no-store"`: otherwise Chromium queues a second request for the same address behind the stalled one in its HTTP cache for up to 20 seconds, so Try again failed on a connection that had already recovered.
+The pages are `no-store` anyway.
 Trying costs nothing: another stall brings the same page back within the limit with the text still in it.
 The page never polls; the one request already under way and the two buttons are its ways forward.
 
