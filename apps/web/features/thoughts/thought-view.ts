@@ -139,8 +139,10 @@ export function newestTypeId(thoughts: Thought[], types: ThoughtType[]): number 
   return null;
 }
 
+export const newestFirst = (a: Thought, b: Thought) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : b.id - a.id);
+
 export function upsertThought(thoughts: Thought[], saved: Thought): Thought[] {
-  return [saved, ...thoughts.filter((thought) => thought.id !== saved.id)].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id - a.id);
+  return [saved, ...thoughts.filter((thought) => thought.id !== saved.id)].sort(newestFirst);
 }
 
 const starterText: Record<string, string> = { gratitude: "Today I'm grateful for ", idea: "What if ", question: "I keep wondering " };

@@ -25,6 +25,7 @@ export type Thought = {
   place?: Place | null;
   createdAt: string;
   updatedAt: string;
+  stamp?: string;
 };
 
 export type ThoughtType = { id: number; name: string };

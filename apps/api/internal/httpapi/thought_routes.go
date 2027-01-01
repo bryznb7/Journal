@@ -20,6 +20,7 @@ type thoughtStore interface {
 	DeleteThought(context.Context, int64, int64) error
 	SetThoughtPlace(context.Context, int64, int64, *string) error
 	ListThoughts(context.Context, int64, *int64) ([]thoughts.Thought, error)
+	ThoughtStamps(context.Context, int64) (map[int64]string, error)
 	ListThoughtsCreatedBetween(context.Context, int64, time.Time, time.Time) ([]thoughts.Thought, error)
 }
 
@@ -145,6 +146,18 @@ func registerThoughtRoutes(mux *http.ServeMux, options Options) {
 			return
 		}
 		writeJSON(response, http.StatusOK, values)
+	})
+	mux.HandleFunc("GET /api/thoughts/stamps", func(response http.ResponseWriter, request *http.Request) {
+		id, ok := userID(response, request)
+		if !ok {
+			return
+		}
+		stamps, err := options.Store.ThoughtStamps(request.Context(), id)
+		if err != nil {
+			handleError(response, request, err)
+			return
+		}
+		writeJSON(response, http.StatusOK, stamps)
 	})
 	mux.HandleFunc("POST /api/thoughts", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)

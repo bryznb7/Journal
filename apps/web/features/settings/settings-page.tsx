@@ -17,6 +17,7 @@ import { ImportPane } from "./import-pane";
 import { PrintPane } from "./print-pane";
 import { ReminderCard } from "./reminder-card";
 import { AccountPanes } from "../account/account-page";
+import { forgetOpenedThoughts } from "../thoughts/opened-thoughts";
 import { Pane, Row, SaveNote, SettingsFrame, frameStyles, type SaveState } from "./settings-frame";
 import { dateParts, longDate, monthNames, partsDate, type DateParts } from "./settings-model";
 import { useClientValue } from "../../components/use-client-value";
@@ -223,7 +224,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
   load(): Promise<void>;
   setLoadingError(message: string): void;
 }) {
-  const { plainApi, vault, userId, today, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useNowment();
+  const { api, plainApi, vault, userId, today, settingsWriter, settingsLocked, lockSettings, unlockSettings, suspendSettings, setStatus } = useNowment();
   const fileRead = useRef(0);
   const restoreFile = useRef<HTMLInputElement>(null);
   const [selectedBackup, setSelectedBackup] = useState<PlainBackup | null>(null);
@@ -289,6 +290,7 @@ function BackupPane({ settingsReady, setSettingsReady, restoring, setRestoring, 
           async () => plainApi("/api/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(await sealBackup(vault, selectedBackup!)) }),
           (counts) => {
             try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); } catch {}
+            forgetOpenedThoughts(api);
             suspendSettings();
             setSettingsReady(false);
             setSelectedBackup(null);

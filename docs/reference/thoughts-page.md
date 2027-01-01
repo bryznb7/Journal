@@ -8,8 +8,9 @@ Use this page to look up how the thought list, its filters, the quick capture an
 - `ThoughtRows` (`features/thoughts/thought-rows.tsx`) mounts only the first rows, the open thought's day and the days near the view, with empty spacers for the rest (`features/thoughts/thought-window.ts`); Ctrl+F, Cmd+F, F3 and printing mount every row ([ADR 0104](../adr/0104-the-thought-list-mounts-rows-near-the-view.md)).
 - Beside the editor the list keeps its scroll position and brings the open thought's row into view; below 1024px the browser's Back returns to the same place in the list.
 - The row's title and preview leave out the run of trailing `#tags` that its two tag chips already show (`rowText` in `features/thoughts/thought-view.ts`), keep any other trailing tag, and keep tags inside the text.
-- The filters live in the URL as `q`, `typeId` and `tag` (`thoughtsHref` in `features/thoughts/thought-view.ts`); `typeId` goes to `GET /api/thoughts`, which with a type chosen is also called without it so the filter counts cover every type, and `q` (`thoughtMatches` in `lib/local-search.ts`, the search window's matching, place name included) and `tag` filter on the client.
-- While a new search, type or types change loads, the list keeps its rows with `aria-busy` instead of unmounting, so the search box and the Filters button keep focus; only a different account clears it.
+- The filters live in the URL as `q`, `typeId` and `tag` (`thoughtsHref` in `features/thoughts/thought-view.ts`); all three filter in the browser, `q` with `thoughtMatches` in `lib/local-search.ts` (the search window's matching, place name included), and the filter counts cover every type and tag of the thoughts that match `q`.
+- `openedThoughts` (`features/thoughts/opened-thoughts.ts`) keeps the decrypted thoughts and types in memory for the account's API client: the first visit reads `GET /api/thoughts`, and every later Thoughts page, search, type change, "Retry thoughts" and closed types dialog shows what is held at once and refreshes it through `GET /api/thoughts/stamps`, fetching only the thoughts that changed ([ADR 0105](../adr/0105-the-opened-thoughts-stay-in-memory.md)).
+- A failed refresh keeps the rows under the error notice; a different account, a reload and a restore on this device start again from "Loading thoughts…".
 
 ## Quick capture
 

@@ -2410,6 +2410,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/thoughts/stamps:
+    get:
+      tags:
+        - thoughts
+      operationId: listThoughtStamps
+      summary: List the stamp of every thought.
+      description: One short stamp for each thought, equal to the stamp in the thought itself. A stamp changes when its thought is edited or its place is set or removed, so a client that holds the thoughts can fetch only the ones that changed.
+      responses:
+        "200":
+          description: The stamps by thought id.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
   /api/thoughts/{id}:
     get:
       tags:
@@ -4368,6 +4388,7 @@ components:
         - place
         - createdAt
         - updatedAt
+        - stamp
       properties:
         id:
           type: integer
@@ -4397,6 +4418,9 @@ components:
         updatedAt:
           type: string
           format: date-time
+        stamp:
+          type: string
+          description: Changes when the thought is edited or its place is set or removed.
     ThoughtInput:
       type: object
       required:

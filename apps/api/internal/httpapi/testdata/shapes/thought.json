@@ -6,5 +6,6 @@
   "content": "text",
   "place": "text",
   "createdAt": "text",
-  "updatedAt": "text"
+  "updatedAt": "text",
+  "stamp": "text"
 }

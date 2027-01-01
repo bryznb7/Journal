@@ -18,6 +18,7 @@ Encryption, photos and audio, places, reminders, backup and import each have the
 ## Thoughts and memories
 
 - `GET /api/thoughts` lists every thought of the account, or of one type with `typeId`, newest change first, and takes no search; `GET /api/thoughts?from=…&to=…` takes RFC3339 instants (half-open on `createdAt`) and cannot be combined with `typeId`; `/journal/{date}` uses it for the thoughts under "This day" in its margin, and `/week` for the week's thoughts.
+- `GET /api/thoughts/stamps` answers an object from each thought's id to its `stamp`, the same string the thought carries in every other answer: a hash of `updatedAt` and the sealed place (`Stamp` in `internal/thoughts/thoughts.go`), so it changes with an edit and with a place, which leaves `updatedAt` alone, and not with its type's name or deletion.
 - `GET /api/memories/on-this-day?date=&timeZone=` returns `{items}`: at most the 20 newest earlier-year entries and thoughts on the same month and day as `date` (a Feb 28 request in a non-leap year also matches Feb 29), a thought's day being its `createdAt` in `timeZone`; `timeZone` must be `UTC` or contain `/`.
   It looks up that day in each year between the account's first and last entry or thought instead of scanning the account (ADR 0063).
 - Home's memory part and the Memories page (for the chosen `?date=`, its "Earlier years" rail and reading leaf) use it.
