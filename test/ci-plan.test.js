@@ -483,6 +483,7 @@ test('the Go cache is saved only from main and never used for a release', () => 
   const restore = steps.find((step) => step.includes('actions/cache/restore@'));
   const save = steps.find((step) => step.includes('actions/cache/save@'));
   assert.match(restore, /if: \$\{\{ !inputs\.ref \}\}/);
+  assert.match(restore, /restore-keys: go-\$\{\{ runner\.os \}\}-\n/);
   assert.match(save, /if: \$\{\{ !inputs\.ref && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && steps\.go-cache\.outputs\.cache-hit != 'true' \}\}/);
   assert.match(steps.find((step) => step.includes('scripts/ci.sh')), /NOWMENT_GO_CACHE: \$\{\{ runner\.temp \}\}\/go-cache/);
   assert.match(text('scripts/test-api.sh'), /go test -count=1 /);

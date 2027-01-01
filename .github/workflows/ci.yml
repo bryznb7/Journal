@@ -68,6 +68,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/go-cache
           key: go-${{ runner.os }}-${{ hashFiles('apps/api/go.sum', 'apps/api/Dockerfile', 'scripts/test-api.sh') }}
+          restore-keys: go-${{ runner.os }}-
       - env:
           NOWMENT_GO_CACHE: ${{ runner.temp }}/go-cache
         run: bash scripts/ci.sh
