@@ -462,6 +462,20 @@ test('the result always runs and waits for every other job', () => {
   assert.match(result, /run: node scripts\/ci-plan\.mjs result/);
 });
 
+test('the e2e job waits for the images it builds beside its other setup, so a failed build fails the job', () => {
+  const setup = block(ci, 'e2e').split(/^      - /m).find((step) => step.includes('e2e-ci.sh images'));
+  const lines = setup.trim().split('\n').slice(1).map((line) => line.trim());
+  assert.equal(lines[0], 'bash scripts/e2e-ci.sh images &');
+  assert.equal(lines[1], 'images=$!');
+  assert.equal(lines.at(-1), 'wait "$images"');
+});
+
+test('the e2e stack asks for its health often, and asks the database where its init server does not answer', () => {
+  const overlay = text('deploy/compose.e2e.yaml');
+  for (const name of ['db', 'api', 'web', 'proxy']) assert.match(block(overlay, name), /healthcheck:\n(?: {6}test: .*\n)? {6}start_interval: 500ms\n/, name);
+  assert.match(block(overlay, 'db'), /pg_isready -h 127\.0\.0\.1 /);
+});
+
 test('a pass is recorded last, on pull requests only, for 30 days', () => {
   for (const [name, key, check] of [['e2e', 'e2e_key', 'scripts/e2e-ci.sh'], ['n1', 'n1_key', 'scripts/n1-compat.sh']]) {
     const steps = block(ci, name).split(/^      - /m).slice(1);

@@ -9,7 +9,7 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 - `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 26, after `npm --prefix apps/web ci`).
 - Every job sets up the Node major that `apps/web/Dockerfile` pins, and `apps/web/test/operations.test.ts` fails when a job names another one, so CI tests on the Node major that production runs.
 - `security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
-- `e2e`, when the plan does not skip it, installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh`.
+- `e2e`, when the plan does not skip it, builds the stack's images with `bash scripts/e2e-ci.sh images` while it installs the packages and Playwright's Chromium, and then runs `bash scripts/e2e-ci.sh`, which finds the images built.
 - A failed, timed-out or cancelled `e2e` job uploads `apps/web/test-results/` as `e2e-traces` for 3 days, which holds only synthetic data and the throwaway accounts' credentials.
 
 ## What runs and what is skipped
