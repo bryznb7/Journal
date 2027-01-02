@@ -8,7 +8,7 @@ const DAY_MARGIN = 16;
 const HEADING = 25;
 
 export type DayUnit = { key: string; date: string; heading: string; thoughts: Thought[] };
-type Gap = { gap: string[]; height: number };
+type Gap = { gap: string[]; height: number; rows: number };
 type Heights = ReadonlyMap<string, number>;
 
 export function splitDays(groups: ReturnType<typeof groupByDay>): DayUnit[] {
@@ -30,13 +30,12 @@ function heightOf(unit: DayUnit, heights: Heights): number {
 export function rowGaps(units: DayUnit[], isMounted: (unit: DayUnit, index: number) => boolean, heights: Heights): (DayUnit | Gap)[] {
   const pieces: (DayUnit | Gap)[] = [];
   let open: Gap | null = null;
-  let rows = 0;
   units.forEach((unit, index) => {
     if (isMounted(unit, index)) { pieces.push(unit); open = null; return; }
-    if (!open || rows + unit.thoughts.length > UNIT_ROWS) { open = { gap: [], height: 0 }; rows = 0; pieces.push(open); }
+    if (!open || open.rows + unit.thoughts.length > UNIT_ROWS) { open = { gap: [], height: 0, rows: 0 }; pieces.push(open); }
     open.gap.push(unit.key);
     open.height += heightOf(unit, heights);
-    rows += unit.thoughts.length;
+    open.rows += unit.thoughts.length;
   });
   return pieces;
 }

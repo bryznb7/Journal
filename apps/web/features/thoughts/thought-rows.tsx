@@ -42,6 +42,17 @@ function keepInView(list: HTMLElement, id: number | null) {
   else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom + 48;
 }
 
+function mountSteadily(list: HTMLElement, mount: () => void) {
+  if ("overflowAnchor" in list.style) return mount();
+  const frame = scrollsItself(list) ? list : null;
+  const top = frame?.getBoundingClientRect().top ?? 0;
+  const row = [...list.querySelectorAll("a[data-thought-row]")].find((candidate) => candidate.getBoundingClientRect().bottom > top);
+  const before = row?.getBoundingClientRect().top ?? Infinity;
+  flushSync(mount);
+  const moved = before < window.innerHeight ? row!.getBoundingClientRect().top - before : 0;
+  if (moved) (frame ?? window).scrollBy(0, moved);
+}
+
 export const ThoughtRows = memo(function ThoughtRows({ thoughts, types, today, selectedId, filters, linkGuard, children }: {
   thoughts: Thought[];
   types: ThoughtType[];
@@ -102,7 +113,7 @@ export const ThoughtRows = memo(function ThoughtRows({ thoughts, types, today, s
     if (typeof IntersectionObserver === "undefined") { mounted.showAll(); return; }
     const observer = new IntersectionObserver((entries) => {
       const near = entries.filter((entry) => entry.isIntersecting).flatMap((entry) => (entry.target as HTMLElement).dataset.gap!.split(" "));
-      if (near.length) mounted.add(near);
+      if (near.length) mountSteadily(list.current!, () => mounted.add(near));
     }, { rootMargin: "800px 0px", scrollMargin: "800px 0px" } as IntersectionObserverInit);
     for (const gap of gaps) observer.observe(gap);
     return () => observer.disconnect();
@@ -139,7 +150,7 @@ export const ThoughtRows = memo(function ThoughtRows({ thoughts, types, today, s
 
   return <section ref={list} className={styles.rowsScroll} aria-labelledby="thought-list-title" onKeyDown={moveFocus}>
     <h2 id="thought-list-title" className="visually-hidden">All thoughts</h2>
-    {pieces.map((piece) => "gap" in piece ? <div key={`gap-${piece.gap[0]}`} data-gap={piece.gap.join(" ")} style={{ height: piece.height }} /> : day(piece))}
+    {pieces.map((piece) => "gap" in piece ? <div key={`gap-${piece.gap[0]}`} data-gap={piece.gap.join(" ")} style={{ height: piece.height }}><p className="visually-hidden">{`${piece.rows} more ${piece.rows === 1 ? "thought" : "thoughts"}`}</p></div> : day(piece))}
     {children}
   </section>;
 });

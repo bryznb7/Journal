@@ -119,3 +119,47 @@ test("one day with hundreds of thoughts keeps one heading and is not mounted who
   assert.deepEqual(hrefs(), every);
   assert.equal(document.querySelectorAll("h3[id^='thought-day-']").length, 1);
 });
+
+test("rows mounted above the view do not move it in a browser without scroll anchoring", async () => {
+  await show();
+  const gaps = () => observed.filter(({ target }) => target.isConnected);
+  await act(async () => gaps().at(-1)!.notify());
+  const last = gaps().at(-1)!;
+  const inView = last.target.nextElementSibling!.querySelector("a[data-thought-row]")!;
+  const height = (element: Element) => element.matches("[data-gap]") ? parseFloat((element as HTMLElement).style.height) : element.querySelectorAll("a[data-thought-row]").length * 100;
+  let scrolled = 0;
+  const topOf = (row: Element) => {
+    let top = -scrolled, section = row.closest("[data-day]")!;
+    top += [...section.querySelectorAll("a[data-thought-row]")].indexOf(row) * 100;
+    while (section.previousElementSibling) { section = section.previousElementSibling; top += height(section); }
+    return top;
+  };
+  let styles: object = document.body.style;
+  while (!Object.hasOwn(styles, "overflowAnchor")) styles = Object.getPrototypeOf(styles);
+  const anchoring = Object.getOwnPropertyDescriptor(styles, "overflowAnchor")!;
+  Reflect.deleteProperty(styles, "overflowAnchor");
+  const scroll = (_: number, by: number) => { scrolled += by; };
+  const rect = window.HTMLElement.prototype.getBoundingClientRect;
+  const restore = [Object.getOwnPropertyDescriptor(window.Element.prototype, "scrollBy"), Object.getOwnPropertyDescriptor(window, "scrollBy")];
+  Object.defineProperty(window.Element.prototype, "scrollBy", { value: scroll, configurable: true });
+  Object.defineProperty(window, "scrollBy", { value: scroll, configurable: true });
+  window.HTMLElement.prototype.getBoundingClientRect = function () { const top = this.matches("a[data-thought-row]") ? topOf(this) : 0; return { top, bottom: top + 100, height: 100 } as DOMRect; };
+  try {
+    scrolled = topOf(inView);
+    await act(async () => last.notify());
+    assert.equal(last.target.isConnected, false);
+    assert.equal(topOf(inView), 0);
+  } finally {
+    Object.defineProperty(styles, "overflowAnchor", anchoring);
+    window.HTMLElement.prototype.getBoundingClientRect = rect;
+    [window.Element.prototype, window].forEach((target, index) => restore[index] ? Object.defineProperty(target, "scrollBy", restore[index]!) : Reflect.deleteProperty(target, "scrollBy"));
+  }
+});
+
+test("a screen reader is told how many thoughts each space stands for", async () => {
+  await show();
+  const told = () => [...document.querySelectorAll("[data-gap]")].reduce((sum, gap) => sum + Number(gap.textContent!.match(/^(\d+) more thoughts?$/)![1]), 0);
+  assert.equal(rows().length + told(), TOTAL);
+  await act(async () => observed.at(-1)!.notify());
+  assert.equal(rows().length + told(), TOTAL);
+});

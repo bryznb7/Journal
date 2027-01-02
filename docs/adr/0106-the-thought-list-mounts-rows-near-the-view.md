@@ -13,8 +13,10 @@ Adding rows to the end as the person scrolls keeps the page small, but the scrol
 ## Decision
 
 The list mounts its first 30 rows or so, the day of the open thought and every day within 800 px of the view.
-Days that are not mounted are covered by empty spacers of at most about 40 rows, as tall as those days are expected to be, so the scrollbar stands for the whole list.
+Days that are not mounted are covered by spacers of at most about 40 rows, as tall as those days are expected to be, so the scrollbar stands for the whole list.
+A spacer shows nothing and tells a screen reader how many thoughts it stands for.
 An `IntersectionObserver` on the spacers mounts their days; a browser without one gets every row.
+Where a browser has no scroll anchoring, as in Safari, the list scrolls by the difference when rows above the view turn out taller or shorter than their spacer.
 A mounted day stays mounted until the list closes, so focus, a text selection and measured heights are never lost to scrolling.
 A day with more than 40 thoughts is mounted in parts under its one heading.
 
