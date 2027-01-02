@@ -6,6 +6,7 @@ const globals = {
   window,
   self: window,
   document: window.document,
+  HTMLElement: window.HTMLElement,
   localStorage: window.localStorage,
   sessionStorage: window.sessionStorage,
   requestAnimationFrame: window.requestAnimationFrame.bind(window),

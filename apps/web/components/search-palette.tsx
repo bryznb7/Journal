@@ -50,7 +50,9 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
 
   useEffect(() => {
     if (open) return;
-    const remember = (event: FocusEvent) => { if (event.target instanceof HTMLElement && !event.target.closest(".palette")) opener.current = event.target; };
+    const rememberElement = (element: EventTarget | null) => { if (element instanceof HTMLElement && element !== document.body && !element.closest(".palette")) opener.current = element; };
+    const remember = (event: FocusEvent) => rememberElement(event.target);
+    rememberElement(document.activeElement);
     document.addEventListener("focusin", remember);
     return () => document.removeEventListener("focusin", remember);
   }, [open]);
