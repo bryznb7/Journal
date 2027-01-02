@@ -5,7 +5,9 @@ import type { ApiClient } from "../lib/api";
 import { importJournalKey, makeJournalKey } from "../lib/crypto";
 import type { MediaItem, Prepared } from "../lib/media";
 import { createMediaUploads, unconfirmedUpload, type SavedUpload } from "../lib/media-uploads";
+import { deviceUploadKeys, forgetDeviceUploads } from "../lib/device-key";
 import { createVault } from "../lib/vault";
+import { fakeIndexedDb } from "./fake-indexed-db";
 
 type Post = { id: string; path: string; form: FormData; answer(): void; refuse(error: unknown): void };
 
@@ -26,6 +28,15 @@ async function until(done: () => boolean, what: string) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
+function fakeLocks() {
+  const held = new Map<string, Promise<unknown>>();
+  return { request: (name: string, work: () => Promise<unknown>) => {
+    const done = (held.get(name) ?? Promise.resolve()).then(work);
+    held.set(name, done.catch(() => {}));
+    return done;
+  } } as unknown as Pick<LockManager, "request">;
+}
+
 async function setup() {
   const vault = createVault(await importJournalKey(makeJournalKey()), 1);
   const posts: Post[] = [];
@@ -45,17 +56,26 @@ async function setup() {
     return new Promise<MediaItem>((resolve, reject) => {
       const post: Post = { id: /id=([0-9a-f]{32})/.exec(path)![1], path, form: init.body as FormData, answer: () => void store(post).then(resolve), refuse: reject };
       posts.push(post);
+      if (init.signal?.aborted) reject(init.signal.reason);
+      init.signal?.addEventListener("abort", () => reject(init.signal!.reason));
     });
   }) as ApiClient;
-  const uploads = createMediaUploads(async (path) => {
-    const held = stored.get(/media\/([0-9a-f]{32})/.exec(path)![1]);
-    if (!held?.thumb.length) throw new Error("gone");
-    return held.thumb;
-  });
-  clear = uploads.clear;
+  const device = fakeIndexedDb();
+  const opened: ReturnType<typeof createMediaUploads>[] = [];
+  const open = (locks = fakeLocks()) => {
+    opened.push(createMediaUploads(async (path) => {
+      const held = stored.get(/media\/([0-9a-f]{32})/.exec(path)![1]);
+      if (!held?.thumb.length) throw new Error("gone");
+      return held.thumb;
+    }, { locks, idb: device.idb }));
+    return opened.at(-1)!;
+  };
+  const uploads = open();
+  const kept = () => Object.entries(device.entries("nowment-keys"));
+  clear = () => { for (const tab of opened) tab.clear(); };
   const saved: SavedUpload[] = [];
   uploads.watch((done) => { if (done) saved.push(done); });
-  return { session, uploads, posts, deleted, stored, store, saved, account: { userId: "1", api, vault } };
+  return { session, device, kept, open, uploads, posts, deleted, stored, store, saved, account: { userId: "1", api, vault } };
 }
 
 const leaving = () => {
@@ -208,4 +228,140 @@ test("an upload that turns up in the day's list is saved, unless another size or
   posts[0].answer();
   await settle();
   assert.equal(saved.length, 1, "the late answer does not save it again");
+});
+
+const captions = (uploads: { list(): readonly { prepared: Prepared }[] }) => uploads.list().map(({ prepared }) => prepared.meta.caption);
+
+test("photos waiting when the page dies are on the device, sealed, and the next page sends them once with the same ids", async () => {
+  const { uploads, posts, kept, open, stored, account } = await setup();
+  uploads.add(account, day, photo("Synthetic one"));
+  uploads.add(account, { thoughtId: 4 }, photo("Synthetic two"));
+  await until(() => posts.length === 1 && kept().length === 2, "both are kept and the first is under way");
+  const bytes = kept().map(([key, value]) => key + JSON.stringify(value, (_, part) => part instanceof Uint8Array ? Buffer.from(part).toString("latin1") : part)).join();
+  assert.doesNotMatch(bytes, /Synthetic|image/, "nothing in them can be read");
+
+  const next = open();
+  await next.resume(account);
+  await until(() => posts.length === 2 && next.list().length === 2, "the next page sends the first and holds the second");
+  assert.deepEqual(captions(next), ["Synthetic one", "Synthetic two"]);
+  assert.deepEqual(next.list().map(({ owner }) => owner), [day, { thoughtId: 4 }]);
+  assert.equal(await next.list()[0].prepared.file.text(), "Synthetic one");
+  assert.equal(posts[1].id, posts[0].id);
+  posts[1].answer();
+  await until(() => posts.length === 3, "the next page sends the second");
+  posts[2].answer();
+  await until(() => next.list().length === 0 && kept().length === 0, "both are saved and leave the device");
+  assert.equal(stored.size, 2);
+});
+
+test("a photo that arrived just before the page died is not stored again", async () => {
+  const { uploads, posts, kept, open, store, stored, account } = await setup();
+  uploads.add(account, day, photo("one"));
+  await until(() => posts.length === 1 && kept().length === 1, "it is kept and under way");
+  await store(posts[0]);
+  const next = open();
+  await next.resume(account);
+  await until(() => posts.length === 2, "the next page sends it");
+  posts[1].refuse(refusal(409, "media_exists", "exists"));
+  await until(() => next.list().length === 0 && kept().length === 0, "it counts as saved");
+  assert.equal(stored.size, 1);
+});
+
+test("a second tab leaves a photo to the tab that is sending it", async () => {
+  const locks = fakeLocks();
+  const { posts, kept, open, account } = await setup();
+  const [first, second] = [open(locks), open(locks)];
+  first.add(account, day, photo("one"));
+  await until(() => posts.length === 1 && kept().length === 1, "the first tab sends it");
+  await second.resume(account);
+  await settle();
+  assert.equal(second.list().length, 0);
+  posts[0].answer();
+  await until(() => kept().length === 0, "it is saved");
+  await settle();
+  assert.equal(second.list().length, 0);
+  assert.equal(posts.length, 1);
+});
+
+test("discarding a photo or signing out takes it off the device, and another account's photos stay", async () => {
+  const { uploads, posts, kept, open, device, account } = await setup();
+  const other = open();
+  other.add({ ...account, userId: "12" }, day, photo("other"));
+  uploads.add(account, day, photo("one"));
+  uploads.add(account, day, photo("two"));
+  await until(() => posts.length === 1 && kept().length === 3, "all are kept");
+  posts[0].refuse(new TypeError("Failed to fetch"));
+  await until(() => uploads.list()[0].failure !== null, "the first fails");
+  assert.equal(kept().length, 3, "a failed photo stays");
+  uploads.discard(posts[0].id);
+  await until(() => kept().length === 2, "a discarded photo leaves");
+  await forgetDeviceUploads(1, device.idb);
+  assert.deepEqual(await deviceUploadKeys(1, device.idb), []);
+  assert.equal((await deviceUploadKeys(12, device.idb)).length, 1);
+});
+
+test("a lost session keeps the photos for the same account, and another account never sees them", async () => {
+  const { uploads, posts, kept, open, account } = await setup();
+  uploads.add(account, day, photo("one"));
+  await until(() => posts.length === 1 && kept().length === 1, "it is under way");
+  posts[0].refuse(refusal(401, "signed_out", "Sign in again."));
+  await until(() => uploads.list()[0].failure !== null, "it fails");
+  const stranger = open();
+  await stranger.resume({ ...account, userId: "2" });
+  const next = open();
+  await next.resume(account);
+  await until(() => posts.length === 2, "the next sign-in sends it");
+  assert.equal(stranger.list().length, 0);
+  assert.deepEqual(captions(next), ["one"]);
+});
+
+test("a photo sealed with another journal key stays closed and holds nothing up", async () => {
+  const { uploads, posts, kept, open, account } = await setup();
+  const otherKey = { ...account, vault: createVault(await importJournalKey(makeJournalKey()), 1) };
+  uploads.add(otherKey, day, photo("one"));
+  uploads.add(account, day, photo("two"));
+  await until(() => kept().length === 2, "both are kept");
+  const next = open();
+  await next.resume(account);
+  await until(() => next.list().length === 1, "the readable one is resumed");
+  assert.deepEqual(captions(next), ["two"]);
+  assert.equal(kept().length, 2);
+  assert.equal(posts.length > 0, true);
+});
+
+test("a full or closed device store changes nothing about the upload", async () => {
+  const { uploads, posts, kept, device, account } = await setup();
+  device.broken.add("nowment-keys put");
+  uploads.add(account, day, photo("one"));
+  await until(() => posts.length === 1, "the upload starts");
+  posts[0].answer();
+  await until(() => uploads.list().length === 0, "it is saved");
+  device.broken.add("nowment-keys open");
+  uploads.add(account, day, photo("two"));
+  await until(() => posts.length === 2, "the next upload starts");
+  assert.equal(leaving(), true);
+  posts[1].answer();
+  await until(() => uploads.list().length === 0, "it is saved too");
+  assert.equal(kept().length, 0);
+});
+
+test("an upload that hears nothing for 5.5 minutes fails and lets the next one go", async (t) => {
+  const { uploads, posts, account } = await setup();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const reach = async (done: () => boolean, what: string) => {
+    const deadline = Date.now() + 5_000;
+    while (!done()) {
+      assert.ok(Date.now() < deadline, `timed out waiting until ${what}`);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+  uploads.add(account, day, photo("one"));
+  uploads.add(account, day, photo("two"));
+  await reach(() => posts.length === 1, "the upload starts");
+  t.mock.timers.tick(5 * 60_000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(uploads.list()[0].failure, null, "the API still reads at 5 minutes");
+  t.mock.timers.tick(31_000);
+  await reach(() => posts.length === 2, "the next upload starts");
+  assert.deepEqual(uploads.list().map(({ failure }) => failure), ["Can't reach Nowment.", null]);
 });

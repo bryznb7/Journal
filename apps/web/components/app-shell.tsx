@@ -18,7 +18,7 @@ import {
 import { createApiClient, createShellIdentity, readWithLimit, type ApiClient } from "../lib/api";
 import { fullPageLoad } from "../lib/full-page-load";
 import { OFFLINE_USER_KEY, pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
-import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
+import { deviceUploadKeys, forgetDeviceKey, forgetDeviceUploads, loadDeviceKey } from "../lib/device-key";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
 import { forgetThisDevice } from "../lib/push";
@@ -143,7 +143,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const isMac = useClientValue(() => /Mac|iPhone|iPad/.test(navigator.platform), false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState("");
-  const [confirmSignOut, setConfirmSignOut] = useState<"" | "writing" | "photos">("");
+  const [confirmSignOut, setConfirmSignOut] = useState<"" | "writing" | "writing-and-photos" | "photos">("");
   const uploads = useSyncExternalStore(mediaUploads.watch, mediaUploads.list, () => noUploads);
   const today = useLocalToday(renderedToday ?? localDateString());
   const dayClaims = useRef(new Map<string, number>());
@@ -186,6 +186,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
     mediaUploads.clear();
+    await forgetDeviceUploads(Number(userId));
     await forgetDeviceKey(Number(userId)).catch(() => {});
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
@@ -194,8 +195,9 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   const signOut =useCallback(async () => {
     try {
-      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut("writing"); return; }
-      if (mediaUploads.list().length > 0) { setConfirmSignOut("photos"); return; }
+      const photos = mediaUploads.list().length > 0 || (await deviceUploadKeys(Number(userId))).length > 0;
+      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut(photos ? "writing-and-photos" : "writing"); return; }
+      if (photos) { setConfirmSignOut("photos"); return; }
       await signOutNow();
     } catch (e) { setStatus((e as Error).message, "error"); }
   }, [setStatus, signOutNow, userId]);
@@ -289,6 +291,10 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
       });
     return () => controller.abort();
   }, [acceptSettings, identity, identityValid, isSignedIn, plainApi, setStatus, settingsWriter, userId]);
+
+  useEffect(() => {
+    if (identityValid && userId && vault && account?.encryption === "on") void mediaUploads.resume({ userId, api: plainApi, vault });
+  }, [account?.encryption, identityValid, plainApi, userId, vault]);
 
   const claimDay = useCallback((date: string) => {
     const claims = dayClaims.current;
@@ -508,7 +514,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
           <button type="button" onClick={signOut}>Sign out</button>
         </div>
       )}
-      {signedIn && confirmSignOut === "writing" && <ConfirmDialog title="Sign out and lose unsaved writing?" description={`This device has unsaved writing. Signing out deletes it from this device.${uploads.length > 0 ? " Photos that are not saved yet are lost too." : ""}`} confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
+      {signedIn && confirmSignOut.startsWith("writing") && <ConfirmDialog title="Sign out and lose unsaved writing?" description={`This device has unsaved writing. Signing out deletes it from this device.${confirmSignOut === "writing-and-photos" ? " Photos that are not saved yet are lost too." : ""}`} confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
       {signedIn && confirmSignOut === "photos" && <ConfirmDialog title="Sign out and lose unsaved photos?" description="Some photos are not saved yet. Signing out loses them." confirmLabel="Sign out and lose unsaved photos" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
       {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>

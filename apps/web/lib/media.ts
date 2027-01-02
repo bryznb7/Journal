@@ -132,11 +132,33 @@ export function recorderType(supported: (type: string) => boolean): string | nul
 
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
+export type SealedMedia = { kind: Prepared["kind"]; meta: string; thumb?: Uint8Array; file: Uint8Array };
+
+export async function sealMedia(vault: Vault, id: string, { kind, meta, thumb, file }: Prepared): Promise<SealedMedia> {
+  return {
+    kind,
+    meta: await vault.seal("media-meta", JSON.stringify(meta), id),
+    ...(thumb ? { thumb: await vault.sealFile("media-thumb", await bytesOf(thumb), id) } : {}),
+    file: await vault.sealFile("media", await bytesOf(file), id)
+  };
+}
+
+export async function openSealedMedia(vault: Vault, id: string, { kind, meta: sealedMeta, thumb, file }: SealedMedia): Promise<Prepared> {
+  const meta = JSON.parse(await vault.open("media-meta", sealedMeta, id)) as MediaMeta;
+  return {
+    kind,
+    meta,
+    ...(thumb ? { thumb: new Blob([await vault.openFile("media-thumb", thumb, id) as BlobPart], { type: "image/jpeg" }) } : {}),
+    file: new Blob([await vault.openFile("media", file, id) as BlobPart], { type: meta.type })
+  };
+}
+
 export async function sealPrepared(vault: Vault, id: string, prepared: Prepared): Promise<FormData> {
+  const sealed = await sealMedia(vault, id, prepared);
   const form = new FormData();
-  form.append("meta", await vault.seal("media-meta", JSON.stringify(prepared.meta), id));
-  if (prepared.thumb) form.append("thumb", new Blob([await vault.sealFile("media-thumb", await bytesOf(prepared.thumb), id) as BlobPart]), "thumb");
-  form.append("file", new Blob([await vault.sealFile("media", await bytesOf(prepared.file), id) as BlobPart]), "file");
+  form.append("meta", sealed.meta);
+  if (sealed.thumb) form.append("thumb", new Blob([sealed.thumb as BlobPart]), "thumb");
+  form.append("file", new Blob([sealed.file as BlobPart]), "file");
   return form;
 }
 

@@ -77,3 +77,28 @@ export async function saveDeviceSnapshot(userId: number, value: unknown, idb = f
 export async function forgetDeviceSnapshot(userId: number, idb = factory()): Promise<void> {
   await run("readwrite", (store) => store.delete(snapshotKey(userId)), idb).catch(() => undefined);
 }
+
+const uploadPrefix = (userId: number) => `upload:${userId}:`;
+
+export const deviceUploadKey = (userId: number, added: number, id: string) => `${uploadPrefix(userId)}${String(added).padStart(15, "0")}:${id}`;
+
+export async function deviceUploadKeys(userId: number, idb = factory()): Promise<string[]> {
+  const keys = await run<IDBValidKey[]>("readonly", (store) => store.getAllKeys(), idb).catch(() => null);
+  return (keys ?? []).filter((key): key is string => typeof key === "string" && key.startsWith(uploadPrefix(userId))).sort();
+}
+
+export function readDeviceUpload<T>(key: string, idb = factory()): Promise<T | null> {
+  return run<T | undefined>("readonly", (store) => store.get(key), idb).then((value) => value ?? null).catch(() => null);
+}
+
+export async function saveDeviceUpload(key: string, value: unknown, idb = factory()): Promise<void> {
+  await run("readwrite", (store) => store.put(value, key), idb).catch(() => undefined);
+}
+
+export async function forgetDeviceUpload(key: string, idb = factory()): Promise<void> {
+  await run("readwrite", (store) => store.delete(key), idb).catch(() => undefined);
+}
+
+export async function forgetDeviceUploads(userId: number, idb = factory()): Promise<void> {
+  for (const key of await deviceUploadKeys(userId, idb)) await forgetDeviceUpload(key, idb);
+}

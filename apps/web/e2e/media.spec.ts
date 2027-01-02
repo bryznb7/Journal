@@ -19,8 +19,8 @@ async function addPhoto(page: Page, caption: string, colour: string) {
   await strip(page).getByRole("button", { name: "Add photo", exact: true }).click();
 }
 
-const storedPhotos = async (request: APIRequestContext): Promise<{ id: string }[]> => {
-  const response = await request.get("/api/media?date=2026-09-02", { headers: writeHeaders() });
+const storedPhotos = async (request: APIRequestContext, date = "2026-09-02"): Promise<{ id: string }[]> => {
+  const response = await request.get(`/api/media?date=${date}`, { headers: writeHeaders() });
   expect(response.ok()).toBeTruthy();
   return (await response.json()).items;
 };
@@ -92,4 +92,49 @@ test("an added photo shows at once as not saved, keeps to its day, survives a lo
   }
   await page.getByRole("link", { name: "Thoughts" }).first().click();
   await expect.poll(async () => (await storedPhotos(request)).length).toBe(0);
+});
+
+const keptPhotos = (page: Page) => page.evaluate(async () => {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("nowment-keys", 1);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  const keys = await new Promise<IDBValidKey[]>((resolve) => {
+    const request = db.transaction("keys").objectStore("keys").getAllKeys();
+    request.onsuccess = () => resolve(request.result);
+  });
+  db.close();
+  return keys.filter((key) => String(key).startsWith("upload:")).length;
+});
+
+test("photos that were not saved when the tab was closed are saved at the next open, once", async ({ page, context, request }) => {
+  const date = "2026-09-03";
+  for (const { id } of await storedPhotos(request, date)) expect((await request.delete(`/api/media/${id}`, { headers: writeHeaders() })).ok()).toBeTruthy();
+  await trustDevice(page);
+  await page.goto(`/journal/${date}`);
+  let posts = 0;
+  await page.route("**/api/media?id=*", (route) => route.request().method() === "POST" ? void posts++ : route.continue());
+  await addPhoto(page, "Synthetic harbour", "teal");
+  await addPhoto(page, "Synthetic beach", "orange");
+  await expect.poll(() => posts).toBe(1);
+  await expect.poll(() => keptPhotos(page)).toBe(2);
+
+  const next = await context.newPage();
+  await next.goto("/thoughts");
+  await expect(next.getByRole("heading", { level: 1 })).toBeVisible();
+  await next.getByRole("button", { name: /^Account menu for/ }).filter({ visible: true }).click();
+  await next.getByRole("button", { name: "Sign out" }).filter({ visible: true }).click();
+  const question = next.getByRole("dialog", { name: "Sign out and lose unsaved photos?" });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  expect(await storedPhotos(request, date)).toHaveLength(0);
+
+  await page.close();
+  await next.goto(`/journal/${date}`);
+  for (const caption of ["Synthetic harbour", "Synthetic beach"]) await expect(strip(next).getByRole("button", { name: `Open ${caption}`, exact: true })).toHaveCount(1);
+  await expect.poll(() => keptPhotos(next)).toBe(0);
+  const saved = await storedPhotos(request, date);
+  expect(saved).toHaveLength(2);
+  for (const { id } of saved) expect((await request.delete(`/api/media/${id}`, { headers: writeHeaders() })).ok()).toBeTruthy();
 });

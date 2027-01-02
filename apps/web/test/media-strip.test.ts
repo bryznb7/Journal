@@ -6,9 +6,11 @@ import { createRoot, type Root } from "react-dom/client";
 import { MediaStrip } from "../components/media-strip";
 import type { ApiClient } from "../lib/api";
 import { importJournalKey, makeJournalKey } from "../lib/crypto";
-import type { MediaItem } from "../lib/media";
+import { deviceUploadKey } from "../lib/device-key";
+import { sealMedia, type MediaItem } from "../lib/media";
 import { mediaUploads } from "../lib/media-uploads";
 import { createVault, type Vault } from "../lib/vault";
+import { fakeIndexedDb } from "./fake-indexed-db";
 import { button, field, renderPage, setText } from "./page";
 
 type Post = { id: string; path: string; signal?: AbortSignal | null; arrive(): MediaItem; answer(): void; refuse(error: unknown): void };
@@ -43,6 +45,8 @@ const plainApi = (async (path: string, init: RequestInit = {}): Promise<unknown>
       if (thumb) files.set(`/api/media/${id}/thumb`, thumb);
       return item;
     };
+    if (init.signal?.aborted) reject(init.signal.reason);
+    init.signal?.addEventListener("abort", () => reject(init.signal!.reason));
     posts.push({ id, path, signal: init.signal, refuse: reject, arrive, answer() { resolve(arrive()); } });
   });
 }) as ApiClient;
@@ -286,4 +290,43 @@ test("a photo saved while the day's list is still loading stays in the strip", a
   await act(async () => release());
   await until(() => !text().includes("Loading photos and audio"), "the list loads");
   assert.deepEqual(openers(), ["Open Beach"]);
+});
+
+test("a photo resumed after the day's list already holds it counts as saved, and its upload is stopped", async () => {
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+  await act(async () => posts[0].answer());
+  await until(() => openers().length === 1, "it is saved");
+  const meta = { type: "image/jpeg", caption: "Beach" };
+  const kept = { id: posts[0].id, owner: { date: "2026-12-09" }, sealed: await sealMedia(vault, posts[0].id, { kind: "photo", file: new Blob(["jpeg"]), thumb: new Blob(["jpeg"]), meta }) };
+  const device = fakeIndexedDb({ "nowment-keys": [[deviceUploadKey(1, 1, posts[0].id), kept]] });
+  const locks = { request: (_: string, work: () => Promise<unknown>) => work() };
+  Object.assign(globalThis, { indexedDB: device.idb });
+  Object.defineProperty(navigator, "locks", { value: locks, configurable: true });
+  try {
+    await act(async () => mediaUploads.resume({ userId: "1", api: plainApi, vault }));
+    await until(() => Object.keys(device.entries("nowment-keys")).length === 0, "it leaves the device");
+  } finally {
+    Reflect.deleteProperty(globalThis, "indexedDB");
+    Reflect.deleteProperty(navigator, "locks");
+  }
+  assert.ok(posts.length === 1 || posts[1].signal?.aborted, "nothing is sent that could store it again");
+  assert.deepEqual(openers(), ["Open Beach"]);
+  assert.doesNotMatch(text(), /[Nn]ot saved/);
+});
+
+test("an upload whose item is listed without its file stays as not saved, with its choices", async () => {
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+  posts[0].arrive();
+  files.clear();
+  await act(async () => { root.unmount(); });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await open({ date: "2026-12-09" }, "9 December");
+  await until(() => openers().length === 1, "the list shows the item");
+  await act(async () => posts[0].refuse(Object.assign(new Error("exists"), { status: 409, code: "media_exists" })));
+  await until(() => button("Discard Beach") !== undefined, "it says it is not saved");
+  assert.ok(button("Try again saving Beach"));
 });

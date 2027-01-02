@@ -26,6 +26,7 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 - Uploads run one at a time in the order they were added.
   An audio save is sent straight away, beside them.
   Just before each photo is sent, `GET /api/auth/me` must still name the same account, or the photo stays unsaved with "Your account changed. Reload to continue.".
+  A photo that has not been answered after 5.5 minutes fails with "Can't reach Nowment.", so it does not hold the ones behind it; the API itself stops reading at 5 minutes.
 - A failed upload keeps the photo and its caption with "Not saved." and the reason, "Try again" and "Discard", and the next upload goes on.
   After a 401 every waiting photo is marked as not saved instead of being sent.
 - "Try again" sends the same id.
@@ -35,7 +36,11 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 - "Discard" drops the photo and also sends `DELETE /api/media/{id}`, because an upload whose answer was lost may have been stored.
 - On other pages the shell shows "Photos not saved:" with a link to each day or thought that has a failed photo, and "Discard".
 - While any photo is unsaved, leaving or reloading the page asks first (`beforeunload`), and signing out asks "Sign out and lose unsaved photos?".
-  A closed page loses them.
+- Each unsaved photo is also kept on the device, sealed with the journal key, in the IndexedDB database of the [device key](encryption-in-the-app.md#the-device-key), until it is saved or discarded.
+  When the app opens with the same account and its key, `mediaUploads.resume` puts them back in the line in the order they were added and sends them with the same ids, also the ones that had failed.
+- The tab that holds a photo holds a Web Lock named after it, so a second tab sends it only once the first tab is gone.
+- A lost session leaves them for the same account's next sign-in; signing out, in any tab, asks first and deletes them, and so does deleting the account.
+- When the device store or Web Locks are not available, or the store is full, the photo uploads as usual and is only in memory.
 
 ## Adding audio
 

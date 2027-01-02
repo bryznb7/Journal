@@ -14,6 +14,7 @@ For the reasons, read [Plaintext stays inside the boundary](../explanation/archi
 ## The device key
 
 - `lib/device-key.ts` keeps the journal key as a non-extractable `CryptoKey` in the IndexedDB database `nowment-keys` (store `keys`) under the account id, and the last sealed backup and its tag under `snapshot:<id>`; `forgetDeviceKey` deletes both.
+  Photos that are not saved yet wait there sealed under `upload:<id>:<time added>:<media id>`; sign-out and account deletion remove them with `forgetDeviceUploads`, and a lost session leaves them ([Photos and audio in the app](photos-and-audio-in-the-app.md#unsaved-photos)).
 - Before the first read or write of a page, `moveOldKeys` in `lib/old-names.ts` copies each entry of the old `daybook-keys` database that `nowment-keys` does not hold yet, each in its own transaction, and deletes the old database once every copy is committed; if one fails, the others are kept and the old database stays for the next load.
   `forgetDeviceKey` also deletes the account's entries from an old database that is still there (ADR 0098).
   After a sign-out in a tab that still runs the previous version, the first script of the next page deletes them ([drafts](autosave-and-version-history.md#drafts)).

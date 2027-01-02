@@ -95,14 +95,14 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       .then(async (list) => {
         const described = await Promise.all(list.items.map((item) => describe(item, controller.signal)));
         if (controller.signal.aborted) return;
-        for (const entry of described) if (entry.thumb) mediaUploads.found(entry.item);
-        setUploads(mediaUploads.list());
         setShown((current) => [...described, ...current.filter((entry) => !described.some(({ item }) => item.id === entry.item.id))]);
         setState("ready");
       })
       .catch(() => { if (!controller.signal.aborted) setState("error"); });
     return () => controller.abort();
   }, [describe, ownerKey, plainApi]);
+
+  useEffect(() => { for (const entry of shown) if (entry.thumb) mediaUploads.found(entry.item); }, [shown, uploads]);
 
   const fail = (error: unknown) => setMessage(error instanceof Error && error.message ? error.message : "Nowment couldn't save that. Try again.");
 
@@ -267,7 +267,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   const empty = state === "ready" && shown.length === 0 && !draft;
   if (!editable && (state !== "ready" || shown.length === 0)) return null;
 
-  const unsaved = uploads.filter((upload) => upload.userId === userId && keyOf(upload.owner) === ownerKey && !shown.some((entry) => entry.item.id === upload.id));
+  const unsaved = uploads.filter((upload) => upload.userId === userId && keyOf(upload.owner) === ownerKey && !shown.some((entry) => entry.item.id === upload.id && entry.thumb));
   const sending = unsaved.filter((upload) => upload.failure === null).length;
   const progress = sending === 1 ? "Saving photo. It is not saved yet." : sending > 1 ? `Saving ${sending} photos. They are not saved yet.` : savedPhoto && unsaved.length === 0 ? "All photos are saved." : "";
 

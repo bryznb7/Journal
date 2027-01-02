@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { useNowment } from "../../components/app-shell";
 import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
-import { forgetDeviceKey } from "../../lib/device-key";
+import { forgetDeviceKey, forgetDeviceUploads } from "../../lib/device-key";
+import { mediaUploads } from "../../lib/media-uploads";
 import { fullPageLoad } from "../../lib/full-page-load";
 import { emailChange, passwordChange, passwordSecret } from "../../lib/journal-keys";
 import { RecoveryKeySetup } from "./journal-lock";
@@ -94,6 +95,8 @@ function ProfilePane() {
       {open === "delete" && <form id="account-delete" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
         if (!confirm("Permanently delete your Nowment account and all its data?")) return;
         await change("/api/account", "DELETE", { password: await passwordSecret(account.email, deletePassword) });
+        mediaUploads.clear();
+        await forgetDeviceUploads(Number(userId));
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
         await forgetDeviceKey(Number(userId)).catch(() => {});
         fullPageLoad("/sign-up");
