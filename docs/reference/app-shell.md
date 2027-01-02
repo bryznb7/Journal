@@ -12,6 +12,18 @@ Use this page to look up what surrounds every signed-in page: the session check,
 - The shell's session check and `checkAccount`, which autosave calls to confirm the account before it retries, read `/api/auth/me` through the same limit (`readWithLimit`), so a stalled retry goes back to waiting instead of hanging.
 - `app/(authenticated)/layout.tsx` passes the server's date to `AppShell` as `today`, so the frame's "This year" link matches between the server HTML and hydration.
 
+## Pages rendered once
+
+- The web container renders each page on the list in `apps/web/server/rendered-once.ts` (`RENDERED_ONCE`, and days and years in `RENDERED_ONCE_PARAMS`) once, keeps the compressed answer in memory and gives it to everyone who asks for the same thing (ADR 0121).
+- A kept copy is found by its path, whether a session cookie is there, and the payload the browser asks for (the page, or one of the router's payloads); the render behind it is asked for over the container's own loopback with only those three, never with the visitor's cookies, headers, address or query.
+- `/print`, `/thoughts/{id}`, the 404 pages, an address with a query, and a request that is not a plain browser `GET` with gzip are rendered for each visitor as Next does it alone.
+  So is a kept page whose render fails, takes over 3 seconds, or answers with anything but a 200 with the expected headers; that page is tried again after a minute.
+- The copies are dropped when the server's day changes and when the container stops, so a changed setting needs a web restart.
+- The fixed pages have 8 MB and the days and years another 8 MB, where the one unused for longest goes first; at most 16 renders of fixed pages and 4 of days and years run at once for keeping.
+- Every answer stays `no-store` in the browser.
+- `next dev` does not load any of this: only the image's start command in `apps/web/Dockerfile` does, through `apps/web/server/start.ts`.
+- A new page is added to the list, or to the reasons in `apps/web/test/rendered-once.test.ts`, which fails until one of them names it.
+
 ## Routes
 
 - The app implements dashboard, year in review, week review, life in weeks, journal, memories, thoughts, goals (`/wishlist`), settings (which holds the account panes; `/account` redirects there), print, search, sign-in, sign-up, verification, and password recovery routes.
@@ -57,5 +69,5 @@ Use this page to look up what surrounds every signed-in page: the session check,
 ## Feature flags
 
 - Feature flags are listed in the registry `lib/flags.json`, one `{since, issue, on}` entry per lower-case name, checked and reported on by `scripts/flags.mjs`.
-- A server component asks `flagOn(name)` (`lib/flags.ts`), which reads `NOWMENT_FLAGS` on each request and is true when the entry has `on` or the comma-separated setting names it.
+- A server component asks `flagOn(name)` (`lib/flags.ts`), which reads `NOWMENT_FLAGS` each time it is asked and is true when the entry has `on` or the comma-separated setting names it.
 - A client component never reads a flag itself: a server component passes it the boolean as a prop.

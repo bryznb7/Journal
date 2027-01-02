@@ -237,9 +237,11 @@ test('usage-counts.sql prints only aggregates', () => {
   assert.deepEqual(sql.match(/'\w+\|/g), ["'usage|"]);
 });
 
-test('the landing page CSP must carry a nonce and no unsafe-inline', async () => {
+test('the landing page CSP must carry a nonce or script hashes, and no unsafe-inline', async () => {
   const cases = [
     [undefined, 'ok'],
+    ["default-src 'self'; script-src 'self' 'sha256-abc=' https://challenges.cloudflare.com", 'ok'],
+    ["default-src 'self'; script-src 'self' 'sha256-abc=' 'unsafe-inline' https://challenges.cloudflare.com", 'unsafe-inline'],
     ["default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com", 'unsafe-inline'],
     ["default-src 'self'; script-src 'self' https://challenges.cloudflare.com", 'no-nonce'],
     [null, 'missing'],

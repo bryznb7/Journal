@@ -10,8 +10,8 @@ Use this page to look up what the landing page, Help, the account deletion page,
 
 ## Landing page
 
-- Without a session cookie (`hasSessionCookie` in `lib/session-cookie.ts`, which also counts the old `daybook_session`), `/` is a server-rendered landing page from `apps/web/features/landing/`, rendered per request because `app/page.tsx` reads the cookie; `LandingPage` reads no owner settings, so it never answers 500 for them.
-- `app/page.tsx` calls `await connection()` and, for a signed-out visitor, renders `SiteNotice` (`features/landing/site-notice.tsx`) above the landing page with `NOWMENT_NOTICE`, the owner's outage notice, read on each request.
+- Without a session cookie (`hasSessionCookie` in `lib/session-cookie.ts`, which also counts the old `daybook_session`), `/` is a server-rendered landing page from `apps/web/features/landing/`, with one kept copy for signed-out and one for signed-in visitors ([Pages rendered once](app-shell.md#pages-rendered-once)) because `app/page.tsx` reads the cookie; `LandingPage` reads no owner settings, so it never answers 500 for them.
+- `app/page.tsx` calls `await connection()` and, for a signed-out visitor, renders `SiteNotice` (`features/landing/site-notice.tsx`) above the landing page with `NOWMENT_NOTICE`, the owner's outage notice, read when the page is rendered, so a change needs a web restart.
 - `noticeText` makes it one line of at most 280 characters (a longer one ends in `…`); an unset or blank value renders nothing, the text is never read as markup, and a signed-in visitor does not get it.
 - The landing page (`features/landing/landing-page.tsx`) is the marketing page, kept to five short sections.
 - The hero has an "End-to-end encrypted" label, the h1 "A private daily journal, one page a day.", one sentence, three calls to action ("Ask for an invitation" to `/help#invitation`, Sign in, and "Invited already? Create your account" to `/sign-up`), three checked points (free, no ads or tracking, phone and computer) and a hero leaf (`HeroLeaf` in `mockups.tsx`) dated on the client with the visitor's today (`HeroDate` in `local-date.tsx`, through `useClientValue`).

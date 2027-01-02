@@ -36,7 +36,7 @@ Use this page to deploy a new Nowment release to the production server.
    dc exec -T db psql -U nowment -d nowment -c 'UPDATE app_settings SET reminder_time = NULL, reminder_time_zone = NULL WHERE reminder_time_zone NOT IN (SELECT name FROM pg_timezone_names)'
    ```
 
-7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page has no nonce policy, so roll back the release), sign in and save an entry (the save catches a wrong `NOWMENT_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console.
+7. Run `node scripts/ops-check.mjs https://<host>` (it must print no `problems`; it reports a missing Content-Security-Policy header, which means the proxy was not recreated: run `dc up -d --no-deps --force-recreate proxy`; a failing `pageCsp` means the landing page's policy has neither a nonce nor script hashes, so roll back the release), sign in and save an entry (the save catches a wrong `NOWMENT_ORIGIN`), then open `/forgot-password` in a browser and confirm the bot check appears with no Content-Security-Policy error in the console.
    If the page policy fails (a CSP error in the console) or the bot check does not appear, roll back the release ([Rollback](roll-back-a-release.md)), because the page policy now comes from the web image.
    Then watch the next `ops-alert.sh` ping turn green in Healthchecks.
 8. Tell `/sdlc` the deploy is done, with the tag and the time, so it records the deploy and runs `ops-check`.
