@@ -1,5 +1,12 @@
 services:
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      start_interval: 500ms
+
   api:
+    healthcheck:
+      start_interval: 500ms
     environment:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
@@ -8,7 +15,13 @@ services:
       SMTP_USERNAME: ""
       SMTP_PASSWORD: ""
 
+  web:
+    healthcheck:
+      start_interval: 500ms
+
   proxy:
+    healthcheck:
+      start_interval: 500ms
     ports: !override
       - 127.0.0.1:24318:8080
 
