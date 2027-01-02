@@ -70,13 +70,14 @@ function measure(suite, floor, since) {
 }
 
 function main(args) {
-  if (args.length > 1 || (args.length === 1 && args[0] !== '--web-only')) {
-    console.error('usage: node scripts/coverage.mjs [--web-only]');
+  const only = { '--web-only': 'web', '--go-only': 'go' }[args[0]];
+  if (args.length > 1 || (args.length === 1 && !only)) {
+    console.error('usage: node scripts/coverage.mjs [--web-only | --go-only]');
     return 2;
   }
   const floorPath = path.join(root, floorFile);
   const floor = statSync(floorPath, { throwIfNoEntry: false }) ? JSON.parse(readFileSync(floorPath, 'utf8')) : {};
-  const suites = args[0] === '--web-only' ? ['web'] : ['go', 'web'];
+  const suites = only ? [only] : ['go', 'web'];
   const measured = suites.map((suite) => measure(suite, floor[suite], process.env.COVERAGE_SINCE));
   console.log(`coverage: ${measured.map((m) => m.text).join(', ')}`);
   const base = baseFloor();

@@ -7,6 +7,8 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 
 - `scripts/ci.sh`, which CI's `ci` job runs, is also the local gate.
   It needs Docker, and runs the gitleaks scan of every commit reachable from `HEAD`, a tag or a remote-tracking ref (a shallow clone fails it), `npm test`, actionlint over `.github/workflows/`, the Vale prose lint, the production overlay check, `scripts/test-api.sh`, the coverage floors, the sqlc drift check, the schema reference check and the web production build, stopping at the first failure, and `--fast` runs only the gitleaks scan of the commits that no tag or remote-tracking ref holds yet, `npm test` and the web coverage floor.
+  The gate runs in four parts, one after another: `checks` (the secret scan, the root tests, the two lints, the overlay, sqlc and schema checks, and the web build), `scripts` (the tests of the Windows scripts), `web` (the web type-check, ESLint, unit tests and coverage floor) and `go` (`scripts/test-api.sh` and the Go coverage floor).
+  `--part <name>` runs one of them, which is how CI runs all four at once.
   Without Docker, `--fast` says that it did not scan, and goes on.
 
 ## Prose lint
@@ -22,7 +24,7 @@ To run them, follow [Run the checks](../how-to/run-the-checks.md).
 
 ## Coverage floors
 
-- `scripts/coverage.mjs` holds the floors in `coverage-floor.json`: Go statement coverage from the profile `scripts/test-api.sh` writes and web line coverage from the `lcov.info` report the web unit tests write (`--web-only` checks only the web one), each floor starting from that suite's measured total rounded down to a whole percent and the web floor then one point lower, because web coverage counts only the files the tests load and differs between Windows and Linux.
+- `scripts/coverage.mjs` holds the floors in `coverage-floor.json`: Go statement coverage from the profile `scripts/test-api.sh` writes and web line coverage from the `lcov.info` report the web unit tests write (`--web-only` checks only the web one and `--go-only` only the Go one), each floor starting from that suite's measured total rounded down to a whole percent and the web floor then one point lower, because web coverage counts only the files the tests load and differs between Windows and Linux.
   It fails when a report is missing or older than the `ci.sh` run (`COVERAGE_SINCE`), when a suite is below its floor, and when a floor is lower than the one at the merge base of `HEAD` and `origin/main`; when it cannot read that copy it prints `not compared:` with the reason.
 - Web coverage counts only the files the unit tests load, without stylesheets, `test/` and `e2e/`, so it shows drops, not how much of the app is tested.
 
