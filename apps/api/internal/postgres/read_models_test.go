@@ -5,12 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+	"nowment/api/internal/postgres/gen"
 	"nowment/api/internal/readmodels"
 	"nowment/api/internal/thoughts"
 	"nowment/api/internal/wishlist"
@@ -539,5 +543,91 @@ func TestWrittenDaysAreTenantScopedOrderedAndSkipBlankEntries(t *testing.T) {
 	encoded, err := json.Marshal(none)
 	if err != nil || string(encoded) != `{"dates":[]}` {
 		t.Fatalf("empty account = %s, %v", encoded, err)
+	}
+}
+
+func TestHomeQueriesReadOnlyTheRowsTheyShow(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	user := newTestUser(t, pool)
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", user) })
+	for _, statement := range []string{
+		`INSERT INTO thoughts (user_id, content, words, excerpt, created_at, updated_at)
+		 SELECT $1, repeat('x', 1900), 5, 'x', '2026-01-01Z'::timestamptz + n * interval '1 minute', '2026-01-01Z'::timestamptz + n * interval '1 minute'
+		 FROM generate_series(1, 400) AS n`,
+		`INSERT INTO daily_entries (user_id, date, content, words, excerpt, created_at, updated_at)
+		 SELECT $1, '2026-09-02'::date - n, repeat('x', 1900), 5, 'x', now(), now()
+		 FROM generate_series(1, 400) AS n`,
+	} {
+		if _, err := pool.Exec(ctx, statement, user); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, "VACUUM ANALYZE thoughts, daily_entries"); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rowsRead := func(table string) (rows int64) {
+		t.Helper()
+		if err := tx.QueryRow(ctx, "SELECT seq_tup_read + idx_tup_fetch FROM pg_stat_xact_user_tables WHERE relname = $1", table).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	thoughtsBefore, daysBefore := rowsRead("thoughts"), rowsRead("daily_entries")
+	queries := gen.New(tx)
+	recent, err := queries.ListRecentThoughts(ctx, user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	today := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)
+	year, err := queries.ListDashboardEntries(ctx, gen.ListDashboardEntriesParams{
+		UserID: user, Date: pgtype.Date{Time: today.AddDate(0, 0, -370), Valid: true}, Date_2: pgtype.Date{Time: today.AddDate(0, 0, 1), Valid: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	streak, err := NewStore(tx).GetStreak(ctx, user, "2026-09-02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recent) != 3 || len(year) != 370 || streak.Count != 400 {
+		t.Fatalf("%d thoughts, %d days of activity, a streak of %d; want 3, 370 and 400", len(recent), len(year), streak.Count)
+	}
+	if got := rowsRead("thoughts") - thoughtsBefore; got != 3 {
+		t.Errorf("the recent thoughts query read %d thoughts to show 3", got)
+	}
+	if got := rowsRead("daily_entries") - daysBefore; got > 40 {
+		t.Errorf("the day queries read %d rows for dates and word counts that the index holds", got)
+	}
+}
+
+func TestHomeIndexMigrationCanRunAgainAfterACutRun(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	for _, step := range []struct {
+		file string
+		want int
+	}{{"up", 2}, {"down", 0}, {"down", 0}, {"up", 2}} {
+		body, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", "000024_index_home."+step.file+".sql"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, string(body)); err != nil {
+			t.Fatalf("%s on a schema it already reached: %v", step.file, err)
+		}
+		var got int
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM pg_indexes WHERE indexname IN ('thoughts_user_updated', 'daily_entries_user_date_words')").Scan(&got); err != nil || got != step.want {
+			t.Fatalf("after %s: %d indexes, %v; want %d", step.file, got, err, step.want)
+		}
 	}
 }
