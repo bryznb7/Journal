@@ -19,6 +19,9 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 ## Adding audio
 
 - "Record audio" asks for the microphone with `getUserMedia` and records with `MediaRecorder` in the first type `recorderType` finds supported (`audio/webm;codecs=opus`, `audio/webm`, then `audio/mp4`), shows "Recording m:ss of 10:00" and stops by itself at 10 minutes (`MAX_AUDIO_SECONDS`); "Stop" saves it.
+- A stopped recording is held in the tab's memory by `lib/recordings.ts` until the server has it, also after leaving the day or thought (ADR 0122).
+  When the upload fails, the strip shows "Recording not saved (m:ss)." with the reason and Try again (the same media id), Download (`recording-<date>.<ext>`) and Discard, which asks first.
+  On other pages the shell shows "Recordings not saved:" with a link to each day or thought, and the browser asks before the page closes while a recording is held.
 - "Add audio file" takes an `audio/*`, `.webm`, `.m4a` or `.ogg` file; `prepareAudio` accepts a file a browser labels `video/webm`, `video/mp4` or `video/ogg` as audio and refuses any other type that is not `audio/`.
 
 ## Upload

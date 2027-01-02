@@ -7,7 +7,7 @@ export const MAX_AUDIO_SECONDS = 600;
 export const PHOTO_SIDE = 2048;
 export const THUMB_SIDE = 320;
 export const PHOTO_QUALITY = 0.85;
-const SEAL_OVERHEAD = 28;
+export const SEAL_OVERHEAD = 28;
 
 export const mediaMessages = {
   undecodable: "This browser can't open that picture. Try a JPEG or PNG, or add it from the phone that took it.",

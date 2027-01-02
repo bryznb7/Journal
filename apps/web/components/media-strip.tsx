@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { useNowment } from "./app-shell";
+import { ConfirmDialog } from "./confirm-dialog";
 import { icons } from "./icons";
 import { usePopover } from "./use-popover";
 import { useResetOn } from "./use-reset-on";
 import {
-  deleteMedia, formatDuration, listMedia, MAX_AUDIO_SECONDS, mediaMessages, openMedia, openMeta, prepareAudio, preparePhoto, recorderType, uploadMedia,
+  deleteMedia, downloadBlob, formatDuration, listMedia, MAX_AUDIO_SECONDS, mediaMessages, openMedia, openMeta, prepareAudio, preparePhoto, recorderType, uploadMedia,
   type MediaItem, type MediaMeta, type MediaOwner, type Prepared
 } from "../lib/media";
+import { recordingFileName, recordings, type Recording as UnsavedRecording } from "../lib/recordings";
 import styles from "./media-strip.module.css";
 
 type Shown = { item: MediaItem; meta: MediaMeta | null; thumb?: string; audio?: string };
@@ -22,10 +24,12 @@ const keyOf = (owner: MediaOwner) => "date" in owner ? `d:${owner.date}` : `t:${
 
 const ownerOf = (key: string): MediaOwner => key.startsWith("d:") ? { date: key.slice(2) } : { thoughtId: Number(key.slice(2)) };
 
+const noRecordings: readonly UnsavedRecording[] = [];
+
 type Pending = { entry: Shown; index: number; timer: ReturnType<typeof setTimeout> };
 
 export function MediaStrip({ owner, subject, editable = true, compact = false }: { owner: MediaOwner; subject: string; editable?: boolean; compact?: boolean }) {
-  const { plainApi, vault } = useNowment();
+  const { plainApi, userId, vault } = useNowment();
   const ids = useId();
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, rootRef: menuRoot, buttonRef: menuButton } = usePopover();
   const stopButton = useRef<HTMLButtonElement>(null);
@@ -37,6 +41,8 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   const [draft, setDraft] = useState<{ prepared: Prepared; preview: string; caption: string } | null>(null);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [discarding, setDiscarding] = useState<string | null>(null);
+  const allUnsaved = useSyncExternalStore(recordings.watch, recordings.list, () => noRecordings);
   const [undo, setUndo] = useState<Pending | null>(null);
   const pending = useRef<Pending | null>(null);
   const [viewer, setViewer] = useState<{ url: string; alt: string; width: number; height: number } | null>(null);
@@ -82,12 +88,18 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       .then(async (list) => {
         const described = await Promise.all(list.items.map((item) => describe(item, controller.signal)));
         if (controller.signal.aborted) return;
-        setShown(described);
+        setShown((current) => [...described, ...current.filter((entry) => !described.some(({ item }) => item.id === entry.item.id))]);
         setState("ready");
       })
       .catch(() => { if (!controller.signal.aborted) setState("error"); });
     return () => controller.abort();
   }, [describe, ownerKey, plainApi]);
+
+  useEffect(() => recordings.watch((saved) => {
+    if (!saved || saved.recording.userId !== userId || keyOf(saved.recording.owner) !== ownerKey) return;
+    const entry: Shown = { item: saved.item, meta: saved.recording.prepared.meta };
+    setShown((current) => current.some(({ item }) => item.id === entry.item.id) ? current : [...current, entry]);
+  }), [ownerKey, userId]);
 
   const fail = (error: unknown) => setMessage(error instanceof Error && error.message ? error.message : "Nowment couldn't save that. Try again.");
 
@@ -152,7 +164,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       setRecording(null);
       const blob = new Blob(chunks, { type: recorder.mimeType || type });
       if (blob.size === 0) return;
-      void save(prepareAudio(blob, "", (Date.now() - started) / 1000), "Saving recording…").catch(fail);
+      try { void recordings.add({ userId, api: plainApi, vault }, owner, prepareAudio(blob, "", (Date.now() - started) / 1000)); } catch (error) { fail(error); }
     };
     recorder.start(1000);
     setElapsed(0);
@@ -245,7 +257,10 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   };
 
   const altFor = (entry: Shown) => entry.meta?.caption || `Photo from ${subject}`;
-  const empty = state === "ready" && shown.length === 0 && !draft;
+  const unsaved = allUnsaved.filter((recording) => recording.userId === userId && keyOf(recording.owner) === ownerKey);
+  const unsent = unsaved.filter(({ failure }) => failure !== null);
+  const focusAdd = () => requestAnimationFrame(() => menuButton.current?.focus());
+  const empty = state === "ready" && unsaved.length === 0 && shown.length === 0 && !draft;
   if (!editable && (state !== "ready" || shown.length === 0)) return null;
 
   const pickers = <>
@@ -271,6 +286,23 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
         {editable && <button type="button" className={`plain ${styles.delete}`} onClick={() => remove(entry)} aria-label={`Delete ${entry.item.kind === "photo" ? altFor(entry) : entry.meta?.name || "recording"}`}>Delete</button>}
       </li>)}
     </ul>}
+    {unsent.length > 0 && <ul className={styles.items}>
+      {unsent.map((recording) => {
+        const length = formatDuration(recording.prepared.meta.duration ?? 0);
+        const named = <span className="visually-hidden"> recording of {length}</span>;
+        return <li key={recording.id} className={styles.audio}>
+          <p className={styles.error} role="alert">Recording not saved ({length}). {recording.failure}</p>
+          <p className={styles.note}>It is kept only while Nowment stays open in this tab.</p>
+          <div className={styles.actions}>
+            <button type="button" className="secondary" onClick={() => { void recordings.retry(recording.id); focusAdd(); }}>Try again{named}</button>
+            <button type="button" className="secondary" onClick={() => downloadBlob(recordingFileName(recording), recording.prepared.file)}>Download{named}</button>
+            <button type="button" className="secondary" onClick={() => setDiscarding(recording.id)}>Discard{named}</button>
+          </div>
+        </li>;
+      })}
+    </ul>}
+    {discarding && <ConfirmDialog title="Discard this recording?" description="It was not saved. Discarding deletes it for good." confirmLabel="Discard recording" onClose={() => setDiscarding(null)}
+      onConfirm={async () => { recordings.discard(discarding); setDiscarding(null); focusAdd(); }} />}
     {empty && editable && !compact && <p className={styles.note}>No photos or audio yet.</p>}
     {undo && <p className={styles.undo} role="status">{undo.entry.item.kind === "photo" ? "Photo deleted." : "Audio deleted."} <button type="button" className="plain" onClick={restore}>Undo</button></p>}
     {draft && <div className={styles.draft}>
@@ -305,6 +337,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       {pickers}
     </div>}
     {recording && <p className={styles.recording} role="status" aria-live="polite">Recording {formatDuration(elapsed)} of {formatDuration(MAX_AUDIO_SECONDS)}</p>}
+    {unsaved.length > unsent.length && <p className={styles.note} role="status">Saving recording…</p>}
     {busy && <p className={styles.note} role="status">{busy}</p>}
     {message && <p className={styles.error} role="alert">{message}</p>}
     {viewer && <dialog ref={dialog} className={styles.viewer} aria-label={viewer.alt} onClose={closeViewer} onCancel={closeViewer}>

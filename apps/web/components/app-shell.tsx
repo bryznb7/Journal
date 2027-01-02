@@ -22,6 +22,7 @@ import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
 import { forgetThisDevice } from "../lib/push";
+import { recordings, type Recording } from "../lib/recordings";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
 import { isBlankEntry } from "../lib/dashboard-stats";
@@ -83,6 +84,8 @@ export function useNowment(): NowmentContext {
   return value;
 }
 
+const noRecordings: readonly Recording[] = [];
+
 const reloadPage = () => location.reload();
 
 async function signedOutElsewhere(userId: string | null) {
@@ -140,7 +143,8 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const isMac = useClientValue(() => /Mac|iPhone|iPad/.test(navigator.platform), false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState("");
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState<"" | "writing" | "recordings">("");
+  const unsavedRecordings = useSyncExternalStore(recordings.watch, recordings.list, () => noRecordings);
   const today = useLocalToday(renderedToday ?? localDateString());
   const dayClaims = useRef(new Map<string, number>());
   const [journalKey, setJournalKey] = useState<CryptoKey | null | undefined>(undefined);
@@ -181,6 +185,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const signOutNow = useCallback(async () => {
     await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
+    recordings.clear();
     await forgetDeviceKey(Number(userId)).catch(() => {});
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
@@ -189,7 +194,8 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   const signOut =useCallback(async () => {
     try {
-      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut(true); return; }
+      if (recordings.list().length > 0) { setConfirmSignOut("recordings"); return; }
+      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut("writing"); return; }
       await signOutNow();
     } catch (e) { setStatus((e as Error).message, "error"); }
   }, [setStatus, signOutNow, userId]);
@@ -202,6 +208,10 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     } catch { return "[]"; }
   }, "[]");
   const drafts = useMemo(() => JSON.parse(draftList) as { href: string; label: string }[], [draftList]);
+
+  const recordingLinks = pendingDraftLinks([...new Set(unsavedRecordings.filter(({ failure }) => failure !== null)
+    .map(({ owner }) => "date" in owner ? `nowment:${userId}:journal:${owner.date}` : `nowment:${userId}:thought:${owner.thoughtId}`))], userId ?? "", today)
+    .filter(({ href }) => href !== pathname);
 
   const applySettings = useCallback((value: Settings, savingSince: number | null = null) => {
     const next = validSettings(value);
@@ -466,6 +476,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
                     : ready && unlocked
                       ? <>
                         {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
+                        {recordingLinks.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Recordings not saved: {recordingLinks.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
                         {children}
                       </>
                       : <ShellSkeleton pathname={pathname} />}
@@ -496,7 +507,8 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
           <button type="button" onClick={signOut}>Sign out</button>
         </div>
       )}
-      {signedIn && confirmSignOut && <ConfirmDialog title="Sign out and lose unsaved writing?" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
+      {signedIn && confirmSignOut === "writing" && <ConfirmDialog title="Sign out and lose unsaved writing?" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
+      {signedIn && confirmSignOut === "recordings" && <ConfirmDialog title="Sign out and lose unsaved recordings?" description="A recording is not saved yet. Signing out deletes it, with any unsaved writing on this device." confirmLabel="Sign out and delete unsaved recordings" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
       {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>
