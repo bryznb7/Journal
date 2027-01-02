@@ -16,6 +16,18 @@ Use this page to look up what surrounds every signed-in page: the session check,
 
 - The app implements dashboard, year in review, week review, life in weeks, journal, memories, thoughts, goals (`/wishlist`), settings (which holds the account panes; `/account` redirects there), print, search, sign-in, sign-up, verification, and password recovery routes.
 
+## Moving between pages
+
+- The five tabs, Previous day, Next day and Today are `PageLink`s with `atOnce` (`components/page-link.tsx`): one second after the page's last open read, and after the window's `load` event, the shell sets `pagesAhead`, their payloads and JavaScript are fetched ahead, and a tap then shows the new page without waiting for the server ([ADR 0115](../adr/0115-the-main-pages-are-fetched-ahead.md)).
+- `/journal` does not count as loaded; its hop to today's page comes first.
+- Nothing is fetched ahead with data saver on or on a 2G connection (`savesData` in `lib/open-pages.ts`); a tap then waits for the server.
+- A page fetched ahead is kept for one hour (`experimental.staleTimes` in `next.config.ts`), in the memory of the tab only.
+- The Journal tab links to `/journal` until the pages are fetched ahead, then to `/journal/{today}`, and works out today again at the tap.
+- The first read after a move to Home, a journal day, Thoughts, Memories or Goals decides whether Nowment can be reached: on a network error, a 502 to 504 or a timeout, the shell loads the page in full, which the service worker answers with the offline page.
+  After four seconds without an answer the shell asks for the page with `HEAD` and does the same when that gets none within ten seconds.
+  It stays on the page when no service worker is in control, when this device holds unsent writing, or while a field has focus.
+- While this device holds unsent writing, a `PageLink` or `pages.open` asks the server with `HEAD` first and leaves the page only on the answer, so autosave can still send the text; no answer means a full page load, and a newer tap replaces an older one.
+
 ## Sidebar, top bar and account menu
 
 - The sidebar and account menu are implemented in `apps/web/components/app-shell.tsx`, styled by `components/app-shell.module.css`.
