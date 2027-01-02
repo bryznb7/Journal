@@ -4,6 +4,7 @@ Status: Accepted.
 Recorded: 2026-12-01, from code comments.
 Amended: 2026-12-31, the e2e stack runs beside `nowment-self` on its own ports, and reads no settings file (issue #202).
 Amended: 2026-12-31, two workers run the tests, each with an account of its own (issue #189).
+Amended: 2027-01-01, tests are shared out one by one and not by file, across six shards ([0100](0100-ci-runs-only-what-a-change-can-affect.md)).
 
 ## Context
 

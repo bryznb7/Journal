@@ -99,10 +99,15 @@ jobs:
       - run: npm --prefix apps/web audit --omit=dev
 
   e2e:
+    name: e2e (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.e2e != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -118,24 +123,14 @@ jobs:
           npm --prefix apps/web ci
           npx --prefix apps/web playwright install --no-shell chromium
           wait "$images"
-      - run: bash scripts/e2e-ci.sh
+      - run: bash scripts/e2e-ci.sh --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:
-          name: e2e-traces
+          name: e2e-traces-${{ matrix.shard }}
           path: apps/web/test-results/
           retention-days: 3
           if-no-files-found: ignore
-      - if: github.event_name == 'pull_request' && needs.plan.outputs.e2e_key != ''
-        run: echo "e2e passed" > "$RUNNER_TEMP/e2e-passed.txt"
-      - uses: actions/upload-artifact@v7
-        if: github.event_name == 'pull_request' && needs.plan.outputs.e2e_key != ''
-        continue-on-error: true
-        with:
-          name: e2e-passed-${{ needs.plan.outputs.e2e_key }}
-          path: ${{ runner.temp }}/e2e-passed.txt
-          retention-days: 30
-          overwrite: true
 
   n1:
     name: n-1 compatibility
@@ -203,6 +198,16 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26
+      - if: github.event_name == 'pull_request' && needs.e2e.result == 'success' && needs.plan.outputs.e2e_key != ''
+        run: echo "e2e passed" > "$RUNNER_TEMP/e2e-passed.txt"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request' && needs.e2e.result == 'success' && needs.plan.outputs.e2e_key != ''
+        continue-on-error: true
+        with:
+          name: e2e-passed-${{ needs.plan.outputs.e2e_key }}
+          path: ${{ runner.temp }}/e2e-passed.txt
+          retention-days: 30
+          overwrite: true
       - env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/ci-plan.mjs result

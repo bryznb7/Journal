@@ -60,6 +60,16 @@ function api(run, url) {
   return JSON.parse(r.stdout);
 }
 
+const shardName = (job, shard, total) => `${job} (${shard}/${total})`;
+
+function jobPassed(jobs, job) {
+  const passed = new Set(jobs.filter((j) => j.conclusion === 'success').map((j) => j.name));
+  const totals = jobs.map((j) => /^(.+) \(\d+\/(\d+)\)$/.exec(j.name)).filter((m) => m?.[1] === job).map((m) => Number(m[2]));
+  if (!totals.length) return passed.has(job);
+  const total = Math.max(...totals);
+  return Array.from({ length: total }, (_, i) => shardName(job, i + 1, total)).every((name) => passed.has(name));
+}
+
 function findPass(run, repository, name, job) {
   const base = `repos/${repository}/actions`;
   try {
@@ -68,7 +78,7 @@ function findPass(run, repository, name, job) {
       const source = api(run, `${base}/runs/${from.id}`);
       if (source.event !== 'pull_request' || source.path !== workflow) continue;
       const { jobs } = api(run, `${base}/runs/${from.id}/jobs?filter=all&per_page=100`);
-      if (jobs.some((j) => j.name === job && j.conclusion === 'success')) return { url: source.html_url };
+      if (jobPassed(jobs, job)) return { url: source.html_url };
     }
     return { why: 'no pull request run has recorded a pass with the same inputs' };
   } catch (error) {
