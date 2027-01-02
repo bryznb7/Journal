@@ -337,7 +337,7 @@ function e2e(t, { releaseEnv, releaseEnvPath, running = '', starts = false } = {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const sub of ['scripts', 'deploy', 'stubs']) mkdirSync(path.join(dir, sub));
   mkdirSync(path.join(dir, 'apps', 'web', 'lib'), { recursive: true });
-  for (const file of ['scripts/e2e-ci.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
+  for (const file of ['scripts/e2e-ci.sh', 'scripts/docker-up.sh', 'scripts/flags.mjs', 'apps/web/lib/flags.json']) {
     copyFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), path.join(dir, file));
   }
   const stub = '#!/usr/bin/env bash\necho "$* envfile=${COMPOSE_DISABLE_ENV_FILE:-read}${COMPOSE_ENV_FILES:-} version=${NOWMENT_VERSION:-} api=${NOWMENT_API_DIGEST:-} web=${NOWMENT_WEB_DIGEST:-}" >> "$DOCKER_LOG"\ncase "$*" in *" up "*) exit "$UP";; ps\\ *) echo "$RUNNING";; esac\nexit 0\n';

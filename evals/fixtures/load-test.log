@@ -1,0 +1,40 @@
+✔ every path named in the docs pages exists (15.514408ms)
+✔ no maintained doc or skill points to a README section that moved (6.028816ms)
+✔ a registry entry needs a valid name, date, issue and on (1.450456ms)
+✔ a flag older than 60 days is stale (0.246853ms)
+✔ the committed registry is valid, and e2e and compose pass the setting (0.394162ms)
+✖ load test drives register, verify and journal traffic through the fakes (2563.756713ms)
+✔ load test exits 1 on a journal 500 (2550.393236ms)
+✔ load test exits 1 on a verify that always answers 401 (2544.768638ms)
+✔ load test exits 1 on a register 403 (2540.007019ms)
+✔ load test exits 1 on a failing health check (2551.968251ms)
+✔ load test exits 2 before any request on https or a missing option (136.042703ms)
+ℹ suites 1
+ℹ pass 177
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 59347.240404
+
+✖ failing tests:
+
+test at test/load-test.test.js:81:1
+✖ load test drives register, verify and journal traffic through the fakes (2563.756713ms)
+  AssertionError [ERR_ASSERTION]: register 2 gap
+      at TestContext.<anonymous> (file:///home/runner/work/Journal/Journal/test/load-test.test.js:105:55)
+      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+##[error]Process completed with exit code 1.
+Post job cleanup.
+[command]/usr/bin/git version
+git version 2.56.1
+Temporarily overriding HOME='/home/runner/work/_temp/3008183e-83b5-49f1-a88c-b660b2be9a0f' before making global git config changes

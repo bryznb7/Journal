@@ -52,6 +52,7 @@ if [ -n "${NOWMENT_E2E_RELEASE_ENV:-}" ]; then
   up_args=(up -d --wait)
 fi
 
+bash scripts/docker-up.sh
 unset COMPOSE_ENV_FILES
 export COMPOSE_DISABLE_ENV_FILE=1
 auth=$root/apps/web/.auth

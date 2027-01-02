@@ -159,7 +159,8 @@ Code:
 
 - `test/`: the tests of the scripts, the skills and the docs.
 - `apps/web/test/` and `apps/web/e2e/`: the web unit tests and the end-to-end tests.
-- `scripts/ci.sh`, `scripts/test-api.sh`, `scripts/coverage.mjs`, `scripts/comments.mjs`, `scripts/docs-check.mjs`, `scripts/prose.sh`, `scripts/schema-doc.sh` and `scripts/schema-doc.sql`: the gate and its checks.
+- `scripts/ci.sh`, `scripts/test-api.sh`, `scripts/coverage.mjs`, `scripts/comments.mjs`, `scripts/docs-check.mjs`, `scripts/prose.sh`, `scripts/schema-doc.sh`, `scripts/schema-doc.sql` and `scripts/docker-up.sh`: the gate, its checks, and the script that starts Docker for them.
+- `scripts/next-number.mjs`: the next migration or ADR number that no branch holds.
 - `scripts/ci-plan.mjs`: which CI jobs run, and whether a pull request may merge.
 - `scripts/e2e-ci.sh`, `scripts/e2e-account.mjs`, `scripts/n1.mjs`, `scripts/n1-compat.sh` and `scripts/load-test.mjs`: the runs against a throwaway stack.
 - `scripts/store-assets.mjs`: the Google Play images.
@@ -187,6 +188,7 @@ Code:
 - `scripts/sdlc-labels.mjs`, `scripts/sdlc-release.mjs`, `scripts/sdlc-measures.mjs` and `scripts/flags.mjs`: labels, the deploy log, the monthly measures and feature flags.
 - `scripts/ops-check.mjs`: the checks from outside the server.
 - `docs/agents/`: the settings Matt's skills read.
+- `evals/`: replays of recurring agent failures that score `AGENTS.md`, the skills and the scripts (`evals/README.md`).
 
 Pages:
 

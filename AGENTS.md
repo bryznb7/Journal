@@ -6,7 +6,10 @@ Nowment is a self-hosted multi-user journal: a Go API (`apps/api`) and a Next.js
 
 - **Every change goes through `/sdlc`** ([`.claude/skills/sdlc/SKILL.md`](.claude/skills/sdlc/SKILL.md)): it sizes the change and runs the matching path. Only the owner can start it, so when asked for a change directly, ask the owner to run `/sdlc <the request>`. Specs and tickets live in GitHub issues ([ADR 0082](docs/adr/0082-changes-go-through-sdlc.md)); `docs/superpowers/` holds earlier specs and plans, read as history.
 - **Code carries no comments** ([ADR 0001](docs/adr/0001-code-carries-no-comments.md)): a decision goes into an ADR, a shortcut into a GitHub issue. `npm test` enforces it with a ratchet; `/delete-comment` clears what is left.
+- **A branch starts from the current `main`**: `git fetch origin`, then `git switch -c bryznb7/<topic> origin/main`, because the local `main` is often days behind. `node scripts/next-number.mjs migration` (or `adr`) prints the next number that no branch holds; tell the owner about each file it lists from another branch.
 - **Commit verified work** without being asked, once the verification gate is green, with a Conventional Commits message whose body gives what changed, why, and the verification evidence.
+- **A failure that is not the change's own** (a flaky test, a stale page) becomes a GitHub issue before the work ends, with its evidence: `gh issue create`. Name a cause only when the evidence shows it; otherwise write "cause unknown".
+- **The owner's PC has no Python**: `python` and `python3` exit with 49. Script with Node.
 
 ## Owner's calls
 
@@ -31,7 +34,7 @@ Treat every running stack as holding real journals. Journal text, email addresse
 - A change to the docs: `npm test` and `bash scripts/prose.sh` pass.
 - Any other change: `npm test` passes (root tests, then the web type-check, ESLint and unit tests).
 
-GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run in Git Bash. A new worktree needs `npm --prefix apps/web ci` first. Go and sqlc run only in Docker: when `docker info` fails, report those checks as unverified and ask the owner to start Docker Desktop. `apps/api/internal/postgres/gen/` is sqlc output: change the SQL under `apps/api/db/`, then regenerate with the sqlc line in `scripts/ci.sh`, using `generate` in place of `diff`.
+GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run in Git Bash. A new worktree needs `npm --prefix apps/web ci` first. Go, sqlc and the prose lint run only in Docker: when `docker info` fails, start it yourself with `bash scripts/docker-up.sh`, and report those checks as unverified only when that script fails. `apps/api/internal/postgres/gen/` is sqlc output: change the SQL under `apps/api/db/`, then regenerate with the sqlc line in `scripts/ci.sh`, using `generate` in place of `diff`.
 
 ## Where things are
 
@@ -40,6 +43,7 @@ GitHub Actions runs `bash scripts/ci.sh` on every pull request. Bash scripts run
 - [`docs/adr/`](docs/adr/README.md): why the code is the way it is. Read the ADRs for an area before changing a decision there.
 - `GLOSSARY.md`: the domain language, created by the first `/grill-with-docs` run.
 - [`docs/how-to/`](docs/how-to/README.md): the server runbook, as how-to pages.
+- [`evals/`](evals/README.md): scores this file, the skills and the scripts by replaying past agent failures. After changing one of them, run the cases it concerns before and after; each run uses the owner's plan limits, so ask first.
 
 ## Agent skills
 

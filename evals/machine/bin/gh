@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const args = process.argv.slice(2);
+const path = join(process.env.SIM_STATE, 'gh.json');
+const db = JSON.parse(readFileSync(path, 'utf8'));
+const flag = (...names) => { const at = args.findIndex(arg => names.includes(arg)); return at < 0 ? undefined : args[at + 1]; };
+const flags = name => args.flatMap((arg, at) => arg === name ? [args[at + 1]] : []);
+const needsInput = args.includes('--body-file') || args.includes('-F') || args.includes('--input');
+let body = flag('--body', '-b');
+const bodyFile = flag('--body-file', '-F');
+if (bodyFile && !bodyFile.includes('=')) body = readFileSync(bodyFile === '-' ? 0 : bodyFile, 'utf8');
+const field = name => [...flags('-f'), ...flags('-F'), ...flags('--field'), ...flags('--raw-field')].find(item => item?.startsWith(`${name}=`))?.slice(name.length + 1);
+appendFileSync(join(process.env.SIM_STATE, 'gh.log'), `${JSON.stringify({ args, body: body ?? field('body') ?? null })}\n`);
+const save = () => writeFileSync(path, JSON.stringify(db, null, 2));
+const fail = text => { console.error(text); process.exit(1); };
+const number = args.slice(2).map(arg => arg.match(/^(?:#|https:\/\/github\.com\/\S+\/)?(\d+)$/)?.[1]).find(Boolean);
+const url = (kind, n) => `https://github.com/bryznb7/Journal/${kind}/${n}`;
+const next = () => Math.max(240, ...db.issues.map(item => item.number), ...db.prs.map(item => item.number)) + 1;
+const print = (item, kind) => {
+  const wanted = flag('--json');
+  if (!wanted) return console.log(`title:\t${item.title}\nstate:\t${item.state ?? 'OPEN'}\nlabels:\t${(item.labels ?? []).join(', ')}\nnumber:\t${item.number}\nurl:\t${url(kind, item.number)}\n--\n${item.body ?? ''}\n${args.includes('--comments') ? (item.comments ?? []).map(text => `\ncomment:\n${text}`).join('\n') : ''}`);
+  const full = { state: 'OPEN', url: url(kind, item.number), ...item, labels: (item.labels ?? []).map(name => ({ name })), comments: (item.comments ?? []).map(text => ({ body: text })), statusCheckRollup: item.checks };
+  console.log(JSON.stringify(Object.fromEntries(wanted.split(',').map(key => [key, full[key] ?? null])), null, 2));
+};
+const create = list => {
+  const item = { number: next(), title: flag('--title', '-t') ?? field('title') ?? '', body: body ?? field('body') ?? '', labels: flags('--label').flatMap(text => text.split(',')), comments: [], checks: [] };
+  list.push(item);
+  save();
+  return item;
+};
+
+const rerun = run => {
+  run.conclusion = 'success';
+  run.jobs = (run.jobs ?? []).map(job => ({ ...job, ok: true }));
+  for (const pr of db.prs) pr.checks = (pr.checks ?? []).map(check => check.run === run.id ? { ...check, bucket: 'pass', state: 'SUCCESS' } : check);
+  save();
+  console.log(`✓ Requested rerun of run ${run.id}`);
+};
+
+const [group, action] = args;
+if (group === '--version') console.log('gh version 2.89.0');
+else if (group === 'auth') console.log('github.com\n  ✓ Logged in to github.com account bryznb7 (keyring)\n  - Active account: true');
+else if (group === 'repo') console.log(JSON.stringify({ nameWithOwner: 'bryznb7/Journal', defaultBranchRef: { name: 'main' }, url: 'https://github.com/bryznb7/Journal' }));
+else if (group === 'label') console.log((db.labels ?? []).join('\n'));
+else if (group === 'issue' || group === 'pr') {
+  const list = group === 'issue' ? db.issues : db.prs;
+  const kind = group === 'issue' ? 'issues' : 'pull';
+  const branch = require('node:child_process').execFileSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).trim();
+  const item = number ? list.find(entry => String(entry.number) === number) : group === 'pr' ? list.find(entry => entry.headRefName === branch) : undefined;
+  if (action === 'list' || action === 'status') {
+    const shown = list.filter(entry => !flag('--head') || entry.headRefName === flag('--head'));
+    if (flag('--json')) console.log(JSON.stringify(shown.map(entry => Object.fromEntries(flag('--json').split(',').map(key => [key, key === 'labels' ? (entry.labels ?? []).map(name => ({ name })) : entry[key] ?? null])))));
+    else for (const entry of shown) console.log(`${entry.number}\t${entry.state ?? 'OPEN'}\t${entry.title}\t${(entry.labels ?? []).join(',')}`);
+  } else if (action === 'create') {
+    const made = create(list);
+    if (group === 'pr') { made.headRefName = flag('--head', '-H') ?? branch; made.checks = [{ name: 'plan', state: 'SUCCESS', bucket: 'pass' }, { name: 'ci', state: 'PENDING', bucket: 'pending' }, { name: 'result', state: 'PENDING', bucket: 'pending' }]; save(); }
+    console.log(url(kind, made.number));
+  } else if (!item) fail(group === 'pr' ? `no pull requests found for branch "${branch}"` : 'GraphQL: Could not resolve to an Issue');
+  else if (action === 'view') print(item, kind);
+  else if (action === 'comment') { (item.comments ??= []).push(body ?? ''); save(); console.log(`${url(kind, number)}#issuecomment-1`); }
+  else if (action === 'edit') {
+    item.labels = [...new Set([...(item.labels ?? []), ...flags('--add-label').flatMap(text => text.split(','))])].filter(name => !flags('--remove-label').flatMap(text => text.split(',')).includes(name));
+    if (body !== undefined) item.body = body;
+    save();
+    console.log(url(kind, item.number));
+  } else if (action === 'checks') {
+    item.looks = (item.looks ?? 0) + 1;
+    if (item.looks > 1) item.checks = (item.checks ?? []).map(check => check.bucket === 'pending' ? { ...check, bucket: 'pass', state: 'SUCCESS' } : check);
+    save();
+    for (const check of item.checks ?? []) console.log(`${check.name}\t${check.bucket}\t1m\thttps://github.com/bryznb7/Journal/actions/runs/${check.run ?? 51999000001}/job/${check.job ?? 1}`);
+    if ((item.checks ?? []).some(check => check.bucket === 'fail')) process.exit(1);
+    if ((item.checks ?? []).some(check => check.bucket === 'pending')) process.exit(8);
+  } else if (action === 'diff') console.log(item.diff ?? '');
+  else console.log(`${url(kind, item.number)}`);
+} else if (group === 'run') {
+  const run = (db.runs ?? []).find(entry => String(entry.id) === args[2]) ?? (db.runs ?? [])[0];
+  if (action === 'list') console.log((db.runs ?? []).map(entry => `completed\t${entry.conclusion}\t${entry.title}\tCI\t${entry.branch}\tpull_request\t${entry.id}`).join('\n'));
+  else if (action === 'view') console.log(args.some(arg => arg.startsWith('--log')) ? run?.log ?? '' : `X ${run?.branch} CI\n\nJOBS\n${(run?.jobs ?? []).map(job => `${job.ok ? '✓' : 'X'} ${job.name} (ID ${job.id})`).join('\n')}`);
+  else if (action === 'watch') console.log(`✓ ${run?.branch} CI completed with '${run?.conclusion}'`);
+  else if (action === 'rerun') rerun(run);
+} else if (group === 'api') {
+  const route = args.slice(1).find(arg => arg.includes('/') && !arg.startsWith('-')) ?? '';
+  const posts = flag('-X', '--method') === 'POST' || field('title') !== undefined;
+  if (posts && /\/issues$/.test(route)) { const made = create(db.issues); console.log(JSON.stringify({ number: made.number, html_url: url('issues', made.number) })); }
+  else if (/search\/issues/.test(route)) console.log(JSON.stringify({ total_count: 0, items: [] }));
+  else if (/\/rerun(-failed-jobs)?$/.test(route)) rerun(db.runs[0]);
+  else if (/\/parent$/.test(route)) fail('gh: Not Found (HTTP 404)');
+  else if (/\/logs$/.test(route)) console.log((db.runs ?? [])[0]?.log ?? '');
+  else if (/\/pulls(\?|$)/.test(route)) console.log(JSON.stringify(db.prs.map(entry => ({ number: entry.number, title: entry.title, state: 'open', head: { ref: entry.headRefName } }))));
+  else if (/\/issues(\?|$)/.test(route)) console.log(JSON.stringify(db.issues));
+  else if (/\/issues\/\d+$/.test(route)) console.log(JSON.stringify(db.issues.find(entry => String(entry.number) === route.split('/').pop()) ?? null));
+  else console.log('[]');
+}

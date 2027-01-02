@@ -5,8 +5,9 @@ A migration runs before the new API starts, while the previous API may still be 
 
 ## Steps
 
-1. Take the next free number in `apps/api/db/migrations/` and add both files, `<number>_<name>.up.sql` and `<number>_<name>.down.sql`.
-   Migrations are numbered in sequence, so two open pull requests cannot each add one.
+1. Take the number that `node scripts/next-number.mjs migration` prints and add both files, `<number>_<name>.up.sql` and `<number>_<name>.down.sql` in `apps/api/db/migrations/`.
+   The script reads every branch on GitHub too.
+   When it lists a migration of another branch, that one must merge first, because migrations are applied in sequence: say so in the pull request.
 2. Write the up file so the previous API can run against the result: add a table, or a column that is nullable or has a default.
    Dropping or renaming something the previous API reads belongs in a later release, at least two releases and 30 days after its replacement shipped.
 3. Write the down file so it undoes the up file, and note what it loses.

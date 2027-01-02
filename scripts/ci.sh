@@ -16,11 +16,8 @@ if [ ! -d apps/web/node_modules ]; then
   exit 1
 fi
 
+$fast || bash scripts/docker-up.sh
 if ! docker info >/dev/null 2>&1; then
-  if ! $fast; then
-    echo "Docker is not reachable; start Docker Desktop (workflow lint, prose lint, the Go tests, sqlc drift, the schema reference and the production overlay check need it)." >&2
-    exit 1
-  fi
   echo "Docker is not reachable, so the new commits are not scanned for secrets." >&2
 else
   step "secret scan (gitleaks)"

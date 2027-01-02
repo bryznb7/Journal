@@ -13,7 +13,7 @@ The driver uses project `nowment-run-14318`, with the app on port 14318 and its 
 
 ## Setup
 
-Docker must answer `docker info`.
+Docker must answer `docker info`; `bash scripts/docker-up.sh` starts it.
 Once per worktree:
 
 ```bash

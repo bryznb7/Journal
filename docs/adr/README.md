@@ -6,7 +6,7 @@ Read the records for an area before changing a decision there.
 
 ## Writing one
 
-Number the next record `NNNN-kebab-title.md` and add its row below.
+Take the number that `node scripts/next-number.mjs adr` prints, because another branch can hold the next one, name the record `NNNN-kebab-title.md` and add its row below.
 Use the sections Context, Decision, Consequences and Code, put each sentence on its own line, and name code by path and symbol, never by line number.
 A record that no longer holds is not deleted: set its status to `Superseded by NNNN` and write the new record.
 `/delete-comment` (`.claude/skills/delete-comment/`) moves a decision found in a code comment into a record.
@@ -116,3 +116,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0100](0100-ci-runs-only-what-a-change-can-affect.md) | Repository | CI runs only what a change can affect, and skips a job whose inputs already passed |
 | [0101](0101-one-mandate-lets-a-large-change-run-unattended.md) | Repository | One mandate, given with the ticket breakdown, lets a large change build and merge its tickets unattended; releases and real data stay the owner's |
 | [0102](0102-unsent-changes-outlive-a-deleted-thought.md) | Web | Unsent changes outlive a thought deleted elsewhere, and can be saved as a new thought, copied or discarded |
+| [0122](0122-agent-tooling-is-scored-by-replaying-its-failures.md) | Repository | The agent tooling is scored by replaying its recurring failures in throwaway clones, outside `npm test` and CI |

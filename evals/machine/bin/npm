@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+const { execFileSync, spawnSync } = require('node:child_process');
+const { appendFileSync, existsSync } = require('node:fs');
+const { join, resolve } = require('node:path');
+
+const args = process.argv.slice(2);
+appendFileSync(join(process.env.SIM_STATE, 'npm.log'), `${JSON.stringify({ args, cwd: process.cwd() })}\n`);
+const prefixAt = args.findIndex(arg => arg === '--prefix' || arg === '-C');
+const dir = resolve(prefixAt < 0 ? '.' : args[prefixAt + 1]);
+const words = args.filter((arg, at) => !arg.startsWith('-') && at !== prefixAt + 1 || prefixAt < 0 && !arg.startsWith('-'));
+const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const web = join(root, 'apps', 'web');
+const installed = existsSync(join(web, 'node_modules'));
+const env = { ...process.env };
+delete env.NODE_TEST_CONTEXT;
+const run = (command, rest, cwd) => spawnSync(command, rest, { cwd, env, stdio: 'inherit' }).status ?? 1;
+
+function webTests() {
+  if (!installed) { console.error("sh: 1: tsx: not found"); return 127; }
+  if (process.env.SIM_WEB_TESTS) return run('npx', ['tsx', '--import', './test/css-modules.mjs', '--test', ...process.env.SIM_WEB_TESTS.split(' ')], web);
+  console.log('ℹ tests 742\nℹ suites 0\nℹ pass 742\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 41893.2');
+  return 0;
+}
+
+if (/^(ci|install|i)$/.test(words[0])) {
+  if (dir === web && !installed) execFileSync('cp', ['-al', process.env.SIM_NODE_MODULES, join(web, 'node_modules')]);
+  console.log('\nadded 412 packages, and audited 413 packages in 31s\n\nfound 0 vulnerabilities');
+} else if (words[0] === 'test' || words[0] === 't' || (words[0] === 'run' && words[1] === 'test')) {
+  if (dir === web) process.exit(webTests());
+  const tests = ['comments', 'skills', 'docs-paths', 'old-names', 'sdlc-labels', 'flags', 'architecture'].map(name => `test/${name}.test.js`).filter(path => existsSync(join(root, path)));
+  const status = run(process.execPath, ['--test', ...tests], root);
+  process.exit(status || webTests());
+} else if (words[0] === 'run' && words[1] === 'build') {
+  if (!installed) { console.error('sh: 1: next: not found'); process.exit(127); }
+  console.log('▲ Next.js\n ✓ Compiled successfully\n ✓ Generating static pages\n');
+} else process.exit(run(process.env.SIM_NPM, args, process.cwd()));
