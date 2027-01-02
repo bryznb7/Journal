@@ -29,6 +29,15 @@ For the reasons, read [Why the stack and proxy are arranged this way](../explana
 
 ## Health
 
+- The db, api, web, proxy and Mailpit health checks in `deploy/compose.yaml` all use the same times: a check every second while a container starts (`start_interval`), a check every 60 s once it is healthy (`interval`), and no failure counted in the first 90 s (`start_period`).
+  Each check tries up to five times, 2 s apart, within 30 s, and one failed check marks the container unhealthy (`retries: 1`) ([ADR 0119](../adr/0119-health-checks-are-rare-once-a-service-is-up.md)).
+- A service that stops answering shows as unhealthy after 10 to 90 s, and a service that recovers without a restart shows as healthy again within about a minute.
+  Until then, `up` can stop with `container ... is unhealthy` although the service answers; run it again a minute later.
+- `start_interval` needs Docker Engine 25 or later.
+  On an older engine, `up` stops with `can't set healthcheck.start_interval as feature require Docker Engine v25 or later` and leaves the running containers as they are.
+- The web check reads `offline.html`, a file the Next.js server sends itself, so it proves that the server answers and not that a page renders.
+  In production, `scripts/ops-check.mjs` and the uptime monitor on `/` prove that.
+- The db check asks over TCP (`pg_isready -h 127.0.0.1`), because the temporary server of a first start answers on the Unix socket before the real one accepts connections.
 - The api turns unhealthy on a database outage in every stack, because its health check calls `/api/health`, which pings the database; the proxy does so only in the local base stack, whose proxy probe also goes through `/api/health`.
 
 ## Image pins and version updates

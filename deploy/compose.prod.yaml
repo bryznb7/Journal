@@ -44,7 +44,7 @@ services:
     environment:
       NOWMENT_SITE_ADDRESS: ${NOWMENT_ORIGIN:-${DAYBOOK_ORIGIN:?set NOWMENT_ORIGIN in deploy/.env}}
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      test: ["CMD-SHELL", "for try in 1 2 3 4 5; do wget -q -T 3 -O /dev/null http://127.0.0.1:2019/config/ && exit 0; sleep 2; done; exit 1"]
 
   mailpit:
     profiles: [dev-mail]
