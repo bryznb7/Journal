@@ -3,6 +3,7 @@
 Status: Accepted.
 Recorded: 2026-12-29.
 Amended: 2026-12-31, e2e runs with two Playwright workers (issue #189).
+Amended: 2027-01-02, four Playwright workers, and tests the viewport does not change run once.
 Related: [0082](0082-changes-go-through-sdlc.md), [0084](0084-releases-are-semver-images-deployed-by-digest.md), [0087](0087-quality-checks-ratchet-against-main.md).
 
 ## Context
@@ -45,9 +46,10 @@ It uses `always()`, because a `result` skipped by a cancelled run would count as
 The `ci` job keeps the Go module and build caches between runs, saved only from `main`.
 The tests still run every time, with `-count=1`.
 
-`e2e` runs two Playwright workers in one job, each on an account of its own ([0047](0047-e2e-shared-throwaway-account.md)).
-On the CI runner the 354 tests took 6.5, 6.3 and 6.6 minutes in three runs in a row, where one worker took 11.7, and the job took a little over 8 minutes where it took 14.
-None of the three had a failed or flaky test.
+`e2e` runs four Playwright workers in one job, one for each core of the runner, each on an account of its own ([0047](0047-e2e-shared-throwaway-account.md)).
+The accessibility scans are spread over the workers, and a test tagged `@once` runs in the desktop project only.
+On the CI runner the 321 tests that remain took 4.9 and 4.5 minutes, where two workers took 7.4 for 366 tests the same day, and the whole run took 383 and 399 seconds instead of 552 to 641.
+The processor is now the limit, so more workers on one runner would not help.
 
 These were measured and left out:
 
