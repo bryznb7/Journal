@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import test from "node:test";
 import { readImportFiles, reasons, pickTooLarge } from "../lib/journal-import";
-import { EntryError, listZip, PickError, readZipItem, zipMessages } from "../lib/zip";
+import { EntryError, listZip, PickError, zipMessages, zipReader, type ZipItem } from "../lib/zip";
 import { zipBlob } from "./zip-fixture";
 
 const today = "2026-12-07";
+const readZipItem = (blob: Blob, item: ZipItem, take: (count: number) => void) => zipReader(blob, [item])(item, take);
 const MiB = 1024 * 1024;
 const read = (path: string, blob: Blob) => readImportFiles([{ path, blob }], { today, timeZone: "UTC" });
 
@@ -125,4 +126,86 @@ test("a zip64 archive is read through its locator and extra fields", async () =>
   ]);
   const reading = await read("big.zip", blob);
   assert.deepEqual(reading.days, [{ date: "2024-02-01", content: "Zip64 day one." }, { date: "2024-02-02", content: "Zip64 day two." }]);
+});
+
+const noise = (length: number, seed = 1) => new Uint8Array(length).map((_, index) => (Math.imul(index + seed, 2654435761) >>> 24) & 0xff);
+const dayName = (index: number) => `${new Date(Date.UTC(2020, 0, 1 + index)).toISOString().slice(0, 10)}.md`;
+
+function watched(blob: Blob): { blob: Blob; reads: number[] } {
+  const reads: number[] = [];
+  const slice = (start = 0, end = blob.size) => {
+    const part = blob.slice(start, end);
+    reads.push(part.size);
+    return part;
+  };
+  return { blob: { size: blob.size, slice } as unknown as Blob, reads };
+}
+
+test("small neighbours are read from the file together, in bounded reads that leave out the photos between them", async () => {
+  const photo = noise(300_000);
+  const small = watched(zipBlob(Array.from({ length: 400 }, (_, index) => ({ name: dayName(index), data: `Day ${index}.\n${"word ".repeat(300)}` }))));
+  const reading = await read("export.zip", small.blob);
+  assert.equal(reading.days.length, 400);
+  assert.ok(small.reads.length < 10, `400 small entries took ${small.reads.length} reads`);
+
+  const mixed = watched(zipBlob(Array.from({ length: 12 }, (_, index) => index % 2
+    ? { name: `photo-${index}.jpg`, data: photo, method: 0 }
+    : { name: dayName(index), data: noise(100_000, index).map((byte) => 97 + byte % 26), method: 0 })));
+  const withPhotos = await read("export.zip", mixed.blob);
+  assert.equal(withPhotos.days.length, 6);
+  assert.equal(withPhotos.otherFiles, 6);
+  const entries = mixed.reads.slice(3);
+  assert.ok(Math.max(...mixed.reads) <= 256 * 1024, `one read held ${Math.max(...mixed.reads)} bytes`);
+  assert.ok(entries.reduce((sum, size) => sum + size, 0) < 700_000, "the photos were read");
+});
+
+test("an entry too large for a shared read, or pushed out of it by a long extra field, is still read whole", async () => {
+  const large = noise(700_000);
+  const blob = zipBlob([{ name: "2024-01-01.json", data: large }, { name: "2024-01-02.json", data: large, method: 0 }, { name: "2024-01-03.md", data: "After." }]);
+  const items = await listZip(blob);
+  const readItem = zipReader(blob, items);
+  assert.deepEqual(await Promise.all(items.toReversed().map((item) => readItem(item, () => {}))), [new TextEncoder().encode("After."), large, large]);
+  assert.deepEqual(await readItem(items[0], () => {}), large);
+  assert.deepEqual(await readItem(items[1], () => {}), large);
+  assert.equal(Buffer.from(await readItem(items[2], () => {})).toString(), "After.");
+
+  const bytes = new Uint8Array(await zipBlob([{ name: "2024-01-01.md", data: "-".repeat(5000) + "Moved.", method: 0 }]).arrayBuffer());
+  new DataView(bytes.buffer).setUint16(28, 5000, true);
+  const padded = new Blob([bytes]);
+  const item = { ...(await listZip(padded))[0], size: 6, compressedSize: 6 };
+  assert.equal(Buffer.from(await readZipItem(padded, item, () => {})).toString(), "Moved.");
+});
+
+test("entries that overlap, repeat, run backwards or are damaged give what each gives alone", async () => {
+  const blob = zipBlob([
+    { name: "a.md", data: "First." },
+    { name: "b.md", data: "x", raw: new Uint8Array([0xff, 0xff, 0xff, 0xff]) },
+    { name: "c.md", data: "Stored.", method: 0 },
+    { name: "d.md", data: "Last." }
+  ]);
+  const [a, b, c, d] = await listZip(blob);
+  const list: [ZipItem, string][] = [
+    [d, "Last."], [c, "Stored."], [a, "First."], [{ ...a }, "First."], [b, "Damaged"],
+    [{ ...c, offset: c.offset + 1 }, "Damaged"],
+    [{ ...c, size: 3, compressedSize: 3 }, "Sto"],
+    [{ ...d, compressedSize: d.compressedSize - 2 }, "Damaged"],
+    [{ ...d, compressedSize: blob.size }, "Damaged"],
+    [{ ...d, offset: blob.size - 10 }, "Damaged"],
+    [{ ...d, offset: 2 ** 40 }, "Damaged"],
+    [a, "First."]
+  ];
+  const readItem = zipReader(blob, list.map(([item]) => item));
+  for (const [item, expected] of list) {
+    for (const reader of [readItem, (item: ZipItem, take: (count: number) => void) => readZipItem(blob, item, take)]) {
+      assert.equal(await reader(item, () => {}).then((data) => Buffer.from(data).toString(), (cause: Error) => cause instanceof EntryError ? cause.message : String(cause)), expected);
+    }
+  }
+});
+
+test("a file that can no longer be read fails the whole pick, not one entry", async () => {
+  const blob = zipBlob(Array.from({ length: 8 }, (_, index) => ({ name: dayName(index), data: noise(100_000, index), method: 0 })));
+  const gone = new DOMException("gone", "NotReadableError");
+  let reads = 0;
+  const removed = { size: blob.size, slice: (start: number, end: number) => ++reads > 4 ? { arrayBuffer: () => Promise.reject(gone), stream: () => new ReadableStream({ start: (controller) => controller.error(gone) }) } : blob.slice(start, end) } as unknown as Blob;
+  await assert.rejects(read("export.zip", removed), gone);
 });

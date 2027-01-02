@@ -162,11 +162,16 @@ export type Field =
 export const aad = (userId: number, field: Field, scope?: string) => `dearo/e1/${userId}/${field}${scope ? `/${scope}` : ""}`;
 
 const separators = /[\s\u0085]+/;
+const words = /[^\s\u0085]+/g;
 
 export const countWords = (text: string) => text.split(separators).filter(Boolean).length;
 
 export function excerptOf(text: string, limit = EXCERPT_LIMIT): string {
-  const collapsed = text.split(separators).filter(Boolean).join(" ");
+  let collapsed = "";
+  for (const [word] of text.matchAll(words)) {
+    collapsed += collapsed ? ` ${word}` : word;
+    if (collapsed.length > limit * 2) break;
+  }
   const chars = Array.from(collapsed);
   return chars.length <= limit ? collapsed : `${chars.slice(0, limit - 1).join("").replace(/ +$/, "")}…`;
 }

@@ -1,7 +1,7 @@
 # 0069. Journal import reads files in the browser and sends only dated text through one bounded route
 
 Status: Accepted.
-Recorded: 2026-12-07, from the journal import spec (`docs/superpowers/specs/2026-12-07-journal-import-design.md`); amended 2026-12-08 to commit in chunks and to bound the HTML tokenizer, and 2026-12-09 for end-to-end encryption (ADR 0076): the browser now classifies each day against its decrypted journal and sends each day's final encrypted text with its action (`create`, `merge`, `replace`); the server writes them in its chunks, copies versions and keeps the cap, and the dry run only reports bytes, used and cap.
+Recorded: 2026-12-07, from the journal import spec (`docs/superpowers/specs/2026-12-07-journal-import-design.md`); amended 2026-12-08 to commit in chunks and to bound the HTML tokenizer, 2026-12-09 for end-to-end encryption (ADR 0076): the browser now classifies each day against its decrypted journal and sends each day's final encrypted text with its action (`create`, `merge`, `replace`); the server writes them in its chunks, copies versions and keeps the cap, and the dry run only reports bytes, used and cap; and 2027-01-02 so that small neighbouring zip entries share one read of the file.
 Related: [0015](0015-tenant-isolation.md), [0016](0016-request-resource-bounds.md), [0020](0020-storage-cap.md), [0021](0021-journal-version-history.md), [0032](0032-markdown-react-only.md), [0067](0067-storage-counter.md).
 
 ## Context
@@ -12,10 +12,13 @@ The API runs on one small server, every account is capped at 56 MiB, and the sto
 
 ## Decision
 
-The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Nowment backups, and `listZip` and `readZipItem` (`apps/web/lib/zip.ts`) read zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
+The browser reads every file: `readImportFiles` (`apps/web/lib/journal-import.ts`) parses Day One, Journey, Markdown and text files and Nowment backups, and `listZip` and `zipReader` (`apps/web/lib/zip.ts`) read zips with `Blob.slice` and `DecompressionStream("deflate-raw")`, with no npm dependency.
 Only `{date, content}` per day leaves the device; files, file names, media, locations and tags that do not fit the hashtag rule never do.
 The zip reader counts inflated bytes as they stream and never trusts a header: 8 MiB per text file, 200 MiB per JSON file, 200 MiB per pick and 50,000 entries per zip, and it lists unsafe names, nested zips, encrypted entries and unknown methods instead of reading them.
 It grows an entry's buffer as the inflated bytes arrive, from 64 KiB up to the declared size, because allocating a declared 200 MiB up front let a few kilobytes of zip with thousands of lying entries keep the tab busy for minutes.
+Small entries that follow each other share one read of the file, at most 256 KiB, because the browser answers each read separately and two reads for each of 3,650 entries took most of the wait.
+A larger share is hardly faster, and it freezes the page: at 4 MiB the page stopped answering for over 4 s on a slowed computer, because everything in one share is inflated and parsed without a pause.
+An entry that does not fit a share is streamed on its own, and entries listed out of order get no share, so a crafted list cannot make the reader fetch the same bytes over and over.
 Journey HTML becomes Markdown text through a small tokenizer (`htmlToMarkdown`) that never builds DOM nodes or page HTML, and the text is rendered later as React elements like any entry (ADR 0032).
 The tokenizer finds a tag's end with a walk that remembers where an unclosed tag failed, instead of a regular expression that rescans to the end of the text from every `<`, and nests at most 64 elements, so a malformed or hostile entry costs time in proportion to its length and cannot overflow the stack: the regular expression took 2.7 s for 80 KB of `<a`, and 5000 nested `<div>` threw `RangeError` and failed the whole pick.
 A day joins its entries with a blank line, keeps fitting tags as a last line of `#tags`, and must fit one journal save (`daily.MaxDayBytes`, 2 MiB less 1 KiB of JSON), so every imported day can still be edited.
@@ -41,7 +44,7 @@ A new source format is a parser in `lib/journal-import.ts` and needs no API chan
 ## Code
 
 - `apps/web/lib/journal-import.ts`: `readImportFiles`, `combineDays`, `importBatches`, `saveBodyBytes`
-- `apps/web/lib/zip.ts`: `listZip`, `readZipItem`, `collect`
+- `apps/web/lib/zip.ts`: `listZip`, `zipReader`, `collect`
 - `apps/web/lib/html-to-markdown.ts`: `htmlToMarkdown`, `looksLikeHtml`, `tagEnds`, `MAX_DEPTH`
 - `apps/web/features/settings/import-pane.tsx`: `ImportPane`
 - `apps/api/internal/journalimport/journalimport.go`: `Parse`, `Chunks`, `Plan`; the browser side is `apps/web/lib/import-plan.ts`
