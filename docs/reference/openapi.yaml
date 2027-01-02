@@ -2976,6 +2976,113 @@ paths:
                 $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/StorageError"
+  /api/backup/changes:
+    get:
+      tags:
+        - backup
+      operationId: checkBackup
+      summary: Say whether a saved full backup is still current.
+      description: Reads no rows and takes no export slot.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: The ETag of the saved backup. A suffix that the proxy added, as in `"6-42-zstd"`, is ignored.
+          schema:
+            type: string
+        - name: newest
+          in: query
+          required: false
+          description: The newest `updatedAt` among the saved days, thoughts and goals, or empty when there are none.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The backup changed, or the request named no saved backup; no body.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        "304":
+          description: The ETag and the newest change both still match; no body.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/StorageError"
+    post:
+      tags:
+        - backup
+      operationId: getBackupChanges
+      summary: Export only the rows that a saved full backup lacks.
+      description: The answer and its ETag come from one database snapshot. The caller keeps its other rows, drops those in `removed`, adds the rows of the answer, and compares the result with `digest`. One export, import, restore or version-history read runs per account at a time.
+      parameters:
+        - $ref: "#/components/parameters/Contract"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - rows
+              properties:
+                rows:
+                  type: string
+                  description: Unpadded base64url of a big-endian 32-bit FNV-1a hash for each saved row, in document order. An empty string names no rows.
+      responses:
+        "200":
+          description: The rows the saved backup lacks.
+          headers:
+            ETag:
+              description: The ETag that `GET /api/backup` would give the same state.
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupChanges"
+        "400":
+          description: "`invalid_content_type`, `invalid_json` or `invalid_input`."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/ForbiddenOrigin"
+        "413":
+          description: "`request_too_large`, or `too_many_changes`: the changed rows pass 8 MiB, so download the full backup."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "426":
+          $ref: "#/components/responses/ClientOutdated"
+        "429":
+          description: "`rate_limited`: another export, import, restore or version-history read held the account's slot for 10 seconds."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/StorageError"
   /api/restore:
     post:
       tags:
@@ -4656,6 +4763,52 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BackupWishlistItem"
+    BackupChanges:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - exportedAt
+        - settings
+        - dailyEntries
+        - thoughtTypes
+        - thoughts
+        - wishlistItems
+        - removed
+        - digest
+      properties:
+        schemaVersion:
+          type: integer
+          const: 6
+        exportedAt:
+          $ref: "#/components/schemas/BackupTimestamp"
+        settings:
+          $ref: "#/components/schemas/BackupSettings"
+        dailyEntries:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupDailyEntry"
+        thoughtTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupThoughtType"
+        thoughts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupThought"
+        wishlistItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackupWishlistItem"
+        removed:
+          type: array
+          description: The positions, from 0, of the sent hashes whose rows are gone or changed.
+          items:
+            type: integer
+            minimum: 0
+        digest:
+          type: string
+          description: The unpadded base64url SHA-256 of the marks of every row of the full backup.
     BackupJournalExport:
       type: object
       required:

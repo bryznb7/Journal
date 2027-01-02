@@ -28,6 +28,9 @@ type fakeBackupStore struct {
 	rev          int64
 	revErr       error
 	revCalls     int
+	newest       string
+	newestCalls  int
+	known        []uint32
 }
 
 func (store *fakeBackupStore) ContentRev(_ context.Context, userID int64) (int64, error) {

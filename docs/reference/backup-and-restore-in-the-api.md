@@ -13,6 +13,15 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 - The document carries `ETag: "<BackupSchemaVersion>-<content_rev>"` (ADR 0097), and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read and without reading the rows; the 304 still takes the heavy-read slot.
 - `ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
 
+## The changes since a saved copy
+
+- A browser that holds a copy asks `GET /api/backup/changes?newest=<time>` with the copy's `ETag` as `If-None-Match`: 304 when the tag and the newest `updatedAt` of a day, thought or goal (`NewestBackupChange`) both still match, else 204, both with the current `ETag`, no body and no heavy-read slot.
+  A tag to which the proxy added a suffix, as in `"6-42-zstd"`, counts as the same tag.
+- `POST /api/backup/changes` takes `{"rows": "<base64url>"}`, a big-endian 32-bit hash for each row of the copy in document order, and answers the compact document with only the rows the copy lacks, plus `removed` (the positions in that list of the rows that are gone) and `digest` (ADR 0111).
+- A row's mark is its list's name and its fields in order, each present value after a `+` and each field and the name followed by a NUL, then a line feed; an envelope counts as its first 19 characters.
+  The hash is FNV-1a of the mark, and the digest is the base64url SHA-256 of all marks in document order.
+- `BackupChanges` reads the revision, the marks and the changed rows in one read-only REPEATABLE READ transaction, and answers 413 `too_many_changes` before it reads the rows when they pass 8 MiB (`maxBackupChangesBytes`).
+
 ## Restore
 
 - `backup.Parse` accepts only schema 6 (400 `invalid_backup` "Unsupported backup schema." otherwise), with every text an envelope within its limit ("Backup contains invalid text."), each day's `words` present, a `place` key on every day and thought (its value `null` or an envelope within `MaxPlaceBytes`, else "Backup contains an invalid place."), and every wishlist item's `timeframe` `custom`.
@@ -25,8 +34,9 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 
 ## Heavy reads
 
-- `GET /api/backup` (both forms), `POST /api/restore`, `POST /api/import`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews` share one in-flight slot per account (`heavyReads` in `heavy_reads.go`): a second request waits up to `heavyReadWait` (10 s) for the slot, then gets 429 `rate_limited` without a store call, so another device's export does not break conflict recovery or the backup download (a client that disconnects while waiting is dropped silently).
+- `GET /api/backup` (both forms), `POST /api/backup/changes`, `POST /api/restore`, `POST /api/import`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews` share one in-flight slot per account (`heavyReads` in `heavy_reads.go`): a second request waits up to `heavyReadWait` (10 s) for the slot, then gets 429 `rate_limited` without a store call, so another device's export does not break conflict recovery or the backup download (a client that disconnects while waiting is dropped silently).
 - A restore or an import also takes one of `maxConcurrentRestores` (2) server-wide slots, waiting up to `heavyReadWait` and then answering 503 `busy`; it takes both slots before reading its body, because buffering and decoding up to 72 MiB is what uses the memory.
+- `POST /api/backup/changes` takes the slot after it has read its body and frees it before it writes the answer, so a slow connection does not hold it.
 - `GET /api/journal/versions/{date}/{id}` reads one text, like `GET /api/journal/{date}`, and takes no slot, so an export never delays opening a version.
 
 ## What is left out

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { importJournalKey } from "../lib/crypto";
-import { loadJournal, type SealedBackup } from "../lib/snapshot";
+import { forgetOpenedJournal, loadJournal, type SealedBackup } from "../lib/snapshot";
 import { createVault } from "../lib/vault";
 import { fakeIndexedDb } from "./fake-indexed-db";
 
@@ -20,7 +20,8 @@ async function device(userId: number, snapshot?: unknown) {
   } as unknown as SealedBackup;
   const sent: (string | null)[] = [];
   const load = async ({ status = 200, etag = '"new"', body = null }: Answer) => {
-    const journal = await loadJournal(vault, async (_path, init) => {
+    const journal = await loadJournal(vault, async (path, init) => {
+      if (String(path) !== "/api/backup") return new Response(null, { status: 404 });
       sent.push(new Headers(init?.headers).get("If-None-Match"));
       return new Response(body, { status, headers: { ETag: etag } });
     });
@@ -60,9 +61,12 @@ test("a cut-off download leaves the device's last whole copy in place", async ()
   assert.deepEqual(sent, ['"old"', '"old"']);
 });
 
-test("a device that saved a copy without a document downloads the journal again", async () => {
-  const { doc, sent, load, saved } = await device(803, { etag: '"new"', doc: null });
-  assert.deepEqual(await load({ body: JSON.stringify(doc) }), ["Kept text"]);
-  assert.deepEqual(sent, [null]);
-  assert.deepEqual(saved(), { etag: '"new"', doc });
+test("a device that saved a copy it cannot use downloads the journal again", async () => {
+  for (const broken of [null, {}, { schemaVersion: 6 }, { schemaVersion: 5, dailyEntries: [], thoughtTypes: [], thoughts: [], wishlistItems: [] }]) {
+    const { doc, sent, load, saved } = await device(803, { etag: '"new"', doc: broken });
+    forgetOpenedJournal(803);
+    assert.deepEqual(await load({ body: JSON.stringify(doc) }), ["Kept text"]);
+    assert.deepEqual(sent, [null]);
+    assert.deepEqual(saved(), { etag: '"new"', doc });
+  }
 });

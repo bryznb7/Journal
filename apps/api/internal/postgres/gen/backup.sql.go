@@ -11,6 +11,110 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const backupChangedDailyEntries = `-- name: BackupChangedDailyEntries :many
+SELECT date, content, words, excerpt, place, created_at, updated_at
+FROM daily_entries
+WHERE user_id = $1 AND date = ANY($2::date[])
+ORDER BY date
+`
+
+type BackupChangedDailyEntriesParams struct {
+	UserID int64         `json:"user_id"`
+	Dates  []pgtype.Date `json:"dates"`
+}
+
+type BackupChangedDailyEntriesRow struct {
+	Date      pgtype.Date        `json:"date"`
+	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) BackupChangedDailyEntries(ctx context.Context, arg BackupChangedDailyEntriesParams) ([]BackupChangedDailyEntriesRow, error) {
+	rows, err := q.db.Query(ctx, backupChangedDailyEntries, arg.UserID, arg.Dates)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BackupChangedDailyEntriesRow
+	for rows.Next() {
+		var i BackupChangedDailyEntriesRow
+		if err := rows.Scan(
+			&i.Date,
+			&i.Content,
+			&i.Words,
+			&i.Excerpt,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const backupChangedThoughts = `-- name: BackupChangedThoughts :many
+SELECT id, type_id, title, content, words, excerpt, place, created_at, updated_at
+FROM thoughts
+WHERE user_id = $1 AND id = ANY($2::bigint[])
+ORDER BY id
+`
+
+type BackupChangedThoughtsParams struct {
+	UserID int64   `json:"user_id"`
+	Ids    []int64 `json:"ids"`
+}
+
+type BackupChangedThoughtsRow struct {
+	ID        int64              `json:"id"`
+	TypeID    pgtype.Int8        `json:"type_id"`
+	Title     pgtype.Text        `json:"title"`
+	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) BackupChangedThoughts(ctx context.Context, arg BackupChangedThoughtsParams) ([]BackupChangedThoughtsRow, error) {
+	rows, err := q.db.Query(ctx, backupChangedThoughts, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BackupChangedThoughtsRow
+	for rows.Next() {
+		var i BackupChangedThoughtsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TypeID,
+			&i.Title,
+			&i.Content,
+			&i.Words,
+			&i.Excerpt,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const backupDailyEntries = `-- name: BackupDailyEntries :many
 SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
@@ -45,6 +149,123 @@ func (q *Queries) BackupDailyEntries(ctx context.Context, userID int64) ([]Backu
 			&i.Place,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const backupDailyEntryMarks = `-- name: BackupDailyEntryMarks :many
+SELECT date,
+       (CASE WHEN left(content_start, 3) = 'e1.' THEN content_start ELSE content END)::text AS content, words,
+       (CASE WHEN left(excerpt, 3) = 'e1.' THEN left(excerpt, 19) ELSE excerpt END)::text AS excerpt, place, created_at, updated_at,
+       octet_length(content) AS content_bytes
+FROM (SELECT user_id, date, content, created_at, updated_at, words, excerpt, place, left(content, 19) AS content_start FROM daily_entries WHERE user_id = $1 OFFSET 0) AS started
+ORDER BY date
+`
+
+type BackupDailyEntryMarksRow struct {
+	Date         pgtype.Date        `json:"date"`
+	Content      string             `json:"content"`
+	Words        int32              `json:"words"`
+	Excerpt      string             `json:"excerpt"`
+	Place        pgtype.Text        `json:"place"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ContentBytes int32              `json:"content_bytes"`
+}
+
+func (q *Queries) BackupDailyEntryMarks(ctx context.Context, userID int64) ([]BackupDailyEntryMarksRow, error) {
+	rows, err := q.db.Query(ctx, backupDailyEntryMarks, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BackupDailyEntryMarksRow
+	for rows.Next() {
+		var i BackupDailyEntryMarksRow
+		if err := rows.Scan(
+			&i.Date,
+			&i.Content,
+			&i.Words,
+			&i.Excerpt,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ContentBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const backupNewestChange = `-- name: BackupNewestChange :one
+SELECT greatest(
+    (SELECT max(updated_at) FROM daily_entries WHERE daily_entries.user_id = $1),
+    (SELECT max(updated_at) FROM thoughts WHERE thoughts.user_id = $1),
+    (SELECT max(updated_at) FROM wishlist_items WHERE wishlist_items.user_id = $1)
+)::timestamptz AS newest
+`
+
+func (q *Queries) BackupNewestChange(ctx context.Context, userID int64) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, backupNewestChange, userID)
+	var newest pgtype.Timestamptz
+	err := row.Scan(&newest)
+	return newest, err
+}
+
+const backupThoughtMarks = `-- name: BackupThoughtMarks :many
+SELECT id, type_id, title,
+       (CASE WHEN left(content_start, 3) = 'e1.' THEN content_start ELSE content END)::text AS content, words,
+       (CASE WHEN left(excerpt, 3) = 'e1.' THEN left(excerpt, 19) ELSE excerpt END)::text AS excerpt, place, created_at, updated_at,
+       octet_length(content) AS content_bytes
+FROM (SELECT id, user_id, type_id, title, content, created_at, updated_at, words, excerpt, place, left(content, 19) AS content_start FROM thoughts WHERE user_id = $1 OFFSET 0) AS started
+ORDER BY id
+`
+
+type BackupThoughtMarksRow struct {
+	ID           int64              `json:"id"`
+	TypeID       pgtype.Int8        `json:"type_id"`
+	Title        pgtype.Text        `json:"title"`
+	Content      string             `json:"content"`
+	Words        int32              `json:"words"`
+	Excerpt      string             `json:"excerpt"`
+	Place        pgtype.Text        `json:"place"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	ContentBytes int32              `json:"content_bytes"`
+}
+
+func (q *Queries) BackupThoughtMarks(ctx context.Context, userID int64) ([]BackupThoughtMarksRow, error) {
+	rows, err := q.db.Query(ctx, backupThoughtMarks, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BackupThoughtMarksRow
+	for rows.Next() {
+		var i BackupThoughtMarksRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TypeID,
+			&i.Title,
+			&i.Content,
+			&i.Words,
+			&i.Excerpt,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ContentBytes,
 		); err != nil {
 			return nil, err
 		}

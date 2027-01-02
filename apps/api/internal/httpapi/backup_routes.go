@@ -19,6 +19,12 @@ type backupStore interface {
 	ExportJournal(context.Context, int64) (postgres.JournalExport, error)
 	RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error)
 	ContentRev(context.Context, int64) (int64, error)
+	NewestBackupChange(context.Context, int64) (string, error)
+	BackupChanges(context.Context, int64, []uint32, time.Time) (postgres.BackupChanges, int64, error)
+}
+
+func backupTag(rev int64) string {
+	return `"` + strconv.Itoa(postgres.BackupSchemaVersion) + "-" + strconv.FormatInt(rev, 10) + `"`
 }
 
 func registerBackupRoutes(mux *http.ServeMux, options Options) {
@@ -51,7 +57,7 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			writeStorageError(response, request, options.Logger, err)
 			return
 		}
-		tag := `"` + strconv.Itoa(postgres.BackupSchemaVersion) + "-" + strconv.FormatInt(rev, 10) + `"`
+		tag := backupTag(rev)
 		if request.Header.Get("If-None-Match") == tag {
 			response.Header().Set("ETag", tag)
 			response.Header().Set("Cache-Control", "no-store")
@@ -76,6 +82,7 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 		response.Header().Set("Content-Disposition", `attachment; filename="nowment-`+options.today(request)+`.json"`)
 		writeJSONBytes(response, http.StatusOK, append(body, '\n'))
 	})
+	registerBackupChangesRoutes(mux, options)
 	mux.HandleFunc("POST /api/restore", func(response http.ResponseWriter, request *http.Request) {
 		id, ok := userID(response, request)
 		if !ok {

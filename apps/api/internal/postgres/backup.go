@@ -86,16 +86,7 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 	if now.IsZero() {
 		return BackupDocument{}, errors.New("invalid export date")
 	}
-	var tx pgx.Tx
-	var err error
-	switch db := s.db.(type) {
-	case snapshotStarter:
-		tx, err = db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
-	case transactionStarter:
-		tx, err = db.Begin(ctx)
-	default:
-		return BackupDocument{}, errTransactionsUnavailable
-	}
+	tx, err := s.beginSnapshot(ctx)
 	if err != nil {
 		return BackupDocument{}, err
 	}
@@ -130,19 +121,10 @@ func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (
 		document.ThoughtTypes[index] = BackupThoughtType{ID: row.ID, Name: row.Name}
 	}
 	for index, row := range thoughtRows {
-		document.Thoughts[index] = BackupThought{
-			ID: row.ID, TypeID: int8Pointer(row.TypeID), Title: textPointer(row.Title), Content: row.Content,
-			Words: int(row.Words), Excerpt: row.Excerpt, Place: textPointer(row.Place),
-			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		}
+		document.Thoughts[index] = backupThought(row)
 	}
 	for index, row := range wishlistRows {
-		document.WishlistItems[index] = BackupWishlistItem{
-			ID: row.ID, Title: row.Title, Notes: row.Notes, Timeframe: row.Timeframe, Category: row.Category, Progress: row.Progress,
-			StartsOn: row.StartsOn.Time.Format(time.DateOnly), EndsOn: row.EndsOn.Time.Format(time.DateOnly),
-			CompletedAt: timestampString(row.CompletedAt), DroppedAt: timestampString(row.DroppedAt),
-			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		}
+		document.WishlistItems[index] = backupWishlistItem(row)
 	}
 	return document, nil
 }
@@ -163,10 +145,7 @@ func (s *Store) ExportJournal(ctx context.Context, userID int64) (JournalExport,
 func backupDailyEntries(rows []gen.BackupDailyEntriesRow) []BackupDailyEntry {
 	entries := make([]BackupDailyEntry, len(rows))
 	for index, row := range rows {
-		entries[index] = BackupDailyEntry{
-			Date: row.Date.Time.Format(time.DateOnly), Content: row.Content, Words: int(row.Words), Excerpt: row.Excerpt, Place: textPointer(row.Place),
-			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		}
+		entries[index] = backupDailyEntry(row)
 	}
 	return entries
 }
