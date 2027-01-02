@@ -17,6 +17,9 @@ For the reasons, read [Writing without a connection](../explanation/offline-writ
 - A draft with no `:base` (written by the offline page) saves on its own only onto a blank day (`restoredDraftState` gets the server text); otherwise it is a conflict, and on a day with saved text the journal's notice also offers "Add this device's text below", which saves the saved text, a blank line and the draft as one save.
 - A save that succeeds after the editor moved to another day still removes that day's draft and `:base` when storage holds exactly the saved text; when another tab wrote a different draft to the same key during the save, the saving tab reports "Saved securely" and leaves that draft's `:base` alone, so it still opens as a conflict; the shell lists unsaved writing.
 
+- Words typed less than 700 ms before leaving a day or a thought, or hiding the page, are sent at once; the next load of that day or thought waits up to 10 s for this last save, and the shell lists the draft as unsaved writing only if it fails (ADR 0034).
+  Closing the browser can still cut that save off; the draft stays on the device and the page asks before it closes.
+
 ## Save states
 
 - When Nowment cannot be reached the status reads "Can't reach Nowment. Kept on this device, will retry"; the saver retries with a backoff from 2 s capped at 60 s and also on `online` and on visibility, each retry first checking the account with `GET /api/auth/me`.

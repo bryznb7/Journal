@@ -14,7 +14,7 @@ import type { Place } from "../../lib/place";
 import { usePopover } from "../../components/use-popover";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
-import { accountChanged, saveFailureMessage } from "../../lib/autosave";
+import { accountChanged, saveFailureMessage, writeSettled } from "../../lib/autosave";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
 import { parseTags } from "../../lib/tags";
 import { createThoughtSave, forgetThoughtCreate, parseThoughtDraft, thoughtDeletes, thoughtDraftText, type ThoughtDraft } from "../../lib/thoughts";
@@ -93,10 +93,10 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   useEffect(() => {
     if (!saver) return;
     const controller = new AbortController();
-    Promise.all([
+    writeSettled(draftKey).then(() => Promise.all([
       api<ThoughtType[]>("/api/thought-types", { signal: controller.signal }),
       id === null ? Promise.resolve(null) : api<Thought>(`/api/thoughts/${id}`, { signal: controller.signal })
-    ]).then(([loadedTypes, saved]) => {
+    ])).then(([loadedTypes, saved]) => {
       if (controller.signal.aborted) return;
       base.current = saved?.updatedAt ?? "";
       const rawDraft = saver.restore();
