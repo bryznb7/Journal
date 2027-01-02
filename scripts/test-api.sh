@@ -10,7 +10,7 @@ packages=${PKG:-./...}
 
 name="nowment-test-$$-$RANDOM"
 cleanup() {
-  docker rm -f "$name-db" >/dev/null 2>&1 || true
+  docker rm -f "$name-db" "$name-others" "$name-auth-1" "$name-auth-2" >/dev/null 2>&1 || true
   docker network rm "$name" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -73,12 +73,34 @@ fi
 
 go_opts=(--network "$name" -e NOWMENT_TEST_DATABASE_URL="$(url nowment_test)")
 rm -f "$root/apps/api/coverage.out"
-profile=()
-if [ "$packages" = ./... ] && [ "$#" -eq 0 ]; then profile=(-coverprofile=coverage.out); fi
-set +e
-out=$(go_run sh -c 'go vet ./... && go test -count=1 -p 1 -v "$@"' sh "${profile[@]}" "$@" "$packages" 2>&1)
-code=$?
-set -e
+if [ "$packages" = ./... ] && [ "$#" -eq 0 ]; then
+  start_tests() {
+    docker run -d --name "$name-$1" --network "$name" -e NOWMENT_TEST_DATABASE_URL="$(url "$2")" \
+      -v "$root/apps/api:/src" -v "$gomod:/go/pkg/mod" -v "$gocache:/root/.cache/go-build" -w /src "$go_image" \
+      go test -count=1 -p 1 -v -coverprofile=/tmp/coverage.out "${@:3}" >/dev/null
+  }
+  others=$(go_run go list ./... | tr -d '\r' | grep -v '/internal/auth$')
+  for copy in nowment_test_1 nowment_test_2; do psql_in postgres -c "CREATE DATABASE $copy TEMPLATE nowment_test"; done
+  first='^Test([A-O]|Password)'
+  start_tests others nowment_test $others
+  start_tests auth-1 nowment_test_1 -run "$first" ./internal/auth
+  start_tests auth-2 nowment_test_2 -skip "$first" ./internal/auth
+  code=0
+  out=$(go_run go vet ./... 2>&1) || code=$?
+  blocks=
+  for run in others auth-1 auth-2; do
+    status=$(docker wait "$name-$run")
+    [ "$status" = 0 ] || code=$status
+    out+=$'\n'$(docker logs "$name-$run" 2>&1)
+    blocks+=$(docker cp "$name-$run:/tmp/coverage.out" - 2>/dev/null | tar -xO | grep -v '^mode:')$'\n' || { [ "$code" != 0 ] || code=1; }
+  done
+  printf 'mode: set\n%s' "$blocks" > "$root/apps/api/coverage.out"
+else
+  set +e
+  out=$(go_run sh -c 'go vet ./... && go test -count=1 -p 1 -v "$@"' sh "$@" "$packages" 2>&1)
+  code=$?
+  set -e
+fi
 
 if [ "$code" -ne 0 ] && ! printf '%s\n' "$out" | grep -q -- '--- FAIL'; then
   printf '%s\n' "$out"

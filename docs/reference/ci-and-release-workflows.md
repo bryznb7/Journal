@@ -6,10 +6,11 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 
 - `.github/workflows/ci.yml` runs on every pull request, on pushes to `main` and `hotfix/**`, every Monday at 03:17 UTC, and for a release tag.
 - Its six jobs are `plan`, `ci`, `security`, `e2e`, `n-1 compatibility` and `result`; `plan` decides whether `e2e` and `n-1 compatibility` run, and the other four always run (ADR 0100).
-- `ci` runs `bash scripts/ci.sh` (Ubuntu runner, Node 26, after `npm --prefix apps/web ci`).
+- `ci` runs `bash scripts/ci.sh --part <part>` on four runners at once, one for each of `checks`, `scripts`, `web` and `go` (Ubuntu, Node 26; `checks` and `web` first run `npm --prefix apps/web ci`), and a part that fails does not stop the others ([ADR 0103](../adr/0103-the-gate-runs-in-four-parts-at-once.md)).
 - Every job sets up the Node major that `apps/web/Dockerfile` pins, and `apps/web/test/operations.test.ts` fails when a job names another one, so CI tests on the Node major that production runs.
 - `security` runs `govulncheck@v1.9.0` over the API in the Go image named by `apps/api/Dockerfile` and `npm --prefix apps/web audit --omit=dev`, so a known vulnerability in a Go module or a runtime npm package fails it; the weekly run surfaces a new advisory without a pull request.
-- `e2e`, when the plan does not skip it, runs as six shards at once, each on a runner and a stack of its own: it installs Playwright's Chromium and runs `bash scripts/e2e-ci.sh --shard=<n>/6`.
+- `e2e`, when the plan does not skip it, runs as six shards at once, each on a runner and a stack of its own: it builds the stack's images with `bash scripts/e2e-ci.sh images` while it installs the packages and Playwright's Chromium, and then runs `bash scripts/e2e-ci.sh --shard=<n>/6`, which finds the images built.
+  It leaves out Playwright's `--with-deps`: the runner image already has every library Chromium needs, so that option only fetched nine font packages, and a slow package mirror once held a run up for 5 minutes.
 - A failed, timed-out or cancelled `e2e` shard uploads `apps/web/test-results/` as `e2e-traces-<n>` for 3 days, which holds only synthetic data and the throwaway accounts' credentials.
 
 ## What runs and what is skipped
@@ -32,7 +33,8 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 - Only a record from this repository's own `pull_request` run of `ci.yml`, in which that job, or every shard of it, succeeded, counts as an earlier pass.
 - `result` runs `node scripts/ci-plan.mjs result` after every other job, and its log and summary list each job as passed, failed, cancelled or skipped with the reason.
 - On a pull request, the last line of `result` is `may merge: yes` or `may merge: no`; a failed or cancelled job, a failed plan, or a skip that the plan did not decide makes it `no` and fails the job.
-- `ci` restores the Go module and build caches for the same `go.sum`, API Dockerfile and `scripts/test-api.sh`, which the first push to `main` that lacks them saves; a release does not use them.
+- The `go` part of `ci` restores the Go module and build caches for the same `go.sum`, API Dockerfile and `scripts/test-api.sh`, which the first push to `main` that lacks them saves; a release does not use them.
+  When none match exactly it starts from the newest older ones, because Go reuses a cached result only when its inputs are the same.
 
 ## Compatibility with the previous release
 
