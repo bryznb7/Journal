@@ -48,7 +48,7 @@ The tests still run every time, with `-count=1`.
 
 `e2e` runs four Playwright workers in one job, one for each core of the runner, each on an account of its own ([0047](0047-e2e-shared-throwaway-account.md)).
 The accessibility scans are spread over the workers, and a test tagged `@once` runs in the desktop project only.
-On the CI runner the 321 tests that remain took 4.9 and 4.5 minutes, where two workers took 7.4 for 366 tests the same day, and the whole run took 383 and 399 seconds instead of 552 to 641.
+On the CI runner the 321 tests that remain took 4.5 to 4.9 minutes, where two workers took 7.4 for 366 tests the same day, and the whole run took 383, 399 and 414 seconds in three runs instead of 552 and 641.
 The processor is now the limit, so more workers on one runner would not help.
 
 These were measured and left out:
