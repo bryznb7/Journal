@@ -1,0 +1,210 @@
+import "./dom";
+import assert from "node:assert/strict";
+import test, { afterEach, beforeEach } from "node:test";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { MediaStrip } from "../components/media-strip";
+import type { ApiClient } from "../lib/api";
+import { importJournalKey, makeJournalKey } from "../lib/crypto";
+import type { MediaItem } from "../lib/media";
+import { mediaUploads } from "../lib/media-uploads";
+import { createVault, type Vault } from "../lib/vault";
+import { button, field, renderPage, setText } from "./page";
+
+type Post = { id: string; path: string; answer(): void; refuse(error: unknown): void };
+
+let root: Root;
+let vault: Vault;
+let posts: Post[];
+let stored: MediaItem[];
+let files: Map<string, Blob>;
+let holdList: Promise<void> | null;
+let made: string[];
+let revoked: string[];
+const real = { make: URL.createObjectURL, revoke: URL.revokeObjectURL, fetch: globalThis.fetch };
+
+const plainApi = (async (path: string, init: RequestInit = {}): Promise<unknown> => {
+  if (init.method === "DELETE") return null;
+  if (path === "/api/auth/me") return { id: "1" };
+  if (init.method !== "POST") {
+    const items = stored.filter((item) => path.endsWith(item.date ?? `thoughtId=${item.thoughtId}`));
+    await holdList;
+    return { items, used: 0, cap: 1 };
+  }
+  return new Promise<MediaItem>((resolve, reject) => {
+    const [, id, date, thought] = /id=([0-9a-f]{32})&kind=photo&(?:date=(.+)|thoughtId=(.+))/.exec(path)!;
+    const form = init.body as FormData;
+    posts.push({
+      id, path, refuse: reject,
+      answer() {
+        const item: MediaItem = { id, kind: "photo", date: date ?? null, thoughtId: thought ? Number(thought) : null, bytes: 1, thumbBytes: 0, meta: form.get("meta") as string, createdAt: "2026-12-09T10:00:00.000Z" };
+        stored.push(item);
+        files.set(`/api/media/${id}`, form.get("file") as Blob);
+        resolve(item);
+      }
+    });
+  });
+}) as ApiClient;
+
+beforeEach(async () => {
+  files = new Map();
+  globalThis.fetch = (async (path: string) => new Response(files.get(path), { status: files.has(path) ? 200 : 404 })) as typeof fetch;
+  posts = [];
+  stored = [];
+  made = [];
+  revoked = [];
+  holdList = null;
+  vault = createVault(await importJournalKey(makeJournalKey()), 1);
+  URL.createObjectURL = () => { made.push(`blob:https://nowment.test/${made.length}`); return made.at(-1)!; };
+  URL.revokeObjectURL = (url) => { revoked.push(url); };
+  Object.assign(globalThis, { createImageBitmap: async () => ({ width: 40, height: 30, close() {} }) });
+  Object.assign(window.HTMLCanvasElement.prototype, { getContext: () => ({ drawImage() {} }), toBlob: (done: (blob: Blob) => void) => done(new Blob(["jpeg"])) });
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+});
+
+afterEach(async () => {
+  await act(async () => { root.unmount(); mediaUploads.clear(); });
+  document.body.replaceChildren();
+  Reflect.deleteProperty(globalThis, "createImageBitmap");
+  globalThis.fetch = real.fetch;
+  Object.assign(URL, { createObjectURL: real.make, revokeObjectURL: real.revoke });
+  for (const url of made) assert.equal(revoked.filter((candidate) => candidate === url).length, 1, `${url} is revoked once`);
+});
+
+async function until(done: () => boolean, what: string) {
+  const deadline = Date.now() + 5_000;
+  while (!done()) {
+    assert.ok(Date.now() < deadline, `timed out waiting until ${what}: ${document.body.textContent}`);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5)); });
+  }
+}
+
+const open = (owner: { date: string } | { thoughtId: number }, subject: string) =>
+  renderPage(root, createElement(MediaStrip, { key: subject, owner, subject, compact: true }), { path: "/", today: "2026-12-09", api: plainApi, shell: { plainApi, vault } });
+const text = () => document.body.textContent ?? "";
+const announced = () => [...document.querySelectorAll("[role=status]")].map((item) => item.textContent).join("|");
+const starting = (name: string) => [...document.querySelectorAll("button")].find((item) => item.textContent?.startsWith(name));
+const openers = () => [...document.querySelectorAll("button[aria-label^='Open ']")].map((item) => item.getAttribute("aria-label"));
+const press = async (target: HTMLButtonElement | undefined, name: string) => {
+  assert.ok(target, `a button named ${name}`);
+  await act(async () => target.click());
+};
+
+async function addPhoto(caption: string) {
+  assert.equal(starting("Add photo or audio")?.disabled, false, "Add can be used");
+  const input = document.querySelector<HTMLInputElement>("input[accept='image/*']")!;
+  Object.defineProperty(input, "files", { value: [new Blob(["picture"])], configurable: true });
+  await act(async () => { input.dispatchEvent(new window.Event("change", { bubbles: true })); });
+  await until(() => text().includes("Caption (optional)"), "the caption step shows");
+  await setText(field("Caption (optional)"), caption);
+  await press([...document.querySelectorAll("button")].filter((item) => item.textContent === "Add photo").at(-1), "Add photo");
+}
+
+test("an added photo shows at once as not saved, the next can be added, and only the server's answer says saved", async () => {
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  assert.ok(document.querySelector("img[alt='Beach']"), "the photo is in the strip");
+  assert.match(text(), /Not saved yet/);
+  assert.match(announced(), /Saving photo\. It is not saved yet\./);
+  assert.deepEqual(openers(), []);
+
+  await addPhoto("Harbour");
+  assert.match(announced(), /Saving 2 photos\. They are not saved yet\./);
+  await until(() => posts.length === 1, "the first upload starts");
+  assert.doesNotMatch(text(), /are saved/);
+
+  await act(async () => posts[0].answer());
+  await until(() => openers().length === 1, "the first photo is saved");
+  assert.match(announced(), /Saving photo\. It is not saved yet\./);
+  await until(() => posts.length === 2, "the second upload starts");
+  await act(async () => posts[1].answer());
+  await until(() => openers().length === 2, "the second photo is saved");
+  assert.deepEqual(openers(), ["Open Beach", "Open Harbour"]);
+  assert.match(announced(), /All photos are saved\./);
+  assert.doesNotMatch(text(), /[Nn]ot saved/);
+});
+
+test("an unsaved photo cannot be opened, and opens once it is saved", async () => {
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+  const tile = document.querySelector("img[alt='Beach']")!;
+  assert.equal(tile.closest("button"), null);
+  await act(async () => { tile.dispatchEvent(new window.MouseEvent("click", { bubbles: true })); });
+  assert.equal(document.querySelector("dialog"), null);
+  assert.equal(tile.closest("li")?.querySelectorAll("button").length, 0);
+
+  await act(async () => posts[0].refuse(new TypeError("Failed to fetch")));
+  await until(() => button("Discard Beach") !== undefined, "the upload fails");
+  assert.deepEqual(openers(), []);
+  await press(button("Try again saving Beach"), "Try again");
+  await until(() => posts.length === 2, "the retry starts");
+  await act(async () => posts[1].answer());
+  await until(() => openers().length === 1, "the photo is saved");
+  await press(document.querySelector<HTMLButtonElement>("button[aria-label='Open Beach']") ?? undefined, "Open Beach");
+  await until(() => document.querySelector("dialog") !== null, "the viewer opens");
+  await press(button("Close"), "Close");
+});
+
+test("a failed upload keeps the photo and its caption with Try again and Discard", async () => {
+  await open({ thoughtId: 4 }, "this thought");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+  await act(async () => posts[0].refuse(Object.assign(new Error("That file is too large."), { status: 413, code: "media_too_large" })));
+  await until(() => document.querySelector("[role=alert]") !== null, "the failure shows");
+  assert.equal(document.querySelector("[role=alert]")?.textContent, "Not saved. That file is too large.");
+  assert.ok(document.querySelector("img[alt='Beach']"));
+  assert.match(text(), /Beach/);
+
+  await press(starting("Try again"), "Try again");
+  assert.equal(document.querySelector("[role=alert]"), null);
+  await until(() => posts.length === 2, "the retry starts");
+  assert.equal(posts[1].id, posts[0].id);
+  await act(async () => posts[1].refuse(new TypeError("Failed to fetch")));
+  await until(() => button("Discard Beach") !== undefined, "the failure shows again");
+  await press(button("Discard Beach"), "Discard");
+  assert.equal(document.querySelector("img[alt='Beach']"), null);
+
+  await addPhoto("Harbour");
+  await addPhoto("Field");
+  await until(() => posts.length === 3, "the next upload starts");
+  await act(async () => posts[2].answer());
+  await until(() => posts.length === 4, "the last upload starts");
+  await act(async () => posts[3].refuse(new TypeError("Failed to fetch")));
+  await until(() => button("Discard Field") !== undefined, "the last one fails");
+  await press(button("Discard Field"), "Discard");
+  assert.doesNotMatch(announced(), /are saved/, "a discarded photo is not announced as saved");
+});
+
+test("an upload stays with its own day, and is there on the way back", async () => {
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+
+  await open({ date: "2026-12-10" }, "10 December");
+  assert.equal(document.querySelector("img[alt='Beach']"), null);
+  await open({ date: "2026-12-09" }, "9 December");
+  assert.ok(document.querySelector("img[alt='Beach']"));
+  assert.match(text(), /Not saved yet/);
+
+  await open({ date: "2026-12-10" }, "10 December");
+  await act(async () => posts[0].answer());
+  await until(() => mediaUploads.list().length === 0, "the upload is saved");
+  assert.deepEqual(openers(), []);
+  await open({ date: "2026-12-09" }, "9 December");
+  await until(() => openers().length === 1, "the day's list loads");
+  assert.deepEqual(openers(), ["Open Beach"]);
+});
+
+test("a photo saved while the day's list is still loading stays in the strip", async () => {
+  let release = () => {};
+  holdList = new Promise((resolve) => { release = resolve; });
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+  await act(async () => posts[0].answer());
+  await until(() => openers().length === 1, "the photo is saved");
+  await act(async () => release());
+  await until(() => !text().includes("Loading photos and audio"), "the list loads");
+  assert.deepEqual(openers(), ["Open Beach"]);
+});

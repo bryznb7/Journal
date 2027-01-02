@@ -15,6 +15,25 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 - "Add photo" opens a file picker (`image/*`); `preparePhoto` in `lib/media.ts` decodes the picture with `createImageBitmap` (orientation from the image), draws it on a canvas with its longest side at most 2048 px (`PHOTO_SIDE`) and a thumbnail at 320 px (`THUMB_SIDE`), and saves both as JPEG at quality 0.85 (`PHOTO_QUALITY`), which drops EXIF, the camera's GPS position included.
 - A picture the browser cannot decode, such as HEIC in Chrome, shows "This browser can't open that picture. Try a JPEG or PNG, or add it from the phone that took it.".
 - The photo then waits in a preview with a "Caption (optional)" field (at most 300 characters, encrypted with the photo and used as its alternative text, "Photo from `<day or this thought>`" otherwise) and "Add photo" and Cancel.
+- "Add photo" puts the photo in the strip at once and frees the Add button, while the upload runs in the background ([ADR 0113](../adr/0113-an-added-photo-shows-before-it-is-saved.md)).
+
+## Unsaved photos
+
+- An unsaved photo has a dashed border, the text "Not saved yet" and no button to open it, and a status line reads "Saving photo. It is not saved yet.", or "Saving N photos. They are not saved yet.".
+  When the last one is saved, the strip tells screen readers "All photos are saved.".
+- `mediaUploads` (`lib/media-uploads.ts`) holds them in memory for the whole app, each with its day or thought, so an upload goes on when the person moves to another page and shows only in its own strip.
+  It revokes a photo's preview `blob:` URL when the photo is saved or discarded.
+- Uploads run one at a time in the order they were added, and an audio save waits in the same line.
+  Just before each photo is sent, `GET /api/auth/me` must still name the same account, or the photo stays unsaved with "Your account changed. Reload to continue.".
+- A failed upload keeps the photo and its caption with "Not saved." and the reason, "Try again" and "Discard", and the next upload goes on.
+  After a 401 every waiting photo is marked as not saved instead of being sent.
+- "Try again" sends the same id.
+  A 409 `media_exists` counts as saved only when the list of that day or thought holds the id with the same kind and size and its thumbnail opens.
+  Otherwise the strip says it couldn't check.
+- "Discard" drops the photo and also sends `DELETE /api/media/{id}`, because an upload whose answer was lost may have been stored.
+- On other pages the shell shows "Photos not saved:" with a link to each day or thought that has a failed photo, and "Discard".
+- While any photo is unsaved, leaving or reloading the page asks first (`beforeunload`), and signing out asks "Sign out and lose unsaved photos?".
+  A closed page loses them.
 
 ## Adding audio
 
@@ -23,8 +42,8 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 
 ## Upload
 
-- A file whose sealed size would pass 25 MiB (`MAX_MEDIA_BYTES`) is refused in the browser with the server's `media_too_large` message, and other upload errors show the server's message in the strip's alert.
-- `uploadMedia` picks a random 128-bit id (`newMediaId`, 32 hex characters), seals the details JSON (`{type, width, height, duration, name, caption}`, `MediaMeta`) as an envelope with the field `media-meta`, and the file and thumbnail with `vault.sealFile` and the fields `media` and `media-thumb`, each with the id as the AAD scope, and posts them as one `multipart/form-data` body to `POST /api/media?id=&kind=&date=|thoughtId=`.
+- A file whose sealed size would pass 25 MiB (`MAX_MEDIA_BYTES`) is refused in the browser with the server's `media_too_large` message, and other upload errors show the server's message, on the photo itself or, for audio, in the strip's alert.
+- `uploadMedia` takes a random 128-bit id (`newMediaId`, 32 hex characters), which a photo keeps when it is tried again, seals the details JSON (`{type, width, height, duration, name, caption}`, `MediaMeta`) as an envelope with the field `media-meta`, and the file and thumbnail with `vault.sealFile` and the fields `media` and `media-thumb`, each with the id as the AAD scope, and posts them as one `multipart/form-data` body to `POST /api/media?id=&kind=&date=|thoughtId=`.
 
 ## Viewing and deleting
 

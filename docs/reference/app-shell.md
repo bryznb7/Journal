@@ -50,9 +50,10 @@ Use this page to look up what surrounds every signed-in page: the session check,
 ## Page heads, dialogs and notes
 
 - `ConfirmDialog` (`components/confirm-dialog.tsx`) takes optional children, drawn under the description (the passkey removal puts its password field there), and a `tone`: `danger` (the default, a red confirm button) for deletions and "Sign out and delete unsaved writing", and `neutral` (the ink confirm button) for "Sign out others", "Restore backup" and a version's Restore.
-- Every `ConfirmDialog` title is the question itself ("Sign out and lose unsaved writing?", "Replace everything with this backup?", "Import these days?", "Go back to this version?", "Delete earlier versions?", "Delete this type?", "Delete this goal?"), never a bare "Please confirm", and its description says what happens in short sentences.
+- Every `ConfirmDialog` title is the question itself ("Sign out and lose unsaved writing?", "Sign out and lose unsaved photos?", "Replace everything with this backup?", "Import these days?", "Go back to this version?", "Delete earlier versions?", "Delete this type?", "Delete this goal?"), never a bare "Please confirm", and its description says what happens in short sentences.
 - `PageHead` (`components/page-head.tsx` with `page-head.module.css`) sets the title in Figtree 800 and takes the page's `section`, drawn as a small dot in the section colour before the title (Settings has none).
 - The shell's unsaved-writing note skips today's draft on `/dashboard` and `/journal`, which both edit it.
+- The note "Photos not saved:" links the days and thoughts with a failed photo, except the one on the page ([Photos and audio in the app](photos-and-audio-in-the-app.md#unsaved-photos)).
 
 ## Feature flags
 

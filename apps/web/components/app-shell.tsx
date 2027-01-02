@@ -22,6 +22,7 @@ import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
 import { forgetThisDevice } from "../lib/push";
+import { mediaUploads, type Upload } from "../lib/media-uploads";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
 import { isBlankEntry } from "../lib/dashboard-stats";
@@ -83,6 +84,8 @@ export function useNowment(): NowmentContext {
   return value;
 }
 
+const noUploads: readonly Upload[] = [];
+
 const reloadPage = () => location.reload();
 
 async function signedOutElsewhere(userId: string | null) {
@@ -140,7 +143,8 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const isMac = useClientValue(() => /Mac|iPhone|iPad/.test(navigator.platform), false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState("");
-  const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState<"" | "writing" | "photos">("");
+  const uploads = useSyncExternalStore(mediaUploads.watch, mediaUploads.list, () => noUploads);
   const today = useLocalToday(renderedToday ?? localDateString());
   const dayClaims = useRef(new Map<string, number>());
   const [journalKey, setJournalKey] = useState<CryptoKey | null | undefined>(undefined);
@@ -181,6 +185,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const signOutNow = useCallback(async () => {
     await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
+    mediaUploads.clear();
     await forgetDeviceKey(Number(userId)).catch(() => {});
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
@@ -189,7 +194,8 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   const signOut =useCallback(async () => {
     try {
-      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut(true); return; }
+      if (userDraftKeys(localStorage, userId!).length > 0) { setConfirmSignOut("writing"); return; }
+      if (mediaUploads.list().length > 0) { setConfirmSignOut("photos"); return; }
       await signOutNow();
     } catch (e) { setStatus((e as Error).message, "error"); }
   }, [setStatus, signOutNow, userId]);
@@ -202,6 +208,11 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     } catch { return "[]"; }
   }, "[]");
   const drafts = useMemo(() => JSON.parse(draftList) as { href: string; label: string }[], [draftList]);
+
+  const failedPhotos = uploads.filter((upload) => upload.failure !== null && upload.userId === userId)
+    .map((upload) => ({ id: upload.id, link: pendingDraftLinks(["date" in upload.owner ? `nowment:${userId}:journal:${upload.owner.date}` : `nowment:${userId}:thought:${upload.owner.thoughtId}`], userId!, today)[0] }))
+    .filter(({ link }) => link && link.href !== pathname && !(pathname === "/journal" && link.href === `/journal/${today}`));
+  const failedPhotoLinks = failedPhotos.map(({ link }) => link).filter((link, index, links) => links.findIndex(({ href }) => href === link.href) === index);
 
   const applySettings = useCallback((value: Settings, savingSince: number | null = null) => {
     const next = validSettings(value);
@@ -466,6 +477,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
                     : ready && unlocked
                       ? <>
                         {drafts.length > 0 && <p role="status" className={`note ${styles.drafts}`}>Unsaved writing on this device: {drafts.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)}</p>}
+                        {failedPhotos.length > 0 && <div role="status" className={`note ${styles.drafts}`}>Photos not saved: {failedPhotoLinks.map((l, i) => <Fragment key={l.href}>{i ? ", " : ""}<Link href={l.href}>{l.label}</Link></Fragment>)} <button type="button" className="plain" onClick={() => { failedPhotos.forEach(({ id }) => mediaUploads.discard(id)); document.getElementById("main-content")?.focus(); }}>Discard<span className="visually-hidden"> photos not saved</span></button></div>}
                         {children}
                       </>
                       : <ShellSkeleton pathname={pathname} />}
@@ -496,7 +508,8 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
           <button type="button" onClick={signOut}>Sign out</button>
         </div>
       )}
-      {signedIn && confirmSignOut && <ConfirmDialog title="Sign out and lose unsaved writing?" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
+      {signedIn && confirmSignOut === "writing" && <ConfirmDialog title="Sign out and lose unsaved writing?" description={`This device has unsaved writing. Signing out deletes it from this device.${uploads.length > 0 ? " Photos that are not saved yet are lost too." : ""}`} confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
+      {signedIn && confirmSignOut === "photos" && <ConfirmDialog title="Sign out and lose unsaved photos?" description="Some photos are not saved yet. Signing out loses them." confirmLabel="Sign out and lose unsaved photos" onClose={() => setConfirmSignOut("")} onConfirm={signOutNow} />}
       {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>

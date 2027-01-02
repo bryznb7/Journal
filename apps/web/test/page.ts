@@ -6,11 +6,11 @@ import { act, createElement, type ReactElement } from "react";
 import type { Root } from "react-dom/client";
 import { ShellContext, type NowmentContext } from "../components/app-shell";
 
-type Setup = { path: string; today: string; api(path: string, init?: RequestInit): Promise<unknown>; replace?(href: string): void };
+type Setup = { path: string; today: string; api(path: string, init?: RequestInit): Promise<unknown>; replace?(href: string): void; shell?: Partial<NowmentContext> };
 
-export async function renderPage(root: Root, page: ReactElement, { path, today, api, replace = () => {} }: Setup) {
+export async function renderPage(root: Root, page: ReactElement, { path, today, api, replace = () => {}, shell: extra }: Setup) {
   const router = { replace, push() {}, prefetch() {}, refresh() {}, back() {}, forward() {} } as unknown as AppRouterInstance;
-  const shell = { userId: "1", api, setStatus() {}, today } as unknown as NowmentContext;
+  const shell = { userId: "1", api, setStatus() {}, today, ...extra } as unknown as NowmentContext;
   await act(async () => root.render(
     createElement(AppRouterContext.Provider, { value: router },
       createElement(PathnameContext.Provider, { value: path },

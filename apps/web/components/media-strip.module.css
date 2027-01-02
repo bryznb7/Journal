@@ -57,6 +57,20 @@
   object-fit: cover;
 }
 
+.unsaved {
+  height: 120px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.failed .unsaved {
+  width: 160px;
+}
+
+.failed {
+  width: min(100%, 320px);
+}
+
 .draft .thumb {
   width: 160px;
   height: 120px;
@@ -181,6 +195,15 @@
 .compact .thumbButton {
   width: 88px;
   height: 66px;
+}
+
+.compact .unsaved {
+  width: 88px;
+  height: 66px;
+}
+
+.compact .failed {
+  width: min(100%, 320px);
 }
 
 .compact > :is(p, .draft) {
