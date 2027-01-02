@@ -28,7 +28,7 @@ Never paste full `dc config` output anywhere: it prints every secret in `deploy/
    - Run `timedatectl set-timezone Etc/UTC`, so cron and log times are UTC.
    - Install `unattended-upgrades`, `restic` and `jq` with apt, then run `dpkg-reconfigure -plow unattended-upgrades`.
    - Add swap if the VPS has 1 GB RAM (it needs 2 GB RAM, or 1 GB plus a 2 GB swap file).
-   - Install Docker Engine from Docker's apt repository (Compose 2.24.4 or later).
+   - Install Docker Engine from Docker's apt repository (Engine 25 or later, Compose 2.24.4 or later).
    - ufw does not filter ports that Docker publishes, so only `proxy` may publish ports.
 3. **O3: code and config.**
    - Clone the repo with a read-only deploy key into `~/nowment`, then run `git checkout vX.Y.Z`, the tag of the release you launch.

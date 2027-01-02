@@ -68,6 +68,26 @@ test("the stack start.cmd starts comes back after a restart, and the stacks buil
   assert.ok(!root("scripts/e2e-ci.sh").includes("compose.self.yaml"));
 });
 
+test("health checks are rare once a service is up, quick while it starts, and report a failure on the first failed check", () => {
+  const base = root("deploy/compose.yaml");
+  for (const name of ["db", "api", "web", "proxy", "mailpit"]) {
+    const check = block(base, name).split(/^ {4}healthcheck:\r?\n/m)[1] ?? "";
+    for (const setting of ["interval: 60s", "timeout: 30s", "retries: 1", "start_period: 90s", "start_interval: 1s"]) assert.ok(check.split(/\r?\n/).includes(`      ${setting}`), `${name} ${setting}`);
+  }
+  const overlays = readdirSync(new URL("../../../deploy", import.meta.url)).filter((f) => /^compose\..+\.yaml$/.test(f));
+  assert.ok(overlays.includes("compose.prod.yaml"));
+  for (const file of overlays) assert.ok(!/^\s*(interval|timeout|retries|start_period|start_interval):/m.test(root(`deploy/${file}`)), file);
+  const probes = [base, root("deploy/compose.prod.yaml")].flatMap((text) => [...text.matchAll(/^ {6}test: (.*?)\r?$/gm)].map((m) => JSON.parse(m[1]) as string[]));
+  assert.equal(probes.length, 6);
+  for (const [kind, command] of probes) {
+    assert.equal(kind, "CMD-SHELL");
+    assert.match(command, /^for try in 1 2 3 4 5; do .+ && exit 0; sleep 2; done; exit 1$/);
+  }
+  assert.match(block(base, "db"), /pg_isready -h 127\.0\.0\.1 /);
+  assert.match(block(base, "web"), /http:\/\/127\.0\.0\.1:3000\/offline\.html /);
+  assert.ok(statSync(new URL("../public/offline.html", import.meta.url)).isFile());
+});
+
 test("every documented nowment-self command loads the restart overlay", () => {
   const pages = ["README.md", ...["how-to", "tutorials", "reference", "explanation"].flatMap((dir) => readdirSync(new URL(`../../../docs/${dir}`, import.meta.url)).filter((f) => f.endsWith(".md")).map((f) => `docs/${dir}/${f}`))];
   const commands = pages.flatMap((page) => [...root(page).matchAll(/compose -p nowment-self[^`\r\n]*/g)].map((m) => `${page}: ${m[0]}`));
