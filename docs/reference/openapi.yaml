@@ -139,7 +139,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The bot check did not answer (`bot_check_unavailable`) or the mail could not be sent (`mail_unavailable`).
+          description: The bot check did not answer (`bot_check_unavailable`), the mail could not be sent (`mail_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -216,6 +216,12 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the server is checking too many passwords at once; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/auth/resend-verification:
     post:
       tags:
@@ -336,7 +342,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The bot check service did not answer (`bot_check_unavailable`).
+          description: The bot check service did not answer (`bot_check_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -431,6 +437,12 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: the server is checking too many passwords at once; try again."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/auth/reset-password/key:
     post:
       tags:
@@ -624,7 +636,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -685,7 +697,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The mail could not be sent (`mail_unavailable`) or the session could not be checked (`session_unavailable`).
+          description: The mail could not be sent (`mail_unavailable`), the session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -741,7 +753,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -793,7 +805,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -993,7 +1005,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -1103,7 +1115,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -1160,7 +1172,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -1382,7 +1394,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -1579,7 +1591,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: The session could not be checked (`session_unavailable`).
+          description: The session could not be checked (`session_unavailable`), or the server is checking too many passwords at once (`busy`).
           content:
             application/json:
               schema:
@@ -3166,7 +3178,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: "`busy`: a database lock wait timed out."
+          description: "`busy`: a database lock wait timed out, or the server is checking too many passwords at once."
           content:
             application/json:
               schema:
@@ -3222,7 +3234,7 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
         "503":
-          description: "`busy`: a database lock wait timed out."
+          description: "`busy`: a database lock wait timed out, or the server is checking too many passwords at once."
           content:
             application/json:
               schema:

@@ -184,7 +184,7 @@ func writeStorageError(response http.ResponseWriter, request *http.Request, logg
 	case errors.Is(err, postgres.ErrStorageFull):
 		writeError(response, apiError{Status: http.StatusRequestEntityTooLarge, Code: "storage_full", Message: err.Error()})
 		return
-	case errors.Is(err, postgres.ErrBusy):
+	case errors.Is(err, postgres.ErrBusy), errors.Is(err, auth.ErrBusy):
 		writeError(response, apiError{Status: http.StatusServiceUnavailable, Code: "busy", Message: err.Error()})
 		return
 	}

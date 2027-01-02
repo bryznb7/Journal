@@ -36,7 +36,7 @@ func (s *Service) CheckPassword(ctx context.Context, id int64, password string) 
 	if s.limited(key, manageMax) {
 		return encryption.ErrRateLimited
 	}
-	ok, err := s.checkCurrentPassword(ctx, id, password)
+	ok, _, err := s.checkCurrentPassword(ctx, id, password, "")
 	if err != nil {
 		return err
 	}

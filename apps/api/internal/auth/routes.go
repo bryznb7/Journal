@@ -228,7 +228,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	if !s.botCheckPassed(w, r, input.BotCheckToken) {
 		return
 	}
-	hash, err := hashPassword(input.Password)
+	hash, err := s.hashQueued(r.Context(), s.addressCaller(r), input.Password)
 	if err != nil {
 		s.internalError(w, r, "hash password", err)
 		return
@@ -415,7 +415,10 @@ func (s *Service) signIn(w http.ResponseWriter, r *http.Request) {
 	}
 	account, err := s.findLogin(r.Context(), `WHERE lower(u.email) = $1 AND u.password_hash IS NOT NULL`, email)
 	if errors.Is(err, pgx.ErrNoRows) {
-		dummyPasswordCheck(input.Password)
+		if err := s.dummyQueued(r.Context(), s.addressCaller(r), input.Password); err != nil {
+			s.internalError(w, r, "check password", err)
+			return
+		}
 		writeAuthError(w, 401, "invalid_credentials", "Invalid email or password.")
 		return
 	}
@@ -464,30 +467,27 @@ func (s *Service) findLogin(ctx context.Context, where string, args ...any) (log
 const upgradeRefused = "refused"
 
 func (s *Service) checkLogin(w http.ResponseWriter, r *http.Request, account login, password, authSecret string) (string, bool) {
-	if account.version == 1 {
-		if authSecret != "" || !validSecret(password) {
-			dummyPasswordCheck(password)
-			return "", false
+	if account.version == 1 && (authSecret != "" || !validSecret(password)) {
+		if err := s.dummyQueued(r.Context(), s.addressCaller(r), password); err != nil {
+			s.internalError(w, r, "check password", err)
+			return upgradeRefused, false
 		}
-		return "", verifyPassword(password, account.hash)
+		return "", false
 	}
-	if authSecret == "" {
+	if account.version != 1 && authSecret == "" {
 		passwordUpgrade(w)
 		return upgradeRefused, false
 	}
-	if !validSecret(authSecret) {
+	if account.version != 1 && !validSecret(authSecret) {
 		writeAuthError(w, 400, "invalid_input", "Enter a valid password.")
 		return upgradeRefused, false
 	}
-	if !verifyPassword(password, account.hash) {
-		return "", false
-	}
-	hash, err := hashPassword(authSecret)
+	ok, upgrade, err := s.checkQueued(r.Context(), s.addressCaller(r), password, authSecret, func() (string, error) { return account.hash, nil })
 	if err != nil {
-		s.internalError(w, r, "hash password", err)
+		s.internalError(w, r, "check password", err)
 		return upgradeRefused, false
 	}
-	return hash, true
+	return upgrade, ok
 }
 
 type sessionRow struct {
@@ -587,7 +587,7 @@ func (s *Service) resetPassword(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
-	hash, err := hashPassword(input.Password)
+	hash, err := s.hashQueued(r.Context(), s.addressCaller(r), input.Password)
 	if err != nil {
 		s.internalError(w, r, "hash password", err)
 		return
@@ -721,6 +721,10 @@ func (s *Service) mailUnavailable(w http.ResponseWriter, r *http.Request, step s
 func (s *Service) internalError(w http.ResponseWriter, r *http.Request, step string, err error) {
 	if ClientGone(r, err) {
 		writeClientGone(w)
+		return
+	}
+	if errors.Is(err, ErrBusy) {
+		writeAuthError(w, 503, "busy", err.Error())
 		return
 	}
 	s.logger.ErrorContext(r.Context(), step, "error", redactEmails(err.Error()))
