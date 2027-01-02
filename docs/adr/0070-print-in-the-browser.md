@@ -22,6 +22,7 @@ An answer belongs to the range it was asked for, so a change of range drops it a
 The range is validated in `parsePrintRange` (both dates real, `from` not after `to`), and anything else shows a message and fetches nothing.
 A written day and its words follow ADR 0019's blank set and Go's word count, so the title page and the year review agree.
 The view renders the first `PRINT_FIRST` (40) days at once and `PRINT_BATCH` (80) more per task inside `startTransition`, and screen sections use `content-visibility: auto`; the Print button and the `beforeprint` event first render every remaining day with `flushSync`, so paper always holds the whole range.
+Each day is a `memo` component, so a batch renders its own days and leaves the earlier ones alone; without it the work grows with the square of the days.
 On paper (`@media print` in `globals.css`) every theme takes the light tokens, and the shell's sidebar, top bar, tab bar, menu, update banner, unsaved-writing note, skip link and toast are hidden, on every signed-in page, not only the print view.
 `@page` in `globals.css` sets 18 mm, 16 mm and 20 mm margins, which suit A4 and US Letter, leaves the paper size to the print dialog, and numbers pages at the bottom centre through a margin box, except the first.
 Links print with their address after the text (`linkAddresses` on `Markdown`, `linkAddress` in `lib/markdown.ts`) when the text is not the address.

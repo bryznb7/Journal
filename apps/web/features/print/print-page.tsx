@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { memo, startTransition, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
@@ -14,7 +14,7 @@ import { loadMarkdownDocument } from "../../lib/backup";
 import { listMedia, openMedia, openMeta } from "../../lib/media";
 import { dateSpan, fullDay } from "../../lib/dates";
 import { placeLine } from "../../lib/place";
-import { emptyRangeText, parsePrintRange, printBook, PRINT_BATCH, PRINT_FIRST, type PrintBook, type PrintProblem } from "../../lib/print";
+import { emptyRangeText, parsePrintRange, printBook, PRINT_BATCH, PRINT_FIRST, type PrintBook, type PrintDay, type PrintProblem } from "../../lib/print";
 import type { BackupDocument } from "../../lib/types";
 import styles from "./print-page.module.css";
 
@@ -153,6 +153,20 @@ function PrintView({ from, to }: { from: string; to: string }) {
   </div>;
 }
 
+const PrintedDay = memo(function PrintedDay({ day, photos }: { day: PrintDay; photos?: PrintPhotos[string] }) {
+  return <section className={styles.day}>
+    <h2 className={styles.dayTitle}>{fullDay(day.date)}</h2>
+    {day.place && <p className={styles.place}>{placeLine(day.place)}</p>}
+    <Markdown text={day.content} className={styles.text} linkAddresses />
+    {photos?.length ? <div className={styles.photos}>
+      {photos.map((photo) => <figure key={photo.url} className={styles.figure}>
+        <Image src={photo.url} alt={photo.caption ? "" : photo.alt} width={photo.width} height={photo.height} unoptimized className={styles.photo} />
+        {photo.caption && <figcaption className={styles.caption}>{photo.caption}</figcaption>}
+      </figure>)}
+    </div> : null}
+  </section>;
+});
+
 export function PrintDocument({ from, to, book, shown, newPages, photos, sheetRef, children }: {
   from: string;
   to: string;
@@ -171,16 +185,6 @@ export function PrintDocument({ from, to, book, shown, newPages, photos, sheetRe
       {book && book.days.length > 0 && <p className={styles.totals}>{counted(book.days.length, "day", "days")} · {counted(book.words, "word", "words")}</p>}
     </header>
     {children}
-    {days.map((day) => <section key={day.date} className={styles.day}>
-      <h2 className={styles.dayTitle}>{fullDay(day.date)}</h2>
-      {day.place && <p className={styles.place}>{placeLine(day.place)}</p>}
-      <Markdown text={day.content} className={styles.text} linkAddresses />
-      {photos?.[day.date]?.length ? <div className={styles.photos}>
-        {photos[day.date].map((photo) => <figure key={photo.url} className={styles.figure}>
-          <Image src={photo.url} alt={photo.caption ? "" : photo.alt} width={photo.width} height={photo.height} unoptimized className={styles.photo} />
-          {photo.caption && <figcaption className={styles.caption}>{photo.caption}</figcaption>}
-        </figure>)}
-      </div> : null}
-    </section>)}
+    {days.map((day) => <PrintedDay key={day.date} day={day} photos={photos?.[day.date]} />)}
   </article>;
 }

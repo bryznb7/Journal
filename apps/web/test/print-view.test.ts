@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { PrintPage } from "../features/print/print-page";
+import { PrintDocument, PrintPage } from "../features/print/print-page";
 import { createApiClient, type ApiClient } from "../lib/api";
 import { importJournalKey } from "../lib/crypto";
 import { createSealedApi, createVault, sealDay, type SealedDay, type Vault } from "../lib/vault";
@@ -108,4 +108,15 @@ test("a download cut midway shows an error with Retry and prints nothing", async
   await settle();
   assert.match(sheet(), /3 days · 10 words</);
   assert.equal(asked.length, 2);
+});
+
+test("each further batch of days leaves the days already on the sheet alone", async () => {
+  const reads = [0, 0, 0];
+  const days = reads.map((_, index) => ({ date: `2025-01-0${index + 1}`, words: 1, place: null, get content() { reads[index] += 1; return `Day ${index + 1}`; } }));
+  const show = (shown: number) => act(async () => root.render(
+    createElement(PrintDocument, { from: "2025-01-01", to: "2025-12-31", book: { days, words: 3 }, shown, newPages: false })
+  ));
+  for (const shown of [1, 2, 3]) await show(shown);
+  assert.deepEqual(reads, [1, 1, 1]);
+  assert.deepEqual([...document.querySelectorAll(".text")].map((text) => text.textContent), ["Day 1", "Day 2", "Day 3"]);
 });
