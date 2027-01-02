@@ -30,12 +30,22 @@ If an update drops the setting, the limit goes back to five minutes and nothing 
 One hour is also how long a tab can keep opening the previous release's pages, which the N-1 rule for the API already allows.
 Their JavaScript ran when it was fetched ahead, so they open after the old files are gone, and the first page that was not fetched ahead loads the new release in full.
 
-A page opened this way still ends on the offline page when Nowment cannot be reached.
-When the first read after a move to a page that reads the journal gets no answer, the shell loads the page in full (`createArrivals` in `lib/open-pages.ts`).
-When nothing answers for four seconds, it asks for the page itself and does the same if that gets no answer in ten seconds, which leaves a long list on a slow connection time to arrive.
-It stays on the page when no service worker is in control, when writing is unsent or while a field has focus.
+A tap opens such a page at once only when Nowment answered something in the last 20 seconds (`createLine` in `lib/open-pages.ts`).
+Otherwise it first asks the server for the page (`HEAD`) and leaves only on the answer, so on a connection that accepts requests and never answers, the editor stays on screen and can be written in, as it did before.
+Scrolling, pointing or typing checks a connection that has been quiet for ten seconds with one small request, so a person who reads before tapping does not wait.
+While this device holds unsent writing, every tap asks first, so autosave has as long as before.
 
-While this device holds unsent writing, a tap first asks the server for the page (`HEAD`) and leaves the editor only on the answer (`createPageOpener`), so autosave has as long as before.
+A page opened at once still ends on the offline page when Nowment cannot be reached.
+When its first read gets no answer, the shell loads the page in full (`createWayOut`).
+When nothing answers for four seconds, it asks for the page itself, and after six more silent seconds it tells the service worker, which answers that one page load with the offline page without trying the network.
+So the offline page and its text box come about ten seconds after the tap at the latest.
+The shell does not load the page while a write is under way, while anything on the page would ask before leaving, while writing is unsent, or once the person has used a control on the page.
+
+When a script or style of a page fetched ahead did not load, the browser keeps the failure and the page would open as an error.
+From the first such failure on, links make a full page load, which also brings a tab from a deleted release to the new one.
+
+All of this code is one file that loads only when pages are about to be fetched ahead, so the first load stays as it was.
+If it does not load, or with data saver on, moves work as they did before.
 
 ## Consequences
 
@@ -43,12 +53,15 @@ Each load fetches about six small payloads later than before, and once per relea
 The tap shows the page and its "Loading" state at once; its data still takes its own round trips.
 A page that is fetched ahead must hold nothing personal in its server render, which `e2e/pages-ahead.spec.ts` checks by comparing each payload with the one a signed-out visitor gets.
 What was fetched ahead lives in the tab's memory only and goes with the full page loads of ADR 0033.
+`e2e/pages-ahead.spec.ts` also fails when a Next.js update drops or changes the one-hour setting.
 A link out of an editor to a page that can be fetched ahead must be a `PageLink`, and a move in code must use `pages.open` from `useNowment`, or text typed just before it stays unsent more often.
 Sending that text when the editor closes would make the wait unnecessary; that is a separate decision.
 
 ## Code
 
-- `apps/web/lib/open-pages.ts`: `watchReads`, `createArrivals`, `createPageOpener`, `savesData`
+- `apps/web/lib/page-reads.ts`: `watchReads`, `createArrivals`, `savesData`
+- `apps/web/lib/open-pages.ts`: `openPagesAhead`, `createLine`, `createWayOut`, `createPageOpener`, `watchWindow`, `loadOffline`
+- `apps/web/public/sw.js`: the `unreachable` message
 - `apps/web/components/page-link.tsx`: `PageLink`
 - `apps/web/components/app-shell.tsx`: `AppShell` (`pagesAhead`, `pages`)
 - `apps/web/next.config.ts`: `experimental.staleTimes`

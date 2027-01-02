@@ -24,7 +24,7 @@ const ownerOf = (key: string): MediaOwner => key.startsWith("d:") ? { date: key.
 
 type Pending = { entry: Shown; index: number; timer: ReturnType<typeof setTimeout> };
 
-export function MediaStrip({ owner, subject, editable = true, compact = false }: { owner: MediaOwner; subject: string; editable?: boolean; compact?: boolean }) {
+export function MediaStrip({ owner, subject, editable = true, compact = false, seen = false }: { owner: MediaOwner; subject: string; editable?: boolean; compact?: boolean; seen?: boolean }) {
   const { plainApi, vault } = useNowment();
   const ids = useId();
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, rootRef: menuRoot, buttonRef: menuButton } = usePopover();
@@ -255,7 +255,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
 
   return <section className={compact ? `${styles.strip} ${styles.compact}` : styles.strip} aria-labelledby={`${ids}-heading`}>
     <h2 id={`${ids}-heading`} className={compact ? "visually-hidden" : styles.heading}>Photos and audio</h2>
-    {state === "loading" && <p className={styles.note} role="status">Loading photos and audio…</p>}
+    {state === "loading" && <p className={seen ? "visually-hidden" : styles.note} role="status">Loading photos and audio…</p>}
     {state === "error" && <p className={styles.note} role="alert">{"Nowment couldn't load the photos and audio. Reload to try again."}</p>}
     {shown.length > 0 && <ul className={styles.items}>
       {shown.map((entry) => <li key={entry.item.id} className={entry.item.kind === "photo" ? styles.photo : styles.audio}>

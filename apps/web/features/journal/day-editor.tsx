@@ -15,8 +15,8 @@ import { PageHeading } from "../../components/page-heading";
 import { TagList } from "../../components/tag-list";
 import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
-import { checkAccount } from "../../lib/api";
-import { accountChanged, saveFailureMessage, unreachable } from "../../lib/autosave";
+import { checkAccount, unreachable } from "../../lib/api";
+import { accountChanged, saveFailureMessage } from "../../lib/autosave";
 import { entryWords, isBlankEntry } from "../../lib/dashboard-stats";
 import { dailyPrompt, localDateString, longDay, monthYear, weekdayOf } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
@@ -374,7 +374,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
       {home && readable && parseTags(text).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={text} /></p>}
       {!home && (ready || checking) && <div className={styles.attach} inert={!ready}>
         <PlaceControl key={`${date} ${ready}`} path={`/api/journal/${date}/place`} initial={old ? old.place ?? null : place} subject={fullDate} compact />
-        {ready && <MediaStrip owner={{ date }} subject={fullDate} compact />}
+        {ready && <MediaStrip owner={{ date }} subject={fullDate} seen={!!earlier.day} compact />}
       </div>}
       </>}
     </article>

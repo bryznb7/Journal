@@ -20,13 +20,17 @@ Use this page to look up what surrounds every signed-in page: the session check,
 
 - The five tabs, Previous day, Next day and Today are `PageLink`s with `atOnce` (`components/page-link.tsx`): one second after the page's last open read, and after the window's `load` event, the shell sets `pagesAhead`, their payloads and JavaScript are fetched ahead, and a tap then shows the new page without waiting for the server ([ADR 0115](../adr/0115-the-main-pages-are-fetched-ahead.md)).
 - `/journal` does not count as loaded; its hop to today's page comes first.
-- Nothing is fetched ahead with data saver on or on a 2G connection (`savesData` in `lib/open-pages.ts`); a tap then waits for the server.
+- Nothing is fetched ahead with data saver on or on a 2G connection (`savesData` in `lib/page-reads.ts`); a tap then waits for the server.
 - A page fetched ahead is kept for one hour (`experimental.staleTimes` in `next.config.ts`), in the memory of the tab only.
 - The Journal tab links to `/journal` until the pages are fetched ahead, then to `/journal/{today}`, and works out today again at the tap.
+- `lib/open-pages.ts` loads just before the pages are fetched ahead; until then, or when it does not load, every link waits for the server.
+- A tap opens a page fetched ahead at once only when Nowment answered a request in the last 20 seconds and this device holds no unsent writing.
+  Otherwise the tap asks the server with `HEAD` and leaves the page on the answer; no connection means a full page load, and a newer tap replaces an older one.
+- Scrolling, pointing or typing asks for `/icon-192.png` with `HEAD` when nothing has answered for ten seconds, one request at a time.
 - The first read after a move to Home, a journal day, Thoughts, Memories or Goals decides whether Nowment can be reached: on a network error, a 502 to 504 or a timeout, the shell loads the page in full, which the service worker answers with the offline page.
-  After four seconds without an answer the shell asks for the page with `HEAD` and does the same when that gets none within ten seconds.
-  It stays on the page when no service worker is in control, when this device holds unsent writing, or while a field has focus.
-- While this device holds unsent writing, a `PageLink` or `pages.open` asks the server with `HEAD` first and leaves the page only on the answer, so autosave can still send the text; no answer means a full page load, and a newer tap replaces an older one.
+  After four seconds without an answer the shell asks for the page with `HEAD`, and after six more it sends the service worker `unreachable`, which answers the next page load with the offline page at once.
+  It waits while a write is under way, while writing is unsent or while a `beforeunload` listener objects, and stays when no service worker is in control or the person used a control on the page.
+- After a script or style fails to load, links make a full page load.
 - Home and a journal day keep the last answers to their own reads in the tab's memory and show them on the next visit while the server is asked again (`kept` on `NowmentContext`, `createKeptReads` in `lib/kept-reads.ts`, [ADR 0117](../adr/0117-a-page-seen-before-shows-its-last-text.md)).
   The store holds at most 2,000,000 characters, drops the oldest answers first and is emptied by every write through `api` or `plainApi`, except that a saved day keeps its own new text.
   Nothing kept is shown while this device holds unsent writing or once another tab signs out or changes account, and a sign-out, a 401 or a full page load drops it.

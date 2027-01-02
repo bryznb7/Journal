@@ -1,6 +1,6 @@
 import { createServer, request as send, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { Page, Request } from "@playwright/test";
+import type { Page, Request, Route } from "@playwright/test";
 import { expect, readDay, restoreBackup, test, trustDevice } from "./journal";
 
 const payload = (request: Request) => request.method() === "GET" && new URL(request.url()).searchParams.has("_rsc");
@@ -132,6 +132,59 @@ test.describe("pages fetched ahead", () => {
     })).toEqual([]);
   });
 
+  test("a page file that failed while it was fetched ahead costs a full page load, not an error page", async ({ page }) => {
+    let failing = false;
+    const failed: string[] = [];
+    page.on("request", (request) => { if (payload(request) && !request.headers()["next-router-prefetch"]) failing = true; });
+    await page.route(/\/_next\/static\/chunks\/.*\.js$/, (route) => {
+      if (!failing) return route.continue();
+      failed.push(route.request().url());
+      return route.fulfill({ status: 404, body: "" });
+    });
+    await openAhead(page, "/memories");
+    expect(failed.length).toBeGreaterThan(0);
+    await page.unroute(/\/_next\/static\/chunks\/.*\.js$/);
+    await page.evaluate(() => { (window as unknown as { kept?: boolean }).kept = true; });
+    await tab(page, "Journal").click();
+    await expect(heading(page, /^Today, /)).toBeVisible();
+    await expect(page.locator("#journal-content")).toBeEnabled();
+    expect(await page.evaluate(() => "kept" in window)).toBe(false);
+  });
+
+  test("when the code that fetches pages ahead does not load, the tabs open as they did without it", async ({ page }) => {
+    await page.goto("/memories");
+    await page.route(/\/_next\/static\/chunks\/.*\.js$/, (route) => route.abort());
+    await page.waitForTimeout(3000);
+    await page.unroute(/\/_next\/static\/chunks\/.*\.js$/);
+    await expect(tab(page, "Journal")).toHaveAttribute("href", "/journal");
+    for (const name of ["Goals", "Thoughts"]) {
+      await tab(page, name).click();
+      await expect(heading(page, name)).toBeFocused();
+    }
+  });
+
+  test("an old page that the server no longer accepts asks for a reload", async ({ page }) => {
+    await openAhead(page, "/dashboard");
+    await page.route("**/api/**", (route) => route.fulfill({ status: 426, json: { error: { code: "client_outdated", message: "Nowment has been updated. Reload to continue." } } }));
+    await tab(page, "Goals").click();
+    await expect(heading(page, "Goals")).toBeFocused();
+    await expect(page.getByRole("button", { name: "Reload", exact: true })).toBeVisible();
+  });
+
+  test("after a quiet while a tap keeps the writing on screen until the server answers", async ({ page }) => {
+    await openAhead(page, "/journal/2026-08-30");
+    await expect(page.locator("#journal-content")).toBeEnabled();
+    await page.route("**/icon-192.png", () => {});
+    const held: Route[] = [];
+    await page.route("**/wishlist", (route) => { held.push(route); });
+    await page.clock.setFixedTime(Date.now() + 60_000);
+    await tab(page, "Goals").click();
+    await expect.poll(() => held.length).toBe(1);
+    await page.locator("#journal-content").fill("Synthetic text on a stalled line");
+    await held[0].continue();
+    await expect(heading(page, "Goals")).toBeFocused();
+  });
+
   test("a lost session ends at sign-in from a page fetched ahead", async ({ page }) => {
     await openAhead(page, "/dashboard");
     await page.route("**/api/**", (route) => route.fulfill({ status: 401, json: { error: { code: "unauthenticated", message: "Sign in." } } }));
@@ -144,7 +197,9 @@ test.describe("pages fetched ahead", () => {
 test("a tap on a dead connection still ends on the offline page where today can be written", async ({ browser, baseURL, viewport }) => {
   const app = new URL(baseURL!);
   let dead = false;
+  let silent = false;
   const server: Server = createServer((incoming, outgoing) => {
+    if (silent) return;
     if (dead) { incoming.socket.destroy(); return; }
     const forward = send({ host: app.hostname, port: app.port, path: incoming.url, method: incoming.method, headers: { ...incoming.headers, host: app.host } }, (answer) => {
       outgoing.writeHead(answer.statusCode!, answer.headers);
@@ -162,12 +217,13 @@ test("a tap on a dead connection still ends on the offline page where today can 
     await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe("activated");
     for (const [cut, mend] of [
       [async () => { dead = true; }, async () => { dead = false; }],
-      [() => context.setOffline(true), () => context.setOffline(false)]
+      [() => context.setOffline(true), () => context.setOffline(false)],
+      [async () => { silent = true; }, async () => { silent = false; server.closeAllConnections(); }]
     ]) {
       await openAhead(page, "/memories");
       await cut();
       await tab(page, "Journal").click();
-      await expect(page.getByRole("heading", { name: "Can't reach Nowment" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Can't reach Nowment" })).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole("textbox", { name: "Today's entry" })).toBeEditable();
       await mend();
     }

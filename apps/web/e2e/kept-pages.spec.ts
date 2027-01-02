@@ -404,7 +404,7 @@ test.describe("pages shown from what was last loaded", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Restore backup", exact: true }).click();
     await expect(page.getByText(/^Restored /).first()).toBeVisible();
     const shown = await everShown(page, FIRST, async () => {
-      while (new URL(page.url()).pathname === "/settings") await page.goBack();
+      while (await page.evaluate(() => location.pathname) === "/settings") await page.goBack();
       await onDay(page, OTHER_DAY);
       await page.goBack();
       await onDay(page, DAY);
