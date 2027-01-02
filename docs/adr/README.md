@@ -117,3 +117,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0101](0101-one-mandate-lets-a-large-change-run-unattended.md) | Repository | One mandate, given with the ticket breakdown, lets a large change build and merge its tickets unattended; releases and real data stay the owner's |
 | [0102](0102-unsent-changes-outlive-a-deleted-thought.md) | Web | Unsent changes outlive a thought deleted elsewhere, and can be saved as a new thought, copied or discarded |
 | [0115](0115-the-main-pages-are-fetched-ahead.md) | Web | The tabs and day steps are fetched ahead and kept for an hour, so a tap opens them at once; a dead connection still ends on the offline page |
+| [0117](0117-a-page-seen-before-shows-its-last-text.md) | Web | Home and a journal day show what they last loaded, read-only, while the server is asked again; every write empties it, and it lives in page memory only |

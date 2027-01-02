@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNowment, useLocalToday } from "../../components/app-shell";
 import { DraftConflict } from "../../components/draft-conflict";
 import { EditorMode, type EditorView } from "../../components/editor-mode";
@@ -16,10 +16,11 @@ import { TagList } from "../../components/tag-list";
 import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
-import { accountChanged, saveFailureMessage } from "../../lib/autosave";
+import { accountChanged, saveFailureMessage, unreachable } from "../../lib/autosave";
 import { entryWords, isBlankEntry } from "../../lib/dashboard-stats";
 import { dailyPrompt, localDateString, longDay, monthYear, weekdayOf } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
+import { keptDay } from "../../lib/kept-reads";
 import { parseTags } from "../../lib/tags";
 import type { JournalEntry, JournalVersionPreview } from "../../lib/types";
 import { loadLatestVersionText, loadVersionPreviews } from "../../lib/versions";
@@ -69,7 +70,7 @@ export type DayHistory = {
   preview(id: number): void;
 };
 
-export type DayDetails = { tags: string[]; history: DayHistory };
+export type DayDetails = { tags: string[]; history: DayHistory; checking: boolean };
 
 
 function FormatHelp() {
@@ -97,7 +98,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   onSettled?: (date: string) => void;
   margin?: (details: DayDetails) => ReactNode;
 }) {
-  const { api, userId, setStatus, setTodayWritten, claimDay } = useNowment();
+  const { api, kept, userId, setStatus, setTodayWritten, claimDay } = useNowment();
   const editor = useRef<HTMLTextAreaElement>(null);
   const savedKeys = useRef(new Set<string>());
   const today = useLocalToday(null);
@@ -105,6 +106,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   const [place, setPlace] = useState<Place | null>(null);
   const [content, setContent] = useState("");
   const [error, setError] = useState("");
+  const [unchecked, setUnchecked] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [statusDate, setStatusDate] = useState("");
@@ -132,7 +134,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   const saver = useAutosave(
     draftKey,
     async (value) => {
-      const saved = await putJournalEntry((body) => api<JournalEntry>(`/api/journal/${date}`, {
+      const saved = await putJournalEntry((body) => kept.api<JournalEntry>(`/api/journal/${date}`, {
         method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
       }), value, base, forceSnapshot, () => dateRef.current === date);
       if (saved.otherDevice) {
@@ -155,6 +157,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
   useResetOn([api, attempt, date, draftKey, saver], () => {
     if (!saver) return;
     setError("");
+    setUnchecked(false);
     setLoadedDate("");
     setSaveStatus("");
     setConflict(null);
@@ -166,7 +169,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
     dateRef.current = date;
     if (!saver) return;
     const controller = new AbortController();
-    api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
+    kept.api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
       if (controller.signal.aborted) return;
       base.current = entry.updatedAt ?? "";
       const draft = saver.restore();
@@ -178,36 +181,38 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
       if (resume) void resumeJournalDraft(forceSnapshot, saver);
       else if (draft !== null) setConflict(draft);
     }).catch((cause: Error) => {
-      if (!controller.signal.aborted && cause.name !== "AbortError") setError(cause.message || "Unable to load journal entry.");
+      if (controller.signal.aborted || cause.name === "AbortError") return;
+      setError(cause.message || "Unable to load journal entry.");
+      setUnchecked(unreachable(cause));
     });
     return () => controller.abort();
-  }, [api, attempt, date, draftKey, saver, setTodayWritten]);
+  }, [attempt, date, draftKey, kept, saver, setTodayWritten]);
 
   useEffect(() => claimDay(date), [claimDay, date]);
 
   useEffect(() => {
     if (home) return;
     const controller = new AbortController();
-    loadVersionPreviews(api, date, controller.signal)
+    loadVersionPreviews(kept.api, date, controller.signal)
       .then((list) => { if (!controller.signal.aborted) setVersionList({ date, list, failed: false }); })
       .catch((cause: Error) => {
         if (!controller.signal.aborted && cause.name !== "AbortError") setVersionList((current) => ({ date, list: current.date === date ? current.list : null, failed: true }));
       });
     return () => controller.abort();
-  }, [api, date, home, versionsRevision]);
+  }, [date, home, kept, versionsRevision]);
 
   useResetOn([api, date, draftKey, onboardingKey, today], () => { if (!today || date !== today) setShowOnboarding(false); });
   useEffect(() => {
     if (!today || date !== today) return;
     const controller = new AbortController();
     void applyJournalOnboardingStatus(
-      api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal }),
+      kept.api<{ hasEntries: boolean }>("/api/journal/status", { signal: controller.signal }),
       () => !controller.signal.aborted,
       () => !savedKeys.current.has(draftKey) && sessionStorage.getItem(onboardingKey) !== "1",
       setShowOnboarding
     ).catch(() => {}).finally(() => { if (!controller.signal.aborted) setStatusDate(date); });
     return () => controller.abort();
-  }, [api, date, draftKey, onboardingKey, today]);
+  }, [date, draftKey, kept, onboardingKey, today]);
 
   useEffect(() => {
     if (!saver) return;
@@ -220,20 +225,26 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
 
   const ready = loadedDate === date && !!saver && conflict === null;
   const settled = (loadedDate === date || error !== "") && (!today || date !== today || statusDate === date);
-  if (settled && !shown) setShown(true);
+  const earlier = useMemo(() => ({ day: keptDay(kept.peek, date, date === today), versions: kept.peek<JournalVersionPreview[]>(`/api/journal/versions/${date}/previews`) }), [date, kept, today]);
+  const old = loadedDate !== date && (!error || unchecked) ? earlier.day : undefined;
+  const checking = !!old && !error;
+  const text = loadedDate === date ? content : old?.content ?? "";
+  const readable = ready || !!old;
+  if ((settled || old) && !shown) setShown(true);
 
-  useEffect(() => {
-    if (settled) onSettled?.(date);
-  }, [date, onSettled, settled]);
+  useLayoutEffect(() => {
+    if (settled || old) onSettled?.(date);
+  }, [date, old, onSettled, settled]);
 
   useEffect(() => {
     if (!home || !ready || focused.current || homeFocusUsed) return;
+    if (earlier.day && document.activeElement?.matches("a, button, input, textarea, select, summary")) return;
     focused.current = true;
     homeFocusUsed = true;
     if (matchMedia("(pointer: fine)").matches && !document.querySelector("dialog[open]")) editor.current?.focus({ preventScroll: true });
-  }, [home, ready]);
+  }, [earlier.day, home, ready]);
 
-  const wordCount = ready ? countWords(content) : 0;
+  const wordCount = readable ? countWords(text) : 0;
   const notStarted = ready && !content.trim() && saveStatus === "";
   const canRestore = saveStatus === "" || saveStatus === "Saved securely";
   const restoreText = async (text: string) => {
@@ -268,7 +279,8 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
       <span className={styles.monthYear}>{monthYear(date)}</span>
     </span>
   </>;
-  const saveText = !ready && !error && conflict === null ? "Loading journal…"
+  const saveText = checking ? "Checking for changes…" : old ? "Not checked, may be out of date"
+    : !ready && !error && conflict === null ? "Loading journal…"
     : saveStatus === "Saving" ? "Saving…"
     : saveStatus === "Saved securely" ? <>{icons.check}Saved</>
     : saveStatus === "Save failed" ? "Not saved"
@@ -276,7 +288,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
     : saveStatus === "Account changed" ? accountChanged
     : saveStatus === "Outdated" ? "Reload to continue"
     : notStarted ? <><span className={styles.ring} aria-hidden="true" />Not started</> : "";
-  const versions = versionList.date === date ? versionList.list : null;
+  const versions = versionList.date === date ? versionList.list : earlier.versions ?? null;
   const statusId = `${ids}-status`;
 
   return <>
@@ -299,7 +311,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
           {isToday && <button type="button" className={`plain ${styles.another}`} onClick={nextPrompt}>{leafIcons.refresh}Another question</button>}
         </div>
       </section>}
-      {error && <div role="alert" className={styles.alert}><p>{error}</p><button type="button" className="secondary" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
+      {error && <div role="alert" className={styles.alert}><p>{old ? "Can't reach Nowment. The text below was loaded earlier and may be out of date." : error}</p><button type="button" className="secondary" onClick={() => setAttempt((value) => value + 1)}>Retry journal</button></div>}
       {conflict !== null && <div className={styles.conflict}><DraftConflict text={conflict}
         onKeep={() => { removeDraft(localStorage, draftKey); setConflict(null); }}
         onUse={() => {
@@ -327,11 +339,11 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
         </div>
       </div>}
       <label className="visually-hidden" id="journal-prompt" htmlFor="journal-content">What’s on your mind today?</label>
-      <textarea ref={editor} id="journal-content" className={styles.writing} rows={home ? 7 : 8} hidden={view === "read"} aria-describedby={statusId} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={loadedDate === date ? content : ""} disabled={!ready} onChange={(event) => { setContent(event.target.value); setUndo(null); saver?.input(event.target.value); }} />
-      {view === "read" && (ready && loadedDate === date && content.trim() ? <Markdown className={styles.reading} text={content} /> : <p className={styles.readEmpty}>Nothing written this day yet.</p>)}
+      <textarea ref={editor} id="journal-content" className={styles.writing} rows={home ? 7 : 8} hidden={view === "read"} aria-describedby={statusId} placeholder={isToday ? "Begin with one honest line." : "Nothing written this day yet."} value={text} disabled={!ready} onChange={(event) => { setContent(event.target.value); setUndo(null); saver?.input(event.target.value); }} />
+      {view === "read" && (readable && text.trim() ? <Markdown className={styles.reading} text={text} /> : <p className={styles.readEmpty}>Nothing written this day yet.</p>)}
       <footer className={styles.foot}>
         <p className={styles.status}>
-          {ready && !notStarted && <span className={styles.part}>{wordCount} {wordCount === 1 ? "word" : "words"}</span>}
+          {readable && !notStarted && !(old && !text.trim()) && <span className={styles.part}>{wordCount} {wordCount === 1 ? "word" : "words"}</span>}
           {wordCount > 0 && <span className={styles.part}>{Math.max(1, Math.round(wordCount / 200))} min read</span>}
           <span className={`${styles.part} ${styles.saved}`} id={statusId} role="status">{saveText}</span>
         </p>
@@ -359,15 +371,16 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
         <button type="button" className="secondary" onClick={() => openHistory()}>View</button>
         <button type="button" className="plain" onClick={() => setOtherDevice(null)}>Dismiss</button>
       </div>}
-      {home && ready && parseTags(content).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={content} /></p>}
-      {!home && ready && <div className={styles.attach}>
-        <PlaceControl key={date} path={`/api/journal/${date}/place`} initial={place} subject={fullDate} compact />
-        <MediaStrip owner={{ date }} subject={fullDate} compact />
+      {home && readable && parseTags(text).length > 0 && <p className={styles.tagsIn}><span>Tags in this entry</span><TagList text={text} /></p>}
+      {!home && (ready || checking) && <div className={styles.attach} inert={!ready}>
+        <PlaceControl key={`${date} ${ready}`} path={`/api/journal/${date}/place`} initial={old ? old.place ?? null : place} subject={fullDate} compact />
+        {ready && <MediaStrip owner={{ date }} subject={fullDate} compact />}
       </div>}
       </>}
     </article>
     {shown && !home && margin?.({
-      tags: ready ? parseTags(content) : [],
+      tags: readable ? parseTags(text) : [],
+      checking,
       history: {
         versions,
         failed: versionList.date === date && versionList.failed,

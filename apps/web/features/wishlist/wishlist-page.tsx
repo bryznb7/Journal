@@ -20,7 +20,7 @@ const undoDelay = 8000;
 type Undo = { item: WishlistItem; message: string };
 
 export function WishlistPage() {
-  const { api, setStatus } = useNowment();
+  const { api, setStatus, kept } = useNowment();
   const router = useRouter();
   const params = useSearchParams();
   const queryItem = params.get("item");
@@ -187,6 +187,7 @@ export function WishlistPage() {
   };
 
   const changeProgress = (item: WishlistItem, value: number) => {
+    kept.empty();
     draftValues.current.set(item.id, value);
     setDrafts((current) => new Map(current).set(item.id, value));
     setSaveState("");

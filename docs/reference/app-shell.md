@@ -27,6 +27,9 @@ Use this page to look up what surrounds every signed-in page: the session check,
   After four seconds without an answer the shell asks for the page with `HEAD` and does the same when that gets none within ten seconds.
   It stays on the page when no service worker is in control, when this device holds unsent writing, or while a field has focus.
 - While this device holds unsent writing, a `PageLink` or `pages.open` asks the server with `HEAD` first and leaves the page only on the answer, so autosave can still send the text; no answer means a full page load, and a newer tap replaces an older one.
+- Home and a journal day keep the last answers to their own reads in the tab's memory and show them on the next visit while the server is asked again (`kept` on `NowmentContext`, `createKeptReads` in `lib/kept-reads.ts`, [ADR 0117](../adr/0117-a-page-seen-before-shows-its-last-text.md)).
+  The store holds at most 2,000,000 characters, drops the oldest answers first and is emptied by every write through `api` or `plainApi`, except that a saved day keeps its own new text.
+  Nothing kept is shown while this device holds unsent writing or once another tab signs out or changes account, and a sign-out, a 401 or a full page load drops it.
 
 ## Sidebar, top bar and account menu
 
