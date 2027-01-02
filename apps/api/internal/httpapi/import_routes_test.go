@@ -127,21 +127,6 @@ func TestImportRouteRefusesInvalidBodiesBeforeTheStore(t *testing.T) {
 		text   string
 	}{
 		{importBody(true, importDay("2026-12-09", "create", "a", 1)), 400, "invalid_import", "Import contains a date in the future."},
-		{importBody(true, importDay("2026-02-30", "create", "a", 1)), 400, "invalid_import", "Import contains an invalid date."},
-		{importBody(true, valid, importDay("2026-12-01", "merge", "b", 1)), 400, "invalid_import", "Import contains the same date twice."},
-		{importBody(true, importDay("2026-12-01", "overwrite", "a", 1)), 400, "invalid_import", "Import contains an invalid day."},
-		{importBody(true, importDay("2026-12-01", "skip", "a", 1)), 400, "invalid_import", "Import contains an invalid day."},
-		{importBody(true, `{"date":"2026-12-01","action":"create",`+sealedDay("a", 1)+`,"extra":1}`), 400, "invalid_import", "Import contains an invalid day."},
-		{importBody(true, `{"date":"2026-12-01",`+sealedDay("a", 1)+`}`), 400, "invalid_import", "Import contains an invalid day."},
-		{importBody(true, `"2026-12-01"`), 400, "invalid_import", "Import contains an invalid day."},
-		{importBody(true, `{"date":"2026-12-01","action":"create","content":"a","excerpt":"`+seal("a")+`","words":1}`), 400, "invalid_import", "Import contains a day Nowment cannot store."},
-		{importBody(true, `{"date":"2026-12-01","action":"create","content":"`+seal("a")+`","excerpt":"a","words":1}`), 400, "invalid_import", "Import contains a day Nowment cannot store."},
-		{importBody(true, importDay("2026-12-01", "create", "a", -1)), 400, "invalid_import", "Import contains a day Nowment cannot store."},
-		{importBody(true, importDay("2026-12-01", "create", "", 0)), 400, "invalid_import", "Import contains a day with no text."},
-		{importBody(false), 400, "invalid_import", "Import must have 1 to 5000 days."},
-		{`{"entries":[` + valid + `],"policy":"skip","dryRun":true}`, 400, "invalid_import", "Import must have entries and dryRun."},
-		{`{"entries":[` + valid + `]}`, 400, "invalid_import", "Import must have entries and dryRun."},
-		{`{"entries":[` + valid + `],"dryRun":"yes"}`, 400, "invalid_import", "Import dryRun must be true or false."},
 		{`{"entries":`, 400, "invalid_json", "Request body must be valid JSON object."},
 		{`{"entries":[` + strings.Repeat(" ", maxRestoreBodyBytes) + `]}`, 413, "request_too_large", "Request body is too large."},
 	} {

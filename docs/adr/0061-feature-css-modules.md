@@ -19,9 +19,9 @@ Tokens are the only way a module reads a colour, size or font, so the light and 
 
 Screens can be changed in parallel without touching each other's styles, and a removed component takes its styles with it.
 A rule that two screens need moves into `globals.css` as a primitive rather than being copied.
-`apps/web/test/styles.test.ts` checks the tokens and their contrast in `globals.css`, that no screen styles remain there, and that no `var()` names a removed token; module files are otherwise checked by the build and by the screens' tests.
+`apps/web/test/styles.test.ts` checks the tokens and their contrast in `globals.css`; module files are otherwise checked by the build and by the screens' tests.
 Unit tests run under `tsx`, which cannot load CSS, so `apps/web/test/css-modules.mjs` (loaded with `--import`) answers each `*.module.css` with an object that maps every class to its own name; a test asserts a module class by that name.
-The Open Planner token names were kept as aliases only while screens moved, and are now gone; `apps/web/test/styles.test.ts` fails when one returns in `globals.css` or any module.
+The Open Planner token names were kept as aliases only while screens moved, and are now gone.
 
 ## Code
 

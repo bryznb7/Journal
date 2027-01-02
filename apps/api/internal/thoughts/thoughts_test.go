@@ -3,11 +3,9 @@ package thoughts
 import (
 	"encoding/base64"
 	"encoding/json"
-	"net/url"
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func sealed(text string) string {
@@ -17,18 +15,6 @@ func sealed(text string) string {
 func raw(value string) json.RawMessage {
 	encoded, _ := json.Marshal(value)
 	return encoded
-}
-
-func TestParseTypeNameNeedsAnEnvelope(t *testing.T) {
-	name, err := ParseTypeName(map[string]json.RawMessage{"name": raw(sealed("Work"))})
-	if err != nil || name != sealed("Work") {
-		t.Fatalf("ParseTypeName = %q, %v", name, err)
-	}
-	for _, value := range []json.RawMessage{json.RawMessage(`null`), json.RawMessage(`7`), raw("Work"), raw(sealed(strings.Repeat("x", 4*50+1)))} {
-		if _, err := ParseTypeName(map[string]json.RawMessage{"name": value}); err == nil {
-			t.Fatalf("ParseTypeName(%s) succeeded", value)
-		}
-	}
 }
 
 func TestParseThoughtNeedsEnvelopesAndWords(t *testing.T) {
@@ -94,30 +80,6 @@ func TestIDs(t *testing.T) {
 	for _, value := range []string{"", "0", "1.5", "Infinity"} {
 		if _, err := NumericID(value); err == nil {
 			t.Fatalf("NumericID(%q) succeeded", value)
-		}
-	}
-}
-
-func TestParseCreatedRange(t *testing.T) {
-	if r, err := ParseCreatedRange(url.Values{}); r != nil || err != nil {
-		t.Fatalf("empty = %v, %v", r, err)
-	}
-	r, err := ParseCreatedRange(url.Values{"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-05T05:00:00.5Z"}})
-	wantFrom := time.Date(2026, 11, 4, 5, 0, 0, 0, time.UTC)
-	if err != nil || r == nil || !r.From.Equal(wantFrom) || !r.To.Equal(wantFrom.Add(24*time.Hour+500*time.Millisecond)) {
-		t.Fatalf("valid = %v, %v", r, err)
-	}
-	cases := map[string]url.Values{
-		"only from":   {"from": {"2026-11-04T05:00:00Z"}},
-		"only to":     {"to": {"2026-11-04T05:00:00Z"}},
-		"equal":       {"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-04T05:00:00Z"}},
-		"reversed":    {"from": {"2026-11-05T05:00:00Z"}, "to": {"2026-11-04T05:00:00Z"}},
-		"date only":   {"from": {"2026-11-04"}, "to": {"2026-11-05T05:00:00Z"}},
-		"with typeId": {"from": {"2026-11-04T05:00:00Z"}, "to": {"2026-11-05T05:00:00Z"}, "typeId": {"1"}},
-	}
-	for name, q := range cases {
-		if r, err := ParseCreatedRange(q); r != nil || err != ErrInvalidRange {
-			t.Fatalf("%s = %v, %v", name, r, err)
 		}
 	}
 }

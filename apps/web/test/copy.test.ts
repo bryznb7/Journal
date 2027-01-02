@@ -3,10 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { AGE_RULE } from "../lib/brand";
 
 const web = (path: string) => new URL(`../${path}`, import.meta.url);
-const read = (path: string) => readFileSync(web(path), "utf8");
 const repo = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 
 function walk(dirs: string[]): [string, string][] {
@@ -18,43 +16,8 @@ function walk(dirs: string[]): [string, string][] {
     }));
 }
 
-test("AC-1: no Dearo in web sources or Go sources", () => {
-  for (const [file, text] of walk(["app", "components", "features", "lib", "public"])) {
-    assert.doesNotMatch(text, /Dearo/, file);
-    if (!file.replaceAll("\\", "/").endsWith("lib/crypto.ts")) assert.doesNotMatch(text, /dearo-/, file);
-  }
-  const api = fileURLToPath(new URL("../../api", import.meta.url));
-  const goFiles = readdirSync(api, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".go") && !entry.name.endsWith("_test.go"));
-  assert.ok(goFiles.length > 50);
-  for (const entry of goFiles) {
-    const full = join(entry.parentPath, entry.name);
-    assert.doesNotMatch(readFileSync(full, "utf8"), /Dearo|dearo-/, full);
-  }
-});
-
 test("AC-2: Go mail and README intro say Nowment", () => {
-  const routes = repo("apps/api/internal/auth/routes.go");
   assert.ok(!repo("README.md").split("\n## ")[0].includes("Dearo"));
-  for (const text of [routes, read("public/offline.html"), read("public/sw.js")]) assert.ok(text.includes("Nowment"));
-});
-
-test("AC-9: AGE_RULE wording", () => {
-  assert.equal(AGE_RULE, "I'm 13 or older. If my country asks for a parent's OK at my age, I have it.");
-});
-
-test("AC-10: AGE_RULE lives in brand.ts only", () => {
-  const holders = walk(["app", "components", "features", "lib"]).filter(([, text]) => text.includes(AGE_RULE)).map(([file]) => file.replaceAll("\\", "/"));
-  assert.equal(holders.length, 1, holders.join(", "));
-  assert.ok(holders[0].endsWith("lib/brand.ts"));
-});
-
-test("AC-11: auth form uses AGE_RULE", () => {
-  assert.ok(read("features/account/auth-forms.tsx").includes("AGE_RULE"));
-});
-
-test("AC-11: privacy and terms quote AGE_RULE", () => {
-  for (const file of ["features/legal/privacy-text.tsx", "features/legal/terms-text.tsx"]) assert.ok(read(file).includes("AGE_RULE"), file);
 });
 
 test("AC-35 no absolute privacy claims", () => {

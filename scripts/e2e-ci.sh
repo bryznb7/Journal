@@ -87,7 +87,7 @@ export NOWMENT_NOTICE=$notice
 NOWMENT_ORIGIN=$origin NOWMENT_CONTACT_EMAIL=$contact compose "${up_args[@]}"
 mkdir -p "$auth"
 accounts=
-for worker in 0 1; do
+for worker in 0 1 2 3; do
   account=.auth/e2e-$worker
   echo "NOWMENT_E2E_STORAGE_STATE=$account.json" > "apps/web/$account.env"
   node scripts/e2e-account.mjs --origin "$origin" --mailpit "$mailpit" --out "apps/web/$account.json" --env-out "apps/web/$account.env"

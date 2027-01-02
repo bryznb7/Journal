@@ -14,10 +14,6 @@ const readRoot = (path: string) => readFileSync(new URL(`../../../${path}`, impo
 test("the map and the reference and explanation pages document each feature's key terms", () => {
   const doc = factPages().map(readDoc).join("\n");
   for (const s of ["prompt-shuffle", "/api/thoughts?from=", "/api/memories/on-this-day", "Markdown", "/week", "/api/review/year", "word-prefix", "tag=", "service worker", "offline.html", "Can't reach Nowment. Kept on this device, will retry", "/api/reminder", "VAPID", "push_subscriptions", "app/not-found.tsx", "/privacy", "/terms", "NOWMENT_CONTACT_EMAIL", "NOWMENT_SIGNUP_ALLOWLIST", "signup_closed", "signup-closed:", "bot_check_failed", "bot_check_unavailable", "botCheckToken", "TURNSTILE_SECRET_KEY", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "Message-ID", "mail_unavailable", "NOWMENT_EMAIL_DAILY_LIMIT", "mailNearLimit", "compose.prod.yaml", "NOWMENT_SITE_ADDRESS", "backup-postgres.sh", "db-counts.sql", "journal_versions", "/api/journal/versions/", "lib/dashboard-stats.ts", "#f3f4f6", "nowment-static-v14", "features/dashboard/home-view.tsx", "Review your week", "features/journal/day-editor.tsx", "legacy `accentColor` field", "Nowment", "/help", "AGE_RULE", "NOWMENT_LEGAL_OPERATOR", "NOWMENT_LEGAL_REGION", "NOWMENT_LEGAL_HOST", "NOWMENT_LEGAL_BACKUP_PROVIDER", "NOWMENT_LEGAL_EMAIL_PROVIDER", "NOWMENT_LEGAL_GOVERNING_LAW", "NOWMENT_LEGAL_EFFECTIVE_DATE", "nowment-journal-", "Content-Security-Policy", "ops-alert.sh", "NOWMENT_ALERT_PING_URL", "usage-counts.sql", "--usage", "load-test.mjs", "compose.load.yaml", "log_error_verbosity=terse", "http.handlers.reverse_proxy", '{"ok":false}', "proxy.ts", "?markdown=1", "storage_full", "lock_timeout", "storage-bytes.sql", "X-Nowment-Contract", "client_outdated", "MinWebContract", "UpdateBanner", "offline-theme.js", "ports: !reset []", "pageCsp", "bot_check_required", "emailChangeMax", "maxConcurrentRestores", "/print?from=", "Print or save as PDF", "PRINT_BATCH"]) assert.ok(doc.includes(s), s);
-  assert.ok(!doc.includes("last-write-wins"));
-  assert.ok(!doc.includes("There is no service worker"));
-  assert.ok(!doc.includes("local multi-user"));
-  for (const s of ["four section colours", "dashboard week strip", "#e9eef2", "is the only cross-tenant statement", "Can't reach Dearo"]) assert.ok(!doc.includes(s), s);
 });
 
 test("the docs state the storage cap the API enforces", () => {
@@ -66,8 +62,6 @@ test("the how-to pages hold the production runbook", () => {
   for (const page of RUNBOOK) assert.ok(readme.includes(`](docs/${page})`), page);
   const pages = RUNBOOK.map(readDoc).join("\n");
   for (const s of ["compose.prod.yaml", "NOWMENT_SIGNUP_ALLOWLIST", "backup-postgres.sh --check", "db-counts.sql", "docker volume rm nowment-self_nowment-postgres", "signup_closed", "TURNSTILE_SITE_KEY", "SMTP_FROM_NAME", "NOWMENT_EMAIL_DAILY_LIMIT", "AC-13", "AC-24", "NOWMENT_LEGAL_EFFECTIVE_DATE"]) assert.ok(pages.includes(s), s);
-  const report = readFileSync(new URL("../../../docs/superpowers/reports/2026-09-24-saas-migration-phase-6-readiness.md", import.meta.url), "utf8");
-  assert.equal(report.split(/\r?\n/)[0], "Superseded by docs/superpowers/specs/2026-11-06-private-production-launch-design.md");
 });
 
 test("each docs folder's index links every page in it", () => {

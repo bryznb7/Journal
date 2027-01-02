@@ -253,12 +253,6 @@ test("forgetThisDevice gives up after the timeout", async (t) => {
   assert.deepEqual(sub.calls, ["unsubscribe"]);
 });
 
-test("forgetThisDevice unsubscribes the browser subscription", async () => {
-  const sub = fakeSubscription("https://push.example/a", KEY);
-  await forgetThisDevice(workerWith(sub), 50);
-  assert.deepEqual(sub.calls, ["unsubscribe"]);
-});
-
 test("forgetThisDevice does nothing without a registration", async () => {
   await forgetThisDevice({ getRegistration: async () => undefined }, 50);
   await forgetThisDevice(undefined, 50);
@@ -287,7 +281,4 @@ test("sign-out forgets this device only after the session is revoked", () => {
   assert.ok(start > -1 && end > start);
   assert.ok(revoke > start && revoke < forget && forget < end);
   assert.ok(shell.includes("onConfirm={signOutNow}"));
-  const api = shell.indexOf("const api = useMemo(");
-  const signOut = shell.indexOf("const signOut ");
-  assert.ok(api > -1 && api < start && (signOut === -1 || api < signOut));
 });

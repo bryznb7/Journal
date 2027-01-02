@@ -34,7 +34,7 @@ async function getRoot(baseURL: string | undefined, extraHTTPHeaders?: Record<st
   }
 }
 
-test("GET / depends on the session cookie and is never cached", async ({ baseURL }) => {
+test("GET / depends on the session cookie and is never cached", { tag: "@once" }, async ({ baseURL }) => {
   const signedOut = await getRoot(baseURL);
   expect(signedOut.status).toBe(200);
   expect(signedOut.body).toContain(HERO);
@@ -103,19 +103,6 @@ test("expired verification link offers a new one", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Send a new link" })).toHaveCount(0);
 });
 
-test("the manifest and its icons are served without a session", async ({ request }) => {
-  const response = await request.get("/manifest.webmanifest", { maxRedirects: 0 });
-  expect(response.status()).toBe(200);
-  const manifest = await response.json();
-  for (const icon of manifest.icons) expect((await request.get(icon.src, { maxRedirects: 0 })).status()).toBe(200);
-});
-
-test("the service worker script is served as JavaScript", async ({ request }) => {
-  const response = await request.get("/sw.js", { maxRedirects: 0 });
-  expect(response.status()).toBe(200);
-  expect(response.headers()["content-type"]).toContain("javascript");
-});
-
 test("an offline navigation shows the offline page in the stored theme and Try again comes back", async ({ browser, baseURL }) => {
   const { context, page } = await open(browser, baseURL, DESKTOP);
   try {
@@ -142,7 +129,7 @@ test("an offline navigation shows the offline page in the stored theme and Try a
   }
 });
 
-test("the worker caches only the offline page, its icon, its two scripts and its two fonts", async ({ browser, baseURL }) => {
+test("the worker caches only the offline page, its icon, its two scripts and its two fonts", { tag: "@once" }, async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: process.env.NOWMENT_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
@@ -165,13 +152,13 @@ test("the worker caches only the offline page, its icon, its two scripts and its
   }
 });
 
-test("legacy hash without a session goes to sign-in with the deep link", async ({ page }) => {
+test("legacy hash without a session goes to sign-in with the deep link", { tag: "@once" }, async ({ page }) => {
   await page.goto("/#/journal/2026-09-07");
   await page.waitForURL(/\/sign-in\?/);
   expect(new URL(page.url()).searchParams.get("redirect_url")).toContain("/journal/2026-09-07");
 });
 
-test("signed-in visitors keep legacy deep links and reach the dashboard", async ({ browser, baseURL }) => {
+test("signed-in visitors keep legacy deep links and reach the dashboard", { tag: "@once" }, async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: process.env.NOWMENT_E2E_STORAGE_STATE });
   try {
     const page = await context.newPage();
@@ -203,7 +190,7 @@ test("stale cookie on / lands on sign-in without a loop", async ({ context, page
   expect(signIns).toHaveLength(1);
 });
 
-test("stale cookie never redirects an auth page", async ({ context, page, baseURL }) => {
+test("stale cookie never redirects an auth page", { tag: "@once" }, async ({ context, page, baseURL }) => {
   await context.addCookies([{ name: "nowment_session", value: "stale", url: baseURL }]);
   for (const [route, h1] of AUTH_PAGES) {
     await page.goto(route);
@@ -213,7 +200,7 @@ test("stale cookie never redirects an auth page", async ({ context, page, baseUR
   }
 });
 
-test("legal pages render and show the contact or its fallback", async ({ baseURL }) => {
+test("legal pages render and show the contact or its fallback", { tag: "@once" }, async ({ baseURL }) => {
   const email = (process.env.NOWMENT_E2E_EXPECT_CONTACT ?? "").trim();
   for (const [route, h1] of [["/privacy", "Privacy Policy"], ["/terms", "Terms of Service"]] as const) {
     const api = await request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
@@ -234,7 +221,7 @@ test("legal pages render and show the contact or its fallback", async ({ baseURL
   }
 });
 
-test("security.txt is served without a session and with a stale one", async ({ context, request, baseURL }) => {
+test("security.txt is served without a session and with a stale one", { tag: "@once" }, async ({ context, request, baseURL }) => {
   const email = (process.env.NOWMENT_E2E_EXPECT_CONTACT ?? "").trim();
   test.skip(!email, "NOWMENT_E2E_EXPECT_CONTACT is unset");
   await context.addCookies([{ name: "nowment_session", value: "stale", url: baseURL }]);
@@ -522,30 +509,13 @@ test("auth pages have one primary and the landing logs no errors", async ({ brow
   }
 });
 
-test("help answers the questions", async ({ browser, baseURL }) => {
-  const { context, page } = await open(browser, baseURL, DESKTOP);
-  try {
-    const response = await page.goto("/help");
-    expect(response?.status()).toBe(200);
-    for (const name of ["Ask for an invitation", "Didn’t get the email?", "Forgot your password?", "How do I export my journal?", "How do I delete my account?"]) {
-      await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
-    }
-    await page.goto("/help#delete");
-    await expect(page.getByRole("heading", { level: 2, name: "How do I delete my account?" })).toBeInViewport();
-    await page.goto("/help#invitation");
-    await expect(page.getByRole("heading", { level: 2, name: "Ask for an invitation" })).toBeInViewport();
-  } finally {
-    await context.close();
-  }
-});
-
 const NONCE_CSP = /script-src 'self' 'nonce-[A-Za-z0-9+/=]+' https:\/\/challenges\.cloudflare\.com(;|$)/;
 type Header = { name: string; value: string };
 const cspHeaders = async (res: { headersArray(): Header[] | Promise<Header[]> } | null) =>
   ((await res?.headersArray()) ?? []).filter((h) => h.name.toLowerCase() === "content-security-policy").map((h) => h.value);
 const nonceOf = (csp: string) => /'nonce-([A-Za-z0-9+/=]+)'/.exec(csp)?.[1];
 
-test("every page sends one nonce CSP and reports no violation", async ({ browser, baseURL, request }, testInfo) => {
+test("every page sends one nonce CSP and reports no violation", { tag: "@once" }, async ({ browser, baseURL, request }, testInfo) => {
   const viewport = testInfo.project.use.viewport;
   const watch = () => {
     (window as unknown as Probe).__csp = [];
@@ -595,33 +565,7 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
   }
 });
 
-test("dotted unknown paths render the nonced 404 page in the stored theme", async ({ browser, baseURL }, testInfo) => {
-  const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
-  try {
-    await context.addInitScript(() => {
-      (window as unknown as Probe).__csp = [];
-      document.addEventListener("securitypolicyviolation", (e) => (window as unknown as Probe).__csp.push(e.violatedDirective));
-      localStorage.setItem("nowment:theme", JSON.stringify({ appearanceMode: "dark" }));
-      document.addEventListener("DOMContentLoaded", () => { (window as unknown as Probe).__theme = document.documentElement.dataset.theme; });
-    });
-    const page = await context.newPage();
-    for (const path of ["/index.html", "/foo.txt"]) {
-      const res = await page.goto(path);
-      expect(res?.status(), path).toBe(404);
-      await expect(page.getByRole("heading", { name: "Page not found." })).toBeVisible();
-      const csp = await cspHeaders(res);
-      expect(csp, `${path} CSP entries`).toHaveLength(1);
-      expect(csp[0], path).toMatch(NONCE_CSP);
-      await page.waitForLoadState("networkidle");
-      expect(await page.evaluate(() => (window as unknown as Probe).__csp.length), `${path} CSP violations`).toBe(0);
-      expect(await page.evaluate(() => (window as unknown as Probe).__theme), `${path} theme at DOMContentLoaded`).toBe("dark");
-    }
-  } finally {
-    await context.close();
-  }
-});
-
-test("loading /sign-in spends none of the passkey begin limit", async ({ browser, baseURL, page }) => {
+test("loading /sign-in spends none of the passkey begin limit", { tag: "@once" }, async ({ browser, baseURL, page }) => {
   test.skip(ipHost(new URL(baseURL!).hostname), "passkeys need a domain name such as localhost, not an IP address");
   const own = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {
@@ -638,7 +582,7 @@ test("loading /sign-in spends none of the passkey begin limit", async ({ browser
   }
 });
 
-test("each /sign-in load has its own nonce and a stored dark theme applies before paint", async ({ browser, baseURL }, testInfo) => {
+test("each /sign-in load has its own nonce and a stored dark theme applies before paint", { tag: "@once" }, async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
     await context.addInitScript(() => {

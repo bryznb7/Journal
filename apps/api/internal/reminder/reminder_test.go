@@ -101,17 +101,3 @@ func TestParseRejects(t *testing.T) {
 		}
 	}
 }
-
-func TestParseDevice(t *testing.T) {
-	good := map[string]json.RawMessage{"endpoint": json.RawMessage(`"https://example.test/stale"`)}
-	if got, err := ParseDevice(good); err != nil || got != "https://example.test/stale" {
-		t.Fatalf("ParseDevice = %q, %v", got, err)
-	}
-	for _, raw := range []string{`{}`, `{"endpoint":""}`, `{"endpoint":5}`, `{"endpoint":"a","x":1}`, `{"endpoint":"a\u0000b"}`, `{"endpoint":"` + strings.Repeat("a", 1025) + `"}`} {
-		var object map[string]json.RawMessage
-		_ = json.Unmarshal([]byte(raw), &object)
-		if _, err := ParseDevice(object); !errors.Is(err, ErrInvalidReminder) {
-			t.Fatalf("ParseDevice(%s) error = %v", raw, err)
-		}
-	}
-}

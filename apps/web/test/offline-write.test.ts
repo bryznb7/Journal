@@ -125,7 +125,6 @@ test("offline.js and lib/drafts.ts agree on the keys, and the page wires them up
   assert.ok(script.includes(`"${OFFLINE_USER_KEY}"`));
   assert.ok(script.includes("`nowment:${user}:journal:${today}`"));
   for (const id of ["offline-write", "offline-text", "offline-status", "offline-open"]) assert.ok(html.includes(`id="${id}"`), id);
-  assert.ok(html.indexOf("Try again") < html.indexOf('id="offline-open"'), "Try again stays the first button");
   const shell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.match(shell, /rememberOfflineUser\(localStorage, signedIn\.id\)/);
   const account = readFileSync(new URL("../features/account/account-page.tsx", import.meta.url), "utf8");

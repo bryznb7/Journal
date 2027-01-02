@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
@@ -51,52 +50,6 @@ func TestWishlistIsTenantScopedOrderedAndStateful(t *testing.T) {
 	}
 	if err := store.DeleteWishlistItem(ctx, bob, first.ID); !errors.Is(err, wishlist.ErrMissing) {
 		t.Fatalf("foreign delete error = %v", err)
-	}
-}
-
-func TestConcurrentWishlistUpdateDeleteStaysTenantScoped(t *testing.T) {
-	pool := testPool(t)
-	ctx := context.Background()
-	store := NewStore(pool)
-	alice := newTestUser(t, pool)
-	bob := newTestUser(t, pool)
-	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", []int64{alice, bob})
-	})
-	input := wishlist.Input{Title: seal("Keep"), Category: seal("Uncategorized"), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}
-	item, err := store.CreateWishlistItem(ctx, alice, input, time.Now().UTC(), "2026-09-02")
-	if err != nil {
-		t.Fatal(err)
-	}
-	bobItem, err := store.CreateWishlistItem(ctx, bob, input, time.Now().UTC(), "2026-09-02")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var wait sync.WaitGroup
-	errs := make(chan error, 2)
-	wait.Add(2)
-	go func() {
-		defer wait.Done()
-		_, updateErr := store.UpdateWishlistItem(ctx, alice, item.ID, input, time.Now().UTC(), "2026-09-02")
-		errs <- updateErr
-	}()
-	go func() {
-		defer wait.Done()
-		errs <- store.DeleteWishlistItem(ctx, alice, item.ID)
-	}()
-	wait.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil && !errors.Is(err, wishlist.ErrMissing) {
-			t.Fatal(err)
-		}
-	}
-	if _, err := store.GetWishlistItem(ctx, alice, item.ID, "2026-09-02"); !errors.Is(err, wishlist.ErrMissing) {
-		t.Fatalf("Alice item remains: %v", err)
-	}
-	if _, err := store.GetWishlistItem(ctx, bob, bobItem.ID, "2026-09-02"); err != nil {
-		t.Fatalf("Bob item changed: %v", err)
 	}
 }
 

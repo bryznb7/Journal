@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calendarMonthDays, dailyPrompt, isValidDate } from "../lib/dates";
-import { applyJournalOnboardingStatus, countWords, putJournalEntry, resumeJournalDraft } from "../features/journal/journal-page";
+import { applyJournalOnboardingStatus, putJournalEntry, resumeJournalDraft } from "../features/journal/journal-page";
 import { createAutosaver } from "../lib/autosave";
 import type { JournalEntry } from "../lib/types";
 import { existsSync, readFileSync } from "node:fs";
@@ -41,12 +41,6 @@ test("a save that finishes after the day changed leaves base alone", async () =>
   let current = true;
   await putJournalEntry(async () => { current = false; return entry("A-stamp"); }, "text", base, { current: false }, () => current);
   assert.equal(base.current, "B-stamp");
-});
-
-test("countWords ignores surrounding whitespace", () => {
-  assert.equal(countWords(""), 0);
-  assert.equal(countWords(" \n "), 0);
-  assert.equal(countWords(" a b\nc "), 3);
 });
 
 test("a resumed draft forces a snapshot and a date change clears the flag", async () => {

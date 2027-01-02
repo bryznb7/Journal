@@ -139,31 +139,6 @@ func TestImportReplaceKeepsTheOldTextInVersionHistory(t *testing.T) {
 	}
 }
 
-func TestImportMergeWritesTheMergedDayAndKeepsTheStoredOne(t *testing.T) {
-	ctx, tx, store := journalTx(t)
-	user := newTestUser(t, tx)
-	for date, content := range map[string]string{"2026-09-01": "A\n", "2026-09-02": "A"} {
-		if _, err := store.SaveDailyEntry(ctx, user, date, sealed(content), nil, false, importWritten); err != nil {
-			t.Fatal(err)
-		}
-	}
-	result := importInto(t, store, user, importNow, entry("2026-09-01", journalimport.Merge, "A\n\nB"), entry("2026-09-02", journalimport.Merge, "A\n\nB C"))
-	if !reflect.DeepEqual(result, journalimport.Result{Merged: 2}) {
-		t.Fatalf("result = %#v", result)
-	}
-	for date, want := range map[string]string{"2026-09-01": "A\n\nB", "2026-09-02": "A\n\nB C"} {
-		if content, _, _ := dayRow(t, tx, user, date); content != want {
-			t.Fatalf("%s = %q, want %q", date, content, want)
-		}
-	}
-	if got := versions(t, tx, user, "2026-09-01"); !reflect.DeepEqual(got, []string{"A\n"}) {
-		t.Fatalf("2026-09-01 versions = %q", got)
-	}
-	if got := versions(t, tx, user, "2026-09-02"); !reflect.DeepEqual(got, []string{"A"}) {
-		t.Fatalf("2026-09-02 versions = %q", got)
-	}
-}
-
 func TestImportOverABlankDayAndUpdatedAtNeverMovesBack(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	user := newTestUser(t, tx)

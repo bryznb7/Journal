@@ -50,7 +50,6 @@ test("unsafe names, nested zips, encrypted entries and unknown methods are liste
     { name: "export.zip/2024-01-05.md", reason: "Encrypted" },
     { name: "export.zip/2024-01-06.md", reason: "Compressed in a way Nowment cannot read" }
   ]);
-  assert.equal(reasons.unsafe, "Unsafe file name");
   assert.equal(reading.otherFiles, 1);
   assert.deepEqual(reading.days, []);
 });

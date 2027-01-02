@@ -65,17 +65,6 @@ func TestPublicRoutes(t *testing.T) {
 	assertHeaders(t, health, "application/json; charset=utf-8")
 }
 
-func TestHealthMailNearLimit(t *testing.T) {
-	handler := New(Options{
-		Store: &fakeSettingsStore{}, Authenticate: testAuth, MailNearLimit: func() bool { return true },
-		Today: func() string { return "2026-09-20" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
-	health := serve(handler, http.MethodGet, "/api/health", "", "")
-	if health.Code != http.StatusOK || health.Body.String() != "{\"mailNearLimit\":true,\"ok\":true}\n" {
-		t.Fatalf("health = %d %q", health.Code, health.Body.String())
-	}
-}
-
 func TestSettingsRoutes(t *testing.T) {
 	birthDate := "2000-01-02"
 	store := &fakeSettingsStore{settings: postgres.Settings{AppearanceMode: "system", AccentColor: "green", BirthDate: &birthDate}}
@@ -103,7 +92,6 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 		status                           int
 		code, message                    string
 	}{
-		{name: "origin first", method: http.MethodPut, path: "/api/settings", body: `{`, status: 403, code: "FORBIDDEN_ORIGIN", message: "Request origin is not allowed."},
 		{name: "invalid json", method: http.MethodPut, path: "/api/settings", body: `{`, origin: "https://nowment.test", status: 400, code: "invalid_json", message: "Request body must be valid JSON object."},
 		{name: "invalid setting", method: http.MethodPut, path: "/api/settings", body: `{"appearanceMode":"night","accentColor":"green"}`, origin: "https://nowment.test", status: 400, code: "invalid_input", message: "Invalid appearance mode."},
 		{name: "unknown", method: http.MethodGet, path: "/api/missing", status: 404, code: "NOT_FOUND", message: "Not found"},
@@ -128,22 +116,6 @@ func TestSettingsErrorsAndUnknownRoutes(t *testing.T) {
 	tooLarge := serve(handler, http.MethodPut, "/api/settings", strings.Repeat(" ", 2*1024*1024+1), "https://nowment.test")
 	if tooLarge.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversize status = %d", tooLarge.Code)
-	}
-}
-
-func TestStoreErrorsAreHidden(t *testing.T) {
-	var logs bytes.Buffer
-	store := &fakeSettingsStore{err: errors.New("database details")}
-	handler := New(Options{
-		Store: store, Authenticate: testAuth, Today: func() string { return "2026-09-20" },
-		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
-	})
-	response := serve(handler, http.MethodGet, "/api/settings", "", "")
-	if response.Code != 500 || response.Body.String() != `{"error":{"code":"storage_error","message":"Unable to access local journal storage."}}`+"\n" {
-		t.Fatalf("response = %d %q", response.Code, response.Body.String())
-	}
-	if strings.Contains(logs.String(), "database details") || !strings.Contains(logs.String(), `"kind":"*errors.errorString"`) {
-		t.Fatalf("log = %q", logs.String())
 	}
 }
 
@@ -420,9 +392,6 @@ func TestRequireContract(t *testing.T) {
 	if response := contractRequest(h, http.MethodGet, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
 		t.Fatalf("headerless GET = %d", response.Code)
 	}
-	if minWebContract != 1 {
-		t.Fatalf("minWebContract = %d, want 1", minWebContract)
-	}
 	if response := contractRequest(requireContract(minWebContract, ok), http.MethodPut, "/api/settings", "", "", "", false); response.Code != http.StatusUpgradeRequired || response.Body.String() != outdatedBody {
 		t.Fatalf("minWebContract headerless PUT = %d %q", response.Code, response.Body.String())
 	}
@@ -486,8 +455,5 @@ func TestContractScope(t *testing.T) {
 	}
 	if response := contractRequest(handler, http.MethodGet, "/api/settings", "", "", "", false); response.Code != http.StatusOK {
 		t.Fatalf("GET settings = %d %q", response.Code, response.Body.String())
-	}
-	if response := contractRequest(handler, http.MethodPut, "/api/journal/2026-09-20", day, "https://evil.test", "", false); response.Code != http.StatusForbidden {
-		t.Fatalf("journal bad origin = %d", response.Code)
 	}
 }

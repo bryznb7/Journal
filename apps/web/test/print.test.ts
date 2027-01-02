@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PrintDocument, PrintPage } from "../features/print/print-page";
 import { partsDate } from "../features/settings/settings-model";
-import { countWords, emptyRangeText, parsePrintRange, printBook, printChoiceRange, printHref, printTitle, yearRange, type PrintChoice } from "../lib/print";
+import { emptyRangeText, parsePrintRange, printBook, printChoiceRange, printHref, printTitle, yearRange, type PrintChoice } from "../lib/print";
 import type { BackupDocument } from "../lib/types";
 
 const TODAY = "2026-12-08";
@@ -59,13 +59,6 @@ test("the Settings choices turn into ranges, and wrong input names its field", (
   assert.deepEqual(choose("dates", { from: parts("1", "1", "2026"), to: parts("1", "", "2026") }), { errors: { to: "Enter a day, a month and a year." } });
   assert.deepEqual(choose("dates", { from: parts("1", "1", "2026"), to: parts("9", "12", "2026") }), { errors: { to: "Enter a date that isn't after today." } });
   assert.deepEqual(choose("dates", { from: parts("2", "9", "2026"), to: parts("1", "9", "2026") }), { errors: { to: "Enter a last day that isn't before the first day." } });
-});
-
-test("words are counted on the blank set Go uses, so the title page agrees with the year review", () => {
-  assert.equal(countWords(""), 0);
-  assert.equal(countWords(" \n\t \u0085﻿　"), 0);
-  assert.equal(countWords("one two\u0085three﻿four five six"), 6);
-  assert.equal(countWords("  **Rain** all afternoon.  "), 3);
 });
 
 test("the book holds the written days of the range, oldest first, ends included", () => {

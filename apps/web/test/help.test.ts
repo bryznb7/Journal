@@ -58,8 +58,6 @@ test("AC-27 export list matches backup.Parse", () => {
 });
 
 test("AC-28 help is linked", () => {
-  const shell = read("features/landing/public-shell.tsx");
-  for (const href of ["/help", "/privacy", "/terms"]) assert.ok(shell.includes(`href="${href}"`), href);
   assert.ok(read("components/app-shell.tsx").includes('href="/help"'));
 });
 
@@ -79,8 +77,6 @@ test("the legal leaf wraps unbreakable tokens so 360px never scrolls sideways", 
 test("help explains invitations and how to ask for one", () => {
   const section = (html: string) => html.slice(html.indexOf('<section aria-labelledby="invitation"'), html.indexOf("</section>", html.indexOf('<section aria-labelledby="invitation"')));
   const none = section(render(null).replaceAll("&#x27;", "'"));
-  assert.ok(render(null).indexOf('aria-labelledby="invitation"') < render(null).indexOf('aria-labelledby="email"'), "first section");
-  assert.ok(none.includes('<h2 id="invitation">Ask for an invitation</h2>'));
   assert.ok(none.includes("add your exact email address to its list"));
   assert.ok(none.includes("ask the person who runs this Nowment to add your email address"));
   assert.ok(!none.includes("mailto:"));

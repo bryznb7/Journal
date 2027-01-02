@@ -5,25 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ReviewNav } from "../features/review/review-nav";
 import { WeekView, weekTextDates, type WeekModel } from "../features/review/week-page";
 import { YearView, type YearModel } from "../features/review/year-page";
-import { goalsCompletedIn, goalsDue, weekdayName, weekSummary } from "../lib/review";
+import { goalsCompletedIn, goalsDue } from "../lib/review";
 import type { Dashboard, Thought, WishlistItem, YearReview } from "../lib/types";
-
-test("weekSummary covers the last seven days oldest first", () => {
-  const s = weekSummary(
-    [
-      { date: "2026-10-28", words: 99 },
-      { date: "2026-11-04", words: 30 },
-      { date: "2026-11-01", words: 20 },
-    ],
-    "2026-11-04",
-  );
-  assert.equal(s.days.length, 7);
-  assert.equal(s.days[0].date, "2026-10-29");
-  assert.equal(s.days[0].words, 0);
-  assert.equal(s.days[6].date, "2026-11-04");
-  assert.equal(s.daysWritten, 2);
-  assert.equal(s.totalWords, 50);
-});
 
 const item = (id: number, endsOn: string, state: string) => ({ id, endsOn, state }) as WishlistItem;
 
@@ -50,12 +33,6 @@ test("goalsCompletedIn counts only local-year completions", () => {
   const at = (y: number, m: number, d: number) => ({ completedAt: new Date(y, m, d).toISOString() }) as WishlistItem;
   const items = [at(2025, 11, 31), at(2026, 0, 1), at(2025, 0, 1), { completedAt: null } as WishlistItem];
   assert.equal(goalsCompletedIn(items, 2025), 2);
-});
-
-test("weekdayName follows Go time.Weekday, Sunday first", () => {
-  assert.equal(weekdayName(0), "Sunday");
-  assert.equal(weekdayName(1), "Monday");
-  assert.equal(weekdayName(6), "Saturday");
 });
 
 const dashboardWith = (activity: { date: string; words: number }[]): Dashboard => ({

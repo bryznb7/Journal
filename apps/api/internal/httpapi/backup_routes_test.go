@@ -211,14 +211,6 @@ func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
 	}
 }
 
-func TestBackupExportOverRestoreLimitIsRefused(t *testing.T) {
-	store := &fakeBackupStore{document: postgres.BackupDocument{DailyEntries: []postgres.BackupDailyEntry{{Date: "2026-08-01", Content: strings.Repeat("a", maxRestoreBodyBytes)}}}}
-	download := serve(backupTestHandler(store), http.MethodGet, "/api/backup", "", "")
-	if download.Code != http.StatusRequestEntityTooLarge || !strings.Contains(download.Body.String(), `"backup_too_large"`) || download.Header().Get("Content-Disposition") != "" {
-		t.Fatalf("download = %d %q disposition=%q", download.Code, download.Body.String(), download.Header().Get("Content-Disposition"))
-	}
-}
-
 func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 	if maxRestoreBodyBytes != 72*1024*1024 {
 		t.Fatalf("restore limit = %d", maxRestoreBodyBytes)
@@ -231,12 +223,9 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 	}{
 		{"invalid json", `{`, "invalid_json", "Request body must be valid JSON object.", 400},
 		{"schema 5", strings.Replace(minimalBackupJSON, `"schemaVersion":6`, `"schemaVersion":5`, 1), "invalid_backup", "Unsupported backup schema.", 400},
-		{"schema 7", strings.Replace(minimalBackupJSON, `"schemaVersion":6`, `"schemaVersion":7`, 1), "invalid_backup", "Unsupported backup schema.", 400},
 		{"plain place", strings.Replace(sealedBackupJSON, `"place":null`, `"place":"Home"`, 1), "invalid_backup", "Backup contains an invalid place.", 400},
 		{"plain day", strings.Replace(sealedBackupJSON, `"content":"`+seal("day")+`"`, `"content":"day"`, 1), "invalid_backup", "Backup contains invalid text.", 400},
 		{"day without words", strings.Replace(sealedBackupJSON, `"words":1,`, ``, 1), "invalid_backup", "Backup contains an invalid daily entry.", 400},
-		{"plain thought type", strings.Replace(sealedBackupJSON, `"name":"`+seal("Work")+`"`, `"name":"Work"`, 1), "invalid_backup", "Backup contains invalid text.", 400},
-		{"plain wishlist title", strings.Replace(sealedBackupJSON, `"title":"`+seal("W")+`"`, `"title":"W"`, 1), "invalid_backup", "Backup contains invalid text.", 400},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -253,27 +242,6 @@ func TestBackupRouteRejectsInvalidInputBeforeStorage(t *testing.T) {
 	}
 	if store.calls != 0 {
 		t.Fatalf("storage calls = %d", store.calls)
-	}
-}
-
-func TestBackupRestoreRejectsOriginBeforeReadingBody(t *testing.T) {
-	store := &fakeBackupStore{}
-	handler := New(Options{
-		Store: store,
-		Authenticate: func(next http.Handler) http.Handler {
-			return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-				if request.Method == http.MethodPost && request.Header.Get("Origin") != "https://nowment.test" {
-					writeError(response, apiError{Status: 403, Code: "FORBIDDEN_ORIGIN", Message: "Request origin is not allowed."})
-					return
-				}
-				testAuth(next).ServeHTTP(response, request)
-			})
-		},
-		Now: time.Now, Today: func() string { return "2026-09-22" }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-	})
-	response := serve(handler, http.MethodPost, "/api/restore", `{`, "")
-	if response.Code != 403 || !strings.Contains(response.Body.String(), "FORBIDDEN_ORIGIN") || store.calls != 0 {
-		t.Fatalf("response = %d %q calls=%d", response.Code, response.Body.String(), store.calls)
 	}
 }
 

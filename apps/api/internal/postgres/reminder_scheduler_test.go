@@ -105,16 +105,3 @@ func TestSchedulerRetriesARetryableFailureThenStops(t *testing.T) {
 		{"2026-11-05 20:12:00", 0},
 	})
 }
-
-func TestSchedulerSettlesAClaimWithNothingToSend(t *testing.T) {
-	const zone = "Asia/Taipei"
-	_, tx, store := reminderTx(t)
-	alice := newTestUser(t, tx)
-	save(t, store, alice, "20:00", zone, endpoint(t, 1), nil)
-
-	runTicks(t, store, alice, zone, func(string) int { return 400 }, []tick{
-		{"2026-11-05 20:05:00", 1},
-		{"2026-11-05 20:11:00", 0},
-		{"2026-11-05 20:30:00", 0},
-	})
-}

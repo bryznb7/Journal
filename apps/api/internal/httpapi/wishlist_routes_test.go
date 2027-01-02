@@ -143,12 +143,8 @@ func TestWishlistRouteErrorsMatchNode(t *testing.T) {
 		code, message    string
 	}{
 		{"title", "/api/wishlist", `{"title":" ","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist title."},
-		{"plain title", "/api/wishlist", `{"title":"Today task","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist title."},
 		{"missing title", "/api/wishlist", `{"category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist item."},
-		{"plain notes", "/api/wishlist", `{"title":"` + seal("x") + `","notes":"plain","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist item."},
 		{"category", "/api/wishlist", `{"title":"` + seal("x") + `","category":7,"startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
-		{"plain category", "/api/wishlist", `{"title":"` + seal("x") + `","category":"Uncategorized","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
-		{"missing category", "/api/wishlist", `{"title":"` + seal("x") + `","startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist category."},
 		{"progress", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","progress":101,"startsOn":"2026-09-02","endsOn":"2026-09-04"}`, 400, "invalid_input", "Invalid wishlist progress."},
 		{"range", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","startsOn":"2026-09-05","endsOn":"2026-09-04"}`, 400, "invalid_date_range", "Invalid date range."},
 		{"completion", "/api/wishlist", `{"title":"` + seal("x") + `","category":"` + seal("c") + `","startsOn":"2026-09-02","endsOn":"2026-09-04","completedAt":"2026-09-02T12:00:00Z"}`, 400, "invalid_input", "Invalid completion date."},

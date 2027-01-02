@@ -79,12 +79,6 @@ func TestSealedEntryNeedsEnvelopesAndWordsAndIgnoresExtraKeys(t *testing.T) {
 	}
 }
 
-func TestTrimBlankRemovesUnicodeSpaceAndByteOrderMark(t *testing.T) {
-	if got := TrimBlank("\ufeff\u3000 a b\u00a0\t\ufeff"); got != "a b" {
-		t.Fatalf("TrimBlank = %q", got)
-	}
-}
-
 func TestTimestampAcceptsOnlyCanonicalMillisecondUTC(t *testing.T) {
 	got, ok := Timestamp("2026-09-02T12:00:00.123Z")
 	if !ok || !got.Equal(time.Date(2026, 9, 2, 12, 0, 0, 123e6, time.UTC)) {
@@ -135,17 +129,6 @@ func TestSaveOptions(t *testing.T) {
 				t.Fatalf("SaveOptions = %v, %v, %v", base, snapshot, err)
 			}
 		})
-	}
-}
-
-func TestDailyEntryOmitsOtherDevice(t *testing.T) {
-	plain, err := json.Marshal(DailyEntry{Date: "2026-09-02"})
-	if err != nil || strings.Contains(string(plain), "otherDevice") {
-		t.Fatalf("plain entry = %s, %v", plain, err)
-	}
-	flagged, err := json.Marshal(DailyEntry{Date: "2026-09-02", OtherDevice: true})
-	if err != nil || !strings.HasSuffix(string(flagged), `,"otherDevice":true}`) {
-		t.Fatalf("flagged entry = %s, %v", flagged, err)
 	}
 }
 

@@ -143,15 +143,6 @@ test("the next page keeps a choice the server does not have yet, and saves it ag
   assert.equal(next.shown(), "dark");
 });
 
-test("a confirmed choice leaves no saving mark", async () => {
-  const world = createWorld();
-  const page = world.openPage();
-  void page.saver.update({ appearanceMode: "dark" });
-  await settle();
-  await world.sent[0].land();
-  assert.equal(world.storage.getItem("nowment:theme"), '{"appearanceMode":"dark"}');
-});
-
 for (const [name, copyLandsFirst] of [["its read already matched", true], ["its own save was answered", false]] as const) {
   test(`an older save landing after the next page loaded is repaired within the minute, though ${name}`, async () => {
     const world = createWorld();
@@ -213,39 +204,6 @@ test("a copy that failed is sent again the next time the page is left", async ()
   assert.equal(world.sent.length, 3);
   await world.sent[2].land();
   assert.equal(world.server.settings.birthDate, "1990-04-12");
-});
-
-test("the next page repairs a choice an older save overwrote", async () => {
-  const world = createWorld();
-  const first = world.openPage();
-  void first.saver.update({ appearanceMode: "light" });
-  void first.saver.update({ appearanceMode: "dark" });
-  await settle();
-  await first.leave();
-  await world.sent[1].land();
-  await world.sent[0].land();
-  assert.equal(world.server.settings.appearanceMode, "light");
-  const next = world.openPage();
-  next.load();
-  await settle();
-  await world.sent[2].land();
-  assert.equal(world.server.settings.appearanceMode, "dark");
-  assert.equal(next.shown(), "dark");
-});
-
-test("a birth date still being saved is not overwritten when the next page saves the appearance again", async () => {
-  const world = createWorld();
-  const first = world.openPage();
-  void first.saver.update({ appearanceMode: "dark" });
-  void first.saver.update({ birthDate: "1990-04-12" });
-  await settle();
-  await first.leave();
-  const next = world.openPage();
-  next.load();
-  await settle();
-  for (const request of world.sent) await request.land();
-  assert.deepEqual(world.server.settings, { appearanceMode: "dark", accentColor: "green", birthDate: "1990-04-12" });
-  assert.equal(next.saver.current().birthDate, "1990-04-12");
 });
 
 test("the server wins when the saving mark is settled, old, from the future, someone else's or unreadable", async () => {

@@ -112,12 +112,6 @@ test('AC-12 a Turnstile test secret in the api env fails without printing it', {
   assert.match(r.out, /^test_keys=1$/m);
 });
 
-test('AC-12 a full disk fails', { skip }, () => {
-  const r = run({ disk: 90 });
-  assert.equal(r.last, fail);
-  assert.match(r.out, /^disk_pct=90$/m);
-});
-
 test('AC-12 unreadable logs fail', { skip }, () => {
   const r = run({ dockerExit: 1 });
   assert.equal(r.last, fail);

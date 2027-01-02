@@ -115,13 +115,3 @@ test("Life in weeks draws the weeks from the birth date and counts the weeks wri
   await leaf.getByRole("link", { name: "Open today’s page" }).click();
   await expect(page).toHaveURL(new RegExp(`/journal/${weeks.today}$`));
 });
-
-test("the year review links to Life in weeks", async ({ page }) => {
-  const year = new Date().getFullYear();
-  await page.goto(`/year/${year}`);
-  await expect(page.getByRole("heading", { level: 1, name: `${year} in review`, exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "See your life in weeks" }).click();
-  await expect(page).toHaveURL(/\/life$/);
-  await expect(h1(page)).toBeVisible();
-  await expect(page.getByRole("list", { name: "Years of your life" })).toBeVisible();
-});

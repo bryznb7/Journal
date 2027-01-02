@@ -1,12 +1,10 @@
 import "./dom";
 import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
-import { runInThisContext } from "node:vm";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { ThoughtEditorPage } from "../features/thoughts/thought-editor-page";
 import { pendingDraftLinks, userDraftKeys } from "../lib/drafts";
-import { moveOldStorageScript, oldDraftPrefixes } from "../lib/old-names";
 import type { Thought } from "../lib/types";
 import { button, field, renderPage, setText } from "./page";
 
@@ -322,19 +320,6 @@ test("unreadable or empty changes to a deleted thought can only be discarded or 
   await openEditor(42, deletedElsewhere);
   assert.equal(document.querySelectorAll("pre").length, 0);
   assert.ok(!button("Copy text") && !button("Save as new thought"));
-  await press("Discard draft");
-  assert.equal(localStorage.length, 0);
-});
-
-test("unsent changes stored under the old name are shown for a deleted thought too", async () => {
-  const oldDraft = `${oldDraftPrefixes("1")[1]}42`;
-  localStorage.setItem(oldDraft, unsent);
-  localStorage.setItem(`${oldDraft}:base`, saved.updatedAt);
-  runInThisContext(moveOldStorageScript);
-  await openEditor(42, deletedElsewhere);
-
-  assert.match(document.body.textContent ?? "", /This thought no longer exists\./);
-  assert.equal(document.querySelector("pre")?.textContent, "Balcony\n\nBasil needs more water");
   await press("Discard draft");
   assert.equal(localStorage.length, 0);
 });

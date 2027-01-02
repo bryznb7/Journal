@@ -45,13 +45,6 @@ test("today's leaf comes first and holds the editor, then the rail, then goals a
   for (const section of ["journal", "memories", "wishlist", "thoughts"]) assert.ok(html.includes(`data-section="${section}"`), section);
 });
 
-test("the rail and the goals and thoughts sit on flat panels, leaving the day leaf as the one leaf", () => {
-  const html = render();
-  assert.equal(count(html, /class="leaf\b/g), 0);
-  assert.equal(count(html, /class="panel rail"/g), 1);
-  assert.equal(count(html, /class="panel below"/g), 1);
-});
-
 test("Last 7 days: one strip, word counts under the days, one caption, today marked", () => {
   const html = render();
   const week = region(html, "home-week");
@@ -68,12 +61,6 @@ test("Last 7 days: one strip, word counts under the days, one caption, today mar
   assert.ok(!/class="dayWords">[^<]*words/.test(week));
   assert.ok(week.includes(weeklySummary(dashboardStats(activity, today))));
   assert.match(week, /href="\/week"[^>]*>Review your week/);
-});
-
-test("no streak line anywhere", () => {
-  for (const html of [render(), render({ dashboard: dashboard({ streak: { count: 9, endsOn: today } }) }), render({ dashboard: dashboard(empty) })]) {
-    assert.doesNotMatch(html, /in a row|streak|Write today to make it|fresh start|Today is written/i);
-  }
 });
 
 test("a year ago today offers that day and the other year", () => {

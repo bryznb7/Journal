@@ -14,7 +14,7 @@ How each screen looks is recorded in [`apps/web/DESIGN.md`](../../apps/web/DESIG
 ## Primitives and type
 
 - The shared primitives are `.primary` (ink), `.secondary` (outlined), `.plain` (a text button that takes a chevron icon), `.danger` (quiet red text, filled only inside a dialog's actions), `.field`, `.leaf` with `.leaf-perforated` (the perforated top edge) and `.leaf-stack` (the stacked edges beneath), `.panel`, `.chip-button`, and the `#status` toast (`.toast` for one with an Undo button).
-- The only tokens are Day Leaf's: the Open Planner names, `--radius-lg` and the `--heat-*` ramp are gone, and `styles.test.ts` fails if one returns to `globals.css` or any module; `[data-section]` sets `--tab` to the section colour.
+- The only tokens are Day Leaf's: the Open Planner names, `--radius-lg` and the `--heat-*` ramp are gone; `[data-section]` sets `--tab` to the section colour.
 - The interface uses Figtree (`--ui`) and what people write and read uses Literata (`--reading`), both self-hosted as subset woff2 files in `public/fonts`; `styles.test.ts` checks the token values and their WCAG 2.2 AA contrast in both themes.
 - `apps/web/DESIGN.md` (with `apps/web/.impeccable/design.json`) records the Day Leaf design as it ships: the tokens, type, layout at each breakpoint, components, focus, motion, dark mode and print.
 

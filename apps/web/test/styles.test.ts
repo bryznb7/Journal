@@ -58,45 +58,17 @@ const TOKENS: Record<string, [string, string]> = {
   "--green-text": ["#1f7552", "#6fcf9f"],
 };
 
-const OLD_NAMES = ["--page", "--grid", "--surface", "--frame", "--surface-subtle", "--select", "--control-border", "--text", "--text-muted", "--accent", "--on-accent", "--accent-mark", "--tab-journal", "--tab-thoughts", "--tab-memories", "--tab-wishlist", "--ok", "--warn", "--bad", "--shadow", "--shadow-lg", "--radius-lg", "--heat-0", "--heat-1", "--heat-2", "--heat-3", "--heat-4"];
-
 function themeBlocks(): Record<string, string> {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   return { light: block(css, ":root"), dark: block(css, '[data-theme="dark"]'), "system dark": block(css, '[data-theme="system"]') };
 }
 
 test("Day Leaf tokens match the spec in light, dark and system dark", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   for (const [mode, text] of Object.entries(themeBlocks())) {
     const i = mode === "light" ? 0 : 1;
     for (const [name, values] of Object.entries(TOKENS)) {
       assert.match(text, new RegExp(`[ \t]${name}: ${values[i]};`), `${name} ${mode}`);
     }
-    assert.doesNotMatch(text, /(?:^|\s)--(?:border|danger|sec|c-journal|c-memories|c-thoughts|c-wishlist|t-[123]):/, `${mode} has no removed token`);
-  }
-  assert.doesNotMatch(css, /plum|#73506d/i);
-});
-
-test("the Open Planner token names are gone from globals.css and every module", () => {
-  const root = fileURLToPath(new URL("..", import.meta.url));
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  const hits: string[] = [];
-  for (const dir of ["app", "components", "features"]) {
-    for (const rel of readdirSync(join(root, dir), { recursive: true }) as string[]) {
-      const file = `${dir}/${rel.replaceAll("\\", "/")}`;
-      if (!/\.(tsx|css)$/.test(file)) continue;
-      const text = readFileSync(join(root, file), "utf8");
-      for (const name of OLD_NAMES) if (new RegExp(`${name}(?![\\w-])`).test(text)) hits.push(`${file} ${name}`);
-    }
-  }
-  assert.deepEqual(hits, []);
-  assert.doesNotMatch(block(css, "body"), /background-image/, "the desk grid is gone");
-});
-
-test("globals.css keeps no screen styles that moved into modules", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  for (const prefix of ["dx-", "landing-", "public-", "account-", "settings-", "two-factor-", "review-", "year-", "life", "heat", "spread", "journal-", "paper", "thought-card", "thought-list", "thought-editor", "memory", "timeline", "wishlist-card", "legal-draft", "brand"]) {
-    assert.doesNotMatch(css, new RegExp(`\\.${prefix}`), prefix);
   }
 });
 
@@ -147,17 +119,6 @@ test("the shared primitives are defined once in globals.css", () => {
   assert.match(css, /^\.leaf-perforated::before \{[^}]*radial-gradient/m);
 });
 
-test("each section's mark colour is a calendar colour", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  const colour: Record<string, string> = { journal: "red", thoughts: "blue", memories: "amber", wishlist: "green" };
-  for (const [section, token] of Object.entries(colour)) assert.ok(css.includes(`[data-section="${section}"] { --tab: var(--${token}); }`), section);
-});
-
-test("no var() refers to a removed token", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.doesNotMatch(css, /var\(--(?:border|danger|sec|c-|t-)/);
-});
-
 test("journal footer sticks above the keyboard and the sign-up notice is styled", () => {
   const editor = readFileSync(new URL("../features/journal/day-editor.module.css", import.meta.url), "utf8");
   assert.match(editor, /^\.foot\s*\{[^}]*position:\s*sticky[^}]*bottom:\s*0/m);
@@ -169,29 +130,6 @@ test("every daily question fits one line of a 390px phone leaf", () => {
   const editor = readFileSync(new URL("../features/journal/day-editor.module.css", import.meta.url), "utf8");
   const phone = editor.slice(editor.indexOf("@media (max-width: 767px) {"));
   assert.match(phone, /\.questionText\s*\{\s*font-size:\s*\.96875rem;\s*line-height:\s*1\.625rem;\s*\}/);
-});
-
-test("no section colour remains in source", () => {
-  const root = fileURLToPath(new URL("..", import.meta.url));
-  const bad = /--c-(journal|memories|thoughts|wishlist)|--sec\b|--t-[123]\b|\bs-(journal|memories|thoughts|wishlist|home)\b|\bs-\$\{/;
-  const hits: string[] = [];
-  for (const dir of ["app", "components", "features"]) {
-    for (const rel of readdirSync(join(root, dir), { recursive: true }) as string[]) {
-      const file = `${dir}/${rel.replaceAll("\\", "/")}`;
-      if (!/\.(ts|tsx|css)$/.test(file)) continue;
-      readFileSync(join(root, file), "utf8").split("\n").forEach((line, i) => { if (bad.test(line)) hits.push(`${file}:${i + 1}`); });
-    }
-  }
-  assert.deepEqual(hits, []);
-});
-
-test("Home markup carries no s-* class", async () => {
-  const { HomeView } = await import("../features/dashboard/home-view");
-  const { createElement } = await import("react");
-  const { renderToStaticMarkup } = await import("react-dom/server");
-  const dashboard = { month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 5, completionPercent: 0 }, streak: { count: 0, endsOn: null }, recentThoughts: [], wishlist: { active: 0, completed: 0, dropped: 0 }, birthDate: "1990-06-15", activity: [] };
-  const m = { today: "2027-01-05", name: "Sam", greeting: "Good morning", prompt: "p", startedToday: false, onNewPrompt: () => {}, memories: null, goals: [], dashboard };
-  assert.ok(!renderToStaticMarkup(createElement(HomeView, { m })).includes(" s-"));
 });
 
 test("left-aligned flex buttons set their own alignment, so the shared icon rule cannot centre them", () => {

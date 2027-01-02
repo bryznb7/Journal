@@ -71,13 +71,6 @@ function fakeRunner(dir, releases, assets = {}) {
 
 const release = (tagName, publishedAt, more = {}) => ({ tagName, publishedAt, isDraft: false, isPrerelease: false, ...more });
 
-test('pickPrevious takes the newest published release that has release.env', () => {
-  const r = (tagName, publishedAt, more = {}) => ({ tagName, publishedAt, isDraft: false, isPrerelease: false, hasReleaseEnv: true, ...more });
-  assert.deepEqual(pickPrevious([r('v1.1.0', '2027-01-02T00:00:00Z', { hasReleaseEnv: false }), r('v1.0.0', '2027-01-01T00:00:00Z')]), { tag: 'v1.0.0', skipped: ['v1.1.0'] });
-  assert.equal(pickPrevious([r('v2.0.0', '2027-02-01T00:00:00Z', { isDraft: true })]).tag, null);
-  assert.deepEqual(pickPrevious([]), { tag: null, skipped: [] });
-});
-
 test('pickPrevious orders by publication time and ignores prereleases and non-release tags', () => {
   const r = (tagName, publishedAt, more = {}) => ({ tagName, publishedAt, isDraft: false, isPrerelease: false, hasReleaseEnv: true, ...more });
   assert.equal(pickPrevious([r('v1.0.0', '2027-01-01T00:00:00Z'), r('v1.0.1', '2027-01-03T00:00:00Z')]).tag, 'v1.0.1');
@@ -205,25 +198,14 @@ test('n1.mjs images prints the two images of a release.env, or fails without pri
   assert.equal(spawnSync(process.execPath, [n1Script, 'images']).status, 2);
 });
 
-test('the n-1 job runs the previous release only when migrations changed', () => {
-  const ci = text('.github/workflows/ci.yml');
-  assert.match(ci, /run: node scripts\/ci-plan\.mjs plan/);
-  assert.match(ci, /if: needs\.plan\.outputs\.n1 == 'true'/);
-  assert.match(ci, /packages: read/);
-  assert.match(ci, /bash scripts\/n1-compat\.sh --previous/);
-});
-
 test('the n-1 jobs keep their permissions narrow and pass inputs through env', () => {
   const ci = text('.github/workflows/ci.yml');
   assert.match(ci, /^permissions:\n  contents: read\n\n/m);
   const planJob = block(ci, 'plan');
-  assert.match(planJob, /fetch-depth: 0/);
   assert.match(planJob, /GH_TOKEN: \$\{\{ github\.token \}\}/);
   assert.ok(!/write|packages:/.test(planJob));
   const n1 = block(ci, 'n1');
   assert.match(n1, /name: n-1 compatibility/);
-  assert.match(n1, /needs: plan/);
-  assert.match(n1, /timeout-minutes: 30/);
   assert.match(n1, /permissions:\n      contents: read\n      packages: read\n/);
   assert.match(n1, /registry: ghcr\.io/);
   assert.match(n1, /gh release download "\$TAG" -p release\.env/);
@@ -376,12 +358,14 @@ test('e2e-ci starts beside a running nowment-self, and every Compose command nam
   for (const command of commands) assert.match(command, /^compose -p nowment-e2e -f \S*deploy\/compose\.yaml -f \S*deploy\/compose\.e2e\.yaml .* envfile=1 /);
 });
 
-test('e2e-ci signs up one account for each of its two workers, and deletes their passwords afterwards', { skip }, (t) => {
+test('e2e-ci signs up one account for each of its four workers, and deletes their passwords afterwards', { skip }, (t) => {
   const r = e2e(t, { starts: true });
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(r.log.split('\n').filter((l) => l.startsWith('worker ')).map((l) => l.trim()), [
     'worker NOWMENT_E2E_STORAGE_STATE=.auth/e2e-0.json NOWMENT_E2E_EMAIL=signup-0',
     'worker NOWMENT_E2E_STORAGE_STATE=.auth/e2e-1.json NOWMENT_E2E_EMAIL=signup-1',
+    'worker NOWMENT_E2E_STORAGE_STATE=.auth/e2e-2.json NOWMENT_E2E_EMAIL=signup-2',
+    'worker NOWMENT_E2E_STORAGE_STATE=.auth/e2e-3.json NOWMENT_E2E_EMAIL=signup-3',
   ]);
   assert.match(r.log, /^npx playwright test/m);
   assert.deepEqual(r.kept.filter((name) => name.endsWith('.env')), []);

@@ -15,7 +15,7 @@ async function removeEveryPasskey(request: APIRequestContext, origin: string, em
   }
 }
 
-test("a passkey is added, signs in without the password and is removed", async ({ browser, baseURL }, testInfo) => {
+test("a passkey is added, signs in without the password and is removed", { tag: "@once" }, async ({ browser, baseURL }, testInfo) => {
   const email = process.env.NOWMENT_E2E_EMAIL;
   const password = process.env.NOWMENT_E2E_PASSWORD;
   test.skip(!email || !password, "needs the throwaway account's credentials");

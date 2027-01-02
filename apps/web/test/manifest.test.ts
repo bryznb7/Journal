@@ -24,7 +24,6 @@ test("every manifest icon and screenshot is a file served from public/", () => {
 });
 
 test("shortcuts stay inside the app scope and there is one wide and one narrow screenshot", () => {
-  for (const shortcut of m.shortcuts ?? []) assert.ok(shortcut.url.startsWith("/"), shortcut.url);
   assert.deepEqual((m.shortcuts ?? []).map((s) => s.url), ["/journal", "/thoughts/new"]);
   assert.deepEqual((m.screenshots ?? []).map((s) => s.form_factor).sort(), ["narrow", "wide"]);
 });

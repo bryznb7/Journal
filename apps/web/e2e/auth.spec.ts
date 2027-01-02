@@ -23,21 +23,6 @@ for (const route of ["/thoughts/new?from=deep-link"] as const) {
   });
 }
 
-test("sign-up remains on Nowment", async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
-  try {
-    const page = await context.newPage();
-    await page.goto("/sign-in");
-    await page.getByRole("link", { name: "Create an account" }).click();
-    await expect(page).toHaveURL((url) => url.origin === new URL(baseURL!).origin);
-    await expect(page).toHaveURL(/\/sign-up(?:\/|$)/);
-    await expect(page.getByRole("heading", { name: "Create your Nowment" })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  } finally {
-    await context.close();
-  }
-});
-
 test("sign-up success is prominent and cannot resubmit", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   try {

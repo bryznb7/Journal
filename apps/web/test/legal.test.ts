@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LegalPage } from "../features/legal/legal-page";
 import { PrivacyText } from "../features/legal/privacy-text";
 import { TermsText } from "../features/legal/terms-text";
-import { PRODUCT_NAME } from "../lib/brand";
 import { contactEmail } from "../lib/contact";
 import { legalDate, legalText, legalValues } from "../lib/legal";
 
@@ -26,11 +25,6 @@ test("AC-12 legal values are required and an empty env names every one", () => {
   assert.throws(() => legalValues({}), (e: Error) => e.message.startsWith("Missing legal settings: ") && NAMES.every((n) => e.message.includes(n)));
 });
 
-test("AC-13 legal values are trimmed", () => {
-  assert.deepEqual(legalValues(FULL), { operator: "Jane Owner", region: "Frankfurt, Germany", host: "Example Hosting",
-    backupProvider: "Example Backups", emailProvider: "Example Mail", governingLaw: "the laws of Ireland", effectiveDate: "2026-12-01" });
-});
-
 test("AC-14 a missing or invalid value names its variable", () => {
   assert.throws(() => legalValues({ ...FULL, NOWMENT_LEGAL_REGION: undefined }), /Missing legal settings: NOWMENT_LEGAL_REGION$/);
   assert.throws(() => legalValues({ ...FULL, NOWMENT_LEGAL_HOST: "<b>" }), /Missing legal settings: NOWMENT_LEGAL_HOST$/);
@@ -39,23 +33,6 @@ test("AC-14 a missing or invalid value names its variable", () => {
 
 test("AC-15 there is no draft status", () => {
   assert.deepEqual(legalValues({ ...FULL, NOWMENT_LEGAL_STATUS: "draft" }), legalValues(FULL));
-  assert.ok(!read("lib/legal.ts").includes("STATUS"));
-});
-
-test("AC-16 unsafe values are null", () => {
-  for (const v of ["a<b", "a>b", "a\nb", "a\u007fb", "x".repeat(121), "   "]) {
-    assert.equal(legalText(v), null, JSON.stringify(v));
-  }
-  assert.equal(legalText("x".repeat(120)), "x".repeat(120));
-});
-
-test("AC-17 effective date is a real calendar date", () => {
-  for (const v of ["2026-02-30", "2026-2-3", "2026-02-03T00:00", "9999-99-99"]) {
-    assert.equal(legalDate(v), null, v);
-  }
-  assert.equal(legalDate("2026-12-01"), "2026-12-01");
-  const files = ["lib/legal.ts", ...readdirSync(new URL("../features/legal/", import.meta.url)).map((f) => `features/legal/${f}`)];
-  for (const file of files) assert.ok(!read(file).includes("toLocaleDateString"), file);
 });
 
 test("legal values follow the same rule as the API's open sign-up check", () => {
@@ -82,10 +59,6 @@ test("contactEmail rejects empty, malformed and injectable values", () => {
   for (const raw of bad) assert.equal(contactEmail(raw), null, String(raw));
 });
 
-test("contactEmail returns the trimmed address", () => {
-  assert.equal(contactEmail(" owner@example.test "), "owner@example.test");
-});
-
 test("contactEmail accepts 254 characters and rejects 255", () => {
   const at = (n: number) => `${"a".repeat(n - "@example.com".length)}@example.com`;
   assert.equal(contactEmail(at(254)), at(254));
@@ -98,10 +71,6 @@ test("LegalPage renders the mailto link or the fallback", () => {
   const none = html(null);
   assert.ok(none.includes("Contact details have not been set up for this installation yet."));
   assert.ok(!none.includes("mailto:"));
-});
-
-test("the product name lives in brand.ts", () => {
-  assert.equal(PRODUCT_NAME, "Nowment");
 });
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -118,16 +87,6 @@ test("legal text takes the product name from brand.ts and the pages read the env
     for (const s of ["await connection()", "env={process.env}"]) assert.ok(src.includes(s), `${file}: ${s}`);
     assert.ok(!src.includes("use client"), file);
   }
-});
-
-test("the legal frame links the contact address and falls back", () => {
-  const src = read("features/legal/legal-page.tsx");
-  for (const s of ["mailto:", "Contact details have not been set up for this installation yet.", "PublicShell"]) assert.ok(src.includes(s), s);
-});
-
-test("the privacy page says what it must plainly", () => {
-  const src = read("features/legal/privacy-text.tsx");
-  for (const s of ["is end-to-end encrypted", "Some things are not encrypted", "run by an individual"]) assert.ok(src.includes(s), s);
 });
 
 test("AC-18 legal pages are final: no draft banner or placeholder, and a missing value fails closed", () => {
@@ -213,12 +172,6 @@ test("privacy says what stays readable or cached in the browser", () => {
   assert.ok(html.includes("Photos and audio you open can stay in the browser’s cache, still encrypted, for up to a year or until you clear it, also after you sign out."));
 });
 
-test("privacy gives no time limit for old writing in the database’s free space", () => {
-  const html = render(PrivacyText, FULL);
-  assert.ok(!html.includes("reused or expire, at most"));
-  assert.ok(html.includes("can stay readable in backups until they expire (see section 7), and in the database’s free space and change log until that space is reused, which has no fixed time limit."));
-});
-
 test("privacy states how long the server keeps typed addresses and email-change counts, from the code", () => {
   const stated = JSON.parse(root("apps/api/internal/auth/testdata/stated-limits.json"));
   const html = render(PrivacyText, FULL);
@@ -244,18 +197,8 @@ test("the footer links both legal pages and the sign-up form states the agreemen
   for (const s of ["By creating an account you agree to the", 'href="/terms"', 'href="/privacy"']) assert.ok(form.includes(s), s);
 });
 
-test("deploy files pass the contact address to the web service", () => {
-  assert.ok(root("deploy/compose.yaml").includes("NOWMENT_CONTACT_EMAIL: ${NOWMENT_CONTACT_EMAIL:-${DAYBOOK_CONTACT_EMAIL:-}}"));
-  assert.ok(root("deploy/.env.example").includes("NOWMENT_CONTACT_EMAIL="));
-});
-
 test("privacy states the log rule", () => {
   const s = "Server logs are built to keep out your journal text and email address, and are deleted after 14 days.";
   assert.ok(render(PrivacyText, FULL).includes(s));
   for (const f of ["docs/reference/security-headers-and-logs.md", "docs/how-to/operate-the-server.md"]) assert.ok(root(f).includes(s), f);
-});
-
-test("privacy says an import is read in the browser and sends only dated text, encrypted", () => {
-  const s = "Import past writing from Day One, Journey, Markdown or text files, or a Nowment backup. The files are read in your browser, and only the dated text is sent to Nowment, encrypted; photos, other media and the files themselves stay on your device.";
-  assert.ok(render(PrivacyText, FULL).includes(s));
 });

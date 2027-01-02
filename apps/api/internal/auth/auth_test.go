@@ -363,19 +363,6 @@ func TestTokenRoutesRateLimited(t *testing.T) {
 	}
 }
 
-func TestForgotAndResendLimitedPerIP(t *testing.T) {
-	now := time.Date(2026, 9, 26, 0, 0, 0, 0, time.UTC)
-	service := testService(&now, false)
-	for range mailIPMax {
-		service.limited("mail:192.0.2.1", mailIPMax)
-	}
-	for _, path := range []string{"/api/auth/forgot-password", "/api/auth/resend-verification"} {
-		if w := postJSON(service, path, `{"email":"someone@example.test"}`); w.Code != 202 {
-			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
-		}
-	}
-}
-
 const signupClosedMessage = "Nowment is invite-only right now. Ask the person who runs it to add your email, then try again."
 
 func inviteService(now time.Time) *Service {

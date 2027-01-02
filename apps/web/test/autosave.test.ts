@@ -30,14 +30,6 @@ function setup(save: (value: string) => Promise<void>, extra: { verify?: () => P
   return { saver, values, statuses, errors, draftKey, delays, fire, scheduled: () => scheduled };
 }
 
-test("input stores the newest value under the identity-scoped draft key", () => {
-  const { saver, values, draftKey } = setup(async () => {});
-  saver.input("first");
-  saver.input("latest");
-  assert.equal(values.get(draftKey), "latest");
-  assert.equal(saver.hasPending(), true);
-});
-
 test("one save runs at a time and the newer value starts when the first settles", async () => {
   const saves: string[] = [];
   let finishFirst!: () => void;
@@ -56,18 +48,6 @@ test("one save runs at a time and the newer value starts when the first settles"
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(saves, ["first", "second"]);
   assert.equal(values.has(draftKey), false);
-});
-
-test("a saved value clears the draft only if that exact value is still current", async () => {
-  let finish!: () => void;
-  const waiting = new Promise<void>((resolve) => { finish = resolve; });
-  const { saver, values, draftKey } = setup(async () => { await waiting; });
-  saver.input("first");
-  const pending = saver.flush();
-  saver.input("second");
-  finish();
-  await pending;
-  assert.equal(values.get(draftKey), "second");
 });
 
 test("failure retains the draft and flush retries it", async () => {

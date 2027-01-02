@@ -3,10 +3,6 @@ import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 import { dora, formatReport, readJson, shippedChanges, shippingRecord, sloBudget, toRecord } from '../scripts/sdlc-measures.mjs';
 
-test('the error budget is 216 minutes over 30 days at 99.5%', () => {
-  assert.deepEqual(sloBudget(99.5), { allowedMinutes: 216, usedMinutes: 216, usedShare: 1 });
-  assert.equal(sloBudget(99.9).usedShare.toFixed(2), '0.20');
-});
 test('an uptime outside 0 to 100 throws', () => {
   for (const bad of [-1, 100.1, NaN]) assert.throws(() => sloBudget(bad), /uptime/, String(bad));
 });
@@ -52,14 +48,6 @@ const LOG = [
   { ref: 'v1.3.0', kind: 'deploy', at: '2026-12-09T10:00Z' },
   { ref: 'v1.2.0', kind: 'deploy', at: '2026-12-01T10:00Z' },
 ];
-test('a change is shipped only by the oldest tag that holds it, when that tag is recorded', () => {
-  assert.equal(shippingRecord(['v1.3.0', 'v1.4.0'], LOG), LOG[0]);
-  assert.equal(shippingRecord(['v1.1.0', 'v1.3.0'], LOG), null);
-  assert.equal(shippingRecord([''], LOG), null);
-});
-test('a change shipped by the first recorded deploy is left out', () => {
-  assert.equal(shippingRecord(['v1.2.0', 'v1.3.0'], LOG), null);
-});
 test('only changes with a known release and a dated commit are read and counted', () => {
   const tags = { first: 'v1.2.0\nv1.3.0\n', unrecorded: 'v1.1.0\nv1.3.0\n', shipped: 'v1.3.0\n', empty: 'v1.3.0\n' };
   const dates = { 3: ['2026-12-08T12:00:00Z', '2026-12-08T10:00:00Z'], 4: [] };

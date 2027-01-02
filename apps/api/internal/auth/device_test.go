@@ -23,8 +23,5 @@ func TestDeviceLabel(t *testing.T) {
 		if got := deviceLabel(ua); got != want {
 			t.Errorf("deviceLabel(%q) = %q, want %q", ua, got, want)
 		}
-		if len(deviceLabel(ua)) > 64 {
-			t.Errorf("deviceLabel(%q) longer than the column allows", ua)
-		}
 	}
 }

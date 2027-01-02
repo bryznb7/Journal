@@ -76,11 +76,12 @@ function run(args) {
   });
 }
 
-const load = (s, extra = []) => run(['--api', s.api.url, '--web', s.web.url, '--mailpit', s.mailpit.url, '--origin', origin, '--rate', '120', '--minutes', '0.05', ...extra]);
+const load = (s, extra = []) => run(['--api', s.api.url, '--web', s.web.url, '--mailpit', s.mailpit.url, '--origin', origin, '--rate', '120', '--minutes', '0.05', '--p95-ms', '10000', ...extra]);
 
 test('load test drives register, verify and journal traffic through the fakes', async () => {
   const s = await stack();
   try {
+    const started = Date.now();
     const r = await load(s);
     assert.equal(r.code, 0, r.stderr + r.stdout);
     const out = JSON.parse(r.stdout);
@@ -102,7 +103,7 @@ test('load test drives register, verify and journal traffic through the fakes', 
       passwords.set(body.email, body.password);
     }
     assert.equal(new Set(registers.map((q) => q.headers['x-real-ip'])).size, registers.length);
-    for (let i = 1; i < registers.length; i++) assert.ok(registers[i].at - registers[i - 1].at >= 300, `register ${i} gap`);
+    registers.forEach((q, i) => assert.ok(q.at - started >= i * 500, `register ${i} came ${q.at - started} ms after the start, before its turn`));
 
     const verifies = s.api.reqs.filter((q) => q.url === '/api/auth/verify');
     assert.equal(verifies.length, out.registers);
@@ -135,6 +136,7 @@ test('load test drives register, verify and journal traffic through the fakes', 
       assert.equal(q.headers.origin, origin);
       assert.equal(q.headers['content-type'], 'application/json');
       assert.ok(q.headers['x-real-ip']);
+      assert.equal(q.headers['x-nowment-contract'], webContract());
     }
     assert.ok(s.api.reqs.some((q) => q.method === 'GET' && q.url === `/api/journal/${today()}` && q.headers.cookie));
     assert.ok(s.api.reqs.some((q) => q.method === 'GET' && q.url === `/api/dashboard?month=${today().slice(0, 7)}` && /nowment_session=/.test(q.headers.cookie)));
@@ -195,20 +197,6 @@ const webContract = () => constant('../apps/web/lib/api.ts', /^export const API_
 
 test('minWebContract in the API equals API_CONTRACT in the web client', () => {
   assert.equal(constant('../apps/api/internal/httpapi/handler.go', /^const minWebContract = ([0-9]+)\s*$/m), webContract());
-});
-
-test('AC-18 every journal PUT carries the web API contract', async () => {
-  const contract = webContract();
-  const s = await stack();
-  try {
-    const r = await load(s, ['--minutes', '0.01']);
-    assert.equal(r.code, 0, r.stderr + r.stdout);
-    const put = s.api.reqs.filter((q) => q.method === 'PUT' && q.url.startsWith('/api/journal/'));
-    assert.ok(put.length >= 1);
-    for (const q of put) assert.equal(q.headers['x-nowment-contract'], contract);
-  } finally {
-    await s.close();
-  }
 });
 
 test('AC-18 p95 over the limit exits 1; a generous limit exits 0; a zero limit exits 2', async () => {

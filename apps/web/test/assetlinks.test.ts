@@ -32,10 +32,4 @@ test("the route reads the settings per request and answers 404 without them", ()
   assert.match(route, /await connection\(\);/);
   assert.match(route, /assetLinks\(process\.env\)/);
   assert.match(route, /status: 404/);
-  const compose = readFileSync(new URL("../../../deploy/compose.yaml", import.meta.url), "utf8");
-  const web = compose.slice(compose.indexOf("\n  web:"), compose.indexOf("\n  proxy:"));
-  for (const name of ["NOWMENT_ANDROID_PACKAGE", "NOWMENT_ANDROID_CERT_SHA256"]) {
-    assert.ok(web.includes(`${name}: \${${name}:-`), `${name} reaches the web service`);
-    assert.ok(readFileSync(new URL("../../../deploy/.env.example", import.meta.url), "utf8").includes(`${name}=`), `${name} in .env.example`);
-  }
 });

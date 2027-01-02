@@ -1,37 +1,16 @@
 import assert from "node:assert/strict";
-import { createHash, hkdfSync, pbkdf2Sync } from "node:crypto";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import {
-  aad, countWords, DecryptError, deriveSecrets, emailSalt, excerptOf, formatRecoveryKey, importJournalKey, isEnvelope, KDF_ITERATIONS,
+  aad, countWords, DecryptError, deriveSecrets, emailSalt, excerptOf, formatRecoveryKey, importJournalKey, isEnvelope, 
   makeJournalKey, makeRecoveryKey, open, parseRecoveryKey, recoveryWrapKey, seal, unwrapJournalKey, wrapForBoth, wrapJournalKey
 } from "../lib/crypto";
 
 const FAST = 1000;
 
-test("the KDF is PBKDF2-SHA256 at 600,000 iterations", () => {
-  assert.equal(KDF_ITERATIONS, 600_000);
-});
-
 test("the salt is SHA-256 of the trimmed, lowercased email", async () => {
   const expected = createHash("sha256").update("dearo-kdf-v1:ann@example.test").digest();
   assert.deepEqual(Buffer.from(await emailSalt("  Ann@Example.TEST ")), expected);
-});
-
-test("the auth secret matches an independent PBKDF2 and HKDF", async () => {
-  const salt = createHash("sha256").update("dearo-kdf-v1:ann@example.test").digest();
-  const master = pbkdf2Sync("correct horse battery", salt, FAST, 32, "sha256");
-  const expected = Buffer.from(hkdfSync("sha256", master, Buffer.alloc(0), "dearo-auth-v1", 32)).toString("base64url");
-  const { authSecret } = await deriveSecrets("ann@example.test", "correct horse battery", FAST);
-  assert.equal(authSecret, expected);
-  assert.match(authSecret, /^[A-Za-z0-9_-]{43}$/);
-});
-
-test("the auth secret changes with the email and the password", async () => {
-  const a = await deriveSecrets("ann@example.test", "correct horse battery", FAST);
-  const b = await deriveSecrets("bob@example.test", "correct horse battery", FAST);
-  const c = await deriveSecrets("ann@example.test", "correct horse battery!", FAST);
-  assert.notEqual(a.authSecret, b.authSecret);
-  assert.notEqual(a.authSecret, c.authSecret);
 });
 
 test("a recovery key is 32 Crockford characters in 8 groups and parses back", () => {

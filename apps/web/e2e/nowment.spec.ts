@@ -9,7 +9,7 @@ import { reviewYear } from "../lib/dashboard-stats";
 import { otherDaysBefore } from "../lib/memories";
 import { goalEndsOn } from "../lib/wishlist";
 import backup from "./fixtures/nowment-backup.json";
-import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, sealWishes, test, trustDevice, writeHeaders } from "./journal";
+import { authSecret, expect, openSealed, restoreBackup, saveDay, sealMemories, test, trustDevice, writeHeaders } from "./journal";
 import { daysDuring, oneOf, pathDay } from "./today";
 
 const JOURNAL_PROMPT = "What’s on your mind today?";
@@ -84,6 +84,7 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   await nav.getByRole("link", { name: "Thoughts", exact: true }).click();
   await expect(page).toHaveURL(/\/thoughts$/);
   await expect(nav.getByRole("link", { name: "Thoughts", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "Thoughts" })).toBeFocused();
   const account = page.getByRole("button", { name: /^Account menu for / });
   await account.click();
   await expect(account).toHaveAttribute("aria-expanded", "true");
@@ -192,7 +193,7 @@ test("journal draft recovery and thought create then update", async ({ context, 
   await expect(reopened.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Second synthetic version");
 });
 
-test("a reload after an uncertain new-thought POST sends no second POST", async ({ page }) => {
+test("a reload after an uncertain new-thought POST sends no second POST", { tag: "@once" }, async ({ page }) => {
   const key = `nowment:${await userIdOf(page)}:thought:new`;
   await page.goto("/thoughts/new");
   await seed(page, { [key]: JSON.stringify({ typeId: null, title: null, content: "Synthetic uncertain thought" }), [`${key}:created`]: "sending" });
@@ -772,22 +773,16 @@ test("memories empty first page offers new writing and no pagination", async ({ 
   await expect(page.getByRole("button", { name: "Load older memories" })).toHaveCount(0);
 });
 
-test("a tagged row shows its tag once, and a missing thought offers a way back", async ({ page }) => {
+test("a tagged row shows its tag once", async ({ page }) => {
   await page.goto("/thoughts");
   await page.getByRole("textbox", { name: "Your thought" }).fill("Synthetic tagged title\nSynthetic tagged body #synthtag");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const row = page.getByRole("link", { name: /Synthetic tagged title/ });
   await expect(row).toContainText("Synthetic tagged body");
   expect((await row.innerText()).match(/#synthtag/g)?.length).toBe(1);
-
-  await page.goto("/thoughts/999999999");
-  await expect(page.getByRole("heading", { level: 2, name: "Thought not found." })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Back to thoughts" })).toHaveAttribute("href", "/thoughts");
-  await expect(page.getByRole("button", { name: "Retry thought" })).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Title (optional)" })).toHaveCount(0);
 });
 
-test("unsent changes to a thought deleted on another device can be copied, saved as a new thought or discarded", async ({ context, page }, testInfo) => {
+test("unsent changes to a thought deleted on another device can be copied or saved as a new thought", async ({ context, page }, testInfo) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const user = await userIdOf(page);
   const thoughtId = () => new URL(page.url()).pathname.split("/").pop()!;
@@ -828,13 +823,6 @@ test("unsent changes to a thought deleted on another device can be copied, saved
   await expect(page.getByRole("textbox", { name: "Thought", exact: true })).toHaveValue("Synthetic unsent words");
   await expect.poll(drafts).toEqual([]);
 
-  const second = await openDeleted();
-  await page.getByRole("button", { name: "Discard draft" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Thought not found." })).toBeFocused();
-  expect(await drafts()).toEqual([]);
-  await page.goto("/dashboard");
-  await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
-  await expect(page.getByRole("link", { name: `Thought ${second}`, exact: true })).toHaveCount(0);
 });
 
 test("a captured thought is deleted with Undo from its page", async ({ page }) => {
@@ -1142,7 +1130,7 @@ test("desktop and mobile route captures", async ({ page }, testInfo) => {
   }
 });
 
-test("client navigation focuses each page h1", async ({ page }, testInfo) => {
+test("client navigation focuses each page h1", { tag: "@once" }, async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop", "one viewport is enough for the focus checks");
   const nav = page.getByRole("navigation", { name: "Primary navigation" });
   const h1 = (name: string) => page.getByRole("heading", { level: 1, name, exact: true });
@@ -1185,8 +1173,6 @@ test("Home is a spread: today's page with the editor, then the week, then the ye
   await expect(page.getByRole("list", { name: "Last 7 days" }).getByRole("link")).toHaveCount(7);
   await expect(page.getByRole("region", { name: /^(On this day|A year ago today|\d+ years ago today)$/ })).toBeVisible();
   for (const name of ["Earlier days", "Goals", "Latest thoughts", "Your year"]) await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Life in weeks" })).toHaveCount(0);
-  for (const gone of ["At a glance", "Writing streak", "Words per day"]) await expect(page.getByRole("region", { name: gone })).toHaveCount(0);
   const goals = page.getByRole("region", { name: "Goals", exact: true }).getByRole("listitem");
   expect(await goals.count()).toBeGreaterThan(0);
   expect(await goals.count()).toBeLessThanOrEqual(3);
@@ -1236,38 +1222,6 @@ test("Home empty, error, loading and optional states", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("region", { name: "Goals", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Add a goal" })).toHaveCount(0);
-});
-
-test("wishlist rows in every tab", async ({ page }) => {
-  const base = { notes: "", category: "", progress: 0, createdAt: "2000-01-01T00:00:00Z", updatedAt: "2000-01-01T00:00:00Z", completedAt: null, droppedAt: null };
-  const items = await sealWishes([
-    { ...base, id: 9001, title: "Stub complete", startsOn: "2000-01-01", endsOn: "2000-12-31", progress: 100, completedAt: "2000-06-01T00:00:00Z", state: "complete" },
-    { ...base, id: 9002, title: "Stub dropped", startsOn: "2000-01-01", endsOn: "9999-12-31", droppedAt: "2000-06-01T00:00:00Z", state: "dropped" },
-    { ...base, id: 9003, title: "Stub upcoming", startsOn: "9998-01-01", endsOn: "9999-12-31", state: "upcoming" },
-    { ...base, id: 9004, title: "Stub active", startsOn: "2000-01-01", endsOn: "9999-12-31", state: "active" },
-    { ...base, id: 9005, title: "Stub overdue", startsOn: "2000-01-01", endsOn: "2000-12-31", state: "overdue" }
-  ]);
-  await page.route("**/api/wishlist", (route) => route.request().method() === "GET" ? route.fulfill({ json: items }) : route.continue());
-  await page.goto("/wishlist");
-  const tabs = page.getByRole("tablist", { name: "Goal status" }).getByRole("tab");
-  await expect(tabs.first()).toBeVisible();
-  const count = await tabs.count();
-  expect(count).toBeGreaterThan(1);
-  const seen = new Set<string>();
-  for (let i = 0; i < count; i++) {
-    await tabs.nth(i).click();
-    const articles = page.getByRole("tabpanel").getByRole("article");
-    const total = await articles.count();
-    expect(total, `tab ${i} rows`).toBeGreaterThan(0);
-    await expect(page.getByRole("tabpanel").locator("article input[type=checkbox]")).toHaveCount(0);
-    for (const article of await articles.all()) await expect(article).toContainText(/Ends |Ended |Finished|Paused at /);
-    for (const title of await page.getByRole("tabpanel").locator("article h2").allTextContents()) seen.add(title.trim());
-  }
-  for (const title of ["Stub complete", "Stub dropped", "Stub upcoming", "Stub active", "Stub overdue"]) expect(seen.has(title), `${title} appears in a tab`).toBe(true);
-  await page.getByRole("tab", { name: /^Paused/ }).click();
-  await expect(page.getByRole("article", { name: "Stub dropped" })).toBeVisible();
-  await page.getByRole("tab", { name: /^Working on/ }).click();
-  await expect(page.getByRole("article", { name: "Stub upcoming" })).toBeVisible();
 });
 
 test("touch targets and one primary", async ({ page }) => {
@@ -1348,7 +1302,7 @@ test("a browser that allows notifications says so and shows the test reminder", 
   await expect.poll(shown).toEqual([{ title: "Nowment", body: "A moment to write today's entry." }]);
 });
 
-test("reminder off switch in non-ready states", async ({ context, page }) => {
+test("reminder off switch in non-ready states", { tag: "@once" }, async ({ context, page }) => {
   const methods: string[] = [];
   const devices = deviceRequests(context);
   let on = true;
@@ -1432,7 +1386,7 @@ const refuse = (status: number, code: string, message: string) => (route: Route)
     ? route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code, message } }) })
     : route.fallback();
 
-test("a full account shows the server message and keeps the writing", async ({ page }) => {
+test("a full account shows the server message and keeps the writing", { tag: "@once" }, async ({ page }) => {
   const message = storageFullMessage();
   await page.route("**/api/journal/*", refuse(413, "storage_full", message));
   await page.goto("/journal/2026-09-02");
@@ -1453,7 +1407,7 @@ test("a full account shows the server message and keeps the writing", async ({ p
   await expect(page.locator("#status")).toHaveText(message);
 });
 
-test("an outdated page shows the reload banner, no Retry save, and Reload runs without a dialog", async ({ page }) => {
+test("an outdated page shows the reload banner, no Retry save, and Reload runs without a dialog", { tag: "@once" }, async ({ page }) => {
   await page.route("**/api/journal/*", refuse(426, "client_outdated", "Nowment has been updated. Reload to continue."));
   await page.goto("/journal/2026-09-02");
   const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });

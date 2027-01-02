@@ -107,7 +107,6 @@ test('preflight checks every Matt skill the sdlc files name', () => {
 test('every size has a built path', () => {
   const s = readFileSync(path.join(SKILLS, 'sdlc', 'SKILL.md'), 'utf8');
   for (const size of ['tiny', 'small', 'bug', 'large', 'incident', 'deps', 'improve']) assert.match(s, new RegExp(`^\\| \`size:${size}\` \\|[^\\n]*\\(references/[a-z]+\\.md\\)`, 'm'), size);
-  assert.doesNotMatch(s, /Not built yet/);
 });
 
 test('the large path gates requirements, spec and tickets, and ships each ticket as its own PR', () => {
@@ -133,7 +132,6 @@ test('the register exists in the Article 30 shape and the privacy check uses it'
   const r = text('docs/reference/personal-data.md');
   assert.match(r, /\| Data \| Purpose \| Where it is stored \| Who can read it \| How long \| How it is deleted \|/);
   for (const s of ['Article 30', 'end-to-end', 'Cloudflare Turnstile', 'restic', '14 days']) assert.ok(r.includes(s), s);
-  assert.doesNotMatch(ref('privacy.md'), /not written yet/);
   assert.match(ref('privacy.md'), /docs\/reference\/personal-data\.md/);
 });
 

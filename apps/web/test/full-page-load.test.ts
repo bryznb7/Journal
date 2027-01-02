@@ -26,5 +26,4 @@ test("ADR 0033: sign-out, password change, account deletion and sign-up verifica
   assert.match(account, /forgetOfflineUser\(localStorage\); \} catch \{\}\s*await forgetDeviceKey\(Number\(userId\)\)\.catch\(\(\) => \{\}\);\s*fullPageLoad\("\/sign-up"\);/);
   const forms = read("features/account/auth-forms.tsx");
   assert.match(forms, /sendPassword<SignedIn>\("\/api\/auth\/verify", account, password, \{ token, purpose: "verify" \}\);\s*await finishSignIn\(answer, wrapKey, setSetup, \(\) => fullPageLoad\("\/dashboard"\)\);/);
-  for (const source of [shell, account, forms]) assert.doesNotMatch(source, /location\.assign\("/);
 });

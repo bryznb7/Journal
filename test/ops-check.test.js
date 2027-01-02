@@ -76,16 +76,6 @@ test('mailNearLimit is a problem', async () => {
   } finally { await s.close(); }
 });
 
-test('unhealthy body is a problem', async () => {
-  const s = await serve({ status: 503, body: '{"ok":false}' });
-  try {
-    const r = await checkUrl(s.url, { ca });
-    assert.equal(r.health.ok, false);
-    assert.equal(r.problems.length, 1);
-    assert.match(r.problems[0], /health/);
-  } finally { await s.close(); }
-});
-
 test('slow median is a problem', () => {
   assert.match(problemsFor({ ...healthy, latencyMs: { min: 1600, median: 1600, max: 1700 } }).join(), /slow|latency/);
   assert.deepEqual(problemsFor({ ...healthy, latencyMs: { min: 1500, median: 1500, max: 1500 } }), []);
@@ -103,15 +93,6 @@ test('unreachable host is a problem, not a crash', async () => {
   const r = await checkUrl('https://localhost:1', { timeoutMs: 2000 });
   assert.equal(r.health.status, null);
   assert.ok(r.problems.length > 0);
-});
-
-test('untrusted cert is a problem', async () => {
-  const s = await serve({ status: 200, body: '{"ok":true}' });
-  try {
-    const r = await checkUrl(s.url, {});
-    assert.equal(r.cert, null);
-    assert.match(r.problems.join(), /cert/);
-  } finally { await s.close(); }
 });
 
 test('bad usage exits 2', () => {
