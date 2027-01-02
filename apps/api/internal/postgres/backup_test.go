@@ -56,7 +56,7 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if _, err := store.SaveDailyEntry(ctx, other, "2026-09-04", sealed("Keep"), nil, false, stamp); err != nil {
 		t.Fatal(err)
 	}
-	document, err := exportBackup(ctx, store, source, time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC))
+	document, err := store.ExportBackup(ctx, source, time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestBackupRestoreIsTenantScopedAndRemapsTypeIDs(t *testing.T) {
 	if err != nil || counts != (BackupCounts{DailyEntries: 2, ThoughtTypes: 1, Thoughts: 1, WishlistItems: 1}) {
 		t.Fatalf("counts=%#v err=%v", counts, err)
 	}
-	restored, err := exportBackup(ctx, store, target, stamp)
+	restored, err := store.ExportBackup(ctx, target, stamp)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestBackupRestoreClearsOnlyTargetVersions(t *testing.T) {
 	}
 	exported := func() (BackupDocument, []byte) {
 		t.Helper()
-		document, err := exportBackup(ctx, store, source, stamp)
+		document, err := store.ExportBackup(ctx, source, stamp)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +188,7 @@ func TestConcurrentRestoresCommitOneWholeDocument(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := exportBackup(ctx, store, userID, time.Now().UTC())
+	got, err := store.ExportBackup(ctx, userID, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func backupDocument(content string) BackupDocument {
 	}
 }
 
-func TestJournalExportIsJournalOnlyAndTenantScoped(t *testing.T) {
+func TestExportJournalIsJournalOnlyAndTenantScoped(t *testing.T) {
 	ctx, tx, store := journalTx(t)
 	a, b, empty := newTestUser(t, tx), newTestUser(t, tx), newTestUser(t, tx)
 	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
@@ -225,11 +225,11 @@ func TestJournalExportIsJournalOnlyAndTenantScoped(t *testing.T) {
 	if _, err := store.CreateWishlistItem(ctx, a, wishlist.Input{Title: seal("Item"), Category: seal("Uncategorized"), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, now, "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := exportJournal(ctx, store, a)
+	got, err := store.ExportJournal(ctx, a)
 	if err != nil {
 		t.Fatal(err)
 	}
-	full, err := exportBackup(ctx, store, a, now)
+	full, err := store.ExportBackup(ctx, a, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,7 @@ func TestJournalExportIsJournalOnlyAndTenantScoped(t *testing.T) {
 		got.DailyEntries[0].Date != "2026-09-01" || got.DailyEntries[1].Content != seal("Second") || got.DailyEntries[1].Words != 1 || got.DailyEntries[1].Excerpt != sealExcerpt("Second") {
 		t.Fatalf("export = %#v", got)
 	}
-	none, err := exportJournal(ctx, store, empty)
+	none, err := store.ExportJournal(ctx, empty)
 	if err != nil || none.DailyEntries == nil || len(none.DailyEntries) != 0 {
 		t.Fatalf("empty export = %#v, %v", none, err)
 	}

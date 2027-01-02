@@ -93,7 +93,7 @@ func TestLargeEntrySavesAndRoundTripsThroughBackup(t *testing.T) {
 	if _, err := store.SaveDailyEntry(ctx, alice, "2026-11-01", content, nil, false, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	document, err := exportBackup(ctx, store, alice, time.Now().UTC())
+	document, err := store.ExportBackup(ctx, alice, time.Now().UTC())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -185,7 +185,7 @@ func TestStorageBytesCounterMatchesTheSum(t *testing.T) {
 			return err
 		}},
 		{"RestoreBackup", func(store *Store, user int64) error {
-			document, err := exportBackup(ctx, store, users[random.IntN(len(users))], clock)
+			document, err := store.ExportBackup(ctx, users[random.IntN(len(users))], clock)
 			if err != nil {
 				return err
 			}

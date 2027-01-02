@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,8 +14,6 @@ import (
 var errTransactionsUnavailable = errors.New("database does not support transactions")
 
 const BackupSchemaVersion = 6
-
-const backupBatchRows = 200
 
 type BackupDocument struct {
 	SchemaVersion int                  `json:"schemaVersion"`
@@ -85,89 +82,69 @@ type snapshotStarter interface {
 	BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)
 }
 
-func (s *Store) beginSnapshot(ctx context.Context) (pgx.Tx, error) {
+func (s *Store) ExportBackup(ctx context.Context, userID int64, now time.Time) (BackupDocument, error) {
+	if now.IsZero() {
+		return BackupDocument{}, errors.New("invalid export date")
+	}
+	var tx pgx.Tx
+	var err error
 	switch db := s.db.(type) {
 	case snapshotStarter:
-		return db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+		tx, err = db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	case transactionStarter:
-		return db.Begin(ctx)
+		tx, err = db.Begin(ctx)
+	default:
+		return BackupDocument{}, errTransactionsUnavailable
 	}
-	return nil, errTransactionsUnavailable
-}
-
-func (s *Store) WriteBackup(ctx context.Context, userID int64, now time.Time, out io.Writer) (int64, error) {
-	if now.IsZero() {
-		return 0, errors.New("invalid export date")
-	}
-	tx, err := s.beginSnapshot(ctx)
 	if err != nil {
-		return 0, err
+		return BackupDocument{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := gen.New(tx)
-	rev, err := queries.ContentRev(ctx, userID)
-	if err != nil {
-		return 0, err
-	}
 	settings, err := (&Store{db: tx}).GetSettings(ctx, userID)
 	if err != nil {
-		return 0, err
+		return BackupDocument{}, err
 	}
-	document := newDocumentWriter(out, true)
-	for _, field := range []struct {
-		name  string
-		value any
-	}{
-		{"schemaVersion", BackupSchemaVersion},
-		{"exportedAt", now.UTC().Format("2006-01-02T15:04:05.000Z")},
-		{"settings", settings},
-	} {
-		if err := document.field(field.name, field.value); err != nil {
-			return 0, err
-		}
+	dailyRows, err := queries.BackupDailyEntries(ctx, userID)
+	if err != nil {
+		return BackupDocument{}, err
 	}
-	if err := writeDailyEntries(ctx, queries, userID, document); err != nil {
-		return 0, err
-	}
-	document.openList("thoughtTypes")
 	typeRows, err := queries.BackupThoughtTypes(ctx, userID)
 	if err != nil {
-		return 0, err
+		return BackupDocument{}, err
 	}
-	for _, row := range typeRows {
-		if err := document.item(BackupThoughtType{ID: row.ID, Name: row.Name}); err != nil {
-			return 0, err
-		}
+	thoughtRows, err := queries.BackupThoughts(ctx, userID)
+	if err != nil {
+		return BackupDocument{}, err
 	}
-	document.closeList()
-	document.openList("thoughts")
-	if err := eachBatch(0, func(after int64) ([]gen.BackupThoughtsRow, error) {
-		return queries.BackupThoughts(ctx, gen.BackupThoughtsParams{UserID: userID, After: after, BatchSize: backupBatchRows})
-	}, func(row gen.BackupThoughtsRow) (int64, error) {
-		return row.ID, document.item(BackupThought{
+	wishlistRows, err := queries.BackupWishlistItems(ctx, userID)
+	if err != nil {
+		return BackupDocument{}, err
+	}
+	document := BackupDocument{
+		SchemaVersion: BackupSchemaVersion, ExportedAt: now.UTC().Format("2006-01-02T15:04:05.000Z"), Settings: settings,
+		DailyEntries: backupDailyEntries(dailyRows), ThoughtTypes: make([]BackupThoughtType, len(typeRows)),
+		Thoughts: make([]BackupThought, len(thoughtRows)), WishlistItems: make([]BackupWishlistItem, len(wishlistRows)),
+	}
+	for index, row := range typeRows {
+		document.ThoughtTypes[index] = BackupThoughtType{ID: row.ID, Name: row.Name}
+	}
+	for index, row := range thoughtRows {
+		document.Thoughts[index] = BackupThought{
 			ID: row.ID, TypeID: int8Pointer(row.TypeID), Title: textPointer(row.Title), Content: row.Content,
 			Words: int(row.Words), Excerpt: row.Excerpt, Place: textPointer(row.Place),
 			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		})
-	}); err != nil {
-		return 0, err
+		}
 	}
-	document.closeList()
-	document.openList("wishlistItems")
-	if err := eachBatch(0, func(after int64) ([]gen.BackupWishlistItemsRow, error) {
-		return queries.BackupWishlistItems(ctx, gen.BackupWishlistItemsParams{UserID: userID, After: after, BatchSize: backupBatchRows})
-	}, func(row gen.BackupWishlistItemsRow) (int64, error) {
-		return row.ID, document.item(BackupWishlistItem{
+	for index, row := range wishlistRows {
+		document.WishlistItems[index] = BackupWishlistItem{
 			ID: row.ID, Title: row.Title, Notes: row.Notes, Timeframe: row.Timeframe, Category: row.Category, Progress: row.Progress,
 			StartsOn: row.StartsOn.Time.Format(time.DateOnly), EndsOn: row.EndsOn.Time.Format(time.DateOnly),
 			CompletedAt: timestampString(row.CompletedAt), DroppedAt: timestampString(row.DroppedAt),
 			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		})
-	}); err != nil {
-		return 0, err
+		}
 	}
-	document.closeList()
-	return rev, document.close()
+	return document, nil
 }
 
 type JournalExport struct {
@@ -175,53 +152,23 @@ type JournalExport struct {
 	DailyEntries  []BackupDailyEntry `json:"dailyEntries"`
 }
 
-func (s *Store) WriteJournal(ctx context.Context, userID int64, out io.Writer) error {
-	tx, err := s.beginSnapshot(ctx)
+func (s *Store) ExportJournal(ctx context.Context, userID int64) (JournalExport, error) {
+	rows, err := gen.New(s.db).BackupDailyEntries(ctx, userID)
 	if err != nil {
-		return err
+		return JournalExport{}, err
 	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	document := newDocumentWriter(out, false)
-	if err := document.field("schemaVersion", BackupSchemaVersion); err != nil {
-		return err
-	}
-	if err := writeDailyEntries(ctx, gen.New(tx), userID, document); err != nil {
-		return err
-	}
-	return document.close()
+	return JournalExport{SchemaVersion: BackupSchemaVersion, DailyEntries: backupDailyEntries(rows)}, nil
 }
 
-func writeDailyEntries(ctx context.Context, queries *gen.Queries, userID int64, document *documentWriter) error {
-	document.openList("dailyEntries")
-	if err := eachBatch(pgtype.Date{InfinityModifier: pgtype.NegativeInfinity, Valid: true}, func(after pgtype.Date) ([]gen.BackupDailyEntriesRow, error) {
-		return queries.BackupDailyEntries(ctx, gen.BackupDailyEntriesParams{UserID: userID, After: after, BatchSize: backupBatchRows})
-	}, func(row gen.BackupDailyEntriesRow) (pgtype.Date, error) {
-		return row.Date, document.item(BackupDailyEntry{
+func backupDailyEntries(rows []gen.BackupDailyEntriesRow) []BackupDailyEntry {
+	entries := make([]BackupDailyEntry, len(rows))
+	for index, row := range rows {
+		entries[index] = BackupDailyEntry{
 			Date: row.Date.Time.Format(time.DateOnly), Content: row.Content, Words: int(row.Words), Excerpt: row.Excerpt, Place: textPointer(row.Place),
 			CreatedAt: *timestampString(row.CreatedAt), UpdatedAt: *timestampString(row.UpdatedAt),
-		})
-	}); err != nil {
-		return err
-	}
-	document.closeList()
-	return nil
-}
-
-func eachBatch[Key, Row any](after Key, read func(Key) ([]Row, error), write func(Row) (Key, error)) error {
-	for {
-		rows, err := read(after)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if after, err = write(row); err != nil {
-				return err
-			}
-		}
-		if len(rows) < backupBatchRows {
-			return nil
 		}
 	}
+	return entries
 }
 
 func (s *Store) RestoreBackup(ctx context.Context, userID int64, document BackupDocument) (BackupCounts, error) {

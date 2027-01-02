@@ -14,16 +14,9 @@ import (
 const backupDailyEntries = `-- name: BackupDailyEntries :many
 SELECT date, content, words, excerpt, place, created_at, updated_at
 FROM daily_entries
-WHERE user_id = $1 AND date > $2
+WHERE user_id = $1
 ORDER BY date
-LIMIT $3
 `
-
-type BackupDailyEntriesParams struct {
-	UserID    int64       `json:"user_id"`
-	After     pgtype.Date `json:"after"`
-	BatchSize int32       `json:"batch_size"`
-}
 
 type BackupDailyEntriesRow struct {
 	Date      pgtype.Date        `json:"date"`
@@ -35,8 +28,8 @@ type BackupDailyEntriesRow struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
-func (q *Queries) BackupDailyEntries(ctx context.Context, arg BackupDailyEntriesParams) ([]BackupDailyEntriesRow, error) {
-	rows, err := q.db.Query(ctx, backupDailyEntries, arg.UserID, arg.After, arg.BatchSize)
+func (q *Queries) BackupDailyEntries(ctx context.Context, userID int64) ([]BackupDailyEntriesRow, error) {
+	rows, err := q.db.Query(ctx, backupDailyEntries, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -98,16 +91,9 @@ func (q *Queries) BackupThoughtTypes(ctx context.Context, userID int64) ([]Backu
 const backupThoughts = `-- name: BackupThoughts :many
 SELECT id, type_id, title, content, words, excerpt, place, created_at, updated_at
 FROM thoughts
-WHERE user_id = $1 AND id > $2
+WHERE user_id = $1
 ORDER BY id
-LIMIT $3
 `
-
-type BackupThoughtsParams struct {
-	UserID    int64 `json:"user_id"`
-	After     int64 `json:"after"`
-	BatchSize int32 `json:"batch_size"`
-}
 
 type BackupThoughtsRow struct {
 	ID        int64              `json:"id"`
@@ -121,8 +107,8 @@ type BackupThoughtsRow struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
-func (q *Queries) BackupThoughts(ctx context.Context, arg BackupThoughtsParams) ([]BackupThoughtsRow, error) {
-	rows, err := q.db.Query(ctx, backupThoughts, arg.UserID, arg.After, arg.BatchSize)
+func (q *Queries) BackupThoughts(ctx context.Context, userID int64) ([]BackupThoughtsRow, error) {
+	rows, err := q.db.Query(ctx, backupThoughts, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -155,16 +141,9 @@ const backupWishlistItems = `-- name: BackupWishlistItems :many
 SELECT id, title, notes, timeframe, category, progress, starts_on, ends_on,
        completed_at, dropped_at, created_at, updated_at
 FROM wishlist_items
-WHERE user_id = $1 AND id > $2
+WHERE user_id = $1
 ORDER BY id
-LIMIT $3
 `
-
-type BackupWishlistItemsParams struct {
-	UserID    int64 `json:"user_id"`
-	After     int64 `json:"after"`
-	BatchSize int32 `json:"batch_size"`
-}
 
 type BackupWishlistItemsRow struct {
 	ID          int64              `json:"id"`
@@ -181,8 +160,8 @@ type BackupWishlistItemsRow struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
-func (q *Queries) BackupWishlistItems(ctx context.Context, arg BackupWishlistItemsParams) ([]BackupWishlistItemsRow, error) {
-	rows, err := q.db.Query(ctx, backupWishlistItems, arg.UserID, arg.After, arg.BatchSize)
+func (q *Queries) BackupWishlistItems(ctx context.Context, userID int64) ([]BackupWishlistItemsRow, error) {
+	rows, err := q.db.Query(ctx, backupWishlistItems, userID)
 	if err != nil {
 		return nil, err
 	}

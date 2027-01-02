@@ -55,9 +55,8 @@ type Options struct {
 	CheckPassword  func(context.Context, int64, string) error
 	Media          *media.Files
 
-	heavy     *heavyReads
-	imports   *importLimiter
-	downloads *downloadFiles
+	heavy   *heavyReads
+	imports *importLimiter
 }
 
 func New(options Options) http.Handler {
@@ -67,7 +66,6 @@ func New(options Options) http.Handler {
 	}
 	options.heavy = newHeavyReads()
 	options.imports = newImportLimiter()
-	options.downloads = &downloadFiles{}
 	var healthMu sync.Mutex
 	var healthAt time.Time
 	var healthOK bool

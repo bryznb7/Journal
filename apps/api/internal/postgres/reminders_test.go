@@ -462,7 +462,7 @@ func TestBackupLeavesReminderAlone(t *testing.T) {
 		t.Fatal("alice not claimed")
 	}
 	before := rawReminder(t, tx, alice)
-	document, err := exportBackup(ctx, store, alice, time.Date(2026, 11, 5, 13, 0, 0, 0, time.UTC))
+	document, err := store.ExportBackup(ctx, alice, time.Date(2026, 11, 5, 13, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,7 +1,7 @@
 # 0022. Every backup the API hands out can be restored
 
 Status: Accepted.
-Recorded: 2026-12-01, from code comments; amended 2027-01-01 to write the document row by row into a file.
+Recorded: 2026-12-01, from code comments.
 
 ## Context
 
@@ -12,9 +12,7 @@ Restore also takes files written long ago, including ones from the SQLite era th
 ## Decision
 
 `GET /api/backup` builds the indented document first and answers 413 `backup_too_large` instead of a file when it is larger than `maxRestoreBodyBytes`, the most a restore accepts.
-`Store.WriteBackup` reads the revision of the `ETag`, settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device in between cannot produce a file that restore rejects, such as a thought whose new type was created after the types were read.
-`Store.WriteJournal` reads the days of the Markdown form in such a transaction too, because it reads them in batches.
-The rows are encoded one at a time (`documentWriter`), and the result is byte for byte the indented encoding of `BackupDocument`, so a saved file and an older web build see no difference.
+`Store.ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device in between cannot produce a file that restore rejects, such as a thought whose new type was created after the types were read.
 A store that is already inside a transaction (the tests) reads within it.
 `backup.Parse` counts text limits in code points, as the services and PostgreSQL `char_length` do, so whatever the app stored fits on the way back.
 `backup.Parse` rejects a NUL character in any text field with 400 `invalid_backup` ("Backup contains invalid text.") rather than failing later with a storage error at insert time.
@@ -28,8 +26,6 @@ A new field or text limit in the services needs the same limit in `backup.Parse`
 ## Code
 
 - `apps/api/internal/httpapi/backup_routes.go`: `registerBackupRoutes`
-- `apps/api/internal/postgres/backup.go`: `Store.WriteBackup`, `Store.WriteJournal`, `snapshotStarter`
-- `apps/api/internal/postgres/backup_document.go`: `documentWriter`
+- `apps/api/internal/postgres/backup.go`: `Store.ExportBackup`, `Store.ExportJournal`, `snapshotStarter`
 - `apps/api/internal/backup/backup.go`: `Parse`, `text`
-- `apps/api/internal/postgres/backup_snapshot_test.go`: `TestBackupReadsOneSnapshot`
-- `apps/api/internal/postgres/backup_document_test.go`: `TestBackupIsWrittenAsOneEncodedDocument`, `TestBackupRevisionBelongsToItsRows`
+- `apps/api/internal/postgres/backup_snapshot_test.go`: `TestExportBackupReadsOneSnapshot`
