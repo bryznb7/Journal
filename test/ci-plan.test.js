@@ -523,7 +523,17 @@ test('the Go cache is saved only from main and never used for a release', () => 
   const restore = steps.find((step) => step.includes('actions/cache/restore@'));
   const save = steps.find((step) => step.includes('actions/cache/save@'));
   assert.match(restore, /if: \$\{\{ matrix\.part == 'go' && !inputs\.ref \}\}/);
+  assert.match(restore, /restore-keys: go-\$\{\{ runner\.os \}\}-\n/);
   assert.match(save, /if: \$\{\{ matrix\.part == 'go' && !inputs\.ref && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && steps\.go-cache\.outputs\.cache-hit != 'true' \}\}/);
   assert.match(steps.find((step) => step.includes('scripts/ci.sh')), /NOWMENT_GO_CACHE: \$\{\{ runner\.temp \}\}\/go-cache/);
   assert.match(text('scripts/test-api.sh'), /go test -count=1 /);
+});
+
+test('the Go tests that run at once leave no test and no package out', () => {
+  const script = text('scripts/test-api.sh');
+  const runs = [...script.matchAll(/^  start_tests (\S+) (\S+) (.*)$/gm)].map((m) => m.slice(1));
+  assert.deepEqual(runs.map(([, , what]) => what), ['$others', '-run "$first" ./internal/auth', '-skip "$first" ./internal/auth']);
+  assert.match(script, /others=\$\(go_run go list \.\/\.\.\. \| tr -d '\\r' \| grep -v '\/internal\/auth\$'\)/);
+  assert.equal(new Set(runs.map(([, database]) => database)).size, runs.length);
+  assert.ok(script.includes(`for run in ${runs.map(([name]) => name).join(' ')}; do`));
 });

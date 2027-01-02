@@ -34,6 +34,7 @@ Use this page to look up what each GitHub Actions workflow runs, when, and what 
 - `result` runs `node scripts/ci-plan.mjs result` after every other job, and its log and summary list each job as passed, failed, cancelled or skipped with the reason.
 - On a pull request, the last line of `result` is `may merge: yes` or `may merge: no`; a failed or cancelled job, a failed plan, or a skip that the plan did not decide makes it `no` and fails the job.
 - The `go` part of `ci` restores the Go module and build caches for the same `go.sum`, API Dockerfile and `scripts/test-api.sh`, which the first push to `main` that lacks them saves; a release does not use them.
+  When none match exactly it starts from the newest older ones, because Go reuses a cached result only when its inputs are the same.
 
 ## Compatibility with the previous release
 
