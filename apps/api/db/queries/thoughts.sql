@@ -59,6 +59,11 @@ LEFT JOIN thought_types ON thought_types.user_id = thoughts.user_id AND thought_
 WHERE thoughts.user_id = sqlc.arg(user_id)
 ORDER BY thoughts.updated_at DESC, thoughts.id DESC;
 
+-- name: ListThoughtVersions :many
+SELECT id, place, updated_at
+FROM thoughts
+WHERE user_id = $1;
+
 -- name: ListThoughtsByType :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
        thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at

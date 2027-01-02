@@ -431,7 +431,7 @@ test("rowText reads a long unbroken run in linear time", () => {
 });
 
 test("the thought list rows use rowText for the title and preview", () => {
-  const list = readFileSync(new URL("../features/thoughts/thought-list-page.tsx", import.meta.url), "utf8");
+  const list = readFileSync(new URL("../features/thoughts/thought-rows.tsx", import.meta.url), "utf8");
   assert.match(list, /const shownTags = tags\.slice\(0, 2\);/);
   assert.match(list, /rowText\(thoughtLabel\(thought\), shownTags\) \|\| thoughtLabel\(thought\)/);
   assert.match(list, /const preview = thought\.title \? rowText\(thought\.content, shownTags\) : "";/);

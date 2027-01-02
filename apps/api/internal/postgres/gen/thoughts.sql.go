@@ -173,6 +173,38 @@ func (q *Queries) ListThoughtTypes(ctx context.Context, userID int64) ([]ListTho
 	return items, nil
 }
 
+const listThoughtVersions = `-- name: ListThoughtVersions :many
+SELECT id, place, updated_at
+FROM thoughts
+WHERE user_id = $1
+`
+
+type ListThoughtVersionsRow struct {
+	ID        int64              `json:"id"`
+	Place     pgtype.Text        `json:"place"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ListThoughtVersions(ctx context.Context, userID int64) ([]ListThoughtVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listThoughtVersions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListThoughtVersionsRow
+	for rows.Next() {
+		var i ListThoughtVersionsRow
+		if err := rows.Scan(&i.ID, &i.Place, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listThoughts = `-- name: ListThoughts :many
 SELECT thoughts.id, thoughts.type_id, coalesce(thought_types.name, 'Uncategorized')::text AS type_name,
        thoughts.title, thoughts.content, thoughts.place, thoughts.created_at, thoughts.updated_at
