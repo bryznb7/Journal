@@ -110,7 +110,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     setBusy(label);
     setMessage("");
     try {
-      const item = await mediaUploads.inTurn(() => uploadMedia(plainApi, vault, owner, prepared));
+      const item = await uploadMedia(plainApi, vault, owner, prepared);
       const entry: Shown = { item, meta: prepared.meta, thumb: prepared.thumb ? remember(prepared.thumb) : undefined };
       setShown((current) => [...current, entry]);
       return true;

@@ -20,7 +20,9 @@ Each keeps its own day or thought, so it shows only there, and a failure is stil
 They are kept in memory only: closing the page loses them, and the browser asks first, as it does for unsaved writing.
 Keeping them across a closed page would need a store of its own on the device.
 
-Uploads run one at a time in the order they were added, and an audio save waits in the same line, so a slow connection is not split and each quota check sees the upload before it.
+Photos upload one at a time in the order they were added, so they do not split a slow connection between them.
+An audio save does not wait for them: a recording exists only in the component until its save succeeds, so it is sent straight away, beside a photo if one is uploading.
+The space check stays right with two uploads at once, because `AddMedia` reads `users.media_bytes` under the user row's lock and the insert counts the new file in the same transaction.
 A failed upload does not stop the next one, except a 401, which stops the line so the browser is sent to sign-in once.
 A failed photo keeps its caption, with "Try again" and "Discard"; nothing is retried without a tap.
 A photo can be sent long after it was added, so the browser checks just before that the same account is signed in, as a restored draft does.
@@ -34,7 +36,9 @@ The browser counts the photo as saved only when the list for that day or thought
 
 The upload itself takes as long as before; only the wait is gone.
 A page closed in the middle of an upload still loses that photo, now after a warning.
-An upload that hangs holds the ones behind it until the browser gives up.
+An upload that hangs holds the photos behind it, because the browser sets no limit of its own.
+The API stops reading a request after 5 minutes, but over a connection that died on the way the browser hears nothing until the operating system gives up, which takes about 15 minutes with Linux defaults.
+An audio save beside a photo shares the connection, so both take longer.
 If the API stops between writing the file and writing the row, the same id is refused until the hourly sweep removes the file; the message then says to discard the photo and add it again.
 A recording still has no copy when its save fails.
 

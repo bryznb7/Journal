@@ -32,7 +32,7 @@ function failureText(error: unknown): string {
 
 export function createMediaUploads(fetcher?: FetchBytes) {
   let uploads: readonly Upload[] = [];
-  let turn: Promise<unknown> = Promise.resolve();
+  let turn: Promise<void> = Promise.resolve();
   const accounts = new Map<string, Account>();
   const watchers = new Set<(saved?: SavedUpload) => void>();
 
@@ -58,13 +58,7 @@ export function createMediaUploads(fetcher?: FetchBytes) {
     change(uploads.map((upload) => upload.failure === null && (upload.id === id || signedOut) ? { ...upload, failure: failureText(error) } : upload));
   };
 
-  const inTurn = <T>(task: () => Promise<T>): Promise<T> => {
-    const result = turn.then(task);
-    turn = result.catch(() => {});
-    return result;
-  };
-
-  const send = (id: string) => void inTurn(async () => {
+  const sendNow = async (id: string) => {
     const upload = uploads.find((candidate) => candidate.id === id);
     const account = accounts.get(id);
     if (!upload || !account || upload.failure !== null) return;
@@ -76,7 +70,9 @@ export function createMediaUploads(fetcher?: FetchBytes) {
     } catch (error) {
       fail(id, error);
     }
-  });
+  };
+
+  const send = (id: string) => { turn = turn.then(() => sendNow(id), () => sendNow(id)); };
 
   return {
     list: () => uploads,
@@ -84,7 +80,6 @@ export function createMediaUploads(fetcher?: FetchBytes) {
       watchers.add(watcher);
       return () => { watchers.delete(watcher); };
     },
-    inTurn,
     add(account: Account, owner: MediaOwner, prepared: Prepared) {
       const id = newMediaId();
       accounts.set(id, account);

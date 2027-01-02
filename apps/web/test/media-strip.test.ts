@@ -32,12 +32,12 @@ const plainApi = (async (path: string, init: RequestInit = {}): Promise<unknown>
     return { items, used: 0, cap: 1 };
   }
   return new Promise<MediaItem>((resolve, reject) => {
-    const [, id, date, thought] = /id=([0-9a-f]{32})&kind=photo&(?:date=(.+)|thoughtId=(.+))/.exec(path)!;
+    const [, id, kind, date, thought] = /id=([0-9a-f]{32})&kind=(photo|audio)&(?:date=(.+)|thoughtId=(.+))/.exec(path)!;
     const form = init.body as FormData;
     posts.push({
       id, path, refuse: reject,
       answer() {
-        const item: MediaItem = { id, kind: "photo", date: date ?? null, thoughtId: thought ? Number(thought) : null, bytes: 1, thumbBytes: 0, meta: form.get("meta") as string, createdAt: "2026-12-09T10:00:00.000Z" };
+        const item: MediaItem = { id, kind: kind as MediaItem["kind"], date: date ?? null, thoughtId: thought ? Number(thought) : null, bytes: 1, thumbBytes: 0, meta: form.get("meta") as string, createdAt: "2026-12-09T10:00:00.000Z" };
         stored.push(item);
         files.set(`/api/media/${id}`, form.get("file") as Blob);
         resolve(item);
@@ -194,6 +194,38 @@ test("an upload stays with its own day, and is there on the way back", async () 
   await open({ date: "2026-12-09" }, "9 December");
   await until(() => openers().length === 1, "the day's list loads");
   assert.deepEqual(openers(), ["Open Beach"]);
+});
+
+test("a recording is sent at once while a photo upload hangs", async () => {
+  let started = 0;
+  class Recorder {
+    static isTypeSupported = () => true;
+    state = "recording";
+    mimeType = "audio/webm";
+    ondataavailable?: (event: { data: Blob }) => void;
+    onstop?: () => void;
+    start() { started++; }
+    stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["voice"]) }); this.onstop?.(); }
+  }
+  Object.assign(globalThis, { MediaRecorder: Recorder });
+  Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia: async () => ({ getTracks: () => [] }) }, configurable: true });
+  try {
+    await open({ date: "2026-12-09" }, "9 December");
+    await addPhoto("Beach");
+    await until(() => posts.length === 1, "the photo upload starts");
+    await press(button("Record audio"), "Record audio");
+    assert.equal(started, 1);
+    await press(button("Stop recording"), "Stop recording");
+    await until(() => posts.length === 2, "the recording is sent while the photo hangs");
+    assert.match(posts[1].path, /kind=audio/);
+    await act(async () => posts[1].answer());
+    await until(() => starting("Play recording") !== undefined, "the recording is saved");
+    assert.match(text(), /Not saved yet/, "the photo is still on its way");
+  } finally {
+    for (const post of posts) post.refuse(new TypeError("Failed to fetch"));
+    Reflect.deleteProperty(globalThis, "MediaRecorder");
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  }
 });
 
 test("a photo saved while the day's list is still loading stays in the strip", async () => {

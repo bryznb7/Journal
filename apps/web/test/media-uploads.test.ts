@@ -84,19 +84,6 @@ test("photos upload one at a time, in order, and count as saved only after the s
   await until(() => uploads.list().length === 0, "both are saved");
 });
 
-test("other work in the same line waits for the photo before it", async () => {
-  const { uploads, posts, account } = await setup();
-  uploads.add(account, day, photo("one"));
-  let ran = false;
-  const audio = uploads.inTurn(async () => { ran = true; });
-  await until(() => posts.length === 1, "the upload starts");
-  await settle();
-  assert.equal(ran, false);
-  posts[0].refuse(new TypeError("Failed to fetch"));
-  await audio;
-  assert.equal(ran, true);
-});
-
 test("a failed upload stays with its reason, the next one goes on, and a retry sends the same id", async () => {
   const { uploads, posts, saved, account } = await setup();
   uploads.add(account, day, photo("one"));

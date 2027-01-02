@@ -23,7 +23,8 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
   When the last one is saved, the strip tells screen readers "All photos are saved.".
 - `mediaUploads` (`lib/media-uploads.ts`) holds them in memory for the whole app, each with its day or thought, so an upload goes on when the person moves to another page and shows only in its own strip.
   It revokes a photo's preview `blob:` URL when the photo is saved or discarded.
-- Uploads run one at a time in the order they were added, and an audio save waits in the same line.
+- Uploads run one at a time in the order they were added.
+  An audio save is sent straight away, beside them.
   Just before each photo is sent, `GET /api/auth/me` must still name the same account, or the photo stays unsaved with "Your account changed. Reload to continue.".
 - A failed upload keeps the photo and its caption with "Not saved." and the reason, "Try again" and "Discard", and the next upload goes on.
   After a 401 every waiting photo is marked as not saved instead of being sent.
