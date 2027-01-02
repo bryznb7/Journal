@@ -37,8 +37,9 @@ What they add up to is in [Database schema](database-schema.md).
 - Migration `000023` makes `count_storage_bytes` pause for `nowment.recount_storage` as well as `daybook.recount_storage`, because the previous API can run on this schema and sets the old name during a restore (ADR 0098).
   It is additive, and its down restores the function of `000021` and loses nothing; after a rollback by `down`, only an API that sets the old name may restore a backup, because any other counts the restored rows twice.
 - Migration `000024` adds the indexes `thoughts_user_updated` on `thoughts (user_id, updated_at DESC, id DESC)` and `daily_entries_user_date_words` on `daily_entries (user_id, date)` with `words` included, which Home reads ([ADR 0110](../adr/0110-home-reads-from-indexes-and-a-save-pays-for-one.md)).
-  It blocks writes to both tables while it builds, about one second for 527,000 days, and reads go on.
+  It blocks writes to both tables while it builds, about one second for 527,000 days and 15 ms for 3,650, and reads go on.
   It is additive, and its down drops both and loses nothing.
+  Both files can run again: when a run was cut, the next `up` says `Dirty database version 24`, so run `migrate` with `force 23` and then `up`.
 
 ## Old data
 

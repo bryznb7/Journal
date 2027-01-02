@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -601,5 +603,31 @@ func TestHomeQueriesReadOnlyTheRowsTheyShow(t *testing.T) {
 	}
 	if got := rowsRead("daily_entries") - daysBefore; got > 40 {
 		t.Errorf("the day queries read %d rows for dates and word counts that the index holds", got)
+	}
+}
+
+func TestHomeIndexMigrationCanRunAgainAfterACutRun(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	for _, step := range []struct {
+		file string
+		want int
+	}{{"up", 2}, {"down", 0}, {"down", 0}, {"up", 2}} {
+		body, err := os.ReadFile(filepath.Join("..", "..", "db", "migrations", "000024_index_home."+step.file+".sql"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, string(body)); err != nil {
+			t.Fatalf("%s on a schema it already reached: %v", step.file, err)
+		}
+		var got int
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM pg_indexes WHERE indexname IN ('thoughts_user_updated', 'daily_entries_user_date_words')").Scan(&got); err != nil || got != step.want {
+			t.Fatalf("after %s: %d indexes, %v; want %d", step.file, got, err, step.want)
+		}
 	}
 }
