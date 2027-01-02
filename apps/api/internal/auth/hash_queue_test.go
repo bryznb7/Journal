@@ -8,129 +8,142 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 )
 
-func TestHashQueueLimitsAndRefuses(t *testing.T) {
+func (q *hashQueue) state() (free, callers int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.free, len(q.waiting)
+}
+
+func (q *hashQueue) inLine(caller string) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.waiting[caller])
+}
+
+func fillHashQueue(q *hashQueue, wait time.Duration) (empty func()) {
+	q.mu.Lock()
+	places := q.free
+	q.free, q.wait = 0, wait
+	q.mu.Unlock()
+	return func() {
+		for range places {
+			q.release()
+		}
+	}
+}
+
+func waitInLine(t *testing.T, q *hashQueue, caller string, want int) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); q.inLine(caller) != want; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d requests of %s in line, want %d", q.inLine(caller), caller, want)
+		}
+	}
+}
+
+func TestHashPlacesLeaveAProcessorFree(t *testing.T) {
+	for processors, want := range map[int]int{1: 1, 2: 1, 3: 2, 4: 2, 64: 2} {
+		if got := hashPlaces(processors); got != want {
+			t.Errorf("%d processors: %d places, want %d", processors, got, want)
+		}
+	}
+}
+
+func TestHashQueueRefusesAfterTheWait(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newHashQueue()
-		var releases []func()
-		for i := range maxConcurrentHashes {
-			release, err := q.acquire(t.Context(), fmt.Sprintf("holder-%d", i))
-			if err != nil {
-				t.Fatal(err)
-			}
-			releases = append(releases, release)
-		}
+		places, _ := q.state()
+		empty := fillHashQueue(q, hashWait)
 		start := time.Now()
-		if _, err := q.acquire(t.Context(), "late"); !errors.Is(err, ErrBusy) || time.Since(start) != hashWait {
+		if err := q.acquire(t.Context(), "late"); !errors.Is(err, ErrBusy) || time.Since(start) != hashWait {
 			t.Fatalf("a full queue answered %v after %v, want ErrBusy after %v", err, time.Since(start), hashWait)
 		}
-		for _, release := range releases {
-			release()
-		}
-		release, err := q.acquire(t.Context(), "late")
-		if err != nil {
-			t.Fatal(err)
-		}
-		release()
-		if len(q.callers) != 0 || len(q.slots) != 0 {
-			t.Fatalf("idle queue keeps %d callers and %d slots", len(q.callers), len(q.slots))
+		empty()
+		if free, callers := q.state(); free != places || callers != 0 || len(q.order) != 0 {
+			t.Fatalf("idle queue has %d of %d places and %d callers", free, places, callers)
 		}
 	})
 }
 
-func TestHashQueueWaitCoversBothLines(t *testing.T) {
+func TestHashQueueGivesOneCallerEveryFreePlace(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newHashQueue()
-		for i := range maxConcurrentHashes {
-			if _, err := q.acquire(t.Context(), fmt.Sprintf("holder-%d", i)); err != nil {
+		places, _ := q.state()
+		start := time.Now()
+		for range places {
+			if err := q.acquire(t.Context(), "same address"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		start := time.Now()
-		var group sync.WaitGroup
-		for range 3 {
-			group.Go(func() {
-				if _, err := q.acquire(t.Context(), "same"); !errors.Is(err, ErrBusy) {
-					t.Errorf("err = %v, want ErrBusy", err)
-				}
-			})
-		}
-		group.Wait()
-		if time.Since(start) != hashWait {
-			t.Fatalf("requests from one caller waited %v, want %v in all", time.Since(start), hashWait)
+		if time.Since(start) != 0 {
+			t.Fatalf("one address waited %v while places were free", time.Since(start))
 		}
 	})
 }
 
 func TestHashQueueTakesCallersInTurn(t *testing.T) {
+	for places := 1; places <= maxConcurrentHashes; places++ {
+		t.Run(fmt.Sprintf("%d places", places), func(t *testing.T) { callersTakeTurns(t, places) })
+	}
+}
+
+func callersTakeTurns(t *testing.T, places int) {
 	synctest.Test(t, func(t *testing.T) {
 		q := newHashQueue()
+		q.free = places
 		const hash = 200 * time.Millisecond
 		var flood sync.WaitGroup
 		for range 90 {
 			flood.Go(func() {
-				release, err := q.acquire(t.Context(), "flood")
-				if err == nil {
+				if q.acquire(t.Context(), "flood") == nil {
 					time.Sleep(hash)
-					release()
+					q.release()
 				}
 			})
 		}
 		synctest.Wait()
-		start := time.Now()
-		release, err := q.acquire(t.Context(), "someone else")
-		if err != nil || time.Since(start) > hash {
-			t.Fatalf("one caller's 90 requests delayed another by %v, err %v", time.Since(start), err)
+		for _, caller := range []string{"someone else", "another"} {
+			start := time.Now()
+			if err := q.acquire(t.Context(), caller); err != nil || time.Since(start) > 2*hash {
+				t.Fatalf("one caller's 90 requests delayed %s by %v, err %v", caller, time.Since(start), err)
+			}
+			q.release()
 		}
-		release()
 		flood.Wait()
 	})
 }
 
-func TestHashQueueDropsClientsThatLeft(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		q := newHashQueue()
-		var releases []func()
-		for i := range maxConcurrentHashes {
-			release, _ := q.acquire(t.Context(), fmt.Sprintf("holder-%d", i))
-			releases = append(releases, release)
-		}
-		ctx, leave := context.WithCancel(t.Context())
-		var group sync.WaitGroup
-		for _, key := range []string{"gone", "gone", "gone too"} {
-			group.Go(func() {
-				if _, err := q.acquire(ctx, key); !errors.Is(err, context.Canceled) {
-					t.Errorf("err = %v, want context.Canceled", err)
-				}
-			})
-		}
-		synctest.Wait()
-		leave()
-		group.Wait()
-		if len(q.callers) != maxConcurrentHashes {
-			t.Fatalf("%d callers left, want the %d holders", len(q.callers), maxConcurrentHashes)
-		}
-		for _, release := range releases {
-			release()
-		}
-	})
-}
-
-func fillHashQueue(q *hashQueue, wait time.Duration) (empty func()) {
-	q.wait = wait
-	for range cap(q.slots) {
-		q.slots <- struct{}{}
+func TestHashQueueSurvivesClientsLeaving(t *testing.T) {
+	q := newHashQueue()
+	places, _ := q.state()
+	var running atomic.Int32
+	var group sync.WaitGroup
+	for i := range 2000 {
+		group.Go(func() {
+			ctx, leave := context.WithTimeout(t.Context(), time.Duration(i%50)*100*time.Microsecond)
+			defer leave()
+			if q.acquire(ctx, fmt.Sprintf("caller-%d", i%7)) != nil {
+				return
+			}
+			if now := running.Add(1); int(now) > places {
+				t.Errorf("%d hashes at once, want at most %d", now, places)
+			}
+			time.Sleep(50 * time.Microsecond)
+			running.Add(-1)
+			q.release()
+		})
 	}
-	return func() {
-		for range cap(q.slots) {
-			<-q.slots
-		}
-		q.wait = hashWait
+	group.Wait()
+	if free, callers := q.state(); free != places || callers != 0 || len(q.order) != 0 {
+		t.Fatalf("after clients left, %d of %d places free and %d callers in line", free, places, callers)
 	}
 }
 
@@ -181,24 +194,13 @@ func TestBusySignInTellsNothingAboutTheAccount(t *testing.T) {
 	}
 	empty()
 
-	empty = fillHashQueue(f.service.hashes, hashWait)
+	empty = fillHashQueue(f.service.hashes, 5*time.Second)
 	answers := make([]string, 2)
 	var group sync.WaitGroup
 	for i, email := range []string{unknown, known} {
 		group.Go(func() { answers[i] = wholeAnswer(signIn(email, secret("not that one"))) })
 	}
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-		f.service.hashes.mu.Lock()
-		caller := f.service.hashes.callers["ip:192.0.2.1"]
-		queued := caller != nil && caller.requests == 2
-		f.service.hashes.mu.Unlock()
-		if queued {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("both sign-ins should be waiting to hash")
-		}
-	}
+	waitInLine(t, f.service.hashes, "ip:192.0.2.1", 2)
 	if held := f.pool.Stat().AcquiredConns(); held != 0 {
 		t.Fatalf("waiting sign-ins hold %d database connections", held)
 	}
@@ -286,22 +288,88 @@ func TestSignInWhoseClientLeftGivesUpItsPlace(t *testing.T) {
 		_, err := http.DefaultClient.Do(request)
 		done <- err
 	}()
-	waitFor := func(want int, what string) {
-		t.Helper()
-		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-			f.service.hashes.mu.Lock()
-			got := len(f.service.hashes.callers)
-			f.service.hashes.mu.Unlock()
-			if got == want {
-				return
-			}
-			if time.Now().After(deadline) {
-				t.Fatalf("%s: %d callers in the queue, want %d", what, got, want)
-			}
-		}
-	}
-	waitFor(1, "while the client waits")
+	waitInLine(t, f.service.hashes, "ip:127.0.0.1", 1)
 	leave()
 	<-done
-	waitFor(0, "after the client left")
+	waitInLine(t, f.service.hashes, "ip:127.0.0.1", 0)
+}
+
+func TestPasswordChangeWaitsInLineOnce(t *testing.T) {
+	f := newSessionsFixture(t)
+	password, next := secret("correct horse battery staple"), secret("another good password")
+	id, email := f.account(password)
+	cookie := f.signIn(email, password, "")
+	empty := fillHashQueue(f.service.hashes, 5*time.Second)
+	defer empty()
+	answer := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		answer <- f.request("PUT", "/api/account/password", map[string]any{"currentPassword": password, "newPassword": next}, cookie, "")
+	}()
+	waitInLine(t, f.service.hashes, userCaller(id), 1)
+	rival := make(chan error, 1)
+	go func() { rival <- f.service.hashes.acquire(t.Context(), "rival") }()
+	waitInLine(t, f.service.hashes, "rival", 1)
+	f.service.hashes.release()
+	if got := <-answer; got.Code != 204 {
+		t.Fatalf("a password change given one place: %d %s, want 204", got.Code, got.Body)
+	}
+	if err := <-rival; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWaitingAccountChangeChecksTheNewestPassword(t *testing.T) {
+	f := newSessionsFixture(t)
+	password := secret("correct horse battery staple")
+	id, email := f.account(password)
+	cookie := f.signIn(email, password, "")
+	newest, err := hashPassword(secret("another good password"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty := fillHashQueue(f.service.hashes, 5*time.Second)
+	answer := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		answer <- f.request("DELETE", "/api/account", map[string]string{"password": password}, cookie, "")
+	}()
+	waitInLine(t, f.service.hashes, userCaller(id), 1)
+	if _, err := f.pool.Exec(t.Context(), `UPDATE users SET password_hash = $2 WHERE id = $1`, id, newest); err != nil {
+		t.Fatal(err)
+	}
+	empty()
+	if got := <-answer; got.Code != 401 {
+		t.Fatalf("deleting with the password replaced while waiting: %d %s, want 401", got.Code, got.Body)
+	}
+}
+
+func TestSignInTimeTellsNothingAboutTheAccount(t *testing.T) {
+	f := newSessionsFixture(t)
+	password := secret("correct horse battery staple")
+	_, known := f.account(password)
+	unverifiedID, unverified := f.account(password)
+	if _, err := f.pool.Exec(t.Context(), `UPDATE users SET email_verified_at = NULL WHERE id = $1`, unverifiedID); err != nil {
+		t.Fatal(err)
+	}
+	kinds := []struct{ name, email string }{{"unknown", "nobody@example.test"}, {"known", known}, {"unverified", unverified}}
+	took := make([][]time.Duration, len(kinds))
+	for round := range 15 {
+		for i := range kinds {
+			i = (i + round) % len(kinds)
+			f.service.clearLimit("login:" + kinds[i].email + "|192.0.2.1")
+			start := time.Now()
+			if got := f.request("POST", "/api/auth/sign-in", map[string]string{"email": kinds[i].email, "password": secret("not that one")}, nil, ""); got.Code != 401 {
+				t.Fatalf("%s: %d %s", kinds[i].name, got.Code, got.Body)
+			}
+			took[i] = append(took[i], time.Since(start))
+		}
+	}
+	var middle [3]time.Duration
+	for i := range took {
+		slices.Sort(took[i])
+		middle[i] = took[i][len(took[i])/2]
+		t.Logf("%s: median %v", kinds[i].name, middle[i])
+	}
+	if fastest, slowest := slices.Min(middle[:]), slices.Max(middle[:]); slowest-fastest > slowest*3/10 {
+		t.Fatalf("medians run from %v to %v", fastest, slowest)
+	}
 }

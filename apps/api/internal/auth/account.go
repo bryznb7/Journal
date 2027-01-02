@@ -28,12 +28,11 @@ func (s *Service) changeName(w http.ResponseWriter, r *http.Request) {
 	writeAuthJSON(w, 200, account)
 }
 
-func (s *Service) checkCurrentPassword(ctx context.Context, id int64, password string) (bool, error) {
-	var hash string
-	if err := s.db.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&hash); err != nil {
-		return false, err
-	}
-	return s.verifyQueued(ctx, userHashKey(id), password, hash)
+func (s *Service) checkCurrentPassword(ctx context.Context, id int64, password, next string) (ok bool, nextHash string, err error) {
+	return s.checkQueued(ctx, userCaller(id), password, next, func() (hash string, err error) {
+		err = s.db.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&hash)
+		return hash, err
+	})
 }
 
 func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
@@ -49,12 +48,8 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if !s.manageAllowed(w, r, id, &input.CurrentPassword, currentPasswordWrong) {
-		return
-	}
-	hash, err := s.hashQueued(r.Context(), userHashKey(id), input.NewPassword)
-	if err != nil {
-		s.internalError(w, r, "hash new password", err)
+	hash, ok := s.manageReplacing(w, r, id, &input.CurrentPassword, input.NewPassword, currentPasswordWrong)
+	if !ok {
 		return
 	}
 	tx, err := s.db.Begin(r.Context())
@@ -117,7 +112,8 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, _ := UserID(r.Context())
-	if !s.manageAllowed(w, r, id, &input.CurrentPassword, currentPasswordWrong) {
+	pendingHash, ok := s.manageReplacing(w, r, id, &input.CurrentPassword, input.NewPassword, currentPasswordWrong)
+	if !ok {
 		return
 	}
 	var exists bool
@@ -131,11 +127,6 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.limitedFor("email-change:"+strconv.FormatInt(id, 10), emailChangeMax, emailChangeWindow) || s.limitedFor("email-change-to:"+s.addressDigest(email), emailChangeMax, emailChangeWindow) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
-		return
-	}
-	pendingHash, err := s.hashQueued(r.Context(), userHashKey(id), input.NewPassword)
-	if err != nil {
-		s.internalError(w, r, "hash new password", err)
 		return
 	}
 	raw, err := s.issueToken(r.Context(), id, "email", email, pendingHash, wrappedPassword(input.Keys))

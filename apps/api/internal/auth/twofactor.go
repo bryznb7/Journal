@@ -68,23 +68,28 @@ func (s *Service) loadTwoFactor(ctx context.Context, userID int64) (twoFactorSta
 const currentPasswordWrong = "Current password is incorrect."
 
 func (s *Service) manageAllowed(w http.ResponseWriter, r *http.Request, userID int64, password *string, wrongPassword string) bool {
+	_, ok := s.manageReplacing(w, r, userID, password, "", wrongPassword)
+	return ok
+}
+
+func (s *Service) manageReplacing(w http.ResponseWriter, r *http.Request, userID int64, password *string, next, wrongPassword string) (nextHash string, allowed bool) {
 	if s.limited("manage:"+strconv.FormatInt(userID, 10), manageMax) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
-		return false
+		return "", false
 	}
 	if password == nil {
-		return true
+		return "", true
 	}
-	ok, err := s.checkCurrentPassword(r.Context(), userID, *password)
+	ok, nextHash, err := s.checkCurrentPassword(r.Context(), userID, *password, next)
 	if err != nil {
 		s.internalError(w, r, "check password", err)
-		return false
+		return "", false
 	}
 	if !ok {
 		writeAuthError(w, 401, "invalid_credentials", wrongPassword)
-		return false
+		return "", false
 	}
-	return true
+	return nextHash, true
 }
 
 func (s *Service) twoFactorStatus(w http.ResponseWriter, r *http.Request) {

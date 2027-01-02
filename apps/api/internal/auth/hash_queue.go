@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"runtime"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -12,109 +14,126 @@ import (
 var ErrBusy = errors.New("Nowment is busy. Try again in a moment.")
 
 const (
-	maxConcurrentHashes = 1
-	hashWait            = 10 * time.Second
+	maxConcurrentHashes = 2
+	hashWait            = 45 * time.Second
 )
 
 type hashQueue struct {
-	slots   chan struct{}
 	wait    time.Duration
 	mu      sync.Mutex
-	callers map[string]*hashCaller
+	free    int
+	waiting map[string][]chan struct{}
+	order   []string
 }
 
-type hashCaller struct {
-	turn     chan struct{}
-	requests int
+func hashPlaces(processors int) int {
+	return max(1, min(maxConcurrentHashes, processors-1))
 }
 
 func newHashQueue() *hashQueue {
-	return &hashQueue{slots: make(chan struct{}, maxConcurrentHashes), wait: hashWait, callers: make(map[string]*hashCaller)}
+	return &hashQueue{wait: hashWait, free: hashPlaces(runtime.GOMAXPROCS(0)), waiting: make(map[string][]chan struct{})}
 }
 
-func (q *hashQueue) join(key string) *hashCaller {
+func (q *hashQueue) acquire(ctx context.Context, caller string) error {
 	q.mu.Lock()
-	defer q.mu.Unlock()
-	caller := q.callers[key]
-	if caller == nil {
-		caller = &hashCaller{turn: make(chan struct{}, 1)}
-		q.callers[key] = caller
+	if q.free > 0 {
+		q.free--
+		q.mu.Unlock()
+		return nil
 	}
-	caller.requests++
-	return caller
-}
-
-func (q *hashQueue) leave(key string, caller *hashCaller) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	caller.requests--
-	if caller.requests == 0 {
-		delete(q.callers, key)
+	turn := make(chan struct{})
+	if len(q.waiting[caller]) == 0 {
+		q.order = append(q.order, caller)
 	}
-}
-
-func (q *hashQueue) acquire(ctx context.Context, key string) (release func(), err error) {
-	caller := q.join(key)
+	q.waiting[caller] = append(q.waiting[caller], turn)
+	q.mu.Unlock()
 	timer := time.NewTimer(q.wait)
 	defer timer.Stop()
-	take := func(place chan struct{}) error {
-		select {
-		case place <- struct{}{}:
-			return nil
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-timer.C:
-			return ErrBusy
-		}
+	var refusal error
+	select {
+	case <-turn:
+		return nil
+	case <-ctx.Done():
+		refusal = ctx.Err()
+	case <-timer.C:
+		refusal = ErrBusy
 	}
-	if err := take(caller.turn); err != nil {
-		q.leave(key, caller)
-		return nil, err
+	if !q.leave(caller, turn) {
+		q.release()
 	}
-	if err := take(q.slots); err != nil {
-		<-caller.turn
-		q.leave(key, caller)
-		return nil, err
-	}
-	return func() {
-		<-q.slots
-		<-caller.turn
-		q.leave(key, caller)
-	}, nil
+	return refusal
 }
 
-func (s *Service) addressHashKey(r *http.Request) string {
+func (q *hashQueue) leave(caller string, turn chan struct{}) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	place := slices.Index(q.waiting[caller], turn)
+	if place < 0 {
+		return false
+	}
+	q.waiting[caller] = slices.Delete(q.waiting[caller], place, place+1)
+	if len(q.waiting[caller]) == 0 {
+		delete(q.waiting, caller)
+		q.order = slices.DeleteFunc(q.order, func(other string) bool { return other == caller })
+	}
+	return true
+}
+
+func (q *hashQueue) release() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if len(q.order) == 0 {
+		q.free++
+		return
+	}
+	caller := q.order[0]
+	q.order = q.order[1:]
+	turn := q.waiting[caller][0]
+	q.waiting[caller] = q.waiting[caller][1:]
+	if len(q.waiting[caller]) == 0 {
+		delete(q.waiting, caller)
+	} else {
+		q.order = append(q.order, caller)
+	}
+	close(turn)
+}
+
+func (s *Service) addressCaller(r *http.Request) string {
 	return "ip:" + s.clientIP(r)
 }
 
-func userHashKey(id int64) string {
+func userCaller(id int64) string {
 	return "user:" + strconv.FormatInt(id, 10)
 }
 
-func (s *Service) hashQueued(ctx context.Context, key, password string) (string, error) {
-	release, err := s.hashes.acquire(ctx, key)
-	if err != nil {
+func (s *Service) hashQueued(ctx context.Context, caller, password string) (string, error) {
+	if err := s.hashes.acquire(ctx, caller); err != nil {
 		return "", err
 	}
-	defer release()
+	defer s.hashes.release()
 	return hashPassword(password)
 }
 
-func (s *Service) verifyQueued(ctx context.Context, key, password, encoded string) (bool, error) {
-	release, err := s.hashes.acquire(ctx, key)
-	if err != nil {
-		return false, err
+func (s *Service) checkQueued(ctx context.Context, caller, password, next string, stored func() (string, error)) (ok bool, nextHash string, err error) {
+	if err := s.hashes.acquire(ctx, caller); err != nil {
+		return false, "", err
 	}
-	defer release()
-	return verifyPassword(password, encoded), nil
+	defer s.hashes.release()
+	encoded, err := stored()
+	if err != nil || !verifyPassword(password, encoded) {
+		return false, "", err
+	}
+	if next != "" {
+		nextHash, err = hashPassword(next)
+	}
+	return err == nil, nextHash, err
 }
 
-func (s *Service) dummyQueued(ctx context.Context, key, password string) error {
-	release, err := s.hashes.acquire(ctx, key)
-	if err != nil {
+func (s *Service) dummyQueued(ctx context.Context, caller, password string) error {
+	if err := s.hashes.acquire(ctx, caller); err != nil {
 		return err
 	}
-	defer release()
+	defer s.hashes.release()
 	dummyPasswordCheck(password)
 	return nil
 }
