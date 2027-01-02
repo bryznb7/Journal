@@ -12,6 +12,7 @@ What each step covers is in [Local gate](../reference/local-gate.md).
 3. For a change under `apps/`, start Docker Desktop and run `bash scripts/ci.sh` from Git Bash.
    It runs `npm test` too, so step 2 is only the quick first look.
 4. To run one part alone:
+   - `bash scripts/ci.sh --part <name>` for one part of the gate: `checks`, `scripts`, `web` or `go`;
    - `bash scripts/test-api.sh` for the Go checks;
    - `bash scripts/prose.sh` for the writing style of the docs;
    - `npm --prefix apps/web run build` for the production frontend.

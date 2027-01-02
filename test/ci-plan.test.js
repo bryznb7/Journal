@@ -462,6 +462,21 @@ test('the result always runs and waits for every other job', () => {
   assert.match(result, /run: node scripts\/ci-plan\.mjs result/);
 });
 
+test('the e2e job waits for the images it builds beside its other setup, so a failed build fails the job', () => {
+  const setup = block(ci, 'e2e').split(/^      - /m).find((step) => step.includes('e2e-ci.sh images'));
+  const lines = setup.trim().split('\n').slice(1).map((line) => line.trim());
+  assert.equal(lines[0], 'bash scripts/e2e-ci.sh images &');
+  assert.equal(lines[1], 'images=$!');
+  assert.equal(lines.at(-1), 'wait "$images"');
+  assert.ok(!setup.includes('--with-deps'));
+});
+
+test('the e2e stack asks for its health often, and asks the database where its init server does not answer', () => {
+  const overlay = text('deploy/compose.e2e.yaml');
+  for (const name of ['db', 'api', 'web', 'proxy']) assert.match(block(overlay, name), /healthcheck:\n(?: {6}test: .*\n)? {6}start_interval: 500ms\n/, name);
+  assert.match(block(overlay, 'db'), /pg_isready -h 127\.0\.0\.1 /);
+});
+
 test('a pass is recorded last, on pull requests only, for 30 days', () => {
   for (const [name, key, check] of [['e2e', 'e2e_key', 'scripts/e2e-ci.sh'], ['n1', 'n1_key', 'scripts/n1-compat.sh']]) {
     const steps = block(ci, name).split(/^      - /m).slice(1);
@@ -478,12 +493,47 @@ test('the callers grant the permission the plan asks for', () => {
   for (const [file, name] of [['images.yml', 'checks'], ['release.yml', 'images']]) assert.match(block(text(`.github/workflows/${file}`), name), /actions: read/);
 });
 
+test('the ci job runs every part of the gate, each on its own runner', () => {
+  const gate = text('scripts/ci.sh');
+  const parts = gate.match(/^parts=\((.*)\)$/m)[1].split(' ');
+  assert.deepEqual([...gate.matchAll(/^part_(\w+)\(\) \{$/gm)].map((m) => m[1]).sort(), [...parts].sort());
+  const job = block(ci, 'ci');
+  assert.deepEqual(job.match(/^        part: \[(.*)\]$/m)[1].split(', ').sort(), [...parts].sort());
+  assert.match(job, /fail-fast: false/);
+  assert.match(job, /run: bash scripts\/ci\.sh --part \$\{\{ matrix\.part \}\}\n/);
+});
+
+test('the gate refuses a part it does not have', () => {
+  for (const args of [['--part'], ['--part', 'x'], ['--part', 'web go'], ['--part', 'web', 'go'], ['--fast', 'web']]) {
+    const r = spawnSync('bash', ['scripts/ci.sh', ...args], { cwd: fileURLToPath(new URL('../', import.meta.url)), encoding: 'utf8' });
+    assert.equal(r.status, 2, args.join(' '));
+    assert.match(r.stderr, /usage/);
+  }
+});
+
+test('npm test runs the root, Windows script and web tests', () => {
+  const { scripts } = JSON.parse(text('package.json'));
+  assert.equal(scripts.test, 'npm run test:root && npm run test:windows && npm --prefix apps/web test');
+  const listed = [scripts['test:root'], scripts['test:windows']].flatMap((script) => script.match(/test\/\S+/g));
+  assert.deepEqual(listed.sort(), readdirSync(new URL('.', import.meta.url)).filter((file) => file.endsWith('.test.js')).map((file) => `test/${file}`).sort());
+});
+
 test('the Go cache is saved only from main and never used for a release', () => {
   const steps = block(ci, 'ci').split(/^      - /m).slice(1);
   const restore = steps.find((step) => step.includes('actions/cache/restore@'));
   const save = steps.find((step) => step.includes('actions/cache/save@'));
-  assert.match(restore, /if: \$\{\{ !inputs\.ref \}\}/);
-  assert.match(save, /if: \$\{\{ !inputs\.ref && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && steps\.go-cache\.outputs\.cache-hit != 'true' \}\}/);
+  assert.match(restore, /if: \$\{\{ matrix\.part == 'go' && !inputs\.ref \}\}/);
+  assert.match(restore, /restore-keys: go-\$\{\{ runner\.os \}\}-\n/);
+  assert.match(save, /if: \$\{\{ matrix\.part == 'go' && !inputs\.ref && github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && steps\.go-cache\.outputs\.cache-hit != 'true' \}\}/);
   assert.match(steps.find((step) => step.includes('scripts/ci.sh')), /NOWMENT_GO_CACHE: \$\{\{ runner\.temp \}\}\/go-cache/);
   assert.match(text('scripts/test-api.sh'), /go test -count=1 /);
+});
+
+test('the Go tests that run at once leave no test and no package out', () => {
+  const script = text('scripts/test-api.sh');
+  const runs = [...script.matchAll(/^  start_tests (\S+) (\S+) (.*)$/gm)].map((m) => m.slice(1));
+  assert.deepEqual(runs.map(([, , what]) => what), ['$others', '-run "$first" ./internal/auth', '-skip "$first" ./internal/auth']);
+  assert.match(script, /others=\$\(go_run go list \.\/\.\.\. \| tr -d '\\r' \| grep -v '\/internal\/auth\$'\)/);
+  assert.equal(new Set(runs.map(([, database]) => database)).size, runs.length);
+  assert.ok(script.includes(`for run in ${runs.map(([name]) => name).join(' ')}; do`));
 });

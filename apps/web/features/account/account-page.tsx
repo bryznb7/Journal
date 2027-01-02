@@ -95,9 +95,9 @@ function ProfilePane() {
       {open === "delete" && <form id="account-delete" className={frameStyles.form} onSubmit={(event) => submit(event, setPending, setMessage, async () => {
         if (!confirm("Permanently delete your Nowment account and all its data?")) return;
         await change("/api/account", "DELETE", { password: await passwordSecret(account.email, deletePassword) });
+        recordings.clear();
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
         await forgetDeviceKey(Number(userId)).catch(() => {});
-        recordings.clear();
         fullPageLoad("/sign-up");
       })}>
         <p className={frameStyles.settingHelp}>Everything you have written is deleted for good. If you might want it later, <Link href="/settings#backup">download a backup</Link> first.</p>
