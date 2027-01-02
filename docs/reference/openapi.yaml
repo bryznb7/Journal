@@ -2927,13 +2927,19 @@ paths:
           description: The ETag of an earlier full backup, compared as an exact string. Ignored with `markdown=1`.
           schema:
             type: string
+        - name: X-Nowment-Changes
+          in: header
+          required: false
+          description: "`wanted` asks for 204 instead of a changed backup, `mismatched` reports changes that did not match their digest, and any other value is ignored."
+          schema:
+            type: string
         - $ref: "#/components/parameters/TimeZone"
       responses:
         "200":
           description: The full backup document, or the days-only document when `markdown=1`.
           headers:
             ETag:
-              description: The quoted backup format version and content revision, as in `"6-42"`. Full backup only.
+              description: The quoted backup format version, content revision and fingerprint of the rows, as in `"6-42-71c7cadd6a684dc7"`. Full backup only.
               schema:
                 type: string
             Content-Disposition:
@@ -2950,6 +2956,13 @@ paths:
                 anyOf:
                   - $ref: "#/components/schemas/BackupDocument"
                   - $ref: "#/components/schemas/BackupJournalExport"
+        "204":
+          description: "The backup changed and the request had `X-Nowment-Changes: wanted`; no body."
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
         "304":
           description: The ETag still matches If-None-Match; no body.
           headers:
@@ -2977,50 +2990,6 @@ paths:
         "500":
           $ref: "#/components/responses/StorageError"
   /api/backup/changes:
-    get:
-      tags:
-        - backup
-      operationId: checkBackup
-      summary: Say whether a saved full backup is still current.
-      description: Reads no rows and takes no export slot.
-      parameters:
-        - name: If-None-Match
-          in: header
-          required: false
-          description: The ETag of the saved backup. A suffix that the proxy added, as in `"6-42-zstd"`, is ignored.
-          schema:
-            type: string
-        - name: newest
-          in: query
-          required: false
-          description: The newest `updatedAt` among the saved days, thoughts and goals, or empty when there are none.
-          schema:
-            type: string
-      responses:
-        "204":
-          description: The backup changed, or the request named no saved backup; no body.
-          headers:
-            ETag:
-              schema:
-                type: string
-            Cache-Control:
-              schema:
-                type: string
-                const: no-store
-        "304":
-          description: The ETag and the newest change both still match; no body.
-          headers:
-            ETag:
-              schema:
-                type: string
-            Cache-Control:
-              schema:
-                type: string
-                const: no-store
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "500":
-          $ref: "#/components/responses/StorageError"
     post:
       tags:
         - backup
@@ -3032,15 +3001,11 @@ paths:
       requestBody:
         required: true
         content:
-          application/json:
+          application/octet-stream:
             schema:
-              type: object
-              required:
-                - rows
-              properties:
-                rows:
-                  type: string
-                  description: Unpadded base64url of a big-endian 32-bit FNV-1a hash for each saved row, in document order. An empty string names no rows.
+              type: string
+              format: binary
+              description: A big-endian 32-bit FNV-1a hash for each saved row, in document order. At most 2 MiB.
       responses:
         "200":
           description: The rows the saved backup lacks.
@@ -3058,7 +3023,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/BackupChanges"
         "400":
-          description: "`invalid_content_type`, `invalid_json` or `invalid_input`."
+          description: "`invalid_content_type` or `invalid_input`."
           content:
             application/json:
               schema:
@@ -3068,7 +3033,7 @@ paths:
         "403":
           $ref: "#/components/responses/ForbiddenOrigin"
         "413":
-          description: "`request_too_large`, or `too_many_changes`: the changed rows pass 8 MiB, so download the full backup."
+          description: "`too_many_changes`: the changed rows pass 8 MiB, so download the full backup."
           content:
             application/json:
               schema:

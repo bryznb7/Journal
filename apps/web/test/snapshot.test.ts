@@ -20,8 +20,7 @@ async function device(userId: number, snapshot?: unknown) {
   } as unknown as SealedBackup;
   const sent: (string | null)[] = [];
   const load = async ({ status = 200, etag = '"new"', body = null }: Answer) => {
-    const journal = await loadJournal(vault, async (path, init) => {
-      if (String(path) !== "/api/backup") return new Response(null, { status: 404 });
+    const journal = await loadJournal(vault, async (_path, init) => {
       sent.push(new Headers(init?.headers).get("If-None-Match"));
       return new Response(body, { status, headers: { ETag: etag } });
     });

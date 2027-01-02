@@ -203,17 +203,13 @@ func TestBackupChangesRebuildAFreshBackup(t *testing.T) {
 				_, err := store.CreateThought(ctx, other, thoughts.Input{Content: text(), Excerpt: text()}, clock)
 				return err
 			},
-			"rewound revision": func(BackupDocument) error {
-				_, err := pool.Exec(ctx, "UPDATE users SET content_rev = greatest(content_rev - 3, 0) WHERE id = $1", userID)
-				return err
-			},
 		}
 		names := []string{}
 		for name := range operations {
 			names = append(names, name)
 		}
 		slices.Sort(names)
-		saved := export()
+		saved, savedVersion := export(), ""
 		for step := range 150 {
 			clock = clock.Add(time.Minute)
 			ran := []string{}
@@ -224,7 +220,10 @@ func TestBackupChangesRebuildAFreshBackup(t *testing.T) {
 					t.Fatalf("seed %d step %d %s: %v", seed, step, name, err)
 				}
 			}
-			changes, rev, err := store.BackupChanges(ctx, userID, rowHashes(saved), clock)
+			if _, err := pool.Exec(ctx, "UPDATE users SET content_rev = 7 WHERE id = $1", userID); err != nil {
+				t.Fatal(err)
+			}
+			changes, version, err := store.BackupChanges(ctx, userID, rowHashes(saved), clock)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -233,13 +232,20 @@ func TestBackupChangesRebuildAFreshBackup(t *testing.T) {
 			if !reflect.DeepEqual(merged, fresh) || changes.Digest != rowsDigest(fresh) {
 				t.Fatalf("seed %d step %d after %v: the rebuilt copy is not the fresh backup", seed, step, ran)
 			}
-			if want, err := store.ContentRev(ctx, userID); err != nil || rev != want {
-				t.Fatalf("revision = %d, want %d, %v", rev, want, err)
+			if want, err := store.BackupVersion(ctx, userID); err != nil || version != want {
+				t.Fatalf("version = %s, want %s, %v", version, want, err)
+			}
+			saved.ExportedAt = fresh.ExportedAt
+			if version == savedVersion && !reflect.DeepEqual(saved, fresh) {
+				t.Fatalf("seed %d step %d after %v: another journal at the same revision has the version %s", seed, step, ran, version)
+			}
+			if len(ran) == 0 && step > 0 && version != savedVersion {
+				t.Fatalf("seed %d step %d: an unchanged journal has another version", seed, step)
 			}
 			if len(ran) == 0 && len(changes.DailyEntries)+len(changes.ThoughtTypes)+len(changes.Thoughts)+len(changes.WishlistItems)+len(changes.Removed) > 0 {
 				t.Fatalf("seed %d step %d: an unchanged journal sent rows", seed, step)
 			}
-			saved = merged
+			saved, savedVersion = merged, version
 		}
 	}
 }
@@ -264,8 +270,12 @@ func TestBackupRowMarkSeesAChangeInEveryField(t *testing.T) {
 				note("nil", func(reflect.Value) {})
 			}
 			variants := []any{"", "plain", "plain with another end", sealWith('a', "one"), sealWith('b', "one")}
-			if kind.Kind() != reflect.String {
+			switch kind.Kind() {
+			case reflect.String:
+			case reflect.Int, reflect.Int32, reflect.Int64:
 				variants = []any{0, 1, -1}
+			default:
+				t.Fatalf("%s.%s is a %s: check that rowMark in the web app writes it as Go does", shape.Name(), shape.Field(index).Name, kind)
 			}
 			for _, variant := range variants {
 				note(fmt.Sprintf("%#v", variant), func(field reflect.Value) {
@@ -293,6 +303,19 @@ func TestBackupRowHashesMatchTheSharedSample(t *testing.T) {
 	if err := json.Unmarshal(data, &sample); err != nil {
 		t.Fatal(err)
 	}
+	filled := map[string]bool{}
+	for _, row := range markedRows(sample.Document) {
+		value := reflect.ValueOf(row.row)
+		for index := range value.NumField() {
+			name := row.list + "." + value.Type().Field(index).Name
+			filled[name] = filled[name] || !value.Field(index).IsZero()
+		}
+	}
+	for name, ok := range filled {
+		if !ok {
+			t.Errorf("the sample has no value for %s, so the web app is not checked on it", name)
+		}
+	}
 	if hashes, digest := rowHashes(sample.Document), rowsDigest(sample.Document); !slices.Equal(hashes, sample.Hashes) || digest != sample.Digest {
 		t.Fatalf("hashes = %v, digest = %s", hashes, digest)
 	}
@@ -318,28 +341,4 @@ func TestBackupChangesRefuseMoreThanTheirLimit(t *testing.T) {
 	if changes, _, err := store.BackupChanges(ctx, userID, rowHashes(saved)[1:], time.Now()); err != nil || len(changes.DailyEntries) != 1 {
 		t.Fatalf("one large day = %d days, %v", len(changes.DailyEntries), err)
 	}
-}
-
-func TestNewestBackupChange(t *testing.T) {
-	pool := testPool(t)
-	ctx := context.Background()
-	userID := newTestUser(t, pool)
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", userID) })
-	store := NewStore(pool)
-	check := func(want string) {
-		t.Helper()
-		if got, err := store.NewestBackupChange(ctx, userID); err != nil || got != want {
-			t.Fatalf("newest = %q, %v, want %q", got, err, want)
-		}
-	}
-	check("")
-	at := time.Date(2026, 9, 1, 8, 0, 0, 5e6, time.UTC)
-	if _, err := store.CreateThought(ctx, userID, thoughtInput(nil, "One"), at); err != nil {
-		t.Fatal(err)
-	}
-	check("2026-09-01T08:00:00.005Z")
-	if _, err := store.SaveDailyEntry(ctx, userID, "2026-08-01", sealed("Two"), nil, false, at.Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	check("2026-09-01T09:00:00.005Z")
 }

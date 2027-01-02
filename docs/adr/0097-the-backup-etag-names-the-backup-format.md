@@ -2,7 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-29.
-Related: [0076](0076-end-to-end-encryption.md), [0096](0096-backed-up-settings-move-the-backup-etag.md).
+Related: [0076](0076-end-to-end-encryption.md), [0096](0096-backed-up-settings-move-the-backup-etag.md), [0111](0111-an-edited-journal-downloads-only-its-changed-rows.md).
 
 ## Context
 
@@ -15,6 +15,7 @@ A release that changed the backup format, as places did from 5 to 6, left the ta
 The `ETag` of `GET /api/backup` is `BackupSchemaVersion` and `content_rev`, as in `"6-42"`.
 A new format version therefore matches no saved tag, and each browser downloads the backup again.
 The browser compares and returns the tag without reading it, so the web app needs no change.
+ADR 0111 adds a fingerprint of the rows after `content_rev`.
 
 ## Consequences
 

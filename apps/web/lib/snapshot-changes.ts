@@ -4,25 +4,20 @@ import type { SealedBackup } from "./snapshot";
 
 const LISTS = ["dailyEntries", "thoughtTypes", "thoughts", "wishlistItems"] as const;
 const MARKED_ENVELOPE_CHARS = ENVELOPE_PREFIX.length + 16;
+const MIN_TEXT_FOR_CHANGES = 256 * 1024;
 
 export type BackupList = typeof LISTS[number];
 type Row = { date: string } | { id: number };
 type Listed = { list: BackupList; row: Row };
 type Changes = SealedBackup & { removed: number[]; digest: string };
 
-const marks = new WeakMap<object, string>();
-
 export function rowMark(list: BackupList, row: object): string {
-  const known = marks.get(row);
-  if (known !== undefined) return known;
   let mark = `${list}\0`;
   for (const value of Object.values(row)) {
     if (value !== null) mark += `+${typeof value === "string" && value.startsWith(ENVELOPE_PREFIX) ? value.slice(0, MARKED_ENVELOPE_CHARS) : value}`;
     mark += "\0";
   }
-  mark += "\n";
-  marks.set(row, mark);
-  return mark;
+  return `${mark}\n`;
 }
 
 function rowHash(mark: string): number {
@@ -35,11 +30,11 @@ const listed = (doc: SealedBackup): Listed[] => LISTS.flatMap((list) => doc[list
 const keyOf = (row: Row) => "date" in row ? row.date : row.id;
 const order = (a: Row, b: Row) => keyOf(a) < keyOf(b) ? -1 : 1;
 
-export function rowHashes(doc: SealedBackup): string {
+export function rowHashes(doc: SealedBackup): ArrayBuffer {
   const rows = listed(doc);
   const bytes = new DataView(new ArrayBuffer(rows.length * 4));
   rows.forEach(({ list, row }, index) => bytes.setInt32(index * 4, rowHash(rowMark(list, row))));
-  return toBase64url(bytes);
+  return bytes.buffer;
 }
 
 async function digestOf(doc: SealedBackup): Promise<string> {
@@ -47,14 +42,12 @@ async function digestOf(doc: SealedBackup): Promise<string> {
   return toBase64url(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 }
 
-export function newestChange(doc: SealedBackup): string {
-  return [doc.dailyEntries, doc.thoughts, doc.wishlistItems].flat().reduce((newest, { updatedAt }) => updatedAt > newest ? updatedAt : newest, "");
-}
-
 export function isSealedBackup(value: unknown): value is SealedBackup {
   const body = value as Partial<SealedBackup> | null | undefined;
   return body?.schemaVersion === 6 && LISTS.every((list) => Array.isArray(body[list]));
 }
+
+export const worthChanges = (doc: SealedBackup) => [...doc.dailyEntries, ...doc.thoughts].reduce((length, { content }) => length + content.length, 0) >= MIN_TEXT_FOR_CHANGES;
 
 function isChanges(value: unknown): value is Changes {
   return isSealedBackup(value) && "digest" in value && "removed" in value && Array.isArray(value.removed);

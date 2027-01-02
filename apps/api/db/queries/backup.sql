@@ -66,12 +66,22 @@ UPDATE app_settings
 SET appearance_mode = $2, accent_color = $3, birth_date = $4
 WHERE user_id = $1;
 
--- name: BackupNewestChange :one
-SELECT greatest(
-    (SELECT max(updated_at) FROM daily_entries WHERE daily_entries.user_id = $1),
-    (SELECT max(updated_at) FROM thoughts WHERE thoughts.user_id = $1),
-    (SELECT max(updated_at) FROM wishlist_items WHERE wishlist_items.user_id = $1)
-)::timestamptz AS newest;
+-- name: BackupFingerprint :one
+SELECT coalesce(bit_xor(row_hash), 0)::bigint AS fingerprint
+FROM (
+    SELECT hash_record_extended(ROW(1, date, words, excerpt, place, created_at, updated_at), 0) AS row_hash
+    FROM daily_entries WHERE daily_entries.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(2, id, name), 0) FROM thought_types WHERE thought_types.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(3, id, type_id, title, words, excerpt, place, created_at, updated_at), 0)
+    FROM thoughts WHERE thoughts.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(4, id, title, notes, timeframe, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at), 0)
+    FROM wishlist_items WHERE wishlist_items.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(5, appearance_mode, accent_color, birth_date), 0) FROM app_settings WHERE app_settings.user_id = $1
+) AS rows;
 
 -- name: BackupDailyEntryMarks :many
 SELECT date,

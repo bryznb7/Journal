@@ -18,13 +18,12 @@ type backupStore interface {
 	ExportBackup(context.Context, int64, time.Time) (postgres.BackupDocument, error)
 	ExportJournal(context.Context, int64) (postgres.JournalExport, error)
 	RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error)
-	ContentRev(context.Context, int64) (int64, error)
-	NewestBackupChange(context.Context, int64) (string, error)
-	BackupChanges(context.Context, int64, []uint32, time.Time) (postgres.BackupChanges, int64, error)
+	BackupVersion(context.Context, int64) (string, error)
+	BackupChanges(context.Context, int64, []uint32, time.Time) (postgres.BackupChanges, string, error)
 }
 
-func backupTag(rev int64) string {
-	return `"` + strconv.Itoa(postgres.BackupSchemaVersion) + "-" + strconv.FormatInt(rev, 10) + `"`
+func backupTag(version string) string {
+	return `"` + strconv.Itoa(postgres.BackupSchemaVersion) + "-" + version + `"`
 }
 
 func registerBackupRoutes(mux *http.ServeMux, options Options) {
@@ -52,17 +51,25 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 			_ = encoder.Encode(document)
 			return
 		}
-		rev, err := options.Store.ContentRev(request.Context(), id)
+		version, err := options.Store.BackupVersion(request.Context(), id)
 		if err != nil {
 			writeStorageError(response, request, options.Logger, err)
 			return
 		}
-		tag := backupTag(rev)
+		tag := backupTag(version)
 		if request.Header.Get("If-None-Match") == tag {
 			response.Header().Set("ETag", tag)
 			response.Header().Set("Cache-Control", "no-store")
 			response.WriteHeader(http.StatusNotModified)
 			return
+		}
+		switch request.Header.Get("X-Nowment-Changes") {
+		case "wanted":
+			response.Header().Set("Cache-Control", "no-store")
+			response.WriteHeader(http.StatusNoContent)
+			return
+		case "mismatched":
+			options.Logger.WarnContext(request.Context(), "backup changes did not rebuild the backup")
 		}
 		document, err := options.Store.ExportBackup(request.Context(), id, options.Now())
 		if err != nil {

@@ -209,19 +209,29 @@ func (q *Queries) BackupDailyEntryMarks(ctx context.Context, userID int64) ([]Ba
 	return items, nil
 }
 
-const backupNewestChange = `-- name: BackupNewestChange :one
-SELECT greatest(
-    (SELECT max(updated_at) FROM daily_entries WHERE daily_entries.user_id = $1),
-    (SELECT max(updated_at) FROM thoughts WHERE thoughts.user_id = $1),
-    (SELECT max(updated_at) FROM wishlist_items WHERE wishlist_items.user_id = $1)
-)::timestamptz AS newest
+const backupFingerprint = `-- name: BackupFingerprint :one
+SELECT coalesce(bit_xor(row_hash), 0)::bigint AS fingerprint
+FROM (
+    SELECT hash_record_extended(ROW(1, date, words, excerpt, place, created_at, updated_at), 0) AS row_hash
+    FROM daily_entries WHERE daily_entries.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(2, id, name), 0) FROM thought_types WHERE thought_types.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(3, id, type_id, title, words, excerpt, place, created_at, updated_at), 0)
+    FROM thoughts WHERE thoughts.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(4, id, title, notes, timeframe, category, progress, starts_on, ends_on, completed_at, dropped_at, created_at, updated_at), 0)
+    FROM wishlist_items WHERE wishlist_items.user_id = $1
+    UNION ALL
+    SELECT hash_record_extended(ROW(5, appearance_mode, accent_color, birth_date), 0) FROM app_settings WHERE app_settings.user_id = $1
+) AS rows
 `
 
-func (q *Queries) BackupNewestChange(ctx context.Context, userID int64) (pgtype.Timestamptz, error) {
-	row := q.db.QueryRow(ctx, backupNewestChange, userID)
-	var newest pgtype.Timestamptz
-	err := row.Scan(&newest)
-	return newest, err
+func (q *Queries) BackupFingerprint(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, backupFingerprint, userID)
+	var fingerprint int64
+	err := row.Scan(&fingerprint)
+	return fingerprint, err
 }
 
 const backupThoughtMarks = `-- name: BackupThoughtMarks :many

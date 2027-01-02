@@ -52,7 +52,7 @@
         "content": "Plain text from before\nencryption",
         "words": 5,
         "excerpt": "Plain text",
-        "place": null,
+        "place": "e1.DAwMDAwMDAwMDAwMAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
         "createdAt": "2026-09-02T08:00:00.000Z",
         "updatedAt": "2026-09-02T09:30:00.125Z"
       }
@@ -61,13 +61,13 @@
       {
         "id": 3,
         "title": "e1.CQkJCQkJCQkJCQkJAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
-        "notes": "",
+        "notes": "e1.CwsLCwsLCwsLCwsLAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
         "timeframe": "custom",
         "category": "e1.CgoKCgoKCgoKCgoKAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
         "progress": 40,
         "startsOn": "2026-09-01",
         "endsOn": "2026-10-01",
-        "completedAt": null,
+        "completedAt": "2026-09-02T09:30:00.125Z",
         "droppedAt": "2026-09-02T09:30:00.125Z",
         "createdAt": "2026-09-02T08:00:00.000Z",
         "updatedAt": "2026-09-02T09:30:00.125Z"
@@ -79,8 +79,8 @@
     3525771348,
     748225244,
     2554944037,
-    3157313824,
-    1289875072
+    3142113487,
+    386166858
   ],
-  "digest": "64AyJ5mtyqzqmTVHXYrmz404ShIhS3cNYZm32oCYmwk"
+  "digest": "0v5qXhinHo23YkVzciXNj7nakSjrs-Ip2E4c3sTrwK4"
 }

@@ -39,8 +39,8 @@ func (store *blockingStore) ExportBackup(_ context.Context, userID int64, _ time
 	return postgres.BackupDocument{}, store.wait(userID)
 }
 
-func (store *blockingStore) ContentRev(context.Context, int64) (int64, error) {
-	return 1, nil
+func (store *blockingStore) BackupVersion(context.Context, int64) (string, error) {
+	return "1-a", nil
 }
 
 func (store *blockingStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {

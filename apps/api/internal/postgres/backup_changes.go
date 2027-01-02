@@ -41,12 +41,20 @@ func (s *Store) beginSnapshot(ctx context.Context) (pgx.Tx, error) {
 	return nil, errTransactionsUnavailable
 }
 
-func (s *Store) NewestBackupChange(ctx context.Context, userID int64) (string, error) {
-	newest, err := gen.New(s.db).BackupNewestChange(ctx, userID)
-	if err != nil || !newest.Valid {
+func (s *Store) BackupVersion(ctx context.Context, userID int64) (string, error) {
+	return backupVersion(ctx, gen.New(s.db), userID)
+}
+
+func backupVersion(ctx context.Context, queries *gen.Queries, userID int64) (string, error) {
+	rev, err := queries.ContentRev(ctx, userID)
+	if err != nil {
 		return "", err
 	}
-	return *timestampString(newest), nil
+	fingerprint, err := queries.BackupFingerprint(ctx, userID)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%d-%016x", rev, uint64(fingerprint)), nil
 }
 
 func backupDailyEntry(row gen.BackupDailyEntriesRow) BackupDailyEntry {
@@ -99,20 +107,20 @@ func backupRowHash(mark []byte) uint32 {
 	return hash.Sum32()
 }
 
-func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32, now time.Time) (BackupChanges, int64, error) {
+func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32, now time.Time) (BackupChanges, string, error) {
 	tx, err := s.beginSnapshot(ctx)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	queries := gen.New(tx)
-	rev, err := queries.ContentRev(ctx, userID)
+	version, err := backupVersion(ctx, queries, userID)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	settings, err := (&Store{db: tx}).GetSettings(ctx, userID)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	changes := BackupChanges{
 		BackupDocument: BackupDocument{
@@ -141,7 +149,7 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 
 	dayMarks, err := queries.BackupDailyEntryMarks(ctx, userID)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	dates := []pgtype.Date{}
 	for _, row := range dayMarks {
@@ -153,7 +161,7 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 	}
 	typeRows, err := queries.BackupThoughtTypes(ctx, userID)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	for _, row := range typeRows {
 		if item := BackupThoughtType(row); changed("thoughtTypes", item, 0) {
@@ -162,7 +170,7 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 	}
 	thoughtMarks, err := queries.BackupThoughtMarks(ctx, userID)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	ids := []int64{}
 	for _, row := range thoughtMarks {
@@ -174,7 +182,7 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 	}
 	wishlistRows, err := queries.BackupWishlistItems(ctx, userID)
 	if err != nil {
-		return BackupChanges{}, 0, err
+		return BackupChanges{}, "", err
 	}
 	for _, row := range wishlistRows {
 		if item := backupWishlistItem(row); changed("wishlistItems", item, int32(len(row.Notes))) {
@@ -182,13 +190,13 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 		}
 	}
 	if bytes > maxBackupChangesBytes {
-		return BackupChanges{}, 0, ErrTooManyBackupChanges
+		return BackupChanges{}, "", ErrTooManyBackupChanges
 	}
 
 	if len(dates) > 0 {
 		rows, err := queries.BackupChangedDailyEntries(ctx, gen.BackupChangedDailyEntriesParams{UserID: userID, Dates: dates})
 		if err != nil {
-			return BackupChanges{}, 0, err
+			return BackupChanges{}, "", err
 		}
 		for _, row := range rows {
 			changes.DailyEntries = append(changes.DailyEntries, backupDailyEntry(gen.BackupDailyEntriesRow(row)))
@@ -197,7 +205,7 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 	if len(ids) > 0 {
 		rows, err := queries.BackupChangedThoughts(ctx, gen.BackupChangedThoughtsParams{UserID: userID, Ids: ids})
 		if err != nil {
-			return BackupChanges{}, 0, err
+			return BackupChanges{}, "", err
 		}
 		for _, row := range rows {
 			changes.Thoughts = append(changes.Thoughts, backupThought(gen.BackupThoughtsRow(row)))
@@ -209,5 +217,5 @@ func (s *Store) BackupChanges(ctx context.Context, userID int64, known []uint32,
 		}
 	}
 	changes.Digest = base64.RawURLEncoding.EncodeToString(digest.Sum(nil))
-	return changes, rev, nil
+	return changes, version, nil
 }
