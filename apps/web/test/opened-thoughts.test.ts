@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { ThoughtEditorPage } from "../features/thoughts/thought-editor-page";
 import { ThoughtListPage, ThoughtsScreen } from "../features/thoughts/thought-list-page";
-import { createOpenedThoughts, forgetOpenedThoughts } from "../features/thoughts/opened-thoughts";
+import { createOpenedThoughts, forgetOpenedThoughts, openedThoughts } from "../features/thoughts/opened-thoughts";
 import type { ApiClient } from "../lib/api";
 import type { Thought, ThoughtType } from "../lib/types";
 import { button, renderPage } from "./page";
@@ -219,4 +220,33 @@ test("another account and a restored backup start from nothing", async () => {
   remote.hold = new Promise(() => {});
   await list(remote.api);
   assert.deepEqual(rows(), []);
+});
+
+test("the editor waits for the server's text and never shows the held copy", async () => {
+  const remote = server(3);
+  await openedThoughts(remote.api).refresh(signal());
+  remote.put(2, { title: "Newer elsewhere", content: "Newer text", updatedAt: minute(90) });
+  let answer = () => {};
+  remote.hold = new Promise((resolve) => { answer = resolve; });
+  await renderPage(root, createElement(ThoughtEditorPage, { id: 2 }), { path: "/thoughts/2", today: "2026-12-31", api: remote.api });
+  const title = () => document.querySelector<HTMLInputElement>("#thought-title")!;
+  const text = () => document.querySelector<HTMLTextAreaElement>("#thought-content")!;
+  assert.equal(rows().length, 3);
+  assert.deepEqual([title().disabled, title().value, text().disabled, text().value], [true, "", true, ""]);
+  await act(async () => answer());
+  assert.deepEqual([title().disabled, title().value, text().disabled, text().value], [false, "Newer elsewhere", false, "Newer text"]);
+});
+
+test("an older answer that lands late is corrected by the next refresh", async () => {
+  const remote = server(3);
+  const opened = createOpenedThoughts(remote.api);
+  await opened.refresh(signal());
+  const late = remote.put(2, { title: "Saved here", updatedAt: minute(90) });
+  remote.put(2, { title: "Edited elsewhere", updatedAt: minute(91) });
+  await opened.refresh(signal());
+  opened.saved(late);
+  remote.thoughts.delete(1);
+  opened.saved({ ...late, id: 1 });
+  await opened.refresh(signal());
+  assert.deepEqual(opened.snapshot().thoughts!.map((thought) => thought.title), ["Edited elsewhere", "Title 3"]);
 });

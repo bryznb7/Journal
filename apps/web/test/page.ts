@@ -10,7 +10,7 @@ type Setup = { path: string; today: string; api(path: string, init?: RequestInit
 
 export async function renderPage(root: Root, page: ReactElement, { path, today, api, replace = () => {} }: Setup) {
   const router = { replace, push() {}, prefetch() {}, refresh() {}, back() {}, forward() {} } as unknown as AppRouterInstance;
-  const shell = { userId: "1", api, setStatus() {}, today } as unknown as NowmentContext;
+  const shell = { userId: "1", api, plainApi: api, setStatus() {}, today } as unknown as NowmentContext;
   await act(async () => root.render(
     createElement(AppRouterContext.Provider, { value: router },
       createElement(PathnameContext.Provider, { value: path },
