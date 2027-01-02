@@ -7,7 +7,7 @@ import {
   prepareAudio, recorderType, sealPrepared, uploadMedia, type MediaItem
 } from "../lib/media";
 import { createVault } from "../lib/vault";
-import { listZip, readZipItem } from "../lib/zip";
+import { listZip, zipReader } from "../lib/zip";
 import { crc32, uniqueNames, zip } from "../lib/zip-writer";
 
 async function vaultFor(userId = 7) {
@@ -99,7 +99,8 @@ test("the zip writer stores files that the import reader reads back", async () =
   assert.equal(archive.type, "application/zip");
   const items = await listZip(archive);
   assert.deepEqual(items.map((item) => [item.name, item.method, item.size]), [["2026-12-09/01-photo.jpg", 0, 3], ["thoughts/4/01-audio.webm", 0, 0], ["été.m4a", 0, 5]]);
-  const read = await Promise.all(items.map((item) => readZipItem(archive, item, () => {})));
+  const readItem = zipReader(archive, items);
+  const read = await Promise.all(items.map((item) => readItem(item, () => {})));
   assert.deepEqual(read.map((value) => new TextDecoder().decode(value)), ["one", "", "three"]);
 });
 

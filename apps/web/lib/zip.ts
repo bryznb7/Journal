@@ -1,6 +1,10 @@
 export const MAX_ZIP_ENTRIES = 50_000;
 const MAX_DIRECTORY_BYTES = 64 * 1024 * 1024;
 const FIRST_BUFFER_BYTES = 64 * 1024;
+const SHARED_READ_BYTES = 256 * 1024;
+const SHARED_GAP_BYTES = 64 * 1024;
+const ITEM_HEADER_ROOM = 1024;
+const INFLATE_STEP_BYTES = 64 * 1024;
 const END = 0x06054b50;
 const ZIP64_LOCATOR = 0x07064b50;
 const ZIP64_END = 0x06064b50;
@@ -128,15 +132,58 @@ async function collect(stream: ReadableStream<Uint8Array>, size: number, take: (
   return out;
 }
 
-export async function readZipItem(blob: Blob, item: ZipItem, take: (count: number) => void): Promise<Uint8Array> {
-  const header = await view(blob, item.offset, item.offset + 30);
-  if (header.byteLength < 30 || header.getUint32(0, true) !== LOCAL) throw new EntryError(zipReasons.damaged);
-  const start = item.offset + 30 + header.getUint16(26, true) + header.getUint16(28, true);
-  if (start + item.compressedSize > blob.size) throw new EntryError(zipReasons.damaged);
-  const data = blob.slice(start, start + item.compressedSize);
-  if (item.method === 0) {
-    if (item.compressedSize !== item.size) throw new EntryError(zipReasons.damaged);
-    return collect(data.stream(), item.size, take);
+function inflate(data: Uint8Array<ArrayBuffer>, size: number, take: (count: number) => void): Promise<Uint8Array> {
+  const { writable, readable } = new DecompressionStream("deflate-raw");
+  const writer = writable.getWriter();
+  const feed = async () => {
+    for (let at = 0; at < data.length; at += INFLATE_STEP_BYTES) await writer.write(data.subarray(at, at + INFLATE_STEP_BYTES));
+    await writer.close();
+  };
+  feed().catch(() => {});
+  return collect(readable, size, take);
+}
+
+type Span = { from: number; to: number };
+
+function shareReads(items: ZipItem[]): Map<ZipItem, Span> {
+  const spans = new Map<ZipItem, Span>();
+  let span: Span | null = null;
+  for (const item of items) {
+    const end = item.offset + ITEM_HEADER_ROOM + item.compressedSize;
+    if (span && item.offset >= span.from && item.offset - span.to <= SHARED_GAP_BYTES && Math.max(span.to, end) - span.from <= SHARED_READ_BYTES) span.to = Math.max(span.to, end);
+    else span = { from: item.offset, to: end };
+    spans.set(item, span);
   }
-  return collect(data.stream().pipeThrough(new DecompressionStream("deflate-raw")), item.size, take);
+  return spans;
+}
+
+type ReadZipItem = (item: ZipItem, take: (count: number) => void) => Promise<Uint8Array>;
+
+export function zipReader(blob: Blob, items: ZipItem[]): ReadZipItem {
+  const spans = shareReads(items);
+  let held: { span: Span; bytes: Uint8Array<ArrayBuffer> } | null = null;
+  return async (item, take) => {
+    const span = spans.get(item);
+    const shared = span !== undefined && span.to - span.from <= SHARED_READ_BYTES;
+    let near = shared && held?.span === span ? held : null;
+    if (shared && !near) {
+      held = null;
+      near = { span, bytes: new Uint8Array(await blob.slice(span.from, span.to).arrayBuffer()) };
+      held = near;
+    }
+    const header = near ? new DataView(near.bytes.buffer, Math.min(item.offset - near.span.from, near.bytes.length)) : await view(blob, item.offset, item.offset + 30);
+    if (header.byteLength < 30 || header.getUint32(0, true) !== LOCAL) throw new EntryError(zipReasons.damaged);
+    const start = item.offset + 30 + header.getUint16(26, true) + header.getUint16(28, true);
+    const end = start + item.compressedSize;
+    if (end > blob.size) throw new EntryError(zipReasons.damaged);
+    if (item.method === 0 && item.compressedSize !== item.size) throw new EntryError(zipReasons.damaged);
+    if (near && end <= near.span.from + near.bytes.length) {
+      const data = near.bytes.subarray(start - near.span.from, end - near.span.from);
+      if (item.method !== 0) return inflate(data, item.size, take);
+      take(data.length);
+      return data.slice();
+    }
+    const data = blob.slice(start, end).stream();
+    return collect(item.method === 0 ? data : data.pipeThrough(new DecompressionStream("deflate-raw")), item.size, take);
+  };
 }

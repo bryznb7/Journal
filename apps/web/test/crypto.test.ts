@@ -92,3 +92,15 @@ test("words split on whitespace, NEL included, and excerpts collapse it to 320 c
   assert.ok(cut.endsWith("…"));
   assert.equal(excerptOf("x".repeat(320)), "x".repeat(320));
 });
+
+test("an excerpt is the same whether its text ends at the cut or runs on", () => {
+  const whole = (text: string, limit: number) => {
+    const chars = Array.from(text.split(/[\s\u0085]+/).filter(Boolean).join(" "));
+    return chars.length <= limit ? chars.join("") : `${chars.slice(0, limit - 1).join("").replace(/ +$/, "")}…`;
+  };
+  const parts = ["a", "word", "😀", "👩‍👧", "\ud800", "\udc00", "é", " ", "\n\n", "\u0085", "\ufeff", "\u3000", "\u200b", "x".repeat(9)];
+  for (let seed = 0; seed < 3000; seed++) {
+    const text = Array.from({ length: seed % 37 }, (_, index) => parts[(Math.imul(seed * 41 + index + 1, 2654435761) >>> 16) % parts.length]).join("");
+    for (const limit of [1, 2, 7, 20]) assert.equal(excerptOf(text, limit), whole(text, limit));
+  }
+});

@@ -32,6 +32,7 @@ test("a day is the instant's date in the entry's zone, across midnight", () => {
   assert.equal(dayInZone(Date.parse("2023-12-31T16:00:00Z"), "Asia/Singapore"), "2024-01-01");
   assert.equal(dayInZone(Date.parse("2024-01-01T04:30:00Z"), "UTC"), "2024-01-01");
   assert.equal(dayInZone(Date.parse("2024-01-01T12:00:00Z"), "Not/AZone"), dayInZone(Date.parse("2024-01-01T12:00:00Z")));
+  assert.deepEqual(["Asia/Singapore", "Asia/Singapore", "America/New_York", "UTC", "Asia/Singapore"].map((zone) => dayInZone(Date.parse("2024-01-01T16:30:00Z"), zone)), ["2024-01-02", "2024-01-02", "2024-01-01", "2024-01-01", "2024-01-02"]);
   assert.equal(dayInZone(Number.NaN, "UTC"), null);
   assert.equal(dayInZone(9e15, "UTC"), null);
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classify, envelopeBytes, importBody, previewImport, writeBatches, type ImportWrite } from "../lib/import-plan";
 import { createVault } from "../lib/vault";
-import { open, aad, importJournalKey } from "../lib/crypto";
+import { open, aad, excerptOf, importJournalKey } from "../lib/crypto";
 
 const stored = new Map([
   ["2024-01-01", "Morning walk."],
@@ -10,6 +10,11 @@ const stored = new Map([
   ["2024-01-03", "  "],
   ["2024-01-04", "Rain and tea, then a film."]
 ]);
+const writtenBytes = (created: number, merged: number, replaced: number, long: string) => {
+  const size = (text: string) => envelopeBytes(text) + envelopeBytes(excerptOf(text));
+  const version = merged + replaced > 0 ? 256 : 0;
+  return created * (size(`New. ${long}`) + 256) + merged * size(`Yours. ${long}\n\nTheirs. ${long}`) + replaced * size(`Theirs. ${long}`) + version;
+};
 const entries = [
   { date: "2024-01-01", content: "Morning walk.\n" },
   { date: "2024-01-02", content: "Wrote a letter." },
@@ -51,6 +56,16 @@ test("the preview lists conflicts and counts sealed bytes like the server", () =
   assert.ok(preview.replace.bytes > preview.skip.bytes);
   assert.equal(envelopeBytes(""), 41);
   assert.equal(envelopeBytes("a"), 42);
+});
+
+test("the preview measures each text once, however many choices it works out", (context) => {
+  const encode = context.mock.method(TextEncoder.prototype, "encode");
+  const long = "word ".repeat(200).trim();
+  const preview = previewImport(new Map([["2024-01-02", `Yours. ${long}`]]), [{ date: "2024-01-01", content: `New. ${long}` }, { date: "2024-01-02", content: `Theirs. ${long}` }], { used: 0, cap: 9 });
+  const seen = encode.mock.calls.map((call) => String(call.arguments[0])).filter((text) => text.length > 1000 && !text.startsWith('"'));
+  assert.deepEqual(seen.map((text) => text.split(".")[0]).sort(), ["New", "Theirs", "Yours", "Yours"]);
+  assert.equal(new Set(seen).size, 4);
+  assert.deepEqual([preview.skip, preview.merge, preview.replace].map((plan) => writtenBytes(plan.created, plan.merged, plan.replaced, long)), [preview.skip.bytes, preview.merge.bytes, preview.replace.bytes]);
 });
 
 test("batches hold at most the given days and bytes, in order", () => {

@@ -67,8 +67,12 @@ export function localDayRange(date: string): { from: string; to: string } {
   return { from: new Date(y, m - 1, d).toISOString(), to: new Date(y, m - 1, d + 1).toISOString() };
 }
 
+const zoneFormat = (timeZone: string | undefined) => new Intl.DateTimeFormat([], { timeZone, calendar: "gregory", numberingSystem: "latn", year: "numeric", month: "2-digit", day: "2-digit" });
+let lastZone: { timeZone: string; format: Intl.DateTimeFormat } | null = null;
+
 function zoneDay(at: number, timeZone: string | undefined): string {
-  const parts = new Intl.DateTimeFormat([], { timeZone, calendar: "gregory", numberingSystem: "latn", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(at);
+  if (timeZone !== undefined && lastZone?.timeZone !== timeZone) lastZone = { timeZone, format: zoneFormat(timeZone) };
+  const parts = (timeZone !== undefined && lastZone ? lastZone.format : zoneFormat(undefined)).formatToParts(at);
   const part = (type: string) => parts.find((value) => value.type === type)?.value ?? "";
   return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
 }

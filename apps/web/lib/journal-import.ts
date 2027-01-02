@@ -3,7 +3,7 @@ import { dayInZone, isValidDate, shortDay } from "./dates";
 import { htmlToMarkdown, looksLikeHtml } from "./html-to-markdown";
 import { isTagWord, parseTags } from "./tags";
 import type { ImportConflict, ImportEntry, ImportPolicy, ImportPreview, ImportResult } from "./types";
-import { EntryError, listZip, PickError, readZipItem, zipReasons } from "./zip";
+import { EntryError, listZip, PickError, zipReader, zipReasons } from "./zip";
 
 const MiB = 1024 * 1024;
 export const MAX_TEXT_FILE_BYTES = 8 * MiB;
@@ -259,7 +259,9 @@ const fileLimit = (kind: "json" | "text") => (kind === "json" ? MAX_JSON_FILE_BY
 const tooLarge = (kind: "json" | "text") => (kind === "json" ? reasons.tooLargeJson : reasons.tooLargeText);
 
 async function readZip(file: ImportFile, found: Found, take: (count: number) => void, read: (path: string, kind: "json" | "text", data: Uint8Array) => void) {
-  for (const item of await listZip(file.blob)) {
+  const items = await listZip(file.blob);
+  const readItem = zipReader(file.blob, items.filter((item) => ["json", "text"].includes(kindOf(item.name))));
+  for (const item of items) {
     const name = `${file.path}/${item.name}`;
     if (unsafePath(item.name)) { found.notImported.push({ name, reason: reasons.unsafe }); continue; }
     if (hiddenPath(item.name) || item.name.endsWith("/")) continue;
@@ -272,7 +274,7 @@ async function readZip(file: ImportFile, found: Found, take: (count: number) => 
     if (reason !== null) { found.notImported.push({ name, reason }); continue; }
     let data: Uint8Array;
     try {
-      data = await readZipItem(file.blob, item, take);
+      data = await readItem(item, take);
     } catch (cause) {
       if (!(cause instanceof EntryError)) throw cause;
       found.notImported.push({ name, reason: cause.message });

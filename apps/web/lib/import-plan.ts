@@ -22,16 +22,16 @@ const trimStart = (text: string) => text.replace(/^[\s\u0085﻿]+/, "");
 export const envelopeBytes = (text: string) => 3 + Math.ceil(((ENVELOPE_OVERHEAD + encoder.encode(text).length) * 4) / 3);
 export const storedBytes = (text: string) => envelopeBytes(text) + envelopeBytes(excerptOf(text));
 
-export function classify(stored: Map<string, string>, entries: ImportEntry[], policy: ImportPolicy): { result: ImportResult; writes: ImportWrite[]; bytes: number } {
+export function classify(stored: Map<string, string>, entries: ImportEntry[], policy: ImportPolicy, sizeOf = storedBytes): { result: ImportResult; writes: ImportWrite[]; bytes: number } {
   const result: ImportResult = { created: 0, merged: 0, replaced: 0, skipped: 0, identical: 0, tooLong: [] };
   const writes: ImportWrite[] = [];
   let bytes = 0;
   const write = (date: string, action: ImportAction, content: string) => {
     writes.push({ date, action, content });
     const old = stored.get(date);
-    const size = storedBytes(content);
-    bytes += old === undefined ? size + ROW_BYTES : size - storedBytes(old);
-    if (old !== undefined && countWords(old) > 0) bytes += storedBytes(old) + ROW_BYTES;
+    const size = sizeOf(content);
+    bytes += old === undefined ? size + ROW_BYTES : size - sizeOf(old);
+    if (old !== undefined && countWords(old) > 0) bytes += sizeOf(old) + ROW_BYTES;
   };
   for (const entry of entries) {
     const old = stored.get(entry.date) ?? "";
@@ -55,8 +55,14 @@ export function classify(stored: Map<string, string>, entries: ImportEntry[], po
 }
 
 export function previewImport(stored: Map<string, string>, entries: ImportEntry[], room: Pick<ImportRoom, "used" | "cap">): ImportPreview {
+  const sizes = new Map<string, number>();
+  const sizeOf = (text: string) => {
+    const size = sizes.get(text) ?? storedBytes(text);
+    sizes.set(text, size);
+    return size;
+  };
   const plan = (policy: ImportPolicy): ImportPlan => {
-    const { result, bytes } = classify(stored, entries, policy);
+    const { result, bytes } = classify(stored, entries, policy, sizeOf);
     return { ...result, bytes };
   };
   const conflicts: ImportConflict[] = [];
