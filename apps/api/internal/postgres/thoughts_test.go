@@ -116,6 +116,70 @@ func TestThoughtListUsesStableUpdatedOrder(t *testing.T) {
 	}
 }
 
+func TestThoughtStampsFollowEveryChangeOfTheirOwnThought(t *testing.T) {
+	pool := testPool(t)
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	store := NewStore(tx)
+	alice, bob := newTestUser(t, tx), newTestUser(t, tx)
+	at := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
+	if stamps, err := store.ThoughtStamps(ctx, alice); err != nil || stamps == nil || len(stamps) != 0 {
+		t.Fatalf("no thoughts = %#v, %v", stamps, err)
+	}
+	var ids []int64
+	for _, text := range []string{"kept", "changed"} {
+		thought, err := store.CreateThought(ctx, alice, thoughtInput(nil, text), at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, thought.ID)
+	}
+	if _, err := store.CreateThought(ctx, bob, thoughtInput(nil, "bob"), at); err != nil {
+		t.Fatal(err)
+	}
+	read := func(step string) map[int64]string {
+		t.Helper()
+		stamps, err := store.ThoughtStamps(ctx, alice)
+		listed, listError := store.ListThoughts(ctx, alice, nil)
+		if err != nil || listError != nil || len(stamps) != len(listed) {
+			t.Fatalf("%s: stamps = %#v, %v, %v", step, stamps, err, listError)
+		}
+		for _, thought := range listed {
+			if thought.Stamp == "" || stamps[thought.ID] != thought.Stamp {
+				t.Fatalf("%s: thought %d has stamp %q, listed as %q", step, thought.ID, thought.Stamp, stamps[thought.ID])
+			}
+		}
+		return stamps
+	}
+	before := read("created")
+	updated, err := store.UpdateThought(ctx, alice, ids[1], thoughtInput(nil, "changed again"), at.Add(time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := read("edited")
+	if edited[ids[1]] == before[ids[1]] || edited[ids[1]] != updated.Stamp || edited[ids[0]] != before[ids[0]] {
+		t.Fatalf("edit moved stamps from %#v to %#v, answer %q", before, edited, updated.Stamp)
+	}
+	place := seal("place")
+	if err := store.SetThoughtPlace(ctx, alice, ids[1], &place); err != nil {
+		t.Fatal(err)
+	}
+	placed := read("placed")
+	if placed[ids[1]] == edited[ids[1]] || placed[ids[0]] != before[ids[0]] {
+		t.Fatalf("place moved stamps from %#v to %#v", edited, placed)
+	}
+	if err := store.DeleteThought(ctx, alice, ids[1]); err != nil {
+		t.Fatal(err)
+	}
+	if left := read("deleted"); len(left) != 1 || left[ids[0]] != before[ids[0]] {
+		t.Fatalf("after the delete = %#v", left)
+	}
+}
+
 func TestThoughtsCreatedBetweenAreHalfOpenOrderedAndTenantScoped(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()

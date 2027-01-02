@@ -134,6 +134,19 @@ func (store *fakeThoughtStore) ListThoughtsCreatedBetween(_ context.Context, use
 	return []thoughts.Thought{}, store.err
 }
 
+func (store *fakeThoughtStore) ThoughtStamps(_ context.Context, userID int64) (map[int64]string, error) {
+	store.userID, store.calls = userID, store.calls+1
+	stamps := map[int64]string{}
+	for id, value := range store.items {
+		stamps[id] = thoughts.Stamp(value.UpdatedAt, value.Place)
+	}
+	return stamps, store.err
+}
+
+func (*fakeSettingsStore) ThoughtStamps(context.Context, int64) (map[int64]string, error) {
+	return map[int64]string{}, nil
+}
+
 func (*fakeSettingsStore) SetThoughtPlace(context.Context, int64, int64, *string) error { return nil }
 
 func (*fakeSettingsStore) ListThoughtTypes(context.Context, int64) ([]thoughts.ThoughtType, error) {
@@ -206,6 +219,26 @@ func TestThoughtRoutesPreserveTheLegacyContract(t *testing.T) {
 
 func (*fakeSettingsStore) ListThoughtsCreatedBetween(context.Context, int64, time.Time, time.Time) ([]thoughts.Thought, error) {
 	return []thoughts.Thought{}, nil
+}
+
+func TestThoughtStampsRouteListsOneStampForEachThought(t *testing.T) {
+	store := &fakeThoughtStore{items: map[int64]thoughts.Thought{}}
+	handler := thoughtTestHandler(store, time.Now())
+	if response := serve(handler, http.MethodGet, "/api/thoughts/stamps", "", ""); response.Code != 200 || response.Body.String() != `{"stamps":{}}`+"\n" || store.userID != 7 {
+		t.Fatalf("no thoughts = %d %q user=%d", response.Code, response.Body.String(), store.userID)
+	}
+	const updated = "2026-09-02T10:11:12.345Z"
+	place := seal("place")
+	store.items[3] = thoughts.Thought{ID: 3, UpdatedAt: updated}
+	store.items[12] = thoughts.Thought{ID: 12, UpdatedAt: updated, Place: &place}
+	want := `{"stamps":{"12":"` + thoughts.Stamp(updated, &place) + `","3":"` + thoughts.Stamp(updated, nil) + `"}}` + "\n"
+	if response := serve(handler, http.MethodGet, "/api/thoughts/stamps", "", ""); response.Code != 200 || response.Body.String() != want || thoughts.Stamp(updated, &place) == thoughts.Stamp(updated, nil) {
+		t.Fatalf("stamps = %d %q, want %q", response.Code, response.Body.String(), want)
+	}
+	store.err = errors.New("database details")
+	if response := serve(handler, http.MethodGet, "/api/thoughts/stamps", "", ""); response.Code != 500 || strings.Contains(response.Body.String(), "database details") {
+		t.Fatalf("failure = %d %q", response.Code, response.Body.String())
+	}
 }
 
 func TestThoughtRangeRouteRejectsBadRanges(t *testing.T) {

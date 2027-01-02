@@ -2,6 +2,8 @@ package thoughts
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"math"
@@ -37,6 +39,16 @@ type Thought struct {
 	Place     *string `json:"place"`
 	CreatedAt string  `json:"createdAt"`
 	UpdatedAt string  `json:"updatedAt"`
+	Stamp     string  `json:"stamp"`
+}
+
+func Stamp(updatedAt string, place *string) string {
+	version := updatedAt
+	if place != nil {
+		version += "\n" + *place
+	}
+	sum := sha256.Sum256([]byte(version))
+	return base64.RawURLEncoding.EncodeToString(sum[:6])
 }
 
 type Input struct {

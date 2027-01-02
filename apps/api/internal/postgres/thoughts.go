@@ -166,6 +166,18 @@ func (s *Store) ListThoughts(ctx context.Context, userID int64, typeID *int64) (
 	return values, nil
 }
 
+func (s *Store) ThoughtStamps(ctx context.Context, userID int64) (map[int64]string, error) {
+	rows, err := gen.New(s.db).ListThoughtVersions(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	stamps := make(map[int64]string, len(rows))
+	for _, row := range rows {
+		stamps[row.ID] = thoughts.Stamp(*timestampString(row.UpdatedAt), textPointer(row.Place))
+	}
+	return stamps, nil
+}
+
 func (s *Store) validateThoughtType(ctx context.Context, userID int64, id *int64) error {
 	if id == nil {
 		return nil
@@ -181,10 +193,12 @@ func (s *Store) validateThoughtType(ctx context.Context, userID int64, id *int64
 }
 
 func thoughtFromRow(id int64, typeID pgtype.Int8, typeName string, title pgtype.Text, content string, place pgtype.Text, createdAt, updatedAt pgtype.Timestamptz) thoughts.Thought {
-	return thoughts.Thought{
+	value := thoughts.Thought{
 		ID: id, TypeID: int8Pointer(typeID), TypeName: typeName, Title: textPointer(title), Content: content, Place: textPointer(place),
 		CreatedAt: *timestampString(createdAt), UpdatedAt: *timestampString(updatedAt),
 	}
+	value.Stamp = thoughts.Stamp(value.UpdatedAt, value.Place)
+	return value
 }
 
 func int8FromPointer(value *int64) pgtype.Int8 {

@@ -42,13 +42,12 @@ function keepInView(list: HTMLElement, id: number | null) {
   else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom + 48;
 }
 
-export const ThoughtRows = memo(function ThoughtRows({ thoughts, types, today, selectedId, filters, busy, linkGuard, children }: {
+export const ThoughtRows = memo(function ThoughtRows({ thoughts, types, today, selectedId, filters, linkGuard, children }: {
   thoughts: Thought[];
   types: ThoughtType[];
   today: string;
   selectedId: number | null;
   filters: ThoughtFilters;
-  busy: boolean;
   linkGuard: LinkGuard;
   children: ReactNode;
 }) {
@@ -138,7 +137,7 @@ export const ThoughtRows = memo(function ThoughtRows({ thoughts, types, today, s
     </ul>
   </section>;
 
-  return <section ref={list} className={styles.rowsScroll} aria-labelledby="thought-list-title" aria-busy={busy || undefined} onKeyDown={moveFocus}>
+  return <section ref={list} className={styles.rowsScroll} aria-labelledby="thought-list-title" onKeyDown={moveFocus}>
     <h2 id="thought-list-title" className="visually-hidden">All thoughts</h2>
     {pieces.map((piece) => "gap" in piece ? <div key={`gap-${piece.gap[0]}`} data-gap={piece.gap.join(" ")} style={{ height: piece.height }} /> : day(piece))}
     {children}
