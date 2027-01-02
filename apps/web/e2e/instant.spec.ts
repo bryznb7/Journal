@@ -149,6 +149,27 @@ test("signed-in pages preload no stylesheet they do not use", async ({ page }) =
   }
 });
 
+test("a full year asks for none of its written days until one is opened", async ({ page }) => {
+  const days = Array.from({ length: 365 }, (_, index) => ({ date: new Date(Date.UTC(2025, 0, index + 1)).toISOString().slice(0, 10), words: 20 }));
+  await page.route("**/api/review/year/2025", (route) => route.fulfill({ json: { year: 2025, daysWritten: 365, totalWords: 7300, longestEntry: null, busiestWeekday: null, longestStreak: null, days } }));
+  await page.route("**/api/review/written-days", (route) => route.fulfill({ json: { dates: days.map((day) => day.date) } }));
+  const asked = new Set<string>();
+  page.on("request", (request) => { asked.add(new URL(request.url()).pathname); });
+  await page.goto("/year/2025");
+  const months = page.getByRole("region", { name: "Month by month" });
+  await expect(months.getByRole("link", { name: /, 20 words$/ })).toHaveCount(365);
+  await months.getByRole("link", { name: /^December/ }).scrollIntoViewIfNeeded();
+  await expect.poll(() => asked.has("/journal/2025-12-01"), { message: "the month links are still fetched ahead" }).toBe(true);
+  await page.waitForLoadState("networkidle");
+  const fetchedAhead = days.map((day) => day.date).filter((date) => !date.endsWith("-01") && asked.has(`/journal/${date}`));
+  expect(fetchedAhead, "written days fetched before a click").toEqual([]);
+  const day = months.locator('a[href="/journal/2025-12-10"]');
+  if (phoneWidth(page)) await day.press("Enter");
+  else await day.click();
+  await expect(page).toHaveURL(/\/journal\/2025-12-10$/);
+  await expect(page.locator("#journal-content")).toBeEnabled();
+});
+
 test("the first-run welcome leaves six ruled lines and Start writing hands the leaf the caret", async ({ page }) => {
   await page.route("**/api/journal/status", (route) => route.fulfill({ json: { hasEntries: false } }));
   const today = localDateString();

@@ -149,7 +149,7 @@ function Months({ months, today }: { months: CalendarMonth[]; today: string }) {
                 {month.days.map((day) => {
                   const className = cx(styles.day, day.tint === 1 && styles.tint1, day.tint === 2 && styles.tint2, day.today && styles.today);
                   return day.words > 0
-                    ? <Link key={day.date} className={className} href={`/journal/${day.date}`} aria-label={`${longDay(day.date, today)}, ${plural(day.words, "word", "words")}${day.today ? ", today" : ""}`}><span className={styles.dayNum}>{day.day}</span></Link>
+                    ? <Link key={day.date} className={className} href={`/journal/${day.date}`} prefetch={false} aria-label={`${longDay(day.date, today)}, ${plural(day.words, "word", "words")}${day.today ? ", today" : ""}`}><span className={styles.dayNum}>{day.day}</span></Link>
                     : <span key={day.date} className={className} aria-hidden="true"><span className={styles.dayNum}>{day.day}</span></span>;
                 })}
               </span>
