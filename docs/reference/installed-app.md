@@ -22,7 +22,7 @@ Use this page to look up how Nowment installs, what the service worker caches, a
 - A hand-written service worker, `public/sw.js` (scope `/`), is registered by `components/service-worker.tsx` in production and only in a secure context.
   It precaches `/offline.html`, `/icon-192.png`, `/offline-theme.js`, `/offline.js`, `/fonts/Figtree-Variable.woff2` and `/fonts/Literata-Variable.woff2` (the page has no inline script, so the nonce CSP needs no exception; the two scripts and the two fonts are answered cache-first), serves the offline page for navigations that fail or get 502-504 and for app pages that stall, and caches nothing else; it calls `skipWaiting` and `clients.claim`.
 - A page of the signed-in app (the folders of `app/(authenticated)`, listed in `APP_PAGE`) that gets no answer within 4 seconds (`WAIT_MS`) opens as the offline page; every other page waits as long as the browser does.
-  When the answer comes after that, the worker holds it in memory for 4 seconds and posts `answered` to the offline page, whose reload then opens it without a second request ([ADR 0036](../adr/0036-offline-page.md)).
+  When the whole page comes in the 30 seconds after that (`LATE_MS`), the worker holds it in memory for 4 seconds and posts `answered` to the offline page, whose reload then opens it without a second request ([ADR 0036](../adr/0036-offline-page.md)).
 - When any precached file changes, bump `CACHE` and the `// precache-hash` line (SHA-256 over the six files' bytes in `PRECACHE` order; `apps/web/test/service-worker.test.ts` checks it, and `.gitattributes` pins the three text files to LF so the hash is the same on every checkout); any change to `sw.js` itself also bumps `CACHE`.
 - Kill switch: deploy a `sw.js` whose `activate` deletes the `nowment-*` and `daybook-*` caches and calls `registration.unregister()`.
 - The worker also has `push` and `notificationclick` listeners: a push is empty and shows fixed text, and a click focuses an open `/journal/…` window or opens `/journal`.
@@ -34,6 +34,7 @@ Use this page to look up how Nowment installs, what the service worker caches, a
 - `public/offline.js` then writes the text, as typed, to that account's draft key `nowment:<id>:journal:<local YYYY-MM-DD>` with no `:base`, continues an existing draft for the day, and removes a draft it started when it is cleared.
 - `public/offline-theme.js`, the page's first script, begins with a copy of `moveOldStorageScript` from `lib/old-names.ts`, so values under old names have moved before `offline.js` reads them; `apps/web/test/service-worker.test.ts` checks that the copy matches.
 - While `navigator.onLine` is true, "Save to my journal", a full load of `/journal/<day>`, shows as soon as there is text, because a stalled connection fires no `online` event.
+- Text that another tab keeps for the day shows in the box until something is typed there; typed text that did not grow from it loses the draft's `:base`, so the app asks, and the page writes nothing once the account is signed out on the device.
 - On `online` and on the worker's `answered` message the page reloads, unless the person has typed or the cursor is in the text; then it says so and shows "Save to my journal".
 - Try again always reloads; both buttons read "Trying…" until the next page opens, and the text stays in the draft whatever the try brings.
 

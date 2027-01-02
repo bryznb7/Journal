@@ -1,4 +1,6 @@
 let writing = false;
+let kept = null;
+let replaced = false;
 const panel = document.getElementById("offline-write");
 const text = document.getElementById("offline-text");
 const status = document.getElementById("offline-status");
@@ -28,18 +30,31 @@ navigator.serviceWorker?.addEventListener("message", (event) => { if (event.data
 if (key) {
   const offerSave = () => { open.hidden = !navigator.onLine || !text.value.trim(); };
   panel.hidden = false;
-  try { text.value = localStorage.getItem(key) ?? ""; } catch {}
-  offerSave();
+  const show = (stored) => { kept = stored; text.value = stored ?? ""; offerSave(); };
+  try { show(localStorage.getItem(key)); } catch {}
+  const keep = () => {
+    if (localStorage.getItem("nowment:offline-user") !== user) throw new Error("signed out");
+    if (localStorage.getItem(key) !== kept) localStorage.removeItem(`${key}:base`);
+    kept = !text.value.trim() && localStorage.getItem(`${key}:base`) === null ? null : text.value;
+    if (kept === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, kept);
+    replaced = false;
+  };
   text.addEventListener("input", () => {
     writing = true;
     offerSave();
     try {
-      if (!text.value.trim() && localStorage.getItem(`${key}:base`) === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, text.value);
+      keep();
       status.textContent = "Kept on this device.";
     } catch {
       status.textContent = "This browser can't keep text right now. Copy it somewhere safe.";
     }
   });
+  window.addEventListener("storage", (event) => {
+    if (event.key !== key) return;
+    if (!writing) show(event.newValue);
+    else if (event.newValue !== null && event.newValue !== text.value) replaced = true;
+  });
+  window.addEventListener("pagehide", () => { try { if (replaced) keep(); } catch {} });
   tryWith(open, () => fullPageLoad(`/journal/${today}`));
 }

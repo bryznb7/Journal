@@ -32,7 +32,7 @@ function runPage(storage: ReturnType<typeof memoryStorage>, { onLine = false, wo
   const retry = new FakeElement();
   retry.textContent = "Try again";
   elements["offline-open"].textContent = "Save to my journal";
-  const windowListeners: Record<string, () => void> = {};
+  const windowListeners: Record<string, (event?: object) => void> = {};
   const workerListeners: Record<string, (event: { data: unknown }) => void> = {};
   const serviceWorker = { addEventListener: (type: string, listener: (event: { data: unknown }) => void) => { workerListeners[type] = listener; } };
   const document = { activeElement: null as FakeElement | null, getElementById: (id: string) => elements[id], querySelector: (selector: string) => selector === "button" ? retry : null };
@@ -42,7 +42,7 @@ function runPage(storage: ReturnType<typeof memoryStorage>, { onLine = false, wo
   vm.runInNewContext(script, {
     document,
     navigator: { onLine, ...(worker && { serviceWorker }) },
-    window: { addEventListener: (type: string, listener: () => void) => { const before = windowListeners[type]; windowListeners[type] = () => { before?.(); listener(); }; } },
+    window: { addEventListener: (type: string, listener: (event?: object) => void) => { const before = windowListeners[type]; windowListeners[type] = (event) => { before?.(event); listener(event); }; } },
     localStorage: storage,
     location,
     Date: FixedDate,
@@ -126,6 +126,71 @@ test("both buttons say that they are trying, and a page the browser brings back 
   page.windowListeners.pagehide();
   assert.equal(page.retry.textContent, "Try again");
   assert.equal(page.elements["offline-open"].textContent, "Save to my journal");
+});
+
+test("text another tab keeps for the day is taken over until this page is written on", () => {
+  const storage = memoryStorage({ [OFFLINE_USER_KEY]: "42" });
+  const page = runPage(storage, { onLine: true });
+  storage.setItem(KEY, "From the app");
+  storage.setItem(`${KEY}:base`, "2026-11-25T08:00:00Z");
+  page.windowListeners.storage({ key: KEY, newValue: "From the app" });
+  assert.equal(page.elements["offline-text"].value, "From the app");
+  assert.equal(page.elements["offline-open"].hidden, false);
+  page.elements["offline-text"].value = "From the app, and more";
+  page.elements["offline-text"].listeners.input();
+  assert.equal(storage.getItem(`${KEY}:base`), "2026-11-25T08:00:00Z", "it continues the app's own draft");
+});
+
+test("text that did not grow from another tab's draft never takes its base, so the app asks", () => {
+  const storage = memoryStorage({ [OFFLINE_USER_KEY]: "42" });
+  const page = runPage(storage, { onLine: true });
+  storage.setItem(KEY, "From the app");
+  storage.setItem(`${KEY}:base`, "2026-11-25T08:00:00Z");
+  page.elements["offline-text"].value = "Written here";
+  page.elements["offline-text"].listeners.input();
+  assert.equal(storage.getItem(KEY), "Written here");
+  assert.equal(storage.getItem(`${KEY}:base`), null);
+  assert.equal(restoredDraftState(storage.getItem(`${KEY}:base`), "2026-11-25T08:00:00Z", "Saved text"), "conflict");
+});
+
+test("text that another tab replaced is kept again when the page is left", () => {
+  const storage = memoryStorage({ [OFFLINE_USER_KEY]: "42" });
+  const page = runPage(storage, { onLine: true });
+  page.elements["offline-text"].value = "Written here";
+  page.elements["offline-text"].listeners.input();
+  storage.setItem(KEY, "From the app");
+  page.windowListeners.storage({ key: KEY, newValue: "From the app" });
+  storage.removeItem(KEY);
+  page.windowListeners.storage({ key: KEY, newValue: null });
+  assert.equal(page.elements["offline-text"].value, "Written here");
+  page.windowListeners.pagehide();
+  assert.equal(storage.getItem(KEY), "Written here");
+  assert.equal(storage.getItem(`${KEY}:base`), null);
+});
+
+test("text the app has taken into the journal is not kept a second time", () => {
+  const storage = memoryStorage({ [OFFLINE_USER_KEY]: "42" });
+  const page = runPage(storage, { onLine: true });
+  page.elements["offline-text"].value = "Written here";
+  page.elements["offline-text"].listeners.input();
+  storage.removeItem(KEY);
+  page.windowListeners.storage({ key: KEY, newValue: null });
+  page.windowListeners.pagehide();
+  assert.equal(storage.getItem(KEY), null);
+});
+
+test("after a sign-out in another tab nothing more is written to the device", () => {
+  const storage = memoryStorage({ [OFFLINE_USER_KEY]: "42" });
+  const page = runPage(storage, { onLine: true });
+  page.elements["offline-text"].value = "Written here";
+  page.elements["offline-text"].listeners.input();
+  storage.removeItem(KEY);
+  storage.removeItem(OFFLINE_USER_KEY);
+  page.elements["offline-text"].value = "Written here and on";
+  page.elements["offline-text"].listeners.input();
+  page.windowListeners.pagehide();
+  assert.equal(storage.getItem(KEY), null);
+  assert.match(page.elements["offline-status"].textContent, /Copy it somewhere safe/);
 });
 
 test("an existing draft is continued, and clearing keeps a draft the app made", () => {

@@ -11,7 +11,7 @@ const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offli
 
 type Init = { url: string; method?: string; mode?: string; destination?: string; headers?: Record<string, string> };
 
-function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[]; windows?: unknown[] } = {}) {
+function loadWorker({ fetch, cached = {}, keys = [], windows = [], broken = false }: { broken?: boolean; fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[]; windows?: unknown[] } = {}) {
   const handlers: Record<string, (event: unknown) => void> = {};
   const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], cache: [] as unknown[], order: [] as string[], shown: [] as unknown[][], opened: [] as string[] };
   let now = 0;
@@ -25,7 +25,7 @@ function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (
       match: async (path: string) => cached[path],
       put: async (...args: unknown[]) => { log.put.push(args); },
     }),
-    match: async (path: string) => { log.match.push(path); return cached[path]; },
+    match: async (path: string) => { log.match.push(path); if (broken) throw new Error("storage"); return cached[path]; },
     keys: async () => keys,
     delete: async (key: string) => { log.deleted.push(key); return true; },
   };
@@ -333,16 +333,44 @@ test("a failure after the limit says nothing", async () => {
   }
 });
 
-test("without the offline page in the cache a slow app page still opens", async () => {
-  const server = slowServer();
-  const worker = loadWorker({ fetch: server.fetch });
+test("an answer whose page never arrives in full is not announced", async () => {
+  for (const end of ["fails", "stalls"]) {
+    const server = slowServer();
+    const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+    const visit = worker.open("/dashboard");
+    await worker.pass(4000);
+    server.waiting[0].resolve(new Response(new ReadableStream({ start: (body) => { body.enqueue(new TextEncoder().encode("<html>")); if (end === "fails") body.error(new TypeError("network error")); } })));
+    await worker.pass(0);
+    assert.deepEqual(visit.messages, [], end);
+    worker.open("/dashboard", "next");
+    await worker.pass(0);
+    assert.equal(server.waiting.length, 2, `${end}: the next try asks again`);
+  }
+});
+
+test("a request that is never answered lets go of the worker, so an update is not held back", async () => {
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: slowServer().fetch });
   const visit = worker.open("/dashboard");
   await worker.pass(4000);
-  assert.equal(visit.answer(), undefined);
-  const real = new Response("app");
-  server.waiting[0].resolve(real);
-  await worker.pass(0);
-  assert.equal(visit.answer(), real);
+  let done = false;
+  void Promise.all(visit.waited).then(() => { done = true; });
+  await worker.pass(29_999);
+  assert.equal(done, false);
+  await worker.pass(1);
+  assert.equal(done, true);
+});
+
+test("without a usable cache a slow app page still opens", async () => {
+  for (const broken of [false, true]) {
+    const server = slowServer();
+    const worker = loadWorker({ broken, fetch: server.fetch });
+    const visit = worker.open("/dashboard");
+    await worker.pass(4000);
+    const real = new Response("app");
+    server.waiting[0].resolve(real);
+    await worker.pass(0);
+    assert.equal(visit.answer(), real);
+  }
 });
 
 test("only the signed-in app's pages have a limit", async () => {
