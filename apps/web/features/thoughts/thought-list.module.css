@@ -158,7 +158,8 @@ div.listPane {
   list-style: none;
 }
 
-.rows > li + li {
+.rows > li + li,
+.moreRows {
   border-top: 1px solid var(--rule);
 }
 
