@@ -21,7 +21,8 @@ import { OFFLINE_USER_KEY, pendingDraftLinks, rememberOfflineUser, signOutDevice
 import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
-import { createArrivals, createPageOpener, savesData, watchReads } from "../lib/open-pages";
+import type { openPagesAhead } from "../lib/open-pages";
+import { createArrivals, savesData, watchReads } from "../lib/page-reads";
 import { forgetThisDevice } from "../lib/push";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
@@ -64,7 +65,7 @@ export type NowmentContext = {
   claimDay(date: string): () => void;
   openSearch(query?: string): void;
   pagesAhead: boolean;
-  pages: ReturnType<typeof createPageOpener>;
+  pages: Pick<ReturnType<typeof openPagesAhead>, "open" | "tap">;
 };
 
 export const ShellContext = createContext<NowmentContext | null>(null);
@@ -150,7 +151,6 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const today = useLocalToday(renderedToday ?? localDateString());
   const dayClaims = useRef(new Map<string, number>());
   const [journalKey, setJournalKey] = useState<CryptoKey | null | undefined>(undefined);
-  const [pagesAhead, setPagesAhead] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -176,17 +176,22 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     const id = identity.getUserId();
     try { return !!id && userDraftKeys(localStorage, id).length > 0; } catch { return false; }
   }, [identity]);
-  const pages = useMemo(() => createPageOpener({ hasUnsent, push: router.push, load: fullPageLoad }), [hasUnsent, router]);
-  const arrivals = useMemo(() => createArrivals({
-    onSettled: () => {
-      const start = () => setPagesAhead(!savesData((navigator as { connection?: Parameters<typeof savesData>[0] }).connection));
-      if (document.readyState === "complete") start();
-      else addEventListener("load", start, { once: true });
-    },
-    onUnreachable: () => {
-      if (navigator.serviceWorker?.controller && !hasUnsent() && !document.activeElement?.matches("input, textarea, select")) fullPageLoad(location.href);
-    }
-  }), [hasUnsent]);
+  const [ahead, setAhead] = useState<ReturnType<typeof openPagesAhead> | null>(null);
+  const pagesAhead = ahead !== null;
+  const pages = useMemo(() => ahead ?? { open: (href: string) => router.push(href), tap: () => false }, [ahead, router]);
+  const arrivals = useMemo(() => createArrivals(() => {
+    if (savesData((navigator as { connection?: Parameters<typeof savesData>[0] }).connection)) return;
+    const start = () => {
+      import("../lib/open-pages").then((code) => setAhead((now) => now ?? code.openPagesAhead({ writing: arrivals.writing, hasUnsent, push: router.push, load: fullPageLoad })), () => {});
+    };
+    if (document.readyState === "complete") start();
+    else addEventListener("load", start, { once: true });
+  }), [hasUnsent, router]);
+  useEffect(() => {
+    if (!ahead) return;
+    arrivals.follow(ahead.wayOut);
+    return ahead.watch();
+  }, [ahead, arrivals]);
   useEffect(() => arrivals.show(pathname), [arrivals, pathname]);
 
   const plainApi = useMemo(() => watchReads(createApiClient({

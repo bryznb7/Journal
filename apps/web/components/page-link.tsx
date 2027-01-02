@@ -8,7 +8,8 @@ type Props = Omit<ComponentProps<typeof Link>, "href" | "prefetch" | "onNavigate
 
 export function PageLink({ atOnce = false, hrefNow, ...props }: Props) {
   const shell = useContext(ShellContext);
-  return <Link {...props} prefetch={atOnce && shell?.pagesAhead ? true : null} onNavigate={(event) => {
-    if (shell?.pages.tap(props.href, hrefNow?.())) event.preventDefault();
+  const ahead = atOnce && !!shell?.pagesAhead;
+  return <Link {...props} prefetch={ahead ? true : null} onNavigate={(event) => {
+    if (shell?.pages.tap(props.href, atOnce, hrefNow?.())) event.preventDefault();
   }} />;
 }

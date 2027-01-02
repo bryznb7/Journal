@@ -1,9 +1,21 @@
 // precache-hash: 8801bce7d850e741e509b226e417d45c6ed5afe9621a98f8e3d09d5ecfb23ee8
-const CACHE = "nowment-static-v14";
+const CACHE = "nowment-static-v15";
 const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 const CACHE_FIRST = ["/offline-theme.js", "/offline.js", "/fonts/Figtree-Variable.woff2", "/fonts/Literata-Variable.woff2"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+});
+let unreachable = 0;
+self.addEventListener("message", (event) => {
+  if (event.data !== "unreachable") return;
+  unreachable = Date.now();
+  event.ports[0]?.postMessage("ready");
+});
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate" || Date.now() - unreachable > 2000) return;
+  unreachable = 0;
+  event.stopImmediatePropagation();
+  event.respondWith(offline());
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys()
