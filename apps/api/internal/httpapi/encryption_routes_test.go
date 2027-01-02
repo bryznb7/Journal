@@ -364,6 +364,7 @@ func TestEncryptionSetupAndBeginRoutes(t *testing.T) {
 		}{
 			{encryption.ErrWrongPassword, 401, errorBody("invalid_credentials", "Current password is incorrect.")},
 			{encryption.ErrRateLimited, 429, errorBody("rate_limited", "Try again later.")},
+			{auth.ErrBusy, 503, errorBody("busy", "Nowment is busy. Try again in a moment.")},
 			{errors.New("database details"), 500, errorBody("storage_error", "Unable to access local journal storage.")},
 		} {
 			check.err = test.err

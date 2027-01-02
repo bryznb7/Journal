@@ -12,6 +12,7 @@ Use this page to look up how often the account routes can be called, how each li
 
 - `RunPrune`, which `main.go` starts and the server context stops, deletes expired entries every 30 seconds (`limitPruneInterval`) whether or not requests arrive, so a typed email or IP leaves memory at most 15.5 minutes after it was first counted, and `/privacy` states 16 minutes.
 - IPv6 clients are bucketed by /64.
+- An attempt is counted before it waits for password hashing, so one that ends in 503 `busy` still counts (see [Sign-in and sessions](sign-in-and-sessions.md)).
 - The reminder claim is safe across several instances, and so is the once-a-day logging of the daily mail count, while the account limiter stays process-local.
 
 ## Checks and known limits

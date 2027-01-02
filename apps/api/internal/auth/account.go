@@ -33,7 +33,7 @@ func (s *Service) checkCurrentPassword(ctx context.Context, id int64, password s
 	if err := s.db.QueryRow(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&hash); err != nil {
 		return false, err
 	}
-	return verifyPassword(password, hash), nil
+	return s.verifyQueued(ctx, userHashKey(id), password, hash)
 }
 
 func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
@@ -52,7 +52,7 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 	if !s.manageAllowed(w, r, id, &input.CurrentPassword, currentPasswordWrong) {
 		return
 	}
-	hash, err := hashPassword(input.NewPassword)
+	hash, err := s.hashQueued(r.Context(), userHashKey(id), input.NewPassword)
 	if err != nil {
 		s.internalError(w, r, "hash new password", err)
 		return
@@ -133,7 +133,7 @@ func (s *Service) changeEmail(w http.ResponseWriter, r *http.Request) {
 		writeAuthError(w, 429, "rate_limited", "Try again later.")
 		return
 	}
-	pendingHash, err := hashPassword(input.NewPassword)
+	pendingHash, err := s.hashQueued(r.Context(), userHashKey(id), input.NewPassword)
 	if err != nil {
 		s.internalError(w, r, "hash new password", err)
 		return

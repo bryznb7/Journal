@@ -82,6 +82,7 @@ type Service struct {
 	passkeys   *webauthn.WebAuthn
 	mu         sync.Mutex
 	attempts   map[string]attempt
+	hashes     *hashQueue
 	addressKey [32]byte
 	background sync.WaitGroup
 }
@@ -92,7 +93,7 @@ type attempt struct {
 }
 
 func New(db *pgxpool.Pool, origin string, mail Sender, now func() time.Time, logger *slog.Logger, trustProxy bool, allowlist []string) *Service {
-	service := &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt)}
+	service := &Service{db: db, origin: origin, mail: mail, now: now, logger: logger, trustProxy: trustProxy, attempts: make(map[string]attempt), hashes: newHashQueue()}
 	rand.Read(service.addressKey[:])
 	switch passkeys, err := relyingParty(origin); {
 	case err != nil:
