@@ -7,6 +7,8 @@
   },
   "scripts": {
     "start": "start.cmd",
-    "test": "node --test test/comments.test.js test/sdlc-labels.test.js test/skills.test.js test/docs-paths.test.js test/release.test.js test/sdlc-release.test.js test/sdlc-measures.test.js test/ops-check.test.js test/ops-alert.test.js test/load-test.test.js test/store-assets.test.js test/backup-postgres.test.js test/server-guides.test.js test/coverage.test.js test/n1.test.js test/old-names.test.js test/ci-plan.test.js test/flags.test.js test/architecture.test.js && node --test --test-concurrency=1 test/start.test.js test/backup-postgres-windows.test.js test/move-to-nowment.test.js && npm --prefix apps/web test"
+    "test": "npm run test:root && npm run test:windows && npm --prefix apps/web test",
+    "test:root": "node --test test/comments.test.js test/sdlc-labels.test.js test/skills.test.js test/docs-paths.test.js test/release.test.js test/sdlc-release.test.js test/sdlc-measures.test.js test/ops-check.test.js test/ops-alert.test.js test/load-test.test.js test/store-assets.test.js test/backup-postgres.test.js test/server-guides.test.js test/coverage.test.js test/n1.test.js test/old-names.test.js test/ci-plan.test.js test/flags.test.js test/architecture.test.js",
+    "test:windows": "node --test --test-concurrency=1 test/start.test.js test/backup-postgres-windows.test.js test/move-to-nowment.test.js"
   }
 }
