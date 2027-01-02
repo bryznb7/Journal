@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useNowment, useLocalToday } from "../../components/app-shell";
 import { icons } from "../../components/icons";
 import { PageLink } from "../../components/page-link";
@@ -49,8 +49,15 @@ function MonthToggle({ children }: { children: ReactNode }) {
   </details>;
 }
 
+const monthPath = (month: string) => `/api/journal/month/${month}`;
+const dayThoughtsPath = (date: string) => {
+  const { from, to } = localDayRange(date);
+  return `/api/thoughts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+};
+
 export function JournalPage({ date }: { date: string }) {
-  const { api, setStatus, pages } = useNowment();
+  const { setStatus, pages, kept } = useNowment();
+  const { api } = kept;
   const today = useLocalToday(null);
   const [monthChoice, setMonthChoice] = useState({ date, month: date.slice(0, 7) });
   const [monthDates, setMonthDates] = useState<{ month: string; dates: string[] } | null>(null);
@@ -64,11 +71,13 @@ export function JournalPage({ date }: { date: string }) {
   const canNext = !!today && date < today;
   const isToday = today === date;
 
+  const earlierThoughts = useMemo(() => kept.peek<Thought[]>(dayThoughtsPath(date)), [date, kept]);
+  const earlierDates = useMemo(() => kept.peek<string[]>(monthPath(month)), [kept, month]);
+
   useResetOn([api, date, thoughtsAttempt], () => { setDayThoughts(null); setThoughtsError(""); });
   useEffect(() => {
     const controller = new AbortController();
-    const { from, to } = localDayRange(date);
-    api<Thought[]>(`/api/thoughts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal: controller.signal })
+    api<Thought[]>(dayThoughtsPath(date), { signal: controller.signal })
       .then((thoughts) => { if (!controller.signal.aborted) setDayThoughts({ date, thoughts }); })
       .catch((cause: Error) => { if (!controller.signal.aborted && cause.name !== "AbortError") setThoughtsError("Unable to load this day's thoughts."); });
     return () => controller.abort();
@@ -76,7 +85,7 @@ export function JournalPage({ date }: { date: string }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    api<string[]>(`/api/journal/month/${month}`, { signal: controller.signal })
+    api<string[]>(monthPath(month), { signal: controller.signal })
       .then((dates) => { if (!controller.signal.aborted) setMonthDates({ month, dates }); })
       .catch((cause: Error) => {
         if (!controller.signal.aborted && cause.name !== "AbortError") setStatus("Unable to refresh calendar.", "error");
@@ -104,7 +113,9 @@ export function JournalPage({ date }: { date: string }) {
     try { calendarMonthDays(value); setMonthChoice({ date, month: value }); }
     catch { setStatus("Invalid calendar month.", "error"); }
   };
-  const marked = monthDates?.month === month ? new Set(monthDates.dates) : null;
+  const written = monthDates?.month === month ? monthDates.dates : earlierDates;
+  const marked = written ? new Set(written) : null;
+  const thoughts = dayThoughts?.date === date ? dayThoughts.thoughts : thoughtsError ? undefined : earlierThoughts;
 
   return <div className={styles.page} data-section="journal">
     <nav className={styles.nav} aria-label="Days">
@@ -128,13 +139,13 @@ export function JournalPage({ date }: { date: string }) {
           : <PageLink atOnce href={`/journal/${today}`} className={`secondary ${styles.tool} ${styles.backToday}`} aria-keyshortcuts="Alt+T" title="Back to today (Alt+T)">Back to today</PageLink>)}
       </div>
     </nav>
-    <DayEditor date={date} onSaved={() => setMarkerRevision((revision) => revision + 1)} margin={(details) => <JournalMargin
+    <DayEditor date={date} onSaved={() => setMarkerRevision((revision) => revision + 1)} margin={(details) => (!details.checking || (thoughts && marked && details.history.versions)) && <JournalMargin
       date={date}
       today={today}
       month={month}
       marked={marked}
       onMonth={moveMonth}
-      thoughts={dayThoughts?.date === date ? { list: dayThoughts.thoughts } : null}
+      thoughts={thoughts ? { list: thoughts } : null}
       thoughtsError={thoughtsError}
       onRetryThoughts={() => setThoughtsAttempt((value) => value + 1)}
       details={details}

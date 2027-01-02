@@ -9,6 +9,7 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 - `MediaStrip` (`components/media-strip.tsx`, styled by `media-strip.module.css`) is the "Photos and audio" section (h2): `DayEditor` renders it compact, in one row with the compact place under the writing, on `/journal/{date}` (not on Home) once the day has loaded, with the owner `{date}`, and the thought editor under the editor of a saved thought (not `/thoughts/new`), with the owner `{thoughtId}`.
 - The thought editor passes `compact`: the h2 is visually hidden, there is no "No photos or audio yet." line, thumbnails are 88 px wide, and one "Add" button (named "Add photo or audio") opens a popover with Add photo, Record audio and Add audio file, replaced by "Stop recording" while it records, with focus moved to that button and back to Add when it ends.
   It lists the owner's items with `GET /api/media?date=` or `?thoughtId=` through `plainApi`, opens each item's details and each photo's thumbnail, and shows "Loading photos and audio…", "No photos or audio yet." or "Nowment couldn't load the photos and audio. Reload to try again."; an item whose details do not open reads "This attachment can't be opened.".
+  On a day shown again from the tab's memory, the loading line is only for screen readers, so the page does not move ([ADR 0117](../adr/0117-a-page-seen-before-shows-its-last-text.md)).
 
 ## Adding a photo
 

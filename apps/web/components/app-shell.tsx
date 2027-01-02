@@ -19,6 +19,7 @@ import { createApiClient, createShellIdentity, readWithLimit, type ApiClient } f
 import { fullPageLoad } from "../lib/full-page-load";
 import { OFFLINE_USER_KEY, pendingDraftLinks, rememberOfflineUser, signOutDevice, userDraftKeys } from "../lib/drafts";
 import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
+import { createKeptReads, type KeptReads } from "../lib/kept-reads";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
 import type { openPagesAhead } from "../lib/open-pages";
@@ -66,6 +67,7 @@ export type NowmentContext = {
   openSearch(query?: string): void;
   pagesAhead: boolean;
   pages: Pick<ReturnType<typeof openPagesAhead>, "open" | "tap">;
+  kept: KeptReads;
 };
 
 export const ShellContext = createContext<NowmentContext | null>(null);
@@ -194,13 +196,21 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   }, [ahead, arrivals]);
   useEffect(() => arrivals.show(pathname), [arrivals, pathname]);
 
-  const plainApi = useMemo(() => watchReads(createApiClient({
+  const keptReads = useMemo(() => createKeptReads({
+    allowed: () => {
+      const id = identity.getUserId();
+      try { return !!id && localStorage.getItem(OFFLINE_USER_KEY) === id && userDraftKeys(localStorage, id).length === 0; } catch { return false; }
+    }
+  }), [identity]);
+  const plainApi = useMemo(() => keptReads.watchWrites(watchReads(createApiClient({
     getUserId: identity.getUserId,
-    onUnauthenticated: () => signedOutElsewhere(identity.getShellUserId()),
+    onUnauthenticated: () => { keptReads.close(); return signedOutElsewhere(identity.getShellUserId()); },
     onOutdated: () => setOutdated(true)
-  }), arrivals), [arrivals, identity]);
+  }), arrivals)), [arrivals, identity, keptReads]);
   const vault = useMemo(() => journalKey && userId ? createVault(journalKey, Number(userId)) : null, [journalKey, userId]);
   const api = useMemo(() => vault ? createSealedApi(plainApi, vault) : plainApi, [plainApi, vault]);
+  const kept = useMemo(() => ({ api: keptReads.keepAnswers(api), peek: keptReads.peek, empty: keptReads.empty }), [api, keptReads]);
+  useEffect(() => () => keptReads.empty(), [keptReads, vault]);
   const readJournalKey = useCallback(() => {
     if (!userId) return;
     loadDeviceKey(Number(userId)).then(setJournalKey, () => setJournalKey(null));
@@ -210,11 +220,12 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const signOutNow = useCallback(async () => {
     await thoughtDeletes.flush();
     await signOutDevice(fetch, localStorage, userId!);
+    keptReads.close();
     await forgetDeviceKey(Number(userId)).catch(() => {});
     await forgetThisDevice("serviceWorker" in navigator ? navigator.serviceWorker : undefined);
     identity.sync(null);
     fullPageLoad("/sign-in");
-  }, [identity, userId]);
+  }, [identity, keptReads, userId]);
 
   const signOut =useCallback(async () => {
     try {
@@ -418,7 +429,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const visibleDark = ready && (settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
   const encryption = signedIn?.encryption;
   const unlocked = !!vault && encryption === "on";
-  const context = signedIn && userId && vault ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, plainApi, vault, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch, pagesAhead, pages } : null;
+  const context = signedIn && userId && vault ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, plainApi, vault, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch, pagesAhead, pages, kept } : null;
 
   const unwritten = ready && todayWritten === false;
   const toggleMenu = (button: HTMLButtonElement) => { accountButton.current = button; setMenuOpen(!menuOpen); };

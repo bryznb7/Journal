@@ -31,6 +31,9 @@ Use this page to look up what surrounds every signed-in page: the session check,
   After four seconds without an answer the shell asks for the page with `HEAD`, and after six more it sends the service worker `unreachable`, which answers the next page load with the offline page at once.
   It waits while a write is under way, while writing is unsent or while a `beforeunload` listener objects, and stays when no service worker is in control or the person used a control on the page.
 - After a script or style fails to load, links make a full page load.
+- Home and a journal day keep the last answers to their own reads in the tab's memory and show them on the next visit while the server is asked again (`kept` on `NowmentContext`, `createKeptReads` in `lib/kept-reads.ts`, [ADR 0117](../adr/0117-a-page-seen-before-shows-its-last-text.md)).
+  The store holds at most 2,000,000 characters, drops the oldest answers first and is emptied by every write through `api` or `plainApi`, except that a saved day keeps its own new text.
+  Nothing kept is shown while this device holds unsent writing or once another tab signs out or changes account, and a sign-out, a 401 or a full page load drops it.
 
 ## Sidebar, top bar and account menu
 
