@@ -18,7 +18,7 @@ A 29 February birth date has its birthday on 28 February in common years, the ru
 Weeks lived counts the current week, so the weeks written are never more than the weeks lived.
 The grid draws 90 rows, extends by whole decades for a person aged 90 or more, and refuses a birth date 120 or more years back, which would mean thousands more rows.
 The week definition lives only in `apps/web/lib/life-weeks.ts`: `GET /api/review/written-days` returns dates, not weeks, so the API needs no birth date and a changed birth date needs no new read.
-That read is `ListWrittenDates`, one user-scoped range of the `daily_entries` primary key in date order with the shared blank-entry list (ADR 0019), the same cost as the streak read Home runs on every load; its response is about 13 bytes per written day.
+That read is `ListWrittenDates`, one user-scoped range of the `daily_entries` primary key in date order with the shared blank-entry list (ADR 0019), the same cost as the read behind `GET /api/journal/streak`; its response is about 13 bytes per written day.
 The page reads the birth date with its own `GET /api/settings`, because the shell's settings hold the default `birthDate: null` until the shell's load finishes, which would flash the "Add your birth date" state.
 Each row is one small inline SVG with at most five paths built once per data change, so the grid has no element or handler per cell.
 The drawn cells are `aria-hidden`; the year rows are the only focusable part, one tab stop with a roving `tabindex` (Arrow Up and Down, Page Up and Page Down by ten, Home, End), each row named by its numbers, and a "Weeks written by year" table repeats the numbers as text.

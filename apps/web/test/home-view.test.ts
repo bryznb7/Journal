@@ -15,17 +15,14 @@ const goal = (id: number, over: Partial<WishlistItem> = {}): WishlistItem => ({
 const thought = (id: number) => ({ id, title: `Thought ${id}`, content: "body", typeName: "Idea", createdAt: "2027-01-05T09:00:00" }) as unknown as Thought;
 const activity = [row("2026-12-20", 120), row("2026-12-31", 300), row("2027-01-02", 200), row("2027-01-04", 100), row("2027-01-05", 50)];
 const dashboard = (over: Partial<Dashboard> = {}): Dashboard => ({
-  month: { daysWritten: 3, wordsWritten: 350, elapsedDays: 5, completionPercent: 60 },
-  streak: { count: 2, endsOn: today },
   recentThoughts: [1, 2, 3, 4, 5, 6].map(thought),
   wishlist: { active: 7, completed: 2, dropped: 1 },
-  birthDate: "1990-06-15",
   activity,
   ...over
 });
 const memory: MemoryItem = { kind: "journal", date: "2026-01-05", occurredOn: "2026-01-05", excerpt: "An old page", wordCount: 3 };
 const older: MemoryItem = { kind: "journal", date: "2024-01-05", occurredOn: "2024-01-05", excerpt: "An older page", wordCount: 3 };
-const empty = { activity: [], streak: { count: 0, endsOn: null }, month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 5, completionPercent: 0 }, recentThoughts: [] };
+const empty = { activity: [], recentThoughts: [] };
 const model = (over = {}) => ({ today, dashboard: dashboard(), memories: [memory], goals: [1, 2, 3, 4, 5, 6].map((id) => goal(id)), ...over });
 const render = (over = {}) => renderToStaticMarkup(createElement(HomeView, { m: model(over), editor: createElement("p", { id: "editor-slot" }, "EDITOR") }));
 const count = (html: string, re: RegExp) => (html.match(re) ?? []).length;
@@ -71,7 +68,7 @@ test("Last 7 days: one strip, word counts under the days, one caption, today mar
 });
 
 test("no streak line anywhere", () => {
-  for (const html of [render(), render({ dashboard: dashboard({ streak: { count: 9, endsOn: today } }) }), render({ dashboard: dashboard(empty) })]) {
+  for (const html of [render(), render({ dashboard: dashboard(empty) })]) {
     assert.doesNotMatch(html, /in a row|streak|Write today to make it|fresh start|Today is written/i);
   }
 });

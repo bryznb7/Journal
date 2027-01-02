@@ -189,7 +189,7 @@ test("Home markup carries no s-* class", async () => {
   const { HomeView } = await import("../features/dashboard/home-view");
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
-  const dashboard = { month: { daysWritten: 0, wordsWritten: 0, elapsedDays: 5, completionPercent: 0 }, streak: { count: 0, endsOn: null }, recentThoughts: [], wishlist: { active: 0, completed: 0, dropped: 0 }, birthDate: "1990-06-15", activity: [] };
+  const dashboard = { recentThoughts: [], wishlist: { active: 0, completed: 0, dropped: 0 }, activity: [] };
   const m = { today: "2027-01-05", name: "Sam", greeting: "Good morning", prompt: "p", startedToday: false, onNewPrompt: () => {}, memories: null, goals: [], dashboard };
   assert.ok(!renderToStaticMarkup(createElement(HomeView, { m })).includes(" s-"));
 });

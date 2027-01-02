@@ -590,7 +590,7 @@ func TestContentRevMovesWithEveryContentWriteOfItsAccount(t *testing.T) {
 	if _, err := store.ExportBackup(ctx, alice, stamp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.GetDashboard(ctx, alice, "2026-09", "2026-09-02"); err != nil {
+	if _, err := store.GetDashboard(ctx, alice, "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
 	if got := contentRev(t, store, alice); got != rev {

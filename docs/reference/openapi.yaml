@@ -2003,14 +2003,14 @@ paths:
         - read models
       operationId: getDashboard
       summary: Read the home page summary.
-      description: "`month` selects only the month figures; streak and activity are relative to today."
+      description: Activity is relative to today.
       parameters:
         - name: month
           in: query
-          required: true
+          deprecated: true
+          description: Accepted and ignored. Web builds send it because the API needed it until the month figures were removed.
           schema:
             type: string
-            pattern: ^\d{4}-\d{2}$
         - $ref: "#/components/parameters/TimeZone"
       responses:
         "200":
@@ -2019,12 +2019,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReadModelDashboard"
-        "400":
-          description: "`invalid_input`: `month` is missing or not a real YYYY-MM value."
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "500":
@@ -4123,35 +4117,10 @@ components:
     ReadModelDashboard:
       type: object
       required:
-        - month
-        - streak
         - recentThoughts
         - wishlist
-        - birthDate
         - activity
       properties:
-        month:
-          type: object
-          required:
-            - daysWritten
-            - wordsWritten
-            - elapsedDays
-            - completionPercent
-          properties:
-            daysWritten:
-              type: integer
-              minimum: 0
-            wordsWritten:
-              type: integer
-              minimum: 0
-            elapsedDays:
-              type: integer
-              minimum: 0
-            completionPercent:
-              type: integer
-              minimum: 0
-        streak:
-          $ref: "#/components/schemas/JournalStreak"
         recentThoughts:
           type: array
           maxItems: 3
@@ -4174,10 +4143,6 @@ components:
             dropped:
               type: integer
               minimum: 0
-        birthDate:
-          oneOf:
-            - $ref: "#/components/schemas/Date"
-            - type: "null"
         activity:
           type: array
           items:
