@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useNowment } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
 import { addDays } from "../lib/activity";
@@ -10,13 +10,20 @@ import { localDateString } from "../lib/dates";
 import { tagQuery } from "../lib/tags";
 import { searchJournal } from "../lib/local-search";
 import { highlightRange, searchPaletteGroups, searchSection, type PaletteItem } from "../lib/search";
-import { loadJournal, type PlainBackup } from "../lib/snapshot";
+import { loadJournal, loadSavedJournal, type PlainBackup } from "../lib/snapshot";
 import { useResetOn } from "./use-reset-on";
 
 function marked(text: string, query: string): ReactNode {
   const range = highlightRange(text, query);
   if (!range) return text;
   return <>{text.slice(0, range[0])}<mark>{text.slice(range[0], range[1])}</mark>{text.slice(range[1])}</>;
+}
+
+function inView(list: HTMLElement | null, option: HTMLElement | null): boolean {
+  if (!list || !option) return false;
+  const frame = list.getBoundingClientRect();
+  const box = option.getBoundingClientRect();
+  return box.bottom > frame.top && box.top < frame.bottom;
 }
 
 function itemIcon(item: PaletteItem, dark: boolean): ReactNode {
@@ -33,14 +40,16 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const dialog = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const keyMoved = useRef(false);
+  const highlighted = useRef<string | null>(null);
   const [query, setQuery] = useState("");
   const [journal, setJournal] = useState<PlainBackup | null>(null);
+  const [fresh, setFresh] = useState(false);
   const [section, setSection] = useState<NonNullable<PaletteItem["filter"]> | null>(null);
   const [range, setRange] = useState<"any" | "month" | "year">("any");
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [recent, setRecent] = useState<string[]>([]);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<string | null>(null);
   const trimmed = query.trim();
   const tagged = tagQuery(trimmed) !== null;
   const activeSection = searchSection(trimmed, section);
@@ -61,7 +70,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
     setSection(null);
     setRange("any");
     setFailed(false);
-    setActive(0);
+    setActive(null);
   });
   useEffect(() => {
     if (!open) return;
@@ -81,34 +90,46 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   }, [api, initialQuery, open]);
 
   const searching = open && trimmed !== "";
-  useResetOn([vault, searching, retry], () => setFailed(false));
+  useResetOn([vault], () => setJournal(null));
+  useResetOn([vault, searching, retry], () => { setFailed(false); setFresh(false); });
   useEffect(() => {
     if (!searching) return;
     let live = true;
+    void loadSavedJournal(vault).then((saved) => { if (live) setJournal((known) => known ?? saved); });
     loadJournal(vault)
-      .then((loaded) => { if (live) setJournal(loaded); })
+      .then((loaded) => {
+        if (!live) return;
+        if (highlighted.current) {
+          setActive(highlighted.current);
+          keyMoved.current = inView(results.current, document.getElementById(`palette-${highlighted.current}`));
+        }
+        setJournal(loaded);
+        setFresh(true);
+      })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [vault, searching, retry]);
 
   const found = journal && trimmed ? searchJournal(journal, trimmed, { section, from, timeZone, today }) : null;
   const items = searchPaletteGroups(query, found, recent, { todayWritten, dark, today, section: activeSection });
-  const current = items[Math.min(active, items.length - 1)];
-  const emptyText = items.length || !trimmed ? "" : found ? `No matches for “${trimmed}”.` : failed ? "" : "Searching…";
+  const current = items.find((item) => item.id === active) ?? items[0];
+  const emptyText = items.length || !trimmed ? "" : found && fresh ? `No matches for “${trimmed}”.` : failed ? "" : "Searching…";
 
   const choose = (item: PaletteItem) => {
-    if (item.action === "section") { setSection(item.filter ?? null); setActive(0); input.current?.focus(); return; }
+    if (item.action === "section") { setSection(item.filter ?? null); setActive(null); input.current?.focus(); return; }
     onClose();
     if (item.action === "theme") onToggleTheme();
     else if (item.href) router.push(item.href);
   };
 
+  useLayoutEffect(() => { highlighted.current = journal && current ? current.id : null; });
+  const atTop = current === items[0];
   useEffect(() => {
     if (!keyMoved.current) return;
     keyMoved.current = false;
-    if (active === 0) results.current?.scrollTo({ top: 0 });
+    if (atTop) results.current?.scrollTo({ top: 0 });
     else document.getElementById(`palette-${current?.id}`)?.scrollIntoView({ block: "nearest" });
-  }, [active, current?.id]);
+  }, [atTop, current?.id, journal]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
@@ -123,15 +144,15 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
       return;
     }
     if (event.target !== input.current) return;
-    if (event.key === "ArrowDown") { event.preventDefault(); keyMoved.current = true; setActive((index) => Math.min(index + 1, items.length - 1)); }
-    else if (event.key === "ArrowUp") { event.preventDefault(); keyMoved.current = true; setActive((index) => Math.max(index - 1, 0)); }
+    const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (step) { event.preventDefault(); keyMoved.current = true; setActive((items[items.indexOf(current) + step] ?? current)?.id ?? null); }
     else if (event.key === "Enter" && current) { event.preventDefault(); choose(current); }
   };
 
-  const groups: { heading: string; items: { item: PaletteItem; index: number }[] }[] = [];
-  items.forEach((item, index) => {
+  const groups: { heading: string; items: PaletteItem[] }[] = [];
+  items.forEach((item) => {
     if (groups.at(-1)?.heading !== item.group) groups.push({ heading: item.group, items: [] });
-    groups.at(-1)!.items.push({ item, index });
+    groups.at(-1)!.items.push(item);
   });
 
   if (!open) return null;
@@ -152,7 +173,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
             maxLength={200}
             placeholder="Search entries, thoughts, goals"
             value={query}
-            onChange={(event) => { setQuery(event.target.value); setActive(0); }}
+            onChange={(event) => { setQuery(event.target.value); setActive(null); }}
           />
           <kbd className="palette-esc" aria-hidden="true">Esc</kbd>
           <button type="button" className="plain palette-close" onClick={onClose}>Close</button>
@@ -161,13 +182,13 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
           <div role="group" aria-label="Section" className="palette-filter">
             <span aria-hidden="true">Section</span>
             {([[null, "All"], ["journal", "Journal"], ["thoughts", "Thoughts"], ["wishlist", "Goals"]] as const).map(([value, label]) => (
-              <button key={label} type="button" aria-pressed={activeSection === value} disabled={tagged && value === "wishlist"} onClick={() => { setSection(value); setActive(0); }}>{label}</button>
+              <button key={label} type="button" aria-pressed={activeSection === value} disabled={tagged && value === "wishlist"} onClick={() => { setSection(value); setActive(null); }}>{label}</button>
             ))}
           </div>
           <div role="group" aria-label="Date" className="palette-filter">
             <span aria-hidden="true">Date</span>
             {([["any", "Any time"], ["month", "Past month"], ["year", "Past year"]] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={range === value} disabled={activeSection === "wishlist"} onClick={() => { setRange(value); setActive(0); }}>{label}</button>
+              <button key={value} type="button" aria-pressed={range === value} disabled={activeSection === "wishlist"} onClick={() => { setRange(value); setActive(null); }}>{label}</button>
             ))}
           </div>
           {!activeSection && (range !== "any" || tagged) && <p className="note">Date and tag filters don&rsquo;t apply to goals.</p>}
@@ -179,14 +200,14 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
           {groups.map((group, groupIndex) => (
             <div key={group.heading} role="group" aria-labelledby={`palette-group-${groupIndex}`}>
               <div id={`palette-group-${groupIndex}`} className="palette-group">{group.heading}</div>
-              {group.items.map(({ item, index }) => (
+              {group.items.map((item) => (
                 <div
                   key={item.id}
                   role="option"
                   id={`palette-${item.id}`}
                   aria-selected={item === current}
                   className="palette-result"
-                  onMouseMove={() => { keyMoved.current = false; setActive(index); }}
+                  onMouseMove={() => { keyMoved.current = false; setActive(item.id); }}
                   onClick={() => choose(item)}
                 >
                   <span className="palette-mark">{itemIcon(item, dark)}</span>

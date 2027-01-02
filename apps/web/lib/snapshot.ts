@@ -69,14 +69,22 @@ export async function openBackup(vault: Vault, doc: SealedBackup): Promise<Plain
 
 const opened = new Map<number, { vault: Vault; etag: string; plain: Promise<PlainBackup> }>();
 
-export async function loadJournal(vault: Vault, request: typeof fetch = globalThis.fetch): Promise<PlainBackup> {
-  const { etag, doc } = await fetchSealedBackup(vault.userId, request);
+function openOnce(vault: Vault, { etag, doc }: { etag: string | null; doc: SealedBackup }): Promise<PlainBackup> {
   const hit = opened.get(vault.userId);
   if (etag && hit && hit.vault === vault && hit.etag === etag) return hit.plain;
   const plain = openBackup(vault, doc);
   if (etag) opened.set(vault.userId, { vault, etag, plain });
-  plain.catch(() => opened.delete(vault.userId));
+  plain.catch(() => { if (opened.get(vault.userId)?.plain === plain) opened.delete(vault.userId); });
   return plain;
+}
+
+export async function loadJournal(vault: Vault, request: typeof fetch = globalThis.fetch): Promise<PlainBackup> {
+  return openOnce(vault, await fetchSealedBackup(vault.userId, request));
+}
+
+export async function loadSavedJournal(vault: Vault): Promise<PlainBackup | null> {
+  const saved = await readDeviceSnapshot<Cached>(vault.userId);
+  return saved?.doc?.schemaVersion === 6 ? openOnce(vault, saved).catch(() => null) : null;
 }
 
 export function forgetOpenedJournal(userId: number) {
