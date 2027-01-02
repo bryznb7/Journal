@@ -19,13 +19,21 @@ let vault: Vault;
 let items: MediaItem[];
 let parts: Map<string, Uint8Array>;
 let waiting: { id: string; signal?: AbortSignal | null; answer(response: Response): void; drop(): void }[];
-let made: Map<string, string>;
+let made: Map<string, Blob>;
+let unlocked: Map<string, () => void>;
 let revoked: string[];
 const real = { fetch: globalThis.fetch, create: URL.createObjectURL, revoke: URL.revokeObjectURL };
 
 beforeEach(async () => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  vault = createVault(await importJournalKey(makeJournalKey()), 7);
+  const sealed = createVault(await importJournalKey(makeJournalKey()), 7);
+  unlocked = new Map();
+  vault = {
+    ...sealed,
+    async openFile(field, bytes, scope) {
+      try { return await sealed.openFile(field, bytes, scope); } finally { if (field === "media") unlocked.get(scope!)?.(); }
+    }
+  };
   items = [];
   parts = new Map();
   waiting = [];
@@ -37,8 +45,7 @@ beforeEach(async () => {
   });
   URL.createObjectURL = (blob) => {
     const url = `blob:nowment/${made.size + 1}`;
-    made.set(url, "");
-    void (blob as Blob).text().then((text) => made.set(url, text));
+    made.set(url, blob as Blob);
     return url;
   };
   URL.revokeObjectURL = (url) => { revoked.push(url); };
@@ -57,7 +64,8 @@ afterEach(async () => {
   URL.revokeObjectURL = real.revoke;
 });
 
-const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
+const turn = () => new Promise((resolve) => setImmediate(resolve));
+const settle = () => act(async () => { await turn(); });
 
 async function keepPhoto(name: string, { thumb = true, meta = { type: "image/jpeg", width: 2048, height: 1536 } }: { thumb?: boolean; meta?: MediaMeta } = {}) {
   const id = String(items.length + 1).repeat(32);
@@ -69,15 +77,21 @@ async function keepPhoto(name: string, { thumb = true, meta = { type: "image/jpe
 async function showStrip(owner: MediaOwner = day) {
   const plainApi = async () => ({ items, used: 1, cap: 2 });
   await act(async () => root.render(createElement(ShellContext.Provider, { value: { plainApi, vault } as unknown as NowmentContext }, createElement(MediaStrip, { owner, subject: "this day", compact: true }))));
-  await settle();
+  while (document.body.textContent?.includes("Loading photos and audio…")) await settle();
 }
 
 const dialog = () => document.querySelector("dialog");
-const pictureIn = (element: Element | null | undefined) => made.get(element?.querySelector("img")?.getAttribute("src") ?? "");
+const pictureIn = (element: Element | null | undefined) => made.get(element?.querySelector("img")?.getAttribute("src") ?? "")?.text();
+const fullPhotosMade = async () => (await Promise.all([...made.values()].map((blob) => blob.text()))).filter((text) => text.endsWith("full")).length;
 const thumbButton = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="Open ${name}"]`)!;
 const click = (element: HTMLElement) => act(async () => { element.click(); });
 const close = () => click([...dialog()!.querySelectorAll("button")].find((item) => item.textContent === "Close")!);
-const arrive = async (request: (typeof waiting)[number]) => { request.answer(new Response(parts.get(`${request.id}/file`) as BodyInit)); await settle(); };
+const arrive = (request: (typeof waiting)[number]) => act(async () => {
+  const opened = new Promise<void>((resolve) => unlocked.set(request.id, resolve));
+  request.answer(new Response(parts.get(`${request.id}/file`) as BodyInit));
+  await opened;
+  await turn();
+});
 
 for (const owner of [day, { thoughtId: 4 }]) test(`a photo of a ${"date" in owner ? "day" : "thought"} opens with its thumbnail and turns into the full photo`, async () => {
   await keepPhoto("Beach");
@@ -85,7 +99,7 @@ for (const owner of [day, { thoughtId: 4 }]) test(`a photo of a ${"date" in owne
   await click(thumbButton("Beach"));
   assert.equal(dialog()?.open, true);
   assert.equal(dialog()?.getAttribute("aria-label"), "Beach");
-  assert.equal(pictureIn(dialog()), "Beach thumb");
+  assert.equal(await pictureIn(dialog()), "Beach thumb");
   const described = document.getElementById(dialog()?.getAttribute("aria-describedby") ?? "");
   assert.equal(described?.textContent, LOADING);
   assert.equal(described?.getAttribute("role"), "status");
@@ -93,7 +107,7 @@ for (const owner of [day, { thoughtId: 4 }]) test(`a photo of a ${"date" in owne
   assert.match(style ?? "", /--photo-width: 2048;.*--photo-height: 1536;/);
 
   await arrive(waiting[0]);
-  assert.equal(pictureIn(dialog()), "Beach full");
+  assert.equal(await pictureIn(dialog()), "Beach full");
   assert.equal(described?.textContent, "");
   assert.equal(dialog()?.querySelector("img")?.getAttribute("style"), style);
   assert.equal(dialog()?.querySelector("img")?.alt, "Beach");
@@ -105,7 +119,7 @@ test("closing revokes the full photo and keeps the strip's thumbnail", async () 
   const kept = thumbButton("Beach").querySelector("img")!.getAttribute("src")!;
   await click(thumbButton("Beach"));
   await close();
-  assert.equal(dialog(), null);
+  assert.ok(dialog() === null);
   assert.deepEqual(revoked, []);
 
   await click(thumbButton("Beach"));
@@ -124,19 +138,21 @@ test("a full photo that arrives late stays out of a closed viewer and of another
   await close();
   assert.equal(waiting[0].signal?.aborted, true);
   await arrive(waiting[0]);
-  assert.equal(dialog(), null);
+  assert.ok(dialog() === null);
 
-  await click(thumbButton("Beach"));
-  await close();
+  for (let opening = 0; opening < 2; opening++) {
+    await click(thumbButton("Beach"));
+    await close();
+  }
   await click(thumbButton("Forest"));
   await arrive(waiting[1]);
-  assert.equal(pictureIn(dialog()), "Forest thumb");
-  waiting[1].drop();
+  assert.equal(await pictureIn(dialog()), "Forest thumb");
+  waiting[2].drop();
   await settle();
-  assert.equal(dialog()?.querySelector("[role=alert]"), null);
-  await arrive(waiting[2]);
-  assert.equal(pictureIn(dialog()), "Forest full");
-  assert.equal([...made.values()].filter((text) => text.endsWith("full")).length, 1);
+  assert.ok(dialog()?.querySelector("[role=alert]") === null);
+  await arrive(waiting[3]);
+  assert.equal(await pictureIn(dialog()), "Forest full");
+  assert.equal(await fullPhotosMade(), 1);
 });
 
 test("a failed full photo keeps the thumbnail, says so in the viewer and can be tried again", async () => {
@@ -145,17 +161,17 @@ test("a failed full photo keeps the thumbnail, says so in the viewer and can be 
   await click(thumbButton("Beach"));
   waiting[0].drop();
   await settle();
-  assert.equal(pictureIn(dialog()), "Beach thumb");
+  assert.equal(await pictureIn(dialog()), "Beach thumb");
   assert.equal(dialog()?.querySelector("[role=alert]")?.textContent, FAILED);
   const again = button("Try again")!;
   again.focus();
   await click(again);
   assert.equal(document.activeElement?.textContent, "Close");
-  assert.equal(dialog()?.querySelector("[role=alert]"), null);
+  assert.ok(dialog()?.querySelector("[role=alert]") === null);
   assert.equal(dialog()?.querySelector("[role=status]")?.textContent, LOADING);
   await arrive(waiting[1]);
-  assert.equal(pictureIn(dialog()), "Beach full");
-  assert.equal(button("Try again"), undefined);
+  assert.equal(await pictureIn(dialog()), "Beach full");
+  assert.ok(button("Try again") === undefined);
 });
 
 test("a photo that was deleted elsewhere says so", async () => {
@@ -172,10 +188,10 @@ test("a photo without a thumbnail opens at once with its space kept and then sho
   await showStrip();
   await click(thumbButton("Beach"));
   assert.equal(dialog()?.open, true);
-  assert.equal(dialog()?.querySelector("img"), null);
+  assert.ok(dialog()?.querySelector("img") === null);
   assert.match(dialog()?.querySelector("div.sized")?.getAttribute("style") ?? "", /--photo-width: 2048;/);
   await arrive(waiting[0]);
-  assert.equal(pictureIn(dialog()), "Beach full");
+  assert.equal(await pictureIn(dialog()), "Beach full");
   await close();
   assert.equal(revoked.length, 1);
 });
@@ -184,10 +200,10 @@ test("a photo whose size is unknown opens without a fixed size", async () => {
   await keepPhoto("Beach", { meta: { type: "image/jpeg" } });
   await showStrip();
   await click(thumbButton("Beach"));
-  assert.equal(pictureIn(dialog()), "Beach thumb");
+  assert.equal(await pictureIn(dialog()), "Beach thumb");
   assert.doesNotMatch(dialog()?.querySelector("img")?.getAttribute("style") ?? "", /--photo/);
   await arrive(waiting[0]);
-  assert.equal(pictureIn(dialog()), "Beach full");
+  assert.equal(await pictureIn(dialog()), "Beach full");
 });
 
 test("leaving the page stops the full photo", async () => {
@@ -197,5 +213,5 @@ test("leaving the page stops the full photo", async () => {
   await act(async () => root.render(null));
   assert.equal(waiting[0].signal?.aborted, true);
   await arrive(waiting[0]);
-  assert.ok(![...made.values()].some((text) => text.endsWith("full")));
+  assert.equal(await fullPhotosMade(), 0);
 });

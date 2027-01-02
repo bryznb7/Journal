@@ -36,7 +36,7 @@ for (const [shape, width, height] of [["wide", 1600, 1200], ["tall", 900, 1600]]
       await opener.click();
       const dialog = page.getByRole("dialog", { name: `A ${shape} sky` });
       await expect(dialog.getByRole("alert")).toHaveText("Nowment couldn't load the full photo. Check your connection, then try again.");
-      expect(await shownWidth(page)).toBe(Math.round(320 * width / Math.max(width, height)));
+      await expect.poll(() => shownWidth(page)).toBe(Math.round(320 * width / Math.max(width, height)));
 
       await page.unroute(full);
       await page.route(full, async (route) => { await held; await route.continue(); });
