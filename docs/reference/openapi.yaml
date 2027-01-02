@@ -2913,7 +2913,7 @@ paths:
         - backup
       operationId: getBackup
       summary: Export the account's backup, or with markdown=1 only its days.
-      description: Text is returned as stored. The full backup carries an ETag, honours If-None-Match and holds no photos, audio, version history or reminder settings; the `markdown=1` form holds only the days and has no ETag, attachment header or size limit. One export, import, restore or version-history read runs per account at a time.
+      description: Text is returned as stored. The full backup carries an ETag, honours If-None-Match and holds no photos, audio, version history or reminder settings; the `markdown=1` form holds only the days and has no ETag, attachment header or size limit. One export, import, restore or version-history read runs per account at a time; an export counts until its document is built, not while it is sent, and a 304 does not count. An account has at most 4 downloads under way, and one that takes no data for 5 minutes is cut off.
       parameters:
         - name: markdown
           in: query
@@ -2969,13 +2969,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "429":
-          description: "`rate_limited`: another export, import, restore or version-history read held the account's slot for 10 seconds."
+          description: "`rate_limited`: another export, import, restore or version-history read held the account's slot for 10 seconds, or 4 downloads were under way for as long."
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/StorageError"
+        "503":
+          description: "`busy`: other accounts' exports were being built for 10 seconds, or the downloads under way use all their disk space."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/restore:
     post:
       tags:

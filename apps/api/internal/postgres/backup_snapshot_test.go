@@ -48,7 +48,7 @@ func (tx *afterTypesReadTx) Query(ctx context.Context, sql string, args ...any) 
 	return rows, err
 }
 
-func TestExportBackupReadsOneSnapshot(t *testing.T) {
+func TestBackupReadsOneSnapshot(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()
 	userID := newTestUser(t, pool)
@@ -64,7 +64,7 @@ func TestExportBackupReadsOneSnapshot(t *testing.T) {
 			t.Error(err)
 		}
 	}}
-	document, err := NewStore(db).ExportBackup(ctx, userID, time.Now())
+	document, err := exportBackup(ctx, NewStore(db), userID, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

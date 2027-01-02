@@ -35,16 +35,16 @@ func (store *blockingStore) wait(userID int64) error {
 	return store.failure
 }
 
-func (store *blockingStore) ExportBackup(_ context.Context, userID int64, _ time.Time) (postgres.BackupDocument, error) {
-	return postgres.BackupDocument{}, store.wait(userID)
+func (store *blockingStore) WriteBackup(_ context.Context, userID int64, _ time.Time, out io.Writer) (int64, error) {
+	return 1, writeBackupDocument(out, postgres.BackupDocument{}, store.wait(userID))
 }
 
 func (store *blockingStore) ContentRev(context.Context, int64) (int64, error) {
 	return 1, nil
 }
 
-func (store *blockingStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {
-	return postgres.JournalExport{}, store.wait(userID)
+func (store *blockingStore) WriteJournal(_ context.Context, userID int64, out io.Writer) error {
+	return writeJournalDocument(out, postgres.JournalExport{}, store.wait(userID))
 }
 
 func (store *blockingStore) ListJournalVersions(_ context.Context, userID int64, _ string) ([]daily.JournalVersion, error) {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"nowment/api/internal/encryption"
+	"nowment/api/internal/postgres"
 )
 
 var responseShapes = map[string]any{
@@ -27,7 +28,7 @@ var responseShapes = map[string]any{
 	"on-this-day.json":              "ListOnThisDay",
 	"year-review.json":              "GetYearReview",
 	"written-days.json":             "ListWrittenDays",
-	"journal-export.json":           "ExportJournal",
+	"journal-export.json":           postgres.JournalExport{},
 	"restore-counts.json":           "RestoreBackup",
 	"import-preview.json":           "PreviewImport",
 	"import-result.json":            "ImportDailyEntries",
