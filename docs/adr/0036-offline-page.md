@@ -33,6 +33,7 @@ When the whole page comes later, `handOver` holds it in the worker's memory and 
 So a connection slower than the limit opens the app about when it would have without the limit, and nothing is requested twice.
 A page that stops halfway is not handed over, because it would replace the writing box with a blank page.
 `handOver` stops listening after 30 seconds (`LATE_MS`), the time after which the app's own reads give up too: Chromium does not replace a worker that still has work, so a request that is never answered would hold back an update or a rollback for more than five minutes.
+A browser without `FetchEvent.resultingClientId` has no limit, because that page could not be told of a late answer and a slow server would keep it out of the app.
 If the cache cannot be read, the worker goes on waiting for the real page.
 The held answer is used once, only for the same address, and dropped after `WAIT_MS`; it is a page without journal data and is never stored.
 

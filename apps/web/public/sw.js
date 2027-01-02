@@ -48,7 +48,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     const ready = late?.url === request.url ? late.response : null;
     late = null;
-    event.respondWith(ready ?? (APP_PAGE.test(url.pathname) ? openAppPage(event) : ask(request).then((response) => response ?? offline())));
+    event.respondWith(ready ?? (event.resultingClientId && APP_PAGE.test(url.pathname) ? openAppPage(event) : ask(request).then((response) => response ?? offline())));
     return;
   }
   if (CACHE_FIRST.includes(url.pathname)) {

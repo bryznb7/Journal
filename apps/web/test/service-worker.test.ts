@@ -390,6 +390,18 @@ test("only the signed-in app's pages have a limit", async () => {
   }
 });
 
+test("a browser that cannot name the page it opens keeps waiting, because it could not be told of a late answer", async () => {
+  const server = slowServer();
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+  const visit = worker.open("/dashboard", "");
+  await worker.pass(4000);
+  assert.equal(visit.answer(), undefined);
+  const real = new Response("app");
+  server.waiting[0].resolve(real);
+  await worker.pass(0);
+  assert.equal(visit.answer(), real);
+});
+
 test("a form sent to an app page is left to the browser", async () => {
   const worker = loadWorker({ fetch: async () => new Response("x") });
   assert.equal((await worker.dispatch("fetch", { url: "/dashboard", method: "POST", mode: "navigate" })).hadRespond, false);
