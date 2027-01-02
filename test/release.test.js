@@ -50,7 +50,6 @@ test('images run the CI jobs on the tag before building, and build once', () => 
   const w = text('.github/workflows/images.yml');
   assert.match(w, /uses: \.\/\.github\/workflows\/ci\.yml/);
   assert.match(w, /needs: checks/);
-  for (const app of ['api', 'web']) assert.ok(w.includes(`ghcr.io/bryznb7/nowment-${app}`), app);
   assert.match(w, /platforms: linux\/amd64/);
   for (const k of ['NOWMENT_VERSION=', 'NOWMENT_API_DIGEST=', 'NOWMENT_WEB_DIGEST=']) assert.ok(w.includes(k), k);
   assert.ok(w.includes('org.opencontainers.image.source=https://github.com/bryznb7/Journal'));

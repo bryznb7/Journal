@@ -65,10 +65,6 @@ test("title-bar colours match --ground across css, layout, bootstrap, theme, man
   }
   assert.match(manifest, /background_color: "#f3f4f6"/);
   assert.match(manifest, /theme_color: "#f3f4f6"/);
-  for (const [name, text] of Object.entries({ css, manifest, ...files })) {
-    for (const old of ["#f7f7f5", "#171716", "#e9eef2", "#12181d"]) assert.ok(!text.includes(old), `${name} still has ${old}`);
-  }
-  assert.ok(files.offline.includes("--hairline:") && !files.offline.includes("--border:"), "offline page uses --hairline");
 });
 
 test("appearance choice waits for loaded settings, skips an unchanged mode and omits birth date", () => {

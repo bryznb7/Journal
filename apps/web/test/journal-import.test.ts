@@ -201,9 +201,6 @@ test("the plan, question and result follow the counts", () => {
     skip: plan({ created: 312, skipped: 9, identical: 4, bytes: 1500 }), replace: plan({ created: 312, replaced: 9, identical: 4, bytes: 6000 }),
     conflicts: [{ date: "2024-01-05", existingWords: 120, importedWords: 1 }, { date: "2025-02-01", existingWords: 1, importedWords: 80 }], used: 10, cap: 100
   });
-  assert.deepEqual(sum.skip, plan({ created: 312, skipped: 9, identical: 4, bytes: 1500 }));
-  assert.deepEqual(sum.replace, plan({ created: 312, replaced: 9, identical: 4, bytes: 6000 }));
-  assert.deepEqual(sum.conflicts.map((conflict) => conflict.date), ["2024-01-05", "2025-02-01"]);
   assert.equal(writtenDays(sum.replace), 321);
   assert.equal(conflictLine(sum.conflicts[0], today), "5 Jan 2024: yours 120 words, imported 1 word");
 

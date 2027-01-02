@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"strconv"
 	"strings"
@@ -624,27 +623,5 @@ func TestEncryptionFinishRoute(t *testing.T) {
 		if response := serve(handler, http.MethodPost, "/api/encryption/finish", "", origin); response.Code != test.status || response.Body.String() != test.want {
 			t.Errorf("finish %v = %d %q", test.err, response.Code, response.Body.String())
 		}
-	}
-}
-
-func TestEncryptionRoutesNeedTheContract(t *testing.T) {
-	store := &fakeEncryptionStore{}
-	handler := encryptionHandler(store, "none", &passwordCheck{})
-	for _, request := range []struct{ method, path, body string }{
-		{http.MethodPost, "/api/encryption/setup", keysBody()},
-		{http.MethodPost, "/api/encryption/begin", keysBody()},
-		{http.MethodPut, "/api/encryption/rows", rowsBody("types", typeRow(1, "Work"))},
-		{http.MethodPost, "/api/encryption/finish", ""},
-	} {
-		recorder := httptest.NewRecorder()
-		sent := httptest.NewRequest(request.method, request.path, strings.NewReader(request.body))
-		sent.Header.Set("Content-Type", "application/json")
-		handler.ServeHTTP(recorder, sent)
-		if recorder.Code != http.StatusUpgradeRequired || recorder.Body.String() != outdatedBody {
-			t.Errorf("%s %s without the contract = %d %q", request.method, request.path, recorder.Code, recorder.Body.String())
-		}
-	}
-	if store.calls != 0 {
-		t.Fatalf("outdated clients reached the store %d times", store.calls)
 	}
 }

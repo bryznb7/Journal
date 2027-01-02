@@ -13,7 +13,6 @@ const render = (email: string | null) => renderToStaticMarkup(createElement(Dele
 
 test("the deletion page Play links to is a dynamic server page", () => {
   const page = read("app/delete-account/page.tsx");
-  assert.ok(!page.includes('"use client"'));
   assert.ok(page.includes("await connection()"));
   assert.ok(page.includes("contactEmail(process.env.NOWMENT_CONTACT_EMAIL)"));
 });

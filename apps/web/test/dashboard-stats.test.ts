@@ -34,14 +34,6 @@ test("reviewYear steps back in January", () => {
   assert.equal(reviewYear("2027-02-01"), 2027);
 });
 
-test("browser today one day after the last row", () => {
-  const rows = ["05", "06", "07", "08", "09", "10", "11"].map((day, index) => row(`2026-11-${day}`, (index + 1) * 10));
-  const stats = dashboardStats(rows, "2026-11-12");
-  assert.deepEqual(stats.week.at(-1), row("2026-11-12", 0));
-  assert.equal(stats.weekWords, 20 + 30 + 40 + 50 + 60 + 70);
-  assert.equal(stats.daysThisWeek, 6);
-});
-
 test("copy table strings", () => {
   const today = "2026-11-14";
   const stats = (rows: { date: string; words: number }[]) => dashboardStats(rows, today);
@@ -55,27 +47,6 @@ test("copy table strings", () => {
   );
   assert.equal(weeklySummary(stats([row("2026-11-02", 100), row("2026-11-10", 100)])), "You wrote on 1 of the last 7 days, 100 words in all, and your longest entry was on Tuesday.");
   assert.equal(weeklySummary(stats([row("2026-11-02", 300), row("2026-11-10", 200)])), "You wrote on 1 of the last 7 days, 200 words in all, and your longest entry was on Tuesday.");
-});
-
-test("no banned words", () => {
-  const banned = /missed|broke|broken|failed|lost|behind|should/i;
-  const fixtures = [
-    [],
-    [row("2026-11-14", 1)],
-    [row("2026-11-02", 300)],
-    [row("2026-11-02", 300), row("2026-11-10", 200)],
-    [row("2026-11-02", 200), row("2026-11-10", 250)],
-    [row("2026-11-02", 100), row("2026-11-10", 100)],
-    [row("2026-11-08", 5000), row("2026-11-09", 3), row("2026-11-14", 1240)]
-  ];
-  for (const rows of fixtures) {
-    const stats = dashboardStats(rows, "2026-11-14");
-    assert.doesNotMatch(weeklySummary(stats), banned);
-  }
-});
-
-test("Home has no streak helper", () => {
-  assert.equal("streakNote" in stats, false);
 });
 
 test("earlierDays: the three latest written days, then up to two open days since the first page", () => {

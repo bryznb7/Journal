@@ -65,8 +65,7 @@
     "places": {
       "AGENTS.md": ["Dearo", "daybook", "dearo"],
       "CODING_STANDARDS.md": ["daybook", "dearo"],
-      "apps/web/test/copy.test.ts": ["Dearo", "dearo-"],
-      "apps/web/test/docs.test.ts": ["Dearo"],
+      "apps/web/test/copy.test.ts": ["Dearo"],
       "test/old-names.json": ["*daybook*", "*dearo*"],
       "test/old-names.test.js": ["*daybook*", "*dearo*"]
     }
@@ -79,7 +78,7 @@
       "AGENTS.md": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1"],
       "apps/web/lib/crypto.ts": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1", "dearo/e1/journal-key"],
       "apps/web/test/crypto-labels.test.ts": ["dearo-auth-v1", "dearo-kdf-v1", "dearo-recovery-v1", "dearo-wrap-v1", "dearo/e1", "dearo/e1/journal-key"],
-      "apps/web/test/crypto.test.ts": ["dearo-auth-v1", "dearo-kdf-v1:ann@example.test"],
+      "apps/web/test/crypto.test.ts": ["dearo-kdf-v1:ann@example.test"],
       "docs/explanation/what-nowment-is.md": ["dearo"],
       "docs/reference/encryption-and-envelopes.md": ["dearo/e1"],
       "docs/reference/photos-and-audio-in-the-api.md": ["dearo/e1"],
@@ -170,7 +169,6 @@
     "places": {
       "apps/web/test/compose-settings.test.ts": ["DAYBOOK", "DAYBOOK_"],
       "apps/web/test/docs.test.ts": ["DAYBOOK_EMAIL_DAILY_LIMIT"],
-      "apps/web/test/legal.test.ts": ["DAYBOOK_CONTACT_EMAIL"],
       "apps/web/test/operations.test.ts": ["DAYBOOK_", "DAYBOOK_VERSION"],
       "deploy/compose.load.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],
       "deploy/compose.prod.yaml": ["DAYBOOK_API_DIGEST", "DAYBOOK_ORIGIN", "DAYBOOK_SIGNUP_ALLOWLIST", "DAYBOOK_VERSION", "DAYBOOK_WEB_DIGEST"],

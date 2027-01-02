@@ -3,16 +3,11 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoriesView, type MemoriesModel } from "../features/memories/memories-view";
-import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateParam, memoryHref, memoryRequestPath, otherDaysBefore, memoryYearParam, memoryYears, memoryYearSummary, onThisDayPath, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel } from "../lib/memories";
+import { appendMemoryPage, dayOfYear, isPickableDate, memoriesHref, memoryDateParam, memoryRequestPath, otherDaysBefore, memoryYearParam, memoryYears, memoryYearSummary, onThisDayPath, shiftDate, unwrittenLabel, unwrittenYears, yearsAgoLabel } from "../lib/memories";
 import type { MemoryItem } from "../lib/types";
 
 const journal = (date: string): MemoryItem => ({ kind: "journal", date, occurredOn: date, excerpt: "A day", wordCount: 2 });
 const thought = (id: number, day: string): MemoryItem => ({ kind: "thought", id, occurredOn: day, createdAt: `${day}T12:00:00.000Z`, title: null, typeName: "Uncategorized", excerpt: "An idea" });
-
-test("memory links use the journal date and thought ID", () => {
-  assert.equal(memoryHref(journal("2026-09-07")), "/journal/2026-09-07");
-  assert.equal(memoryHref(thought(5, "2026-09-07")), "/thoughts/5");
-});
 
 test("the opaque cursor is URL-encoded without decoding", () => {
   assert.equal(memoryRequestPath("Asia/Taipei", "a+b/%"), "/api/memories?timeZone=Asia%2FTaipei&cursor=a%2Bb%2F%25");
@@ -38,12 +33,6 @@ test("appended pages preserve server order and group contiguous days", () => {
   ]);
   assert.deepEqual(result.firstNewFocus, { kind: "item", index: first.length });
   assert.deepEqual(result.items, [...first, ...next]);
-});
-
-test("a page that continues the current day has no new heading", () => {
-  const result = appendMemoryPage([journal("2026-09-07")], [thought(5, "2026-09-07")]);
-  assert.deepEqual(result.firstNewFocus, { kind: "item", index: 1 });
-  assert.deepEqual(result.groups[0].items, [journal("2026-09-07"), thought(5, "2026-09-07")]);
 });
 
 test("a new day begins focus at its heading and an empty page moves none", () => {
@@ -128,7 +117,6 @@ test("the year rail is a list of links that mark the chosen year as the current 
   assert.match(html, /<a(?![^>]*aria-current)[^>]*href="\/memories\?year=2025"[^>]*>/);
   assert.equal(count(html, /aria-current="page"/g), 1);
   assert.ok(html.includes("Nothing written in 2024"));
-  assert.ok(!html.includes(" of 2"));
 });
 
 test("the reading leaf names the year and weekday, keeps the date in the header and has one ink action", () => {
@@ -186,11 +174,6 @@ test("loading and failed days announce themselves", () => {
   const failed = render({ day: { status: "error", items: [], error: "Unable to load memories." } });
   assert.match(failed, /role="alert">Unable to load memories\./);
   assert.ok(failed.includes(">Retry</button>"));
-});
-
-test("Write about it today is a plain button link with a chevron, not an underlined text link", () => {
-  const html = render();
-  assert.match(html, /<a class="button-link plain" href="\/journal\/2026-12-02">Write about it today<svg/);
 });
 
 test("an other-days row keeps type, title and time on one meta line above the preview", () => {

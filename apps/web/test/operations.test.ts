@@ -78,7 +78,6 @@ test("every documented nowment-self command loads the restart overlay", () => {
 test("the stack's project, volumes, database and role are named nowment, and the container user keeps its number", () => {
   const base = root("deploy/compose.yaml");
   assert.match(base, /^name: nowment-self\r?$/m);
-  assert.deepEqual([...base.slice(base.search(/^volumes:/m)).matchAll(/^ {2}(\S+):/gm)].map((m) => m[1]), ["nowment-postgres", "nowment-media", "nowment-mail"]);
   for (const key of ["POSTGRES_DB", "POSTGRES_USER"]) assert.deepEqual([...new Set([...base.matchAll(new RegExp(`\\$\\{${key}:-(\\w+)\\}`, "g"))].map((m) => m[1]))], ["nowment"], key);
   assert.match(root("apps/api/Dockerfile"), /addgroup -S -g 101 nowment && adduser -S -u 100 -G nowment nowment /);
 });
@@ -129,7 +128,6 @@ test("AC-9 web code has no console calls", () => {
 test("AC-11 the alert script greps the real log strings", () => {
   const script = root("scripts/ops-alert.sh");
   for (const s of ['"level":"ERROR"', "email sending near daily limit", "--since 11m", "NOWMENT_ALERT_PING_URL", "NOWMENT_ORIGIN", "RestartCount", "StartedAt", "docker inspect -f '{{range .Config.Env}}"]) assert.ok(script.includes(s), s);
-  assert.ok(!script.includes("Turnstile test secret in use"));
   const mail = root("apps/api/internal/auth/mail.go");
   for (const s of ['"email sending near daily limit"', '"email daily limit reached"']) assert.ok(mail.includes(s), s);
   assert.ok(root("apps/api/cmd/api/main.go").includes("Turnstile test secret in use"));

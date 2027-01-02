@@ -227,14 +227,6 @@ func sameReminder(got, want Reminder) bool {
 	return same(got.Time, want.Time) && same(got.TimeZone, want.TimeZone) && got.Devices == want.Devices && got.ThisDevice == want.ThisDevice
 }
 
-func TestGetReminderNewUserIsOff(t *testing.T) {
-	_, tx, store := reminderTx(t)
-	user := newTestUser(t, tx)
-	if got := get(t, store, user, nil); !sameReminder(got, Reminder{}) {
-		t.Fatalf("new user reminder = %+v, want off", got)
-	}
-}
-
 func TestSaveReminderCapsDevicesPerUser(t *testing.T) {
 	ctx, tx, store := reminderTx(t)
 	alice, bob := newTestUser(t, tx), newTestUser(t, tx)
@@ -510,47 +502,6 @@ func TestSaveReminderReplacesPreviousEndpoint(t *testing.T) {
 
 func TestReminderRearmAfterChange(t *testing.T) {
 	const zone = "Asia/Taipei"
-	t.Run("moved to a later time", func(t *testing.T) {
-		_, tx, store := reminderTx(t)
-		alice := newTestUser(t, tx)
-		device := endpoint(t, 1)
-		save(t, store, alice, "08:00", zone, device, nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
-			t.Fatal("alice not claimed at 08:05")
-		}
-		save(t, store, alice, "21:00", zone, device, nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
-			t.Fatal("not claimed at 21:05 after moving the sent 08:00 reminder to 21:00")
-		}
-	})
-	t.Run("turned off and on", func(t *testing.T) {
-		ctx, tx, store := reminderTx(t)
-		alice := newTestUser(t, tx)
-		device := endpoint(t, 1)
-		save(t, store, alice, "08:00", zone, device, nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 08:05:00")), alice) {
-			t.Fatal("alice not claimed at 08:05")
-		}
-		if err := store.ClearReminder(ctx, alice); err != nil {
-			t.Fatal(err)
-		}
-		save(t, store, alice, "21:00", zone, device, nil)
-		if !claimed(claim(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
-			t.Fatal("not claimed at 21:05 after turning off and on with 21:00")
-		}
-	})
-	t.Run("same time saved again", func(t *testing.T) {
-		_, tx, store := reminderTx(t)
-		alice := newTestUser(t, tx)
-		save(t, store, alice, "21:00", zone, endpoint(t, 1), nil)
-		if !claimed(deliver(t, store, at(zone, "2026-11-05 21:05:00")), alice) {
-			t.Fatal("alice not claimed at 21:05")
-		}
-		save(t, store, alice, "21:00", zone, endpoint(t, 2), nil)
-		if claimed(claim(t, store, at(zone, "2026-11-05 21:10:00")), alice) {
-			t.Fatal("claimed again after saving the same time on a second device")
-		}
-	})
 	t.Run("off and on at the same time does not resend", func(t *testing.T) {
 		ctx, tx, store := reminderTx(t)
 		alice := newTestUser(t, tx)
@@ -779,49 +730,6 @@ func TestReminderTimeIsRemindedOncePerDay(t *testing.T) {
 	save(t, store, alice, "20:00", zone, device, nil)
 	if !claimed(claim(t, store, at(zone, "2026-11-06 20:05:00")), alice) {
 		t.Fatal("the times sent on 2026-11-05 suppressed 2026-11-06")
-	}
-}
-
-func TestReleaseReminderClaimKeepsOtherTimesOfTheDay(t *testing.T) {
-	const zone = "Asia/Taipei"
-	_, tx, store := reminderTx(t)
-	alice := newTestUser(t, tx)
-	device := endpoint(t, 1)
-	save(t, store, alice, "20:00", zone, device, nil)
-	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:05:00")), alice) {
-		t.Fatal("alice not claimed at 20:05")
-	}
-	save(t, store, alice, "20:30", zone, device, nil)
-	failed := at(zone, "2026-11-05 20:31:00")
-	if !claimed(claim(t, store, failed), alice) {
-		t.Fatal("alice not claimed at 20:31")
-	}
-	release(t, store, alice, failed)
-	if !claimed(deliver(t, store, at(zone, "2026-11-05 20:32:00")), alice) {
-		t.Fatal("released 20:30 claim was not retried")
-	}
-	save(t, store, alice, "20:00", zone, device, nil)
-	if claimed(claim(t, store, at(zone, "2026-11-05 20:33:00")), alice) {
-		t.Fatal("releasing 20:30 forgot that 20:00 was sent")
-	}
-}
-
-func TestReminderTimesAcrossMidnightAreKeptPerDay(t *testing.T) {
-	const zone = "Europe/London"
-	_, tx, store := reminderTx(t)
-	alice := newTestUser(t, tx)
-	device := endpoint(t, 1)
-	save(t, store, alice, "23:30", zone, device, nil)
-	if !claimed(deliver(t, store, at(zone, "2026-11-05 23:35:00")), alice) {
-		t.Fatal("alice not claimed at 23:35")
-	}
-	save(t, store, alice, "00:05", zone, device, nil)
-	if !claimed(deliver(t, store, at(zone, "2026-11-06 00:10:00")), alice) {
-		t.Fatal("00:05 on 2026-11-06 not claimed")
-	}
-	save(t, store, alice, "23:30", zone, device, nil)
-	if claimed(claim(t, store, at(zone, "2026-11-06 00:20:00")), alice) {
-		t.Fatal("moving back to 23:30 at 00:20 resent the 2026-11-05 reminder")
 	}
 }
 

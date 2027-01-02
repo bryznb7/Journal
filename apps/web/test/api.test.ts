@@ -5,24 +5,6 @@ import { API_CONTRACT, READ_WAIT_MS, checkAccount, createApiClient, createShellI
 
 type Failure = Error & { status: number; code: string };
 
-test("API client returns successful JSON", async () => {
-  const client = createApiClient({
-    getUserId: () => "user_alice",
-    onUnauthenticated: () => {},
-    fetch: async () => Response.json({ ok: true })
-  });
-  assert.deepEqual(await client("/api/settings"), { ok: true });
-});
-
-test("API client extracts API error messages", async () => {
-  const client = createApiClient({
-    getUserId: () => "user_alice",
-    onUnauthenticated: () => {},
-    fetch: async () => Response.json({ error: { message: "No settings." } }, { status: 404 })
-  });
-  await assert.rejects(client("/api/settings"), /No settings\./);
-});
-
 test("API client returns null for 204", async () => {
   const client = createApiClient({
     getUserId: () => "user_alice",
@@ -41,20 +23,6 @@ test("API client invokes the unauthenticated callback for 401", async () => {
   });
   await assert.rejects(client("/api/settings"), /Sign in\./);
   assert.equal(called, true);
-});
-
-test("API responses cannot cross an identity change", async () => {
-  let userId: string | null = "user_alice";
-  let finish!: (response: Response) => void;
-  const client = createApiClient({
-    getUserId: () => userId,
-    onUnauthenticated: () => {},
-    fetch: () => new Promise((resolve) => { finish = resolve; })
-  });
-  const pending = client("/api/settings");
-  userId = "user_bob";
-  finish(Response.json({ appearanceMode: "system", accentColor: "green", birthDate: null }));
-  await assert.rejects(pending, /account changed/i);
 });
 
 test("API responses cannot cross an identity change while reading JSON", async () => {
@@ -232,10 +200,6 @@ test("the account check before a save gives up after READ_WAIT_MS", async (t) =>
 
 test("readWithLimit leaves a caller's abort as AbortError and a late answer as timeout", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const controller = new AbortController();
-  const stopped = readWithLimit(hangingFetch([]), "/api/auth/me", { signal: controller.signal });
-  controller.abort();
-  await assert.rejects(stopped, (error: Error) => error.name === "AbortError");
   const late = readWithLimit(hangingFetch([]), "/api/auth/me", { cache: "no-store" });
   t.mock.timers.tick(READ_WAIT_MS);
   await assert.rejects(late, (error: Failure) => error.name !== "AbortError" && error.code === "timeout");

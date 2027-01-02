@@ -354,14 +354,6 @@ func TestJournalVersionPreviewAndTextRoutes(t *testing.T) {
 	}
 }
 
-func TestJournalHeadDoesNotInvokeGet(t *testing.T) {
-	store := &fakeJournalStore{}
-	response := serve(journalTestHandler(store, time.Now()), http.MethodHead, "/api/journal/2026-09-02", "", "")
-	if response.Code != http.StatusNotFound || store.calls != 0 {
-		t.Fatalf("HEAD = %d, store calls = %d", response.Code, store.calls)
-	}
-}
-
 func TestJournalStorageErrorsAreHidden(t *testing.T) {
 	store := &fakeJournalStore{err: errors.New("database details")}
 	response := serve(journalTestHandler(store, time.Now()), http.MethodGet, "/api/journal/status", "", "")

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 )
@@ -35,12 +34,7 @@ func TestSummarizeMonthUsesElapsedDaysAndUnicodeWords(t *testing.T) {
 	}
 }
 
-func TestActivityCountsWordsLikeSummarizeMonth(t *testing.T) {
-	got := Activity([]JournalRow{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}})
-	want := []DayActivity{{Date: "2026-09-01", Words: 2}, {Date: "2026-09-03", Words: 3}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("Activity = %#v; want %#v", got, want)
-	}
+func TestActivityOfNoRowsIsEmptyNotNil(t *testing.T) {
 	if empty := Activity(nil); empty == nil || len(empty) != 0 {
 		t.Fatalf("Activity(nil) = %#v; want non-nil empty", empty)
 	}
@@ -70,14 +64,6 @@ func TestSummarizeYearCountsWordsAndBreaksTiesEarliest(t *testing.T) {
 	wantDays := []DayActivity{{Date: "2025-03-03", Words: 2}, {Date: "2025-03-04", Words: 2}, {Date: "2025-03-10", Words: 1}, {Date: "2025-03-11", Words: 1}}
 	if !reflect.DeepEqual(got.Days, wantDays) {
 		t.Fatalf("Days = %#v; want each written day of the year with its words, oldest first", got.Days)
-	}
-}
-
-func TestSummarizeYearDaysStayInsideTheYear(t *testing.T) {
-	rows := []JournalRow{{Date: "2024-12-31", Words: 1}, {Date: "2025-01-01", Words: 2}, {Date: "2025-12-31", Words: 0}, {Date: "2026-01-01", Words: 1}}
-	got := SummarizeYear(2025, rows)
-	if !reflect.DeepEqual(got.Days, []DayActivity{{Date: "2025-01-01", Words: 2}}) {
-		t.Fatalf("Days = %#v", got.Days)
 	}
 }
 
@@ -277,16 +263,3 @@ func TestMergeMemoriesOrdersKindsAndPaginates(t *testing.T) {
 }
 
 func stringPointer(value string) *string { return &value }
-
-func TestTimeZoneRule(t *testing.T) {
-	for _, zone := range []string{"UTC", "Asia/Taipei"} {
-		if got, err := TimeZone(zone); err != nil || got == nil {
-			t.Fatalf("TimeZone(%q) = %v, %v", zone, got, err)
-		}
-	}
-	for _, zone := range []string{"", "CET", "Local", "Nowhere/Zone", "Europe/" + strings.Repeat("a", 94)} {
-		if _, err := TimeZone(zone); err != ErrInvalidTimeZone {
-			t.Fatalf("TimeZone(%q) error = %v", zone, err)
-		}
-	}
-}

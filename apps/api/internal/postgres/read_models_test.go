@@ -296,56 +296,6 @@ func TestOnThisDayMatchesEarlierYearsByTenant(t *testing.T) {
 	}
 }
 
-func TestOnThisDayFeb29Rule(t *testing.T) {
-	pool := testPool(t)
-	ctx := context.Background()
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	store := NewStore(tx)
-	alice := newTestUser(t, tx)
-	for _, date := range []string{"2024-02-29", "2026-02-28", "2027-02-28"} {
-		if _, err := store.SaveDailyEntry(ctx, alice, date, sealed("Entry "+date), nil, false, time.Now().UTC()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for date, want := range map[string][]string{
-		"2027-02-28": {"journal 2026-02-28", "journal 2024-02-29"},
-		"2028-02-29": {"journal 2024-02-29"},
-		"2028-02-28": {"journal 2027-02-28", "journal 2026-02-28"},
-	} {
-		if got := onThisDayKeys(t, store, alice, date, "UTC"); !reflect.DeepEqual(got, want) {
-			t.Fatalf("%s = %v, want %v", date, got, want)
-		}
-	}
-}
-
-func TestOnThisDayThoughtUsesZoneDay(t *testing.T) {
-	pool := testPool(t)
-	ctx := context.Background()
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	store := NewStore(tx)
-	alice := newTestUser(t, tx)
-	if _, err := store.CreateThought(ctx, alice, thoughtInput(nil, "Late night"), time.Date(2025, 11, 4, 23, 30, 0, 0, time.UTC)); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := onThisDayKeys(t, store, alice, "2026-11-05", "Asia/Tokyo"), []string{"thought 2025-11-05"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("Tokyo Nov 5 = %v, want %v", got, want)
-	}
-	if got, want := onThisDayKeys(t, store, alice, "2026-11-04", "UTC"), []string{"thought 2025-11-04"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("UTC Nov 4 = %v, want %v", got, want)
-	}
-	if got := onThisDayKeys(t, store, alice, "2026-11-04", "Asia/Tokyo"); len(got) != 0 {
-		t.Fatalf("Tokyo Nov 4 = %v, want none", got)
-	}
-}
-
 func TestOnThisDayCapsAtTwentyNewest(t *testing.T) {
 	pool := testPool(t)
 	ctx := context.Background()

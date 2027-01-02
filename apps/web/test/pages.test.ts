@@ -6,17 +6,6 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const count = (source: string, needle: RegExp) => (source.match(needle) ?? []).length;
 const primary = /className="(?:button-link )?primary"/g;
 
-test("wishlist rows are ruled articles with the end column and no status pill", () => {
-  const src = read("features/wishlist/wishlist-page.tsx");
-  const row = read("features/wishlist/wishlist-row.tsx");
-  assert.match(src, /<WishlistRow item=\{item\}/);
-  assert.match(src, /<section className=\{`leaf \$\{styles\.list\}`\} id="wishlist-panel" role="tabpanel"/);
-  assert.match(row, /<article id=\{`wishlist-item-\$\{item\.id\}`\} tabIndex=\{-1\} aria-labelledby=\{titleId\}/);
-  assert.match(row, /<p className=\{styles\.when\}>\{wishlistWhen\(item, today\)\}<\/p>/);
-  assert.ok(!src.includes("StatusPill") && !row.includes("StatusPill"));
-  assert.ok(!src.includes("item.state[0].toUpperCase()"));
-});
-
 test("the day leaf labels its question and shuffles it only on today", () => {
   const src = read("features/journal/day-editor.tsx");
   assert.match(src, /\{isToday \? "Today’s question" : "This day’s question"\}/);

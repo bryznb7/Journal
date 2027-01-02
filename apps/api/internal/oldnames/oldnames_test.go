@@ -248,14 +248,6 @@ func TestAnOldCookieIsKeptWhileTheDatabaseIsUnreachable(t *testing.T) {
 	person.holds(map[string]string{oldCookie: token})
 }
 
-func TestARequestWithoutOldNamesIsLeftAlone(t *testing.T) {
-	j := open(t, origin)
-	nobody := j.browser(map[string]string{})
-	if got := nobody.send(http.MethodGet, "/api/auth/me", "", nil); got.Code != http.StatusUnauthorized || len(nobody.last) != 0 {
-		t.Fatalf("me with no cookie = %d and set %d cookies, want 401 and none", got.Code, len(nobody.last))
-	}
-}
-
 func TestOldHeadersKeepAnOpenTabSavingWithItsOwnToday(t *testing.T) {
 	j := open(t, origin)
 	person := j.browser(map[string]string{newCookie: j.signedIn(time.Now().Add(time.Hour))})

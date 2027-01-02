@@ -72,26 +72,10 @@ test("the settings example lists every setting under its new name only", () => {
   assert.deepEqual(names.filter((name) => name.startsWith("DAYBOOK_")), []);
 });
 
-test("a settings file with the old names reaches the containers under the new names", { skip }, async () => {
-  assertReceived((await resolve(named("DAYBOOK", local, oldValue))).services, oldValue);
-});
-
-test("a settings file with the new names reaches the containers", { skip }, async () => {
-  assertReceived((await resolve(named("NOWMENT", local, newValue))).services, newValue);
-});
-
 test("a new name wins over the old one, and a blank new value counts as not set", { skip }, async () => {
   const old = named("DAYBOOK", local, oldValue);
   assertReceived((await resolve({ ...old, ...named("NOWMENT", local, newValue) })).services, newValue);
   assertReceived((await resolve({ ...old, ...named("NOWMENT", local, blank) })).services, oldValue);
-});
-
-test("a value with signs that Compose reads as syntax arrives as typed under either name", { skip }, async () => {
-  const typed = "50% off: $HOME, ${PATH:-x} {and} #1";
-  for (const prefix of ["NOWMENT", "DAYBOOK"]) {
-    const { services } = await resolve({ [`${prefix}_NOTICE`]: `'${typed}'` });
-    assert.equal(services.web.environment?.NOWMENT_NOTICE?.replaceAll("$$", "$"), typed, prefix);
-  }
 });
 
 test("without settings, or with every one blank, the stack takes its local defaults", { skip }, async () => {

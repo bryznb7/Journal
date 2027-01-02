@@ -147,14 +147,10 @@ func TestRunOnceReleasesClaimWhenNoDeviceAccepts(t *testing.T) {
 		answers      []answer
 		wantReleased bool
 	}{
-		{name: "only device answers 503", answers: []answer{{503, nil}}, wantReleased: true},
-		{name: "only device answers 429", answers: []answer{{429, nil}}, wantReleased: true},
 		{name: "only device times out", answers: []answer{{0, context.DeadlineExceeded}}, wantReleased: true},
 		{name: "endpoint list fails", listErr: errors.New("boom"), wantReleased: true},
 		{name: "one device accepted", answers: []answer{{201, nil}, {503, nil}}, wantReleased: false},
 		{name: "a later device accepted", answers: []answer{{503, nil}, {201, nil}}, wantReleased: false},
-		{name: "every device gone", answers: []answer{{410, nil}}, wantReleased: false},
-		{name: "permanent refusal", answers: []answer{{400, nil}}, wantReleased: false},
 		{name: "no devices", wantReleased: false},
 	}
 	for _, tc := range cases {

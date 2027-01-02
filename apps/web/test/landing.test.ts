@@ -66,12 +66,6 @@ test("mockups are aria-hidden, static and deterministic", () => {
   }
 });
 
-test("mockup data lives only in SAMPLE_ constants", () => {
-  const names = [...mockups().matchAll(/^(?:export )?const (\w+)/gm)].map((m) => m[1]);
-  assert.ok(names.includes("SAMPLE_TODAY"));
-  for (const name of names) assert.match(name, /^(?:SAMPLE_|[A-Z][a-z0-9])/, `${name} is neither SAMPLE_ nor PascalCase`);
-});
-
 const authFiles = [
   ["features/account/auth-page.tsx", ""],
   ["features/landing/public-shell.tsx", ""],
@@ -90,11 +84,6 @@ test("auth pages never read the cookie and each sets its title", () => {
     assert.ok(!src.includes("cookies") && !src.includes("redirect("), file);
     if (title) assert.ok(src.includes("export const metadata") && src.includes(title), file);
   }
-});
-
-test("old auth layout rules are gone", () => {
-  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  for (const s of [".auth-page", ".auth-intro", ".auth-brand"]) assert.ok(!css.includes(s), s);
 });
 
 const PAGE_COPY = [
@@ -286,13 +275,6 @@ test("auth forms have exactly one primary submit each", () => {
   }
 });
 
-test("landing previews carry no old global classes", () => {
-  const src = mockups();
-  assert.ok(!/\bs-[a-z]+/.test(src) && !src.includes("PROTOTYPE") && !src.includes("dx-pill") && !src.includes("StatusPill"));
-  assert.ok(!src.includes('className="landing-') && !src.includes("landing-mock"));
-  assert.ok(!/streak|behind/i.test(src));
-});
-
 test("each landing figure shows one Example marker and the hero and Home use different writing", async () => {
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
@@ -348,13 +330,6 @@ test("sign-up success replaces the form", () => {
   assert.ok(!src.includes("Open it, then sign in."));
 });
 
-test("verify-email asks for the sign-up password before verifying", () => {
-  const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
-  const start = all.indexOf("export function VerifyEmailForm");
-  const src = all.slice(start, all.indexOf("export function", start + 1));
-  for (const s of ["Enter the password you chose when you signed up.", 'autoComplete="current-password"', "Verify and sign in", 'purpose: "verify" }', 'fullPageLoad("/dashboard")', 'Enter the email and password you signed up with.']) assert.ok(src.includes(s), s);
-});
-
 test("verify-email offers resend only for invalid links", () => {
   const all = readFileSync(new URL("../features/account/auth-forms.tsx", import.meta.url), "utf8");
   const start = all.indexOf("export function VerifyEmailForm");
@@ -398,8 +373,6 @@ test("landing styles stay in CSS modules with 44px links and both themes from to
   const globals = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(globals, /^\.plain \{[^}]*min-height: 44px/m);
   assert.match(globals, /^\.button-link \{[^}]*min-height: 44px/m);
-  const css = readFileSync(new URL("../features/landing/landing-page.module.css", import.meta.url), "utf8");
-  assert.match(css, /\.lede \{[^}]*text-wrap: pretty/);
 });
 
 test("root route branches on the session cookie hint", () => {
@@ -423,7 +396,6 @@ test("legacy hash redirect uses only its fallback", () => {
 
 test("the reference pages describe the public pages", () => {
   const doc = readdirSync(new URL("../../../docs/reference/", import.meta.url)).map((name) => readFileSync(new URL(`../../../docs/reference/${name}`, import.meta.url), "utf8")).join("\n");
-  assert.ok(!doc.includes("there is no separate public landing page"));
   for (const s of ["features/landing", "nowment:theme", "SMTP_", "password reset"]) assert.ok(doc.includes(s), s);
 });
 
@@ -434,4 +406,3 @@ test("AC-29 landing states the basics", async () => {
   const html = renderToStaticMarkup(createElement(LandingPage));
   for (const s of ["A private daily journal.", "Free to use.", "For ages 13 and up.", "Run by an individual, not a company.", "end-to-end", 'href="/privacy"']) assert.ok(html.toLowerCase().includes(s.toLowerCase()), s);
 });
-

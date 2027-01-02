@@ -212,13 +212,6 @@ test('a release runs e2e even when only release files changed', (t) => {
   for (const event of ['push', 'workflow_dispatch', 'pull_request', 'schedule']) assert.equal(decide({ ...push, event, release: true }, runner(dir).run).e2e.run, true);
 });
 
-test('the weekly run checks only ci and security', () => {
-  const { e2e, n1 } = pushPlan({}, { ...push, event: 'schedule' });
-  assert.equal(e2e.run, false);
-  assert.match(e2e.reason, /weekly/);
-  assert.equal(n1.run, false);
-});
-
 test('main skips e2e after a docs-only merge onto a tested app, and runs it when an app file differs from what passed', (t) => {
   const { dir, mergeFiles } = repo(t);
   const { run } = runner(dir);

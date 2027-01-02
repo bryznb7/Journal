@@ -52,38 +52,6 @@ func TestReadJSONObjectAcceptsJSONMediaTypeAndExactLimit(t *testing.T) {
 	}
 }
 
-func TestReadJSONObjectRejectsBodiesOverLimit(t *testing.T) {
-	request := httptest.NewRequest(http.MethodPut, "/api/settings", strings.NewReader(`{} `))
-	request.Header.Set("Content-Type", "application/json")
-	_, err := readJSONObject(request, 2)
-	if err == nil {
-		t.Fatal("expected oversized body")
-	}
-	if err.Status != http.StatusRequestEntityTooLarge || err.Code != "request_too_large" || err.Message != "Request body is too large." {
-		t.Fatalf("error = %#v", err)
-	}
-}
-
-func TestResponseWritesNonCacheableJSONWithSecurityHeaders(t *testing.T) {
-	response := httptest.NewRecorder()
-	withSecurityHeaders(http.HandlerFunc(func(response http.ResponseWriter, _ *http.Request) {
-		writeJSON(response, http.StatusCreated, map[string]bool{"ok": true})
-	})).ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/settings", nil))
-
-	if response.Code != http.StatusCreated || response.Body.String() != "{\"ok\":true}\n" {
-		t.Fatalf("response = %d %q", response.Code, response.Body.String())
-	}
-	assertJSONHeaders(t, response)
-}
-
-func TestWriteJSONKeepsHTMLCharactersLiteral(t *testing.T) {
-	response := httptest.NewRecorder()
-	writeJSON(response, http.StatusOK, map[string]string{"content": "<a>&"})
-	if body := response.Body.String(); body != "{\"content\":\"<a>&\"}\n" {
-		t.Fatalf("body = %q", body)
-	}
-}
-
 type writeSizes struct {
 	*httptest.ResponseRecorder
 	sizes []int

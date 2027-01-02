@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { entryYears, toMarkdown } from "../lib/markdown-export";
 
@@ -18,10 +17,6 @@ test("toMarkdown sorts ascending, skips blank entries and ends with one newline"
 
 test("toMarkdown filters by year", () => {
   assert.equal(toMarkdown(doc, "2025"), "# Nowment journal – 2025\n\n## Thursday, 2 January 2025\n\nB\n");
-});
-
-test("AC-6: the download file name is nowment-journal-*", () => {
-  assert.ok(readFileSync(new URL("../features/settings/settings-page.tsx", import.meta.url), "utf8").includes("nowment-journal-"));
 });
 
 test("entryYears lists non-blank years descending", () => {

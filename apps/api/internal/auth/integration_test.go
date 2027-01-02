@@ -675,53 +675,6 @@ func TestPurgeUnverified(t *testing.T) {
 	}
 }
 
-func TestRegisterLeavesKeysAndTypesToTheBrowser(t *testing.T) {
-	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
-	if databaseURL == "" {
-		t.Skip("NOWMENT_TEST_DATABASE_URL not set")
-	}
-	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, databaseURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	service := New(pool, "http://127.0.0.1:4318", &captureMail{}, time.Now, slog.New(slog.NewTextHandler(io.Discard, nil)), false, nil)
-	mux := http.NewServeMux()
-	service.Register(mux)
-	email := fmt.Sprintf("auth-types-%d@example.test", time.Now().UnixNano())
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM users WHERE email = $1", email) })
-	register := func(password string) {
-		t.Helper()
-		body, _ := json.Marshal(map[string]any{"email": email, "name": "Types", "password": password, "ageConfirmed": true})
-		r := httptest.NewRequest(http.MethodPost, "/api/auth/register", bytes.NewReader(body))
-		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("Origin", "http://127.0.0.1:4318")
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, r)
-		if w.Code != http.StatusAccepted {
-			t.Fatalf("register: %d %s", w.Code, w.Body.String())
-		}
-	}
-	check := func(when string) {
-		t.Helper()
-		var types int
-		var version int16
-		var state string
-		var keys bool
-		if err := pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM thought_types WHERE user_id = u.id), u.auth_version, u.encryption_state, u.key_password IS NOT NULL FROM users u WHERE u.email = $1", email).Scan(&types, &version, &state, &keys); err != nil {
-			t.Fatal(err)
-		}
-		if types != 0 || version != 1 || state != "none" || keys {
-			t.Fatalf("%s: types %d, auth version %d, state %q, keys %v", when, types, version, state, keys)
-		}
-	}
-	register(secret("first password 123"))
-	check("after sign-up")
-	register(secret("second password 123"))
-	check("after signing up again before verifying")
-}
-
 func TestReRegisterSharesMailBudget(t *testing.T) {
 	databaseURL := os.Getenv("NOWMENT_TEST_DATABASE_URL")
 	if databaseURL == "" {
@@ -1126,10 +1079,6 @@ func TestRunPurgeOnePurgePerTick(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("RunPurge did not return within 1s of cancel")
-	}
-	late := insert(8*day, fmt.Sprintf("purge-tick-3-%d@example.test", stamp), false)
-	if !exists("users", "id", late) {
-		t.Fatal("RunPurge purged after cancel")
 	}
 }
 

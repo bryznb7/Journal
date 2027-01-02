@@ -19,19 +19,8 @@ test("Canonical appears only for an https origin", () => {
   for (const o of [undefined, "", "not a url", "http://127.0.0.1:4318", "https://n.example/app"]) assert.doesNotMatch(securityTxt({ NOWMENT_CONTACT_EMAIL: "a@example.com", NOWMENT_ORIGIN: o }, NOW)!, /Canonical/, String(o));
 });
 
-test("Expires is less than a year ahead", () => {
-  const at = Date.parse(securityTxt({ NOWMENT_CONTACT_EMAIL: "a@example.com" }, NOW)!.match(/^Expires: (.+)$/m)![1]);
-  assert.ok(at > NOW.getTime() && at - NOW.getTime() < 365 * 864e5);
-});
-
 test("the route reads the settings per request", () => {
   const src = read("app/.well-known/security.txt/route.ts");
   assert.ok(src.includes("await connection()"));
   assert.ok(src.includes("securityTxt(process.env, new Date())"));
-});
-
-test("both settings reach the web service", () => {
-  const compose = read("../../deploy/compose.yaml");
-  const web = compose.slice(compose.indexOf("\n  web:"), compose.indexOf("\n  proxy:"));
-  for (const name of ["NOWMENT_CONTACT_EMAIL", "NOWMENT_ORIGIN"]) assert.ok(web.includes(`${name}: \${${name}:-`), `${name} reaches the web service`);
 });

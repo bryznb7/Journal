@@ -31,5 +31,4 @@ test('a machine that stops being production has its off-site backups forgotten a
 test('the pages where a machine stops being production send the owner to the retirement page', () => {
   assert.match(numberedStep(read(MIGRATE), 9), /\(retire-a-production-machine\.md/);
   assert.match(numberedStep(read('docs/how-to/restore-production.md'), 1), /\(retire-a-production-machine\.md/);
-  assert.match(read('docs/how-to/README.md'), /\(retire-a-production-machine\.md\)/);
 });

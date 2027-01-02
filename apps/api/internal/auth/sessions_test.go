@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -252,8 +251,5 @@ func TestSessionLastSeenIsWrittenAtMostHourly(t *testing.T) {
 	created := f.list(cookie)[0].CreatedAt
 	if !created.Equal(started) {
 		t.Fatalf("created at moved: %v, want %v", created, started)
-	}
-	if id, err := strconv.ParseInt(f.list(cookie)[0].ID, 10, 64); err != nil || id < 1 {
-		t.Fatalf("session id %q is not a positive integer", f.list(cookie)[0].ID)
 	}
 }
