@@ -15,6 +15,7 @@ export function createAutosaver(options: {
   onStatus(status: AutosaveStatus, error?: unknown): void;
   verify?: () => Promise<void>;
   base?: () => string;
+  reconnectWillTell?: () => boolean;
   delay?: number;
   storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   setTimer?: (callback: () => void, delay: number) => unknown;
@@ -32,6 +33,7 @@ export function createAutosaver(options: {
   const storage = options.storage ?? localStorage;
   const verify = options.verify ?? (async () => {});
   const base = options.base ?? (() => "");
+  const reconnectWillTell = options.reconnectWillTell ?? (() => true);
   const setTimer = options.setTimer ?? ((callback: () => void, delay: number) => setTimeout(callback, delay));
   const clearTimer = options.clearTimer ?? ((timer: unknown) => clearTimeout(timer as ReturnType<typeof setTimeout>));
   let value = storage.getItem(key) ?? "";
@@ -107,7 +109,8 @@ export function createAutosaver(options: {
         offline = true;
         failures++;
         options.onStatus("Offline");
-        timer = setTimer(() => void attempt(true), Math.min(2000 * 2 ** (failures - 1), 60000));
+        const slowDown = reconnectWillTell() || (error as { code?: unknown }).code === "busy";
+        timer = setTimer(() => void attempt(true), Math.min(2000 * 2 ** (failures - 1), slowDown ? 60000 : 3000 + 2000 * Math.random()));
       } else {
         options.onStatus("Save failed", error);
       }
@@ -147,6 +150,8 @@ export function createAutosaver(options: {
     cancel() { cancelled = true; stopTimer(); }
   };
 }
+
+export const reconnectWillTell = (nav: Pick<Navigator, "onLine">, doc: Pick<Document, "visibilityState">) => !nav.onLine || doc.visibilityState !== "visible";
 
 export function watchReconnect(
   win: Pick<Window, "addEventListener" | "removeEventListener">,

@@ -19,7 +19,8 @@ For the reasons, read [Writing without a connection](../explanation/offline-writ
 
 ## Save states
 
-- When Nowment cannot be reached the status reads "Can't reach Nowment. Kept on this device, will retry"; the saver retries with a backoff from 2 s capped at 60 s and also on `online` and on visibility, each retry first checking the account with `GET /api/auth/me`.
+- When Nowment cannot be reached the status reads "Can't reach Nowment. Kept on this device, will retry"; the saver retries after 2 s, then every 3 to 5 s at random, each retry first checking the account with `GET /api/auth/me`.
+- The gap doubles up to 60 s instead while the browser reports no connection or the tab is hidden, because `online` and visibility then retry at once (`reconnectWillTell`), and while the server answers 503 `busy`.
 - A network error, a 502-504 and that check getting no answer within `READ_WAIT_MS` (code `timeout`) all count as unreachable.
 - Other failures keep "Retry save".
 - A failed account check (401 or a different user) stops the saver and shows "Your account changed. Reload to continue." with no Retry button.
