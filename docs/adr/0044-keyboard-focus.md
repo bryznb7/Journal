@@ -16,6 +16,7 @@ Disabling the Appearance options while a choice saves drops focus, so the shell 
 The reminder reload after a save is quiet: it keeps the form mounted, so focus stays on Save while the server state is re-read, and it sets state only once the requests settle; a visible reload (Retry) clears the card itself first.
 `VersionHistoryDialog` is mounted only while open, and the day editor owns focus on close, returning it to the control that opened it (History, a version's Preview, or the other-device note's View) while that control is still on the page and enabled, and to the writing field otherwise.
 Retry for a version's full text unmounts with its alert, so the dialog first moves focus to that open version's "Show version …" button.
+"Try again" in the photo viewer goes away while the full photo loads, so it first moves focus to Close (`MediaStrip`).
 Below 768px, opening a Settings category from the list moves focus to the pane's heading, and going back moves it to that category's row in the list (`SettingsFrame`).
 The search window remembers the last focused element outside it while closed, because its input autofocuses before effects run, and returns focus there when it closes.
 Tab wraps between the first and last control in the search window and otherwise moves natively.
@@ -44,5 +45,6 @@ These handlers look redundant in isolation; removing one strands keyboard users.
 - `apps/web/features/journal/day-editor.tsx`: `DayEditor` (`openHistory`, `closeHistory`, the Home focus effect)
 - `apps/web/features/settings/settings-frame.tsx`: `SettingsFrame` (`select`, the focus effect)
 - `apps/web/components/use-popover.ts`: `usePopover`, used by `components/editor-mode.tsx`, `components/place-control.tsx`, `components/media-strip.tsx` and `features/thoughts/thought-editor-page.tsx`
+- `apps/web/components/media-strip.tsx`: `MediaStrip` (`retryView`)
 - `apps/web/features/thoughts/quick-capture.tsx`: `QuickCapture` (`submit`)
 - `apps/web/components/search-palette.tsx`: `SearchPalette` (`onKeyDown`, the opener and scroll effects)

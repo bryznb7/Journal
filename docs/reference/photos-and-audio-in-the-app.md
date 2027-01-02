@@ -28,8 +28,13 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 
 ## Viewing and deleting
 
-- A photo's thumbnail button opens the full picture in a modal `dialog` with Close, and an audio clip's "Play …" button (with its name and length) fetches and opens the clip, then shows an `audio` player that starts playing.
-- Files are read by `fetchBytes`, a plain `fetch` that sends `X-Nowment-Contract` and `X-Nowment-Time-Zone`, opened with `vault.openFile`, and shown through `blob:` URLs, which the strip revokes when it unmounts or the viewer closes.
+- A photo's thumbnail button opens a modal `dialog` with Close at once: it shows the thumbnail the strip already holds, enlarged to the size the full photo takes (`width` and `height` of its details), and swaps in the full photo when it has arrived.
+  A photo without a thumbnail shows an empty space of that size until then, and a photo whose details have no size is shown at the size of the picture itself.
+  The dialog reads "Loading the full photo…", which is also its accessible description, until the full photo is there.
+- If the full photo fails, the thumbnail stays and the dialog shows "Nowment couldn't load the full photo. Check your connection, then try again." (or "This attachment was deleted.") with "Try again", which hands focus to Close because it goes away while the photo loads.
+- Closing the dialog or leaving the page aborts a full photo that is still loading, so it never lands in the dialog of another photo.
+- An audio clip's "Play …" button (with its name and length) fetches and opens the clip, then shows an `audio` player that starts playing.
+- Files are read by `fetchBytes`, a plain `fetch` that sends `X-Nowment-Contract` and `X-Nowment-Time-Zone`, opened with `vault.openFile`, and shown through `blob:` URLs, which the strip revokes when it unmounts; closing the viewer revokes only the full photo, because the strip still shows the thumbnail.
 - Delete takes the item out of the strip and shows "Photo deleted." or "Audio deleted." with Undo for 6 s before `DELETE /api/media/{id}` is sent; another delete or the strip unmounting (leaving the day or thought) sends it at once, and a failed delete puts the item back with "Nowment couldn't delete that. Try again.".
 
 ## Download

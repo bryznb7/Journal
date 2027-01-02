@@ -158,6 +158,33 @@
   height: auto;
 }
 
+.sized {
+  width: min(var(--photo-width) * 1px, 100%, (96vh - 80px) * var(--photo-width) / var(--photo-height));
+  aspect-ratio: var(--photo-width) / var(--photo-height);
+}
+
+.viewerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewerNote,
+.viewerError {
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.25rem;
+}
+
+.viewerNote {
+  color: var(--muted);
+}
+
+.viewerError {
+  color: var(--red-text);
+}
+
 .compact {
   min-width: 0;
   margin: 0;

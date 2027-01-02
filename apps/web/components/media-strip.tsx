@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import { useNowment } from "./app-shell";
 import { icons } from "./icons";
 import { usePopover } from "./use-popover";
 import { useResetOn } from "./use-reset-on";
 import {
-  deleteMedia, formatDuration, listMedia, MAX_AUDIO_SECONDS, mediaMessages, openMedia, openMeta, prepareAudio, preparePhoto, recorderType, uploadMedia,
+  deleteMedia, formatDuration, listMedia, MAX_AUDIO_SECONDS, MediaError, mediaMessages, openMedia, openMeta, prepareAudio, preparePhoto, recorderType, uploadMedia,
   type MediaItem, type MediaMeta, type MediaOwner, type Prepared
 } from "../lib/media";
 import styles from "./media-strip.module.css";
@@ -16,11 +16,15 @@ type Shown = { item: MediaItem; meta: MediaMeta | null; thumb?: string; audio?: 
 
 type Recording = { recorder: MediaRecorder; stream: MediaStream; started: number };
 
+type Viewer = { entry: Shown; alt: string; state: "loading" | "ready" | "failed"; full?: string; message?: string };
+
 const UNDO_MS = 6000;
 
 const keyOf = (owner: MediaOwner) => "date" in owner ? `d:${owner.date}` : `t:${owner.thoughtId}`;
 
 const ownerOf = (key: string): MediaOwner => key.startsWith("d:") ? { date: key.slice(2) } : { thoughtId: Number(key.slice(2)) };
+
+const photoSpace = (meta?: MediaMeta | null) => meta?.width && meta.height ? { "--photo-width": meta.width, "--photo-height": meta.height } as CSSProperties : undefined;
 
 type Pending = { entry: Shown; index: number; timer: ReturnType<typeof setTimeout> };
 
@@ -39,9 +43,11 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   const [elapsed, setElapsed] = useState(0);
   const [undo, setUndo] = useState<Pending | null>(null);
   const pending = useRef<Pending | null>(null);
-  const [viewer, setViewer] = useState<{ url: string; alt: string; width: number; height: number } | null>(null);
+  const [viewer, setViewer] = useState<Viewer | null>(null);
   const urls = useRef(new Set<string>());
   const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const fullPhoto = useRef<AbortController>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
   const ownerKey = keyOf(owner);
@@ -229,23 +235,41 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   const view = async (entry: Shown, alt: string) => {
     if (!entry.meta) return;
     setMessage("");
+    fullPhoto.current?.abort();
+    const controller = new AbortController();
+    fullPhoto.current = controller;
+    setViewer({ entry, alt, state: "loading" });
     try {
-      const url = remember(await openMedia(vault, entry.item, entry.meta));
-      setViewer({ url, alt, width: entry.meta.width ?? 2048, height: entry.meta.height ?? 1536 });
-      requestAnimationFrame(() => dialog.current?.showModal?.());
+      const blob = await openMedia(vault, entry.item, entry.meta, false, undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      setViewer({ entry, alt, state: "ready", full: remember(blob) });
     } catch (error) {
-      fail(error);
+      if (controller.signal.aborted) return;
+      setViewer({ entry, alt, state: "failed", message: error instanceof MediaError ? error.message : "Nowment couldn't load the full photo. Check your connection, then try again." });
     }
   };
 
+  const viewing = viewer !== null;
+  useEffect(() => { if (viewing) dialog.current?.showModal?.(); }, [viewing]);
+  useEffect(() => () => fullPhoto.current?.abort(), []);
+
+  const retryView = () => {
+    if (!viewer) return;
+    closeButton.current?.focus();
+    void view(viewer.entry, viewer.alt);
+  };
+
   const closeViewer = () => {
+    fullPhoto.current?.abort();
     dialog.current?.close?.();
-    forget(viewer?.url);
+    forget(viewer?.full);
     setViewer(null);
   };
 
   const altFor = (entry: Shown) => entry.meta?.caption || `Photo from ${subject}`;
   const empty = state === "ready" && shown.length === 0 && !draft;
+  const picture = viewer?.full ?? viewer?.entry.thumb;
+  const space = photoSpace(viewer?.entry.meta);
   if (!editable && (state !== "ready" || shown.length === 0)) return null;
 
   const pickers = <>
@@ -307,9 +331,16 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     {recording && <p className={styles.recording} role="status" aria-live="polite">Recording {formatDuration(elapsed)} of {formatDuration(MAX_AUDIO_SECONDS)}</p>}
     {busy && <p className={styles.note} role="status">{busy}</p>}
     {message && <p className={styles.error} role="alert">{message}</p>}
-    {viewer && <dialog ref={dialog} className={styles.viewer} aria-label={viewer.alt} onClose={closeViewer} onCancel={closeViewer}>
-      <Image src={viewer.url} alt={viewer.alt} width={viewer.width} height={viewer.height} unoptimized className={styles.full} />
-      <button type="button" className="secondary" onClick={closeViewer}>Close</button>
+    {viewer && <dialog ref={dialog} className={styles.viewer} aria-label={viewer.alt} aria-describedby={`${ids}-viewer`} onClose={closeViewer} onCancel={closeViewer}>
+      {picture
+        ? <Image src={picture} alt={viewer.alt} width={viewer.entry.meta?.width ?? 2048} height={viewer.entry.meta?.height ?? 1536} unoptimized decoding="sync" className={space ? `${styles.full} ${styles.sized}` : styles.full} style={space} />
+        : <div className={space ? `${styles.full} ${styles.sized}` : styles.full} style={space} />}
+      <div className={styles.viewerActions}>
+        <button ref={closeButton} type="button" className="secondary" onClick={closeViewer}>Close</button>
+        {viewer.state === "failed" && <button type="button" className="secondary" onClick={retryView}>Try again</button>}
+        <p id={`${ids}-viewer`} className={styles.viewerNote} role="status">{viewer.state === "loading" && "Loading the full photo…"}</p>
+        {viewer.message && <p className={styles.viewerError} role="alert">{viewer.message}</p>}
+      </div>
     </dialog>}
   </section>;
 }
