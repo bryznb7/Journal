@@ -10,7 +10,7 @@ Go's `net/smtp` sends the message text exactly as given and adds no headers.
 Mail providers' spam filters penalise messages without `Date`, `Message-ID` and `MIME-Version`, and verification and reset links that land in spam look to the user like mail that never came.
 In SMTP the server takes responsibility for a message when it accepts the end of DATA; the `QUIT` that follows only closes the session, and it can still fail (a dropped connection, a server that closes first).
 Sign-up and email change answer 503 `mail_unavailable` when sending fails, and a retry issues a new link that replaces the one already delivered.
-Go's `net/smtp` sets no time limit of its own, and nothing in front of it does either: the api has no write timeout, and Caddy and the web client wait as long as the api does.
+Go's `net/smtp` sets no time limit of its own, and nothing in front of it does either: the api has no write timeout, and Caddy and the web client wait for the answer to a change as long as the api does (the web client limits only reads).
 A mail server that accepts the connection and then goes silent would therefore keep the person who signs up waiting without end, and keep a goroutine and a socket for every background send.
 `DailyCount` warns the operator before the provider's daily quota runs out: its two log lines feed `scripts/ops-alert.sh`, and `NearLimit` feeds `mailNearLimit` on `/api/health`, which an uptime monitor watches.
 A count kept only in the process starts again at 0 after every restart, so a deploy late in a busy day could let the quota run out without the warning.
