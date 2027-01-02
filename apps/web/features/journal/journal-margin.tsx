@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useNowment } from "../../components/app-shell";
 import { icons } from "../../components/icons";
+import { PageLink } from "../../components/page-link";
 import { calendarMonthDays, dayTime, localDateString, longDay, monthName, monthYear } from "../../lib/dates";
 import { thoughtLabel } from "../../lib/search";
 import type { Thought } from "../../lib/types";
@@ -47,8 +48,8 @@ export function MonthCalendar({ prefix, month, date, today, marked, onMonth }: {
         if (today && day.date > today) return <span key={day.date} className={`${styles.cell} ${styles.cellFuture}`}>
           <span className="visually-hidden">{longDay(day.date, today)}, not yet</span><span aria-hidden="true">{day.day}</span>
         </span>;
-        return <Link key={day.date} href={`/journal/${day.date}`} className={cell} aria-current={day.date === date ? "date" : undefined}
-          aria-label={`${longDay(day.date, today ?? day.date)}${isToday ? ", today" : ""}${wrote ? ", journal entry" : ""}`}>{day.day}</Link>;
+        return <PageLink key={day.date} href={`/journal/${day.date}`} className={cell} aria-current={day.date === date ? "date" : undefined}
+          aria-label={`${longDay(day.date, today ?? day.date)}${isToday ? ", today" : ""}${wrote ? ", journal entry" : ""}`}>{day.day}</PageLink>;
       })}
     </div>
     <div className={styles.calFoot}>

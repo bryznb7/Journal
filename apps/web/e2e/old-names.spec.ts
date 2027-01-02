@@ -77,7 +77,7 @@ test("a browser from before the rename stays signed in and unlocked, keeps its d
     expect(moved.databases).toEqual(["nowment-keys"]);
     expect(moved.keys).toContain(`nowment-keys ${id}`);
     expect(moved.extractable).toEqual([false]);
-    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["nowment-static-v14"]);
+    await expect.poll(() => page.evaluate(() => caches.keys())).toEqual(["nowment-static-v15"]);
 
     await page.route("**/api/journal/*", (route) => route.request().method() === "PUT" ? route.abort() : route.fallback());
     await page.goto(`/journal/${DAY}`);

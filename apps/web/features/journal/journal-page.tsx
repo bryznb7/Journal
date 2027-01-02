@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { useNowment, useLocalToday } from "../../components/app-shell";
 import { icons } from "../../components/icons";
+import { PageLink } from "../../components/page-link";
 import { useResetOn } from "../../components/use-reset-on";
 import { calendarMonthDays, isValidDate, localDayRange, longDay } from "../../lib/dates";
 import type { Thought } from "../../lib/types";
@@ -51,8 +50,7 @@ function MonthToggle({ children }: { children: ReactNode }) {
 }
 
 export function JournalPage({ date }: { date: string }) {
-  const { api, setStatus } = useNowment();
-  const router = useRouter();
+  const { api, setStatus, pages } = useNowment();
   const today = useLocalToday(null);
   const [monthChoice, setMonthChoice] = useState({ date, month: date.slice(0, 7) });
   const [monthDates, setMonthDates] = useState<{ month: string; dates: string[] } | null>(null);
@@ -95,11 +93,11 @@ export function JournalPage({ date }: { date: string }) {
       const target = shortcut === "previous" ? shiftDate(date, -1) : shortcut === "next" ? shiftDate(date, 1) : today;
       if (target > today) return;
       event.preventDefault();
-      if (target !== date) router.push(`/journal/${target}`);
+      if (target !== date) pages.open(`/journal/${target}`);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [date, router, today]);
+  }, [date, pages, today]);
 
   const moveMonth = (offset: number) => {
     const value = shiftMonth(month, offset);
@@ -111,23 +109,23 @@ export function JournalPage({ date }: { date: string }) {
   return <div className={styles.page} data-section="journal">
     <nav className={styles.nav} aria-label="Days">
       <div className={styles.steps}>
-        <Link href={`/journal/${previous}`} className={`plain ${styles.step}`} aria-label={`Previous day, ${longDay(previous, today ?? previous)}`} aria-keyshortcuts="Alt+ArrowLeft" title="Previous day (Alt+Left arrow)">
+        <PageLink atOnce href={`/journal/${previous}`} className={`plain ${styles.step}`} aria-label={`Previous day, ${longDay(previous, today ?? previous)}`} aria-keyshortcuts="Alt+ArrowLeft" title="Previous day (Alt+Left arrow)">
           {icons.left}<span className={styles.stepLabel}>Previous day</span>
-        </Link>
+        </PageLink>
         {canNext
-          ? <Link href={`/journal/${next}`} className={`plain ${styles.step} ${styles.stepNext}`} aria-label={`Next day, ${longDay(next, today ?? next)}`} aria-keyshortcuts="Alt+ArrowRight" title="Next day (Alt+Right arrow)">
+          ? <PageLink atOnce href={`/journal/${next}`} className={`plain ${styles.step} ${styles.stepNext}`} aria-label={`Next day, ${longDay(next, today ?? next)}`} aria-keyshortcuts="Alt+ArrowRight" title="Next day (Alt+Right arrow)">
             <span className={styles.stepLabel}>Next day</span>{icons.right}
-          </Link>
+          </PageLink>
           : <button type="button" className={`plain ${styles.step} ${styles.stepNext}`} aria-label="Next day" title="Next day (Alt+Right arrow)" disabled>
             <span className={styles.stepLabel}>Next day</span>{icons.right}
           </button>}
       </div>
       <div className={styles.jumps}>
-        <DateChooser date={date} today={today} onGo={(target) => router.push(`/journal/${target}`)} />
+        <DateChooser date={date} today={today} onGo={(target) => pages.open(`/journal/${target}`)} />
         <MonthToggle><MonthCalendar prefix="journal-narrow" month={month} date={date} today={today} marked={marked} onMonth={moveMonth} /></MonthToggle>
         {today && (isToday
-          ? <Link href={`/journal/${today}`} className={`plain ${styles.tool} ${styles.todayLink}`} aria-current="date" aria-keyshortcuts="Alt+T" title="Today (Alt+T)">Today</Link>
-          : <Link href={`/journal/${today}`} className={`secondary ${styles.tool} ${styles.backToday}`} aria-keyshortcuts="Alt+T" title="Back to today (Alt+T)">Back to today</Link>)}
+          ? <PageLink atOnce href={`/journal/${today}`} className={`plain ${styles.tool} ${styles.todayLink}`} aria-current="date" aria-keyshortcuts="Alt+T" title="Today (Alt+T)">Today</PageLink>
+          : <PageLink atOnce href={`/journal/${today}`} className={`secondary ${styles.tool} ${styles.backToday}`} aria-keyshortcuts="Alt+T" title="Back to today (Alt+T)">Back to today</PageLink>)}
       </div>
     </nav>
     <DayEditor date={date} onSaved={() => setMarkerRevision((revision) => revision + 1)} margin={(details) => <JournalMargin

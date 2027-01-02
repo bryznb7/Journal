@@ -2,6 +2,8 @@ export const API_CONTRACT = 1;
 
 const fail = (message: string, status: number, code: string) => Object.assign(new Error(message), { status, code });
 
+export const unreachable = (e: unknown) => e instanceof TypeError || (e as { code?: unknown } | null)?.code === "timeout" || [502, 503, 504].includes((e as { status?: number } | null)?.status ?? 0);
+
 export type ApiClient = <T>(path: string, init?: RequestInit) => Promise<T>;
 
 export const READ_WAIT_MS = 30_000;

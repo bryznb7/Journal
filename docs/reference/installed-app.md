@@ -18,9 +18,9 @@ Use this page to look up how Nowment installs, what the service worker caches, a
 
 ## Service worker
 
-- The service worker cache is `nowment-static-v14`; `activate` deletes every other cache whose name starts with `nowment-` or the old `daybook-`.
+- The service worker cache is `nowment-static-v15`; `activate` deletes every other cache whose name starts with `nowment-` or the old `daybook-`.
 - A hand-written service worker, `public/sw.js` (scope `/`), is registered by `components/service-worker.tsx` in production and only in a secure context.
-  It precaches `/offline.html`, `/icon-192.png`, `/offline-theme.js`, `/offline.js`, `/fonts/Figtree-Variable.woff2` and `/fonts/Literata-Variable.woff2` (the page has no inline script, so the nonce CSP needs no exception; the two scripts and the two fonts are answered cache-first), serves the offline page for navigations that fail or get 502-504, and caches nothing else; it calls `skipWaiting` and `clients.claim`.
+  It precaches `/offline.html`, `/icon-192.png`, `/offline-theme.js`, `/offline.js`, `/fonts/Figtree-Variable.woff2` and `/fonts/Literata-Variable.woff2` (the page has no inline script, so the nonce CSP needs no exception; the two scripts and the two fonts are answered cache-first), serves the offline page for navigations that fail or get 502-504, and for the one navigation that follows an `unreachable` message from the shell ([ADR 0115](../adr/0115-the-main-pages-are-fetched-ahead.md)), and caches nothing else; it calls `skipWaiting` and `clients.claim`.
 - When any precached file changes, bump `CACHE` and the `// precache-hash` line (SHA-256 over the six files' bytes in `PRECACHE` order; `apps/web/test/service-worker.test.ts` checks it, and `.gitattributes` pins the three text files to LF so the hash is the same on every checkout); any change to `sw.js` itself also bumps `CACHE`.
 - Kill switch: deploy a `sw.js` whose `activate` deletes the `nowment-*` and `daybook-*` caches and calls `registration.unregister()`.
 - The worker also has `push` and `notificationclick` listeners: a push is empty and shows fixed text, and a click focuses an open `/journal/…` window or opens `/journal`.

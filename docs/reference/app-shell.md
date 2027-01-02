@@ -16,6 +16,22 @@ Use this page to look up what surrounds every signed-in page: the session check,
 
 - The app implements dashboard, year in review, week review, life in weeks, journal, memories, thoughts, goals (`/wishlist`), settings (which holds the account panes; `/account` redirects there), print, search, sign-in, sign-up, verification, and password recovery routes.
 
+## Moving between pages
+
+- The five tabs, Previous day, Next day and Today are `PageLink`s with `atOnce` (`components/page-link.tsx`): one second after the page's last open read, and after the window's `load` event, the shell sets `pagesAhead`, their payloads and JavaScript are fetched ahead, and a tap then shows the new page without waiting for the server ([ADR 0115](../adr/0115-the-main-pages-are-fetched-ahead.md)).
+- `/journal` does not count as loaded; its hop to today's page comes first.
+- Nothing is fetched ahead with data saver on or on a 2G connection (`savesData` in `lib/page-reads.ts`); a tap then waits for the server.
+- A page fetched ahead is kept for one hour (`experimental.staleTimes` in `next.config.ts`), in the memory of the tab only.
+- The Journal tab links to `/journal` until the pages are fetched ahead, then to `/journal/{today}`, and works out today again at the tap.
+- `lib/open-pages.ts` loads just before the pages are fetched ahead; until then, or when it does not load, every link waits for the server.
+- A tap opens a page fetched ahead at once only when Nowment answered a request in the last 20 seconds and this device holds no unsent writing.
+  Otherwise the tap asks the server with `HEAD` and leaves the page on the answer; no connection means a full page load, and a newer tap replaces an older one.
+- Scrolling, pointing or typing asks for `/icon-192.png` with `HEAD` when nothing has answered for ten seconds, one request at a time.
+- The first read after a move to Home, a journal day, Thoughts, Memories or Goals decides whether Nowment can be reached: on a network error, a 502 to 504 or a timeout, the shell loads the page in full, which the service worker answers with the offline page.
+  After four seconds without an answer the shell asks for the page with `HEAD`, and after six more it sends the service worker `unreachable`, which answers the next page load with the offline page at once.
+  It waits while a write is under way, while writing is unsent or while a `beforeunload` listener objects, and stays when no service worker is in control or the person used a control on the page.
+- After a script or style fails to load, links make a full page load.
+
 ## Sidebar, top bar and account menu
 
 - The sidebar and account menu are implemented in `apps/web/components/app-shell.tsx`, styled by `components/app-shell.module.css`.

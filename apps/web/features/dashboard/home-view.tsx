@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { icons, type Section } from "../../components/icons";
+import { PageLink } from "../../components/page-link";
 import { dayRange, localDateString, shortDay, weekdayOf } from "../../lib/dates";
 import { dashboardStats, earlierDays, relativeDay, reviewYear, weeklySummary } from "../../lib/dashboard-stats";
 import { markdownToPlain } from "../../lib/markdown";
@@ -39,12 +40,12 @@ function Week({ m }: { m: Model }) {
       <ol className={styles.week} aria-label="Last 7 days">
         {x.week.map((day) => (
           <li key={day.date}>
-            <Link href={`/journal/${day.date}`} className={cx(styles.day, weekend(day.date), day.date === m.today && styles.today)} aria-current={day.date === m.today ? "date" : undefined}>
+            <PageLink href={`/journal/${day.date}`} className={cx(styles.day, weekend(day.date), day.date === m.today && styles.today)} aria-current={day.date === m.today ? "date" : undefined}>
               <span className={styles.dayName}>{weekdayOf(day.date, "short")}</span>
               <span className={styles.dayNum}>{` ${Number(day.date.slice(8))}`}</span>
               <span className="visually-hidden">{day.words ? `, ${words(day.words)}` : ", not written"}</span>
               {day.words ? <span className={styles.dayWords} aria-hidden="true">{day.words.toLocaleString()}</span> : <span className={styles.dayDash} />}
-            </Link>
+            </PageLink>
           </li>
         ))}
       </ol>
@@ -86,20 +87,20 @@ function Earlier({ m }: { m: Model }) {
         <ul className={styles.pile}>
           {written.map((day) => (
             <li key={day.date}>
-              <Link href={`/journal/${day.date}`} className={styles.pastRow}>
+              <PageLink href={`/journal/${day.date}`} className={styles.pastRow}>
                 <span className={cx(styles.pastNumeral, weekend(day.date))} aria-hidden="true">{Number(day.date.slice(8))}</span>
                 <span className={styles.pastDay}>{weekdayOf(day.date)}<span className={styles.pastDate}>{` ${shortDay(day.date, m.today)}`}</span></span>
                 <span className={styles.pastWords}>{words(day.words)}</span>
-              </Link>
+              </PageLink>
             </li>
           ))}
           {open.map((date) => (
             <li key={date}>
-              <Link href={`/journal/${date}`} className={styles.openRow}>
+              <PageLink href={`/journal/${date}`} className={styles.openRow}>
                 <span className={styles.openDate}>{`${weekdayOf(date, "short")} ${Number(date.slice(8))}`}</span>
                 <span className={styles.openText}>Add a few lines</span>
                 {icons.plus}
-              </Link>
+              </PageLink>
             </li>
           ))}
         </ul>
@@ -113,16 +114,16 @@ const ends = (goal: WishlistItem, today: string) => `${goal.endsOn < today ? "En
 function Goals({ m }: { m: Model }) {
   if (!m.goals) return null;
   const list = goalsInProgress(m.goals).slice(0, 3);
-  if (!list.length) return <p className={styles.note}>No goals in progress. <Link href="/wishlist">Add a goal</Link> when you’re ready.</p>;
+  if (!list.length) return <p className={styles.note}>No goals in progress. <PageLink href="/wishlist">Add a goal</PageLink> when you’re ready.</p>;
   return (
     <ul className={styles.goals}>
       {list.map((goal) => (
         <li key={goal.id}>
-          <Link className={styles.goal} href="/wishlist">
+          <PageLink className={styles.goal} href="/wishlist">
             <span className={styles.goalTop}><span className={styles.goalTitle}>{goal.title}</span><span className={styles.percent}>{`${goal.progress}%`}</span></span>
             <span className={styles.bar} aria-hidden="true"><span className={styles.barFill} style={{ "--progress": `${Math.min(100, Math.max(0, goal.progress))}%` } as CSSProperties} /></span>
             {goal.endsOn && <span className={styles.goalEnd}>{ends(goal, m.today)}</span>}
-          </Link>
+          </PageLink>
         </li>
       ))}
     </ul>

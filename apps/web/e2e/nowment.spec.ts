@@ -1153,7 +1153,7 @@ test("client navigation focuses each page h1", async ({ page }, testInfo) => {
     await expect(h1(title)).toBeFocused();
   }
   const journalDays = await daysDuring(async () => {
-    await nav.locator('a[href="/journal"]').click();
+    await nav.locator('a[href^="/journal"]').click();
     await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
     await expect(page).toHaveURL(/\/journal\/\d{4}-\d{2}-\d{2}$/);
   });

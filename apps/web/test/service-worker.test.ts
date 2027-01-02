@@ -124,19 +124,19 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops outdated caches under the old and the new name", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14", "nowment-static-v15", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([PRECACHE]));
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of PRECACHE.map((entry) => entry.slice(1))) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("AC-4: cache name is nowment-static-v14 and PRECACHE is exact", () => {
+test("AC-4: cache name is nowment-static-v15 and PRECACHE is exact", () => {
   const source = read("sw.js").toString();
-  assert.match(source, /const CACHE = "nowment-static-v14"/);
+  assert.match(source, /const CACHE = "nowment-static-v15"/);
   assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/.exec(source)?.[1] ?? "null"), PRECACHE);
 });
 

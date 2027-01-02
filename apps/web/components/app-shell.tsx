@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Fragment,
   createContext,
@@ -21,6 +21,8 @@ import { OFFLINE_USER_KEY, pendingDraftLinks, rememberOfflineUser, signOutDevice
 import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
+import type { openPagesAhead } from "../lib/open-pages";
+import { createArrivals, savesData, watchReads } from "../lib/page-reads";
 import { forgetThisDevice } from "../lib/push";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
@@ -31,6 +33,7 @@ import { appearanceBody, applyThemeColor, createAppearanceChoice, rememberTheme,
 import { ConfirmDialog } from "./confirm-dialog";
 import { UpdateBanner } from "./update-banner";
 import { InstallButton } from "./install-button";
+import { PageLink } from "./page-link";
 import type { Account, AccentColor, AppearanceMode, JournalEntry, Settings } from "../lib/types";
 import { icons, brandMark, sectionIcon, type Section } from "./icons";
 import { SearchPalette } from "./search-palette";
@@ -61,6 +64,8 @@ export type NowmentContext = {
   setTodayWritten(value: boolean): void;
   claimDay(date: string): () => void;
   openSearch(query?: string): void;
+  pagesAhead: boolean;
+  pages: Pick<ReturnType<typeof openPagesAhead>, "open" | "tap">;
 };
 
 export const ShellContext = createContext<NowmentContext | null>(null);
@@ -83,6 +88,7 @@ export function useNowment(): NowmentContext {
   return value;
 }
 
+const todayHref = () => `/journal/${localDateString()}`;
 const reloadPage = () => location.reload();
 
 async function signedOutElsewhere(userId: string | null) {
@@ -121,6 +127,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const isSignedIn = account !== null;
   const userId = account?.id ?? null;
   const pathname = usePathname();
+  const router = useRouter();
   const identity = useMemo(() => createShellIdentity(), []);
   const accountMenu = useRef<HTMLDivElement>(null);
   const accountButton = useRef<HTMLButtonElement | null>(null);
@@ -165,11 +172,33 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
     setStatusValue((previous) => previous.message === message && previous.state === state ? previous : { message, state });
   }, []);
 
-  const plainApi = useMemo(() => createApiClient({
+  const hasUnsent = useCallback(() => {
+    const id = identity.getUserId();
+    try { return !!id && userDraftKeys(localStorage, id).length > 0; } catch { return false; }
+  }, [identity]);
+  const [ahead, setAhead] = useState<ReturnType<typeof openPagesAhead> | null>(null);
+  const pagesAhead = ahead !== null;
+  const pages = useMemo(() => ahead ?? { open: (href: string) => router.push(href), tap: () => false }, [ahead, router]);
+  const arrivals = useMemo(() => createArrivals(() => {
+    if (savesData((navigator as { connection?: Parameters<typeof savesData>[0] }).connection)) return;
+    const start = () => {
+      import("../lib/open-pages").then((code) => setAhead((now) => now ?? code.openPagesAhead({ writing: arrivals.writing, hasUnsent, push: router.push, load: fullPageLoad })), () => {});
+    };
+    if (document.readyState === "complete") start();
+    else addEventListener("load", start, { once: true });
+  }), [hasUnsent, router]);
+  useEffect(() => {
+    if (!ahead) return;
+    arrivals.follow(ahead.wayOut);
+    return ahead.watch();
+  }, [ahead, arrivals]);
+  useEffect(() => arrivals.show(pathname), [arrivals, pathname]);
+
+  const plainApi = useMemo(() => watchReads(createApiClient({
     getUserId: identity.getUserId,
     onUnauthenticated: () => signedOutElsewhere(identity.getShellUserId()),
     onOutdated: () => setOutdated(true)
-  }), [identity]);
+  }), arrivals), [arrivals, identity]);
   const vault = useMemo(() => journalKey && userId ? createVault(journalKey, Number(userId)) : null, [journalKey, userId]);
   const api = useMemo(() => vault ? createSealedApi(plainApi, vault) : plainApi, [plainApi, vault]);
   const readJournalKey = useCallback(() => {
@@ -389,7 +418,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const visibleDark = ready && (settings.appearanceMode === "dark" || (settings.appearanceMode === "system" && matchMedia("(prefers-color-scheme: dark)").matches));
   const encryption = signedIn?.encryption;
   const unlocked = !!vault && encryption === "on";
-  const context = signedIn && userId && vault ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, plainApi, vault, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch } : null;
+  const context = signedIn && userId && vault ? { userId, account: signedIn, updateAccount: setAccount, signOut, api, plainApi, vault, settings, applySettings, settingsWriter, settingsLocked, acceptSettings, lockSettings, unlockSettings, suspendSettings, resumeSettings, setStatus, today, todayWritten, setTodayWritten, claimDay, openSearch, pagesAhead, pages } : null;
 
   const unwritten = ready && todayWritten === false;
   const toggleMenu = (button: HTMLButtonElement) => { accountButton.current = button; setMenuOpen(!menuOpen); };
@@ -399,11 +428,11 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const shortcut = isMac ? "⌘ K" : "Ctrl K";
   const navLinks = (kind: "side" | "tab") => navigation.map(([label, href, section]) => (
     <li key={href}>
-      <Link className={kind === "side" ? styles.navLink : styles.tab} href={href} aria-current={page(isCurrent(href))}>
+      <PageLink atOnce className={kind === "side" ? styles.navLink : styles.tab} href={section === "journal" && pagesAhead ? todayHref() : href} hrefNow={section === "journal" && pagesAhead ? todayHref : undefined} aria-current={page(isCurrent(href))}>
         {sectionIcon(section)}
         <span className={styles.navLabel}>{label}</span>
         {section === "journal" && unwritten && <><span className="visually-hidden">, today not written yet</span><i className={styles.dot} aria-hidden="true" /></>}
-      </Link>
+      </PageLink>
     </li>
   ));
   const reviewLinks = (close?: () => void) => <ul className={styles.navList}>
@@ -424,7 +453,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div className={`app-shell ${styles.shell}`}>
         <header className={styles.topBar}>
-          <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></Link>
+          <PageLink className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></PageLink>
           <div className={styles.topActions}>
             <button type="button" className={styles.iconButton} aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
             {accountToggle(styles.iconButton, avatar, `Account menu for ${name}`)}
@@ -432,7 +461,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         </header>
         <aside className={styles.sidebar} id="app-sidebar" aria-label="Sidebar">
           <div className={styles.sideTop}>
-            <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></Link>
+            <PageLink className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></PageLink>
             <button type="button" className={styles.collapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="app-sidebar" onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
           <button type="button" className={styles.searchButton} aria-label="Search your journal" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={() => openSearch()}>

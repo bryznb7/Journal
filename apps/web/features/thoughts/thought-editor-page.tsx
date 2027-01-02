@@ -9,6 +9,7 @@ import { EditorMode, type EditorView } from "../../components/editor-mode";
 import { icons } from "../../components/icons";
 import { Markdown } from "../../components/markdown";
 import { MediaStrip } from "../../components/media-strip";
+import { PageLink } from "../../components/page-link";
 import { PlaceControl } from "../../components/place-control";
 import type { Place } from "../../lib/place";
 import { usePopover } from "../../components/use-popover";
@@ -222,7 +223,7 @@ function ThoughtEditor({ id, typesVersion, filters, onSaved }: { id: number | nu
   return <section className={`leaf leaf-perforated ${styles.leaf}`} aria-labelledby="thought-leaf-title">
     <h2 id="thought-leaf-title" className="visually-hidden">{id === null ? "New thought" : "Edit thought"}</h2>
     <div className={styles.top}>
-      <Link href={thoughtsHref("/thoughts", filters)} className={styles.back}>{icons.left}Thoughts</Link>
+      <PageLink href={thoughtsHref("/thoughts", filters)} className={styles.back}>{icons.left}Thoughts</PageLink>
       <div className={styles.typePicker} ref={typeRoot}>
         <button ref={typeButton} type="button" className={styles.typeButton} aria-expanded={typeOpen} aria-controls="thought-type-menu" disabled={!ready} onClick={toggleType}>
           <TypeDot types={types} typeId={chosenType?.id ?? null} /><span className="visually-hidden">Type: </span>{chosenType?.name ?? "No type"}{chevron}

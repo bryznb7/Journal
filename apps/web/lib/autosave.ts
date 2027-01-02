@@ -1,3 +1,5 @@
+import { unreachable } from "./api";
+
 export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed" | "Offline" | "Account changed" | "Outdated";
 
 const activeWrites = new Map<string, Promise<void>>();
@@ -6,8 +8,6 @@ export function saveFailureMessage(error: unknown): string {
   const failure = error as { code?: unknown; message?: unknown } | null;
   return failure?.code === "storage_full" && typeof failure.message === "string" && failure.message ? failure.message : "Save failed";
 }
-
-const unreachable = (e: unknown) => e instanceof TypeError || (e as { code?: unknown } | null)?.code === "timeout" || [502, 503, 504].includes((e as { status?: number } | null)?.status ?? 0);
 
 export function createAutosaver(options: {
   draftKey: string;
