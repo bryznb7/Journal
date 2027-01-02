@@ -6,10 +6,16 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
+	"time"
 
 	"nowment/api/internal/auth"
 	"nowment/api/internal/thoughts"
 )
+
+const downloadChunkBytes = 256 * 1024
+
+var downloadStall = 5 * time.Minute
 
 type apiError struct {
 	Status  int
@@ -73,7 +79,14 @@ func writeJSONBytes(response http.ResponseWriter, status int, body []byte) {
 	response.Header().Set("Content-Type", "application/json; charset=utf-8")
 	response.Header().Set("Cache-Control", "no-store")
 	response.WriteHeader(status)
-	_, _ = response.Write(body)
+	controller := http.NewResponseController(response)
+	for chunk := range slices.Chunk(body, downloadChunkBytes) {
+		_ = controller.SetWriteDeadline(time.Now().Add(downloadStall))
+		if _, err := response.Write(chunk); err != nil {
+			return
+		}
+	}
+	_ = controller.SetWriteDeadline(time.Time{})
 }
 
 func writeError(response http.ResponseWriter, err apiError) {

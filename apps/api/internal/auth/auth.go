@@ -229,6 +229,11 @@ func cookieDigest(r *http.Request) ([32]byte, bool) {
 	return sha256.Sum256(token), true
 }
 
+func SessionDigest(r *http.Request) [32]byte {
+	digest, _ := cookieDigest(r)
+	return digest
+}
+
 func (s *Service) session(r *http.Request) (Account, int64, [32]byte, error) {
 	hash, ok := cookieDigest(r)
 	if !ok {

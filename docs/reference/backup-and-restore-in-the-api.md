@@ -10,7 +10,7 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 - `GET /api/backup` answers the sealed schema 6 document (`BackupSchemaVersion`): every text is an envelope as stored, each day also carries its sealed `excerpt` and plain `words`, and each day and thought carries its `place` envelope or `null`.
 - The backup holds no photos or audio; a restore keeps the items of days and deletes those of thoughts (see [Photos and audio in the API](photos-and-audio-in-the-api.md)).
 - `POST /api/restore` accepts at most 72 MiB (`maxRestoreBodyBytes`), so `GET /api/backup` builds the indented document first and returns 413 `backup_too_large` instead of the document when it is larger; every exported backup is therefore restorable.
-- The document carries `ETag: "<BackupSchemaVersion>-<content_rev>"` (ADR 0097), and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read and without reading the rows; the 304 still takes the heavy-read slot.
+- The document carries `ETag: "<BackupSchemaVersion>-<content_rev>"` (ADR 0097), and a request whose `If-None-Match` equals it gets 304 with `Cache-Control: no-store` and no body, after one counter read, without reading the rows and without taking the heavy-read slot, so it is answered while another device downloads.
 - `ExportBackup` reads settings, entries, thought types, thoughts and wishlist in one read-only REPEATABLE READ transaction, so a write from another device during the export cannot leave a thought whose type is missing.
 
 ## Restore
@@ -26,6 +26,9 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 ## Heavy reads
 
 - `GET /api/backup` (both forms), `POST /api/restore`, `POST /api/import`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews` share one in-flight slot per account (`heavyReads` in `heavy_reads.go`): a second request waits up to `heavyReadWait` (10 s) for the slot, then gets 429 `rate_limited` without a store call, so another device's export does not break conflict recovery or the backup download (a client that disconnects while waiting is dropped silently).
+- `GET /api/backup` releases the slot once its document is built, before the first byte is sent, so a slow download holds up nothing else of the account.
+- One signed-in device has one download at a time and an account has one, in either form, while its other devices take one of `maxExtraDownloads` (2) places that all accounts share; a download without a place waits `heavyReadWait` and then gets 429 `rate_limited`.
+- A download whose client takes nothing for `downloadStall` (5 minutes) is cut off; a slow one that keeps moving has no time limit.
 - A restore or an import also takes one of `maxConcurrentRestores` (2) server-wide slots, waiting up to `heavyReadWait` and then answering 503 `busy`; it takes both slots before reading its body, because buffering and decoding up to 72 MiB is what uses the memory.
 - `GET /api/journal/versions/{date}/{id}` reads one text, like `GET /api/journal/{date}`, and takes no slot, so an export never delays opening a version.
 
