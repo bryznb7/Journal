@@ -159,7 +159,7 @@ for (const [name, opts, check] of [
   test(`load test exits 1 on ${name}`, async () => {
     const s = await stack(opts);
     try {
-      const r = await load(s);
+      const r = await load(s, ['--minutes', '0.01']);
       assert.equal(r.code, 1, r.stderr);
       check(JSON.parse(r.stdout));
     } finally {

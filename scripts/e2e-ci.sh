@@ -56,6 +56,19 @@ unset COMPOSE_ENV_FILES
 export COMPOSE_DISABLE_ENV_FILE=1
 auth=$root/apps/web/.auth
 compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
+
+if [ "${1:-}" = images ]; then
+  if [ $# -ne 1 ] || [ -n "${NOWMENT_E2E_RELEASE_ENV:-}" ]; then
+    echo "usage: bash scripts/e2e-ci.sh images, without NOWMENT_E2E_RELEASE_ENV" >&2
+    exit 2
+  fi
+  compose pull --quiet --ignore-buildable &
+  pull=$!
+  compose build --quiet
+  wait "$pull"
+  exit 0
+fi
+
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then compose logs --no-color --tail 200 api web proxy >&2 || true; fi

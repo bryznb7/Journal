@@ -24,7 +24,7 @@ The runs that do not check latency pass `--p95-ms 10000`, so a slow machine does
 Switching `cli` or `run` to `spawnSync` hangs the test until the CLI's own deadline.
 A certificate switch inside `scripts/ops-check.mjs`, as it once had, would let a stray variable in the owner's shell replace the trusted roots of the production check; Node's own variable only adds to them.
 A rate that is too low passes the check, as it did before.
-No root test depends on a quiet machine, so `npm test` runs them all side by side.
+No root test depends on a quiet machine, so `npm run test:windows` runs its three files side by side.
 
 ## Code
 
