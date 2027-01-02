@@ -116,3 +116,4 @@ A record that no longer holds is not deleted: set its status to `Superseded by N
 | [0100](0100-ci-runs-only-what-a-change-can-affect.md) | Repository | CI runs only what a change can affect, and skips a job whose inputs already passed |
 | [0101](0101-one-mandate-lets-a-large-change-run-unattended.md) | Repository | One mandate, given with the ticket breakdown, lets a large change build and merge its tickets unattended; releases and real data stay the owner's |
 | [0102](0102-unsent-changes-outlive-a-deleted-thought.md) | Web | Unsent changes outlive a thought deleted elsewhere, and can be saved as a new thought, copied or discarded |
+| [0110](0110-home-reads-from-indexes-and-a-save-pays-for-one.md) | API | Home reads dates, word counts and the latest thoughts from indexes, and a day's save pays for one more index entry |

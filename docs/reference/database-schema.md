@@ -76,6 +76,10 @@ Constraints:
 - `daily_entries_place_check`: `CHECK (((place IS NULL) OR (is_envelope(place) AND (octet_length(place) <= 1500))))`
 - `daily_entries_words_check`: `CHECK ((words >= 0))`
 
+Indexes beyond those the constraints make:
+
+- `daily_entries_user_date_words`: `daily_entries USING btree (user_id, date) INCLUDE (words)`
+
 Triggers:
 
 - `daily_entries_storage_delete`: `AFTER DELETE REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION count_storage_bytes()`
@@ -338,6 +342,7 @@ Indexes beyond those the constraints make:
 
 - `thoughts_user_created`: `thoughts USING btree (user_id, created_at DESC, id DESC)`
 - `thoughts_user_type_updated`: `thoughts USING btree (user_id, type_id, updated_at DESC, id DESC)`
+- `thoughts_user_updated`: `thoughts USING btree (user_id, updated_at DESC, id DESC)`
 
 Triggers:
 

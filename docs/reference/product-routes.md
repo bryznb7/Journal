@@ -27,9 +27,10 @@ Encryption, photos and audio, places, reminders, backup and import each have the
 ## Reviews and the dashboard
 
 - `GET /api/review/year/{year}` returns aggregates (`daysWritten`, `totalWords`, `longestEntry`, `busiestWeekday`, `longestStreak`, each stat null when the year is empty) and `days`, a `{date, words}` entry for each written day of that year oldest first (empty for an empty year), for any four-digit year; the dashboard `activity` covers only 370 days, so the year view uses this endpoint for its totals and its month calendars.
-- `GET /api/review/written-days` returns `{dates}`, the date of every written journal entry of the account (`words > 0`), oldest first (`ListWrittenDates`, one range of the `daily_entries` primary key), about 13 bytes per written day; Life in weeks (`/life`) reads it (ADR 0072).
+- `GET /api/review/written-days` returns `{dates}`, the date of every written journal entry of the account (`words > 0`), oldest first (`ListWrittenDates`, one range of the index `daily_entries_user_date_words`), about 13 bytes per written day; Life in weeks (`/life`) reads it (ADR 0072).
 - `GET /api/dashboard` includes an `activity` array of `{date, words}` for every written entry from 370 days before `today` through `today`, oldest first; Home and `/week` read it.
 - The week review also reads `GET /api/journal/{date}` for up to eight days (the week's written days and the year-ago day) for first lines and an excerpt, and leaves out any that fails.
+- The dashboard's word counts and dates come from `daily_entries_user_date_words` and its three latest thoughts from `thoughts_user_updated`, so it does not read a row per day or every thought ([ADR 0110](../adr/0110-home-reads-from-indexes-and-a-save-pays-for-one.md)).
 
 ## Version history routes
 
