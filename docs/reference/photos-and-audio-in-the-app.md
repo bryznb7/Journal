@@ -31,6 +31,7 @@ The decision is [ADR 0077](../adr/0077-photos-and-audio.md).
 - "Try again" sends the same id.
   A 409 `media_exists` counts as saved only when the list of that day or thought holds the id with the same kind and size and its thumbnail opens.
   Otherwise the strip says it couldn't check.
+- When a day's or thought's own list already holds an unsaved photo (same id, kind and size) and its thumbnail opens, the photo counts as saved and an upload of it still under way is stopped.
 - "Discard" drops the photo and also sends `DELETE /api/media/{id}`, because an upload whose answer was lost may have been stored.
 - On other pages the shell shows "Photos not saved:" with a link to each day or thought that has a failed photo, and "Discard".
 - While any photo is unsaved, leaving or reloading the page asks first (`beforeunload`), and signing out asks "Sign out and lose unsaved photos?".

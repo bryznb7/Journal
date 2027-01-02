@@ -194,14 +194,18 @@ test("leaving the page warns while a photo is unsaved, and previews are revoked 
   assert.equal(uploads.list().length, 0);
 });
 
-test("a failed upload that turns up in the day's list is no longer unsaved", async () => {
-  const { uploads, posts, account } = await setup();
+test("an upload that turns up in the day's list is saved, unless another size or kind has its id", async () => {
+  const { uploads, posts, store, saved, account } = await setup();
   uploads.add(account, day, photo("one"));
   await until(() => posts.length === 1, "the upload starts");
-  uploads.found(posts[0].id);
-  assert.equal(uploads.list().length, 1, "an upload under way waits for its own answer");
-  posts[0].refuse(new TypeError("Failed to fetch"));
-  await until(() => uploads.list()[0].failure !== null, "it fails");
-  uploads.found(posts[0].id);
+  const item = await store(posts[0]);
+  uploads.found({ ...item, bytes: item.bytes + 1 });
+  uploads.found({ ...item, kind: "audio" });
+  assert.equal(uploads.list().length, 1);
+  uploads.found(item);
   assert.equal(uploads.list().length, 0);
+  assert.deepEqual(saved.map((done) => done.item.id), [item.id]);
+  posts[0].answer();
+  await settle();
+  assert.equal(saved.length, 1, "the late answer does not save it again");
 });

@@ -95,7 +95,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       .then(async (list) => {
         const described = await Promise.all(list.items.map((item) => describe(item, controller.signal)));
         if (controller.signal.aborted) return;
-        for (const entry of described) if (entry.thumb) mediaUploads.found(entry.item.id);
+        for (const entry of described) if (entry.thumb) mediaUploads.found(entry.item);
         setUploads(mediaUploads.list());
         setShown((current) => [...described, ...current.filter((entry) => !described.some(({ item }) => item.id === entry.item.id))]);
         setState("ready");

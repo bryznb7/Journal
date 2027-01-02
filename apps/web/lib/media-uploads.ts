@@ -13,10 +13,12 @@ export const unconfirmedUpload = "Nowment couldn't check whether it was saved. T
 
 const unreachable = "Can't reach Nowment.";
 
-async function storedUpload({ api, vault }: Account, { id, owner, prepared }: Upload, fetcher?: FetchBytes): Promise<MediaItem> {
-  const { items } = await listMedia(api, owner);
-  const item = items.find((candidate) => candidate.id === id);
-  if (!item || item.kind !== prepared.kind || item.bytes !== prepared.file.size + SEAL_OVERHEAD) throw new MediaError(unconfirmedUpload);
+const isUpload = (item: MediaItem, { id, prepared }: Upload) => item.id === id && item.kind === prepared.kind && item.bytes === prepared.file.size + SEAL_OVERHEAD;
+
+async function storedUpload({ api, vault }: Account, upload: Upload, fetcher?: FetchBytes): Promise<MediaItem> {
+  const { items } = await listMedia(api, upload.owner);
+  const item = items.find((candidate) => isUpload(candidate, upload));
+  if (!item) throw new MediaError(unconfirmedUpload);
   try {
     await openMedia(vault, item, await openMeta(vault, item), true, fetcher);
   } catch {
@@ -33,6 +35,7 @@ function failureText(error: unknown): string {
 export function createMediaUploads(fetcher?: FetchBytes) {
   let uploads: readonly Upload[] = [];
   let turn: Promise<void> = Promise.resolve();
+  let sending: { id: string; stop: AbortController } | null = null;
   const accounts = new Map<string, Account>();
   const watchers = new Set<(saved?: SavedUpload) => void>();
 
@@ -62,9 +65,11 @@ export function createMediaUploads(fetcher?: FetchBytes) {
     const upload = uploads.find((candidate) => candidate.id === id);
     const account = accounts.get(id);
     if (!upload || !account || upload.failure !== null) return;
+    const stop = new AbortController();
+    sending = { id, stop };
     try {
-      if ((await account.api<{ id: string }>("/api/auth/me")).id !== account.userId) throw new Error(accountChanged);
-      const item = await uploadMedia(account.api, account.vault, upload.owner, upload.prepared, id)
+      if ((await account.api<{ id: string }>("/api/auth/me", { signal: stop.signal })).id !== account.userId) throw new Error(accountChanged);
+      const item = await uploadMedia(account.api, account.vault, upload.owner, upload.prepared, id, stop.signal)
         .catch((error) => { if ((error as { code?: string }).code !== "media_exists") throw error; return storedUpload(account, upload, fetcher); });
       drop(id, item);
     } catch (error) {
@@ -96,8 +101,10 @@ export function createMediaUploads(fetcher?: FetchBytes) {
       drop(id);
       void deleteMedia(account.api, id).catch(() => {});
     },
-    found(id: string) {
-      if (uploads.find((upload) => upload.id === id)?.failure) drop(id);
+    found(item: MediaItem) {
+      if (!uploads.some((upload) => isUpload(item, upload))) return;
+      if (sending?.id === item.id) sending.stop.abort();
+      drop(item.id, item);
     },
     clear() { for (const upload of uploads) drop(upload.id); }
   };

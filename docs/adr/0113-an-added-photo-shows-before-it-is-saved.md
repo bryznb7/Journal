@@ -30,6 +30,7 @@ A photo can be sent long after it was added, so the browser checks just before t
 A retry sends the same id, so the server cannot store the photo twice.
 It answers 409 `media_exists` when the account already has that id, but also when only a file is there and no row, so the 409 alone does not count as saved.
 The browser counts the photo as saved only when the list for that day or thought holds the id with the same kind and size, and its details and thumbnail open with the journal key.
+The same proof counts when the strip loads its own list while the upload is under way or has failed; the upload is then stopped, so it cannot store the photo again after the person deletes it.
 "Discard" also asks the server to delete the id, because a failed upload may have arrived.
 
 ## Consequences

@@ -140,9 +140,9 @@ export async function sealPrepared(vault: Vault, id: string, prepared: Prepared)
   return form;
 }
 
-export async function uploadMedia(api: ApiClient, vault: Vault, owner: MediaOwner, prepared: Prepared, id = newMediaId()): Promise<MediaItem> {
+export async function uploadMedia(api: ApiClient, vault: Vault, owner: MediaOwner, prepared: Prepared, id = newMediaId(), signal?: AbortSignal): Promise<MediaItem> {
   const body = await sealPrepared(vault, id, prepared);
-  return api<MediaItem>(`/api/media?id=${id}&kind=${prepared.kind}&${ownerQuery(owner)}`, { method: "POST", body });
+  return api<MediaItem>(`/api/media?id=${id}&kind=${prepared.kind}&${ownerQuery(owner)}`, { method: "POST", body, signal });
 }
 
 export function listMedia(api: ApiClient, query: MediaOwner | { from: string; to: string } | null, signal?: AbortSignal): Promise<MediaList> {

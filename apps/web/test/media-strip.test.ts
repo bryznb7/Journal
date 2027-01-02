@@ -11,7 +11,7 @@ import { mediaUploads } from "../lib/media-uploads";
 import { createVault, type Vault } from "../lib/vault";
 import { button, field, renderPage, setText } from "./page";
 
-type Post = { id: string; path: string; answer(): void; refuse(error: unknown): void };
+type Post = { id: string; path: string; signal?: AbortSignal | null; arrive(): MediaItem; answer(): void; refuse(error: unknown): void };
 
 let root: Root;
 let vault: Vault;
@@ -34,15 +34,16 @@ const plainApi = (async (path: string, init: RequestInit = {}): Promise<unknown>
   return new Promise<MediaItem>((resolve, reject) => {
     const [, id, kind, date, thought] = /id=([0-9a-f]{32})&kind=(photo|audio)&(?:date=(.+)|thoughtId=(.+))/.exec(path)!;
     const form = init.body as FormData;
-    posts.push({
-      id, path, refuse: reject,
-      answer() {
-        const item: MediaItem = { id, kind: kind as MediaItem["kind"], date: date ?? null, thoughtId: thought ? Number(thought) : null, bytes: 1, thumbBytes: 0, meta: form.get("meta") as string, createdAt: "2026-12-09T10:00:00.000Z" };
-        stored.push(item);
-        files.set(`/api/media/${id}`, form.get("file") as Blob);
-        resolve(item);
-      }
-    });
+    const file = form.get("file") as Blob;
+    const thumb = form.get("thumb") as Blob | null;
+    const arrive = () => {
+      const item: MediaItem = { id, kind: kind as MediaItem["kind"], date: date ?? null, thoughtId: thought ? Number(thought) : null, bytes: file.size, thumbBytes: thumb?.size ?? 0, meta: form.get("meta") as string, createdAt: "2026-12-09T10:00:00.000Z" };
+      stored.push(item);
+      files.set(`/api/media/${id}`, file);
+      if (thumb) files.set(`/api/media/${id}/thumb`, thumb);
+      return item;
+    };
+    posts.push({ id, path, signal: init.signal, refuse: reject, arrive, answer() { resolve(arrive()); } });
   });
 }) as ApiClient;
 
@@ -226,6 +227,52 @@ test("a recording is sent at once while a photo upload hangs", async () => {
     Reflect.deleteProperty(globalThis, "MediaRecorder");
     Reflect.deleteProperty(navigator, "mediaDevices");
   }
+});
+
+for (const order of ["before the failure", "between the failure and the tap", "after the tap"]) test(`a lost answer whose photo turns up in a list ${order} leaves one saved photo and nothing unsaved`, async () => {
+  await open({ date: "2026-12-09" }, "9 December");
+  await addPhoto("Beach");
+  await until(() => posts.length === 1, "the upload starts");
+  await act(async () => { posts[0].arrive(); });
+  let release = () => {};
+  holdList = new Promise((resolve) => { release = resolve; });
+  await open({ date: "2026-12-10" }, "10 December");
+  await open({ date: "2026-12-09" }, "9 December");
+  const listed = async () => {
+    await act(async () => release());
+    await until(() => !text().includes("Loading photos and audio"), "the list loads");
+  };
+  const lost = async (post: Post) => { await act(async () => post.refuse(new TypeError("Failed to fetch"))); };
+
+  if (order === "before the failure") {
+    await listed();
+    assert.deepEqual(openers(), ["Open Beach"]);
+    await lost(posts[0]);
+  } else {
+    await lost(posts[0]);
+    await until(() => button("Try again saving Beach") !== undefined, "the failure shows");
+    assert.deepEqual(openers(), [], "not shown as saved without proof");
+    if (order === "after the tap") {
+      await press(button("Try again saving Beach"), "Try again");
+      await until(() => posts.length === 2, "the retry is sent");
+      assert.deepEqual(openers(), []);
+    }
+    await listed();
+    if (order === "after the tap") {
+      assert.equal(posts[1].signal?.aborted, true, "the retry stops, so it cannot store the photo again after a delete");
+      await lost(posts[1]);
+    }
+  }
+
+  await until(() => openers().length === 1, "the photo shows as saved");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  assert.deepEqual(openers(), ["Open Beach"]);
+  assert.equal(stored.length, 1);
+  assert.deepEqual(mediaUploads.list(), [], "nothing is left in the line");
+  assert.doesNotMatch(text(), /[Nn]ot saved/);
+  const leaving = new window.Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(leaving);
+  assert.equal(leaving.defaultPrevented, false, "leaving does not warn");
 });
 
 test("a photo saved while the day's list is still loading stays in the strip", async () => {
