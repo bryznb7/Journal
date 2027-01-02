@@ -223,6 +223,32 @@ test("offline autosave retries on reconnect", async ({ context, page }) => {
   expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBeNull();
 });
 
+test("autosave lands within seconds of the server's return, with no reconnect event", async ({ page }) => {
+  await page.goto("/journal/2026-09-02");
+  const key = `nowment:${await userIdOf(page)}:journal:2026-09-02`;
+  const editor = page.getByRole("textbox", { name: JOURNAL_PROMPT });
+  await expect(editor).toBeEnabled();
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 1000);
+  let tries = 0;
+  await page.route("**/api/**", (route) => { tries++; return route.fulfill({ status: 502 }); });
+  await editor.fill("Synthetic draft while the server is away");
+  await page.clock.runFor(700);
+  await expect(page.getByRole("status").filter({ hasText: OFFLINE })).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    const before = tries;
+    await expect.poll(async () => { await page.clock.runFor(1000); return tries; }, { timeout: 15_000, intervals: [50] }).toBeGreaterThan(before);
+  }
+  expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe("Synthetic draft while the server is away");
+  await page.unroute("**/api/**");
+  let seconds = 0;
+  await expect.poll(async () => {
+    if (seconds < 8) { seconds++; await page.clock.runFor(1000); }
+    return page.evaluate((k) => localStorage.getItem(k), key);
+  }, { timeout: 15_000, intervals: [100] }).toBeNull();
+  await expect(savedStatus(page)).toBeVisible();
+});
+
 test("stale draft shows a conflict and sends nothing until the user chooses", async ({ page }) => {
   await page.goto("/dashboard");
   const key = `nowment:${await userIdOf(page)}:journal:2026-09-02`;

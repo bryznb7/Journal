@@ -32,6 +32,7 @@ test("AC-18: the hook adopts session drafts before creating the saver and retrie
   assert.match(source, /const (\w+) = watchReconnect\(/);
   const stop = source.match(/const (\w+) = watchReconnect\(/)![1];
   assert.match(source, new RegExp(`return \\(\\) => \\{ ${stop}\\(\\);`));
+  assert.match(source, /reconnectWillTell: \(\) => reconnectWillTell\(navigator, document\)/);
 });
 
 test("AC-19: sign-out confirms before deleting drafts and account deletion clears them", () => {

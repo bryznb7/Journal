@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAutosaver, saveFailureMessage, watchReconnect } from "../lib/autosave";
+import { createAutosaver, reconnectWillTell, saveFailureMessage, watchReconnect } from "../lib/autosave";
 import { adoptSessionDraft } from "../lib/drafts";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -12,7 +12,7 @@ const mapStorage = (values = new Map<string, string>()) => ({
   removeItem: (key: string) => { values.delete(key); }
 });
 
-function setup(save: (value: string) => Promise<void>, extra: { verify?: () => Promise<void>; base?: () => string; storage?: Store } = {}) {
+function setup(save: (value: string) => Promise<void>, extra: { verify?: () => Promise<void>; base?: () => string; storage?: Store; reconnectWillTell?: () => boolean } = {}) {
   const fallback = mapStorage();
   const values = fallback.values;
   let scheduled: (() => void) | undefined;
@@ -21,7 +21,7 @@ function setup(save: (value: string) => Promise<void>, extra: { verify?: () => P
   const errors: unknown[] = [];
   const draftKey = "nowment:user_alice:journal:2026-09-07";
   const saver = createAutosaver({
-    draftKey, save, storage: extra.storage ?? fallback, verify: extra.verify, base: extra.base,
+    draftKey, save, storage: extra.storage ?? fallback, verify: extra.verify, base: extra.base, reconnectWillTell: extra.reconnectWillTell,
     onStatus: (value, error) => { statuses.push(value); errors.push(error); },
     setTimer: (callback, delay) => { scheduled = callback; delays.push(delay); return 1; },
     clearTimer: () => { scheduled = undefined; }
@@ -202,6 +202,53 @@ for (const [name, failure] of [["TypeError", offlineError], ["503", () => Object
     assert.equal(values.get(draftKey), "keep");
   });
 }
+
+for (const [name, failure] of [
+  ["TypeError", offlineError],
+  ["502", () => Object.assign(new Error("x"), { status: 502 })],
+  ["503 session_unavailable", () => Object.assign(new Error("x"), { status: 503, code: "session_unavailable" })]
+] as const) {
+  test(`while no event will tell of the server's return, ${name} failures retry at most 5 s apart and never in step`, async () => {
+    const { saver, values, delays, draftKey, fire } = setup(async () => { throw failure(); }, { reconnectWillTell: () => false });
+    saver.input("keep");
+    await saver.flush();
+    for (let i = 0; i < 40; i++) await fire();
+    const [first, ...rest] = delays.slice(1);
+    assert.equal(first, 2000);
+    assert.ok(rest.every((delay) => delay >= 3000 && delay <= 5000), rest.join());
+    assert.ok(new Set(rest.slice(1)).size > 30);
+    assert.equal(values.get(draftKey), "keep");
+  });
+}
+
+test("the retries slow down while an event will tell of the return, and speed up again after", async () => {
+  let told = true;
+  const { saver, delays, fire } = setup(async () => { throw offlineError(); }, { reconnectWillTell: () => told });
+  saver.input("keep");
+  await saver.flush();
+  for (let i = 0; i < 6; i++) await fire();
+  assert.equal(delays.at(-1), 60000);
+  told = false;
+  await fire();
+  assert.ok(delays.at(-1)! <= 5000);
+  told = true;
+  await fire();
+  assert.equal(delays.at(-1), 60000);
+});
+
+test("a server that answers busy is not away, so its retries keep slowing down", async () => {
+  const { saver, delays, fire } = setup(async () => { throw Object.assign(new Error("x"), { status: 503, code: "busy" }); }, { reconnectWillTell: () => false });
+  saver.input("keep");
+  await saver.flush();
+  for (let i = 0; i < 5; i++) await fire();
+  assert.deepEqual(delays.slice(1), [2000, 4000, 8000, 16000, 32000, 60000]);
+});
+
+test("reconnectWillTell is true while the device is offline or the tab is hidden", () => {
+  assert.equal(reconnectWillTell({ onLine: true }, { visibilityState: "visible" }), false);
+  assert.equal(reconnectWillTell({ onLine: false }, { visibilityState: "visible" }), true);
+  assert.equal(reconnectWillTell({ onLine: true }, { visibilityState: "hidden" }), true);
+});
 
 test("server rejections are plain failures with no backoff", async () => {
   for (const failure of [new Error("Request failed."), Object.assign(new Error("x"), { status: 500 }), new Error("You are signed out.")]) {

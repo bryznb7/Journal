@@ -20,7 +20,9 @@ A cancelled saver (the user moved to another day or thought) still removes the d
 When another tab wrote a different draft to the same key during a save, this tab reports "Saved securely" but leaves that draft's `:base` alone, so it still opens as a conflict.
 When the stored draft disappears while the saver holds it (another tab signed out or deleted the account), the saver drops it rather than writing it back (`purged`).
 A failure to write `:base` is ignored: the draft itself is kept, and a stale base only costs a conflict prompt.
-While offline the backoff timer owns the next attempt, and nothing else starts one.
+While offline the backoff timer owns the next attempt, and only `online`, the tab becoming visible or the person's own typing or retry starts one sooner.
+The browser announces neither a server restart nor the end of an outage, so a visible tab with a connection retries every 3 to 5 s; the random gap keeps tabs from retrying in step when the server returns (changed 2027-01-02: every retry used to back off to 60 s, so writing could wait a minute after the server was back).
+The gap still doubles up to 60 s while the browser is offline or the tab is hidden, because an event ends that wait (`reconnectWillTell`), and after a 503 `busy`, because that server is up and short of room.
 After a 426 `client_outdated`, a stored draft does not count as pending for the `beforeunload` guard, because it survives the update banner's Reload; an unstored one still makes the guard warn.
 The shell reads its unsaved-writing list in an effect after commit, once the page's own effects have restored or removed their drafts.
 Drafts written to `sessionStorage` before the move to `localStorage` are copied across on load, never overwriting a different value (`adoptSessionDraft`).
@@ -35,7 +37,7 @@ Any change to the saver must keep `apps/web/test/autosave.test.ts`, `apps/web/te
 
 ## Code
 
-- `apps/web/lib/autosave.ts`: `createAutosaver`, `activeWrites`
+- `apps/web/lib/autosave.ts`: `createAutosaver`, `activeWrites`, `reconnectWillTell`, `watchReconnect`
 - `apps/web/lib/drafts.ts`: `restoredDraftState`, `adoptSessionDraft`, `userDraftKeys`, `signOutDevice`
 - `apps/web/features/journal/use-autosave.ts`: `useAutosave`
 - `apps/web/features/journal/day-editor.tsx`: `putJournalEntry`, `DayEditor`

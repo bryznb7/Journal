@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createAutosaver, watchReconnect, type AutosaveStatus } from "../../lib/autosave";
+import { createAutosaver, reconnectWillTell, watchReconnect, type AutosaveStatus } from "../../lib/autosave";
 import { adoptSessionDraft } from "../../lib/drafts";
 
 type Extra = { base(): string; verify(): Promise<void> };
@@ -23,6 +23,7 @@ export function useAutosave(draftKey: string, save: (value: string) => Promise<v
       save: (value) => current.save(value),
       onStatus: (status, error) => current.onStatus(status, error),
       base: () => current.extra.base(),
+      reconnectWillTell: () => reconnectWillTell(navigator, document),
       verify: () => current.extra.verify()
     });
     const stop = watchReconnect(window, document, () => saver.retry());
