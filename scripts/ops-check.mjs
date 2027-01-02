@@ -51,7 +51,7 @@ export function pageCspStatus(header) {
   if (!header) return 'missing';
   const scriptSrc = header.split(';').map((d) => d.trim()).find((d) => /^script-src\s/i.test(d)) || '';
   if (scriptSrc.includes("'unsafe-inline'")) return 'unsafe-inline';
-  return scriptSrc.includes("'nonce-") ? 'ok' : 'no-nonce';
+  return /'(nonce|sha256)-/.test(scriptSrc) ? 'ok' : 'no-nonce';
 }
 
 const parsed = (t) => {
@@ -103,8 +103,8 @@ export function problemsFor(r) {
   }
   if (r.mailNearLimit) problems.push('mail: daily sending is near the provider limit; upgrade the email plan today');
   if (r.csp === false) problems.push('csp: no content-security-policy header; recreate the proxy (dc up -d --force-recreate proxy)');
-  if (r.pageCsp === 'missing') problems.push('page csp: no content-security-policy header on /; the web nonce policy (proxy.ts) is not running');
-  else if (r.pageCsp === 'no-nonce') problems.push('page csp: script-src on / has no nonce');
+  if (r.pageCsp === 'missing') problems.push('page csp: no content-security-policy header on /; the web page policy (proxy.ts) is not running');
+  else if (r.pageCsp === 'no-nonce') problems.push('page csp: script-src on / has no nonce and no script hash');
   else if (r.pageCsp === 'unsafe-inline') problems.push("page csp: script-src on / allows 'unsafe-inline'");
   if (r.latencyMs && r.latencyMs.median > LIMITS.slowMs) problems.push(`slow: median latency ${r.latencyMs.median} ms is over ${LIMITS.slowMs} ms`);
   if (!r.cert) problems.push(`cert: not verified${r.error ? ` (${r.error})` : ''}`);

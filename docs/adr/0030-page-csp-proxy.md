@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-01, from code comments.
+Amended: 2027-01-02, a kept page carries the hashes of its own inline scripts in place of the nonce ([ADR 0121](0121-a-page-is-rendered-once-per-web-container.md)).
 
 ## Context
 

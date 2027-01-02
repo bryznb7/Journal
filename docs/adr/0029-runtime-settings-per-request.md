@@ -2,6 +2,7 @@
 
 Status: Accepted.
 Recorded: 2026-12-01, from code comments.
+Amended: 2027-01-02, the listed pages are rendered once per web container, so a setting is read on that render instead of every request ([ADR 0121](0121-a-page-is-rendered-once-per-web-container.md)).
 
 ## Context
 

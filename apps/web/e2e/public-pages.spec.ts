@@ -1,4 +1,5 @@
-import { expect, request, type Browser, type Page } from "@playwright/test";
+import { expect, request, type Browser, type Page, type Response } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { ipHost } from "../lib/passkeys";
 import { test } from "./browser";
 
@@ -545,7 +546,15 @@ const cspHeaders = async (res: { headersArray(): Header[] | Promise<Header[]> } 
   ((await res?.headersArray()) ?? []).filter((h) => h.name.toLowerCase() === "content-security-policy").map((h) => h.value);
 const nonceOf = (csp: string) => /'nonce-([A-Za-z0-9+/=]+)'/.exec(csp)?.[1];
 
-test("every page sends one nonce CSP and reports no violation", async ({ browser, baseURL, request }, testInfo) => {
+async function expectOwnScriptsOnly(res: Response | null, path: string) {
+  const csp = await cspHeaders(res);
+  expect(csp, `${path} CSP entries`).toHaveLength(1);
+  const scripts = [...(await res!.text()).matchAll(/<script(?![^>]* src=)[^>]*>([^]*?)<\/script>/g)].map((match) => `'sha256-${createHash("sha256").update(match[1]).digest("base64")}'`);
+  expect(/script-src ([^;]*)/.exec(csp[0])?.[1].split(" ").sort(), path).toEqual(["'self'", "https://challenges.cloudflare.com", ...new Set(scripts)].sort());
+  expect(csp[0], path).toContain("frame-src https://challenges.cloudflare.com");
+}
+
+test("every page sends one CSP that allows its own scripts only, and reports no violation", async ({ browser, baseURL, request }, testInfo) => {
   const viewport = testInfo.project.use.viewport;
   const watch = () => {
     (window as unknown as Probe).__csp = [];
@@ -559,10 +568,8 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
     const page = await signedOut.newPage();
     for (const path of ["/", "/sign-in", "/sign-up", "/forgot-password", "/verify-email", "/reset-password", "/privacy", "/terms", "/help", "/delete-account", "/no-such-page"]) {
       const res = await page.goto(path);
-      const csp = await cspHeaders(res);
-      expect(csp, `${path} CSP entries`).toHaveLength(1);
-      expect(csp[0], path).toMatch(NONCE_CSP);
-      expect(csp[0], path).toContain("frame-src https://challenges.cloudflare.com");
+      if (path === "/no-such-page") expect((await cspHeaders(res))[0], path).toMatch(NONCE_CSP);
+      else await expectOwnScriptsOnly(res, path);
       await settle(page, path);
       expect(await violations(page), `${path} CSP violations`).toBe(0);
     }
@@ -576,9 +583,7 @@ test("every page sends one nonce CSP and reports no violation", async ({ browser
     const page = await signedIn.newPage();
     for (const path of ["/dashboard", "/journal", "/settings", "/account", "/account/manage", "/wishlist", "/thoughts", "/memories", "/week", `/year/${new Date().getFullYear()}`, "/life"]) {
       const res = await page.goto(path);
-      const csp = await cspHeaders(res);
-      expect(csp, `${path} CSP entries`).toHaveLength(1);
-      expect(csp[0], path).toMatch(NONCE_CSP);
+      await expectOwnScriptsOnly(res, path);
       await page.waitForLoadState("networkidle");
       expect(await violations(page), `${path} CSP violations`).toBe(0);
     }
@@ -638,7 +643,7 @@ test("loading /sign-in spends none of the passkey begin limit", async ({ browser
   }
 });
 
-test("each /sign-in load has its own nonce and a stored dark theme applies before paint", async ({ browser, baseURL }, testInfo) => {
+test("/sign-in allows its own scripts only, a page rendered per visit has its own nonce, and a stored dark theme applies before paint", async ({ browser, baseURL }, testInfo) => {
   const context = await browser.newContext({ baseURL, viewport: testInfo.project.use.viewport, storageState: { cookies: [], origins: [] } });
   try {
     await context.addInitScript(() => {
@@ -648,7 +653,9 @@ test("each /sign-in load has its own nonce and a stored dark theme applies befor
     const page = await context.newPage();
     const nonces: (string | undefined)[] = [];
     for (let load = 0; load < 2; load++) {
-      const res = await page.goto("/sign-in");
+      await expectOwnScriptsOnly(await page.goto("/sign-in"), "/sign-in");
+      expect(await page.evaluate(() => (window as unknown as Probe).__theme)).toBe("dark");
+      const res = await page.goto("/sign-in?visit=1");
       nonces.push(nonceOf((await cspHeaders(res))[0] ?? ""));
       expect(await page.evaluate(() => (window as unknown as Probe).__theme)).toBe("dark");
     }

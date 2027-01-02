@@ -22,6 +22,7 @@ Code:
 - `apps/web/app/`, `apps/web/components/` and `apps/web/features/`: the routes, the shell and the screens.
 - `apps/web/lib/`: encryption, drafts, search, import, dates and the other helpers, with the flag registry `apps/web/lib/flags.json`.
 - `apps/web/public/`: the service worker, the offline page, icons and fonts.
+- `apps/web/server/`: the pages the web container renders once and keeps, put in front of Next when the image starts.
 - `apps/web/proxy.ts` and `apps/web/next.config.ts`: the page security headers, the 404 answers of signed-in routes and the redirects.
 - `apps/web/DESIGN.md`: how the app looks.
 
@@ -119,7 +120,7 @@ Code:
 - `start.cmd`: starts the local stack.
 - `scripts/move-to-nowment.ps1` and `scripts/move-compare.sql`: the data move to the Nowment names on a Windows PC.
 - `scripts/backup-postgres.sh`, `scripts/backup-postgres.ps1`, `scripts/db-counts.sql`, `scripts/ops-alert.sh`, `scripts/storage-bytes.sql` and `scripts/usage-counts.sql`: backups, alerts and counts.
-- `apps/web/proxy.ts`: the page security headers.
+- `apps/web/proxy.ts` and `apps/web/server/rendered-once.ts`: the page security headers.
 - `apps/api/internal/auth/mail.go`: the daily mail count.
 - `.github/dependabot.yml`: version updates.
 
