@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useNowment } from "./app-shell";
 import { icons, sectionIcon } from "./icons";
 import { addDays } from "../lib/activity";
@@ -25,11 +25,10 @@ function itemIcon(item: PaletteItem, dark: boolean): ReactNode {
   return icons.search;
 }
 
-export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme }: { open: boolean; initialQuery: string; dark: boolean; onClose(): void; onToggleTheme(): void }) {
+export function SearchPalette({ open, opener, initialQuery, dark, onClose, onToggleTheme }: { open: boolean; opener: RefObject<HTMLElement | null>; initialQuery: string; dark: boolean; onClose(): void; onToggleTheme(): void }) {
   const { api, vault, todayWritten } = useNowment();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
   const dialog = useRef<HTMLDivElement>(null);
   const results = useRef<HTMLDivElement>(null);
   const keyMoved = useRef(false);
@@ -48,15 +47,6 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   const from = range === "any" ? null : addDays(today, range === "month" ? -30 : -365);
   const timeZone = browserTimeZone() || "UTC";
 
-  useEffect(() => {
-    if (open) return;
-    const rememberElement = (element: EventTarget | null) => { if (element instanceof HTMLElement && element !== document.body && !element.closest(".palette")) opener.current = element; };
-    const remember = (event: FocusEvent) => rememberElement(event.target);
-    rememberElement(document.activeElement);
-    document.addEventListener("focusin", remember);
-    return () => document.removeEventListener("focusin", remember);
-  }, [open]);
-
   useResetOn([api, initialQuery, open], () => {
     if (!open) return;
     setQuery(initialQuery);
@@ -67,6 +57,7 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
   });
   useEffect(() => {
     if (!open) return;
+    const returnTo = opener.current;
     const controller = new AbortController();
     const now = new Date();
     const months = [0, 1].map((back) => {
@@ -78,9 +69,9 @@ export function SearchPalette({ open, initialQuery, dark, onClose, onToggleTheme
       .catch(() => {});
     return () => {
       controller.abort();
-      opener.current?.focus();
+      returnTo?.focus();
     };
-  }, [api, initialQuery, open]);
+  }, [api, initialQuery, open, opener]);
 
   const searching = open && trimmed !== "";
   useResetOn([vault, searching, retry], () => setFailed(false));

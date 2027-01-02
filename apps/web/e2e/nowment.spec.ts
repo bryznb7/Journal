@@ -84,6 +84,7 @@ test("shell, search, account, and mobile navigation", async ({ page }) => {
   await nav.getByRole("link", { name: "Thoughts", exact: true }).click();
   await expect(page).toHaveURL(/\/thoughts$/);
   await expect(nav.getByRole("link", { name: "Thoughts", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1, name: "Thoughts" })).toBeFocused();
   const account = page.getByRole("button", { name: /^Account menu for / });
   await account.click();
   await expect(account).toHaveAttribute("aria-expanded", "true");

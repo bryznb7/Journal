@@ -60,7 +60,7 @@ export type NowmentContext = {
   todayWritten: boolean | null;
   setTodayWritten(value: boolean): void;
   claimDay(date: string): () => void;
-  openSearch(query?: string): void;
+  openSearch(query?: string, opener?: HTMLElement): void;
 };
 
 export const ShellContext = createContext<NowmentContext | null>(null);
@@ -139,6 +139,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   const refocusTheme = useRef(false);
   const isMac = useClientValue(() => /Mac|iPhone|iPad/.test(navigator.platform), false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchOpener = useRef<HTMLElement | null>(null);
   const [initialQuery, setInitialQuery] = useState("");
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const today = useLocalToday(renderedToday ?? localDateString());
@@ -323,19 +324,20 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
   }, [menuOpen, searchOpen]);
 
   const setTodayWritten = useCallback((value: boolean) => setTodayWrittenValue(value), []);
-  const openSearch = useCallback((query = "") => { setInitialQuery(query); setSearchOpen(true); }, []);
+  const openSearch = useCallback((query = "", opener = document.activeElement as HTMLElement | null) => { searchOpener.current = opener; setInitialQuery(query); setSearchOpen(true); }, []);
 
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (document.querySelector("dialog:modal")) return;
-        setSearchOpen((open) => !open);
+        if (!searchOpen) searchOpener.current = document.activeElement as HTMLElement | null;
+        setSearchOpen(!searchOpen);
       }
     };
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
-  }, []);
+  }, [searchOpen]);
 
   const toggleCollapsed = () => {
     const next = !collapsed;
@@ -426,7 +428,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         <header className={styles.topBar}>
           <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></Link>
           <div className={styles.topActions}>
-            <button type="button" className={styles.iconButton} aria-label="Search your journal" onClick={() => openSearch()}>{icons.search}</button>
+            <button type="button" className={styles.iconButton} aria-label="Search your journal" onClick={(event) => openSearch("", event.currentTarget)}>{icons.search}</button>
             {accountToggle(styles.iconButton, avatar, `Account menu for ${name}`)}
           </div>
         </header>
@@ -435,7 +437,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
             <Link className={styles.brand} href="/dashboard" aria-label="Nowment home">{brandMark}<span className={styles.brandName}>Nowment</span></Link>
             <button type="button" className={styles.collapse} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed} aria-controls="app-sidebar" onClick={toggleCollapsed}>{icons.panel}</button>
           </div>
-          <button type="button" className={styles.searchButton} aria-label="Search your journal" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={() => openSearch()}>
+          <button type="button" className={styles.searchButton} aria-label="Search your journal" aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={(event) => openSearch("", event.currentTarget)}>
             {icons.search}<span className={styles.searchLabel}>Search</span><kbd className={styles.kbd} data-keys={shortcut} aria-hidden="true" />
           </button>
           <nav aria-label="Primary navigation"><ul className={styles.navList}>{navLinks("side")}</ul></nav>
@@ -497,7 +499,7 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
         </div>
       )}
       {signedIn && confirmSignOut && <ConfirmDialog title="Sign out and lose unsaved writing?" description="This device has unsaved writing. Signing out deletes it from this device." confirmLabel="Sign out and delete unsaved writing" onClose={() => setConfirmSignOut(false)} onConfirm={signOutNow} />}
-      {signedIn && userId && vault && <SearchPalette open={searchOpen} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
+      {signedIn && userId && vault && <SearchPalette open={searchOpen} opener={searchOpener} initialQuery={initialQuery} dark={visibleDark} onClose={() => setSearchOpen(false)} onToggleTheme={() => chooseTheme(visibleDark ? "light" : "dark")} />}
       <div id="status" role="status" aria-live="polite" data-state={status.state}>{status.message}</div>
     </ShellContext.Provider>
   );

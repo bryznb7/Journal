@@ -82,7 +82,7 @@ function ThisDay({ prefix, thoughts, tags }: { prefix: string; thoughts: DayThou
       {tags.length > 0
         ? <ul className={styles.chips} aria-labelledby={`${prefix}-tags`}>
           {tags.map((tag) => <li key={tag}>
-            <button type="button" className="chip-button" aria-label={`Search for #${tag}`} onClick={() => openSearch(`#${tag}`)}><span className={styles.hash} aria-hidden="true">#</span>{tag}</button>
+            <button type="button" className="chip-button" aria-label={`Search for #${tag}`} onClick={(event) => openSearch(`#${tag}`, event.currentTarget)}><span className={styles.hash} aria-hidden="true">#</span>{tag}</button>
           </li>)}
         </ul>
         : <p className={styles.empty}>Write a #tag anywhere in your entry and it gathers here.</p>}
