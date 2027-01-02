@@ -13,7 +13,8 @@ Do this on a throwaway stack with a rebuilt web image, after a change to `sw.js`
 
 1. Open `/dashboard`, set the network to Offline in DevTools, and reload.
 2. Go back online, run `docker compose stop web` for that stack, and reload again.
-3. Start `web` again and run `curl -I http://127.0.0.1:4318/sw.js`, with the stack's own port.
+3. Start `web` again, run `docker compose pause proxy`, open `/dashboard` and write on the page that appears after about 4 seconds; then run `docker compose unpause proxy` and choose "Save to my journal".
+4. Run `curl -I http://127.0.0.1:4318/sw.js`, with the stack's own port.
 
 ## Reminders
 

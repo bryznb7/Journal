@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { moveOldStorageScript } from "../lib/old-names";
@@ -11,9 +11,12 @@ const PRECACHE = ["/offline.html", "/icon-192.png", "/offline-theme.js", "/offli
 
 type Init = { url: string; method?: string; mode?: string; destination?: string; headers?: Record<string, string> };
 
-function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[]; windows?: unknown[] } = {}) {
+function loadWorker({ fetch, cached = {}, keys = [], windows = [], broken = false }: { broken?: boolean; fetch?: (request: unknown) => Promise<Response>; cached?: Record<string, Response>; keys?: string[]; windows?: unknown[] } = {}) {
   const handlers: Record<string, (event: unknown) => void> = {};
-  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], order: [] as string[], shown: [] as unknown[][], opened: [] as string[] };
+  const log = { put: [] as unknown[], addAll: [] as unknown[], deleted: [] as string[], match: [] as string[], fetch: [] as unknown[], cache: [] as unknown[], order: [] as string[], shown: [] as unknown[][], opened: [] as string[] };
+  let now = 0;
+  let timers: { at: number; run: () => void }[] = [];
+  const pages: Record<string, unknown[]> = {};
   const shownMarker = Promise.resolve("shown");
   const openedMarker = Promise.resolve("opened");
   const caches = {
@@ -22,23 +25,24 @@ function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (
       match: async (path: string) => cached[path],
       put: async (...args: unknown[]) => { log.put.push(args); },
     }),
-    match: async (path: string) => { log.match.push(path); return cached[path]; },
+    match: async (path: string) => { log.match.push(path); if (broken) throw new Error("storage"); return cached[path]; },
     keys: async () => keys,
     delete: async (key: string) => { log.deleted.push(key); return true; },
   };
   const self = {
     addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler; },
     skipWaiting: async () => { log.order.push("skipWaiting"); },
-    clients: { claim: async () => { log.order.push("claim"); }, matchAll: async () => windows, openWindow: (url: string) => { log.opened.push(url); return openedMarker; } },
+    clients: { claim: async () => { log.order.push("claim"); }, matchAll: async () => windows, get: async (id: string) => pages[id] && { postMessage: (message: unknown) => { pages[id].push(message); } }, openWindow: (url: string) => { log.opened.push(url); return openedMarker; } },
     location: { origin: ORIGIN },
     registration: { unregister: async () => true, showNotification: (...args: unknown[]) => { log.shown.push(args); return shownMarker; } },
   };
-  const stub = async (request: unknown) => {
+  const stub = async (request: unknown, init?: RequestInit) => {
     log.fetch.push(request);
+    log.cache.push(init?.cache);
     if (!fetch) throw new TypeError("Failed to fetch");
     return fetch(request);
   };
-  vm.runInNewContext(read("sw.js").toString(), { self, caches, fetch: stub, URL, Response, Promise });
+  vm.runInNewContext(read("sw.js").toString(), { self, caches, fetch: stub, URL, Response, Promise, setTimeout: (run: () => void, ms: number) => { timers.push({ at: now + ms, run }); } });
 
   async function dispatch(type: string, init?: Init) {
     let responded: Promise<unknown> | undefined;
@@ -52,6 +56,27 @@ function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (
     await Promise.all(waited);
     return { responded: responded && (await responded), hadRespond: responded !== undefined };
   }
+  function open(path: string, page = "page") {
+    const waited: Promise<unknown>[] = [];
+    let answer: Response | undefined;
+    let hadRespond = false;
+    pages[page] = [];
+    handlers.fetch({
+      request: { url: new URL(path, ORIGIN).href, method: "GET", mode: "navigate", destination: "document", headers: new Headers() },
+      resultingClientId: page,
+      respondWith: (p: Promise<Response>) => { hadRespond = true; void Promise.resolve(p).then((response) => { answer = response; }); },
+      waitUntil: (p: Promise<unknown>) => { waited.push(p); },
+    });
+    return { answer: () => answer, hadRespond, waited, messages: pages[page] };
+  }
+  async function pass(ms: number) {
+    await settled();
+    now += ms;
+    const due = timers.filter((timer) => timer.at <= now);
+    timers = timers.filter((timer) => timer.at > now);
+    for (const timer of due) timer.run();
+    await settled();
+  }
   async function notify(type: "push" | "notificationclick", extra: object = {}) {
     const waited: unknown[] = [];
     let closed = 0;
@@ -59,7 +84,14 @@ function loadWorker({ fetch, cached = {}, keys = [], windows = [] }: { fetch?: (
     await Promise.all(waited);
     return { waited, closed };
   }
-  return { dispatch, notify, log, shownMarker, openedMarker };
+  return { dispatch, notify, open, pass, log, shownMarker, openedMarker };
+}
+
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+function slowServer() {
+  const waiting: { resolve: (response: Response) => void; reject: (cause: Error) => void }[] = [];
+  return { waiting, fetch: () => new Promise<Response>((resolve, reject) => { waiting.push({ resolve, reject }); }) };
 }
 
 function windowClient(url: string) {
@@ -124,19 +156,19 @@ test("AC-3: the icon is served cache-first and never written", async () => {
 });
 
 test("AC-4: install precaches then activates; activate drops outdated caches under the old and the new name", async () => {
-  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14", "other-cache"] });
+  const worker = loadWorker({ keys: ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14", "nowment-static-v15", "other-cache"] });
   await worker.dispatch("install");
   assert.equal(JSON.stringify(worker.log.addAll), JSON.stringify([PRECACHE]));
   assert.deepEqual(worker.log.order, ["addAll", "skipWaiting"]);
   await worker.dispatch("activate");
-  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13"]);
+  assert.deepEqual(worker.log.deleted, ["daybook-static-v1", "daybook-static-v13", "nowment-static-v13", "nowment-static-v14"]);
   assert.equal(worker.log.order.at(-1), "claim");
   for (const path of PRECACHE.map((entry) => entry.slice(1))) assert.ok(existsSync(new URL(`../public/${path}`, import.meta.url)), path);
 });
 
-test("AC-4: cache name is nowment-static-v14 and PRECACHE is exact", () => {
+test("AC-4: cache name is nowment-static-v15 and PRECACHE is exact", () => {
   const source = read("sw.js").toString();
-  assert.match(source, /const CACHE = "nowment-static-v14"/);
+  assert.match(source, /const CACHE = "nowment-static-v15"/);
   assert.deepEqual(JSON.parse(/const PRECACHE = (\[.*?\]);/.exec(source)?.[1] ?? "null"), PRECACHE);
 });
 
@@ -225,4 +257,160 @@ test("AC-19: click opens a new window over a settings window", async () => {
   assert.deepEqual(worker.log.opened, ["/journal"]);
   assert.deepEqual(settings.calls, { focus: 0, navigate: 0 });
   assert.equal(worker.log.fetch.length, 0);
+});
+
+test("an app page that gets no answer becomes the offline page after 4 seconds", async () => {
+  const page = new Response("offline");
+  const worker = loadWorker({ cached: { "/offline.html": page }, fetch: slowServer().fetch });
+  const visit = worker.open("/dashboard");
+  await worker.pass(3999);
+  assert.equal(visit.answer(), undefined, "a slow answer still has time");
+  await worker.pass(1);
+  assert.equal(visit.answer(), page);
+  assert.equal(worker.log.fetch.length, 1, "nothing is asked twice");
+  assert.deepEqual(worker.log.cache, ["no-store"], "a later try does not queue behind this request in the browser's cache");
+  assert.equal(worker.log.put.length, 0);
+});
+
+test("an app page that answers inside the limit is the real page", async () => {
+  const server = slowServer();
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+  const visit = worker.open("/journal");
+  await worker.pass(3999);
+  const real = new Response("app");
+  server.waiting[0].resolve(real);
+  await worker.pass(0);
+  assert.equal(visit.answer(), real);
+  await worker.pass(60_000);
+  assert.deepEqual(visit.messages, []);
+  assert.equal(visit.waited.length, 0);
+});
+
+test("an answer after the limit is announced to the offline page and opens the app without a second request", async () => {
+  const server = slowServer();
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+  const visit = worker.open("/dashboard", "offline page");
+  await worker.pass(4000);
+  assert.deepEqual(visit.messages, []);
+  const real = new Response("app");
+  server.waiting[0].resolve(real);
+  await worker.pass(0);
+  assert.deepEqual(visit.messages, ["answered"]);
+  const reload = worker.open("/dashboard", "app");
+  await worker.pass(0);
+  assert.equal(reload.answer(), real);
+  assert.equal(server.waiting.length, 1);
+  worker.open("/dashboard", "another");
+  await worker.pass(0);
+  assert.equal(server.waiting.length, 2, "the late answer is used once");
+  assert.equal(worker.log.put.length, 0, "the late answer is never stored");
+});
+
+test("a late answer is only for the page it was asked for, and is dropped when nobody takes it", async () => {
+  for (const [wait, path] of [[0, "/journal/2026-11-05"], [4000, "/dashboard"]] as const) {
+    const server = slowServer();
+    const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+    worker.open("/dashboard", "offline page");
+    await worker.pass(4000);
+    server.waiting[0].resolve(new Response("app"));
+    await worker.pass(wait);
+    const next = worker.open(path, "next");
+    await worker.pass(0);
+    assert.equal(next.answer(), undefined, path);
+    assert.equal(server.waiting.length, 2, path);
+  }
+});
+
+test("a failure after the limit says nothing", async () => {
+  for (const fail of [(request: { reject: (cause: Error) => void }) => request.reject(new TypeError("Failed to fetch")), (request: { resolve: (response: Response) => void }) => request.resolve(new Response("", { status: 502 }))]) {
+    const server = slowServer();
+    const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+    const visit = worker.open("/dashboard");
+    await worker.pass(4000);
+    fail(server.waiting[0]);
+    await worker.pass(0);
+    assert.deepEqual(visit.messages, []);
+  }
+});
+
+test("an answer whose page never arrives in full is not announced", async () => {
+  for (const end of ["fails", "stalls"]) {
+    const server = slowServer();
+    const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+    const visit = worker.open("/dashboard");
+    await worker.pass(4000);
+    server.waiting[0].resolve(new Response(new ReadableStream({ start: (body) => { body.enqueue(new TextEncoder().encode("<html>")); if (end === "fails") body.error(new TypeError("network error")); } })));
+    await worker.pass(0);
+    assert.deepEqual(visit.messages, [], end);
+    worker.open("/dashboard", "next");
+    await worker.pass(0);
+    assert.equal(server.waiting.length, 2, `${end}: the next try asks again`);
+  }
+});
+
+test("a request that is never answered lets go of the worker, so an update is not held back", async () => {
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: slowServer().fetch });
+  const visit = worker.open("/dashboard");
+  await worker.pass(4000);
+  let done = false;
+  void Promise.all(visit.waited).then(() => { done = true; });
+  await worker.pass(29_999);
+  assert.equal(done, false);
+  await worker.pass(1);
+  assert.equal(done, true);
+});
+
+test("without a usable cache a slow app page still opens", async () => {
+  for (const broken of [false, true]) {
+    const server = slowServer();
+    const worker = loadWorker({ broken, fetch: server.fetch });
+    const visit = worker.open("/dashboard");
+    await worker.pass(4000);
+    const real = new Response("app");
+    server.waiting[0].resolve(real);
+    await worker.pass(0);
+    assert.equal(visit.answer(), real);
+  }
+});
+
+test("only the signed-in app's pages have a limit", async () => {
+  const folders = readdirSync(new URL("../app/(authenticated)/", import.meta.url), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `/${entry.name}`);
+  const inside = ["/journal/2026-11-05", "/thoughts/new", "/thoughts?type=2", "/dashboard?from=push"];
+  const outside = ["/", "/sign-in", "/sign-up", "/verify-email#token=secret", "/reset-password#token=secret", "/forgot-password", "/privacy", "/terms", "/help", "/delete-account", "/journalism"];
+  for (const path of [...folders, ...inside, ...outside]) {
+    const page = new Response("offline");
+    const server = slowServer();
+    const worker = loadWorker({ cached: { "/offline.html": page }, fetch: server.fetch });
+    const visit = worker.open(path);
+    await worker.pass(600_000);
+    assert.equal(visit.answer(), outside.includes(path) ? undefined : page, path);
+    server.waiting[0].reject(new TypeError("Failed to fetch"));
+    await worker.pass(0);
+    assert.equal(visit.answer(), page, `${path} after the connection fails`);
+  }
+});
+
+test("a browser that cannot name the page it opens keeps waiting, because it could not be told of a late answer", async () => {
+  const server = slowServer();
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: server.fetch });
+  const visit = worker.open("/dashboard", "");
+  await worker.pass(4000);
+  assert.equal(visit.answer(), undefined);
+  const real = new Response("app");
+  server.waiting[0].resolve(real);
+  await worker.pass(0);
+  assert.equal(visit.answer(), real);
+});
+
+test("a form sent to an app page is left to the browser", async () => {
+  const worker = loadWorker({ fetch: async () => new Response("x") });
+  assert.equal((await worker.dispatch("fetch", { url: "/dashboard", method: "POST", mode: "navigate" })).hadRespond, false);
+});
+
+test("a redirect is passed on as it came", async () => {
+  const redirect = Response.redirect(`${ORIGIN}/journal/2026-11-05`);
+  const worker = loadWorker({ cached: { "/offline.html": new Response("offline") }, fetch: async () => redirect });
+  const visit = worker.open("/journal");
+  await worker.pass(0);
+  assert.equal(visit.answer(), redirect);
 });

@@ -33,4 +33,6 @@ Those changes have no thought left to be saved into, so the page shows them and 
 
 The journal's pages come from the server, so they cannot open offline.
 The service worker keeps one small page for that moment, where today's entry can still be written ([ADR 0036](../adr/0036-offline-page.md)).
+A connection that is there but carries nothing is worse than none, because the browser waits for minutes instead of failing.
+So the worker waits only 4 seconds for a page of the app before it shows the small page, and lets a late answer open the app after all, unless the writer has begun.
 It writes the same kind of draft as the editor, and the editor picks it up when the connection is back.
