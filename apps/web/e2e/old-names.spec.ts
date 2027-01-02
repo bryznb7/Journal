@@ -26,7 +26,7 @@ const held = (page: Page) => page.evaluate(async () => {
   return { storage: Object.keys(localStorage).sort(), databases, keys, extractable };
 });
 
-test("a browser from before the rename stays signed in and unlocked, keeps its draft and theme, and signs out of everything", async ({ browser, baseURL }, testInfo) => {
+test("a browser from before the rename stays signed in and unlocked, keeps its draft and theme, and signs out of everything", { tag: "@once" }, async ({ browser, baseURL }, testInfo) => {
   const email = process.env.NOWMENT_E2E_EMAIL;
   const password = process.env.NOWMENT_E2E_PASSWORD;
   test.skip(!email || !password, "needs the throwaway account's credentials");
@@ -99,7 +99,7 @@ test("a browser from before the rename stays signed in and unlocked, keeps its d
   }
 });
 
-test("the offline page finds today's draft and the theme under their old names, and clears them after a sign-out in an old tab", async ({ page }) => {
+test("the offline page finds today's draft and the theme under their old names, and clears them after a sign-out in an old tab", { tag: "@once" }, async ({ page }) => {
   await openOfflinePage(page);
   const id = String(userId());
   const key = `daybook:${id}:journal:${localDateString()}`;

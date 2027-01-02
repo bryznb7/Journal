@@ -37,9 +37,9 @@ export default defineConfig({
   testDir: "./e2e",
   workers: process.env.NOWMENT_A11Y_WRITE_BASELINE === "1" ? 1 : workers,
   outputDir: "./test-results",
-  use: { baseURL, storageState, trace: "retain-on-failure" },
+  use: { baseURL, storageState, trace: { mode: "retain-on-failure", screenshots: false } },
   projects: [
     { name: "desktop", use: { browserName: "chromium", channel: "chromium", viewport: { width: 1440, height: 1000 } } },
-    { name: "mobile", use: { browserName: "chromium", channel: "chromium", viewport: { width: 390, height: 844 } } }
+    { name: "mobile", grepInvert: /@once/, use: { browserName: "chromium", channel: "chromium", viewport: { width: 390, height: 844 } } }
   ]
 });

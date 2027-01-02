@@ -136,7 +136,7 @@ test("signed-in hard loads keep their layout still", async ({ page }) => {
   for (const [path, value] of Object.entries(shifts)) expect(value, `${path} layout shift ${JSON.stringify(shifts)}`).toBeLessThan(0.05);
 });
 
-test("signed-in pages preload no stylesheet they do not use", async ({ page }) => {
+test("signed-in pages preload no stylesheet they do not use", { tag: "@once" }, async ({ page }) => {
   for (const path of ["/dashboard", "/journal", "/thoughts", "/memories", "/settings"]) {
     await page.goto(path);
     await expect(page.locator("main h1").first()).toBeVisible();

@@ -106,8 +106,13 @@ jobs:
           node-version: 26
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - run: npm --prefix apps/web ci
-      - run: npx --prefix apps/web playwright install --with-deps chromium
+      - name: build the stack while the browser installs
+        run: |
+          docker compose -p nowment-e2e -f deploy/compose.yaml -f deploy/compose.e2e.yaml build > "$RUNNER_TEMP/build.log" 2>&1 &
+          build=$!
+          npm --prefix apps/web ci
+          npx --prefix apps/web playwright install --with-deps --no-shell chromium
+          wait "$build" || { cat "$RUNNER_TEMP/build.log"; exit 1; }
       - run: bash scripts/e2e-ci.sh
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()

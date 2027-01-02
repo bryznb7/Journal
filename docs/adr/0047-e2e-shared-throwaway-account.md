@@ -4,6 +4,7 @@ Status: Accepted.
 Recorded: 2026-12-01, from code comments.
 Amended: 2026-12-31, the e2e stack runs beside `nowment-self` on its own ports, and reads no settings file (issue #202).
 Amended: 2026-12-31, two workers run the tests, each with an account of its own (issue #189).
+Amended: 2027-01-01, four workers, each with an account of its own.
 
 ## Context
 
@@ -19,7 +20,7 @@ Signing out revokes the session it runs in, so a sign-out test run on the shared
 The version history tests (`otherDevice`) write to 2026-09-05, 2026-09-06 and 2026-09-07, which the fixture leaves empty, so each starts from a blank day with no versions.
 The sign-out test signs in a session of its own in a fresh context, with the throwaway account's credentials (`DAYBOOK_E2E_EMAIL`, `DAYBOOK_E2E_PASSWORD`), and never uses the shared storage state, so its place in the file does not matter.
 
-`scripts/e2e-ci.sh` signs up two accounts, and `apps/web/playwright.config.ts` runs one worker for each: a worker process loads the config again, so the config gives it its own session, password and journal key before any spec reads them.
+`scripts/e2e-ci.sh` signs up four accounts, and `apps/web/playwright.config.ts` runs one worker for each: a worker process loads the config again, so the config gives it its own session, password and journal key before any spec reads them.
 A worker with no account of its own fails its tests, so a higher `--workers` cannot make two workers share one, also when the account was made by hand.
 A run that writes the accessibility baseline uses one worker, because every scan rewrites the same file.
 

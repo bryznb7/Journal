@@ -248,6 +248,10 @@ const OPEN: Record<SurfaceName, (page: Page) => Promise<Locator>> = {
   }
 };
 
+anonymous.describe.configure({ mode: "parallel" });
+anonymous.use({ trace: "off" });
+signedIn.use({ trace: "off" });
+
 anonymous.describe("signed out", () => {
   anonymous.use({ storageState: { cookies: [], origins: [] } });
   for (const route of PUBLIC_ROUTES) {
