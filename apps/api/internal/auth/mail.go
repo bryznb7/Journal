@@ -28,11 +28,22 @@ type SMTP struct {
 	Username   string
 	Password   string
 	RequireTLS bool
+	limit      time.Duration
 }
+
+const mailConversationLimit = 30 * time.Second
 
 func (sender SMTP) Send(to, subject, body string) error {
 	connection, err := net.DialTimeout("tcp", net.JoinHostPort(sender.Host, strconv.Itoa(sender.Port)), 10*time.Second)
 	if err != nil {
+		return err
+	}
+	limit := sender.limit
+	if limit == 0 {
+		limit = mailConversationLimit
+	}
+	if err := connection.SetDeadline(time.Now().Add(limit)); err != nil {
+		_ = connection.Close()
 		return err
 	}
 	client, err := smtp.NewClient(connection, sender.Host)

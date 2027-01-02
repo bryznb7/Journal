@@ -275,22 +275,32 @@ func TestDailyCountKeepsCountingWhenTheTableFails(t *testing.T) {
 	}
 }
 
-func TestSendIgnoresQuitFailureAfterDelivery(t *testing.T) {
+func fakeMailServer(t *testing.T, replies map[string]string) (int, <-chan string) {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer listener.Close()
-	delivered := make(chan bool, 1)
+	t.Cleanup(func() { _ = listener.Close() })
+	steps := make(chan string, 20)
 	go func() {
+		defer close(steps)
 		conn, err := listener.Accept()
 		if err != nil {
 			return
 		}
 		defer conn.Close()
 		reader := bufio.NewReader(conn)
-		write := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
-		write("220 test")
+		answer := func(step, usual string) {
+			if reply, ok := replies[step]; ok {
+				usual = reply
+			}
+			steps <- step
+			if usual != "" {
+				_, _ = conn.Write([]byte(usual + "\r\n"))
+			}
+		}
+		answer("connect", "220 test")
 		inData := false
 		for {
 			line, err := reader.ReadString('\n')
@@ -301,28 +311,96 @@ func TestSendIgnoresQuitFailureAfterDelivery(t *testing.T) {
 			switch {
 			case inData && line == ".":
 				inData = false
-				delivered <- true
-				write("250 queued")
+				answer("message", "250 queued")
 			case inData:
 			case strings.HasPrefix(line, "EHLO"):
-				write("250 test")
-			case strings.HasPrefix(line, "DATA"):
+				answer("EHLO", "250 test")
+			case line == "DATA":
 				inData = true
-				write("354 go on")
-			case strings.HasPrefix(line, "QUIT"):
-				write("554 broken goodbye")
+				answer("DATA", "354 go on")
+			case line == "QUIT":
+				answer("QUIT", "221 bye")
+			case line == "STARTTLS":
+				answer("STARTTLS", "220 go on")
+				_, _ = io.Copy(io.Discard, conn)
 				return
 			default:
-				write("250 ok")
+				answer("other", "250 ok")
 			}
 		}
 	}()
-	port := listener.Addr().(*net.TCPAddr).Port
-	err = SMTP{Host: "127.0.0.1", Port: port, From: "nowment@example.test"}.Send("a@example.test", "Subj", "Body")
+	return listener.Addr().(*net.TCPAddr).Port, steps
+}
+
+func TestSendIgnoresQuitFailureAfterDelivery(t *testing.T) {
+	port, steps := fakeMailServer(t, map[string]string{"QUIT": "554 broken goodbye"})
+	err := SMTP{Host: "127.0.0.1", Port: port, From: "nowment@example.test"}.Send("a@example.test", "Subj", "Body")
 	if err != nil {
 		t.Fatalf("Send = %v after the server accepted the message", err)
 	}
-	if !<-delivered {
-		t.Fatal("message not delivered")
+	seen := map[string]bool{}
+	for step := range steps {
+		seen[step] = true
+	}
+	if !seen["message"] || !seen["QUIT"] {
+		t.Fatalf("message not delivered: %v", seen)
+	}
+}
+
+func TestSendGivesUpOnASilentServer(t *testing.T) {
+	const limit = 300 * time.Millisecond
+	for _, test := range []struct {
+		name       string
+		replies    map[string]string
+		requireTLS bool
+		last       string
+		sent       bool
+	}{
+		{name: "no greeting", replies: map[string]string{"connect": ""}, last: "connect"},
+		{name: "no answer to DATA", replies: map[string]string{"DATA": ""}, last: "DATA"},
+		{name: "no answer to the message", replies: map[string]string{"message": ""}, last: "message"},
+		{name: "no TLS handshake", replies: map[string]string{"EHLO": "250-test\r\n250 STARTTLS"}, requireTLS: true, last: "STARTTLS"},
+		{name: "no answer to QUIT", replies: map[string]string{"QUIT": ""}, last: "QUIT", sent: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			port, steps := fakeMailServer(t, test.replies)
+			sender := SMTP{Host: "127.0.0.1", Port: port, From: "nowment@example.test", RequireTLS: test.requireTLS, limit: limit}
+			result := make(chan error, 1)
+			start := time.Now()
+			go func() { result <- sender.Send("a@example.test", "Subj", "Body") }()
+			var err error
+			select {
+			case err = <-result:
+			case <-time.After(10 * time.Second):
+				t.Fatal("Send still waits for a silent server")
+			}
+			if took := time.Since(start); took < limit {
+				t.Errorf("Send gave up after %v, before its limit of %v", took, limit)
+			}
+			if test.sent && err != nil {
+				t.Errorf("Send = %v after the server accepted the message", err)
+			}
+			if !test.sent && !errors.Is(err, os.ErrDeadlineExceeded) {
+				t.Errorf("Send = %v, want a timeout", err)
+			}
+			if err != nil && strings.Contains(err.Error(), "@") {
+				t.Errorf("the error holds an address: %v", err)
+			}
+			last := ""
+			closed := time.After(10 * time.Second)
+			for open := true; open; {
+				select {
+				case step, ok := <-steps:
+					if open = ok; ok {
+						last = step
+					}
+				case <-closed:
+					t.Fatal("Send left the connection open")
+				}
+			}
+			if last != test.last {
+				t.Errorf("the server went silent at %q, want %q", last, test.last)
+			}
+		})
 	}
 }
