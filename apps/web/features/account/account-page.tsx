@@ -6,6 +6,7 @@ import { useNowment } from "../../components/app-shell";
 import { forgetOfflineUser, userDraftKeys } from "../../lib/drafts";
 import { forgetDeviceKey } from "../../lib/device-key";
 import { fullPageLoad } from "../../lib/full-page-load";
+import { recordings } from "../../lib/recordings";
 import { emailChange, passwordChange, passwordSecret } from "../../lib/journal-keys";
 import { RecoveryKeySetup } from "./journal-lock";
 import { Pane, Row, SaveNote, frameStyles, glyphs, type SaveState } from "../settings/settings-frame";
@@ -96,6 +97,7 @@ function ProfilePane() {
         await change("/api/account", "DELETE", { password: await passwordSecret(account.email, deletePassword) });
         try { for (const key of userDraftKeys(localStorage, userId)) localStorage.removeItem(key); forgetOfflineUser(localStorage); } catch {}
         await forgetDeviceKey(Number(userId)).catch(() => {});
+        recordings.clear();
         fullPageLoad("/sign-up");
       })}>
         <p className={frameStyles.settingHelp}>Everything you have written is deleted for good. If you might want it later, <Link href="/settings#backup">download a backup</Link> first.</p>

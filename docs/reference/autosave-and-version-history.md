@@ -42,7 +42,7 @@ For the reasons, read [Writing without a connection](../explanation/offline-writ
 
 ## Leaving and deleting
 
-- Sign-out first sends any pending thought delete, asks when drafts exist, removes drafts only after it succeeds, and stays put on failure; account deletion and restore also remove drafts.
+- Sign-out first sends any pending thought delete, asks when drafts or unsaved recordings exist, removes drafts only after it succeeds, and stays put on failure; account deletion and restore also remove drafts.
 - A thought delete waits about 6 s behind "Thought deleted." and Undo in `thoughtDeletes` (`createDeleteQueue` in `lib/thoughts.ts`), and is sent at once with `fetch` `keepalive` on `pagehide`, when the tab is hidden (`flushOnLeave`, installed by `AppShell`) and before sign-out (`signOutNow` awaits `thoughtDeletes.flush()`); when leaving it removes the thought's drafts before the request, and otherwise after the request succeeds (ADR 0062).
 
 ## Version history
