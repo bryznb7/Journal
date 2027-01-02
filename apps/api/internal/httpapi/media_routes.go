@@ -14,6 +14,8 @@ import (
 	"nowment/api/internal/postgres"
 )
 
+const mediaSaveTimeout = 30 * time.Second
+
 type mediaStore interface {
 	AddMedia(context.Context, int64, postgres.NewMedia) (media.Item, error)
 	ListMedia(context.Context, int64, media.Filter) ([]media.Item, error)
@@ -146,7 +148,9 @@ func registerMediaRoutes(mux *http.ServeMux, options Options) {
 			handleError(response, request, err)
 			return
 		}
-		saved, err := options.Store.AddMedia(request.Context(), userID, item)
+		saving, cancel := context.WithTimeout(context.WithoutCancel(request.Context()), mediaSaveTimeout)
+		defer cancel()
+		saved, err := options.Store.AddMedia(saving, userID, item)
 		if err != nil {
 			files.Remove(userID, item.ID)
 			handleError(response, request, err)

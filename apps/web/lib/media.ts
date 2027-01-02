@@ -7,7 +7,7 @@ export const MAX_AUDIO_SECONDS = 600;
 export const PHOTO_SIDE = 2048;
 export const THUMB_SIDE = 320;
 export const PHOTO_QUALITY = 0.85;
-const SEAL_OVERHEAD = 28;
+export const SEAL_OVERHEAD = 28;
 
 export const mediaMessages = {
   undecodable: "This browser can't open that picture. Try a JPEG or PNG, or add it from the phone that took it.",
@@ -132,17 +132,39 @@ export function recorderType(supported: (type: string) => boolean): string | nul
 
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
+export type SealedMedia = { kind: Prepared["kind"]; meta: string; thumb?: Uint8Array; file: Uint8Array };
+
+export async function sealMedia(vault: Vault, id: string, { kind, meta, thumb, file }: Prepared): Promise<SealedMedia> {
+  return {
+    kind,
+    meta: await vault.seal("media-meta", JSON.stringify(meta), id),
+    ...(thumb ? { thumb: await vault.sealFile("media-thumb", await bytesOf(thumb), id) } : {}),
+    file: await vault.sealFile("media", await bytesOf(file), id)
+  };
+}
+
+export async function openSealedMedia(vault: Vault, id: string, { kind, meta: sealedMeta, thumb, file }: SealedMedia): Promise<Prepared> {
+  const meta = JSON.parse(await vault.open("media-meta", sealedMeta, id)) as MediaMeta;
+  return {
+    kind,
+    meta,
+    ...(thumb ? { thumb: new Blob([await vault.openFile("media-thumb", thumb, id) as BlobPart], { type: "image/jpeg" }) } : {}),
+    file: new Blob([await vault.openFile("media", file, id) as BlobPart], { type: meta.type })
+  };
+}
+
 export async function sealPrepared(vault: Vault, id: string, prepared: Prepared): Promise<FormData> {
+  const sealed = await sealMedia(vault, id, prepared);
   const form = new FormData();
-  form.append("meta", await vault.seal("media-meta", JSON.stringify(prepared.meta), id));
-  if (prepared.thumb) form.append("thumb", new Blob([await vault.sealFile("media-thumb", await bytesOf(prepared.thumb), id) as BlobPart]), "thumb");
-  form.append("file", new Blob([await vault.sealFile("media", await bytesOf(prepared.file), id) as BlobPart]), "file");
+  form.append("meta", sealed.meta);
+  if (sealed.thumb) form.append("thumb", new Blob([sealed.thumb as BlobPart]), "thumb");
+  form.append("file", new Blob([sealed.file as BlobPart]), "file");
   return form;
 }
 
-export async function uploadMedia(api: ApiClient, vault: Vault, owner: MediaOwner, prepared: Prepared, id = newMediaId()): Promise<MediaItem> {
+export async function uploadMedia(api: ApiClient, vault: Vault, owner: MediaOwner, prepared: Prepared, id = newMediaId(), signal?: AbortSignal): Promise<MediaItem> {
   const body = await sealPrepared(vault, id, prepared);
-  return api<MediaItem>(`/api/media?id=${id}&kind=${prepared.kind}&${ownerQuery(owner)}`, { method: "POST", body });
+  return api<MediaItem>(`/api/media?id=${id}&kind=${prepared.kind}&${ownerQuery(owner)}`, { method: "POST", body, signal });
 }
 
 export function listMedia(api: ApiClient, query: MediaOwner | { from: string; to: string } | null, signal?: AbortSignal): Promise<MediaList> {

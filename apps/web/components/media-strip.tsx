@@ -10,6 +10,7 @@ import {
   deleteMedia, formatDuration, listMedia, MAX_AUDIO_SECONDS, mediaMessages, openMedia, openMeta, prepareAudio, preparePhoto, recorderType, uploadMedia,
   type MediaItem, type MediaMeta, type MediaOwner, type Prepared
 } from "../lib/media";
+import { mediaUploads } from "../lib/media-uploads";
 import styles from "./media-strip.module.css";
 
 type Shown = { item: MediaItem; meta: MediaMeta | null; thumb?: string; audio?: string };
@@ -25,7 +26,7 @@ const ownerOf = (key: string): MediaOwner => key.startsWith("d:") ? { date: key.
 type Pending = { entry: Shown; index: number; timer: ReturnType<typeof setTimeout> };
 
 export function MediaStrip({ owner, subject, editable = true, compact = false }: { owner: MediaOwner; subject: string; editable?: boolean; compact?: boolean }) {
-  const { plainApi, vault } = useNowment();
+  const { plainApi, userId, vault } = useNowment();
   const ids = useId();
   const { open: menuOpen, toggle: toggleMenu, close: closeMenu, rootRef: menuRoot, buttonRef: menuButton } = usePopover();
   const stopButton = useRef<HTMLButtonElement>(null);
@@ -35,6 +36,8 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState("");
   const [draft, setDraft] = useState<{ prepared: Prepared; preview: string; caption: string } | null>(null);
+  const [uploads, setUploads] = useState(mediaUploads.list);
+  const [savedPhoto, setSavedPhoto] = useState(false);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [undo, setUndo] = useState<Pending | null>(null);
@@ -74,7 +77,17 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     setState("loading");
     setShown([]);
     setMessage("");
+    setSavedPhoto(false);
   });
+
+  useEffect(() => mediaUploads.watch((saved) => {
+    setUploads(mediaUploads.list());
+    if (!saved || keyOf(saved.upload.owner) !== ownerKey) return;
+    const { item, upload: { prepared } } = saved;
+    const entry: Shown = { item, meta: prepared.meta, thumb: remember(prepared.thumb ?? prepared.file) };
+    setShown((current) => current.some((candidate) => candidate.item.id === item.id) ? current : [...current, entry]);
+    setSavedPhoto(true);
+  }), [ownerKey, remember]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,12 +95,14 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       .then(async (list) => {
         const described = await Promise.all(list.items.map((item) => describe(item, controller.signal)));
         if (controller.signal.aborted) return;
-        setShown(described);
+        setShown((current) => [...described, ...current.filter((entry) => !described.some(({ item }) => item.id === entry.item.id))]);
         setState("ready");
       })
       .catch(() => { if (!controller.signal.aborted) setState("error"); });
     return () => controller.abort();
   }, [describe, ownerKey, plainApi]);
+
+  useEffect(() => { for (const entry of shown) if (entry.thumb) mediaUploads.found(entry.item); }, [shown, uploads]);
 
   const fail = (error: unknown) => setMessage(error instanceof Error && error.message ? error.message : "Nowment couldn't save that. Try again.");
 
@@ -121,13 +136,17 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     }
   };
 
-  const addDraft = async () => {
+  const focusAdd = () => requestAnimationFrame(() => menuButton.current?.focus());
+
+  const addDraft = () => {
     if (!draft) return;
     const prepared = { ...draft.prepared, meta: { ...draft.prepared.meta, ...(draft.caption.trim() ? { caption: draft.caption.trim().slice(0, 300) } : {}) } };
-    if (await save(prepared, "Saving photo…")) {
-      forget(draft.preview);
-      setDraft(null);
-    }
+    setMessage("");
+    setSavedPhoto(false);
+    mediaUploads.add({ userId, api: plainApi, vault }, owner, prepared);
+    forget(draft.preview);
+    setDraft(null);
+    focusAdd();
   };
 
   const pickAudio = async (file: File | undefined) => {
@@ -248,6 +267,10 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
   const empty = state === "ready" && shown.length === 0 && !draft;
   if (!editable && (state !== "ready" || shown.length === 0)) return null;
 
+  const unsaved = uploads.filter((upload) => upload.userId === userId && keyOf(upload.owner) === ownerKey && !shown.some((entry) => entry.item.id === upload.id && entry.thumb));
+  const sending = unsaved.filter((upload) => upload.failure === null).length;
+  const progress = sending === 1 ? "Saving photo. It is not saved yet." : sending > 1 ? `Saving ${sending} photos. They are not saved yet.` : savedPhoto && unsaved.length === 0 ? "All photos are saved." : "";
+
   const pickers = <>
     <input ref={photoInput} type="file" accept="image/*" hidden onChange={(event) => { void pickPhoto(event.target.files?.[0]); event.target.value = ""; }} />
     <input ref={audioInput} type="file" accept="audio/*,.webm,.m4a,.ogg" hidden onChange={(event) => { void pickAudio(event.target.files?.[0]); event.target.value = ""; }} />
@@ -257,7 +280,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
     <h2 id={`${ids}-heading`} className={compact ? "visually-hidden" : styles.heading}>Photos and audio</h2>
     {state === "loading" && <p className={styles.note} role="status">Loading photos and audio…</p>}
     {state === "error" && <p className={styles.note} role="alert">{"Nowment couldn't load the photos and audio. Reload to try again."}</p>}
-    {shown.length > 0 && <ul className={styles.items}>
+    {shown.length + unsaved.length > 0 && <ul className={styles.items}>
       {shown.map((entry) => <li key={entry.item.id} className={entry.item.kind === "photo" ? styles.photo : styles.audio}>
         {!entry.meta ? <span className={styles.broken}>{"This attachment can't be opened."}</span>
           : entry.item.kind === "photo"
@@ -270,8 +293,22 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
         {entry.meta?.caption && <span className={styles.caption}>{entry.meta.caption}</span>}
         {editable && <button type="button" className={`plain ${styles.delete}`} onClick={() => remove(entry)} aria-label={`Delete ${entry.item.kind === "photo" ? altFor(entry) : entry.meta?.name || "recording"}`}>Delete</button>}
       </li>)}
+      {unsaved.map(({ id, prepared, preview, failure }) => {
+        const name = prepared.meta.caption || `Photo from ${subject}`;
+        return <li key={id} className={failure === null ? styles.photo : `${styles.photo} ${styles.failed}`}>
+          <Image src={preview} alt={name} width={160} height={120} unoptimized className={`${styles.thumb} ${styles.unsaved}`} />
+          {prepared.meta.caption && <span className={styles.caption} aria-hidden="true">{prepared.meta.caption}</span>}
+          {failure === null ? <span className={styles.caption}>Not saved yet</span> : <>
+            <p className={styles.error} role="alert">Not saved. {failure}</p>
+            <div className={styles.actions}>
+              <button type="button" className="secondary" onClick={() => { mediaUploads.retry(id); focusAdd(); }}>Try again<span className="visually-hidden"> saving {name}</span></button>
+              <button type="button" className="secondary" onClick={() => { mediaUploads.discard(id); setSavedPhoto(false); focusAdd(); }}>Discard<span className="visually-hidden"> {name}</span></button>
+            </div>
+          </>}
+        </li>;
+      })}
     </ul>}
-    {empty && editable && !compact && <p className={styles.note}>No photos or audio yet.</p>}
+    {empty && unsaved.length === 0 && editable && !compact && <p className={styles.note}>No photos or audio yet.</p>}
     {undo && <p className={styles.undo} role="status">{undo.entry.item.kind === "photo" ? "Photo deleted." : "Audio deleted."} <button type="button" className="plain" onClick={restore}>Undo</button></p>}
     {draft && <div className={styles.draft}>
       <Image src={draft.preview} alt="" width={160} height={120} unoptimized className={styles.thumb} />
@@ -281,7 +318,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
         <p className={styles.note}>The caption is read aloud to screen readers and encrypted with the photo.</p>
       </div>
       <div className={styles.actions}>
-        <button type="button" disabled={!!busy} onClick={() => void addDraft()}>Add photo</button>
+        <button type="button" disabled={!!busy} onClick={addDraft}>Add photo</button>
         <button type="button" className="secondary" disabled={!!busy} onClick={() => { forget(draft.preview); setDraft(null); }}>Cancel</button>
       </div>
     </div>}
@@ -305,6 +342,7 @@ export function MediaStrip({ owner, subject, editable = true, compact = false }:
       {pickers}
     </div>}
     {recording && <p className={styles.recording} role="status" aria-live="polite">Recording {formatDuration(elapsed)} of {formatDuration(MAX_AUDIO_SECONDS)}</p>}
+    <p className={sending > 0 ? styles.note : "visually-hidden"} role="status">{progress}</p>
     {busy && <p className={styles.note} role="status">{busy}</p>}
     {message && <p className={styles.error} role="alert">{message}</p>}
     {viewer && <dialog ref={dialog} className={styles.viewer} aria-label={viewer.alt} onClose={closeViewer} onCancel={closeViewer}>

@@ -221,6 +221,38 @@ func TestMediaUploadRefusesAFileOverTheLimitBeforeReadingIt(t *testing.T) {
 	}
 }
 
+type canceledStore struct {
+	fakeMediaStore
+	leave context.CancelFunc
+}
+
+func (store *canceledStore) AddMedia(ctx context.Context, userID int64, item postgres.NewMedia) (media.Item, error) {
+	store.leave()
+	if _, err := store.fakeMediaStore.AddMedia(ctx, userID, item); err != nil {
+		return media.Item{}, err
+	}
+	return store.items[item.ID], ctx.Err()
+}
+
+func TestMediaUploadKeepsTheFileWhenTheBrowserLeavesWhileItIsSaved(t *testing.T) {
+	ctx, leave := context.WithCancel(context.Background())
+	defer leave()
+	store := &canceledStore{fakeMediaStore: fakeMediaStore{items: map[string]media.Item{}}, leave: leave}
+	dir := t.TempDir()
+	handler := New(Options{Store: store, Authenticate: authenticatedAs(42, "on"), Media: &media.Files{Dir: dir}})
+	body, contentType := mediaBody(t, map[string][]byte{"meta": []byte(sealedMeta()), "file": bytes.Repeat([]byte{1}, 64)}, "meta", "file")
+	request := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/media?id="+mediaID+"&kind=audio&date=2026-12-09", body)
+	request.Header.Set("Content-Type", contentType)
+	request.Header.Set("X-Nowment-Contract", "1")
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+	if len(store.items) != 1 {
+		t.Fatalf("items = %d, want the upload saved", len(store.items))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "42", mediaID)); err != nil {
+		t.Fatalf("the saved item has no file: %v", err)
+	}
+}
+
 func TestMediaUploadAnswersFullAndRemovesTheFile(t *testing.T) {
 	store := &fakeMediaStore{items: map[string]media.Item{}, addErr: media.ErrFull}
 	handler, dir := mediaHandler(t, store, "on")
