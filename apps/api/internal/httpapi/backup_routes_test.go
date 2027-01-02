@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"nowment/api/internal/daily"
 	"nowment/api/internal/postgres"
 )
 
@@ -23,6 +25,7 @@ type fakeBackupStore struct {
 	userID       int64
 	restored     postgres.BackupDocument
 	calls        int
+	days         *daily.Range
 	journal      postgres.JournalExport
 	journalCalls int
 	rev          int64
@@ -40,8 +43,8 @@ func (store *fakeBackupStore) ExportBackup(_ context.Context, userID int64, _ ti
 	return store.document, store.err
 }
 
-func (store *fakeBackupStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {
-	store.userID, store.journalCalls = userID, store.journalCalls+1
+func (store *fakeBackupStore) ExportJournal(_ context.Context, userID int64, days *daily.Range) (postgres.JournalExport, error) {
+	store.userID, store.journalCalls, store.days = userID, store.journalCalls+1, days
 	return store.journal, store.err
 }
 
@@ -54,7 +57,7 @@ func (*fakeSettingsStore) ExportBackup(context.Context, int64, time.Time) (postg
 	return postgres.BackupDocument{DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}, nil
 }
 
-func (*fakeSettingsStore) ExportJournal(context.Context, int64) (postgres.JournalExport, error) {
+func (*fakeSettingsStore) ExportJournal(context.Context, int64, *daily.Range) (postgres.JournalExport, error) {
 	return postgres.JournalExport{SchemaVersion: postgres.BackupSchemaVersion, DailyEntries: []postgres.BackupDailyEntry{}}, nil
 }
 
@@ -208,6 +211,45 @@ func TestMarkdownExportPassesTheRestoreLimit(t *testing.T) {
 	serve(backupTestHandler(zero), http.MethodGet, "/api/backup?markdown=0", "", "")
 	if zero.calls != 1 || zero.journalCalls != 0 {
 		t.Fatalf("markdown=0 calls = %d, journal calls = %d", zero.calls, zero.journalCalls)
+	}
+}
+
+func TestMarkdownExportTakesARangeOfDays(t *testing.T) {
+	journal := postgres.JournalExport{SchemaVersion: 6, DailyEntries: []postgres.BackupDailyEntry{{Date: "2026-12-31", Content: seal("<&>"), Words: 1}}}
+	store := &fakeBackupStore{journal: journal}
+	handler := backupTestHandler(store)
+	whole := serve(handler, http.MethodGet, "/api/backup?markdown=1", "", "")
+	if whole.Code != 200 || store.days != nil {
+		t.Fatalf("no range = %d, days = %v", whole.Code, store.days)
+	}
+	ranged := serve(handler, http.MethodGet, "/api/backup?markdown=1&from=2026-12-31&to=2027-01-01", "", "")
+	if ranged.Code != 200 || store.userID != 7 || store.days == nil || store.days.From.Format(time.DateOnly) != "2026-12-31" || store.days.To.Format(time.DateOnly) != "2027-01-01" {
+		t.Fatalf("range = %d, user = %d, days = %v", ranged.Code, store.userID, store.days)
+	}
+	if ranged.Body.String() != whole.Body.String() || !reflect.DeepEqual(ranged.Header(), whole.Header()) {
+		t.Fatalf("the ranged answer has another form: %q %v", ranged.Body.String(), ranged.Header())
+	}
+	calls := store.journalCalls
+	for query, message := range map[string]string{
+		"from=2026-12-31":                 "Date must be a real YYYY-MM-DD value.",
+		"to=2026-12-31":                   "Date must be a real YYYY-MM-DD value.",
+		"from=2026-02-30&to=2026-12-31":   "Date must be a real YYYY-MM-DD value.",
+		"from=2026-01-01&to=2026-1-31":    "Date must be a real YYYY-MM-DD value.",
+		"from=2027-01-01&to=2026-12-31":   "Invalid date range.",
+		"from=-infinity&to=infinity":      "Date must be a real YYYY-MM-DD value.",
+		"from=2026-01-01%27--&to=2026-12": "Date must be a real YYYY-MM-DD value.",
+	} {
+		response := serve(handler, http.MethodGet, "/api/backup?markdown=1&"+query, "", "")
+		if want := `{"error":{"code":"invalid_date","message":"` + message + `"}}` + "\n"; response.Code != 400 || response.Body.String() != want {
+			t.Fatalf("%s = %d %q", query, response.Code, response.Body.String())
+		}
+	}
+	if store.journalCalls != calls {
+		t.Fatalf("an invalid range read the journal")
+	}
+	full := serve(handler, http.MethodGet, "/api/backup?from=2026-02-30", "", "")
+	if full.Code != 200 || store.calls != 1 {
+		t.Fatalf("the full backup must go on ignoring from and to: %d", full.Code)
 	}
 }
 

@@ -21,9 +21,9 @@ export function backupPreview(value: unknown): RestoreCounts {
   };
 }
 
-export async function loadMarkdownDocument(api: ApiClient, signal?: AbortSignal): Promise<{ doc: BackupDocument } | { error: string }> {
+export async function loadMarkdownDocument(api: ApiClient, signal?: AbortSignal, range?: { from: string; to: string }): Promise<{ doc: BackupDocument } | { error: string }> {
   try {
-    return { doc: await api<BackupDocument>("/api/backup?markdown=1", signal ? { signal } : undefined) };
+    return { doc: await api<BackupDocument>(`/api/backup?markdown=1${range ? `&from=${range.from}&to=${range.to}` : ""}`, signal ? { signal } : undefined) };
   } catch (cause) {
     return { error: (cause as Error | null)?.message || "Unable to load entries." };
   }

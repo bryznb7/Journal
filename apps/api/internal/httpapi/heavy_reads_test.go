@@ -43,7 +43,7 @@ func (store *blockingStore) ContentRev(context.Context, int64) (int64, error) {
 	return 1, nil
 }
 
-func (store *blockingStore) ExportJournal(_ context.Context, userID int64) (postgres.JournalExport, error) {
+func (store *blockingStore) ExportJournal(_ context.Context, userID int64, _ *daily.Range) (postgres.JournalExport, error) {
 	return postgres.JournalExport{}, store.wait(userID)
 }
 
@@ -84,7 +84,7 @@ func TestHeavyReadsOnePerAccount(t *testing.T) {
 	first := make(chan *httptest.ResponseRecorder, 1)
 	go func() { first <- get("1", "/api/backup") }()
 	<-store.started
-	for _, path := range []string{"/api/backup", "/api/backup?markdown=1", "/api/journal/versions/2026-11-18", "/api/journal/versions/2026-11-18/previews"} {
+	for _, path := range []string{"/api/backup", "/api/backup?markdown=1", "/api/backup?markdown=1&from=2026-11-01&to=2026-11-18", "/api/journal/versions/2026-11-18", "/api/journal/versions/2026-11-18/previews"} {
 		if response := get("1", path); response.Code != http.StatusTooManyRequests || response.Body.String() != refused {
 			t.Fatalf("GET %s while busy = %d %q", path, response.Code, response.Body.String())
 		}

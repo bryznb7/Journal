@@ -22,6 +22,13 @@ test("AC-2 loadMarkdownDocument requests the journal-only export", async () => {
   assert.deepEqual(paths, ["/api/backup?markdown=1"]);
 });
 
+test("loadMarkdownDocument asks for a range of days only when it is given one", async () => {
+  const paths: string[] = [];
+  const api = (async (path: string) => { paths.push(path); return { schemaVersion: 6, dailyEntries: [] }; }) as never;
+  await loadMarkdownDocument(api, undefined, { from: "2026-12-31", to: "2027-01-01" });
+  assert.deepEqual(paths, ["/api/backup?markdown=1&from=2026-12-31&to=2027-01-01"]);
+});
+
 test("AC-2 loadMarkdownDocument returns the error message or a fallback", async () => {
   const fail = (error: Error) => (async () => { throw error; }) as never;
   assert.deepEqual(await loadMarkdownDocument(fail(new Error("x"))), { error: "x" });

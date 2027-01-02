@@ -57,16 +57,16 @@ function PrintView({ from, to }: { from: string; to: string }) {
   const [shown, setShown] = useState(PRINT_FIRST);
   const [photos, setPhotos] = useState<PrintPhotos | null>(null);
 
-  useResetOn([api, attempt], () => { setDoc(null); setError(""); });
+  useResetOn([api, attempt, from, to], () => { setDoc(null); setError(""); });
   useEffect(() => {
     const controller = new AbortController();
-    void loadMarkdownDocument(api, controller.signal).then((result) => {
+    void loadMarkdownDocument(api, controller.signal, { from, to }).then((result) => {
       if (controller.signal.aborted) return;
       if ("doc" in result) setDoc(result.doc);
       else setError(result.error);
     });
     return () => controller.abort();
-  }, [api, attempt]);
+  }, [api, attempt, from, to]);
 
   const book = useMemo(() => (doc ? printBook(doc, { from, to }) : null), [doc, from, to]);
 

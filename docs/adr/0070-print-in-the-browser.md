@@ -15,7 +15,10 @@ The app's dark theme makes light text, which prints almost invisibly on white pa
 
 ## Decision
 
-The print view `/print?from=YYYY-MM-DD&to=YYYY-MM-DD` is an ordinary signed-in page that reads `GET /api/backup?markdown=1` through `loadMarkdownDocument`, keeps the written days of the inclusive range in the browser (`printBook`), and renders them with `Markdown` as React elements; the PDF is the browser's own Print → "Save as PDF", and no server code, route or dependency is added.
+The print view `/print?from=YYYY-MM-DD&to=YYYY-MM-DD` is an ordinary signed-in page that reads the days of its range with `GET /api/backup?markdown=1&from=&to=` through `loadMarkdownDocument`, keeps the written days of the inclusive range in the browser (`printBook`), and renders them with `Markdown` as React elements; the PDF is the browser's own Print → "Save as PDF", and no route or dependency is added.
+`from` and `to` narrow the days-only form and nothing else: both are needed, a date that is not real or a `from` after `to` answers 400 `invalid_date`, and without them the answer is the whole journal, which the Markdown export uses.
+`printBook` keeps its own filter, because an API from before the range ignores `from` and `to` and answers the whole journal.
+An answer belongs to the range it was asked for, so a change of range drops it and reads again.
 The range is validated in `parsePrintRange` (both dates real, `from` not after `to`), and anything else shows a message and fetches nothing.
 A written day and its words follow ADR 0019's blank set and Go's word count, so the title page and the year review agree.
 The view renders the first `PRINT_FIRST` (40) days at once and `PRINT_BATCH` (80) more per task inside `startTransition`, and screen sections use `content-visibility: auto`; the Print button and the `beforeprint` event first render every remaining day with `flushSync`, so paper always holds the whole range.
@@ -25,11 +28,13 @@ Links print with their address after the text (`linkAddresses` on `Markdown`, `l
 
 ## Consequences
 
+Before 2027-01-02 every range downloaded the whole journal, so one week of a ten-year journal took about 97 s on slow 4G.
+Now the wait follows the days printed, and printing everything costs what it did.
+
 A ten-year range downloads the whole journal once (about 9 MiB of JSON for 3,653 days of 300 words) and renders it in 46 batches.
 Measured in two runs on 2026-12-07 and 2026-12-08 in headless Chrome 158 against the production build: the first day showed 0.45 to 0.8 s after navigation, the other days arrived over 1.7 to 2.6 s at about 55 frames a second with one long frame of 50 to 150 ms (parsing and filtering the document), and the Print button's `flushSync` of the 3,300 to 3,500 days not yet shown took about 0.3 s.
 In Node, `printBook` took 78 ms for the same document, the first 40 days 16 ms of React rendering and each later batch of 80 about 17 ms.
 A test harness that scans the page's text while the batches arrive (Playwright's `getByText` polling) slows each batch about tenfold; the e2e tests use a one-day fixture.
-A ranged API read would save bandwidth for short ranges; if it is ever added, `from` and `to` on the markdown form are an expand-compatible change, since older web builds never send them.
 Browsers without `@page` margin boxes (Firefox, Safari) print no page numbers; nothing else depends on them.
 Printing any other signed-in page also drops the chrome and uses the light tokens and these margins, which is intended.
 The print tokens repeat the light tokens; `styles.test.ts` fails when the two blocks differ, so a token change updates both.
@@ -41,7 +46,9 @@ Removing the `flushSync` before `window.print()` or the `beforeprint` listener w
 - `apps/web/features/print/print-page.tsx`: `PrintPage`, `PrintDocument`, `PrintProblemView`
 - `apps/web/lib/print.ts`: `parsePrintRange`, `printHref`, `printBook`, `countWords`, `printChoiceRange`, `PRINT_FIRST`, `PRINT_BATCH`
 - `apps/web/lib/backup.ts`: `loadMarkdownDocument`
+- `apps/api/internal/daily/daily.go`: `ParseRange`
+- `apps/api/internal/postgres/backup.go`: `Store.ExportJournal`
 - `apps/web/components/markdown.tsx`: `Markdown` (`linkAddresses`)
 - `apps/web/app/globals.css`: `@page` and the `@media print` block
 - `apps/web/components/app-shell.module.css`: the `@media print` block
-- `apps/web/test/print.test.ts`, `apps/web/test/styles.test.ts`
+- `apps/web/test/print.test.ts`, `apps/web/test/print-view.test.ts`, `apps/web/test/styles.test.ts`
