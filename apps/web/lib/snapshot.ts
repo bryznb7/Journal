@@ -1,6 +1,7 @@
 import { API_CONTRACT, browserTimeZone } from "./api";
 import { readDeviceSnapshot, saveDeviceSnapshot } from "./device-key";
 import { openPlace, THOUGHT_PLACE_SCOPE, type Place } from "./place";
+import { applyChanges, isSealedBackup, rowHashes, worthChanges } from "./snapshot-changes";
 import type { Settings } from "./types";
 import type { Vault } from "./vault";
 
@@ -33,21 +34,49 @@ export type PlainBackup = {
 
 type Cached = { etag: string; doc: SealedBackup };
 
-export async function fetchSealedBackup(userId: number, request: typeof fetch = globalThis.fetch): Promise<Cached | { etag: null; doc: SealedBackup }> {
-  const cached = await readDeviceSnapshot<Cached>(userId);
-  const headers = new Headers({ "X-Nowment-Contract": String(API_CONTRACT) });
-  const zone = browserTimeZone();
-  if (zone) headers.set("X-Nowment-Time-Zone", zone);
-  if (cached) headers.set("If-None-Match", cached.etag);
-  const response = await request("/api/backup", { headers, cache: "no-store" });
-  if (response.status === 304 && cached) return cached;
+async function readDocument(response: Response): Promise<unknown> {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     throw Object.assign(new Error(body?.error?.message ?? "Nowment could not load your journal. Try again."), { status: response.status, code: body?.error?.code ?? "" });
   }
+  if (!body) throw Object.assign(new Error("Your journal did not finish downloading. Check your connection and try again."), { status: 0, code: "incomplete" });
+  return body;
+}
+
+async function fetchChanges(saved: Cached, common: Headers, request: typeof fetch): Promise<Cached | "refused" | "mismatched"> {
+  const headers = new Headers(common);
+  headers.set("Content-Type", "application/octet-stream");
+  const response = await request("/api/backup/changes", { method: "POST", headers, cache: "no-store", body: rowHashes(saved.doc) });
+  if (!response.ok && response.status !== 429) return "refused";
+  const doc = await applyChanges(saved.doc, await readDocument(response));
   const etag = response.headers.get("ETag");
-  if (etag) await saveDeviceSnapshot(userId, { etag, doc: body });
-  return { etag, doc: body as SealedBackup };
+  return doc && etag ? { etag, doc } : "mismatched";
+}
+
+export async function fetchSealedBackup(userId: number, request: typeof fetch = globalThis.fetch): Promise<Cached | { etag: null; doc: SealedBackup }> {
+  const saved = await readDeviceSnapshot<Cached>(userId);
+  const cached = isSealedBackup(saved?.doc) ? saved : null;
+  const common = new Headers({ "X-Nowment-Contract": String(API_CONTRACT) });
+  const zone = browserTimeZone();
+  if (zone) common.set("X-Nowment-Time-Zone", zone);
+  const headers = new Headers(common);
+  if (cached) headers.set("If-None-Match", cached.etag);
+  if (cached && worthChanges(cached.doc)) headers.set("X-Nowment-Changes", "wanted");
+  let response = await request("/api/backup", { headers, cache: "no-store" });
+  if (response.status === 304 && cached) return cached;
+  if (response.status === 204 && cached) {
+    const changed = await fetchChanges(cached, common, request);
+    if (typeof changed === "object") {
+      await saveDeviceSnapshot(userId, changed);
+      return changed;
+    }
+    common.set("X-Nowment-Changes", changed);
+    response = await request("/api/backup", { headers: common, cache: "no-store" });
+  }
+  const doc = await readDocument(response) as SealedBackup;
+  const etag = response.headers.get("ETag");
+  if (etag) await saveDeviceSnapshot(userId, { etag, doc });
+  return { etag, doc };
 }
 
 export async function openBackup(vault: Vault, doc: SealedBackup): Promise<PlainBackup> {

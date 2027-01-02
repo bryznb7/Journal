@@ -14,7 +14,7 @@ One device's long request must not break another device's conflict recovery, whi
 
 `newServer` sets `ReadTimeout` to 5 minutes: long enough for a 50 MiB restore body on a slow link, finite so a trickled body frees its goroutine; `TestServerTimeouts` keeps it at least 2 minutes.
 `POST /api/restore` and `POST /api/import` read at most `maxRestoreBodyBytes` (50 MiB).
-`heavyReads` gives each account one slot shared by `GET /api/backup` (both forms), `POST /api/restore`, `POST /api/import`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews`.
+`heavyReads` gives each account one slot shared by `GET /api/backup` (both forms), `POST /api/backup/changes` (ADR 0111), `POST /api/restore`, `POST /api/import`, `GET /api/journal/versions/{date}` and `GET /api/journal/versions/{date}/previews`.
 `GET /api/journal/versions/{date}/{id}` reads one text and takes no slot, like `GET /api/journal/{date}` (ADR 0064).
 A second request queues for up to `heavyReadWait` (10 s) and then gets 429 `rate_limited` without a store call; queueing rather than refusing at once means one device's export does not break another device's conflict recovery.
 A restore or an import also takes one of `maxConcurrentRestores` (2) server-wide slots, waiting up to `heavyReadWait` and then answering 503 `busy`.

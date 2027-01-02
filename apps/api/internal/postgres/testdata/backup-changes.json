@@ -1,0 +1,86 @@
+{
+  "document": {
+    "schemaVersion": 6,
+    "exportedAt": "2026-09-02T08:00:00.000Z",
+    "settings": {
+      "appearanceMode": "system",
+      "accentColor": "green",
+      "birthDate": null
+    },
+    "dailyEntries": [
+      {
+        "date": "2026-09-01",
+        "content": "e1.AQEBAQEBAQEBAQEBAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "words": 12,
+        "excerpt": "e1.AgICAgICAgICAgICAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "place": null,
+        "createdAt": "2026-09-02T08:00:00.000Z",
+        "updatedAt": "2026-09-02T08:00:00.000Z"
+      },
+      {
+        "date": "2026-09-02",
+        "content": "e1.AwMDAwMDAwMDAwMDAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "words": 0,
+        "excerpt": "",
+        "place": "e1.BAQEBAQEBAQEBAQEAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "createdAt": "2026-09-02T08:00:00.000Z",
+        "updatedAt": "2026-09-02T09:30:00.125Z"
+      }
+    ],
+    "thoughtTypes": [
+      {
+        "id": 7,
+        "name": "e1.BQUFBQUFBQUFBQUFAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw"
+      }
+    ],
+    "thoughts": [
+      {
+        "id": 9,
+        "typeId": null,
+        "title": null,
+        "content": "e1.BgYGBgYGBgYGBgYGAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "words": 3,
+        "excerpt": "e1.BwcHBwcHBwcHBwcHAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "place": null,
+        "createdAt": "2026-09-02T08:00:00.000Z",
+        "updatedAt": "2026-09-02T08:00:00.000Z"
+      },
+      {
+        "id": 12,
+        "typeId": 7,
+        "title": "e1.CAgICAgICAgICAgIAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "content": "Plain text from before\nencryption",
+        "words": 5,
+        "excerpt": "Plain text",
+        "place": "e1.DAwMDAwMDAwMDAwMAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "createdAt": "2026-09-02T08:00:00.000Z",
+        "updatedAt": "2026-09-02T09:30:00.125Z"
+      }
+    ],
+    "wishlistItems": [
+      {
+        "id": 3,
+        "title": "e1.CQkJCQkJCQkJCQkJAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "notes": "e1.CwsLCwsLCwsLCwsLAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "timeframe": "custom",
+        "category": "e1.CgoKCgoKCgoKCgoKAAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJw",
+        "progress": 40,
+        "startsOn": "2026-09-01",
+        "endsOn": "2026-10-01",
+        "completedAt": "2026-09-02T09:30:00.125Z",
+        "droppedAt": "2026-09-02T09:30:00.125Z",
+        "createdAt": "2026-09-02T08:00:00.000Z",
+        "updatedAt": "2026-09-02T09:30:00.125Z"
+      }
+    ]
+  },
+  "hashes": [
+    2818282253,
+    3525771348,
+    748225244,
+    2554944037,
+    3142113487,
+    386166858
+  ],
+  "digest": "0v5qXhinHo23YkVzciXNj7nakSjrs-Ip2E4c3sTrwK4"
+}

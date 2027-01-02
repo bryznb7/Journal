@@ -25,14 +25,15 @@ type fakeBackupStore struct {
 	calls        int
 	journal      postgres.JournalExport
 	journalCalls int
-	rev          int64
+	version      string
 	revErr       error
 	revCalls     int
+	known        []uint32
 }
 
-func (store *fakeBackupStore) ContentRev(_ context.Context, userID int64) (int64, error) {
+func (store *fakeBackupStore) BackupVersion(_ context.Context, userID int64) (string, error) {
 	store.userID, store.revCalls = userID, store.revCalls+1
-	return store.rev, store.revErr
+	return store.version, store.revErr
 }
 
 func (store *fakeBackupStore) ExportBackup(_ context.Context, userID int64, _ time.Time) (postgres.BackupDocument, error) {
@@ -58,7 +59,7 @@ func (*fakeSettingsStore) ExportJournal(context.Context, int64) (postgres.Journa
 	return postgres.JournalExport{SchemaVersion: postgres.BackupSchemaVersion, DailyEntries: []postgres.BackupDailyEntry{}}, nil
 }
 
-func (*fakeSettingsStore) ContentRev(context.Context, int64) (int64, error) { return 1, nil }
+func (*fakeSettingsStore) BackupVersion(context.Context, int64) (string, error) { return "1-a", nil }
 
 func (*fakeSettingsStore) RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error) {
 	return postgres.BackupCounts{}, nil
@@ -98,7 +99,7 @@ func TestBackupRoutesPreserveDownloadAndRestoreContracts(t *testing.T) {
 }
 
 func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
-	store := &fakeBackupStore{rev: 42, document: postgres.BackupDocument{SchemaVersion: 6, DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}}
+	store := &fakeBackupStore{version: "42", document: postgres.BackupDocument{SchemaVersion: 6, DailyEntries: []postgres.BackupDailyEntry{}, ThoughtTypes: []postgres.BackupThoughtType{}, Thoughts: []postgres.BackupThought{}, WishlistItems: []postgres.BackupWishlistItem{}}}
 	handler := backupTestHandler(store)
 	get := func(tag string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodGet, "/api/backup", nil)
@@ -129,7 +130,7 @@ func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
 			t.Fatalf("tag %s = %d etag=%q", tag, response.Code, response.Header().Get("ETag"))
 		}
 	}
-	store.rev = 43
+	store.version = "43"
 	if response := get(`"6-42"`); response.Code != 200 || response.Header().Get("ETag") != `"6-43"` {
 		t.Fatalf("after a write = %d etag=%q", response.Code, response.Header().Get("ETag"))
 	}
@@ -151,7 +152,7 @@ func TestBackupDownloadAnswersAMatchingETagWithNotModified(t *testing.T) {
 }
 
 func TestBackupDownloadDoesNotReuseACopyOfAnotherFormat(t *testing.T) {
-	store := &fakeBackupStore{rev: 42, document: postgres.BackupDocument{SchemaVersion: 6}}
+	store := &fakeBackupStore{version: "42", document: postgres.BackupDocument{SchemaVersion: 6}}
 	handler := backupTestHandler(store)
 	for _, tag := range []string{`"42"`, `"5-42"`} {
 		request := httptest.NewRequest(http.MethodGet, "/api/backup", nil)
