@@ -22,6 +22,7 @@ import { forgetDeviceKey, loadDeviceKey } from "../lib/device-key";
 import { createSealedApi, createVault, type Vault } from "../lib/vault";
 import { EncryptingJournal, RecoveryKeySetup, UnlockJournal } from "../features/account/journal-lock";
 import { forgetThisDevice } from "../lib/push";
+import { writesLeftBehind } from "../lib/autosave";
 import { flushOnLeave, thoughtDeletes } from "../lib/thoughts";
 import { createSettingsSaver } from "../lib/settings";
 import { isBlankEntry } from "../lib/dashboard-stats";
@@ -196,9 +197,10 @@ export function AppShell({ children, today: renderedToday }: { children: ReactNo
 
   useEffect(() => flushOnLeave(window, document, thoughtDeletes.flush), []);
 
+  useSyncExternalStore(writesLeftBehind.watch, writesLeftBehind.ended, () => 0);
   const draftList = useClientValue(() => {
     try {
-      return JSON.stringify(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId), userId, today).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
+      return JSON.stringify(userId ? pendingDraftLinks(userDraftKeys(localStorage, userId).filter((key) => !writesLeftBehind.has(key)), userId, today).filter((l) => l.href !== pathname && !((pathname === "/journal" || pathname === "/dashboard") && l.href === `/journal/${today}`)) : []);
     } catch { return "[]"; }
   }, "[]");
   const drafts = useMemo(() => JSON.parse(draftList) as { href: string; label: string }[], [draftList]);

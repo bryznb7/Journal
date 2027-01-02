@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAutosaver, saveFailureMessage, watchReconnect } from "../lib/autosave";
+import { createAutosaver, saveFailureMessage, watchReconnect, writesLeftBehind, writeSettled } from "../lib/autosave";
 import { adoptSessionDraft } from "../lib/drafts";
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -12,14 +12,14 @@ const mapStorage = (values = new Map<string, string>()) => ({
   removeItem: (key: string) => { values.delete(key); }
 });
 
-function setup(save: (value: string) => Promise<void>, extra: { verify?: () => Promise<void>; base?: () => string; storage?: Store } = {}) {
+function setup(save: (value: string) => Promise<void>, extra: { verify?: () => Promise<void>; base?: () => string; storage?: Store; draftKey?: string } = {}) {
   const fallback = mapStorage();
   const values = fallback.values;
   let scheduled: (() => void) | undefined;
   const delays: number[] = [];
   const statuses: string[] = [];
   const errors: unknown[] = [];
-  const draftKey = "nowment:user_alice:journal:2026-09-07";
+  const draftKey = extra.draftKey ?? "nowment:user_alice:journal:2026-09-07";
   const saver = createAutosaver({
     draftKey, save, storage: extra.storage ?? fallback, verify: extra.verify, base: extra.base,
     onStatus: (value, error) => { statuses.push(value); errors.push(error); },
@@ -522,4 +522,152 @@ test("watchReconnect retries on online and visible, and cleans up", () => {
   stop();
   assert.equal(win.listeners.size, 0);
   assert.equal(doc.listeners.size, 0);
+});
+
+let lastKey = 0;
+const alone = (save: (value: string) => Promise<void>, extra: Parameters<typeof setup>[1] = {}) => setup(save, { ...extra, draftKey: `nowment:user_alice:thought:${++lastKey}` });
+
+test("leaving sends words still waiting for the pause, without UI callbacks, and clears their draft", async () => {
+  const saves: string[] = [];
+  const { saver, values, statuses, draftKey, scheduled } = alone(async (value) => { saves.push(value); }, { base: () => "v0" });
+  saver.input("last words");
+  const before = statuses.length;
+  saver.leave();
+  assert.deepEqual(saves, ["last words"]);
+  assert.equal(scheduled(), undefined);
+  await tick();
+  assert.equal(values.has(draftKey), false);
+  assert.equal(values.has(`${draftKey}:base`), false);
+  assert.equal(statuses.length, before);
+  saver.leave();
+  saver.input("too late");
+  assert.deepEqual(saves, ["last words"]);
+});
+
+test("leaving during a save sends the newer words after it, on the base that save returned", async () => {
+  const sent: string[][] = [];
+  let server = "v0";
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  const { saver, values, draftKey } = alone(async (value) => {
+    sent.push([value, server]);
+    if (value === "first") { await waiting; server = "v1"; return; }
+    throw offlineError();
+  }, { base: () => server });
+  saver.input("first");
+  const pending = saver.flush();
+  saver.input("first and more");
+  saver.leave();
+  assert.equal(writesLeftBehind.has(draftKey), true);
+  finish();
+  await pending;
+  await tick();
+  assert.deepEqual(sent, [["first", "v0"], ["first and more", "v1"]]);
+  assert.equal(values.get(draftKey), "first and more");
+  assert.equal(values.get(`${draftKey}:base`), "v1");
+  assert.equal(writesLeftBehind.has(draftKey), false);
+});
+
+test("leaving sends nothing when nothing waits, a save was refused, the account changed or the draft is gone", async () => {
+  const count = async (prepare: (made: ReturnType<typeof setup>) => Promise<void>, save: () => Promise<void> = async () => {}, verify?: () => Promise<void>) => {
+    let saves = 0;
+    const made = alone(async () => { saves++; await save(); }, { verify });
+    await prepare(made);
+    const before = saves;
+    made.saver.leave();
+    await tick();
+    return saves - before;
+  };
+  assert.equal(await count(async () => {}), 0);
+  assert.equal(await count(async ({ saver }) => { saver.input("x"); await saver.flush(); }), 0);
+  assert.equal(await count(async ({ saver }) => { saver.input("x"); await saver.flush(); }, async () => { throw storageFull(); }), 0);
+  assert.equal(await count(async ({ saver }) => { saver.input("x"); await saver.flush(); saver.input("y"); }, async () => {}, async () => { throw accountChanged(); }), 0);
+  assert.equal(await count(async ({ saver, values, draftKey }) => { saver.input("x"); values.delete(draftKey); }), 0);
+});
+
+test("leaving while offline checks the account before its one last try, and a failure keeps the draft", async () => {
+  const calls: string[] = [];
+  const { saver, values, draftKey } = alone(async (value) => { calls.push(value); throw offlineError(); }, { verify: async () => { calls.push("verify"); } });
+  saver.input("a");
+  await saver.flush();
+  saver.input("ab");
+  calls.length = 0;
+  saver.leave();
+  await tick();
+  assert.deepEqual(calls, ["verify", "ab"]);
+  assert.equal(values.get(draftKey), "ab");
+});
+
+test("words another tab wrote while the last ones waited their turn are left alone", async () => {
+  const saves: string[] = [];
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  const { saver, values, draftKey } = alone(async (value) => { saves.push(value); await waiting; });
+  saver.input("first");
+  const pending = saver.flush();
+  saver.input("second");
+  saver.leave();
+  values.set(draftKey, "another tab");
+  finish();
+  await pending;
+  await tick();
+  assert.deepEqual(saves, ["first"]);
+  assert.equal(values.get(draftKey), "another tab");
+});
+
+test("going to the background sends waiting words once and leaves a backoff alone", async () => {
+  const saves: string[] = [];
+  const online = alone(async (value) => { saves.push(value); });
+  online.saver.send();
+  assert.deepEqual(saves, []);
+  online.saver.input("x");
+  online.saver.send();
+  online.saver.send();
+  await tick();
+  assert.deepEqual(saves, ["x"]);
+  assert.equal(online.statuses.at(-1), "Saved securely");
+
+  let tries = 0;
+  const offline = alone(async () => { tries++; throw offlineError(); });
+  offline.saver.input("x");
+  await offline.saver.flush();
+  offline.saver.send();
+  await tick();
+  assert.equal(tries, 1);
+});
+
+test("the next load of the same draft waits for the last save, but not for ever", async () => {
+  let finish!: () => void;
+  const waiting = new Promise<void>((resolve) => { finish = resolve; });
+  const { saver, draftKey } = alone(async () => { await waiting; });
+  await writeSettled(draftKey);
+  saver.input("x");
+  saver.leave();
+  let ended = 0;
+  const stop = writesLeftBehind.watch(() => { ended++; });
+  await writeSettled(draftKey, 5);
+  let settled = false;
+  const load = writeSettled(draftKey).then(() => { settled = true; });
+  await tick();
+  assert.equal(settled, false);
+  finish();
+  await load;
+  await tick();
+  assert.equal(ended, 1);
+  stop();
+});
+
+test("a new thought saved after it was left leaves no created marker behind", async () => {
+  for (const sending of [false, true]) {
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => { finish = resolve; });
+    const { saver, values, draftKey } = alone(async () => { values.set(`${draftKey}:created`, "12"); await waiting; });
+    saver.input("new thought");
+    const pending = sending ? saver.flush() : Promise.resolve();
+    saver.leave();
+    finish();
+    await pending;
+    await tick();
+    assert.deepEqual([...values.keys()], []);
+  }
 });

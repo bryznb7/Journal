@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createAutosaver, watchReconnect, type AutosaveStatus } from "../../lib/autosave";
 import { adoptSessionDraft } from "../../lib/drafts";
+import { flushOnLeave } from "../../lib/thoughts";
 
 type Extra = { base(): string; verify(): Promise<void> };
 
@@ -26,8 +27,9 @@ export function useAutosave(draftKey: string, save: (value: string) => Promise<v
       verify: () => current.extra.verify()
     });
     const stop = watchReconnect(window, document, () => saver.retry());
+    const stopLeaving = flushOnLeave(window, document, saver.send);
     setActive({ key: draftKey, saver });
-    return () => { stop(); saver.cancel(); };
+    return () => { stop(); stopLeaving(); saver.leave(); };
   }, [draftKey]);
 
   return active?.key === draftKey ? active.saver : null;

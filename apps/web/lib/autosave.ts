@@ -1,6 +1,45 @@
 export type AutosaveStatus = "Saving" | "Saved securely" | "Save failed" | "Offline" | "Account changed" | "Outdated";
 
 const activeWrites = new Map<string, Promise<void>>();
+const leftWrites = new Map<string, Promise<void>>();
+const leftWatchers = new Set<() => void>();
+let leftEnded = 0;
+const LAST_WRITE_WAIT_MS = 10_000;
+
+function takeTurn(key: string) {
+  const previous = activeWrites.get(key);
+  let release!: () => void;
+  const turn = new Promise<void>((resolve) => { release = resolve; });
+  activeWrites.set(key, turn);
+  return { previous, end() { if (activeWrites.get(key) === turn) activeWrites.delete(key); release(); } };
+}
+
+export function writeSettled(key: string, limit = LAST_WRITE_WAIT_MS): Promise<void> {
+  const write = activeWrites.get(key);
+  if (!write) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, limit);
+    void write.then(() => { clearTimeout(timer); resolve(); });
+  });
+}
+
+function followLeftWrite(key: string) {
+  const write = activeWrites.get(key);
+  if (!write) return;
+  leftWrites.set(key, write);
+  void write.then(() => {
+    if (leftWrites.get(key) === write) leftWrites.delete(key);
+    leftEnded++;
+    for (const watcher of [...leftWatchers]) watcher();
+  });
+}
+
+export const writesLeftBehind = {
+  has: (key: string) => leftWrites.has(key),
+  ended: () => leftEnded,
+  watch(watcher: () => void) { leftWatchers.add(watcher); return () => { leftWatchers.delete(watcher); }; }
+};
+
 export const accountChanged = "Your account changed. Reload to continue.";
 export function saveFailureMessage(error: unknown): string {
   const failure = error as { code?: unknown; message?: unknown } | null;
@@ -25,6 +64,8 @@ export function createAutosaver(options: {
   retry(): void;
   restore(): string | null;
   hasPending(): boolean;
+  send(): void;
+  leave(): void;
   cancel(): void;
 } {
   const key = options.draftKey;
@@ -59,13 +100,10 @@ export function createAutosaver(options: {
     const savingValue = value;
     inFlight = true;
     needsSave = false;
-    const previous = activeWrites.get(key);
-    let release!: () => void;
-    const turn = new Promise<void>((resolve) => { release = resolve; });
-    activeWrites.set(key, turn);
+    const turn = takeTurn(key);
     let verifying = false;
     try {
-      if (previous) await previous;
+      if (turn.previous) await turn.previous;
       if (!active()) return;
       if (!offline) options.onStatus("Saving");
       if (check) {
@@ -78,6 +116,7 @@ export function createAutosaver(options: {
       if (savedOwnDraft) {
         storage.removeItem(key);
         storage.removeItem(baseKey);
+        if (!active()) storage.removeItem(`${key}:created`);
         dirty = false;
       }
       if (!active()) return;
@@ -112,10 +151,31 @@ export function createAutosaver(options: {
         options.onStatus("Save failed", error);
       }
     } finally {
-      if (activeWrites.get(key) === turn) activeWrites.delete(key);
-      release();
+      turn.end();
       inFlight = false;
       if (active() && !offline && (needsSave || (dirty && value !== savingValue))) void attempt(false);
+    }
+  }
+
+  async function sendLast(): Promise<void> {
+    const last = value;
+    const ours = () => !stored || storage.getItem(key) === last;
+    const turn = takeTurn(key);
+    try {
+      if (turn.previous) {
+        await turn.previous;
+        if (!ours()) return;
+        if (stored) try { storage.setItem(baseKey, base()); } catch {}
+      }
+      if (offline) await verify();
+      await options.save(last);
+      if (ours()) {
+        storage.removeItem(key);
+        storage.removeItem(baseKey);
+        storage.removeItem(`${key}:created`);
+      }
+    } catch {} finally {
+      turn.end();
     }
   }
 
@@ -144,6 +204,18 @@ export function createAutosaver(options: {
     },
     restore: () => active() ? storage.getItem(key) : null,
     hasPending: () => active() && !purged() && (dirty || inFlight) && !(outdated && stored),
+    send() {
+      if (active() && timer !== undefined && !offline && !stopped && !purged()) void attempt(false);
+    },
+    leave() {
+      if (!active()) return;
+      const unsent = dirty && !stopped && (timer !== undefined || needsSave) && !(stored && storage.getItem(key) === null);
+      const writing = inFlight;
+      cancelled = true;
+      stopTimer();
+      if (unsent) void sendLast();
+      if (unsent || writing) followLeftWrite(key);
+    },
     cancel() { cancelled = true; stopTimer(); }
   };
 }

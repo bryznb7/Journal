@@ -16,7 +16,7 @@ import { TagList } from "../../components/tag-list";
 import { usePromptOffset } from "../../components/use-prompt-offset";
 import { useResetOn } from "../../components/use-reset-on";
 import { checkAccount } from "../../lib/api";
-import { accountChanged, saveFailureMessage } from "../../lib/autosave";
+import { accountChanged, saveFailureMessage, writeSettled } from "../../lib/autosave";
 import { entryWords, isBlankEntry } from "../../lib/dashboard-stats";
 import { dailyPrompt, localDateString, longDay, monthYear, weekdayOf } from "../../lib/dates";
 import { removeDraft, restoredDraftState } from "../../lib/drafts";
@@ -166,7 +166,7 @@ export function DayEditor({ date, variant = "page", onSaved, onSettled, margin }
     dateRef.current = date;
     if (!saver) return;
     const controller = new AbortController();
-    api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal }).then((entry) => {
+    writeSettled(draftKey).then(() => api<JournalEntry>(`/api/journal/${date}`, { signal: controller.signal })).then((entry) => {
       if (controller.signal.aborted) return;
       base.current = entry.updatedAt ?? "";
       const draft = saver.restore();
