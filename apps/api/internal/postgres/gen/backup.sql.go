@@ -229,6 +229,57 @@ func (q *Queries) ClearBackupWishlistItems(ctx context.Context, userID int64) er
 	return err
 }
 
+const exportDaysInRange = `-- name: ExportDaysInRange :many
+SELECT date, content, words, excerpt, place, created_at, updated_at
+FROM daily_entries
+WHERE user_id = $1 AND date BETWEEN $2 AND $3
+ORDER BY date
+`
+
+type ExportDaysInRangeParams struct {
+	UserID   int64       `json:"user_id"`
+	FromDate pgtype.Date `json:"from_date"`
+	ToDate   pgtype.Date `json:"to_date"`
+}
+
+type ExportDaysInRangeRow struct {
+	Date      pgtype.Date        `json:"date"`
+	Content   string             `json:"content"`
+	Words     int32              `json:"words"`
+	Excerpt   string             `json:"excerpt"`
+	Place     pgtype.Text        `json:"place"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+func (q *Queries) ExportDaysInRange(ctx context.Context, arg ExportDaysInRangeParams) ([]ExportDaysInRangeRow, error) {
+	rows, err := q.db.Query(ctx, exportDaysInRange, arg.UserID, arg.FromDate, arg.ToDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExportDaysInRangeRow
+	for rows.Next() {
+		var i ExportDaysInRangeRow
+		if err := rows.Scan(
+			&i.Date,
+			&i.Content,
+			&i.Words,
+			&i.Excerpt,
+			&i.Place,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockBackupUser = `-- name: LockBackupUser :one
 SELECT id
 FROM users

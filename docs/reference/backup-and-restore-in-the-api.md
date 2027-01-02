@@ -21,7 +21,7 @@ Each route's parameters, body and answers are in the [HTTP API reference](openap
 ## Markdown export and print
 
 - Settings also exports a year or all entries as Markdown (`nowment-journal-<year|all>.md`, headed `# Nowment journal`), built in the browser from `GET /api/backup?markdown=1` (`loadMarkdownDocument` in `lib/backup.ts`, whose error text the Markdown card shows): that form returns the sealed days only (`ExportJournal`, schema 6, each day with its `place`, no thoughts or wishlist), as compact unescaped JSON with `Cache-Control: no-store`, no `ETag`, no `Content-Disposition` and no size guard, which the sealed API client opens, so an account whose backup is too large to download can still export its text; the file is plain text and cannot be restored.
-- The print view (`/print`, ADR 0070) reads the same form and keeps the requested date range in the browser; no API route takes a range.
+- The print view (`/print`, ADR 0070) reads the same form with `from` and `to`, both `YYYY-MM-DD` and included, which narrow it to those days (`ParseRange` in `internal/daily`); one without the other, a date that is not real, or `from` after `to` answers 400 `invalid_date`, and the full backup ignores both.
 
 ## Heavy reads
 

@@ -4,6 +4,12 @@ FROM daily_entries
 WHERE user_id = $1
 ORDER BY date;
 
+-- name: ExportDaysInRange :many
+SELECT date, content, words, excerpt, place, created_at, updated_at
+FROM daily_entries
+WHERE user_id = @user_id AND date BETWEEN @from_date AND @to_date
+ORDER BY date;
+
 -- name: BackupThoughtTypes :many
 SELECT id, name
 FROM thought_types

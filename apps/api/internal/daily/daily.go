@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -14,6 +15,7 @@ import (
 
 var (
 	ErrInvalidDate    = errors.New("Date must be a real YYYY-MM-DD value.")
+	ErrInvalidRange   = errors.New("Invalid date range.")
 	ErrInvalidEntry   = errors.New("Content must be encrypted text.")
 	ErrVersionMissing = errors.New("Version not found.")
 )
@@ -88,6 +90,26 @@ func Date(value string) (time.Time, error) {
 		return time.Time{}, ErrInvalidDate
 	}
 	return date, nil
+}
+
+type Range struct{ From, To time.Time }
+
+func ParseRange(query url.Values) (*Range, error) {
+	if query.Get("from") == "" && query.Get("to") == "" {
+		return nil, nil
+	}
+	from, err := Date(query.Get("from"))
+	if err != nil {
+		return nil, err
+	}
+	to, err := Date(query.Get("to"))
+	if err != nil {
+		return nil, err
+	}
+	if from.After(to) {
+		return nil, ErrInvalidRange
+	}
+	return &Range{From: from, To: to}, nil
 }
 
 func Month(value string) (time.Time, time.Time, error) {

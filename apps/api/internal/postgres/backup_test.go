@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/url"
 	"reflect"
 	"sync"
 	"testing"
 	"time"
 
+	"nowment/api/internal/daily"
 	"nowment/api/internal/wishlist"
 )
 
@@ -225,7 +227,7 @@ func TestExportJournalIsJournalOnlyAndTenantScoped(t *testing.T) {
 	if _, err := store.CreateWishlistItem(ctx, a, wishlist.Input{Title: seal("Item"), Category: seal("Uncategorized"), StartsOn: "2026-09-01", EndsOn: "2026-09-30"}, now, "2026-09-02"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := store.ExportJournal(ctx, a)
+	got, err := store.ExportJournal(ctx, a, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,8 +239,47 @@ func TestExportJournalIsJournalOnlyAndTenantScoped(t *testing.T) {
 		got.DailyEntries[0].Date != "2026-09-01" || got.DailyEntries[1].Content != seal("Second") || got.DailyEntries[1].Words != 1 || got.DailyEntries[1].Excerpt != sealExcerpt("Second") {
 		t.Fatalf("export = %#v", got)
 	}
-	none, err := store.ExportJournal(ctx, empty)
+	none, err := store.ExportJournal(ctx, empty, nil)
 	if err != nil || none.DailyEntries == nil || len(none.DailyEntries) != 0 {
 		t.Fatalf("empty export = %#v, %v", none, err)
+	}
+}
+
+func TestExportJournalOfARangeIsTheSameDaysOfTheWholeExport(t *testing.T) {
+	ctx, tx, store := journalTx(t)
+	a, b := newTestUser(t, tx), newTestUser(t, tx)
+	now := time.Date(2026, 9, 2, 10, 11, 12, 345000000, time.UTC)
+	dates := []string{"2024-02-29", "2024-12-31", "2025-01-01", "2025-06-15", "2025-12-31", "2026-01-01"}
+	for _, date := range dates {
+		for user, text := range map[int64]string{a: "Alice ", b: "Bob "} {
+			if _, err := store.SaveDailyEntry(ctx, user, date, sealed(text+date), nil, false, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	whole, err := store.ExportJournal(ctx, a, nil)
+	if err != nil || len(whole.DailyEntries) != len(dates) {
+		t.Fatalf("whole = %#v, %v", whole, err)
+	}
+	for _, c := range []struct {
+		from, to    string
+		first, last int
+	}{
+		{"2025-06-15", "2025-06-15", 3, 4},
+		{"2025-01-01", "2025-12-31", 2, 5},
+		{"2024-12-31", "2025-01-01", 1, 3},
+		{"0000-01-01", "9999-12-31", 0, 6},
+		{"2025-06-16", "2025-12-30", 0, 0},
+		{"0000-01-01", "0000-12-31", 0, 0},
+	} {
+		days, err := daily.ParseRange(url.Values{"from": {c.from}, "to": {c.to}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.ExportJournal(ctx, a, days)
+		want := JournalExport{SchemaVersion: whole.SchemaVersion, DailyEntries: append([]BackupDailyEntry{}, whole.DailyEntries[c.first:c.last]...)}
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s to %s = %#v, %v", c.from, c.to, got, err)
+		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"nowment/api/internal/backup"
+	"nowment/api/internal/daily"
 	"nowment/api/internal/postgres"
 )
 
@@ -16,7 +17,7 @@ const maxRestoreBodyBytes = 72 * 1024 * 1024
 
 type backupStore interface {
 	ExportBackup(context.Context, int64, time.Time) (postgres.BackupDocument, error)
-	ExportJournal(context.Context, int64) (postgres.JournalExport, error)
+	ExportJournal(context.Context, int64, *daily.Range) (postgres.JournalExport, error)
 	RestoreBackup(context.Context, int64, postgres.BackupDocument) (postgres.BackupCounts, error)
 	ContentRev(context.Context, int64) (int64, error)
 }
@@ -33,7 +34,12 @@ func registerBackupRoutes(mux *http.ServeMux, options Options) {
 		}
 		defer release()
 		if request.URL.Query().Get("markdown") == "1" {
-			document, err := options.Store.ExportJournal(request.Context(), id)
+			days, err := daily.ParseRange(request.URL.Query())
+			if err != nil {
+				writeError(response, apiError{Status: http.StatusBadRequest, Code: "invalid_date", Message: err.Error()})
+				return
+			}
+			document, err := options.Store.ExportJournal(request.Context(), id, days)
 			if err != nil {
 				writeStorageError(response, request, options.Logger, err)
 				return

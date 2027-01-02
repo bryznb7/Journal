@@ -2921,6 +2921,18 @@ paths:
           description: Exactly `1` selects the days-only form; any other value gives the full backup.
           schema:
             type: string
+        - name: from
+          in: query
+          required: false
+          description: First day of the days-only form. Requires `to`. Ignored by the full backup.
+          schema:
+            $ref: "#/components/schemas/Date"
+        - name: to
+          in: query
+          required: false
+          description: Last day of the days-only form, included and not before `from`. Requires `from`. Ignored by the full backup.
+          schema:
+            $ref: "#/components/schemas/Date"
         - name: If-None-Match
           in: header
           required: false
@@ -2960,6 +2972,12 @@ paths:
               schema:
                 type: string
                 const: no-store
+        "400":
+          description: "`invalid_date`: `from` and `to` are not two real dates in order."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "413":

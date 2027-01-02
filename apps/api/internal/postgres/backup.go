@@ -152,12 +152,26 @@ type JournalExport struct {
 	DailyEntries  []BackupDailyEntry `json:"dailyEntries"`
 }
 
-func (s *Store) ExportJournal(ctx context.Context, userID int64) (JournalExport, error) {
-	rows, err := gen.New(s.db).BackupDailyEntries(ctx, userID)
+func (s *Store) ExportJournal(ctx context.Context, userID int64, days *daily.Range) (JournalExport, error) {
+	rows, err := s.exportedDays(ctx, userID, days)
 	if err != nil {
 		return JournalExport{}, err
 	}
 	return JournalExport{SchemaVersion: BackupSchemaVersion, DailyEntries: backupDailyEntries(rows)}, nil
+}
+
+func (s *Store) exportedDays(ctx context.Context, userID int64, days *daily.Range) ([]gen.BackupDailyEntriesRow, error) {
+	if days == nil {
+		return gen.New(s.db).BackupDailyEntries(ctx, userID)
+	}
+	ranged, err := gen.New(s.db).ExportDaysInRange(ctx, gen.ExportDaysInRangeParams{
+		UserID: userID, FromDate: pgtype.Date{Time: days.From, Valid: true}, ToDate: pgtype.Date{Time: days.To, Valid: true},
+	})
+	rows := make([]gen.BackupDailyEntriesRow, len(ranged))
+	for index, row := range ranged {
+		rows[index] = gen.BackupDailyEntriesRow(row)
+	}
+	return rows, err
 }
 
 func backupDailyEntries(rows []gen.BackupDailyEntriesRow) []BackupDailyEntry {
